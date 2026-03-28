@@ -5,6 +5,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: 'src/index.ts',
+        sortable: 'src/sortable.ts',
         runtime: 'src/runtime.ts',
       },
       formats: ['es', 'cjs'],
