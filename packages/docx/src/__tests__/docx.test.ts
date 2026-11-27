@@ -69,6 +69,7 @@ const sample: Doc = {
         { cells: [{ colspan: 2, children: [{ type: 'paragraph', children: [{ type: 'text', text: 'Spans two' }] }] }] },
       ],
     },
+    { type: 'pageBreak' },
     { type: 'paragraph', children: [{ type: 'text', text: 'The end.' }] },
   ],
 };
@@ -80,6 +81,12 @@ describe('round trip', () => {
     const read = await readDocx(written.data);
     expect(read.doc).toEqual(sample);
     expect(read.warnings).toEqual([]);
+  });
+
+  it('writes a page break as Word does (a paragraph holding a page-break run)', async () => {
+    const { data } = await writeDocx({ type: 'doc', children: [{ type: 'paragraph', children: [{ type: 'text', text: 'a' }] }, { type: 'pageBreak' }, { type: 'paragraph', children: [{ type: 'text', text: 'b' }] }] });
+    const xml = fromUtf8((await unzip(data)).get('word/document.xml')!);
+    expect(xml).toContain('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
   });
 
   it('writes the same bytes for the same input', async () => {

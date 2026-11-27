@@ -270,6 +270,60 @@ describe('format specifics', () => {
   });
 });
 
+describe('page breaks', () => {
+  const types = (input: unknown, from?: Format) => read(input, from).children.map((block) => block.type);
+  const BREAK = '<div class="rte-page-break" data-type="page-break" data-page-break="true" contenteditable="false" style="page-break-after: always"></div>';
+  const doc: Doc = { type: 'doc', children: [{ type: 'paragraph', children: [{ type: 'text', text: 'A' }] }, { type: 'pageBreak' }, { type: 'paragraph', children: [{ type: 'text', text: 'B' }] }] };
+
+  it("reads the page-break plugin's marker and print styles from Word and Google Docs", () => {
+    // What the editor's page-break plugin puts in its HTML.
+    expect(types('<p>A</p><div class="rte-page-break" data-page-break="true" data-type="page-break" contenteditable="false" tabindex="0" role="separator" aria-label="Page break"></div><p>B</p>', 'html')).toEqual(['paragraph', 'pageBreak', 'paragraph']);
+    // Word's HTML and Google Docs' HTML.
+    expect(types('<p>A</p><br clear=all style="mso-special-character:line-break;page-break-before:always"><p>B</p>', 'html')).toEqual(['paragraph', 'pageBreak', 'paragraph']);
+    expect(types('<p>A</p><hr style="page-break-before:always;display:none;"><p>B</p>', 'html')).toEqual(['paragraph', 'pageBreak', 'paragraph']);
+    // On blocks with content: before and after it.
+    expect(types('<h1 style="break-before: page">A</h1><p style="page-break-after: always">B</p><p>C</p>', 'html')).toEqual(['pageBreak', 'heading', 'paragraph', 'pageBreak', 'paragraph']);
+    expect(types('<p style="break-before: avoid-page">A</p><hr><p style="break-after: auto">B</p>', 'html')).toEqual(['paragraph', 'rule', 'paragraph']);
+  });
+
+  it('merges breaks that meet, as printing does', () => {
+    expect(types('<p style="page-break-after: always">A</p><h1 style="page-break-before: always">B</h1>', 'html')).toEqual(['paragraph', 'pageBreak', 'heading']);
+    expect(types('<div style="break-after: page"><p>A</p><div class="rte-page-break" data-type="page-break"></div></div><p>B</p>', 'html')).toEqual(['paragraph', 'pageBreak', 'paragraph']);
+  });
+
+  it('writes HTML the page-break plugin reads and browsers print as a break, and keeps it through Markdown', () => {
+    expect(write(doc, 'html')).toBe(`<p>A</p>${BREAK}<p>B</p>`);
+    expect(write(doc, 'markdown')).toBe(`A\n\n${BREAK}\n\nB\n`);
+    for (const format of ['html', 'markdown'] as Format[]) expect(read(write(doc, format), format)).toEqual(doc);
+  });
+
+  it('reads the page-break nodes editors register', () => {
+    expect(types({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A' }] }, { type: 'pageBreak' }] }, 'tiptap')).toEqual(['paragraph', 'pageBreak']);
+    expect(types({ type: 'doc', content: [{ type: 'page_break' }] }, 'prosemirror')).toEqual(['pageBreak']);
+    expect(types({ root: { type: 'root', children: [{ type: 'page-break', version: 1 }] } }, 'lexical')).toEqual(['pageBreak']);
+    expect(types([{ type: 'page-break', children: [{ text: '' }] }], 'slate')).toEqual(['pageBreak']);
+    expect(types([{ _type: 'pageBreak', _key: 'k' }], 'portable-text')).toEqual(['pageBreak']);
+  });
+
+  it('warns once when the target has no page-break node', () => {
+    const many: Doc = { type: 'doc', children: [...doc.children, { type: 'pageBreak' }, { type: 'paragraph', children: [{ type: 'text', text: 'C' }] }] };
+    const expected: Partial<Record<Format, string>> = {
+      tiptap: 'Page breaks were dropped; Tiptap has no built-in page-break node (2 times)',
+      prosemirror: 'Page breaks were dropped; ProseMirror has no built-in page-break node (2 times)',
+      lexical: 'Page breaks were dropped; Lexical has no built-in page-break node (2 times)',
+      slate: 'Page breaks were dropped; Slate has no built-in page-break element (2 times)',
+      plate: 'Page breaks were dropped; Plate has no built-in page-break element (2 times)',
+      'portable-text': 'Page breaks were dropped; Portable Text has no standard page-break block (2 times)',
+      editorjs: 'Page breaks were dropped; Editor.js has no page-break block (2 times)',
+    };
+    for (const [format, warning] of Object.entries(expected)) {
+      const { output, warnings } = convert(many, { from: 'ast', to: format as Format });
+      expect(warnings).toEqual([warning]);
+      expect(read(output, format as Format).children.map((block) => block.type)).toEqual(['paragraph', 'paragraph', 'paragraph']);
+    }
+  });
+});
+
 it('collapses repeated warnings', () => {
   const report = new Report();
   report.warn('x');

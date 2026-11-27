@@ -73,6 +73,11 @@ export interface RuleNode {
   type: 'rule';
 }
 
+/** Content after this starts on a new page (print, PDF, Word). */
+export interface PageBreakNode {
+  type: 'pageBreak';
+}
+
 export interface TableCellNode {
   header?: boolean;
   colspan?: number;
@@ -85,7 +90,7 @@ export interface TableNode {
   rows: Array<{ cells: TableCellNode[] }>;
 }
 
-export type Block = ParagraphNode | HeadingNode | BlockquoteNode | ListNode | CodeNode | RuleNode | ImageNode | TableNode;
+export type Block = ParagraphNode | HeadingNode | BlockquoteNode | ListNode | CodeNode | RuleNode | PageBreakNode | ImageNode | TableNode;
 
 export interface Doc {
   type: 'doc';
@@ -203,7 +208,7 @@ export function flattenToInlines(blocks: Block[]): { inlines: Inline[]; lossy: b
       inlines.push(child);
     } else {
       lossy = true;
-      const flat = child.type === 'code' ? [text(child.text, ['code'])] : child.type === 'rule' ? [] : flattenToInlines(blockChildren(child)).inlines;
+      const flat = child.type === 'code' ? [text(child.text, ['code'])] : child.type === 'rule' || child.type === 'pageBreak' ? [] : flattenToInlines(blockChildren(child)).inlines;
       inlines.push(...flat);
     }
   });
