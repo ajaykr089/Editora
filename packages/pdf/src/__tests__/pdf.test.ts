@@ -134,7 +134,7 @@ describe('text', () => {
   it('encodes Western European text and typographic punctuation, and replaces the rest', async () => {
     const { data, warnings } = await writePdf(doc(p(t('Café “naïve” – €5 … ₹10 你好 ₹'))));
     expect(parsePdf(data).pages[0].text).toBe('Café “naïve” – €5 … ?10 ?? ?');
-    expect(warnings).toEqual(['Characters the standard PDF fonts cannot show were replaced by "?": ₹ 你 好']);
+    expect(warnings).toEqual(['Characters the standard PDF fonts cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ₹ 你 好']);
   });
 
   it('shows close equivalents for spaces and dashes the fonts lack, and drops invisible characters', async () => {
@@ -322,6 +322,17 @@ describe('line breaking', () => {
     expect(lines([t('-5 -5')], 12)).toEqual(['-5', '-5']);
     expect(lines([t('extra\u00adordinary')], 40)).toEqual(['extra-', 'ordinary']);
     expect(lines([t('extra\u00adordinary')], 500)).toEqual(['extraordinary']);
+  });
+
+  it('breaks between CJK characters, but not before closing or after opening punctuation', () => {
+    // The standard fonts show these as "?", so widths are counted in "?" characters.
+    const fonts2 = new FontSet();
+    const one = fonts2.segments('?', {})[0].face.width('?') / 100;
+    const out = lines([t('\u4e00\u4e8c\u3002\u300c\u4e09\u300d\u56db')], one * 3.5);
+    // 一二。 | 「三」 | 四: 。 and 」 stay on the line before them, 「 with the character after it.
+    expect(out).toEqual(['???', '???', '?']);
+    // Latin punctuation after CJK text is not moved to the next line either.
+    expect(lines([t('\u4e00\u4e8c.')], one * 2.2)).toEqual(['?', '?.']);
   });
 
   it('cuts words longer than the line between characters', () => {

@@ -1,10 +1,13 @@
 /**
- * Fonts. Phase 1 has the standard 14 fonts every PDF reader has built in
- * (Helvetica, Times, Courier), which cover WinAnsiEncoding: Western European
- * text plus typographic quotes, dashes, the euro sign and a few more. Other
- * characters are replaced by "?" and listed in a warning.
+ * Fonts. Without font files, text uses the standard fonts every PDF reader
+ * has built in (Helvetica, Times, Courier), which cover WinAnsiEncoding:
+ * Western European text plus typographic quotes, dashes, the euro sign and a
+ * few more. Fonts the app passes (.ttf, .otf) are embedded and can replace
+ * the body or code font, or fill in characters the others lack. Characters no
+ * font has are replaced by "?" and listed in a warning.
  */
 
+import { loadFont, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
 
@@ -17,6 +20,12 @@ export interface FontStyle {
   mono?: boolean;
 }
 
+/** Bold or italic drawn from an upright, regular font, for families without those files. */
+export interface Synthetic {
+  bold?: boolean;
+  italic?: boolean;
+}
+
 /** One font as the layout uses it. */
 export interface FontFace {
   /** The PostScript name, e.g. `Helvetica-Bold`. */
@@ -24,13 +33,33 @@ export interface FontFace {
   /** Height above and below the baseline, in thousandths of the font size. */
   readonly ascent: number;
   readonly descent: number;
+  /** For synthetic styles: the font actually written, and what to fake. */
+  readonly base?: FontFace;
+  readonly synthetic?: Synthetic;
   has(char: string): boolean;
   /** Width in thousandths of the font size. Only for text `has` accepts. */
   width(text: string): number;
   /** The bytes a text operator shows for this text, as a binary string. */
   encode(text: string): string;
-  /** Write the font's objects. Called once, after layout, so a face can keep only what was used. */
-  write(file: PdfFile): Ref;
+  /** Write the font's objects. Called once, after all pages are drawn, so a face can keep only what was used. */
+  write(file: PdfFile, compress: boolean): Promise<Ref>;
+}
+
+/** Font files for one family. Missing bold and italic files are drawn from the regular one. */
+export interface FontFamilyFiles {
+  regular: FontSource;
+  bold?: FontSource;
+  italic?: FontSource;
+  boldItalic?: FontSource;
+}
+
+export interface FontOptions {
+  /** Replaces the standard body font. */
+  body?: FontFamilyFiles;
+  /** Replaces Courier for code. */
+  code?: FontFamilyFiles;
+  /** Tried in order for characters the body or code font lacks (other scripts, symbols). */
+  fallback?: Array<FontSource | FontFamilyFiles>;
 }
 
 // WinAnsiEncoding (Windows-1252) codes 0x80-0x9F; the rest match Latin-1. Zeros are unused codes.
@@ -93,20 +122,109 @@ export class StandardFace implements FontFace {
     return out;
   }
 
-  write(file: PdfFile): Ref {
+  async write(file: PdfFile): Promise<Ref> {
     return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name(this.baseName), Encoding: name('WinAnsiEncoding') });
   }
 }
 
+/** A face drawn with faked bold or italic; writing and encoding go to the real face. */
+class SyntheticFace implements FontFace {
+  readonly baseName: string;
+  readonly ascent: number;
+  readonly descent: number;
+
+  constructor(readonly base: FontFace, readonly synthetic: Synthetic) {
+    this.baseName = base.baseName;
+    this.ascent = base.ascent;
+    this.descent = base.descent;
+  }
+
+  has(char: string): boolean {
+    return this.base.has(char);
+  }
+
+  width(text: string): number {
+    return this.base.width(text);
+  }
+
+  encode(text: string): string {
+    return this.base.encode(text);
+  }
+
+  write(file: PdfFile, compress: boolean): Promise<Ref> {
+    return this.base.write(file, compress);
+  }
+}
+
+/** Four styles of a family. */
+type Family = (style: FontStyle) => FontFace;
+
+function standardFamily(family: StandardFamily, cache: Map<string, FontFace>): Family {
+  return (style) => {
+    const baseName = FACES[family][(style.bold ? 1 : 0) + (style.italic ? 2 : 0)];
+    let face = cache.get(baseName);
+    if (!face) cache.set(baseName, (face = new StandardFace(baseName)));
+    return face;
+  };
+}
+
+function embeddedFamily(files: FontFamilyFiles): Family {
+  const regular = loadFont(files.regular);
+  const bold = files.bold ? loadFont(files.bold) : undefined;
+  const italic = files.italic ? loadFont(files.italic) : undefined;
+  const boldItalic = files.boldItalic ? loadFont(files.boldItalic) : undefined;
+  const synthetic = new Map<string, FontFace>();
+  const fake = (base: FontFace, fakeBold: boolean, fakeItalic: boolean): FontFace => {
+    if (!fakeBold && !fakeItalic) return base;
+    const key = `${base.baseName}:${fakeBold}:${fakeItalic}`;
+    let face = synthetic.get(key);
+    if (!face) synthetic.set(key, (face = new SyntheticFace(base, { bold: fakeBold, italic: fakeItalic })));
+    return face;
+  };
+  return (style) => {
+    if (style.bold && style.italic) {
+      if (boldItalic) return boldItalic;
+      if (bold) return fake(bold, false, true);
+      if (italic) return fake(italic, true, false);
+      return fake(regular, true, true);
+    }
+    if (style.bold) return bold ?? fake(regular, true, false);
+    if (style.italic) return italic ?? fake(regular, false, true);
+    return regular;
+  };
+}
+
+const isFamilyFiles = (value: FontSource | FontFamilyFiles): value is FontFamilyFiles =>
+  typeof value === 'object' && !(value instanceof Uint8Array) && !(value instanceof ArrayBuffer) && 'regular' in value;
+
 /** Characters the standard fonts lack, shown as a close equivalent instead of "?". */
 const SUBSTITUTES: Record<string, string> = {
-  '\u00a0': ' ', '\u2002': ' ', '\u2003': ' ', '\u2004': ' ', '\u2005': ' ', '\u2006': ' ', '\u2007': ' ', '\u2008': ' ',
+  '\u2002': ' ', '\u2003': ' ', '\u2004': ' ', '\u2005': ' ', '\u2006': ' ', '\u2007': ' ', '\u2008': ' ',
   '\u2009': ' ', '\u200a': ' ', '\u202f': ' ', '\u205f': ' ', '\u3000': ' ',
   '\u2010': '-', '\u2011': '-', '\u2012': '\u2013', '\u2015': '\u2014', '\u2212': '-',
   '\u2032': "'", '\u2033': '"', '\u2024': '.', '\u2027': '\u00b7', '\u2044': '/',
 };
 /** Characters that take no space and are dropped. */
 const INVISIBLE = /[\u200b-\u200d\u2060\ufeff\u00ad]/;
+
+/** Scripts whose letters change shape or combine (and so need a shaping engine), and scripts written right to left. */
+const SCRIPTS: Array<[number, number, string, 'shape' | 'rtl' | 'both']> = [
+  [0x0590, 0x05ff, 'Hebrew', 'rtl'], [0xfb1d, 0xfb4f, 'Hebrew', 'rtl'],
+  [0x0600, 0x06ff, 'Arabic', 'both'], [0x0750, 0x077f, 'Arabic', 'both'], [0x08a0, 0x08ff, 'Arabic', 'both'],
+  [0xfb50, 0xfdff, 'Arabic', 'both'], [0xfe70, 0xfeff, 'Arabic', 'both'],
+  [0x0700, 0x074f, 'Syriac', 'both'], [0x0780, 0x07bf, 'Thaana', 'both'], [0x07c0, 0x07ff, 'N\u2019Ko', 'both'],
+  [0x0900, 0x097f, 'Devanagari', 'shape'], [0x0980, 0x09ff, 'Bengali', 'shape'], [0x0a00, 0x0a7f, 'Gurmukhi', 'shape'],
+  [0x0a80, 0x0aff, 'Gujarati', 'shape'], [0x0b00, 0x0b7f, 'Odia', 'shape'], [0x0b80, 0x0bff, 'Tamil', 'shape'],
+  [0x0c00, 0x0c7f, 'Telugu', 'shape'], [0x0c80, 0x0cff, 'Kannada', 'shape'], [0x0d00, 0x0d7f, 'Malayalam', 'shape'],
+  [0x0d80, 0x0dff, 'Sinhala', 'shape'], [0x0e00, 0x0e7f, 'Thai', 'shape'], [0x0e80, 0x0eff, 'Lao', 'shape'],
+  [0x0f00, 0x0fff, 'Tibetan', 'shape'], [0x1000, 0x109f, 'Myanmar', 'shape'], [0x1780, 0x17ff, 'Khmer', 'shape'],
+  [0x1800, 0x18af, 'Mongolian', 'shape'],
+];
+
+function scriptOf(code: number): (typeof SCRIPTS)[number] | undefined {
+  if (code < 0x0590 || (code > 0x18af && code < 0xfb1d)) return undefined;
+  return SCRIPTS.find(([first, last]) => code >= first && code <= last);
+}
 
 export interface Segment {
   face: FontFace;
@@ -115,39 +233,68 @@ export interface Segment {
 
 /** Picks a face for each character of styled text, and remembers which characters no face had. */
 export class FontSet {
-  private faces = new Map<string, FontFace>();
   /** Characters replaced by "?". */
   readonly missing = new Set<string>();
+  /** Scripts written that need shaping, and right-to-left scripts written. */
+  readonly needsShaping = new Set<string>();
+  readonly rightToLeft = new Set<string>();
+  private body: Family;
+  private mono: Family;
+  private fallbacks: Family[];
+  /** The standard fonts, used for characters no other face has. */
+  private lastBody: Family | undefined;
+  private lastMono: Family | undefined;
 
-  constructor(private body: StandardFamily = 'Helvetica', private mono: StandardFamily = 'Courier') {}
+  constructor(body: StandardFamily = 'Helvetica', options: FontOptions = {}) {
+    const standard = new Map<string, FontFace>();
+    const standardBody = standardFamily(body, standard);
+    const standardMono = standardFamily('Courier', standard);
+    this.body = options.body ? embeddedFamily(options.body) : standardBody;
+    this.mono = options.code ? embeddedFamily(options.code) : standardMono;
+    this.fallbacks = (options.fallback ?? []).map((entry) => embeddedFamily(isFamilyFiles(entry) ? entry : { regular: entry }));
+    if (options.body) this.lastBody = standardBody;
+    if (options.code) this.lastMono = standardMono;
+  }
 
+  /** The main face for a style. */
   face(style: FontStyle): FontFace {
-    const names = FACES[style.mono ? this.mono : this.body];
-    const baseName = names[(style.bold ? 1 : 0) + (style.italic ? 2 : 0)];
-    let face = this.faces.get(baseName);
-    if (!face) this.faces.set(baseName, (face = new StandardFace(baseName)));
-    return face;
+    return (style.mono ? this.mono : this.body)(style);
   }
 
-  /** Split text into runs of one face each. Unknown characters become "?". */
+  private chain(style: FontStyle): FontFace[] {
+    const last = style.mono ? this.lastMono : this.lastBody;
+    return [this.face(style), ...this.fallbacks.map((family) => family(style)), ...(last ? [last(style)] : [])];
+  }
+
+  /** Split text into runs of one face each. Characters no face has become "?". */
   segments(text: string, style: FontStyle): Segment[] {
-    const face = this.face(style);
-    let out = '';
-    for (const char of text.normalize('NFC')) {
+    const chain = this.chain(style);
+    const out: Segment[] = [];
+    const push = (face: FontFace, char: string) => {
+      const last = out[out.length - 1];
+      if (last?.face === face) last.text += char;
+      else out.push({ face, text: char });
+    };
+    for (let char of text.normalize('NFC')) {
       if (INVISIBLE.test(char)) continue;
-      if (face.has(char)) out += char;
-      else if (SUBSTITUTES[char]) out += SUBSTITUTES[char];
-      else if (char === '\t') out += ' ';
-      else {
-        this.missing.add(char);
-        out += '?';
+      if (char === '\t') char = ' ';
+      let face = chain.find((candidate) => candidate.has(char));
+      if (!face && SUBSTITUTES[char]) {
+        char = SUBSTITUTES[char];
+        face = chain.find((candidate) => candidate.has(char));
       }
+      if (!face) {
+        this.missing.add(char);
+        char = '?';
+        face = chain.find((candidate) => candidate.has('?')) ?? chain[chain.length - 1];
+      }
+      const script = scriptOf(char.codePointAt(0)!);
+      if (script) {
+        if (script[3] !== 'rtl') this.needsShaping.add(script[2]);
+        if (script[3] !== 'shape') this.rightToLeft.add(script[2]);
+      }
+      push(face, char);
     }
-    return out ? [{ face, text: out }] : [];
-  }
-
-  /** Faces in the order they were first used, so resource names are stable. */
-  used(): FontFace[] {
-    return Array.from(this.faces.values());
+    return out;
   }
 }

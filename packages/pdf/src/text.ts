@@ -104,6 +104,9 @@ const sum = (parts: MeasuredSegment[]) => parts.reduce((total, part) => total + 
 
 const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u{20000}-\u{3ffff}]/u;
 const WORD_CHAR = /[\p{L}\p{N}]/u;
+/** Characters a line may not start with (closing punctuation, small kana), and ones it may not end with (opening brackets). */
+const NO_LINE_START = /[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u3009\u300b\u3015\u3017\u3019\u301b\uff5d\uff3d\u301f\u30fc\u30fb\u309d\u309e\u30fd\u30fe\u3005\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6.,!?:;)\]}%\u00bb\u201d\u2019]/;
+const NO_LINE_END = /[\uff08\u300c\u300e\u3010\u3008\u300a\u3014\u3016\u3018\u301a\uff5b\uff3b\u301d([{\u00ab\u201c\u2018]/;
 
 function styleFor(marks: Mark[] | undefined, base: BaseStyle, owner: StructElem, uri: string | undefined, link: boolean): RunStyle {
   const has = (mark: Mark) => marks?.includes(mark) ?? false;
@@ -194,11 +197,22 @@ export function pushText(items: Item[], text: string, style: RunStyle, fonts: Fo
       items.push({ kind: 'penalty' });
     } else if (CJK.test(char)) {
       flush();
-      if (items[items.length - 1]?.kind === 'box') items.push({ kind: 'penalty' });
+      const last = items[items.length - 1];
+      if (NO_LINE_START.test(char)) {
+        // No break just before closing punctuation.
+        if (last?.kind === 'penalty' && !last.hyphen) items.pop();
+      } else if (last?.kind === 'box' && !NO_LINE_END.test(last.text.slice(-1))) {
+        items.push({ kind: 'penalty' });
+      }
       word = char;
       flush();
-      items.push({ kind: 'penalty' });
+      if (!NO_LINE_END.test(char)) items.push({ kind: 'penalty' });
     } else {
+      // Latin punctuation right after CJK text stays on its line too.
+      if (!word && NO_LINE_START.test(char)) {
+        const last = items[items.length - 1];
+        if (last?.kind === 'penalty' && !last.hyphen) items.pop();
+      }
       word += char;
       // A hyphen or dash between letters may end a line ("well-|known").
       if ('-\u2013\u2014'.includes(char) && WORD_CHAR.test(chars[index - 1] ?? '') && WORD_CHAR.test(chars[index + 1] ?? '')) {
