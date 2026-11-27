@@ -1,0 +1,138 @@
+/**
+ * Drawing one page: a content stream of PDF operators, plus the link areas on
+ * it. Positions are given from the top of the page, as the layout uses them,
+ * and turned into PDF's bottom-up coordinates here. Text is always inside a
+ * marked-content sequence with an MCID for its structure element; decorations
+ * are marked as artifacts, which screen readers skip.
+ */
+
+import type { FontFace } from './fonts.js';
+import { name, num, serialize } from './serialize.js';
+import type { StructElem, StructProps } from './structure.js';
+import type { MeasuredSegment, RGB, RunStyle } from './text.js';
+
+/** Resource names for the fonts, shared by all pages so each font is written once. */
+export class FontResources {
+  private names = new Map<FontFace, string>();
+
+  nameOf(face: FontFace): string {
+    let key = this.names.get(face);
+    if (!key) this.names.set(face, (key = `F${this.names.size + 1}`));
+    return key;
+  }
+
+  entries(): Array<[string, FontFace]> {
+    return Array.from(this.names, ([face, key]) => [key, face]);
+  }
+}
+
+export interface LinkArea {
+  /** [left, bottom, right, top] in PDF coordinates. */
+  rect: [number, number, number, number];
+  uri: string;
+  /** The structure element of the link text (the Link element, or one inside it). */
+  owner: StructElem;
+}
+
+export interface TextPiece {
+  x: number;
+  /** Baseline, from the top of the page. */
+  y: number;
+  style: RunStyle;
+  parts: MeasuredSegment[];
+}
+
+const color = (rgb: RGB, op: 'rg' | 'RG') => `${num(rgb[0])} ${num(rgb[1])} ${num(rgb[2])} ${op}`;
+
+function hex(bytes: string): string {
+  let out = '<';
+  for (let index = 0; index < bytes.length; index += 1) out += bytes.charCodeAt(index).toString(16).padStart(2, '0');
+  return `${out}>`;
+}
+
+// Control point distance for drawing a quarter circle with one cubic Bezier.
+const KAPPA = 0.5522847498;
+
+export class Canvas {
+  private ops: string[] = [];
+  readonly links: LinkArea[] = [];
+  private nextMcid = 0;
+
+  constructor(readonly page: number, readonly height: number, private fonts: FontResources) {}
+
+  private y(top: number): number {
+    return this.height - top;
+  }
+
+  /** Content of a structure element. */
+  tag(elem: StructElem, props: Pick<StructProps, 'actualText'> | undefined, draw: () => void): void {
+    const mcid = this.nextMcid;
+    this.nextMcid += 1;
+    elem.addContent({ page: this.page, mcid });
+    const list = serialize({ MCID: mcid, ActualText: props?.actualText });
+    this.ops.push(`${serialize(name(elem.type))} ${list} BDC`);
+    draw();
+    this.ops.push('EMC');
+  }
+
+  /** Decoration that is not content (backgrounds, rules, underlines). */
+  artifact(draw: () => void): void {
+    this.ops.push('/Artifact BMC');
+    draw();
+    this.ops.push('EMC');
+  }
+
+  text(pieces: TextPiece[]): void {
+    const ops = ['BT'];
+    let fill = '';
+    for (const piece of pieces) {
+      const next = color(piece.style.color, 'rg');
+      if (next !== fill) ops.push((fill = next));
+      let x = piece.x;
+      for (const part of piece.parts) {
+        const bytes = part.face.encode(part.text);
+        if (bytes) ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 0 1 ${num(x)} ${num(this.y(piece.y))} Tm ${hex(bytes)} Tj`);
+        x += part.width;
+      }
+    }
+    ops.push('ET');
+    this.ops.push(ops.join('\n'));
+  }
+
+  fillRect(x: number, top: number, width: number, height: number, rgb: RGB): void {
+    this.ops.push(`${color(rgb, 'rg')} ${num(x)} ${num(this.y(top + height))} ${num(width)} ${num(height)} re f`);
+  }
+
+  strokeRect(x: number, top: number, width: number, height: number, rgb: RGB, lineWidth: number): void {
+    this.ops.push(`${color(rgb, 'RG')} ${num(lineWidth)} w ${num(x)} ${num(this.y(top + height))} ${num(width)} ${num(height)} re S`);
+  }
+
+  polyline(points: Array<[number, number]>, rgb: RGB, lineWidth: number): void {
+    const path = points.map(([x, top], index) => `${num(x)} ${num(this.y(top))} ${index ? 'l' : 'm'}`).join(' ');
+    this.ops.push(`${color(rgb, 'RG')} ${num(lineWidth)} w 1 J 1 j ${path} S`);
+  }
+
+  circle(cx: number, cy: number, r: number, rgb: RGB, mode: 'fill' | 'stroke', lineWidth = 1): void {
+    const y = this.y(cy);
+    const k = r * KAPPA;
+    const p = (dx: number, dy: number) => `${num(cx + dx)} ${num(y + dy)}`;
+    const path = [
+      `${p(r, 0)} m`,
+      `${p(r, k)} ${p(k, r)} ${p(0, r)} c`,
+      `${p(-k, r)} ${p(-r, k)} ${p(-r, 0)} c`,
+      `${p(-r, -k)} ${p(-k, -r)} ${p(0, -r)} c`,
+      `${p(k, -r)} ${p(r, -k)} ${p(r, 0)} c`,
+    ].join(' ');
+    this.ops.push(mode === 'fill' ? `${color(rgb, 'rg')} ${path} f` : `${color(rgb, 'RG')} ${num(lineWidth)} w ${path} S`);
+  }
+
+  /** A clickable area. Neighbouring areas for the same URL on the same line are joined by the caller. */
+  link(x: number, top: number, width: number, height: number, uri: string, owner: StructElem): void {
+    this.links.push({ rect: [x, this.y(top + height), x + width, this.y(top)], uri, owner });
+  }
+
+  /** The content stream. */
+  content(): string {
+    return this.ops.join('\n');
+  }
+}

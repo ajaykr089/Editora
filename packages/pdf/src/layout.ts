@@ -1,0 +1,358 @@
+/**
+ * Blocks to a flow of line boxes, gaps and page breaks. Every line box knows
+ * its height, how to draw itself at a given position, whether the page may
+ * break after it, and which frames (quote bars, code backgrounds) it is part
+ * of. Pagination then only has to stack them.
+ */
+
+import type { Block, CodeNode, Inline, ListNode, TableNode } from './ast.js';
+import type { FontSet } from './fonts.js';
+import type { Canvas } from './render.js';
+import type { Report } from './report.js';
+import type { StructElem, StructType } from './structure.js';
+import { breakLines, COLORS, inlineItems, pushText, type InlineEnv, type Line, type RGB, type RunStyle } from './text.js';
+
+/** A decoration spanning several lines; drawn on each page from its first to its last line there. */
+export interface Frame {
+  draw(canvas: Canvas, top: number, bottom: number): void;
+}
+
+export interface LineBox {
+  kind: 'line';
+  height: number;
+  /** Distance from the top of the box to the first baseline (list markers line up with it). */
+  baseline: number;
+  /** The page may not break between this line and the next. */
+  keepWithNext: boolean;
+  frames: Frame[];
+  draw(canvas: Canvas, top: number): void;
+}
+
+export interface Gap {
+  kind: 'gap';
+  size: number;
+}
+
+export interface PageBreak {
+  kind: 'break';
+}
+
+export type FlowItem = LineBox | Gap | PageBreak;
+
+export interface LayoutSettings {
+  fontSize: number;
+  lineHeight: number;
+}
+
+export interface LayoutEnv extends InlineEnv {
+  fonts: FontSet;
+  report: Report;
+  settings: LayoutSettings;
+}
+
+interface Ctx {
+  x: number;
+  width: number;
+  parent: StructElem;
+  color: RGB;
+  /** Space between paragraphs here (less inside list items). */
+  paragraphGap: number;
+  frames: Frame[];
+  listDepth: number;
+}
+
+const HEADING_SCALE = [2, 1.6, 1.35, 1.15, 1, 0.9];
+
+export function layoutDocument(blocks: Block[], x: number, width: number, root: StructElem, env: LayoutEnv): FlowItem[] {
+  const { fontSize } = env.settings;
+  return layoutBlocks(blocks, { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0 }, env);
+}
+
+function layoutBlocks(blocks: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  return blocks.flatMap((block) => layoutBlock(block, ctx, env));
+}
+
+function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const { fontSize } = env.settings;
+  switch (block.type) {
+    case 'paragraph':
+      // No space before: a paragraph right after a heading sits close to it, as the heading's own space says.
+      return textBlock(block.children, ctx.parent.child('P'), { size: fontSize }, ctx, env, 0, ctx.paragraphGap, false);
+    case 'heading': {
+      const size = fontSize * HEADING_SCALE[block.level - 1];
+      const elem = ctx.parent.child(`H${block.level}` as StructType);
+      return textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true);
+    }
+    case 'blockquote':
+      return blockquote(block.children, ctx, env);
+    case 'list':
+      return list(block, ctx, env);
+    case 'code':
+      return codeBlock(block, ctx, env);
+    case 'rule':
+      return rule(ctx, env);
+    case 'pageBreak':
+      return [{ kind: 'break' }];
+    case 'image':
+      // Drawn from phase 3; until then the alt text stands in.
+      return textBlock([block], ctx.parent.child('P'), { size: fontSize }, ctx, env, ctx.paragraphGap, ctx.paragraphGap, false);
+    case 'table':
+      return table(block, ctx, env);
+    default:
+      return [];
+  }
+}
+
+/** Baseline position in a line of `height` for text of `size`, centring the font's ascent and descent (CSS half-leading). */
+function baselineIn(height: number, size: number, env: LayoutEnv): number {
+  const face = env.fonts.face({});
+  const ascent = (face.ascent * size) / 1000;
+  const descent = (-face.descent * size) / 1000;
+  return (height - ascent - descent) / 2 + ascent;
+}
+
+function textBlock(
+  inlines: Inline[],
+  owner: StructElem,
+  font: { size: number; bold?: boolean },
+  ctx: Ctx,
+  env: LayoutEnv,
+  gapBefore: number,
+  gapAfter: number,
+  keepAll: boolean,
+): FlowItem[] {
+  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner }, env);
+  const lines = breakLines(items, ctx.width, env.fonts);
+  const boxes = lines.map((line, index): LineBox => {
+    const size = Math.max(font.size, ...line.fragments.map((fragment) => fragment.style.lineSize));
+    const height = size * env.settings.lineHeight;
+    const keep = keepAll || keepLine(index, lines.length);
+    return textLine(line, ctx.x, height, baselineIn(height, size, env), keep, ctx.frames);
+  });
+  return [{ kind: 'gap', size: gapBefore }, ...boxes, { kind: 'gap', size: gapAfter }];
+}
+
+/** Widow and orphan control: a page break needs two lines of a block on each side of it. */
+function keepLine(index: number, count: number): boolean {
+  return index < count - 1 && (index === 0 || index >= count - 2);
+}
+
+function textLine(line: Line, x: number, height: number, baseline: number, keepWithNext: boolean, frames: Frame[], offset = 0): LineBox {
+  return {
+    kind: 'line',
+    height,
+    baseline: offset + baseline,
+    keepWithNext,
+    frames,
+    draw(canvas, top) {
+      drawLine(canvas, line, x, top + offset + baseline, top + offset, height);
+    },
+  };
+}
+
+/** Draw one line: highlights behind the text, the text tagged by its element, then underlines and link areas. */
+export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number, top: number, height: number): void {
+  const { fragments } = line;
+  const backgrounds = fragments.filter((fragment) => fragment.style.background && fragment.width > 0);
+  if (backgrounds.length) {
+    canvas.artifact(() => {
+      for (const fragment of backgrounds) {
+        const { size } = fragment.style;
+        const y = baseline - fragment.style.rise;
+        canvas.fillRect(x + fragment.x - 1, y - size * 0.8, fragment.width + 2, size * 1.05, fragment.style.background!);
+      }
+    });
+  }
+  let index = 0;
+  while (index < fragments.length) {
+    const owner = fragments[index].style.owner;
+    let end = index;
+    while (end + 1 < fragments.length && fragments[end + 1].style.owner === owner) end += 1;
+    const group = fragments.slice(index, end + 1);
+    canvas.tag(owner, undefined, () => {
+      canvas.text(group.map((fragment) => ({ x: x + fragment.x, y: baseline - fragment.style.rise, style: fragment.style, parts: fragment.parts })));
+    });
+    index = end + 1;
+  }
+  const decorated = fragments.filter((fragment) => (fragment.style.underline || fragment.style.strike) && fragment.width > 0);
+  if (decorated.length) {
+    canvas.artifact(() => {
+      for (const fragment of decorated) {
+        const { size, color } = fragment.style;
+        const y = baseline - fragment.style.rise;
+        const thickness = Math.max(0.5, size * 0.05);
+        // Trailing spaces are not underlined.
+        const width = fragment.width - trailingSpace(fragment);
+        if (fragment.style.underline) canvas.fillRect(x + fragment.x, y + size * 0.1, width, thickness, color);
+        if (fragment.style.strike) canvas.fillRect(x + fragment.x, y - size * 0.3, width, thickness, color);
+      }
+    });
+  }
+  for (let start = 0; start < fragments.length; ) {
+    const uri = fragments[start].style.uri;
+    let end = start;
+    while (end + 1 < fragments.length && fragments[end + 1].style.uri === uri) end += 1;
+    if (uri) {
+      const left = x + fragments[start].x;
+      const right = x + fragments[end].x + fragments[end].width;
+      canvas.link(left, top, right - left, height, uri, fragments[start].style.owner);
+    }
+    start = end + 1;
+  }
+}
+
+function trailingSpace(fragment: { parts: Array<{ text: string; width: number; face: { width(text: string): number } }>; style: RunStyle }): number {
+  const last = fragment.parts[fragment.parts.length - 1];
+  if (!last) return 0;
+  const spaces = last.text.length - last.text.trimEnd().length;
+  return spaces ? (last.face.width(' '.repeat(spaces)) * fragment.style.size) / 1000 : 0;
+}
+
+function blockquote(children: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const { fontSize } = env.settings;
+  const left = ctx.x;
+  const bar: Frame = {
+    draw(canvas, top, bottom) {
+      canvas.artifact(() => canvas.fillRect(left, top, 2.5, bottom - top, COLORS.rule));
+    },
+  };
+  const indent = fontSize * 1.3;
+  const inner: Ctx = { ...ctx, x: ctx.x + indent, width: ctx.width - indent, parent: ctx.parent.child('BlockQuote'), color: COLORS.muted, frames: [...ctx.frames, bar] };
+  return [{ kind: 'gap', size: ctx.paragraphGap }, ...layoutBlocks(children, inner, env), { kind: 'gap', size: ctx.paragraphGap }];
+}
+
+type Marker = (canvas: Canvas, right: number, baseline: number) => void;
+
+function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const { fontSize } = env.settings;
+  const face = env.fonts.face({});
+  const start = node.start ?? 1;
+  const labels = node.items.map((_, index) => `${start + index}.`);
+  const labelWidth = node.ordered ? Math.max(...labels.map((label) => (face.width(label) * fontSize) / 1000)) : 0;
+  const gap = fontSize * 0.5;
+  const gutter = Math.max(fontSize * 1.6, labelWidth + gap * 1.5);
+  const elem = ctx.parent.child('L');
+  const out: FlowItem[] = [{ kind: 'gap', size: ctx.paragraphGap }];
+
+  node.items.forEach((item, index) => {
+    const li = elem.child('LI');
+    const task = item.checked !== undefined;
+    const actualText = task ? (item.checked ? '\u2611' : '\u2610') : node.ordered ? undefined : '\u2022';
+    const lbl = li.child('Lbl', actualText ? { actualText } : {});
+    const body = li.child('LBody');
+    const inner: Ctx = { ...ctx, x: ctx.x + gutter, width: ctx.width - gutter, parent: body, paragraphGap: fontSize * 0.25, listDepth: ctx.listDepth + 1 };
+    let flow = layoutBlocks(item.children, inner, env);
+    if (!flow.some((entry) => entry.kind === 'line')) {
+      const height = fontSize * env.settings.lineHeight;
+      flow = [textLine({ fragments: [], width: 0 }, inner.x, height, baselineIn(height, fontSize, env), false, ctx.frames)];
+    }
+    const marker: Marker = task
+      ? (canvas, right, baseline) => drawCheckbox(canvas, right - fontSize * 0.75, baseline, fontSize, item.checked!)
+      : node.ordered
+        ? (canvas, right, baseline) => {
+            const label = labels[index];
+            const style: RunStyle = { font: {}, size: fontSize, rise: 0, lineSize: fontSize, color: ctx.color, owner: lbl };
+            const parts = env.fonts.segments(label, {}).map((segment) => ({ ...segment, width: (segment.face.width(segment.text) * fontSize) / 1000 }));
+            const width = parts.reduce((total, part) => total + part.width, 0);
+            canvas.text([{ x: right - gap - width, y: baseline, style, parts }]);
+          }
+        : (canvas, right, baseline) => drawBullet(canvas, right - fontSize * 0.75, baseline - fontSize * 0.3, fontSize, ctx.listDepth, ctx.color);
+    const first = flow.findIndex((entry) => entry.kind === 'line');
+    const line = flow[first] as LineBox;
+    const right = ctx.x + gutter;
+    flow[first] = {
+      ...line,
+      draw(canvas, top) {
+        canvas.tag(lbl, actualText ? { actualText } : undefined, () => marker(canvas, right, top + line.baseline));
+        line.draw(canvas, top);
+      },
+    };
+    out.push(...flow, { kind: 'gap', size: fontSize * 0.25 });
+  });
+  out.push({ kind: 'gap', size: ctx.paragraphGap });
+  return out;
+}
+
+/** Disc, circle, then square for deeper levels, as browsers draw them. */
+function drawBullet(canvas: Canvas, cx: number, cy: number, fontSize: number, depth: number, color: RGB): void {
+  const kind = depth % 3;
+  const r = fontSize * (kind === 2 ? 0.14 : 0.16);
+  if (kind === 0) canvas.circle(cx, cy, r, color, 'fill');
+  else if (kind === 1) canvas.circle(cx, cy, r - 0.4, color, 'stroke', 0.8);
+  else canvas.fillRect(cx - r, cy - r, r * 2, r * 2, color);
+}
+
+function drawCheckbox(canvas: Canvas, cx: number, baseline: number, fontSize: number, checked: boolean): void {
+  const side = fontSize * 0.72;
+  const left = cx - side / 2;
+  const top = baseline - side * 0.95;
+  if (checked) {
+    canvas.fillRect(left, top, side, side, COLORS.link);
+    canvas.polyline([[left + side * 0.22, top + side * 0.52], [left + side * 0.42, top + side * 0.72], [left + side * 0.78, top + side * 0.3]], [1, 1, 1], Math.max(1, fontSize * 0.1));
+  } else {
+    canvas.strokeRect(left + 0.4, top + 0.4, side - 0.8, side - 0.8, COLORS.muted, 0.8);
+  }
+}
+
+function expandTabs(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      let out = '';
+      for (const char of line) out += char === '\t' ? ' '.repeat(4 - (Array.from(out).length % 4)) : char;
+      return out;
+    })
+    .join('\n');
+}
+
+function codeBlock(node: CodeNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const { fontSize } = env.settings;
+  const size = fontSize * 0.88;
+  const height = size * 1.45;
+  const pad = size * 0.8;
+  const elem = ctx.parent.child('Code');
+  const style: RunStyle = { font: { mono: true }, size, rise: 0, lineSize: size, color: COLORS.text, owner: elem };
+  const items: Parameters<typeof pushText>[0] = [];
+  pushText(items, expandTabs(node.text.replace(/\r\n?/g, '\n').replace(/\n$/, '')), style, env.fonts, true);
+  const lines = breakLines(items, ctx.width - pad * 2, env.fonts, true);
+  const left = ctx.x;
+  const width = ctx.width;
+  const background: Frame = {
+    draw(canvas, top, bottom) {
+      canvas.artifact(() => canvas.fillRect(left, top, width, bottom - top, COLORS.codeBackground));
+    },
+  };
+  const frames = [...ctx.frames, background];
+  const boxes = lines.map((line, index): LineBox => {
+    const first = index === 0;
+    const last = index === lines.length - 1;
+    const box = textLine(line, ctx.x + pad, height, baselineIn(height, size, env), keepLine(index, lines.length), frames, first ? pad : 0);
+    return { ...box, height: height + (first ? pad : 0) + (last ? pad : 0) };
+  });
+  return [{ kind: 'gap', size: ctx.paragraphGap }, ...boxes, { kind: 'gap', size: ctx.paragraphGap }];
+}
+
+function rule(ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const height = env.settings.fontSize;
+  const { x, width } = ctx;
+  return [
+    { kind: 'gap', size: ctx.paragraphGap },
+    {
+      kind: 'line',
+      height,
+      baseline: height / 2,
+      keepWithNext: false,
+      frames: ctx.frames,
+      draw(canvas, top) {
+        canvas.artifact(() => canvas.fillRect(x, top + height / 2 - 0.4, width, 0.8, COLORS.rule));
+      },
+    },
+    { kind: 'gap', size: ctx.paragraphGap },
+  ];
+}
+
+function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  // Drawn as a grid from phase 3; until then the cells follow one another.
+  env.report.warn('Tables are not drawn as tables yet; their cells were written one after another');
+  return node.rows.flatMap((row) => row.cells.flatMap((cell) => layoutBlocks(cell.children, ctx, env)));
+}

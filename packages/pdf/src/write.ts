@@ -1,0 +1,207 @@
+/** The document tree to a PDF file. */
+
+import { inlineText, type Block, type Doc, type Link } from './ast.js';
+import { deflate } from './compress.js';
+import { FontSet, type StandardFamily } from './fonts.js';
+import { layoutDocument, type Frame } from './layout.js';
+import { paginate } from './paginate.js';
+import { Canvas, FontResources } from './render.js';
+import type { Report } from './report.js';
+import { name, PdfFile, Raw, type PdfDict, type Ref } from './serialize.js';
+import { StructElem } from './structure.js';
+
+export type PageSize = 'letter' | 'a4' | { width: number; height: number };
+
+export interface PdfOptions {
+  /** Document title, shown in the viewer's title bar. Defaults to the text of the first heading. */
+  title?: string;
+  author?: string;
+  subject?: string;
+  keywords?: string[];
+  /** Document language, e.g. `en-US` (the default). Screen readers use it to pick a voice. */
+  lang?: string;
+  /** `letter` (the default), `a4`, or a size in points (1/72 inch). */
+  page?: PageSize;
+  /** Page margins in points: one number for all sides, or each side. Default 72 (one inch). */
+  margin?: number | { top?: number; right?: number; bottom?: number; left?: number };
+  /** Body font: one of the fonts every PDF reader has. Default Helvetica. Code uses Courier. */
+  font?: StandardFamily;
+  /** Body text size in points. Default 11. */
+  fontSize?: number;
+  /** Line height as a multiple of the font size. Default 1.35. */
+  lineHeight?: number;
+  /** Links that are not absolute URLs (`/pricing`, `docs/setup`) are resolved against this. Without it they are not clickable. */
+  baseUrl?: string;
+  /** Stored as the creation date. Left out by default, so the same document always gives the same bytes. */
+  date?: Date;
+  /** Compress page content (default true). Turn off to read the content streams while debugging. */
+  compress?: boolean;
+}
+
+export interface PdfResult {
+  data: Uint8Array;
+  pageCount: number;
+}
+
+const PAGES = {
+  letter: { width: 612, height: 792 },
+  a4: { width: 595.28, height: 841.89 },
+};
+
+const OPENABLE = /^(https?|mailto|tel|ftp):/i;
+
+function resolveLinkWith(baseUrl: string | undefined, report: Report): (link: Link) => string | undefined {
+  return (link) => {
+    const href = link.href.trim();
+    if (OPENABLE.test(href)) {
+      try {
+        return new URL(href).href;
+      } catch {
+        return undefined;
+      }
+    }
+    // Anything else with a scheme (javascript:, data:...) is never made clickable.
+    if (/^[a-z][a-z\d+.-]*:/i.test(href)) return undefined;
+    if (href.startsWith('#')) {
+      report.warn('Links to places inside the document are not clickable yet');
+      return undefined;
+    }
+    if (baseUrl) {
+      try {
+        const url = new URL(href, baseUrl);
+        if (OPENABLE.test(url.href)) return url.href;
+      } catch {
+        // Fall through to the warning.
+      }
+    }
+    report.warn('Relative links are not clickable in a PDF; pass baseUrl to resolve them');
+    return undefined;
+  };
+}
+
+function firstHeading(blocks: Block[]): string | undefined {
+  for (const block of blocks) {
+    if (block.type === 'heading') return inlineText(block.children).replace(/\s+/g, ' ').trim() || undefined;
+  }
+  return undefined;
+}
+
+/** PDF date string, in UTC: D:YYYYMMDDHHmmSSZ. */
+function pdfDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `D:${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
+}
+
+function listMissing(missing: Set<string>): string {
+  const chars = Array.from(missing);
+  const shown = chars.slice(0, 12).map((char) => (char.trim() ? char : `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`));
+  return chars.length > 12 ? `${shown.join(' ')} and ${chars.length - 12} more` : shown.join(' ');
+}
+
+export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions = {}): Promise<PdfResult> {
+  const page = typeof options.page === 'object' ? options.page : PAGES[options.page ?? 'letter'];
+  if (!(page.width > 0 && page.height > 0)) throw new RangeError('page width and height must be positive numbers of points');
+  const margin = typeof options.margin === 'object' ? options.margin : { top: options.margin, right: options.margin, bottom: options.margin, left: options.margin };
+  const top = margin.top ?? 72;
+  const right = margin.right ?? 72;
+  const bottom = margin.bottom ?? 72;
+  const left = margin.left ?? 72;
+  const contentWidth = page.width - left - right;
+  const contentHeight = page.height - top - bottom;
+  if (contentWidth < 36 || contentHeight < 36) throw new RangeError('the margins leave less than half an inch for content');
+  const fontSize = options.fontSize ?? 11;
+  if (!(fontSize > 0)) throw new RangeError('fontSize must be a positive number');
+
+  const fonts = new FontSet(options.font ?? 'Helvetica', 'Courier');
+  const root = new StructElem('Document', null);
+  let images = 0;
+  const flow = layoutDocument(doc.children, left, contentWidth, root, {
+    fonts,
+    report,
+    settings: { fontSize, lineHeight: options.lineHeight ?? 1.35 },
+    resolveLink: resolveLinkWith(options.baseUrl, report),
+    onImage: () => {
+      images += 1;
+    },
+  });
+  if (images) report.warn('Images are not drawn yet; their alt text was written instead');
+
+  const pages = paginate(flow, contentHeight);
+  if (!pages.length) pages.push([]);
+
+  const file = new PdfFile();
+  const catalog = file.alloc();
+  const pageTree = file.alloc();
+  const resources = file.alloc();
+  const fontResources = new FontResources();
+  const compress = options.compress !== false;
+  const pageRefs: Ref[] = [];
+
+  for (const [index, placed] of pages.entries()) {
+    const canvas = new Canvas(index, page.height, fontResources);
+    // Frames (quote bars, code backgrounds) first, so they sit behind the text.
+    const extents = new Map<Frame, { top: number; bottom: number }>();
+    for (const { line, top: lineTop } of placed) {
+      for (const frame of line.frames) {
+        const extent = extents.get(frame);
+        const y = top + lineTop;
+        if (extent) extent.bottom = y + line.height;
+        else extents.set(frame, { top: y, bottom: y + line.height });
+      }
+    }
+    for (const [frame, extent] of extents) frame.draw(canvas, extent.top, extent.bottom);
+    for (const { line, top: lineTop } of placed) line.draw(canvas, top + lineTop);
+
+    const content = canvas.content();
+    const packed = compress ? await deflate(content) : null;
+    const contents = packed === null ? file.addStream({}, content) : file.addStream({ Filter: name('FlateDecode') }, packed);
+    const pageRef = file.alloc();
+    const annots = canvas.links.map((link) =>
+      file.add({
+        Type: name('Annot'),
+        Subtype: name('Link'),
+        Rect: link.rect,
+        Border: [0, 0, 0],
+        F: 4,
+        Contents: link.uri,
+        A: { S: name('URI'), URI: new Raw(`(${link.uri.replace(/[\\()]/g, (char) => `\\${char}`)})`) },
+      }),
+    );
+    file.set(pageRef, {
+      Type: name('Page'),
+      Parent: pageTree,
+      MediaBox: [0, 0, page.width, page.height],
+      Resources: resources,
+      Contents: contents,
+      Annots: annots.length ? annots : undefined,
+    });
+    pageRefs.push(pageRef);
+  }
+
+  const fontDict: PdfDict = {};
+  for (const [key, face] of fontResources.entries()) fontDict[key] = face.write(file);
+  file.set(resources, { Font: fontDict, ProcSet: [name('PDF'), name('Text')] });
+  file.set(pageTree, { Type: name('Pages'), Kids: pageRefs, Count: pageRefs.length });
+
+  const title = options.title ?? firstHeading(doc.children);
+  const lang = options.lang ?? 'en-US';
+  file.set(catalog, {
+    Type: name('Catalog'),
+    Pages: pageTree,
+    Lang: lang,
+    ViewerPreferences: title ? { DisplayDocTitle: true } : undefined,
+  });
+  const info = file.add({
+    Title: title,
+    Author: options.author,
+    Subject: options.subject,
+    Keywords: options.keywords?.length ? options.keywords.join(', ') : undefined,
+    Producer: '@editora/pdf',
+    CreationDate: options.date ? pdfDate(options.date) : undefined,
+  });
+
+  if (fonts.missing.size) {
+    report.warn(`Characters the standard PDF fonts cannot show were replaced by "?": ${listMissing(fonts.missing)}`);
+  }
+  return { data: file.build(catalog, info), pageCount: pageRefs.length };
+}
