@@ -1,0 +1,71 @@
+{
+  "name": "@editora/pdf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Write real text PDFs from rich-text content with no dependencies: selectable, searchable text, headings, lists, links, code and page breaks, with warnings for anything the PDF cannot hold. Takes any editor format via @editora/rich-text-convert.",
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/pdf"
+  },
+  "homepage": "https://editora-ecosystem.netlify.app/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.json",
+    "dev": "vite build --watch",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vite": "^7.3.1",
+    "vitest": "^1.0.0"
+  },
+  "peerDependencies": {
+    "@editora/rich-text-convert": ">=0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@editora/rich-text-convert": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pdf",
+    "pdf-export",
+    "export",
+    "rich-text",
+    "tiptap",
+    "lexical",
+    "prosemirror",
+    "editor",
+    "editora"
+  ]
+}
