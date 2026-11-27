@@ -45,6 +45,7 @@ and each difference becomes a warning:
 | Portable Text | Checkboxes, list start numbers, inline images; rules, images and tables become blocks your schema must define | `Portable Text lists have no start number...` |
 | Editor.js | Code language; merged cells; mixed bullet/numbered nesting. Editor.js strips inline tags no tool allows: underline, highlight and inline code need the Underline, Marker and InlineCode tools, and strike, sub and superscript have no official tool | `Editor.js keeps "underline" only when the Underline (@editorjs/underline) inline tool is registered` |
 | Slate / Plate | List start numbers; Plate checkboxes | `Slate lists have no start number...` |
+| Tiptap, ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js | Page breaks (none has a standard page-break node). HTML keeps them as Editora's page-break `<div>`, which also breaks the page when printed; Markdown keeps them as that same raw HTML | `Page breaks were dropped; Lexical has no built-in page-break node` |
 | Any | Unknown nodes (mentions, callouts, embeds...) are unwrapped to their text or dropped | `Unsupported block "callout" was unwrapped` |
 
 Repeated warnings are collapsed (`... (12 times)`), so the list stays readable for a whole site migration.

@@ -180,6 +180,9 @@ export function writeEditorJs(doc: Doc, report: Report, options: EditorJsWriteOp
         case 'rule':
           blocks.push({ id: id(), type: 'delimiter', data: {} });
           break;
+        case 'pageBreak':
+          report.warn('Page breaks were dropped; Editor.js has no page-break block');
+          break;
         case 'image':
           blocks.push({ id: id(), type: 'image', data: { file: { url: node.src }, caption: node.alt ?? '', withBorder: false, stretched: false, withBackground: false } });
           break;
