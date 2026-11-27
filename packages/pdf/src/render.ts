@@ -16,6 +16,7 @@ export class FontResources {
   private names = new Map<FontFace, string>();
 
   nameOf(face: FontFace): string {
+    face = face.base ?? face;
     let key = this.names.get(face);
     if (!key) this.names.set(face, (key = `F${this.names.size + 1}`));
     return key;
@@ -91,7 +92,14 @@ export class Canvas {
       let x = piece.x;
       for (const part of piece.parts) {
         const bytes = part.face.encode(part.text);
-        if (bytes) ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 0 1 ${num(x)} ${num(this.y(piece.y))} Tm ${hex(bytes)} Tj`);
+        if (bytes) {
+          const fake = part.face.synthetic;
+          // Faked italic slants the text; faked bold also strokes the outlines in the text colour.
+          const skew = fake?.italic ? 0.2 : 0;
+          if (fake?.bold) ops.push(`${color(piece.style.color, 'RG')} ${num(piece.style.size * 0.035)} w 2 Tr`);
+          ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 ${num(skew)} 1 ${num(x)} ${num(this.y(piece.y))} Tm ${hex(bytes)} Tj`);
+          if (fake?.bold) ops.push('0 Tr');
+        }
         x += part.width;
       }
     }

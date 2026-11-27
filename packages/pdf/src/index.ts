@@ -25,5 +25,7 @@ export async function writePdf(doc: Doc, options: PdfOptions = {}): Promise<PdfW
 }
 
 export type { Block, Doc, Inline, Mark } from './ast.js';
-export type { StandardFamily } from './fonts.js';
+export type { FontFamilyFiles, FontOptions, StandardFamily } from './fonts.js';
+export type { FontSource } from './embedded.js';
+export { PdfFontError } from './sfnt.js';
 export type { PageSize, PdfOptions } from './write.js';

@@ -2,7 +2,7 @@
 
 import { inlineText, type Block, type Doc, type Link } from './ast.js';
 import { deflate } from './compress.js';
-import { FontSet, type StandardFamily } from './fonts.js';
+import { FontSet, type FontOptions, type StandardFamily } from './fonts.js';
 import { layoutDocument, type Frame } from './layout.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
@@ -26,6 +26,11 @@ export interface PdfOptions {
   margin?: number | { top?: number; right?: number; bottom?: number; left?: number };
   /** Body font: one of the fonts every PDF reader has. Default Helvetica. Code uses Courier. */
   font?: StandardFamily;
+  /**
+   * Font files (.ttf, .otf, .ttc) to embed: a body or code family that replaces the standard font, and fallbacks for
+   * characters it lacks, such as other scripts. Only the glyphs used are embedded from TrueType fonts.
+   */
+  fonts?: FontOptions;
   /** Body text size in points. Default 11. */
   fontSize?: number;
   /** Line height as a multiple of the font size. Default 1.35. */
@@ -112,7 +117,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const fontSize = options.fontSize ?? 11;
   if (!(fontSize > 0)) throw new RangeError('fontSize must be a positive number');
 
-  const fonts = new FontSet(options.font ?? 'Helvetica', 'Courier');
+  const fonts = new FontSet(options.font ?? 'Helvetica', options.fonts);
   const root = new StructElem('Document', null);
   let images = 0;
   const flow = layoutDocument(doc.children, left, contentWidth, root, {
@@ -179,7 +184,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   }
 
   const fontDict: PdfDict = {};
-  for (const [key, face] of fontResources.entries()) fontDict[key] = face.write(file);
+  for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
   file.set(resources, { Font: fontDict, ProcSet: [name('PDF'), name('Text')] });
   file.set(pageTree, { Type: name('Pages'), Kids: pageRefs, Count: pageRefs.length });
 
@@ -201,7 +206,14 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   });
 
   if (fonts.missing.size) {
-    report.warn(`Characters the standard PDF fonts cannot show were replaced by "?": ${listMissing(fonts.missing)}`);
+    const which = options.fonts ? 'the fonts' : 'the standard PDF fonts';
+    report.warn(`Characters ${which} cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ${listMissing(fonts.missing)}`);
+  }
+  if (fonts.needsShaping.size) {
+    report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping, which is not supported yet: letters may not join or combine correctly`);
+  }
+  if (fonts.rightToLeft.size) {
+    report.warn(`Right-to-left text (${Array.from(fonts.rightToLeft).join(', ')}) was written left to right`);
   }
   return { data: file.build(catalog, info), pageCount: pageRefs.length };
 }
