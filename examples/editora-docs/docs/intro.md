@@ -8,6 +8,10 @@ keywords: [editora, documentation, ecosystem, editor, react, plugins]
 
 Official documentation for the Editora ecosystem covering editor runtime, React integration, plugins, themes, icons, and UI packages.
 
+:::tip New in the UI kit
+26 new components, 21 headless hooks, `asChild`, 13 copyable blocks, `editora diff`, Vue and Svelte typings and a theme builder. See [What's new](./whats-new.md), or start with a [tutorial](./tutorials/build-pages-from-blocks.md).
+:::
+
 ## Ecosystem packages
 
 - `@editora/core`
@@ -44,7 +48,8 @@ See [Content tools](./content-tools/overview).
 
 1. Start with `Getting Started`.
 2. Pick your package path (`Editor`, `UI`, `Icons`).
-3. Use `Examples` for integration patterns and `Advanced/Live Playground` for interactive MDX demos.
+3. Follow a tutorial: [pages from blocks](./tutorials/build-pages-from-blocks.md), [headless hooks with Tailwind](./tutorials/headless-with-tailwind.md) or [theme your app](./tutorials/theme-your-app.md).
+4. Use `Examples` for integration patterns and `Advanced/Live Playground` for interactive MDX demos.
 
 ## Quick links
 

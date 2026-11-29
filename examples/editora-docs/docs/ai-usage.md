@@ -96,6 +96,8 @@ npx @editora/cli add editor
 npx @editora/cli add toast
 ```
 
+To own the code instead (shadcn style), copy it: `npx @editora/cli add button --copy`, or a whole page section with `npx @editora/cli add block-pricing`. `npx @editora/cli diff` shows what changed in those copies later. When an assistant writes custom markup, point it at the [headless hooks](./ui-react/headless.md) (`useHeadlessSelect`, `useHeadlessDialog` …): they add the accessibility and keyboard behaviour to its own elements. See [What's new](./whats-new.md) for the full list.
+
 ## Prompting rules
 
 1. Use real imports from `@editora/*`.

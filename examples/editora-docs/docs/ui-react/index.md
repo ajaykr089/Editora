@@ -25,6 +25,8 @@ You can use it either as:
 - a standalone web component via `import '@editora/ui-sortable'`
 - a standalone React wrapper via `import { Sortable } from '@editora/ui-sortable/react'`
 
+New in 0.7–0.9: typography, spinner, input and button groups, data list, chat and AI components, [21 headless hooks](./headless.md), `asChild` on trigger parts, and [copyable blocks](./blocks.md). See [What's new](../whats-new.md).
+
 ## Quick Start
 
 ```tsx
@@ -61,6 +63,10 @@ It demonstrates `@editora/ui-react` components working together across routing, 
 | `FloatingToolbar`, `BlockControls`, `CommandPalette`, `SelectionPopup`, `PluginPanel` | Component exports | Editor-specific surfaces |
 | `Form`, `useForm`, `useFloating` | Component + hooks | Form and floating behavior |
 | `Box`, `Flex`, `Grid`, `Section`, `Container`, `Sidebar`, `Breadcrumb`, `AppHeader`, `Drawer`, `Layout`, `Kbd`, `Shortcut` | Component exports | Layout system plus server-safe keycap surfaces |
+| `Heading`, `Text`, `Prose`, `Spinner`, `AccessibleIcon`, `Announcer`, `announce` | Component exports | Typography and feedback ([typography](./interactive/typography.md), [spinner](./interactive/spinner.md), [announcer](./interactive/announcer.md)) |
+| `ButtonGroup`, `InputGroup`, `NativeSelect`, `Item`, `ItemGroup`, `DataList` | Component exports | Groups, list rows and label/value lists ([input group](./form-inputs/input-group.md), [item](./interactive/item.md), [data list](./interactive/data-list.md)) |
+| `Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller`, `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question`, `Questionnaire` | Component exports | Chat and AI interfaces ([chat](./interactive/chat.md), [questionnaire](./interactive/questionnaire.md)) |
+| `useHeadlessDialog`, `useHeadlessSelect`, `useHeadlessCombobox`, `useHeadlessMenu`, `useHeadlessToaster` and 16 more | Hooks | Behaviour on your own markup ([headless hooks](./headless.md)) |
 | `ThemeProvider`, `useTheme` | Provider + hook | Theme control |
 | `DialogProvider`, `useDialog`, `AlertDialogProvider`, `useAlertDialog` | Providers/hooks | Dialog state APIs |
 | `Icon` | Component export | Icon wrapper |
