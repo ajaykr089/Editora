@@ -27,6 +27,8 @@ export interface StructProps {
   scope?: 'Row' | 'Column';
   rowspan?: number;
   colspan?: number;
+  /** Lists: how items are numbered or marked. */
+  listNumbering?: 'Disc' | 'Circle' | 'Square' | 'Decimal' | 'None';
 }
 
 export class StructElem {

@@ -69,6 +69,10 @@ const KAPPA = 0.5522847498;
 export class Canvas {
   private ops: string[] = [];
   readonly links: LinkArea[] = [];
+  /** The element of each marked-content sequence, by MCID: this page's row of the parent tree. */
+  readonly marks: StructElem[] = [];
+  /** Where headings start on this page, for bookmarks and links inside the document. */
+  readonly anchors: Array<{ id: string; top: number }> = [];
   private nextMcid = 0;
   /** Inside an artifact (a repeated table header), content is drawn without structure tags. */
   private artifactDepth = 0;
@@ -88,6 +92,7 @@ export class Canvas {
     const mcid = this.nextMcid;
     this.nextMcid += 1;
     elem.addContent({ page: this.page, mcid });
+    this.marks.push(elem);
     const list = serialize({ MCID: mcid, ActualText: props?.actualText });
     this.ops.push(`${serialize(name(elem.type))} ${list} BDC`);
     draw();
@@ -95,13 +100,13 @@ export class Canvas {
   }
 
   /** Decoration that is not content (backgrounds, rules, underlines). */
-  artifact(draw: () => void): void {
+  artifact(draw: () => void, pagination?: 'Header' | 'Footer'): void {
     if (this.artifactDepth) {
       draw();
       return;
     }
     this.artifactDepth += 1;
-    this.ops.push('/Artifact BMC');
+    this.ops.push(pagination ? `/Artifact <</Type /Pagination/Subtype /${pagination}>> BDC` : '/Artifact BMC');
     draw();
     this.ops.push('EMC');
     this.artifactDepth -= 1;
@@ -173,7 +178,14 @@ export class Canvas {
 
   /** A clickable area. Neighbouring areas for the same URL on the same line are joined by the caller. */
   link(x: number, top: number, width: number, height: number, uri: string, owner: StructElem): void {
+    // Links in repeated table headers would be a second annotation for the same text.
+    if (this.artifactDepth) return;
     this.links.push({ rect: [x, this.y(top + height), x + width, this.y(top)], uri, owner });
+  }
+
+  /** A place a link or bookmark can go to (the top of a heading). */
+  anchor(id: string, top: number): void {
+    if (!this.artifactDepth) this.anchors.push({ id, top });
   }
 
   /** The content stream. */

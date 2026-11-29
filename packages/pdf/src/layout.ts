@@ -5,7 +5,7 @@
  * of. Pagination then only has to stack them.
  */
 
-import type { Block, CodeNode, ImageNode, Inline, ListNode } from './ast.js';
+import { inlineText, type Block, type CodeNode, type ImageNode, type Inline, type ListNode } from './ast.js';
 import type { FontSet } from './fonts.js';
 import type { Canvas } from './render.js';
 import type { Report } from './report.js';
@@ -53,6 +53,23 @@ export interface LayoutEnv extends InlineEnv {
   fonts: FontSet;
   report: Report;
   settings: LayoutSettings;
+  /** Headings in document order, with the anchor id links and bookmarks use. */
+  headings: Heading[];
+}
+
+export interface Heading {
+  id: string;
+  level: number;
+  title: string;
+}
+
+/** A heading's anchor: lower case, punctuation dropped, spaces as hyphens (as GitHub and most Markdown tools do). */
+export function slug(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
 }
 
 export interface Ctx {
@@ -90,7 +107,25 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     case 'heading': {
       const size = fontSize * HEADING_SCALE[block.level - 1];
       const elem = ctx.parent.child(`H${block.level}` as StructType);
-      return textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true);
+      const title = inlineText(block.children).replace(/\s+/g, ' ').trim();
+      // Repeated headings get -1, -2... like GitHub.
+      const base = slug(title) || 'section';
+      let id = base;
+      for (let count = 1; env.headings.some((heading) => heading.id === id); count += 1) id = `${base}-${count}`;
+      env.headings.push({ id, level: block.level, title });
+      const flow = textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true);
+      const first = flow.findIndex((entry) => entry.kind === 'line');
+      if (first >= 0) {
+        const line = flow[first] as LineBox;
+        flow[first] = {
+          ...line,
+          draw(canvas, top) {
+            canvas.anchor(id, top);
+            line.draw(canvas, top);
+          },
+        };
+      }
+      return flow;
     }
     case 'blockquote':
       return blockquote(block.children, ctx, env);
@@ -253,7 +288,8 @@ function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const labelWidth = node.ordered ? Math.max(...labels.map((label) => (face.width(label) * fontSize) / 1000)) : 0;
   const gap = fontSize * 0.5;
   const gutter = Math.max(fontSize * 1.6, labelWidth + gap * 1.5);
-  const elem = ctx.parent.child('L');
+  const task = node.items.some((item) => item.checked !== undefined);
+  const elem = ctx.parent.child('L', { listNumbering: node.ordered ? 'Decimal' : task ? 'None' : (['Disc', 'Circle', 'Square'] as const)[ctx.listDepth % 3] });
   const out: FlowItem[] = [{ kind: 'gap', size: ctx.paragraphGap }];
 
   node.items.forEach((item, index) => {
@@ -332,7 +368,8 @@ function codeBlock(node: CodeNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const size = fontSize * 0.88;
   const height = size * 1.45;
   const pad = size * 0.8;
-  const elem = ctx.parent.child('Code');
+  // Code is an inline-level structure type, so a code block is a paragraph of code.
+  const elem = ctx.parent.child('P').child('Code');
   const style: RunStyle = { font: { mono: true }, size, rise: 0, lineSize: size, color: COLORS.text, owner: elem };
   const items: Parameters<typeof pushText>[0] = [];
   pushText(items, expandTabs(node.text.replace(/\r\n?/g, '\n').replace(/\n$/, '')), style, env.fonts, true);

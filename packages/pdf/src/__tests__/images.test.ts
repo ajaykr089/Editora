@@ -5,7 +5,8 @@ import { writePdf, type PdfOptions } from '../index.js';
 import { parsePdf } from './parse.js';
 
 const doc = (...children: Block[]): Doc => ({ type: 'doc', children });
-const image = (src: string, alt?: string): Block => ({ type: 'image', src, ...(alt ? { alt } : {}) });
+// Alt text by default: images without it get a warning (screen readers cannot describe them).
+const image = (src: string, alt = 'picture'): Block => ({ type: 'image', src, ...(alt ? { alt } : {}) });
 const p = (...children: Inline[]): Block => ({ type: 'paragraph', children });
 
 // ---- building test images ---------------------------------------------------------
