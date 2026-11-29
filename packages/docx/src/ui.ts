@@ -224,7 +224,7 @@ const FORMATTING: Array<[RegExp, string]> = [
   [/^Font sizes were not kept/, 'font sizes'],
   [/^Text colours were not kept/, 'text colours'],
   [/^Paragraph alignment was not kept/, 'alignment'],
-  [/^Page and column breaks were dropped/, 'page breaks'],
+  [/^Column breaks were dropped/, 'column breaks'],
 ];
 const INFERRED: Array<[RegExp, string]> = [
   [/^Headings were inferred/, 'headings from text size'],
