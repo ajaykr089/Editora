@@ -161,3 +161,17 @@ describe('theme.applyTheme', () => {
     expect(deriveForegroundOnPrimary({ colors: { ...defaultTokens.colors, primary: '#7c3aed', foregroundOnPrimary: '#f0f0f0' } }, base)).toEqual({});
   });
 });
+
+describe('accent palettes and status colours', () => {
+  it('an accent palette changes the brand colours, not the warning colour', async () => {
+    const { createThemeTokens } = await import('../theme');
+    for (const mode of ['light', 'dark'] as const) {
+      const base = createThemeTokens({}, { mode }).colors;
+      for (const accentPalette of ['blue', 'green', 'red', 'gray'] as const) {
+        const tokens = createThemeTokens({}, { mode, accentPalette }).colors;
+        expect(tokens.primary).not.toBe(base.primary);
+        expect(tokens.warning).toBe(base.warning);
+      }
+    }
+  });
+});
