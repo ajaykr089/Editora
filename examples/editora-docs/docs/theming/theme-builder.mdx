@@ -1,6 +1,6 @@
 ---
 title: "Theme builder"
-description: "Pick an accent or your brand colour, light or dark, corner radius, density and font, preview the Editora components, and copy the theme as React or CSS."
+description: "Build an Editora theme for light and dark mode together: brand colour, neutrals, status colours, shape, shadows and type, with contrast checks that fix themselves, presets, a shareable link, and React, CSS, Tailwind or JSON output."
 sidebar_label: "Theme builder"
 keywords: [theme builder, design tokens, brand colour, dark mode, css variables]
 ---
@@ -9,7 +9,20 @@ import ThemeBuilder from '@site/src/components/ThemeBuilder';
 
 # Theme builder
 
-Choose the settings on the left; the preview shows real Editora components with that theme, and the contrast figures check text against its background (WCAG AA needs 4.5:1 for body text). Copy the result as a React snippet, or as CSS variables for apps without React.
+Build one theme for **light and dark mode together**:
+
+1. **Start** from a preset, or from the default.
+2. **Choose** your brand colour, neutrals (cool slate, neutral zinc, warm stone, editorial sand), status colours, corners, shadows, fonts, text size and density.
+3. **Watch** both previews update. They are real Editora components: a form with an error, tabs, a table, alerts, a chart and some markup of your own.
+4. **Check the contrast list.** It tests text, buttons, focus and status colours in both modes against WCAG AA. **Fix** adjusts a failing colour just enough to pass.
+5. **Copy the result:**
+   - React, with both modes;
+   - CSS that follows the system's dark mode;
+   - an `applySystemTheme()` call;
+   - the Tailwind setup;
+   - or JSON to import later.
+
+   **Copy link** shares the exact theme with your team.
 
 <ThemeBuilder />
 
