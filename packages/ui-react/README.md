@@ -27,8 +27,9 @@
 
 ## Features
 
-- **A broad catalog**: inputs and forms, pickers, tables, tabs, menus, dialogs, drawers, charts, a calendar and a Gantt
-  planner. [The full list](#components).
+- **A broad catalog**: inputs and forms, pickers, tables, tabs, menus, dialogs, drawers, charts, chat and AI
+  components, a calendar and a Gantt planner. [The full list](#components).
+- **Headless hooks** for your own markup and styles, **`asChild`**, and **copyable blocks**, as in shadcn/ui and Radix.
 - **Typed props and events.** Callbacks receive a typed `detail`, not a raw DOM event.
 - **Forms that validate**: `<Form>` collects the values of the controls inside it, and `useForm()` drives it.
 - **Promise dialogs**: `await dialog.confirm({...})`, with providers that work in React `StrictMode`.
@@ -38,6 +39,19 @@
   custom elements underneath.
 
 ## What's new
+
+**0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
+
+- **21 headless hooks**, the behaviour of a component on your own markup and styles (Tailwind or any CSS): `useHeadlessDialog`, `…Popover`, `…Menu`, `…ContextMenu`, `…Tabs`, `…Listbox`, `…Select`, `…Combobox`, `…Accordion`, `…Collapsible`, `…Tooltip`, `…HoverCard`, `…ToggleGroup`, `…Toolbar`, `…Checkbox`, `…Switch`, `…RadioGroup`, `…Slider`, `…NavigationMenu`, `…ScrollArea`, `…Toaster`. [Below](#headless-hooks), and a [tutorial](https://editora-ecosystem.netlify.app/docs/tutorials/headless-with-tailwind).
+- **`asChild`** on `Popover.Trigger`, `HoverCard.Trigger`, `Dropdown.Trigger`, `Menu.Trigger`, `Accordion.Trigger`, `NavigationMenu.Trigger` and `NavigationMenu.Link`: render your own element, a router `<Link>` for example, with the part's behaviour.
+- **13 copyable blocks** (sign in, sign up, pricing, orders, checkout, team, FAQ, dashboard, app shell, chat, settings, empty state, 404): `npx @editora/cli add block-pricing`. [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks).
+- Dark mode is now tested on every story; this fixed contrast in Dock, Animated list, Multi select, Toggle group and Number ticker. Touch works for the slider, the context menu's long press and toast swipes.
+
+**0.7.0 and 0.8.0** (2026-11-28)
+
+- New components: `Heading`, `Text`, `Prose`, `Spinner`, `AccessibleIcon`, `Announcer` (and `announce()`), `ButtonGroup`, `InputGroup`, `NativeSelect`, `Item`, `ItemGroup`, `DataList`, and for chat and AI interfaces `Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller`, `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question`, `Questionnaire`.
+- `Chart` draws `pie` and `radar` charts; `Button` has `outline`, `soft`, `surface` and `link` looks.
+- A [Tailwind preset](https://editora-ecosystem.netlify.app/docs/theming/tailwind) whose utilities read the theme (`bg-ui-surface`, `text-ui-muted`, …), and a [theme builder](https://editora-ecosystem.netlify.app/docs/theming/theme-builder).
 
 **0.6.0**
 
@@ -553,8 +567,47 @@ More hooks: `useHover`, `useFocus`, `useRole`, `useListNavigation` and `useTypea
 `Box`, `Flex`, `Grid`, `Section`, `Container`, `Separator`, `Slot`, `VisuallyHidden`,
 `Accordion`, `Collapsible`, `Stepper`, `Wizard`, `DirectionProvider`
 
+**Text and feedback:**
+`Heading`, `Text`, `Prose`, `Kbd`, `CodeBlock`, `Spinner`, `AccessibleIcon`, `Announcer`
+
+**Lists, groups and media:**
+`Item`, `ItemGroup`, `DataList`, `ButtonGroup`, `InputGroup`, `NativeSelect`, `Carousel`
+
+**Chat and AI:**
+`Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller`, `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question`, `Questionnaire`
+
 **Providers and hooks:**
 `DialogProvider`, `useDialog`, `AlertDialogProvider`, `useAlertDialog`, `ThemeProvider`, `useTheme`, `useForm`, `useFloating`
+
+**Headless hooks** (your markup, Editora's behaviour): `useHeadlessDialog`, `useHeadlessPopover`, `useHeadlessMenu`, `useHeadlessContextMenu`, `useHeadlessTabs`, `useHeadlessListbox`, `useHeadlessSelect`, `useHeadlessCombobox`, `useHeadlessAccordion`, `useHeadlessCollapsible`, `useHeadlessTooltip`, `useHeadlessHoverCard`, `useHeadlessToggleGroup`, `useHeadlessToolbar`, `useHeadlessCheckbox`, `useHeadlessSwitch`, `useHeadlessRadioGroup`, `useHeadlessSlider`, `useHeadlessNavigationMenu`, `useHeadlessScrollArea`, `useHeadlessToaster`
+
+## Headless hooks
+
+When you want your own markup and classes, the headless hooks give you the behaviour only. They handle roles, keyboard, focus, dismissal, positioning and form values, and they render nothing:
+
+```tsx
+import { useHeadlessSelect } from '@editora/ui-react';
+
+function PlanSelect() {
+  const select = useHeadlessSelect({ name: 'plan', placeholder: 'Choose a plan' });
+  return (
+    <>
+      <label htmlFor="plan">Plan</label>
+      <button id="plan" ref={select.triggerRef} className="rounded-md border px-3"><span data-select-value /></button>
+      <div ref={select.listboxRef} hidden className="rounded-md border bg-white p-1 shadow">
+        <div data-option data-value="free" className="data-[highlighted]:bg-gray-100">Free</div>
+        <div data-option data-value="pro" className="data-[highlighted]:bg-gray-100">Pro</div>
+      </div>
+    </>
+  );
+}
+```
+
+Guide: [Headless hooks]({DOCS}/ui-react/headless). Without React, the same controllers are in `@editora/ui-core/headless` (`createSelect`, `createDialog`, …).
+
+## Copy the source
+
+Prefer to own the code, the way shadcn/ui works? `npx @editora/cli add button --copy` copies a component and exactly the files it imports into your project. `npx @editora/cli add block-pricing` copies a whole page section. `npx @editora/cli diff` shows what changed, yours and upstream. See [the blocks tutorial]({DOCS}/tutorials/build-pages-from-blocks).
 
 ## Server rendering
 
