@@ -7,13 +7,15 @@
  */
 
 import type { FontFace } from './fonts.js';
+import { orientationMatrix, type PdfImage } from './image.js';
 import { name, num, serialize } from './serialize.js';
 import type { StructElem, StructProps } from './structure.js';
 import type { MeasuredSegment, RGB, RunStyle } from './text.js';
 
-/** Resource names for the fonts, shared by all pages so each font is written once. */
+/** Resource names for fonts and images, shared by all pages so each is written once. */
 export class FontResources {
   private names = new Map<FontFace, string>();
+  private imageNames = new Map<PdfImage, string>();
 
   nameOf(face: FontFace): string {
     face = face.base ?? face;
@@ -22,8 +24,18 @@ export class FontResources {
     return key;
   }
 
+  imageName(image: PdfImage): string {
+    let key = this.imageNames.get(image);
+    if (!key) this.imageNames.set(image, (key = `Im${this.imageNames.size + 1}`));
+    return key;
+  }
+
   entries(): Array<[string, FontFace]> {
     return Array.from(this.names, ([face, key]) => [key, face]);
+  }
+
+  images(): Array<[string, PdfImage]> {
+    return Array.from(this.imageNames, ([image, key]) => [key, image]);
   }
 }
 
@@ -58,6 +70,8 @@ export class Canvas {
   private ops: string[] = [];
   readonly links: LinkArea[] = [];
   private nextMcid = 0;
+  /** Inside an artifact (a repeated table header), content is drawn without structure tags. */
+  private artifactDepth = 0;
 
   constructor(readonly page: number, readonly height: number, private fonts: FontResources) {}
 
@@ -67,6 +81,10 @@ export class Canvas {
 
   /** Content of a structure element. */
   tag(elem: StructElem, props: Pick<StructProps, 'actualText'> | undefined, draw: () => void): void {
+    if (this.artifactDepth) {
+      draw();
+      return;
+    }
     const mcid = this.nextMcid;
     this.nextMcid += 1;
     elem.addContent({ page: this.page, mcid });
@@ -78,9 +96,28 @@ export class Canvas {
 
   /** Decoration that is not content (backgrounds, rules, underlines). */
   artifact(draw: () => void): void {
+    if (this.artifactDepth) {
+      draw();
+      return;
+    }
+    this.artifactDepth += 1;
     this.ops.push('/Artifact BMC');
     draw();
     this.ops.push('EMC');
+    this.artifactDepth -= 1;
+  }
+
+  /** An image filling the box at x, top (from the top of the page), with its EXIF orientation applied. */
+  image(image: PdfImage, x: number, top: number, width: number, height: number): void {
+    const matrix = orientationMatrix(image.orientation, x, this.y(top + height), width, height).map(num).join(' ');
+    this.ops.push(`q ${matrix} cm /${this.fonts.imageName(image)} Do Q`);
+  }
+
+  /** Draw inside a clipping rectangle. */
+  clip(x: number, top: number, width: number, height: number, draw: () => void): void {
+    this.ops.push(`q ${num(x)} ${num(this.y(top + height))} ${num(width)} ${num(height)} re W n`);
+    draw();
+    this.ops.push('Q');
   }
 
   text(pieces: TextPiece[]): void {

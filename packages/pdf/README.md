@@ -18,6 +18,11 @@ download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
 - Headings, paragraphs, bold, italic, underline, strike, inline code, highlight, subscript and superscript.
 - Bulleted, numbered (with start numbers) and task lists, nested; quotes; code blocks that keep indentation and wrap
   long lines; horizontal rules; page breaks.
+- Images, as blocks or inside text, scaled down to fit. JPEGs go in as they are, turned the way their EXIF orientation
+  says (as browsers show phone photos); PNGs keep their transparency. In browsers, GIF, WebP, SVG, BMP and AVIF images
+  are drawn to a canvas first; elsewhere pass `rasterizeImage`.
+- Tables with column widths taken from their content, merged cells, header rows repeated on every page the table
+  continues on, and rows taller than a page split between lines. Rows are never cut otherwise.
 - Lines break between words, after hyphens and at soft hyphens, and between CJK characters (never before closing
   punctuation such as 。 or after opening brackets); words longer than a line are cut. Headings stay with what follows
   them, and a paragraph never leaves one line alone at the top or bottom of a page.
@@ -30,8 +35,7 @@ download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
   ready for the tagged (PDF/UA) output that comes next.
 - The same input always gives the same bytes, unless you pass `date`.
 
-Not yet: images and tables (alt text and cells one after another for now, with a warning), the structure tree,
-bookmarks, headers, footers and page numbers. Scripts that need shaping (Arabic, Devanagari and the other Indic
+Not yet: the structure tree, bookmarks, headers, footers and page numbers. Scripts that need shaping (Arabic, Devanagari and the other Indic
 scripts, Thai, Khmer...) are written letter by letter, and right-to-left text left to right; both get a warning.
 
 ## Fonts
@@ -59,6 +63,21 @@ await writePdf(doc, {
 - WOFF files cannot be embedded, and fonts whose licence forbids embedding are refused. Both throw a `PdfFontError`
   with a message you can show, as does a damaged font file.
 
+## Images
+
+Images are loaded once each, before layout: `data:` URLs are decoded, and http(s) URLs are fetched (relative ones
+against `baseUrl`). On a server that converts content from users, pass `loadImage` to decide what may be fetched.
+
+```js
+await writePdf(doc, {
+  loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
+  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP, SVG... in Node
+});
+```
+
+An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
+megapixels are refused rather than decoded.
+
 ## Options
 
 | Option | Default | |
@@ -72,6 +91,7 @@ await writePdf(doc, {
 | `fontSize`, `lineHeight` | `11`, `1.35` | |
 | `baseUrl` | | Resolves relative links |
 | `date` | | Stored as the creation date |
+| `loadImage`, `rasterizeImage` | | See Images |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
 
 ## License

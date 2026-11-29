@@ -23,6 +23,10 @@ export interface StructProps {
   actualText?: string;
   /** Link target, for Link elements. */
   href?: string;
+  /** Table cells: what a header cell heads, and how many rows and columns a cell spans. */
+  scope?: 'Row' | 'Column';
+  rowspan?: number;
+  colspan?: number;
 }
 
 export class StructElem {
@@ -45,6 +49,11 @@ export class StructElem {
   addContent(content: MarkedContent): void {
     this.attach();
     this.kids.push(content);
+  }
+
+  /** Join the parent even without content of its own (empty table cells still belong to their table). */
+  ensureAttached(): void {
+    this.attach();
   }
 
   private attach(): void {

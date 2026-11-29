@@ -1,9 +1,10 @@
 /** The document tree to a PDF file. */
 
-import { inlineText, type Block, type Doc, type Link } from './ast.js';
+import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
+import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
 import { deflate } from './compress.js';
 import { FontSet, type FontOptions, type StandardFamily } from './fonts.js';
-import { layoutDocument, type Frame } from './layout.js';
+import { drawPlaced, layoutDocument } from './layout.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
 import type { Report } from './report.js';
@@ -12,7 +13,7 @@ import { StructElem } from './structure.js';
 
 export type PageSize = 'letter' | 'a4' | { width: number; height: number };
 
-export interface PdfOptions {
+export interface PdfOptions extends ImageOptions {
   /** Document title, shown in the viewer's title bar. Defaults to the text of the first heading. */
   title?: string;
   author?: string;
@@ -84,6 +85,73 @@ function resolveLinkWith(baseUrl: string | undefined, report: Report): (link: Li
   };
 }
 
+function collectImages(blocks: Block[], out: Set<string>): Set<string> {
+  const inline = (inlines: Inline[]) => inlines.forEach((node) => node.type === 'image' && out.add(node.src));
+  for (const block of blocks) {
+    if (block.type === 'image') out.add(block.src);
+    else if (block.type === 'paragraph' || block.type === 'heading') inline(block.children);
+    else if (block.type === 'blockquote') collectImages(block.children, out);
+    else if (block.type === 'list') block.items.forEach((item) => collectImages(item.children, out));
+    else if (block.type === 'table') block.rows.forEach((row) => row.cells.forEach((cell) => collectImages(cell.children, out)));
+  }
+  return out;
+}
+
+const FORMAT_NAMES: Record<string, string> = { 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/bmp': 'BMP', 'image/avif': 'AVIF' };
+
+/** Load and read every image once, before layout, and say why any could not be used. */
+async function loadImages(blocks: Block[], options: PdfOptions): Promise<{ images: Map<string, PdfImage>; problems: Map<string, string> }> {
+  const images = new Map<string, PdfImage>();
+  const problems = new Map<string, string>();
+  const load = options.loadImage ?? defaultLoader(options.baseUrl);
+  const rasterize = options.rasterizeImage ?? canvasRasterize;
+  await Promise.all(
+    Array.from(collectImages(blocks, new Set())).map(async (src) => {
+      let bytes: Uint8Array | undefined;
+      try {
+        const loaded = await load(src);
+        bytes = loaded === undefined ? undefined : loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
+      } catch {
+        bytes = undefined;
+      }
+      if (!bytes?.length) {
+        problems.set(src, 'Images that could not be loaded were written as their alt text');
+        return;
+      }
+      let size: { width?: number; height?: number } | undefined;
+      const type = sniff(bytes);
+      if (type && type !== 'image/png' && type !== 'image/jpeg') {
+        const raster = await rasterize(bytes, type).catch(() => undefined);
+        if (!raster) {
+          problems.set(src, `${FORMAT_NAMES[type]} images need rasterizeImage to go into a PDF; their alt text was written instead`);
+          return;
+        }
+        if (raster instanceof Uint8Array || raster instanceof ArrayBuffer) bytes = new Uint8Array(raster);
+        else {
+          bytes = new Uint8Array(raster.data);
+          size = raster;
+        }
+      }
+      try {
+        images.set(src, await readImage(bytes, size));
+      } catch (error) {
+        const reason = error instanceof ImageError ? error.message : 'damaged';
+        problems.set(
+          src,
+          reason === 'too-large'
+            ? 'Images over 50 megapixels were written as their alt text'
+            : reason === 'no-decompression'
+              ? 'PNG images with transparency need DecompressionStream, which this browser lacks; their alt text was written instead'
+              : reason.startsWith('unsupported')
+                ? 'Images in a format PDF cannot hold were written as their alt text'
+                : 'Images that could not be read (damaged files) were written as their alt text',
+        );
+      }
+    }),
+  );
+  return { images, problems };
+}
+
 function firstHeading(blocks: Block[]): string | undefined {
   for (const block of blocks) {
     if (block.type === 'heading') return inlineText(block.children).replace(/\s+/g, ' ').trim() || undefined;
@@ -119,17 +187,15 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
 
   const fonts = new FontSet(options.font ?? 'Helvetica', options.fonts);
   const root = new StructElem('Document', null);
-  let images = 0;
+  const { images, problems } = await loadImages(doc.children, options);
   const flow = layoutDocument(doc.children, left, contentWidth, root, {
     fonts,
     report,
-    settings: { fontSize, lineHeight: options.lineHeight ?? 1.35 },
+    settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight },
     resolveLink: resolveLinkWith(options.baseUrl, report),
-    onImage: () => {
-      images += 1;
-    },
+    image: (src) => images.get(src),
+    onMissingImage: (src) => report.warn(problems.get(src) ?? 'Images that could not be loaded were written as their alt text'),
   });
-  if (images) report.warn('Images are not drawn yet; their alt text was written instead');
 
   const pages = paginate(flow, contentHeight);
   if (!pages.length) pages.push([]);
@@ -144,18 +210,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
 
   for (const [index, placed] of pages.entries()) {
     const canvas = new Canvas(index, page.height, fontResources);
-    // Frames (quote bars, code backgrounds) first, so they sit behind the text.
-    const extents = new Map<Frame, { top: number; bottom: number }>();
-    for (const { line, top: lineTop } of placed) {
-      for (const frame of line.frames) {
-        const extent = extents.get(frame);
-        const y = top + lineTop;
-        if (extent) extent.bottom = y + line.height;
-        else extents.set(frame, { top: y, bottom: y + line.height });
-      }
-    }
-    for (const [frame, extent] of extents) frame.draw(canvas, extent.top, extent.bottom);
-    for (const { line, top: lineTop } of placed) line.draw(canvas, top + lineTop);
+    drawPlaced(canvas, placed, top);
 
     const content = canvas.content();
     const packed = compress ? await deflate(content) : null;
@@ -185,7 +240,14 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
 
   const fontDict: PdfDict = {};
   for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
-  file.set(resources, { Font: fontDict, ProcSet: [name('PDF'), name('Text')] });
+  const xobjects: PdfDict = {};
+  for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, compress);
+  const hasImages = Object.keys(xobjects).length > 0;
+  file.set(resources, {
+    Font: fontDict,
+    XObject: hasImages ? xobjects : undefined,
+    ProcSet: hasImages ? [name('PDF'), name('Text'), name('ImageB'), name('ImageC'), name('ImageI')] : [name('PDF'), name('Text')],
+  });
   file.set(pageTree, { Type: name('Pages'), Kids: pageRefs, Count: pageRefs.length });
 
   const title = options.title ?? firstHeading(doc.children);

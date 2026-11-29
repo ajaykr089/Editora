@@ -228,17 +228,10 @@ describe('blocks', () => {
     expect(pdf.pages[0].content.match(/\/Artifact BMC\n[^\n]* re f\nEMC/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('writes table cells one after another for now, with a warning', async () => {
-    const cell = (text: string) => ({ children: [p(t(text))] });
-    const { data, warnings } = await writePdf(doc({ type: 'table', rows: [{ cells: [cell('a'), cell('b')] }, { cells: [cell('c'), cell('d')] }] }));
-    expect(parsePdf(data).pages[0].text.split('\n')).toEqual(['a', 'b', 'c', 'd']);
-    expect(warnings).toEqual(['Tables are not drawn as tables yet; their cells were written one after another']);
-  });
-
-  it('writes alt text for images for now, with a warning', async () => {
-    const { data, warnings } = await writePdf(doc({ type: 'image', src: 'a.png', alt: 'A chart' }, p(t('x '), { type: 'image', src: 'b.png' })));
+  it('writes the alt text of images that cannot be loaded, with a warning', async () => {
+    const { data, warnings } = await writePdf(doc({ type: 'image', src: 'missing.png', alt: 'A chart' }, p(t('x '), { type: 'image', src: 'b.png' })));
     expect(parsePdf(data).pages[0].text.split('\n')).toEqual(['[A chart]', 'x']);
-    expect(warnings).toEqual(['Images are not drawn yet; their alt text was written instead']);
+    expect(warnings).toEqual(['Images that could not be loaded were written as their alt text (2 times)']);
   });
 });
 
@@ -303,7 +296,7 @@ describe('line breaking', () => {
   const fonts = new FontSet();
   const owner = new StructElem('P', null);
   const style: RunStyle = { font: {}, size: 10, rise: 0, lineSize: 10, color: [0, 0, 0], owner };
-  const env = { fonts, resolveLink: () => undefined, onImage: () => undefined };
+  const env = { fonts, resolveLink: () => undefined, image: () => undefined, onMissingImage: () => undefined };
   const lines = (inlines: Inline[], width: number) =>
     breakLines(inlineItems(inlines, { size: 10, color: [0, 0, 0], owner }, env), width, fonts).map((line) =>
       line.fragments.map((fragment) => fragment.parts.map((part) => part.text).join('')).join(''),

@@ -5,12 +5,13 @@
  * of. Pagination then only has to stack them.
  */
 
-import type { Block, CodeNode, Inline, ListNode, TableNode } from './ast.js';
+import type { Block, CodeNode, ImageNode, Inline, ListNode } from './ast.js';
 import type { FontSet } from './fonts.js';
 import type { Canvas } from './render.js';
 import type { Report } from './report.js';
 import type { StructElem, StructType } from './structure.js';
-import { breakLines, COLORS, inlineItems, pushText, type InlineEnv, type Line, type RGB, type RunStyle } from './text.js';
+import { table } from './table.js';
+import { breakLines, COLORS, fitImage, inlineItems, pushText, type InlineEnv, type Line, type RGB, type RunStyle } from './text.js';
 
 /** A decoration spanning several lines; drawn on each page from its first to its last line there. */
 export interface Frame {
@@ -26,6 +27,8 @@ export interface LineBox {
   keepWithNext: boolean;
   frames: Frame[];
   draw(canvas: Canvas, top: number): void;
+  /** Table rows: the header rows to repeat above this row when it starts a page. */
+  header?: LineBox[];
 }
 
 export interface Gap {
@@ -42,6 +45,8 @@ export type FlowItem = LineBox | Gap | PageBreak;
 export interface LayoutSettings {
   fontSize: number;
   lineHeight: number;
+  /** Height of the page's content area: the tallest an image or table row may be. */
+  pageHeight: number;
 }
 
 export interface LayoutEnv extends InlineEnv {
@@ -50,11 +55,13 @@ export interface LayoutEnv extends InlineEnv {
   settings: LayoutSettings;
 }
 
-interface Ctx {
+export interface Ctx {
   x: number;
   width: number;
   parent: StructElem;
   color: RGB;
+  /** Paragraph text is bold here (table header cells). */
+  bold?: boolean;
   /** Space between paragraphs here (less inside list items). */
   paragraphGap: number;
   frames: Frame[];
@@ -68,7 +75,7 @@ export function layoutDocument(blocks: Block[], x: number, width: number, root: 
   return layoutBlocks(blocks, { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0 }, env);
 }
 
-function layoutBlocks(blocks: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
+export function layoutBlocks(blocks: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
   return blocks.flatMap((block) => layoutBlock(block, ctx, env));
 }
 
@@ -76,8 +83,10 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const { fontSize } = env.settings;
   switch (block.type) {
     case 'paragraph':
+      // A paragraph holding only an image is a block image (formats disagree on which they write).
+      if (block.children.length === 1 && block.children[0].type === 'image') return blockImage(block.children[0], ctx, env);
       // No space before: a paragraph right after a heading sits close to it, as the heading's own space says.
-      return textBlock(block.children, ctx.parent.child('P'), { size: fontSize }, ctx, env, 0, ctx.paragraphGap, false);
+      return textBlock(block.children, ctx.parent.child('P'), { size: fontSize, bold: ctx.bold }, ctx, env, 0, ctx.paragraphGap, false);
     case 'heading': {
       const size = fontSize * HEADING_SCALE[block.level - 1];
       const elem = ctx.parent.child(`H${block.level}` as StructType);
@@ -94,8 +103,7 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     case 'pageBreak':
       return [{ kind: 'break' }];
     case 'image':
-      // Drawn from phase 3; until then the alt text stands in.
-      return textBlock([block], ctx.parent.child('P'), { size: fontSize }, ctx, env, ctx.paragraphGap, ctx.paragraphGap, false);
+      return blockImage(block, ctx, env);
     case 'table':
       return table(block, ctx, env);
     default:
@@ -104,7 +112,7 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
 }
 
 /** Baseline position in a line of `height` for text of `size`, centring the font's ascent and descent (CSS half-leading). */
-function baselineIn(height: number, size: number, env: LayoutEnv): number {
+export function baselineIn(height: number, size: number, env: LayoutEnv): number {
   const face = env.fonts.face({});
   const ascent = (face.ascent * size) / 1000;
   const descent = (-face.descent * size) / 1000;
@@ -121,19 +129,27 @@ function textBlock(
   gapAfter: number,
   keepAll: boolean,
 ): FlowItem[] {
-  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner }, env);
+  const limits = { width: ctx.width, height: env.settings.pageHeight * 0.9 };
+  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner }, env, limits);
   const lines = breakLines(items, ctx.width, env.fonts);
   const boxes = lines.map((line, index): LineBox => {
     const size = Math.max(font.size, ...line.fragments.map((fragment) => fragment.style.lineSize));
-    const height = size * env.settings.lineHeight;
+    let height = size * env.settings.lineHeight;
+    let baseline = baselineIn(height, size, env);
+    // Images sit on the baseline; a tall one makes room above it.
+    const image = Math.max(0, ...line.fragments.map((fragment) => fragment.image?.height ?? 0));
+    if (image > baseline) {
+      height += image - baseline;
+      baseline = image;
+    }
     const keep = keepAll || keepLine(index, lines.length);
-    return textLine(line, ctx.x, height, baselineIn(height, size, env), keep, ctx.frames);
+    return textLine(line, ctx.x, height, baseline, keep, ctx.frames);
   });
   return [{ kind: 'gap', size: gapBefore }, ...boxes, { kind: 'gap', size: gapAfter }];
 }
 
 /** Widow and orphan control: a page break needs two lines of a block on each side of it. */
-function keepLine(index: number, count: number): boolean {
+export function keepLine(index: number, count: number): boolean {
   return index < count - 1 && (index === 0 || index >= count - 2);
 }
 
@@ -165,9 +181,15 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
   }
   let index = 0;
   while (index < fragments.length) {
+    const inline = fragments[index].image;
+    if (inline) {
+      canvas.tag(inline.elem, undefined, () => canvas.image(inline.image, x + fragments[index].x, baseline - inline.height, inline.width, inline.height));
+      index += 1;
+      continue;
+    }
     const owner = fragments[index].style.owner;
     let end = index;
-    while (end + 1 < fragments.length && fragments[end + 1].style.owner === owner) end += 1;
+    while (end + 1 < fragments.length && fragments[end + 1].style.owner === owner && !fragments[end + 1].image) end += 1;
     const group = fragments.slice(index, end + 1);
     canvas.tag(owner, undefined, () => {
       canvas.text(group.map((fragment) => ({ x: x + fragment.x, y: baseline - fragment.style.rise, style: fragment.style, parts: fragment.parts })));
@@ -351,8 +373,48 @@ function rule(ctx: Ctx, env: LayoutEnv): FlowItem[] {
   ];
 }
 
-function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
-  // Drawn as a grid from phase 3; until then the cells follow one another.
-  env.report.warn('Tables are not drawn as tables yet; their cells were written one after another');
-  return node.rows.flatMap((row) => row.cells.flatMap((cell) => layoutBlocks(cell.children, ctx, env)));
+function blockImage(node: ImageNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
+  const image = env.image(node.src);
+  if (!image) {
+    env.onMissingImage(node.src);
+    if (!node.alt) return [];
+    const { fontSize } = env.settings;
+    return textBlock([{ type: 'text', text: `[${node.alt}]`, marks: ['italic'] }], ctx.parent.child('P'), { size: fontSize }, ctx, env, ctx.paragraphGap, ctx.paragraphGap, false);
+  }
+  const { width, height } = fitImage(image, { width: ctx.width, height: env.settings.pageHeight });
+  const elem = ctx.parent.child('Figure', node.alt ? { alt: node.alt } : {});
+  const { x } = ctx;
+  return [
+    { kind: 'gap', size: ctx.paragraphGap },
+    {
+      kind: 'line',
+      height,
+      baseline: height,
+      keepWithNext: false,
+      frames: ctx.frames,
+      draw(canvas, top) {
+        canvas.tag(elem, undefined, () => canvas.image(image, x, top, width, height));
+      },
+    },
+    { kind: 'gap', size: ctx.paragraphGap },
+  ];
+}
+
+/** Lines placed at positions, drawn with their frames (quote bars, code backgrounds) behind them. */
+export function drawPlaced(canvas: Canvas, placed: Array<{ line: LineBox; top: number; repeat?: boolean }>, origin: number): void {
+  const extents = new Map<Frame, { top: number; bottom: number }>();
+  for (const { line, top } of placed) {
+    for (const frame of line.frames) {
+      const extent = extents.get(frame);
+      const y = origin + top;
+      if (extent) extent.bottom = y + line.height;
+      else extents.set(frame, { top: y, bottom: y + line.height });
+    }
+  }
+  for (const [frame, extent] of extents) frame.draw(canvas, extent.top, extent.bottom);
+  for (const { line, top, repeat } of placed) {
+    // Repeated table headers are drawn again on each page, as artifacts: their content was tagged once.
+    if (repeat) canvas.artifact(() => line.draw(canvas, origin + top));
+    else line.draw(canvas, origin + top);
+  }
 }
