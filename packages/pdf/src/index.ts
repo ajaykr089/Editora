@@ -28,4 +28,5 @@ export type { Block, Doc, Inline, Mark } from './ast.js';
 export type { FontFamilyFiles, FontOptions, StandardFamily } from './fonts.js';
 export type { FontSource } from './embedded.js';
 export { PdfFontError } from './sfnt.js';
+export type { ImageBytes, ImageOptions, RasterizedImage } from './image.js';
 export type { PageSize, PdfOptions } from './write.js';

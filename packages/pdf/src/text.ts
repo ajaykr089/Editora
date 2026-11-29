@@ -6,6 +6,7 @@
 
 import type { Inline, Link, Mark } from './ast.js';
 import type { FontSet, FontStyle, Segment } from './fonts.js';
+import type { PdfImage } from './image.js';
 import type { StructElem } from './structure.js';
 
 export type RGB = [number, number, number];
@@ -31,12 +32,22 @@ export interface MeasuredSegment extends Segment {
   width: number;
 }
 
+/** An image inside text, sitting on the baseline. */
+export interface InlineImage {
+  image: PdfImage;
+  width: number;
+  height: number;
+  /** Its Figure element. */
+  elem: StructElem;
+}
+
 interface Box {
   kind: 'box';
   text: string;
   style: RunStyle;
   parts: MeasuredSegment[];
   width: number;
+  image?: InlineImage;
 }
 
 interface Glue {
@@ -64,6 +75,7 @@ export interface Fragment {
   width: number;
   style: RunStyle;
   parts: MeasuredSegment[];
+  image?: InlineImage;
 }
 
 export interface Line {
@@ -84,8 +96,22 @@ export interface InlineEnv {
   fonts: FontSet;
   /** Resolves a link to an absolute URL, or undefined when it cannot be opened from a PDF. */
   resolveLink(link: Link): string | undefined;
-  /** Called for images inside text, which phase 3 draws. */
-  onImage(alt: string | undefined): void;
+  /** The loaded image for a src, or undefined when it could not be loaded or read. */
+  image(src: string): PdfImage | undefined;
+  /** Called for images that could not be drawn (their alt text is written instead). */
+  onMissingImage(src: string): void;
+}
+
+/** Largest size an image may be drawn at: the line width, and the page height. */
+export interface ImageLimits {
+  width: number;
+  height: number;
+}
+
+/** Image size scaled down (never up) to fit the limits. */
+export function fitImage(image: PdfImage, limits: ImageLimits): { width: number; height: number } {
+  const scale = Math.min(1, limits.width / image.width, limits.height / image.height);
+  return { width: image.width * scale, height: image.height * scale };
 }
 
 export interface BaseStyle {
@@ -132,7 +158,7 @@ function styleFor(marks: Mark[] | undefined, base: BaseStyle, owner: StructElem,
 const sameLink = (a?: Link, b?: Link) => a?.href === b?.href && a?.title === b?.title;
 
 /** Inline content as items. Runs of whitespace collapse to one space, as in HTML. */
-export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv): Item[] {
+export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, limits: ImageLimits = { width: Infinity, height: Infinity }): Item[] {
   const items: Item[] = [];
   let link: { value: Link; elem: StructElem; uri?: string } | undefined;
   let code: { parent: StructElem; elem: StructElem } | undefined;
@@ -143,10 +169,19 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv):
       continue;
     }
     if (node.type === 'image') {
-      env.onImage(node.alt);
-      if (!node.alt) continue;
-      // Until images are drawn (phase 3), show their alt text.
-      pushText(items, `[${node.alt}]`, styleFor(['italic'], base, base.owner, undefined, false), env.fonts, false);
+      const image = env.image(node.src);
+      if (image) {
+        const size = fitImage(image, limits);
+        const style = styleFor(undefined, base, base.owner, undefined, false);
+        const elem = base.owner.child('Figure', node.alt ? { alt: node.alt } : {});
+        // An image may start or end a line, even with no space next to it.
+        if (items[items.length - 1]?.kind === 'box') items.push({ kind: 'penalty' });
+        items.push({ kind: 'box', text: '', style, parts: [], width: size.width, image: { image, width: size.width, height: size.height, elem } });
+        items.push({ kind: 'penalty' });
+        continue;
+      }
+      env.onMissingImage(node.src);
+      if (node.alt) pushText(items, `[${node.alt}]`, styleFor(['italic'], base, base.owner, undefined, false), env.fonts, false);
       continue;
     }
     if (node.link && !sameLink(link?.value, node.link)) {
@@ -314,6 +349,15 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
       afterNewline = false;
       continue;
     }
+    // An image is never cut: it starts the next line.
+    if (item.image) {
+      emit(line);
+      line = [];
+      width = 0;
+      breakAt = -1;
+      afterNewline = false;
+      continue;
+    }
     // No place to break: cut the word between characters.
     const [first, rest] = splitBox(item, maxWidth - width, fonts);
     if (line.length && width + first.width > maxWidth + EPSILON) {
@@ -340,7 +384,10 @@ function toLine(items: Array<Box | Glue>): Line {
   let x = 0;
   for (const item of items) {
     const last = fragments[fragments.length - 1];
-    if (last && sameStyle(last.style, item.style)) {
+    const image = item.kind === 'box' ? item.image : undefined;
+    if (image) {
+      fragments.push({ x, width: item.width, style: item.style, parts: [], image });
+    } else if (last && !last.image && sameStyle(last.style, item.style)) {
       last.parts = mergeParts(last.parts, item.parts);
       last.width += item.width;
     } else {

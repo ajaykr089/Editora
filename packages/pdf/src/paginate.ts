@@ -14,6 +14,8 @@ export interface Placed {
   top: number;
   /** The space above it, kept when lines move to the next page together. */
   gap: number;
+  /** A table header row repeated at the top of a page. */
+  repeat?: boolean;
 }
 
 const EPSILON = 0.01;
@@ -25,10 +27,20 @@ export function paginate(items: FlowItem[], height: number): Placed[][] {
   let pendingGap = 0;
   let breakPending = false;
 
+  /** A table row starting a page gets its table's header rows above it. */
+  const repeatHeader = (line: LineBox) => {
+    for (const header of line.header ?? []) {
+      current.push({ line: header, top: y, gap: 0, repeat: true });
+      y += header.height;
+    }
+  };
+
   const startPage = (carry: Placed[] = []) => {
     if (current.length) pages.push(current);
     current = [];
     y = 0;
+    carry = carry.filter((placed) => !placed.repeat);
+    if (carry.length) repeatHeader(carry[0].line);
     carry.forEach((placed, index) => {
       const gap = index === 0 ? 0 : placed.gap;
       current.push({ line: placed.line, top: y + gap, gap });
@@ -39,6 +51,7 @@ export function paginate(items: FlowItem[], height: number): Placed[][] {
   const fits = (line: LineBox) => y + (current.length ? pendingGap : 0) + line.height <= height + EPSILON;
 
   const place = (line: LineBox) => {
+    if (!current.length) repeatHeader(line);
     const gap = current.length ? pendingGap : 0;
     current.push({ line, top: y + gap, gap });
     y += gap + line.height;
@@ -65,7 +78,7 @@ export function paginate(items: FlowItem[], height: number): Placed[][] {
       continue;
     }
     let keepFrom = current.length;
-    while (keepFrom > 0 && current[keepFrom - 1].line.keepWithNext) keepFrom -= 1;
+    while (keepFrom > 0 && (current[keepFrom - 1].line.keepWithNext || current[keepFrom - 1].repeat)) keepFrom -= 1;
     const carry = keepFrom > 0 ? current.splice(keepFrom) : [];
     startPage(carry);
     // Lines kept together may still not fit with this one; then the page breaks here after all.
