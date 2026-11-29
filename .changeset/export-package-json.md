@@ -77,7 +77,6 @@
 "@editora/ui-editor": patch
 "@editora/ui-react": patch
 "@editora/ui-testing": patch
-"@editora/ui-vue": patch
 ---
 
 Export `./package.json`, so `require('<package>/package.json')` works (tools read versions and metadata that way). Before, packages with an `exports` map refused it, and `@editora/ui-core`'s `./*` pattern mapped it to a file that does not exist.
