@@ -259,7 +259,7 @@ describe('links', () => {
     expect(annots(plain.data)).toEqual([]);
     expect(plain.warnings).toEqual(['Relative links are not clickable in a PDF; pass baseUrl to resolve them']);
     const anchor = await writePdf(linked('#intro'));
-    expect(anchor.warnings).toEqual(['Links to places inside the document are not clickable yet']);
+    expect(anchor.warnings).toEqual(['Links to places in the document that are not headings are not clickable']);
   });
 
   it('never makes script or data URLs clickable', async () => {

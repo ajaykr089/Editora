@@ -31,11 +31,15 @@ download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
   Text in embedded fonts copies and searches as the original characters.
 - Links to `http(s)`, `mailto`, `tel` and `ftp` URLs are clickable. Relative links are clickable when you pass
   `baseUrl`. Script and data URLs never are.
-- Every piece of text is marked with the structure element it belongs to, and decorations are marked as artifacts,
-  ready for the tagged (PDF/UA) output that comes next.
+- Tagged PDF: a structure tree of headings, paragraphs, lists (with their numbering), quotes, code, figures with
+  their alt text, tables with header scope and merged cells, and links tied to their clickable areas. Decorations,
+  repeated table headers, headers and footers are marked as artifacts, so screen readers skip them.
+- Bookmarks from the headings, and links to `#anchors` that go to the heading whose anchor matches (as GitHub makes
+  them: `#getting-started` for "Getting started!", `#notes-1` for a second "Notes").
+- Headers and footers with page numbers.
 - The same input always gives the same bytes, unless you pass `date`.
 
-Not yet: the structure tree, bookmarks, headers, footers and page numbers. Scripts that need shaping (Arabic, Devanagari and the other Indic
+Scripts that need shaping (Arabic, Devanagari and the other Indic
 scripts, Thai, Khmer...) are written letter by letter, and right-to-left text left to right; both get a warning.
 
 ## Fonts
@@ -78,6 +82,25 @@ await writePdf(doc, {
 An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
 megapixels are refused rather than decoded.
 
+## Accessible PDF (PDF/UA)
+
+Every file is tagged. It also declares PDF/UA-1 conformance (`pdfua: true` in the result) when it can meet it: every
+font is embedded (pass `fonts.body`; the built-in fonts are not embedded), the document has a title (`title`, or a
+heading), and every image has alt text. Images without alt text get a warning.
+
+## Headers and footers
+
+```js
+await writePdf(doc, {
+  header: 'Quarterly report',                                   // centred
+  footer: { left: 'Confidential', right: 'Page {page} of {pages}' },
+});
+await writePdf(doc, { pageNumbers: true });                     // "Page 1 of 3", centred at the bottom
+```
+
+Each place takes a string or a function of `{ number, count }`. The text is drawn in the margin, one line, cut if
+too long.
+
 ## Options
 
 | Option | Default | |
@@ -92,6 +115,8 @@ megapixels are refused rather than decoded.
 | `baseUrl` | | Resolves relative links |
 | `date` | | Stored as the creation date |
 | `loadImage`, `rasterizeImage` | | See Images |
+| `header`, `footer`, `pageNumbers` | | See Headers and footers |
+| `bookmarks` | `true` | Bookmarks from the headings |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
 
 ## License
