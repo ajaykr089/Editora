@@ -1,6 +1,6 @@
 {
   "name": "@editora/font-family",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Font family plugin for Editora",
   "keywords": [
     "editora",
@@ -43,7 +43,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

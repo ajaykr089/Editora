@@ -1,6 +1,6 @@
 {
   "name": "@editora/indent",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Indent plugin for Editora",
   "keywords": [
     "editora",
@@ -42,7 +42,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.2.0"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

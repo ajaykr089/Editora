@@ -1,6 +1,6 @@
 {
   "name": "@editora/checklist",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Checklist plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -44,7 +44,7 @@
     "dev": "vite build --watch"
   },
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",
