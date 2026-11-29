@@ -40,6 +40,18 @@
 
 ## What's new
 
+**0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
+
+- **Headless controllers** in `@editora/ui-core/headless`, giving WAI-ARIA behaviour on your own markup: `createDialog`, `createPopover`, `createMenu`, `createContextMenu`, `createTabs`, `createListbox`, `createSelect`, `createCombobox`, `createAccordion`, `createCollapsible`, `createTooltip`, `createHoverCard`, `createToggleGroup`, `createToolbar`, `createCheckbox`, `createSwitch`, `createRadioGroup`, `createSlider`, `createNavigationMenu`, `createScrollArea` and `createToaster`. The form controls join native forms (FormData, `required`, reset).
+- **For every framework:** a Custom Elements Manifest (`custom-elements.json`, linked from `package.json`), Vue and Svelte template typings (`@editora/ui-core/vue`, `@editora/ui-core/svelte`), and VS Code HTML completion data. [Frameworks](https://editora-ecosystem.netlify.app/docs/ui-core/frameworks).
+- Dark mode is tested on every story; contrast fixes in `ui-dock`, `ui-animated-list`, `ui-multi-select`, `ui-toggle` and `ui-number-ticker`. Touch works for sliders, long-press context menus and toast swipes.
+
+**0.7.0 and 0.8.0** (2026-11-28)
+
+- New elements: `ui-heading`, `ui-text`, `ui-prose`, `ui-kbd`, `ui-code-block`, `ui-spinner`, `ui-accessible-icon`, `ui-announcer` (and `announce()`), `ui-button-group`, `ui-input-group`, `ui-native-select`, `ui-item`, `ui-item-group`, `ui-data-list`, `ui-carousel`, and for chat and AI interfaces `ui-message`, `ui-bubble`, `ui-bubble-group`, `ui-marker`, `ui-message-scroller`, `ui-attachment`, `ui-attachment-group`, `ui-trace`, `ui-trace-item`, `ui-question`, `ui-questionnaire`.
+- `ui-chart` draws `pie` and `radar` charts with a six-colour palette (`--ui-chart-1` … `--ui-chart-6`); `ui-button` has `outline`, `soft`, `surface` and `link` looks.
+- A [Tailwind preset](https://editora-ecosystem.netlify.app/docs/theming/tailwind) (`@editora/ui-core/tailwind`, `@editora/ui-core/tailwind.css`) and a [theme builder](https://editora-ecosystem.netlify.app/docs/theming/theme-builder).
+
 **0.4.0** (2026-11-07)
 
 - `ui-form` shows errors from a server response: `setErrors({ email: 'Already registered' })`, `clearErrors()`,
