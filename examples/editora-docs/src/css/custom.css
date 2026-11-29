@@ -719,20 +719,41 @@ html[data-theme="dark"] .alert {
   padding: 0.15rem 0.45rem;
 }
 
+/* ui-table brings its own table look: keep the site's markdown table colours off it */
+ui-table {
+  --ifm-table-background: transparent;
+  --ifm-table-head-background: transparent;
+  --ifm-table-head-color: var(--ui-table-muted, var(--ui-color-muted, #526175));
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-border-width: 0;
+  --ifm-table-cell-padding: 11px 14px;
+}
+
+/* Infima gives every table id-level specificity, so match it here */
+.markdown ui-table > table:not(#\#):not(#\#),
+article ui-table > table:not(#\#):not(#\#) {
+  display: table;
+  border-collapse: separate;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
 /* Table improvements */
-.markdown table th,
-article table th {
+.markdown :not(ui-table) > table th,
+article :not(ui-table) > table th {
   background: var(--et-gray-50) !important;
   border-bottom: 2px solid var(--et-border-strong) !important;
 }
 
-html[data-theme="dark"] .markdown table th,
-html[data-theme="dark"] article table th {
+html[data-theme="dark"] .markdown :not(ui-table) > table th,
+html[data-theme="dark"] article :not(ui-table) > table th {
   background: rgba(255,255,255,.04) !important;
 }
 
-.markdown table td,
-article table td {
+.markdown :not(ui-table) > table td,
+article :not(ui-table) > table td {
   border-color: var(--et-border) !important;
   font-size: 0.88rem !important;
   vertical-align: top;
