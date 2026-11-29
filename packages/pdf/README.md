@@ -88,6 +88,17 @@ Every file is tagged. It also declares PDF/UA-1 conformance (`pdfua: true` in th
 font is embedded (pass `fonts.body`; the built-in fonts are not embedded), the document has a title (`title`, or a
 heading), and every image has alt text. Images without alt text get a warning.
 
+Checked with [veraPDF](https://verapdf.org) 1.30 (PDF/UA-1 profile): files covering text and marks, links inside
+and outside the document, nested and task lists, quotes, code, page breaks, long tables with repeated headers,
+merged and empty cells, rows split across pages, inline and block images (JPEG, PNG with and without transparency),
+fallback fonts for CJK and Devanagari, faked bold and italic, an OpenType code font, and headers and footers all
+pass. To check again:
+
+```bash
+npm run build -w @editora/pdf -w @editora/rich-text-convert
+VERAPDF=/path/to/verapdf node packages/pdf/scripts/check-pdfua.mjs
+```
+
 ## Headers and footers
 
 ```js
