@@ -1,19 +1,25 @@
 # @editora/pdf
 
-Write PDFs with real text from rich-text content, in the browser or Node, with **no dependencies**. Text can be
-selected, searched and copied, and links can be clicked. It takes the same document tree as
-[@editora/docx](../docx), so with [@editora/rich-text-convert](../rich-text-convert) it works from Tiptap,
-ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown.
+Write PDFs with **real text** from rich-text content, in the browser or Node, with **no dependencies** (about 30 kB
+gzipped, plus 3 kB for the optional export UI). Text can be selected, searched and copied, links can be clicked,
+headings become bookmarks, and the file is tagged for screen readers: with your own font embedded it passes
+**PDF/UA-1**. It takes the same document tree as [@editora/docx](../docx), so with
+[@editora/rich-text-convert](../rich-text-convert) it works from Tiptap, ProseMirror, Lexical, Slate, Plate,
+Portable Text, Editor.js, HTML and Markdown.
 
 ```js
 import { writePdf } from '@editora/pdf';
 import { read } from '@editora/rich-text-convert';
 
-const { data, pageCount, warnings } = await writePdf(read(editor.getHTML(), 'html'), { title: 'Report', page: 'a4' });
+const { data, pageCount, pdfua, warnings } = await writePdf(read(editor.getHTML(), 'html'), { title: 'Report', page: 'a4' });
 download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
 ```
 
-**Status: in development, not published yet.** What works today:
+The usual browser route (html2canvas + jsPDF) takes a screenshot of the page and puts it in a PDF: the text cannot
+be selected or searched, links do not work, it is blurry when zoomed, and screen readers find nothing. This lays the
+content out itself, as text.
+
+## What goes into the PDF
 
 - Headings, paragraphs, bold, italic, underline, strike, inline code, highlight, subscript and superscript.
 - Bulleted, numbered (with start numbers) and task lists, nested; quotes; code blocks that keep indentation and wrap
@@ -39,8 +45,35 @@ download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
 - Headers and footers with page numbers.
 - The same input always gives the same bytes, unless you pass `date`.
 
-Scripts that need shaping (Arabic, Devanagari and the other Indic
-scripts, Thai, Khmer...) are written letter by letter, and right-to-left text left to right; both get a warning.
+Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
+has, links to places that are not headings.
+
+**Limits.** Scripts that need shaping (Arabic, Devanagari and the other Indic scripts, Thai, Khmer...) are written
+letter by letter, and right-to-left text left to right; both get a warning. OpenType fonts with PostScript outlines
+(.otf) are embedded whole rather than cut down. Text is aligned left.
+
+## Export UI
+
+`@editora/pdf/ui` adds a download button's worth of UI to any editor and any framework: it makes the PDF, hands it to
+the browser, and shows a short report card.
+
+```js
+import { downloadPdf, openPdf } from '@editora/pdf/ui';
+import { read } from '@editora/rich-text-convert';
+
+saveButton.addEventListener('click', () => downloadPdf(read(editor.getContent(), 'html'), 'Report.pdf', { title: 'Report' }));
+// Opens the browser's PDF viewer in a new tab. Call it straight from the click, so pop-up blockers allow the tab.
+previewButton.addEventListener('click', () => openPdf(read(editor.getContent(), 'html'), { title: 'Report' }));
+```
+
+- While images load a card says the PDF is being made; then it says it was saved, or lists what could not be kept.
+  Errors (a damaged font, say) are announced as alerts. Success cards close by themselves; others close with their
+  button or Escape.
+- Light and dark themes follow the page (`prefers-color-scheme`, or `data-theme="dark"`), the layout works on
+  phones, and motion is off for `prefers-reduced-motion`. Theme it with `--pdf-ui-*` custom properties, translate
+  it with `labels`, or pass `injectStyles: false` and use the exported `pdfUiCss` under a strict content security
+  policy. `report: false` leaves the card out.
+- `showPdfReport()` and `summarizeWarnings()` are exported for building your own UI.
 
 ## Fonts
 
@@ -129,6 +162,44 @@ too long.
 | `header`, `footer`, `pageNumbers` | | See Headers and footers |
 | `bookmarks` | `true` | Bookmarks from the headings |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
+
+## CLI
+
+```bash
+npx @editora/pdf notes.md -o notes.pdf
+npx @editora/pdf post.json --from tiptap -o post.pdf --page a4 --page-numbers
+npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Inter-Bold.ttf
+```
+
+The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or `--from`. Inputs other than `ast`
+need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`. Local images are read
+relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
+`--strict` exits with code 1 when anything was lost. `--help` lists every option.
+
+## Tested
+
+- **Unit tests** for the file structure, fonts, line breaking, pagination, images, tables, tags and the UI
+  (jsdom). PNG decoding is checked against images built with every colour type, bit depth, row filter and
+  interlacing.
+- **Other readers:** every kind of file was opened with poppler (`pdftotext`, `pdffonts`, `pdfimages`,
+  `pdfinfo -struct-text`), pypdf in strict mode, macOS Quartz (Preview's renderer) and Chrome's PDF viewer.
+- **PDF/UA-1:** veraPDF passes every file in `scripts/check-pdfua.mjs` (see above).
+- **Damaged fonts:** 150 font files with random damage either embed or throw a `PdfFontError`, never anything else.
+- **Size:** a 120-section document (52 pages) is written in about 0.2 s; 27 pages of Chinese with a 23 MB font in
+  0.25 s and 51 kB.
+- **Browser:** the demo makes, previews, downloads and opens PDFs with a real Editora editor in Chrome, including the
+  canvas route for SVG images, dark mode and phone width.
+
+**Not yet done:** opening the files in Adobe Acrobat and checking them with a screen reader (NVDA, VoiceOver).
+
+## Demo
+
+```bash
+npm run build -w @editora/core -w @editora/pdf -w @editora/rich-text-convert
+node packages/pdf/demo/server.mjs   # http://localhost:5198
+```
+
+Edit the document and the preview updates. Pick the embedded font to see a PDF/UA file.
 
 ## License
 
