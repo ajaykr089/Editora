@@ -28,8 +28,12 @@
 - **`editora init`** looks at your project (the framework, where its entry file is, the package manager), asks what you
   want, and does the same.
 - **`editora list`** shows every name, and searches them.
+- **`editora add <name> --copy`** copies a component's source into your project instead, so you own it; blocks
+  (`block-pricing`, `block-login`, …) are always copied. **`editora diff`** shows what changed since, yours and
+  upstream, and **`editora registry build`** makes a registry of your own components.
+- **`editora mcp`** lets AI coding tools list, read and copy components.
 
-It uses the package manager your project uses, found from its lock file. It never edits your files: what changes is
+It uses the package manager your project uses, found from its lock file. Without `--copy` it never edits your files: what changes is
 what your package manager changes (`package.json`, the lock file, `node_modules`), and the code to add is printed for you
 to paste. It has no dependencies and needs Node.js 16 or later.
 
@@ -176,6 +180,25 @@ The copied files are TypeScript unless you add `--js`.
 **JavaScript.** `--js` writes `.js` and `.jsx` files instead of TypeScript, compiled with the TypeScript your project already has (`npm i -D typescript` first). The choice is remembered.
 
 **Other registries.** `--registry <url or file>` copies from someone else's index instead of Editora's. It is a JSON file in the same format: `{ "schema": 1, "files": { "<path>": { "sha256": "…", "imports": ["<path>"], "packages": ["react"] } }, "elements": { "ui-x": "<path>" }, "react": { "X": "<path>" }, "blocks": { "block-x": { "file": "<path>", "description": "…" } }, "baseUrl": "https://…/" }`. Files are fetched from `baseUrl` (default: next to the index) and checked against their hash; the CLI says whose code it is copying.
+
+## See what changed: `editora diff`
+
+```bash
+npx @editora/cli diff                 # every component copied here
+npx @editora/cli diff --check         # exit 1 if anything differs (for CI)
+```
+
+For each copied file, `diff` compares what was copied (its hash is in `editora.json`), the file now, and what copying again would write. It reports each file as up to date (`=`), updated upstream (`~`), changed by you (`*`), changed on both sides (`!`), missing (`-`) or new upstream (`+`), and prints a unified diff for each change. Copying again (`add <name>`) takes upstream changes to files you have not edited and keeps the ones you have. `--json` prints the report.
+
+## Your own registry: `editora registry build`
+
+```bash
+npx @editora/cli registry build ./registry --name acme
+# host ./registry with its registry.json, then elsewhere:
+npx @editora/cli add Badge block-hero --copy --registry https://acme.example.com/registry/registry.json
+```
+
+It indexes every `.ts`, `.tsx`, `.js`, `.jsx` and `.css` file in the folder: its hash, the files it imports and the packages it needs. `Badge.tsx` becomes the component `Badge`, a `customElements.define('x-y', …)` file the element `x-y`, and `block-*.tsx` a block. `--base-url` says where the files are served from, and `--out` where the index goes. A step-by-step guide: [build pages from blocks](https://editora-ecosystem.netlify.app/docs/tutorials/build-pages-from-blocks).
 
 ## Use it from an AI coding tool (MCP)
 
