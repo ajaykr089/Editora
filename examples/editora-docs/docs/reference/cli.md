@@ -57,7 +57,7 @@ button, data-table:
 | `toast` | `@editora/toast` (`ui-toast` is the ui-react component) |
 | `icons`, `react-icons` | `@editora/icons`, `@editora/react-icons` |
 | `ai-review`, `agent`, `authorship`, `collaboration` | the package of that name |
-| `paste-cleaner`, `content-a11y`, `rich-text-convert`, `email-html`, `docx` | the package of that name |
+| `paste-cleaner`, `content-a11y`, `rich-text-convert`, `email-html`, `docx`, `pdf` | the package of that name |
 | `ui-testing` | `@editora/ui-testing`, as a development dependency |
 | `all` | UI components, toasts, the editor, icons and the code editor |
 
