@@ -1,6 +1,6 @@
 {
   "name": "@editora/anchor",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Anchor plugin for Rich Text Editor - Create named navigation targets",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -35,7 +35,7 @@
     }
   },
   "dependencies": {
-    "@editora/core": "^1.0.19",
+    "@editora/core": "^1.2.1",
     "@editora/toast": "^2.0.7"
   },
   "devDependencies": {

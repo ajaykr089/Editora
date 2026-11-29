@@ -1,6 +1,6 @@
 {
   "name": "@editora/emojis",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Emoji plugin for Editora",
   "keywords": [
     "editora",
@@ -43,7 +43,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.2.0"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

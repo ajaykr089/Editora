@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-history",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "History plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -27,7 +27,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.1.2"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
