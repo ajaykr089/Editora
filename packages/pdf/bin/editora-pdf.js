@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+// Turn Markdown, HTML, editor JSON or a Word file into a PDF.
+//
+//   npx @editora/pdf notes.md -o notes.pdf
+//   npx @editora/pdf post.json --from tiptap -o post.pdf --page a4 --page-numbers
+//   npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Inter-Bold.ttf
+//
+// Inputs other than the document tree (ast) need @editora/rich-text-convert; .docx input needs @editora/docx.
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
+import { defaultImageLoader, writePdf } from '../dist/index.js';
+
+const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
+
+  The input format is taken from the extension (.md, .html, .json, .docx) or --from.
+
+  -o, --output <file>       the PDF to write (required)
+  --from <format>           html, markdown, tiptap, prosemirror, lexical, slate, plate,
+                            portable-text, editorjs, docx or ast
+  --title <text>            document title (default: the first heading)
+  --author <text>           document author
+  --lang <code>             document language (default en-US)
+  --page <letter|a4>        page size (default letter)
+  --margin <points>         page margins (default 72, one inch)
+  --font <name>             Helvetica, Times or Courier (default Helvetica)
+  --font-size <points>      body text size (default 11)
+  --font-file <file>        embed this .ttf/.otf as the body font (needed for PDF/UA)
+  --bold-file <file>        its bold, --italic-file <file> its italic, --bold-italic-file <file>
+  --code-font-file <file>   embed this font for code
+  --fallback-font <file>    a font for characters the others lack (repeat for more)
+  --images <folder>         where local images may be read from (default: the input's folder)
+  --base-url <url>          resolves relative links and http images
+  --header <text>           text at the top of each page ({page} and {pages} are replaced)
+  --footer <text>           text at the bottom of each page
+  --page-numbers            "Page 1 of 3" at the bottom of each page
+  --no-bookmarks            leave out bookmarks
+  --strict                  exit with code 1 when anything could not be carried over
+  --quiet                   do not print warnings
+  --help                    show this help`;
+
+const args = process.argv.slice(2);
+if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+
+let input;
+let output;
+let from;
+let imageRoot;
+let strict = false;
+let quiet = false;
+const options = {};
+const files = { fallback: [] };
+const number = (value, flag) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    console.error(`${flag} needs a number.`);
+    process.exit(2);
+  }
+  return parsed;
+};
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index];
+  const next = () => {
+    const value = args[(index += 1)];
+    if (value === undefined) {
+      console.error(`${arg} needs a value.\n\n${USAGE}`);
+      process.exit(2);
+    }
+    return value;
+  };
+  if (arg === '-o' || arg === '--output') output = next();
+  else if (arg === '--from') from = next();
+  else if (arg === '--title') options.title = next();
+  else if (arg === '--author') options.author = next();
+  else if (arg === '--lang') options.lang = next();
+  else if (arg === '--page') options.page = next();
+  else if (arg === '--margin') options.margin = number(next(), arg);
+  else if (arg === '--font') options.font = next();
+  else if (arg === '--font-size') options.fontSize = number(next(), arg);
+  else if (arg === '--font-file') files.regular = next();
+  else if (arg === '--bold-file') files.bold = next();
+  else if (arg === '--italic-file') files.italic = next();
+  else if (arg === '--bold-italic-file') files.boldItalic = next();
+  else if (arg === '--code-font-file') files.code = next();
+  else if (arg === '--fallback-font') files.fallback.push(next());
+  else if (arg === '--images') imageRoot = next();
+  else if (arg === '--base-url') options.baseUrl = next();
+  else if (arg === '--header') options.header = next();
+  else if (arg === '--footer') options.footer = next();
+  else if (arg === '--page-numbers') options.pageNumbers = true;
+  else if (arg === '--no-bookmarks') options.bookmarks = false;
+  else if (arg === '--strict') strict = true;
+  else if (arg === '--quiet') quiet = true;
+  else if (arg.startsWith('-')) {
+    console.error(`Unknown option ${arg}\n\n${USAGE}`);
+    process.exit(2);
+  } else input = arg;
+}
+if (!input || !output) {
+  console.error(`An input file and -o <file.pdf> are required.\n\n${USAGE}`);
+  process.exit(2);
+}
+if (options.page && !['letter', 'a4'].includes(options.page)) {
+  console.error('--page is letter or a4.');
+  process.exit(2);
+}
+if (options.font && !['Helvetica', 'Times', 'Courier'].includes(options.font)) {
+  console.error('--font is Helvetica, Times or Courier; use --font-file to embed another font.');
+  process.exit(2);
+}
+
+async function optional(name, why) {
+  try {
+    return await import(name);
+  } catch {
+    console.error(`${why} needs ${name}: npm i ${name}`);
+    process.exit(2);
+  }
+}
+
+const warnings = [];
+try {
+  const byExtension = { '.md': 'markdown', '.markdown': 'markdown', '.html': 'html', '.htm': 'html', '.docx': 'docx' }[extname(input).toLowerCase()];
+  const format = from ?? byExtension;
+  let doc;
+  if (format === 'docx') {
+    const { readDocx } = await optional('@editora/docx', 'Reading .docx files');
+    const result = await readDocx(await readFile(input));
+    doc = result.doc;
+    warnings.push(...result.warnings);
+  } else {
+    const source = await readFile(input, 'utf8');
+    if (format === 'ast') doc = JSON.parse(source);
+    else {
+      const { read, Report } = await optional('@editora/rich-text-convert', `Reading ${format ?? 'this format'}`);
+      const report = new Report();
+      // .json files are detected (Tiptap, Lexical, Slate...) when --from is left out.
+      doc = read(extname(input).toLowerCase() === '.json' && !format ? JSON.parse(source) : source, format, report);
+      warnings.push(...report.warnings);
+    }
+  }
+
+  if (files.regular || files.code || files.fallback.length) {
+    options.fonts = {};
+    if (files.regular) {
+      options.fonts.body = { regular: await readFile(files.regular) };
+      for (const key of ['bold', 'italic', 'boldItalic']) if (files[key]) options.fonts.body[key] = await readFile(files[key]);
+    }
+    if (files.code) options.fonts.code = { regular: await readFile(files.code) };
+    if (files.fallback.length) options.fonts.fallback = await Promise.all(files.fallback.map((file) => readFile(file)));
+  }
+
+  // data: and http(s) images use the built-in loader. Local images are read only from inside one folder,
+  // so a document cannot pull in other files.
+  const root = resolve(imageRoot ?? dirname(input));
+  const builtIn = defaultImageLoader(options.baseUrl);
+  options.loadImage = async (src) => {
+    if (/^(data:|https?:)/i.test(src)) return builtIn(src);
+    if (/^[a-z][a-z\d+.-]*:/i.test(src) && !/^file:/i.test(src)) return undefined;
+    let path;
+    try {
+      path = resolve(root, decodeURIComponent(src.replace(/^file:\/\//i, '').replace(/[?#].*$/, '')));
+    } catch {
+      return undefined;
+    }
+    const inside = relative(root, path);
+    if (inside && !inside.startsWith('..') && !isAbsolute(inside)) {
+      const bytes = await readFile(path).catch(() => undefined);
+      if (bytes) return bytes;
+    }
+    // Not a local file: relative to the site, when --base-url says where that is.
+    return options.baseUrl ? builtIn(src) : undefined;
+  };
+
+  const result = await writePdf(doc, options);
+  warnings.push(...result.warnings);
+  await writeFile(output, result.data);
+  if (!quiet) console.error(`Wrote ${output}: ${result.pageCount} page${result.pageCount === 1 ? '' : 's'}${result.pdfua ? ', PDF/UA' : ''}`);
+} catch (error) {
+  console.error(`editora-pdf: ${error.message}`);
+  process.exit(2);
+}
+
+if (!quiet) for (const warning of warnings) console.error(`warning: ${warning}`);
+if (strict && warnings.length) process.exit(1);

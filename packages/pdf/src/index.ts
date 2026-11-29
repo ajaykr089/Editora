@@ -33,5 +33,7 @@ export type { Block, Doc, Inline, Mark } from './ast.js';
 export type { FontFamilyFiles, FontOptions, StandardFamily } from './fonts.js';
 export type { FontSource } from './embedded.js';
 export { PdfFontError } from './sfnt.js';
+/** The loader used when `loadImage` is not given: data: URLs, and http(s) URLs (relative ones against `baseUrl`). */
+export { defaultLoader as defaultImageLoader } from './image.js';
 export type { ImageBytes, ImageOptions, RasterizedImage } from './image.js';
 export type { PageCorners, PageSize, PageText, PdfOptions } from './write.js';

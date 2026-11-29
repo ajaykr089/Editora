@@ -1,8 +1,7 @@
 {
   "name": "@editora/pdf",
   "version": "0.0.0",
-  "private": true,
-  "description": "Write real text PDFs from rich-text content with no dependencies: selectable, searchable text, headings, lists, links, code and page breaks, with warnings for anything the PDF cannot hold. Takes any editor format via @editora/rich-text-convert.",
+  "description": "Write accessible PDFs with real text from rich-text content, with no dependencies: selectable, searchable text, headings and bookmarks, lists, links, tables, images, embedded fonts and tagged PDF/UA output, with warnings for anything the PDF cannot hold. Takes any editor format via @editora/rich-text-convert.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -19,34 +18,49 @@
   "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "editora-pdf": "bin/editora-pdf.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js",
+      "require": "./dist/ui.cjs"
     }
   },
   "files": [
     "dist",
+    "bin",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.json",
+    "build": "vite build && tsc -p tsconfig.json && node scripts/check-size.mjs",
     "dev": "vite build --watch",
     "clean": "rm -rf dist",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:size": "node scripts/check-size.mjs"
   },
   "devDependencies": {
+    "jsdom": "^22.1.0",
     "typescript": "^5.0.0",
     "vite": "^7.3.1",
     "vitest": "^1.0.0"
   },
   "peerDependencies": {
+    "@editora/docx": ">=0.1.0",
     "@editora/rich-text-convert": ">=0.1.0"
   },
   "peerDependenciesMeta": {
+    "@editora/docx": {
+      "optional": true
+    },
     "@editora/rich-text-convert": {
       "optional": true
     }
@@ -60,6 +74,9 @@
   "keywords": [
     "pdf",
     "pdf-export",
+    "pdf-ua",
+    "accessible-pdf",
+    "tagged-pdf",
     "export",
     "rich-text",
     "tiptap",
