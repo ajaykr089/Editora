@@ -55,7 +55,7 @@ const sidebars: SidebarsConfig = {
           "Content tools",
           "content-tools",
           "content-tools",
-          "Packages that work on what people write in any rich text editor: clean pastes, check accessibility, review AI rewrites, send as email, convert formats.",
+          "Packages that work on what people write in any rich text editor: clean pastes, check accessibility, review AI rewrites, send as email, convert formats, export PDF.",
         ),
         section(
           "Plugin Deep Dives",
