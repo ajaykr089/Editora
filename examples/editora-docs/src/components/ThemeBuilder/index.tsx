@@ -123,7 +123,7 @@ export default function ThemeBuilder(): JSX.Element {
     if (s.density !== 'default') parts.push(`  density: '${s.density}',`);
     if (s.font !== 'System') parts.push(`  typography: { family: '${FONTS[s.font].replace(/'/g, "\\'")}' },`);
     const palette = s.accent === 'custom' ? '' : `accentPalette: '${s.accent}', `;
-    return `import { ThemeProvider } from '@editora/ui-react';\nimport { createThemeTokens } from '@editora/ui-core';\n\nconst tokens = createThemeTokens({\n${parts.join('\n')}\n}, { ${palette}mode: '${s.mode}' });\n\n<ThemeProvider tokens={tokens}>{/* your app */}</ThemeProvider>`;
+    return `import { ThemeProvider } from '@editora/ui-react';\nimport { createThemeTokens } from '@editora/ui-core';\n\nconst tokens = createThemeTokens({\n${parts.join('\n')}\n}, { ${palette}mode: '${s.mode}' });\n\n<ThemeProvider tokens={tokens}><YourApp /></ThemeProvider>`;
   }, [s, tokens]);
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setS((prev) => ({ ...prev, [key]: value }));

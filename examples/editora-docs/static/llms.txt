@@ -7,6 +7,12 @@ Docs: https://editora-ecosystem.netlify.app/docs/intro
 AI Usage: https://editora-ecosystem.netlify.app/docs/ai-usage
 Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://editora-ecosystem.netlify.app/docs/getting-started/alternatives
 Prompt Pack: https://editora-ecosystem.netlify.app/docs/editora-prompts
+What's new (UI kit 0.9, CLI 1.4): https://editora-ecosystem.netlify.app/docs/whats-new
+Tutorials: https://editora-ecosystem.netlify.app/docs/category/tutorials
+Headless hooks (useHeadless*, create* controllers): https://editora-ecosystem.netlify.app/docs/ui-react/headless
+Blocks (copyable page sections): https://editora-ecosystem.netlify.app/docs/ui-react/blocks
+Vue, Svelte, Angular and plain HTML: https://editora-ecosystem.netlify.app/docs/ui-core/frameworks
+Theme builder: https://editora-ecosystem.netlify.app/docs/theming/theme-builder
 Editor AI Usage: https://editora-ecosystem.netlify.app/docs/editor/ai-usage
 Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/editor/editora-prompts
 Toast AI Usage: https://editora-ecosystem.netlify.app/docs/toast/ai-usage
@@ -21,8 +27,8 @@ Primary packages:
 - @editora/react (React adapter for editor)
 - @editora/plugins (plugin pack)
 - @editora/themes (theme tokens and presets)
-- @editora/ui-core (framework-agnostic UI web components)
-- @editora/ui-react (React wrappers for ui-core)
+- @editora/ui-core (framework-agnostic UI web components; headless create* controllers in @editora/ui-core/headless; custom-elements.json manifest; Vue typings @editora/ui-core/vue, Svelte typings @editora/ui-core/svelte)
+- @editora/ui-react (React wrappers for ui-core; 21 headless hooks useHeadless* for your own markup; asChild on trigger parts)
 - @editora/icons
 - @editora/react-icons
 - @editora/toast (notifications; styles built in; @editora/toast/react for JSX and <Toaster />, @editora/toast/lite without styles)
@@ -56,6 +62,11 @@ CLI quick-add commands:
 - npx @editora/cli add toast
 - npx @editora/cli list [search] [--json] (every name it can add, or a search)
 - Supports all exported @editora/ui-react component names (for example: accordion, avatar, select, ui-date-picker).
+- npx @editora/cli add <name> --copy (copy the source into the project, shadcn style; --js for JavaScript; --registry <url> for another registry)
+- npx @editora/cli add block-pricing (13 blocks, always copied: block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat, block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found)
+- npx @editora/cli diff [--check] (what changed in copied files, yours and upstream)
+- npx @editora/cli registry build <dir> (a registry of your own components)
+- npx @editora/cli mcp (MCP server: list_components, get_component_docs, get_component_source, copy_components, install_command)
 - Installs with the project's package manager (from packageManager or the lock file), then prints the imports and stylesheet to add.
 - Docs: https://editora-ecosystem.netlify.app/docs/reference/cli
 
