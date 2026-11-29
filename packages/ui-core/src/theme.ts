@@ -1057,8 +1057,8 @@ function createAccentColorTokens(palette: AccentPaletteTokens) {
     primary: palette.scale['9'],
     primaryHover: palette.scale['10'] || palette.scale['9'],
     foregroundOnPrimary: readableForeground(palette.scale['9'], palette.contrast),
-    focusRing: palette.scale['8'] || palette.scale['9'],
-    warning: palette.scale['9']
+    focusRing: palette.scale['8'] || palette.scale['9']
+    // Not `warning`: a status colour keeps its meaning whatever the brand is (a blue accent gave blue warnings).
   };
 }
 
