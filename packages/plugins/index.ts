@@ -154,6 +154,17 @@ export { FullscreenPlugin } from './fullscreen/src';
 export { PrintPlugin } from './print/src';
 export { PageBreakPlugin } from './page-break/src';
 export { FootnotePlugin } from './footnote/src';
+export {
+  FindReplacePlugin,
+  findInElement,
+  replaceAllInElement,
+  type FindReplaceLabels,
+  type FindReplaceParams,
+  type FindReplacePluginOptions,
+  type FindOptions,
+  type FindResult,
+  type TextMatch,
+} from './find-replace/src';
 export { CodeSamplePlugin } from './code-sample/src';
 export { AnchorPlugin } from './anchor/src';
 // 5 Enterprise Plugins (Second Batch)

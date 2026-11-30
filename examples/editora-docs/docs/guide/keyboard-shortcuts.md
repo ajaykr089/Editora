@@ -72,6 +72,8 @@ A shortcut works when the plugin that owns it is loaded: each plugin declares it
 
 | Keys | Action | Plugin |
 | --- | --- | --- |
+| `Mod+F` (`Ctrl+H` on Windows and Linux for Replace) | Find and replace | findReplace |
+| `F3` / `Shift+F3` (while the find panel is open) | Next / previous match | findReplace |
 | `Mod+Shift+S` | Source view | code |
 | `Mod+Alt+P` | Preview | preview |
 | `Mod+P` | Print | print |
