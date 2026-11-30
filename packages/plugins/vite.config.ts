@@ -38,6 +38,7 @@ const pluginEntryNames = [
   'line-height',
   'link',
   'list',
+  'markdown-shortcuts',
   'math',
   'media-manager',
   'mentions',

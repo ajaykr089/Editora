@@ -833,6 +833,29 @@ export interface Template {
   tags?: string[];
 }
 
+export type MarkdownShortcutRule =
+  | "heading"
+  | "bulletList"
+  | "orderedList"
+  | "checklist"
+  | "blockquote"
+  | "horizontalRule"
+  | "codeBlock"
+  | "bold"
+  | "italic"
+  | "inlineCode"
+  | "strikethrough"
+  | "typography";
+
+export interface MarkdownShortcutsPluginOptions {
+  /** Turn single shortcuts off or on. All are on except `typography`. */
+  rules?: Partial<Record<MarkdownShortcutRule, boolean>>;
+  /** Heading levels `#` can make. Default 1 to 6. */
+  headingLevels?: number[];
+  /** Backspace right after a shortcut puts back what you typed. Default true. */
+  undoWithBackspace?: boolean;
+}
+
 export interface FormatPainterPluginOptions {
   ignoredFormats?: string[];
   keepActiveAfterMouseApply?: boolean;
@@ -883,6 +906,7 @@ export function TablePlugin(): Plugin;
 export function FontSizePlugin(): Plugin;
 export function FontFamilyPlugin(): Plugin;
 export function FormatPainterPlugin(options?: FormatPainterPluginOptions): Plugin;
+export function MarkdownShortcutsPlugin(options?: MarkdownShortcutsPluginOptions): Plugin;
 export function TextAlignmentPlugin(): Plugin;
 export function TextColorPlugin(): Plugin;
 export function BackgroundColorPlugin(): Plugin;

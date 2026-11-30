@@ -178,6 +178,11 @@ export { FullscreenPlugin } from '../fullscreen/src/index';
 export { PrintPlugin } from '../print/src/index';
 export { PageBreakPlugin } from '../page-break/src/index';
 export { FootnotePlugin } from '../footnote/src/index';
+export {
+  MarkdownShortcutsPlugin,
+  type MarkdownShortcutRule,
+  type MarkdownShortcutsPluginOptions,
+} from '../markdown-shortcuts/src/index';
 export { CodeSamplePlugin } from '../code-sample/src/index';
 export {
   MergeTagPlugin,
