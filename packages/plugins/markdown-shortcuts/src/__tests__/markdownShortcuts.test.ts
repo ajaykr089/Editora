@@ -267,6 +267,19 @@ describe('undo', () => {
     expect(content.textContent).toBe('#\u00A0Title');
   });
 
+  it('restores on the Backspace key too (WebKit sends no beforeinput in an empty first block)', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    type(content, '# ');
+    const key = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true });
+    content.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+    expect(content.innerHTML).toBe('<p>#&nbsp;</p>');
+    // The beforeinput the browser may still send for the same key is then an ordinary one.
+    expect(press(content, 'deleteContentBackward')).toBe(false);
+  });
+
   it('Backspace after more typing is an ordinary Backspace', () => {
     load();
     const content = editor('<p></p>');

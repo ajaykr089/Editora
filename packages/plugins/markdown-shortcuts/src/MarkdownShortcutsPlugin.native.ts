@@ -499,6 +499,27 @@ function onBeforeInput(event: Event): void {
   }
 }
 
+/**
+ * Backspace straight after a shortcut, from the key itself. WebKit sends no beforeinput for Backspace in an empty
+ * block at the start of the editor (it just removes the block), so the restore has to run on keydown as well;
+ * beforeinput still covers on-screen keyboards, which report no key.
+ */
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key !== 'Backspace' || event.isComposing || event.defaultPrevented) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target as HTMLElement | null;
+  const content = target?.closest?.(CONTENT_SELECTOR) as HTMLElement | null;
+  if (!content || content.getAttribute('contenteditable') !== 'true') return;
+  const options = optionsFor(content);
+  if (!options) return;
+  if (handleBackspace(content, options)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  backspaceOverGuard(content);
+}
+
 function handleTyped(content: HTMLElement, typed: string, options: ResolvedOptions): boolean {
   const at = caretIn(content);
   if (!at) return false;
@@ -643,6 +664,7 @@ function handleBackspace(content: HTMLElement, options: ResolvedOptions): boolea
 function startListening(): void {
   if (listening || typeof document === 'undefined') return;
   document.addEventListener('beforeinput', onBeforeInput, true);
+  document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('input', onInput, true);
   document.addEventListener('selectionchange', onSelectionChange);
   listening = true;
@@ -651,6 +673,7 @@ function startListening(): void {
 function stopListening(): void {
   if (!listening || scopedHosts.size > 0 || unscoped.size > 0) return;
   document.removeEventListener('beforeinput', onBeforeInput, true);
+  document.removeEventListener('keydown', onKeyDown, true);
   document.removeEventListener('input', onInput, true);
   document.removeEventListener('selectionchange', onSelectionChange);
   releaseGuard();
