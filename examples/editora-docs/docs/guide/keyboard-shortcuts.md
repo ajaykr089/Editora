@@ -81,6 +81,10 @@ A shortcut works when the plugin that owns it is loaded: each plugin declares it
 | `Mod+Alt+Shift+X` | Track changes | trackChanges |
 | `Mod+Alt+Shift+H` or `F8` | Version diff | versionDiff |
 
+## Markdown shortcuts
+
+With the markdownShortcuts plugin, Markdown typed at the start of a paragraph formats it: `# ` to `###### ` headings, `- ` bulleted and `1. ` numbered lists, `[ ] ` checklist items, `> ` quotes, `---` and Enter a horizontal rule. `**bold**`, `*italic*`, `` `code` `` and `~~struck~~` format as you type the closing characters. Undo, or Backspace straight after, leaves what you typed. See [Markdown Shortcuts](../plugins/markdown-shortcuts.md).
+
 ## History
 
 | Keys | Action | Plugin |
