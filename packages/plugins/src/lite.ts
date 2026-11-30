@@ -24,6 +24,7 @@ export { CapitalizationPlugin } from '../capitalization/src/index';
 export { AnchorPlugin } from '../anchor/src/index';
 export { PageBreakPlugin } from '../page-break/src/index';
 export { FootnotePlugin } from '../footnote/src/index';
+export { FindReplacePlugin } from '../find-replace/src/index';
 export { FullscreenPlugin } from '../fullscreen/src/index';
 export { PreviewPlugin } from '../preview/src/index';
 export { PrintPlugin } from '../print/src/index';
