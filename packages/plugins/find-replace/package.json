@@ -1,6 +1,6 @@
 {
   "name": "@editora/find-replace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find and replace for the Editora rich text editor: highlights every match, match case, whole words, regular expressions, one-step undo",
   "keywords": [
     "editora",
