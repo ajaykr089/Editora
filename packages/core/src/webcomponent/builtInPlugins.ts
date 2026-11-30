@@ -85,4 +85,7 @@ export const BUILT_IN_PLUGIN_REGISTRY: Record<string, () => Promise<any>> = {
   'fullscreen': () => import("../../../plugins/fullscreen/src/FullscreenPlugin.native").then(m => m.FullscreenPlugin()),
   'template': () => import("../../../plugins/template/src/TemplatePlugin.native").then(m => m.TemplatePlugin()),
   'footnote': () => import("../../../plugins/footnote/src/FootnotePlugin.native").then(m => m.FootnotePlugin()),
+  'markdownShortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
+  'markdown-shortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
+  'markdownshortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
 };
