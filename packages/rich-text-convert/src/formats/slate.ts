@@ -112,6 +112,8 @@ function readBlocks(nodes: SlateNode[] = [], report: Report): Block[] {
       out.push({ type: 'code', text: lines.join('\n'), ...(node.lang || node.language ? { language: String(node.lang ?? node.language) } : {}) });
     } else if (type === 'horizontal-rule' || type === 'hr' || type === 'divider') {
       out.push({ type: 'rule' });
+    } else if (type === 'page-break' || type === 'pageBreak' || type === 'page_break') {
+      out.push({ type: 'pageBreak' });
     } else if (type === 'image' || type === 'img') {
       out.push({ type: 'image', src: String(node.url ?? node.src ?? ''), ...(node.alt ? { alt: String(node.alt) } : {}) });
     } else if (type === 'table') {
@@ -229,6 +231,9 @@ function writeBlocks(blocks: Block[], flavor: SlateFlavor, report: Report): Slat
         break;
       case 'rule':
         out.push({ type: names.hr, children: [{ text: '' }] });
+        break;
+      case 'pageBreak':
+        report.warn(`Page breaks were dropped; ${flavor === 'plate' ? 'Plate' : 'Slate'} has no built-in page-break element`);
         break;
       case 'image':
         out.push({ type: names.img, url: block.src, ...(block.alt ? { alt: block.alt } : {}), children: [{ text: '' }] });

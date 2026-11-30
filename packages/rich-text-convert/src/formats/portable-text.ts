@@ -105,6 +105,8 @@ export function readPortableText(input: PTBlock[], report: Report): Doc {
       out.push({ type: 'image', src, ...(block.alt ? { alt: String(block.alt) } : {}) });
     } else if (block._type === 'horizontalRule' || block._type === 'break') {
       out.push({ type: 'rule' });
+    } else if (block._type === 'pageBreak') {
+      out.push({ type: 'pageBreak' });
     } else if (block._type === 'table' && Array.isArray(block.rows)) {
       out.push({
         type: 'table',
@@ -199,6 +201,9 @@ export function writePortableText(doc: Doc, report: Report): PTBlock[] {
         case 'rule':
           report.warn('Horizontal rules became "horizontalRule" blocks; add that type to your schema');
           out.push({ _type: 'horizontalRule', _key: key() });
+          break;
+        case 'pageBreak':
+          report.warn('Page breaks were dropped; Portable Text has no standard page-break block');
           break;
         case 'image':
           report.warn('Images became { _type: "image", url } blocks; upload them as Sanity assets to use the image type');
