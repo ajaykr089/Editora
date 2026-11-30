@@ -88,4 +88,7 @@ export const BUILT_IN_PLUGIN_REGISTRY: Record<string, () => Promise<any>> = {
   'markdownShortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
   'markdown-shortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
   'markdownshortcuts': () => import("../../../plugins/markdown-shortcuts/src/MarkdownShortcutsPlugin.native").then(m => m.MarkdownShortcutsPlugin()),
+  'findReplace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
+  'find-replace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
+  'findreplace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
 };

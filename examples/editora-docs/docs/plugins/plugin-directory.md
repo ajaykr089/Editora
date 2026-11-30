@@ -18,6 +18,7 @@ Catalog of major Editora plugins and recommended integration stacks.
 - `CommentsPlugin`: in-editor comments panel
 - `LinkPlugin`: link dialog and actions
 - `MarkdownShortcutsPlugin`: format as you type with Markdown (`## `, `- `, `**bold**`)
+- `FindReplacePlugin`: find and replace with highlighted matches, match case, whole words and regular expressions
 - `PrintPlugin`: print rendering workflow
 - `PreviewPlugin`: modal preview mode
 - `HistoryPlugin`: undo/redo and DOM transactions

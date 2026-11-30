@@ -183,6 +183,17 @@ export {
   type MarkdownShortcutRule,
   type MarkdownShortcutsPluginOptions,
 } from '../markdown-shortcuts/src/index';
+export {
+  FindReplacePlugin,
+  findInElement,
+  replaceAllInElement,
+  type FindReplaceLabels,
+  type FindReplaceParams,
+  type FindReplacePluginOptions,
+  type FindOptions,
+  type FindResult,
+  type TextMatch,
+} from '../find-replace/src/index';
 export { CodeSamplePlugin } from '../code-sample/src/index';
 export {
   MergeTagPlugin,
