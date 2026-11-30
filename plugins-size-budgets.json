@@ -24,6 +24,7 @@
     "DocumentManagerPlugin": 16128,
     "EmbedIframePlugin": 8960,
     "EmojisPlugin": 11008,
+    "FindReplacePlugin": 9216,
     "FontFamilyPlugin": 2931,
     "FontSizePlugin": 3421,
     "FootnotePlugin": 4634,

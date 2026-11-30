@@ -78,6 +78,9 @@ const advancedPluginRegistry: Record<string, () => Promise<any>> = {
   'fullscreen': () => import("../../../plugins/fullscreen/src/FullscreenPlugin.native").then(m => m.FullscreenPlugin()),
   'template': () => import("../../../plugins/template/src/TemplatePlugin.native").then(m => m.TemplatePlugin()),
   'footnote': () => import("../../../plugins/footnote/src/FootnotePlugin.native").then(m => m.FootnotePlugin()),
+  'findReplace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
+  'find-replace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
+  'findreplace': () => import("../../../plugins/find-replace/src/FindReplacePlugin.native").then(m => m.FindReplacePlugin()),
 };
 
 /**

@@ -136,6 +136,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `DocumentManagerPlugin` | Import Word documents; export Word and PDF | `importword` `exportword` `exportpdf` | `enterprise` | `document-manager` | `document-manager` |
 | `EmbedIframePlugin` | Embed an iframe | `embediframe` |  | `embed-iframe` | `embedIframe` |
 | `EmojisPlugin` | Emoji picker | `openEmojiDialog` |  | `emojis` | `emojis` |
+| `FindReplacePlugin` | Find and replace, with match case, whole words and regular expressions | `findreplace` | `lite` | `find-replace` | `findReplace` |
 | `FontFamilyPlugin` | Font family | `fontfamily` | `lite` | `font-family` | `fontFamily` |
 | `FontSizePlugin` | Font size | `fontsize` | `lite` | `font-size` | `fontSize` |
 | `FootnotePlugin` | Footnotes | `footnote` | `lite` | `footnote` | `footnote` |

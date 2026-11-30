@@ -43,6 +43,8 @@ const COMMAND_ALIASES: Record<string, string> = {
   backgroundcolor: 'openBackgroundColorPicker',
   fontsize: 'setFontSize',
   formatpainter: 'toggleFormatPainter',
+  findreplace: 'toggleFindReplace',
+  searchreplace: 'toggleFindReplace',
   increasefontsize: 'increaseFontSize',
   decreasefontsize: 'decreaseFontSize',
   heading: 'setBlockType',
