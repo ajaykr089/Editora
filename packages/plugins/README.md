@@ -149,6 +149,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `LineHeightPlugin` | Line spacing | `lineheight` | `lite` | `line-height` | `lineHeight` |
 | `LinkPlugin` | Links | `link` | `lite` | `link` | `link` |
 | `ListPlugin` | Bulleted and numbered lists | `bullist` `numlist` | `lite` | `list` | `list` |
+| `MarkdownShortcutsPlugin` | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more as you type |  | `lite` | `markdown-shortcuts` | `markdownShortcuts` |
 | `MathPlugin` | Math formulas (LaTeX or MathML) | `math` |  | `math` | `math` |
 | `MediaManagerPlugin` | Advanced media manager: library, uploads, image editing, audio, video and embeds | `image` `video` | `enterprise` | `media-manager` | `image` |
 | `MentionPlugin` | @mentions from a list you provide | `mention` | `enterprise` | `mentions` | `mentions` |

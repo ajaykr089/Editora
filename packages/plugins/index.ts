@@ -155,6 +155,11 @@ export { PrintPlugin } from './print/src';
 export { PageBreakPlugin } from './page-break/src';
 export { FootnotePlugin } from './footnote/src';
 export {
+  MarkdownShortcutsPlugin,
+  type MarkdownShortcutRule,
+  type MarkdownShortcutsPluginOptions,
+} from './markdown-shortcuts/src';
+export {
   FindReplacePlugin,
   findInElement,
   replaceAllInElement,
