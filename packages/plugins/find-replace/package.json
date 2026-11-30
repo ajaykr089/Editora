@@ -1,6 +1,6 @@
 {
   "name": "@editora/find-replace",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Find and replace for the Editora rich text editor: highlights every match, match case, whole words, regular expressions, one-step undo",
   "keywords": [
     "editora",
@@ -43,7 +43,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.3.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
