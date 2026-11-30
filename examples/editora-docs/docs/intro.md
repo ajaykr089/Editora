@@ -8,8 +8,10 @@ keywords: [editora, documentation, ecosystem, editor, react, plugins]
 
 Official documentation for the Editora ecosystem covering editor runtime, React integration, plugins, themes, icons, and UI packages.
 
-:::tip New in the UI kit
-26 new components, 21 headless hooks, `asChild`, 13 copyable blocks, `editora diff`, Vue and Svelte typings and a theme builder. See [What's new](./whats-new.md), or start with a [tutorial](./tutorials/build-pages-from-blocks.md).
+:::tip New
+In the editor: [find and replace](./plugins/find-replace.md) and [Markdown typing shortcuts](./plugins/markdown-shortcuts.md).
+
+In the UI kit: 26 new components, 21 headless hooks, `asChild`, 13 copyable blocks, `editora diff`, Vue and Svelte typings and a theme builder. See [What's new](./whats-new.md), or start with a [tutorial](./tutorials/build-pages-from-blocks.md).
 :::
 
 ## Ecosystem packages
