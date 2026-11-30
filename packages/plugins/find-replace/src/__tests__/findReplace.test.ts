@@ -116,6 +116,15 @@ describe('replaceAllInElement', () => {
     expect(root.innerHTML).toBe('<p>a  b</p>');
   });
 
+  it('works on an element that is not on the page', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>he<b>llo</b> 2024-01-31</p><p>name <span contenteditable="false">name</span></p>';
+    expect(replaceAllInElement(root, 'hello', 'bye')).toBe(1);
+    expect(replaceAllInElement(root, '(\\d{4})-(\\d{2})-(\\d{2})', '$3/$2/$1', { regex: true })).toBe(1);
+    expect(replaceAllInElement(root, 'name', 'N')).toBe(1);
+    expect(root.innerHTML).toBe('<p>bye 31/01/2024</p><p>N <span contenteditable="false">name</span></p>');
+  });
+
   it('never writes into non-editable islands', () => {
     const root = content('<p>name <span contenteditable="false">name</span></p>');
     replaceAllInElement(root, 'name', 'N');
