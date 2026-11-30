@@ -1,5 +1,42 @@
 # Change Log
 
+## 0.1.18
+
+### Patch Changes
+
+- da1196b: Export `./package.json`, so `require('<package>/package.json')` works (tools read versions and metadata that way). Before, packages with an `exports` map refused it, and `@editora/ui-core`'s `./*` pattern mapped it to a file that does not exist.
+- Updated dependencies [da1196b]
+  - @editora/ui-core@0.9.1
+
+## 0.1.17
+
+### Patch Changes
+
+- Updated dependencies [94288b4]
+- Updated dependencies [f425022]
+- Updated dependencies [ad82fd6]
+- Updated dependencies [70eedbb]
+- Updated dependencies [76430ab]
+- Updated dependencies [fbba4bd]
+  - @editora/ui-core@0.9.0
+
+## 0.1.16
+
+### Patch Changes
+
+- Updated dependencies [2d54245]
+- Updated dependencies [b7ecc22]
+- Updated dependencies [4cab00f]
+- Updated dependencies [7c363b8]
+  - @editora/ui-core@0.8.0
+
+## 0.1.15
+
+### Patch Changes
+
+- Updated dependencies [bb0be84]
+  - @editora/ui-core@0.7.0
+
 ## 0.1.14
 
 ### Patch Changes

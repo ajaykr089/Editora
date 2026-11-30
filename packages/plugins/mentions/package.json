@@ -1,6 +1,6 @@
 {
   "name": "@editora/mentions",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Mentions plugin for Editora Rich Text Editor",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -25,13 +25,14 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",

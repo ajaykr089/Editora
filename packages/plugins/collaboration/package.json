@@ -1,6 +1,6 @@
 {
   "name": "@editora/collaboration",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Real-time collaborative editing for Editora, backed by Yjs CRDT sync and awareness-based presence.",
   "keywords": [
     "editora",
@@ -43,9 +43,10 @@
     "jsdom": "^22.1.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.0.32"
+    "@editora/core": "^1.2.1"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",

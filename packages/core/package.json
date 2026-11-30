@@ -1,6 +1,6 @@
 {
   "name": "@editora/core",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Framework-agnostic rich text editor (WYSIWYG) with a plugin system, an accessible toolbar and TypeScript types. Works in plain JavaScript, React and any other framework.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -38,6 +38,7 @@
   "jsdelivr": "dist/editora.min.js",
   "types": "index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./index.d.ts",
       "browser": "./dist/index.esm.js",

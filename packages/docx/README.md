@@ -74,6 +74,7 @@ and HTML dropped on the editor still reach it.
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
 | Text boxes, content controls, smart tags | Their content |
 | ☐/☑ at the start of list items | Task-list checkboxes |
+| Page breaks, "Page break before" (on a paragraph or its style), next-page section breaks | Page breaks |
 
 Files with no structure at all (from Pages, TextEdit, or written by hand) get it inferred: typed bullets and numbers
 followed by a tab become real lists, and in a document with no heading styles, short bold paragraphs set larger than
@@ -82,7 +83,7 @@ the body text become headings. The warnings say when this happened; `inferStruct
 Lists that use list styles (`numStyleLink`, common in company templates), numbering inherited from paragraph
 styles, and level overrides that restart or reformat a list are all followed.
 
-Reported in `warnings` rather than dropped silently: text colours, font sizes and alignment, page breaks, charts,
+Reported in `warnings` rather than dropped silently: text colours, font sizes and alignment, column breaks, charts,
 SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, and EMF/WMF images,
 which browsers cannot show.
 
@@ -129,8 +130,8 @@ const { data, warnings } = await writeDocx(doc, {
 The file uses Word's own built-in styles, so it looks and behaves like a document written in Word. Headings use the
 Heading 1–6 styles (they appear in the navigation pane and the table of contents). Lists are real Word numbering
 that renumbers when items move. Links work, and images are embedded at their real size, scaled to fit the page.
-Tables have a repeating header row and merged cells. Quotes, code and code spans use their own styles, and a rule is
-a bordered paragraph.
+Tables have a repeating header row and merged cells. Quotes, code and code spans use their own styles, a rule is
+a bordered paragraph, and a page break is a Word page break.
 
 Images are loaded from `data:` URLs, and from http(s) URLs with `fetch`; pass `loadImage` to load them yourself. An
 image that cannot be loaded is written as its alt text, with a warning. SVG images are left out (convert them to PNG).

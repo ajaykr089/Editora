@@ -1,5 +1,34 @@
 # Change Log
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [94288b4]
+- Updated dependencies [f425022]
+- Updated dependencies [ad82fd6]
+- Updated dependencies [70eedbb]
+- Updated dependencies [76430ab]
+- Updated dependencies [fbba4bd]
+  - @editora/ui-core@0.9.0
+
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [2d54245]
+- Updated dependencies [b7ecc22]
+- Updated dependencies [4cab00f]
+- Updated dependencies [7c363b8]
+  - @editora/ui-core@0.8.0
+
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [bb0be84]
+  - @editora/ui-core@0.7.0
+
 ## 0.2.0
 
 ### Minor Changes

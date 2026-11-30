@@ -5,6 +5,9 @@ const { spawnSync } = require("child_process");
 const path = require("path");
 const packageJson = require("../package.json");
 const { uiReactComponents, uiReactExportName, specialRegistry, groupOrder } = require("../lib/registry");
+const { copyComponents } = require("../lib/copy");
+const { buildRegistry } = require("../lib/registry-build");
+const { diffCopies } = require("../lib/diff");
 const {
   SUPPORTED_PACKAGE_MANAGERS,
   findProject,
@@ -18,8 +21,12 @@ Editora CLI
 
 Usage:
   editora add <name> [name...]   Install what a name needs, then show how to use it
+  editora add <name> --copy      Copy the component's source into your project, to own and edit it
   editora init [name...]         Detect the project, pick what to set up, and install it
   editora list [search]          Show every name you can add
+  editora mcp                    Run an MCP server so AI coding tools can find, read and copy components
+  editora diff [name...]         Compare copied components with their source: your edits and upstream changes
+  editora registry build <dir>   Make a copy index of your own components, for: add <name> --copy --registry <url>
 
 Examples:
   npx @editora/cli add editor
@@ -28,8 +35,27 @@ Examples:
   npx @editora/cli init
   npx @editora/cli list date
 
+  npx @editora/cli add button message-scroller --copy
+
 Options:
-  --dry-run              Show what would be installed, and install nothing
+  --dry-run              Show what would be installed or copied, and change nothing
+  --copy                 Copy the source (and what it imports) instead of installing the package
+  --dir <folder>         With --copy: where the files go (default src/components/editora)
+  --prefix <name>        With --copy: element name prefix, app-button instead of ui-button (default app)
+  --elements             With --copy: copy the custom element only, not the React component
+  --overwrite            With --copy: replace files you changed since they were copied
+  --source <checkout>    With --copy: read from a local Editora checkout instead of downloading
+  --no-install           With --copy: only print the install command for the packages the files need
+  --js                   With --copy: write JavaScript (.js/.jsx), compiled with the project's TypeScript
+  --registry <url|file>  With --copy: copy from another registry's index (same format) instead of Editora's
+  --check                With diff: exit 1 when anything differs (for CI)
+  --out <file>           With registry build: where the index goes (default <dir>/registry.json)
+  --base-url <url>       With registry build: where the files are served from (default: next to the index)
+  --name <name>          With registry build: the registry's name, shown to people who copy from it
+
+Blocks (page sections, always copied): editora add block-login block-dashboard
+  block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat,
+  block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found
   --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
   --json                 With list: print the names as JSON
   -h, --help             Show this help text
@@ -143,6 +169,15 @@ function suggestTargets(rawTarget) {
   return [...new Set(scored.map((item) => item.name))].slice(0, 3);
 }
 
+// The blocks the shipped copy index lists (empty for a build without one).
+function copyBlocks() {
+  try {
+    return JSON.parse(require("fs").readFileSync(path.join(__dirname, "..", "dist", "copy-index.json"), "utf8")).blocks || {};
+  } catch {
+    return {};
+  }
+}
+
 // Every name, for `editora list`.
 function listTargets(query) {
   const wanted = query ? String(query).toLowerCase() : "";
@@ -160,6 +195,18 @@ function listTargets(query) {
       dev: Boolean(entry.dev),
       requires: entry.requires || [],
       aliasOf: entry.aliasOf || null
+    });
+  }
+  for (const [name, block] of Object.entries(copyBlocks())) {
+    if (!matches(name, block.description)) continue;
+    items.push({
+      name,
+      group: "Blocks (copied into your project)",
+      description: block.description,
+      packages: ["@editora/ui-react"],
+      dev: false,
+      requires: ["react", "react-dom"],
+      aliasOf: null
     });
   }
   for (const name of uiReactComponents) {
@@ -187,6 +234,19 @@ function parseArgs(argv) {
     dryRun: false,
     packageManager: undefined,
     json: false,
+    copy: false,
+    elements: false,
+    overwrite: false,
+    noInstall: false,
+    js: undefined,
+    registry: undefined,
+    check: false,
+    out: undefined,
+    baseUrl: undefined,
+    name: undefined,
+    dir: undefined,
+    prefix: undefined,
+    source: undefined,
     help: false,
     version: false,
     unknownOptions: []
@@ -217,6 +277,43 @@ function parseArgs(argv) {
     if (arg === "--json") {
       parsed.json = true;
       index += 1;
+      continue;
+    }
+    if (arg === "--no-install") {
+      parsed.noInstall = true;
+      index += 1;
+      continue;
+    }
+    if (arg === "--js") {
+      parsed.js = true;
+      index += 1;
+      continue;
+    }
+    if (arg === "--check") {
+      parsed.check = true;
+      index += 1;
+      continue;
+    }
+    if (arg === "--copy" || arg === "--elements" || arg === "--overwrite") {
+      parsed[arg.slice(2)] = true;
+      index += 1;
+      continue;
+    }
+    const valueOption = ["--dir", "--prefix", "--source", "--registry", "--out", "--base-url", "--name"].find((name) => arg === name || arg.startsWith(`${name}=`));
+    if (valueOption) {
+      const key = valueOption === "--base-url" ? "baseUrl" : valueOption.slice(2);
+      const inline = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : undefined;
+      const next = argv[index + 1];
+      if (inline) {
+        parsed[key] = inline;
+        index += 1;
+      } else if (next && !next.startsWith("-")) {
+        parsed[key] = next;
+        index += 2;
+      } else {
+        parsed.unknownOptions.push(arg);
+        index += 1;
+      }
       continue;
     }
     if (arg === "-h" || arg === "--help") {
@@ -344,7 +441,7 @@ function printList(out, args) {
   for (const item of items) if (item.aliasOf) (aliases[item.aliasOf] = aliases[item.aliasOf] || []).push(item.name);
   const shown = items.filter((item) => !item.aliasOf);
   const width = Math.max(...shown.filter((item) => item.group !== "UI components").map((item) => item.name.length), 0) + 3;
-  const groups = [...groupOrder, "UI components"];
+  const groups = [...groupOrder, "UI components", "Blocks (copied into your project)"];
   let first = true;
   for (const group of groups) {
     const inGroup = shown.filter((item) => item.group === group);
@@ -671,6 +768,25 @@ function run(argv, options = {}) {
 
   if (args.command === "init") return init(out, args, options);
 
+  if (args.command === "mcp") {
+    const { runMcpServer } = require("../lib/mcp");
+    // stdout is the protocol channel: nothing else may be written to it.
+    return runMcpServer({
+      cwd: options.cwd || process.cwd(),
+      source: args.source,
+      indexFile: options.copyIndexFile,
+      fetch: options.fetch,
+      stdin: options.stdin,
+      stdout: options.stdout,
+      version: getVersion(),
+      cli: { resolveTarget, installCommand, findProject, findPackageManager },
+    });
+  }
+
+  if (args.command === "registry") return registryCommand(out, args);
+
+  if (args.command === "diff") return diff(out, args, options);
+
   if (args.command !== "add") {
     out.error(`Unknown command: ${args.command || "<missing>"}`);
     out.log(formatHelpText());
@@ -683,7 +799,185 @@ function run(argv, options = {}) {
     return 1;
   }
 
+  // Blocks are page sections to edit, not packages: they are always copied.
+  if (!args.copy && args.targets.some((target) => /^block-/i.test(target))) {
+    if (args.targets.some((target) => !/^block-/i.test(target))) {
+      out.error("Blocks are copied into your project; add them in a separate command, or add --copy for everything.");
+      return 1;
+    }
+    args.copy = true;
+  }
+  if (args.copy) return copy(out, args, options);
+  if (args.dir || args.prefix || args.source || args.registry || args.elements || args.overwrite || args.js) {
+    out.error("--dir, --prefix, --source, --registry, --elements, --overwrite and --js only work with --copy.");
+    return 1;
+  }
+
   return install(out, args, args.targets, options);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// --copy
+
+async function copy(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it: --copy writes into a project.`);
+    return 1;
+  }
+  const react = !args.elements && Boolean(project.dependencies.react);
+  let report;
+  try {
+    report = await copyComponents(args.targets, {
+      projectDir: project.dir,
+      react,
+      dir: args.dir,
+      prefix: args.prefix,
+      overwrite: args.overwrite,
+      dryRun: args.dryRun,
+      source: args.source,
+      registry: args.registry,
+      js: args.js,
+      indexFile: options.copyIndexFile,
+      fetch: options.fetch,
+    });
+  } catch (error) {
+    out.error(`${out.red("Could not copy:")} ${error.message}`);
+    return 1;
+  }
+  if (report.unknown) {
+    unknownTargets(out, report.unknown);
+    return 1;
+  }
+
+  const counts = {};
+  for (const item of report.files) counts[item.status] = (counts[item.status] || 0) + 1;
+  out.log("");
+  if (report.external) out.log(`${out.yellow("Note:")} copying code from ${report.external}, not from Editora. Read it before you run it.`);
+  out.log(`${out.bold(args.dryRun ? "Would copy" : "Copied")} ${report.labels.join(", ")} ${out.dim(`into ${report.dir}${report.js ? " as JavaScript" : ""}`)}`);
+  out.log("");
+  const marks = { create: out.green("+"), update: out.cyan("~"), overwrite: out.yellow("!"), unchanged: out.dim("="), skip: out.yellow("-") };
+  for (const item of report.files) out.log(`  ${marks[item.status]} ${item.file}${item.status === "skip" ? out.yellow("  (you changed it: kept; --overwrite replaces it)") : ""}`);
+  out.log("");
+  out.log(out.dim(Object.entries(counts).map(([status, n]) => `${n} ${status}`).join(", ")));
+  if (report.tags.length) {
+    out.log(`Elements are named ${out.bold(`${report.prefix}-*`)} (${report.tags.slice(0, 3).map((tag) => tag.replace(/^ui-/, `${report.prefix}-`)).join(", ")}${report.tags.length > 3 ? ", …" : ""}); the theme tokens (--ui-*) are shared.`);
+  }
+  if (!report.typescript && !report.js) out.log(`${out.yellow("Note:")} the copied files are TypeScript and this project has no tsconfig.json (--js writes JavaScript).`);
+
+  if (report.packages.length) {
+    let pm = args.packageManager;
+    if (!pm) ({ name: pm } = findPackageManager({ cwd, env: options.env }));
+    const [cmd, cmdArgs] = installCommand(pm, report.packages);
+    out.log("");
+    out.log(`They need ${report.packages.join(", ")}:`);
+    out.log(`  ${[cmd, ...cmdArgs].join(" ")}`);
+    if (!args.dryRun && !args.noInstall) {
+      const result = spawnInstall(cmd, cmdArgs, { ...options, cwd: project.dir });
+      const status = result && result.status == null ? 1 : result ? result.status : 0;
+      if (result && (result.error || status !== 0)) {
+        out.error(`${out.red("The install failed;")} run the command above yourself.`);
+        return status || 1;
+      }
+    }
+  }
+
+  if (!args.dryRun) {
+    const base = report.dir.split(path.sep).join("/");
+    out.log("");
+    out.log(out.bold("Use it:"));
+    const ext = report.js ? "" : "";
+    for (const label of report.labels) {
+      if (/^block-/.test(label)) {
+        const name = `${label.replace(/^block-/, "").split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("")}Block`;
+        out.log(`  import { ${name} } from './${base}/blocks/${label}${ext}';`);
+      } else if (/^ui-/.test(label)) {
+        out.log(`  import './${base}/core/components/${label}';`);
+        out.log(`  <${label.replace(/^ui-/, `${report.prefix}-`)}></${label.replace(/^ui-/, `${report.prefix}-`)}>`);
+      } else {
+        out.log(`  import { ${label} } from './${base}/react/components/${label}';`);
+      }
+    }
+    out.log(out.dim("(paths from the project root; editora.json remembers the folder and prefix for next time)"));
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// registry build
+
+function registryCommand(out, args) {
+  const [sub, dir] = args.targets;
+  if (sub !== "build" || !dir) {
+    out.error("Usage: editora registry build <dir> [--out <file>] [--base-url <url>] [--name <name>]");
+    return 1;
+  }
+  const outFile = path.resolve(args.out || path.join(dir, "registry.json"));
+  let result;
+  try {
+    result = buildRegistry(dir, { baseUrl: args.baseUrl, name: args.name, exclude: [outFile] });
+  } catch (error) {
+    out.error(`${out.red("Could not build the registry:")} ${error.message}`);
+    return 1;
+  }
+  const { index, warnings } = result;
+  const count = (obj) => Object.keys(obj).length;
+  if (!args.dryRun) {
+    require("fs").mkdirSync(path.dirname(outFile), { recursive: true });
+    require("fs").writeFileSync(outFile, `${JSON.stringify(index, null, 2)}\n`);
+  }
+  out.log(`${out.bold(args.dryRun ? "Would write" : "Wrote")} ${path.relative(process.cwd(), outFile) || outFile}: ${count(index.files)} files, ${count(index.react)} React components, ${count(index.elements)} elements, ${count(index.blocks)} blocks.`);
+  for (const warning of warnings) out.log(`  ${out.yellow("!")} ${warning}`);
+  const names = [...Object.keys(index.react), ...Object.keys(index.elements), ...Object.keys(index.blocks)].slice(0, 3);
+  if (names.length) {
+    out.log("");
+    out.log(`Serve ${dir} with the index ${args.baseUrl ? `(files from ${args.baseUrl})` : "next to its files"}, then:`);
+    out.log(`  npx @editora/cli add ${names.join(" ")} --copy --registry <url of ${path.basename(outFile)}>`);
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// diff
+
+async function diff(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it.`);
+    return 1;
+  }
+  let report;
+  try {
+    report = await diffCopies(args.targets, { projectDir: project.dir, source: args.source, registry: args.registry, indexFile: options.copyIndexFile, fetch: options.fetch });
+  } catch (error) {
+    out.error(`${out.red("Could not diff:")} ${error.message}`);
+    return 1;
+  }
+  if (args.json) {
+    out.log(JSON.stringify(report, null, 2));
+    return args.check && report.files.some((f) => f.status !== "up-to-date") ? 1 : 0;
+  }
+  const marks = { "up-to-date": out.dim("="), update: out.cyan("~"), local: out.green("*"), conflict: out.red("!"), missing: out.yellow("-"), new: out.cyan("+") };
+  const notes = { update: "upstream changed; copying again updates it", local: "you changed it", conflict: "you and upstream both changed it", missing: "deleted here", new: "new upstream file" };
+  out.log("");
+  out.log(`${out.bold("Copied components:")} ${report.components.join(", ")}`);
+  out.log("");
+  for (const file of report.files) out.log(`  ${marks[file.status]} ${file.file}${notes[file.status] ? out.dim(`  (${notes[file.status]})`) : ""}`);
+  for (const file of report.files) {
+    if (!file.patch) continue;
+    out.log("");
+    for (const line of file.patch.replace(/\n$/, "").split("\n")) {
+      out.log(line.startsWith("+") && !line.startsWith("+++") ? out.green(line) : line.startsWith("-") && !line.startsWith("---") ? out.red(line) : line.startsWith("@@") ? out.cyan(line) : line);
+    }
+  }
+  out.log("");
+  out.log(out.dim(Object.entries(report.counts).map(([status, n]) => `${n} ${status}`).join(", ")));
+  const updatable = report.files.filter((f) => f.status === "update" || f.status === "new" || f.status === "missing").length;
+  if (updatable) out.log(`Take upstream changes to files you have not edited: ${out.bold(`editora add ${report.components.join(" ")} --copy`)}`);
+  if (report.counts.conflict) out.log(`Files changed on both sides are kept; merge them by hand, or add ${out.bold("--overwrite")} to take upstream.`);
+  return args.check && report.files.some((f) => f.status !== "up-to-date") ? 1 : 0;
 }
 
 if (require.main === module) {

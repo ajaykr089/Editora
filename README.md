@@ -599,7 +599,17 @@ npm run test:coverage
 
 ## 🧩 UI Components
 
-Editora also ships a production UI component system through `@editora/ui-core` and `@editora/ui-react`. The latest Gantt planning workspace includes task, summary, and milestone bars; dependency links; drag/resize editing; baselines; critical tasks; split segments; keyboard selection; links you draw by dragging; a two-level time header with weekend and holiday shading; scheduling that pushes later tasks and a computed critical path; in-place rename and task creation; translatable labels; SVG export and printing; bar design variants; and row virtualization for large plans.
+Editora also ships a production UI component system through `@editora/ui-core` and `@editora/ui-react`, with everything you would reach for in shadcn/ui or Radix:
+
+- **Over 150 components** as standard web components with React wrappers. New in 0.7–0.9: typography (`Heading`, `Text`, `Prose`), `Spinner`, `Kbd`, `CodeBlock`, `InputGroup`, `ButtonGroup`, `NativeSelect`, `Item`, `DataList`, `Carousel`, chat and AI components (`Message`, `MessageScroller`, `Attachment`, `Trace`, `Questionnaire`), and pie and radar charts.
+- **21 headless hooks** (`useHeadlessSelect`, `useHeadlessDialog`, `useHeadlessCombobox`, `useHeadlessToaster` …) for your own markup and Tailwind classes, plus `asChild` on trigger parts.
+- **Copy the source** the shadcn way: `npx @editora/cli add button --copy`, 13 copyable page **blocks** (`npx @editora/cli add block-pricing`), `editora diff` to keep copies up to date, and `editora registry build` for your own team registry.
+- **Vue, Svelte and Angular:** a Custom Elements Manifest and typed templates for Vue and Svelte.
+- **Theming:** a Tailwind preset, a theme builder, and dark mode tested on every story.
+
+Start here: [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) · [Tutorials](https://editora-ecosystem.netlify.app/docs/category/tutorials) · [Headless hooks](https://editora-ecosystem.netlify.app/docs/ui-react/headless) · [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks)
+
+The latest Gantt planning workspace includes task, summary, and milestone bars; dependency links; drag/resize editing; baselines; critical tasks; split segments; keyboard selection; links you draw by dragging; a two-level time header with weekend and holiday shading; scheduling that pushes later tasks and a computed critical path; in-place rename and task creation; translatable labels; SVG export and printing; bar design variants; and row virtualization for large plans.
 
 - **React package:** `@editora/ui-react`
 - **Web Components package:** `@editora/ui-core`

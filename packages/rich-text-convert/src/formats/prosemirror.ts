@@ -100,6 +100,11 @@ function readBlockContent(nodes: PMNode[] = [], report: Report): Block[] {
       case 'horizontal_rule':
         out.push({ type: 'rule' });
         break;
+      // Not in StarterKit or prosemirror-schema-basic; page-break extensions use these names.
+      case 'pageBreak':
+      case 'page_break':
+        out.push({ type: 'pageBreak' });
+        break;
       case 'image':
         out.push(image(node));
         break;
@@ -212,6 +217,9 @@ function writeBlockContent(blocks: Block[], flavor: ProseMirrorFlavor, report: R
         break;
       case 'rule':
         out.push({ type: names.rule });
+        break;
+      case 'pageBreak':
+        report.warn(`Page breaks were dropped; ${flavor === 'tiptap' ? 'Tiptap' : 'ProseMirror'} has no built-in page-break node`);
         break;
       case 'image':
         if (flavor === 'tiptap') out.push({ type: 'image', attrs: { src: block.src, alt: block.alt ?? null, title: block.title ?? null } });

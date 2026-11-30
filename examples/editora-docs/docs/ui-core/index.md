@@ -18,6 +18,8 @@ npm i @editora/ui-core
 import "@editora/ui-core";
 ```
 
+New in 0.7–0.9: 26 new elements (typography, spinner, input and button groups, data list, carousel, chat and AI elements), headless controllers in `@editora/ui-core/headless`, a Custom Elements Manifest and typings for [Vue and Svelte](./frameworks.md). See [What's new](../whats-new.md).
+
 ## Quick Start
 
 ```ts
@@ -38,6 +40,9 @@ showToast({ message: "Saved", level: "success" });
 | `export * from './ElementBase'` | Module re-export | Base custom-element utilities |
 | `export * from './theme'`, `./portal`, `./focusManager`, `./overlayManager`, `./plugin`, `./icons` | Module re-exports | Shared runtime utilities |
 | `UIButton`, `UITooltip`, `UIDropdown`, `UIInput`, `UIForm`, `UIPopover`, `UITabs`, `UIMenu`, `UIIcon`, `UIToast`, `UILabel` | Class exports | Core controls |
+| `createDialog`, `createPopover`, `createMenu`, `createContextMenu`, `createTabs`, `createListbox`, `createSelect`, `createCombobox`, `createAccordion`, `createCollapsible`, `createTooltip`, `createHoverCard`, `createToggleGroup`, `createToolbar`, `createCheckbox`, `createSwitch`, `createRadioGroup`, `createSlider`, `createNavigationMenu`, `createScrollArea`, `createToaster` | Function exports (also `@editora/ui-core/headless`) | WAI-ARIA behaviour on your own markup ([headless guide](../ui-react/headless.md)) |
+| `createThemeTokens`, `themeToCss`, `applyTheme`, `applySystemTheme` | Function exports | Themes and dark mode ([theme builder](../theming/theme-builder.mdx)) |
+| `custom-elements.json`, `@editora/ui-core/vue`, `@editora/ui-core/svelte`, `html-custom-data.json` | Package files | Tooling and framework typings ([frameworks](./frameworks.md)) |
 | `UIPagination`, `UIHoverCard`, `UICollapsible`, `UIDirectionProvider`, `UIAccordion`, `UICheckbox`, `UIRadioGroup`, `UISwitch`, `UISlider`, `UISelect`, `UIToggle`, `UIToggleGroup` | Class exports | Interaction controls |
 | `UIAlertDialog`, `UIAspectRatio`, `UIAvatar`, `UIBadge`, `UITable`, `UINavigationMenu`, `UIMenubar`, `UIContextMenu` | Class exports | Navigation/data primitives |
 | `UIPresence`, `UIProgress`, `UIMarquee`, `UIAnimatedText`, `UIAnimatedBeam`, `UIDock`, `UIOrbiter`, `UIScrollArea`, `UISeparator`, `UISlot`, `UIToolbar`, `UIPortal`, `UIVisuallyHidden` | Class exports | Utility primitives |
@@ -45,6 +50,9 @@ showToast({ message: "Saved", level: "success" });
 | `UIBlockControls`, `UIPluginPanel`, `UIFloatingToolbar`, `UISelectionPopup`, `UICommandPalette` | Class exports | Editor-oriented controls |
 | `UITextarea`, `UIField`, `UICombobox`, `UIAlert`, `UISkeleton`, `UIEmptyState`, `UIDataTable`, `UIChart`, `UITimeline`, `UICalendar`, `UIOdometer` | Class exports | Form/data components |
 | `UIColorPicker`, `UIDatePicker`, `UIDateRangePicker`, `UITimePicker`, `UIDateTimePicker`, `UIDateRangeTimePicker`, `UIGantt`, `UIStepper`, `UIWizard`, `UIQuickActions` | Class exports | Advanced input/workflow components |
+| `UISpinner`, `UIKbd`, `UIHeading`, `UIText`, `UIProse`, `UIAccessibleIcon`, `UIAnnouncer`, `UIButtonGroup`, `UIInputGroup`, `UINativeSelect`, `UIItem`, `UIItemGroup`, `UICodeBlock`, `UICarousel` | Class exports (0.7.0) | Typography, groups, list rows, code and carousel |
+| `UIMessage`, `UIBubble`, `UIBubbleGroup`, `UIMarker`, `UIMessageScroller`, `UIAttachment`, `UIAttachmentGroup`, `UITrace`, `UITraceItem`, `UIQuestion`, `UIQuestionnaire` | Class exports (0.7.0) | Chat and agent UI |
+| `announce`, `clearAnnouncements` | Function exports (0.7.0) | Screen-reader announcements through shared live regions |
 | Dialog type contracts (`UIAlertDialog*`, `UIDialog*`) | Type exports | Typed dialog payload/event details |
 
 ## Best Practices

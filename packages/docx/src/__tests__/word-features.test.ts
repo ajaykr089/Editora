@@ -104,4 +104,42 @@ describe('Word markup', () => {
     const kept = await readDocx(await makeDocx(body), { keepEmptyParagraphs: true });
     expect(kept.doc.children.map((block) => block.type)).toEqual(['paragraph', 'paragraph', 'rule', 'paragraph', 'paragraph']);
   });
+
+  it('reads page breaks: break runs, "page break before" on a paragraph or its style, and next-page section breaks', async () => {
+    const br = '<w:r><w:br w:type="page"/></w:r>';
+    const styles = '<w:style w:type="paragraph" w:styleId="Chapter"><w:name w:val="Chapter"/><w:pPr><w:pageBreakBefore/></w:pPr></w:style>' +
+      '<w:style w:type="paragraph" w:styleId="ChapterTitle"><w:name w:val="Chapter title"/><w:basedOn w:val="Chapter"/></w:style>';
+    const body = [
+      // A break before the first block is only a blank page: dropped.
+      p('Cover', '<w:pageBreakBefore/>'),
+      // Word's Insert > Page Break: a paragraph holding only the break.
+      `<w:p>${br}</w:p>`,
+      p('One'),
+      // A break in the middle of a paragraph splits it.
+      `<w:p><w:r><w:t>Two</w:t></w:r>${br}<w:r><w:t>Three</w:t></w:r></w:p>`,
+      // Through a style's basedOn; does not double up with the section break before it.
+      p('Four', '<w:sectPr><w:type w:val="nextPage"/></w:sectPr>'),
+      p('Five', '<w:pStyle w:val="ChapterTitle"/>'),
+      // Turned off on the paragraph, and a continuous section: no breaks.
+      p('Six', '<w:pStyle w:val="Chapter"/><w:pageBreakBefore w:val="0"/>'),
+      p('Seven', '<w:sectPr><w:type w:val="continuous"/></w:sectPr>'),
+      // Column breaks are still dropped, with a warning.
+      `<w:p><w:r><w:t>Eight</w:t><w:br w:type="column"/><w:t>Nine</w:t></w:r></w:p>`,
+      // A break after the last block is only a blank page: dropped.
+      `<w:p>${br}</w:p>`,
+    ].join('');
+    const { doc, warnings } = await readDocx(await makeDocx(body, { styles }));
+    const shape = doc.children.map((block) => (block.type === 'paragraph' ? (block.children[0] as { text: string }).text : block.type));
+    expect(shape).toEqual(['Cover', 'pageBreak', 'One', 'Two', 'pageBreak', 'Three', 'Four', 'pageBreak', 'Five', 'Six', 'Seven', 'EightNine']);
+    expect(warnings).toEqual(['Column breaks were dropped']);
+  });
+
+  it('ends a list at a page break, and keeps text after a break inside an item', async () => {
+    const numbering = `<w:abstractNum w:abstractNumId="1">${lvl(0, 'decimal')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>`;
+    const body = p('A', numPr(1)) + `<w:p><w:pPr>${numPr(1)}</w:pPr><w:r><w:t>B</w:t><w:br w:type="page"/><w:t>more</w:t></w:r></w:p>` + p('C', numPr(1));
+    const { doc } = await readDocx(await makeDocx(body, { numbering }));
+    expect(doc.children.map((block) => block.type)).toEqual(['list', 'pageBreak', 'paragraph', 'list']);
+    expect(doc.children[0]).toMatchObject({ items: [{}, {}] });
+    expect(doc.children[3]).toMatchObject({ ordered: true, items: [{ children: [{ children: [{ text: 'C' }] }] }] });
+  });
 });

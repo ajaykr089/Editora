@@ -1,6 +1,6 @@
 {
   "name": "@editora/authorship",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Authorship tracking and AI disclosure for rich text editors: see which text was typed, pasted (from Word, Google Docs or the web), AI-written (with the model) or added by a collaborator. Highlights, writing replay, annotated HTML export and a tamper-evident witness server.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,6 +19,7 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

@@ -1,7 +1,7 @@
 import { flattenToInlines, normalizeInlines, paragraph, type Block, type Doc, type Inline, type Link, type ListItemNode, type Mark, type TableCellNode } from '../ast';
 import { decodeEntities } from '../html-parser';
 import type { Report } from '../report';
-import { readBlocks as readHtmlBlocks } from './html';
+import { PAGE_BREAK_HTML, readBlocks as readHtmlBlocks } from './html';
 import { parseHtml } from '../html-parser';
 
 // ---- reading ----------------------------------------------------------------------------
@@ -439,6 +439,9 @@ function writeMarkdownBlock(block: Block, report: Report): string {
     }
     case 'rule':
       return '---';
+    case 'pageBreak':
+      // Markdown has no page break; raw HTML is read back by this reader and Editora, and prints as a break.
+      return PAGE_BREAK_HTML;
     case 'image':
       return writeMarkdownInlines([block]);
     case 'table': {

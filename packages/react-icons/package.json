@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-icons",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "React icon component library for SaaS dashboards and enterprise products, with provider-driven theming and design-system consistency.",
   "homepage": "https://editora-ecosystem.netlify.app/docs/react-icons",
   "bugs": {
@@ -15,6 +15,7 @@
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",
@@ -39,7 +40,7 @@
     "react": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/icons": "^0.3.0"
+    "@editora/icons": "^0.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.2.0",

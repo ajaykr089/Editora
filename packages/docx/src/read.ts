@@ -379,8 +379,10 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link): v
         break;
       case 'w:br':
       case 'w:cr':
-        if (node.attrs['w:type'] === 'page' || node.attrs['w:type'] === 'column') context.report.warn('Page and column breaks were dropped');
-        else if (field.phase !== 'instr') out.push({ type: 'break' });
+        if (field.phase === 'instr') break;
+        if (node.attrs['w:type'] === 'page') out.push(pageMark());
+        else if (node.attrs['w:type'] === 'column') once(context, 'Column breaks were dropped');
+        else out.push({ type: 'break' });
         break;
       case 'w:noBreakHyphen':
         push('‑');
@@ -449,6 +451,20 @@ function readDrawing(node: XElement, context: Context, out: Inline[], link?: Lin
 
 // ---- blocks -------------------------------------------------------------------------------
 
+// A page break inside a paragraph's runs. readBody splits the paragraph there; the mark never leaves this file.
+type PageMark = Inline & { pageBreak: true };
+const pageMark = (): PageMark => ({ type: 'break', pageBreak: true });
+const isPageMark = (node: Inline): node is PageMark => (node as Partial<PageMark>).pageBreak === true;
+
+function splitAtPageMarks(inlines: Inline[]): Inline[][] {
+  const parts: Inline[][] = [[]];
+  for (const node of inlines) {
+    if (isPageMark(node)) parts.push([]);
+    else parts[parts.length - 1].push(node);
+  }
+  return parts;
+}
+
 interface ParagraphInfo {
   kind: ParagraphKind;
   list?: { numId: string; ilvl: number };
@@ -457,6 +473,10 @@ interface ParagraphInfo {
   indented: boolean;
   inlines: Inline[];
   rule: boolean;
+  /** "Page break before", set on the paragraph or its style. */
+  pageBreakBefore: boolean;
+  /** The paragraph ends a section that starts on a new page. */
+  sectionBreak: boolean;
   /** Font size in half-points of most of the text, when set. */
   size?: number;
   bold: boolean;
@@ -488,8 +508,11 @@ function readParagraph(p: XElement, context: Context): ParagraphInfo {
   const inlines: Inline[] = [];
   readRuns(p.children, context, inlines);
   const border = child(child(pPr, 'w:pBdr'), 'w:bottom');
-  const hasText = inlines.some((node) => node.type !== 'text' || node.text.trim());
-  if (toggle(pPr, 'w:pageBreakBefore')) context.report.warn('Page and column breaks were dropped');
+  const hasText = inlines.some((node) => (node.type !== 'text' && !isPageMark(node)) || (node.type === 'text' && node.text.trim()));
+  let pageBreakBefore = toggle(pPr, 'w:pageBreakBefore');
+  for (const style of styleChain(context, child(pPr, 'w:pStyle')?.attrs['w:val'])) pageBreakBefore ??= toggle(style.pPr, 'w:pageBreakBefore');
+  const sectPr = child(pPr, 'w:sectPr');
+  const sectionType = child(sectPr, 'w:type')?.attrs['w:val'] ?? 'nextPage';
   const justify = child(pPr, 'w:jc')?.attrs['w:val'];
   if (justify && ['center', 'right', 'end', 'both', 'distribute'].includes(justify) && hasText) once(context, 'Paragraph alignment was not kept');
   const indent = child(pPr, 'w:ind');
@@ -527,6 +550,8 @@ function readParagraph(p: XElement, context: Context): ParagraphInfo {
     indented: left > 0,
     inlines: content,
     rule: !hasText && !!border && border.attrs['w:val'] !== 'none' && border.attrs['w:val'] !== 'nil',
+    pageBreakBefore: pageBreakBefore === true,
+    sectionBreak: !!sectPr && ['nextPage', 'oddPage', 'evenPage'].includes(sectionType),
     size,
     bold: bold && length > 0,
     length,
@@ -563,6 +588,11 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
   let stack: Array<{ list: ListNode; numId: string }> = [];
   const closeLists = () => {
     stack = [];
+  };
+  // Breaks that meet (a section break, then a heading styled "page break before") are one break.
+  const pageBreak = () => {
+    closeLists();
+    if (out[out.length - 1]?.type !== 'pageBreak') out.push({ type: 'pageBreak' });
   };
 
   const addParagraph = (info: ParagraphInfo) => {
@@ -648,11 +678,28 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
       out.push(...entry.blocks);
       continue;
     }
-    addParagraph(entry.info);
+    const { info } = entry;
+    if (info.pageBreakBefore) pageBreak();
+    const parts = splitAtPageMarks(info.inlines);
+    if (parts.length === 1) addParagraph(info);
+    else {
+      parts.forEach((inlines, index) => {
+        if (index > 0) pageBreak();
+        // Nothing before a break (Word's "Insert > Page break" paragraph): only the break is kept.
+        const last = index === parts.length - 1;
+        if (!last && !inlines.some((node) => node.type !== 'text' || node.text.trim())) return;
+        // Text after a break inside a list item continues as a plain paragraph of the same kind.
+        addParagraph(index === 0 ? { ...info, inlines } : { ...info, inlines, list: undefined, typed: undefined, rule: false });
+      });
+    }
     if (entry.after.length) {
       closeLists();
-      out.push(...entry.after);
+      for (const block of entry.after) {
+        if (block.type === 'pageBreak') pageBreak();
+        else out.push(block);
+      }
     }
+    if (info.sectionBreak) pageBreak();
   }
   return out;
 }
@@ -757,13 +804,16 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
 
   const body = find(parseXml(fromUtf8(xml)), 'w:body');
   const blocks = readBody(body?.children ?? [], context, true);
+  // A break before the first block or after the last one (a styled first heading, a final section) is only a blank page.
+  while (blocks[0]?.type === 'pageBreak') blocks.shift();
+  while (blocks[blocks.length - 1]?.type === 'pageBreak') blocks.pop();
 
   // Footnotes and endnotes: a numbered list at the end, matching the superscript numbers in the text.
   if (context.notes.length) {
     report.warn('Footnotes and endnotes were moved to a numbered list at the end');
     const items: ListItemNode[] = context.notes.map(({ kind, id }) => {
       const note = (kind === 'footnote' ? context.footnotes : context.endnotes).get(id);
-      const content = note ? readBody(note.children, { ...context, notes: [] }) : [];
+      const content = note ? readBody(note.children, { ...context, notes: [] }).filter((block) => block.type !== 'pageBreak') : [];
       return { children: content.length ? content : [paragraph()] };
     });
     blocks.push({ type: 'rule' }, { type: 'list', ordered: true, items });

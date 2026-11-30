@@ -1,6 +1,6 @@
 {
   "name": "@editora/ai-review",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Review AI rewrites as accept/reject suggestions in any rich text editor: word-level diffs, streaming, Ollama and bring-your-own-key providers.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,6 +19,7 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

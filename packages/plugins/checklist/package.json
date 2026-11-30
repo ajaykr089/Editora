@@ -1,6 +1,6 @@
 {
   "name": "@editora/checklist",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Checklist plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -31,6 +31,7 @@
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",
@@ -43,7 +44,7 @@
     "dev": "vite build --watch"
   },
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",

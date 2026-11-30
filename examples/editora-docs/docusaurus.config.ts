@@ -4,6 +4,25 @@ import type * as Preset from "@docusaurus/preset-classic";
 import { CANONICAL_PATHS } from "./src/seo/docSeo";
 import liveCssPlugin from "./src/live/liveCssPlugin";
 
+// The stock Prism themes have token colours under 4.5:1 on the site's code background
+// (github on #f4f4f5, dracula comments on #1c1c1e). Swap those for darker or lighter shades of the same hue.
+type PrismTheme = typeof prismThemes.github;
+const recolor = (theme: PrismTheme, map: Record<string, string>): PrismTheme => ({
+  ...theme,
+  styles: theme.styles.map((entry) => {
+    const color = entry.style.color;
+    return color && map[color] ? { ...entry, style: { ...entry.style, color: map[color] } } : entry;
+  }),
+});
+const codeLight = recolor(prismThemes.github, {
+  "#999988": "#6a6a5c",
+  "#e3116c": "#b0084f",
+  "#36acaa": "#1f7a78",
+  "#00a4db": "#0369a1",
+  "#d73a49": "#b31d28",
+});
+const codeDark = recolor(prismThemes.dracula, { "rgb(98, 114, 164)": "#8b97c6" });
+
 const defaultSiteUrl = "https://editora-ecosystem.netlify.app";
 const defaultStorybookUrl = "https://editora-ecosystem-storybook.netlify.app";
 const siteUrl = (process.env.DOCS_SITE_URL || defaultSiteUrl).replace(/\/+$/, "");
@@ -295,8 +314,8 @@ const config: Config = {
       copyright: `Copyright ${new Date().getFullYear()} Editora`,
     },
     prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      theme: codeLight,
+      darkTheme: codeDark,
       additionalLanguages: ["bash", "json", "yaml", "tsx", "typescript", "diff"],
     },
     colorMode: {
