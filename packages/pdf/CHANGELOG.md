@@ -1,0 +1,24 @@
+# @editora/pdf
+
+## 0.1.0
+
+### Minor Changes
+
+- fe383f5: New package: `@editora/pdf` writes PDFs with real text from rich-text content, with no dependencies. It takes the same document tree as `@editora/docx`, so with `@editora/rich-text-convert` it works from Tiptap, ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown.
+
+  - Text can be selected, searched and copied; links work, including `#anchor` links to headings; headings become bookmarks.
+  - Headings, marks, nested and task lists, quotes, code blocks, rules and page breaks; images (JPEG with EXIF orientation, PNG with transparency, other formats through a canvas in browsers); tables with content-based widths, merged cells, repeated header rows and rows split across pages.
+  - Built-in fonts, or your own `.ttf`/`.otf`/`.ttc` files with fallbacks for other scripts, cut down to the glyphs used.
+  - Tagged for screen readers. With every font embedded, a title and alt text on every image, the file declares and passes PDF/UA-1 (checked with veraPDF).
+  - Headers, footers and page numbers.
+  - `@editora/pdf/ui` adds `downloadPdf` and `openPdf` with a report card, and `npx @editora/pdf notes.md -o notes.pdf` converts files from the command line.
+
+  Anything that cannot go into the PDF is listed in `warnings`. Arabic, the Indic scripts and Thai are written without shaping for now, and right-to-left text left to right; both are warned about.
+
+  `editora list` now includes `pdf`.
+
+### Patch Changes
+
+- Updated dependencies [21d4541]
+  - @editora/rich-text-convert@0.2.0
+  - @editora/docx@0.2.0

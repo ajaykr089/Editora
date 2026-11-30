@@ -1,6 +1,6 @@
 {
   "name": "@editora/pdf",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Write accessible PDFs with real text from rich-text content, with no dependencies: selectable, searchable text, headings and bookmarks, lists, links, tables, images, embedded fonts and tagged PDF/UA output, with warnings for anything the PDF cannot hold. Takes any editor format via @editora/rich-text-convert.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -55,8 +55,8 @@
     "vitest": "^1.0.0"
   },
   "peerDependencies": {
-    "@editora/docx": ">=0.1.0",
-    "@editora/rich-text-convert": ">=0.1.0"
+    "@editora/docx": ">=0.2.0",
+    "@editora/rich-text-convert": ">=0.2.0"
   },
   "peerDependenciesMeta": {
     "@editora/docx": {

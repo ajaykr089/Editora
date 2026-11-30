@@ -1,5 +1,18 @@
 # Change Log
 
+## 1.2.12
+
+### Patch Changes
+
+- 98a7447: Keys around pictures, videos and embeds no longer damage the text. With media selected, each browser mishandled them its own way: Backspace, Delete and Cut merged the paragraphs on either side (Chromium wrapping the second in a styled `<span>`, Firefox leaving a stray `<br>`), a typed letter glued them together or landed outside any paragraph, and Enter deleted the picture. Backspace at the start of the paragraph after a picture, or Delete at the end of the one before, deleted it and merged the paragraphs too.
+
+  Now, with media selected, Backspace, Delete and Cut remove just it (one picture of a gallery, or a link that wraps only it) as one undo step, Enter starts a paragraph below it, and a typed character replaces it with a paragraph. Backspace or Delete next to media selects it first, and the next press removes it.
+
+- ec26667: Media inserted at the end of a paragraph, or into an empty one, no longer leaves an empty paragraph below it when a paragraph already follows. The caret goes to the start of that paragraph. At the end of the document, or before something that is not text, an empty paragraph is still added to type in.
+- 7019df7: Undo takes a pasted or dropped picture back in one step, with the paragraph it went into whole again. The paragraph was split for the upload's placeholder outside the undo history, so Undo removed the picture and left the paragraph in two, and nothing could join it. A failed or cancelled upload now joins it too. Text typed while the file uploads is still kept when the picture is undone.
+- 70225ef: After the toolbar's Remove, the caret is in the paragraph after the media and typing goes there. It was left between paragraphs, so the next letters went outside any paragraph in Firefox and were glued onto the text before in WebKit; removing the only media left no paragraph at all.
+- c625ec6: A resized picture keeps its shape on narrow screens. Resizing saved a fixed height (`style="width: 564px; height: 296px"`), so on a page whose stylesheet narrows pictures to the screen (`img { max-width: 100% }`) it was squashed, and with no such stylesheet it ran off a phone screen. It now saves `height: auto; max-width: 100%` with the `width` and `height` attributes, which still give the picture its shape while it loads.
+
 ## 1.2.11
 
 ### Patch Changes
