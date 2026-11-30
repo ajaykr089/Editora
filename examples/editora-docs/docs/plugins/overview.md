@@ -16,6 +16,7 @@ Functional grouping and engineering guidelines for the Editora plugin ecosystem.
 - Heading, lists, checklist
 - Indent, direction, alignment
 - Font and color controls
+- Markdown shortcuts as you type
 
 ### Content insertion
 

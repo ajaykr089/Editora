@@ -37,6 +37,7 @@
     "LineHeightPlugin": 2502,
     "LinkPlugin": 6836,
     "ListPlugin": 5465,
+    "MarkdownShortcutsPlugin": 5376,
     "MathPlugin": 9216,
     "MediaManagerPlugin": 52224,
     "MentionPlugin": 8005,

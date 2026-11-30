@@ -310,6 +310,12 @@
       "require": "./dist/list.cjs.js",
       "default": "./dist/list.esm.js"
     },
+    "./markdown-shortcuts": {
+      "types": "./index.d.ts",
+      "import": "./dist/markdown-shortcuts.esm.js",
+      "require": "./dist/markdown-shortcuts.cjs.js",
+      "default": "./dist/markdown-shortcuts.esm.js"
+    },
     "./math": {
       "types": "./index.d.ts",
       "import": "./dist/math.esm.js",
