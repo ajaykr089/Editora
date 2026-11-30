@@ -242,7 +242,9 @@ function removeEmptyInlineAncestors(node: Node | null, root: Element): void {
  * after the inserted text, or null when the match no longer reads the same (the content changed since the search).
  */
 export function replaceMatch(root: Element, match: TextMatch, replacementText: string): Range | null {
-  if (!match.range.startContainer.isConnected) return null;
+  // The match must still be in the element (an element built in code, or on a server, is not on a page: being
+  // "connected" is the wrong test, and replaced nothing there).
+  if (!root.contains(match.range.startContainer)) return null;
   const current = match.range.toString().replace(/\u00A0/g, ' ').replace(new RegExp(INVISIBLE.source, 'g'), '');
   if (current !== match.text) return null;
 
@@ -269,7 +271,7 @@ export function replaceMatch(root: Element, match: TextMatch, replacementText: s
 
   // A live range follows the removals, so the caret ends up where the text was.
   for (const node of new Set(touched.map((segment) => segment.node))) {
-    if (node.isConnected && node.data === '') {
+    if (root.contains(node) && node.data === '') {
       const parent = node.parentNode;
       node.remove();
       removeEmptyInlineAncestors(parent, root);
