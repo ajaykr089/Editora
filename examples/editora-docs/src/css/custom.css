@@ -83,7 +83,7 @@ html[data-theme="dark"]:not(#\#):not(#\#) {
   --et-gray-200: #27272A;
   --et-gray-300: #3F3F46;
   --et-gray-400: #52525B;
-  --et-gray-500: #71717A;
+  --et-gray-500: #8A8A93; /* #71717A was 4.1:1 on the dark page, under AA for small text */
   --et-gray-600: #A1A1AA;
   --et-gray-700: #D4D4D8;
   --et-gray-800: #E4E4E7;
@@ -552,6 +552,14 @@ html[data-theme="dark"] .alert {
   padding: 0.15rem 0.45rem !important;
 }
 
+/* The primary amber on its own 10% tint is under 4.5:1 in light mode; a darker amber keeps the look */
+html:not([data-theme="dark"]) .menu__link--active:not(.menu__link--sublist),
+html:not([data-theme="dark"]) .badge--secondary,
+html:not([data-theme="dark"]) [class*="docVersionBadge"],
+html:not([data-theme="dark"]) .theme-doc-version-badge {
+  color: #92400E !important;
+}
+
 /* Navbar version dropdown */
 .navbar__item.dropdown .navbar__link::after {
   opacity: 0.5;
@@ -653,7 +661,8 @@ html[data-theme="dark"] .alert {
    ════════════════════════════════════════════════════════════ */
 .footer__copyright {
   font-size: 0.78rem !important;
-  color: var(--et-gray-600) !important;
+  /* The footer is dark in both modes, so a light grey (4.6:1 on #303846) */
+  color: #A1A1AA !important;
   margin-top: 1.5rem !important;
   padding-top: 1.5rem !important;
   border-top: 1px solid var(--et-gray-200) !important;
