@@ -1,6 +1,6 @@
 ---
 title: Markdown Shortcuts Plugin
-description: Format as you type with Markdown: ## for a heading, - for a list, **bold**, `code` and more, with Undo or Backspace to keep what you typed.
+description: "Format as you type with Markdown: ## for a heading, - for a list, **bold**, `code` and more, with Undo or Backspace to keep what you typed."
 keywords: [editora, plugins, markdown, autoformat, shortcuts, rich text editor]
 ---
 
