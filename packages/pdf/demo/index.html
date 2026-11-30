@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF export</title>
+<link rel="stylesheet" href="/core/webcomponent.min.css">
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --ink: #1f2328; --muted: #59636e; --line: #d8dde3; --accent: #0b57d0; --accent-ink: #fff; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f1216; --card: #171b21; --ink: #e6edf3; --muted: #9198a1; --line: #30363d; --accent: #4493f8; --accent-ink: #0b0f14; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .lede { margin: 4px 0 20px; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .bar .spacer { flex: 1; }
+  .bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  button, select { font: inherit; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button svg { width: 16px; height: 16px; }
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .panes { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .preview { display: flex; flex-direction: column; min-height: 560px; }
+  .preview header { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .preview iframe { flex: 1; width: 100%; border: 0; background: #525659; }
+  .badge { padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .badge[data-ok="true"] { color: #1a7f37; border-color: currentColor; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>PDF export</h1>
+  <p class="lede">Turn the editor's content into a PDF with real, selectable text, bookmarks and tags for screen readers. Nothing leaves this page.</p>
+
+  <div class="bar" role="toolbar" aria-label="PDF">
+    <button class="primary" id="download" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      Download PDF
+    </button>
+    <button id="open" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+      Open in a new tab
+    </button>
+    <span class="spacer"></span>
+    <label>Page <select id="page"><option value="letter">Letter</option><option value="a4">A4</option></select></label>
+    <label>Font
+      <select id="font">
+        <option value="Helvetica">Helvetica (built in)</option>
+        <option value="Times">Times (built in)</option>
+        <option value="embedded">KaTeX Main (embedded)</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="numbers" checked> Page numbers</label>
+  </div>
+
+  <div class="panes">
+    <div class="card">
+      <editora-editor id="editor" height="560" plugins="heading bold italic underline strikethrough list link table code history">
+        <h1>Project update</h1>
+        <p>Status is <strong>green</strong>. See <a href="https://example.com/plan">the plan</a>, the <a href="#risks">risks below</a> and the <code>deploy</code> notes.</p>
+        <h2>Done</h2>
+        <ul><li>Search<ul><li>3× faster</li></ul></li><li>Dark mode</li></ul>
+        <ol start="3"><li>Third step</li><li>Fourth step</li></ol>
+        <blockquote><p>Ship it — “carefully”.</p></blockquote>
+        <pre><code>npm run deploy -- --env production</code></pre>
+        <p><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='120'%3E%3Crect width='320' height='120' rx='12' fill='%230b57d0'/%3E%3Ctext x='160' y='70' font-family='sans-serif' font-size='28' fill='white' text-anchor='middle'%3ERelease 2.0%3C/text%3E%3C/svg%3E" alt="Release 2.0 banner"></p>
+        <h2>Risks</h2>
+        <table><tbody><tr><th>Risk</th><th>Owner</th><th>Plan</th></tr><tr><td>Slow rollout</td><td>Sam</td><td>Stage it over a week, watching error rates</td></tr><tr><td>Old browsers</td><td>Ana</td><td>Fall back to the classic page</td></tr></tbody></table>
+      </editora-editor>
+    </div>
+    <div class="card preview">
+      <header><span id="summary">Preview</span><span class="badge" id="pdfua">PDF/UA</span></header>
+      <iframe id="frame" title="PDF preview"></iframe>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import '/core/webcomponent.js';
+import { writePdf } from '/dist/index.js';
+import { downloadPdf, openPdf } from '/dist/ui.js';
+import { read } from '/convert/index.js';
+
+const editor = document.getElementById('editor');
+await customElements.whenDefined('editora-editor');
+editor.setConfig({
+  plugins: ['heading', 'bold', 'italic', 'underline', 'strikethrough', 'list', 'link', 'table', 'code', 'history'],
+  toolbar: 'undo redo | heading bold italic underline strikethrough | bullist numlist | link table',
+});
+
+// Font files are fetched when the embedded font is picked, so building the options needs no waiting:
+// "Open in a new tab" must call openPdf straight from the click, or pop-up blockers stop it.
+let fontFiles;
+async function loadFonts() {
+  if (document.getElementById('font').value !== 'embedded' || fontFiles) return;
+  const [regular, bold, italic, boldItalic, code] = await Promise.all(
+    ['Main-Regular', 'Main-Bold', 'Main-Italic', 'Main-BoldItalic', 'Typewriter-Regular'].map(async (name) => new Uint8Array(await (await fetch(`/fonts/KaTeX_${name}.ttf`)).arrayBuffer())),
+  );
+  fontFiles = { body: { regular, bold, italic, boldItalic }, code: { regular: code } };
+}
+function options() {
+  const font = document.getElementById('font').value;
+  const base = { page: document.getElementById('page').value, pageNumbers: document.getElementById('numbers').checked, author: 'Editora demo' };
+  return font === 'embedded' && fontFiles ? { ...base, fonts: fontFiles } : { ...base, font: font === 'embedded' ? 'Helvetica' : font };
+}
+const doc = () => read(editor.getContent(), 'html');
+
+let url;
+let timer;
+async function preview() {
+  await loadFonts();
+  const result = await writePdf(doc(), options());
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(new Blob([result.data], { type: 'application/pdf' }));
+  document.getElementById('frame').src = url;
+  const pages = `${result.pageCount} page${result.pageCount === 1 ? '' : 's'}, ${Math.round(result.data.length / 1024)} KB`;
+  document.getElementById('summary').textContent = result.warnings.length ? `${pages} · ${result.warnings.join(' · ')}` : pages;
+  const badge = document.getElementById('pdfua');
+  badge.dataset.ok = String(result.pdfua);
+  badge.textContent = result.pdfua ? 'PDF/UA ✓' : 'Not PDF/UA (built-in fonts are not embedded)';
+  window.lastPreview = result;
+}
+const later = () => {
+  clearTimeout(timer);
+  timer = setTimeout(preview, 600);
+};
+editor.addEventListener('input', later);
+editor.addEventListener('keyup', later);
+for (const id of ['page', 'font', 'numbers']) document.getElementById(id).addEventListener('change', preview);
+
+document.getElementById('download').addEventListener('click', async () => {
+  window.lastExport = await downloadPdf(doc(), 'Project update.pdf', options());
+});
+// openPdf opens the tab inside the click, before the PDF is made, so it is not blocked.
+document.getElementById('open').addEventListener('click', () => {
+  openPdf(doc(), { ...options(), name: 'Project update' }).catch(() => undefined);
+});
+// The editor fills in its content just after setConfig; wait for it before the first preview.
+for (let tries = 0; tries < 40 && !editor.getContent().trim(); tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+await preview();
+window.demo = { editor, preview, options, read };
+</script>
+</body>
+</html>

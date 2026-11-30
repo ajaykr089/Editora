@@ -435,6 +435,18 @@ const specialRegistry = {
     ],
     docs: npm("@editora/docx")
   },
+  pdf: {
+    group: "Content tools",
+    packages: ["@editora/pdf", "@editora/rich-text-convert"],
+    note: "Export content as an accessible PDF with real text",
+    usage: [
+      "import { writePdf } from '@editora/pdf';",
+      "import { read } from '@editora/rich-text-convert';",
+      "",
+      "const { data, warnings } = await writePdf(read(editor.getContent(), 'html'), { title: 'Report' });"
+    ],
+    docs: npm("@editora/pdf")
+  },
 
   // Testing
   "ui-testing": {
