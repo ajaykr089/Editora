@@ -39,6 +39,7 @@ export const BUILT_IN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
   'blockslibrary', 'mentions', 'mention', 'anchor', 'embedIframe', 'math', 'image', 'mergeTag', 'pageBreak',
   'print', 'preview', 'specialCharacters', 'slashCommands', 'slash-commands', 'spellCheck', 'emojis',
   'a11yChecker', 'comments', 'collaboration', 'document-manager', 'fullscreen', 'template', 'footnote',
+  'markdownShortcuts', 'markdown-shortcuts', 'markdownshortcuts',
 ]);
 
 /** `plugins="all"` loads every registered plugin, as a bare tag did before 1.1.0. */
