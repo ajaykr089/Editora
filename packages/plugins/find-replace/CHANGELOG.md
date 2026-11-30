@@ -1,5 +1,11 @@
 # @editora/find-replace
 
+## 0.1.1
+
+### Patch Changes
+
+- bb028f7: `replaceAllInElement` replaced nothing in an element that is not on the page (built in code, or on a server with jsdom): it found the matches, then skipped each one as out of date. It now checks that a match is still inside the element instead. The find and replace panel was not affected.
+
 ## 0.1.0
 
 ### Minor Changes
