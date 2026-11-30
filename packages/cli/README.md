@@ -28,8 +28,12 @@
 - **`editora init`** looks at your project (the framework, where its entry file is, the package manager), asks what you
   want, and does the same.
 - **`editora list`** shows every name, and searches them.
+- **`editora add <name> --copy`** copies a component's source into your project instead, so you own it; blocks
+  (`block-pricing`, `block-login`, …) are always copied. **`editora diff`** shows what changed since, yours and
+  upstream, and **`editora registry build`** makes a registry of your own components.
+- **`editora mcp`** lets AI coding tools list, read and copy components.
 
-It uses the package manager your project uses, found from its lock file. It never edits your files: what changes is
+It uses the package manager your project uses, found from its lock file. Without `--copy` it never edits your files: what changes is
 what your package manager changes (`package.json`, the lock file, `node_modules`), and the code to add is printed for you
 to paste. It has no dependencies and needs Node.js 16 or later.
 
@@ -144,6 +148,67 @@ How names are read:
 - A leading `ui-` is allowed, so `ui-select` is `select`, except for the names that are packages of their own:
   `ui-react`, `ui-core`, `ui-sortable`, `ui-editor` and `ui-testing`.
 - `toast` is the notification package, `@editora/toast`; `ui-toast` is the toast component of `@editora/ui-react`.
+
+## Copy the source instead
+
+`--copy` writes a component's source into your project, so you own it and can change anything, the way shadcn/ui works. You get the component and exactly the files it imports, nothing else:
+
+```bash
+npx @editora/cli add button message-scroller --copy
+```
+
+```text
+Copied Button, MessageScroller into src/components/editora
+
+  + src/components/editora/core/components/ui-button.ts
+  + src/components/editora/react/components/Button.tsx
+  …
+Elements are named app-* (app-button, app-icon, app-message-scroller); the theme tokens (--ui-*) are shared.
+```
+
+- **Where:** `src/components/editora` (or `components/editora` without a `src` folder); `--dir` picks another folder.
+- **React or not:** in a React project you get the React component and the custom element under it; elsewhere, or with `--elements`, just the custom element.
+- **Element names:** the copied custom elements are renamed to your prefix (`app-button`, `--prefix acme` for `acme-button`), so your edited copy never collides with an installed `@editora/ui-core` on the same page. Theme tokens keep their `--ui-*` names, so one theme styles both.
+- **Where the files come from:** the exact commit this CLI was built from, and each file is checked against its SHA-256 before anything is written. `--source <checkout>` reads from a local clone instead (offline).
+- **Running it again:** `editora.json` in the project root remembers the folder, the prefix and a hash of every file written. A later copy updates files you have not touched and keeps the ones you changed (`--overwrite` replaces them too). `--dry-run` shows the plan and writes nothing.
+- **Packages:** the copied files still import a few packages (for example `@editora/icons`); the CLI installs them, or prints the command with `--no-install`.
+
+The copied files are TypeScript unless you add `--js`.
+
+**Blocks.** Whole page sections are copied the same way (no `--copy` needed): `npx @editora/cli add block-login block-dashboard`. See the list with `editora list block`.
+
+**JavaScript.** `--js` writes `.js` and `.jsx` files instead of TypeScript, compiled with the TypeScript your project already has (`npm i -D typescript` first). The choice is remembered.
+
+**Other registries.** `--registry <url or file>` copies from someone else's index instead of Editora's. It is a JSON file in the same format: `{ "schema": 1, "files": { "<path>": { "sha256": "…", "imports": ["<path>"], "packages": ["react"] } }, "elements": { "ui-x": "<path>" }, "react": { "X": "<path>" }, "blocks": { "block-x": { "file": "<path>", "description": "…" } }, "baseUrl": "https://…/" }`. Files are fetched from `baseUrl` (default: next to the index) and checked against their hash; the CLI says whose code it is copying.
+
+## See what changed: `editora diff`
+
+```bash
+npx @editora/cli diff                 # every component copied here
+npx @editora/cli diff --check         # exit 1 if anything differs (for CI)
+```
+
+For each copied file, `diff` compares what was copied (its hash is in `editora.json`), the file now, and what copying again would write. It reports each file as up to date (`=`), updated upstream (`~`), changed by you (`*`), changed on both sides (`!`), missing (`-`) or new upstream (`+`), and prints a unified diff for each change. Copying again (`add <name>`) takes upstream changes to files you have not edited and keeps the ones you have. `--json` prints the report.
+
+## Your own registry: `editora registry build`
+
+```bash
+npx @editora/cli registry build ./registry --name acme
+# host ./registry with its registry.json, then elsewhere:
+npx @editora/cli add Badge block-hero --copy --registry https://acme.example.com/registry/registry.json
+```
+
+It indexes every `.ts`, `.tsx`, `.js`, `.jsx` and `.css` file in the folder: its hash, the files it imports and the packages it needs. `Badge.tsx` becomes the component `Badge`, a `customElements.define('x-y', …)` file the element `x-y`, and `block-*.tsx` a block. `--base-url` says where the files are served from, and `--out` where the index goes. A step-by-step guide: [build pages from blocks](https://editora-ecosystem.netlify.app/docs/tutorials/build-pages-from-blocks).
+
+## Use it from an AI coding tool (MCP)
+
+`editora mcp` runs a Model Context Protocol server over stdio, so Claude Code, Cursor, VS Code or Windsurf can list components, read their API, read their source and copy them into your project:
+
+```json
+{ "mcpServers": { "editora": { "command": "npx", "args": ["-y", "@editora/cli", "mcp"] } } }
+```
+
+Tools: `list_components`, `get_component_docs`, `get_component_source`, `copy_components`, `install_command`.
 
 ## Several at once
 

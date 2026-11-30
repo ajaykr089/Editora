@@ -1,6 +1,6 @@
 {
   "name": "@editora/content-a11y",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Accessibility checks for the content people write (alt text, headings, links, tables, lists, contrast), with fixes. Runs in any editor, on a server or in CI.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -22,6 +22,7 @@
     "content-a11y": "bin/content-a11y.js"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

@@ -27,6 +27,12 @@ const style = `
     backdrop-filter: saturate(1.1) blur(8px);
   }
 
+  /* Focusable only while it scrolls (see _syncScrollable), so keyboard users can reach every column */
+  .frame:focus-visible {
+    outline: 2px solid var(--ui-color-focus-ring, #2563eb);
+    outline-offset: 2px;
+  }
+
   :host([headless]) .frame {
     border: none;
     border-radius: 0;
@@ -259,6 +265,7 @@ export class UITable extends ElementBase {
   private _selectedRows = new Set<HTMLTableRowElement>();
   private _isSyncing = false;
   private _syncRaf = 0;
+  private _resizeObserver: ResizeObserver | null = null;
 
   constructor() {
     super();
@@ -297,6 +304,8 @@ export class UITable extends ElementBase {
       this._observer.disconnect();
       this._observer = null;
     }
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
     super.disconnectedCallback();
   }
 
@@ -330,6 +339,45 @@ export class UITable extends ElementBase {
       </div>
     `);
     this._syncStructure();
+    this._watchScrollable();
+  }
+
+  // A frame that scrolls but holds nothing focusable cannot be scrolled from the keyboard
+  // (WCAG 2.1.1), so while the table is wider or taller than its frame the frame joins the tab
+  // order as a named region.
+  private _watchScrollable() {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
+    const frame = this.root.querySelector('.frame') as HTMLElement | null;
+    if (!frame) return;
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(() => this._syncScrollable());
+      this._resizeObserver.observe(frame);
+      const table = this._findTable();
+      if (table) this._resizeObserver.observe(table);
+    }
+    this._syncScrollable();
+  }
+
+  private _syncScrollable() {
+    const frame = this.root.querySelector('.frame') as HTMLElement | null;
+    if (!frame) return;
+    const scrolls = frame.scrollWidth > frame.clientWidth + 1 || frame.scrollHeight > frame.clientHeight + 1;
+    if (scrolls) {
+      const table = this._findTable();
+      const name =
+        this.getAttribute('aria-label') ||
+        table?.getAttribute('aria-label') ||
+        table?.caption?.textContent?.trim() ||
+        'Table';
+      frame.setAttribute('tabindex', '0');
+      frame.setAttribute('role', 'region');
+      frame.setAttribute('aria-label', `${name} (scrollable)`);
+    } else if (frame.hasAttribute('tabindex')) {
+      frame.removeAttribute('tabindex');
+      frame.removeAttribute('role');
+      frame.removeAttribute('aria-label');
+    }
   }
 
   private _findTable(): HTMLTableElement | null {

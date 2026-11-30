@@ -1,6 +1,6 @@
 {
   "name": "@editora/themes",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Themes and styling system for Editora Rich Text Editor with light/dark mode support",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -27,6 +27,7 @@
   "types": "index.d.ts",
   "style": "src/index.css",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./index.d.ts",
       "import": "./dist/index.esm.js",

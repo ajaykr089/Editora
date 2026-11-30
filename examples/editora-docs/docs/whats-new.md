@@ -1,0 +1,93 @@
+---
+title: "What's new in the UI kit"
+description: "New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+sidebar_label: "What's new"
+keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
+---
+
+# What's new in the UI kit
+
+The UI kit grew a lot from **0.6 to 0.9** (`@editora/ui-core`, `@editora/ui-react`) and **1.1 to 1.4** (`@editora/cli`). The aim was to cover everything you would reach for in shadcn/ui or Radix, and to be ready for production use. This page lists the new pieces and links to their docs. Every change, with details, is in the [changelogs on GitHub](https://github.com/ajaykr089/Editora/releases).
+
+```bash
+npm install @editora/ui-react@^0.9.0     # React
+npm install @editora/ui-core@^0.9.0      # any framework, or none
+```
+
+## New components
+
+26 new custom elements in `@editora/ui-core`, with React wrappers in `@editora/ui-react`:
+
+| Area | Components |
+| --- | --- |
+| Text and typography | [Heading, Text, Prose](./ui-react/interactive/typography.md), [Kbd](./ui-react/interactive/kbd.md), [Code block](./ui-react/interactive/code-block.md) |
+| Feedback | [Spinner](./ui-react/interactive/spinner.md), [Announcer and `announce()`](./ui-react/interactive/announcer.md) for screen reader messages, [Accessible icon](./ui-react/interactive/accessible-icon.md) |
+| Forms | [Input group](./ui-react/form-inputs/input-group.md) (addons, buttons and icons inside a field), [Native select](./ui-react/form-inputs/native-select.md), [Button group](./ui-react/interactive/button-group.md) |
+| Lists and data | [Item and item group](./ui-react/interactive/item.md), [Data list](./ui-react/interactive/data-list.md) (label and value pairs), [Carousel](./ui-react/interactive/carousel.md) |
+| Chat and AI | [Message, bubble, marker, message scroller, attachments and trace](./ui-react/interactive/chat.md) (a chat transcript that follows streamed answers), [Question and questionnaire](./ui-react/interactive/questionnaire.md) |
+| Charts | [Chart](./ui-react/interactive/chart.md) now has **pie** and **radar** types and a six-colour palette (`--ui-chart-1` … `--ui-chart-6`) |
+
+`Button` also gained the `outline`, `soft`, `surface` and `link` looks.
+
+## Headless hooks
+
+21 `useHeadless*` hooks (and matching `create*` controllers in `@editora/ui-core/headless` for code without React) give you the behaviour of a component on **your own markup and styles**. That covers WAI-ARIA roles, keyboard, focus, dismissal, positioning and form values. They are built for Tailwind or any CSS of your own:
+
+Dialog, popover, menu, context menu, tabs, listbox, select, combobox, accordion, collapsible, tooltip, hover card, toggle group, toolbar, checkbox, switch, radio group, slider, navigation menu, scroll area, toaster.
+
+They work by keyboard, mouse and touch, and are tested in Chromium, Firefox and WebKit. Read the [headless hooks guide](./ui-react/headless.md), or follow the [tutorial](./tutorials/headless-with-tailwind.md).
+
+## `asChild`
+
+`Popover.Trigger`, `HoverCard.Trigger`, `Dropdown.Trigger`, `Menu.Trigger`, `Accordion.Trigger`, `NavigationMenu.Trigger` and `NavigationMenu.Link` take `asChild`: they render your element (a router `<Link>`, your own button) with their behaviour merged in.
+
+```tsx
+<NavigationMenu.Link asChild>
+  <Link href="/blog">Blog</Link>
+</NavigationMenu.Link>
+```
+
+## Blocks
+
+13 page sections to copy into your app and edit: sign in, sign up, settings profile, dashboard, app shell, chat, pricing, orders table, checkout, team members, FAQ, empty state and 404. All of them work in light and dark themes and pass an axe check.
+
+```bash
+npx @editora/cli add block-pricing
+```
+
+See [Blocks](./ui-react/blocks.md) and the [blocks tutorial](./tutorials/build-pages-from-blocks.md).
+
+## Copy the source, the shadcn way
+
+`@editora/cli` copies a component's source into your project, so you own it:
+
+- `editora add <name> --copy` copies a component and exactly the files it imports. Each file is checked against its hash, and the element names are renamed to your prefix (`app-button`). `--js` writes JavaScript instead of TypeScript.
+- **New in 1.4:** `editora diff` shows what changed in your copies, from you and from upstream. A unified diff shows each change, and `--check` fails a CI job when something differs.
+- **New in 1.4:** `editora registry build <dir>` makes a registry of your own team's components. Others copy from it with `--registry <url>`.
+- `editora mcp` lets AI coding tools (Claude Code, Cursor, VS Code, Windsurf) list, read and copy components ([AI usage](./ai-usage.md)).
+
+See the [CLI reference](./reference/cli.md).
+
+## Vue, Svelte, Angular and editor support
+
+`@editora/ui-core` now ships:
+
+- a **Custom Elements Manifest** (`custom-elements.json`) that Storybook, IDE plugins and documentation tools read;
+- **Vue** (`@editora/ui-core/vue`) and **Svelte** (`@editora/ui-core/svelte`) template typings, so `vue-tsc` and `svelte-check` check attribute values and event handlers;
+- **VS Code** HTML completion data (`html-custom-data.json`).
+
+See [Vue, Svelte, Angular and plain HTML](./ui-core/frameworks.md).
+
+## Theming
+
+- **[Theme builder](./theming/theme-builder.mdx):** pick a brand colour, light or dark, radius, density and font, check the contrast, and copy the theme as React or CSS.
+- **[Tailwind preset](./theming/tailwind.md):** utilities that read the theme tokens (`bg-ui-surface`, `text-ui-muted` …) for Tailwind v3 and v4.
+- **Dark mode is checked:** every UI kit story in Storybook is now tested with axe in dark mode as well as light. That pass fixed contrast bugs in Dock, Animated list, Multi select, Toggle group and Number ticker.
+
+Follow the [theming tutorial](./tutorials/theme-your-app.md).
+
+## Fixes worth knowing
+
+- **Touch:** the slider, the scroll-area thumbs and toast swipes work on touch screens. A long press opens a context menu on touch screens, iOS included (it has no `contextmenu` event), and lifting the finger no longer closes it.
+- **Screen readers:** the select's list is named by its label, and toasts are announced through a live region that exists before they appear.
+- **Packaging:** every package exports `./package.json`, for tools that read versions.

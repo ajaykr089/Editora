@@ -1,5 +1,69 @@
 # Change Log
 
+## 0.9.2
+
+### Patch Changes
+
+- 6b1a729: Accent palettes no longer recolour warnings. `createThemeTokens({}, { accentPalette: 'blue' })` used to set `colors.warning` to the accent colour, so a blue theme showed blue warnings. Warning, success and danger now keep their own colours whatever the accent.
+
+## 0.9.1
+
+### Patch Changes
+
+- da1196b: Export `./package.json`, so `require('<package>/package.json')` works (tools read versions and metadata that way). Before, packages with an `exports` map refused it, and `@editora/ui-core`'s `./*` pattern mapped it to a file that does not exist.
+- Updated dependencies [da1196b]
+  - @editora/icons@0.3.1
+
+## 0.9.0
+
+### Minor Changes
+
+- 94288b4: Ship a Custom Elements Manifest (`custom-elements.json`, linked from `package.json`'s `customElements` field), VS Code HTML custom data (`html-custom-data.json`), and template typings for Vue (`@editora/ui-core/vue`) and Svelte (`@editora/ui-core/svelte`). They list every element's attributes with their allowed values, events, slots, CSS parts and CSS custom properties, and are generated from the sources (`npm run generate:elements`, checked in CI). A new docs page covers Vue, Svelte, Angular and plain HTML.
+- f425022: Headless collapsible, accordion, tooltip, hover card, toggle group and toolbar. `@editora/ui-core/headless` adds `createCollapsible`, `createAccordion`, `createTooltip`, `createHoverCard`, `createToggleGroup` and `createToolbar`, and `@editora/ui-react` adds the matching `useHeadless*` hooks: WAI-ARIA roles, keyboard handling and `data-state` on your own markup.
+- ad82fd6: Headless checkbox, switch, radio group and slider. `@editora/ui-core/headless` adds `createCheckbox`, `createSwitch`, `createRadioGroup` and `createSlider` (one thumb or a range), and `@editora/ui-react` adds `useHeadlessCheckbox`, `useHeadlessSwitch`, `useHeadlessRadioGroup` and `useHeadlessSlider`. With a `name` they take part in native forms: their values go into FormData, `required` works, and a form reset restores them.
+- 70eedbb: Headless select, combobox, context menu, navigation menu, scroll area and toast. `@editora/ui-core/headless` adds `createSelect`, `createCombobox`, `createContextMenu`, `createNavigationMenu`, `createScrollArea` and `createToaster`, and `@editora/ui-react` adds the matching `useHeadless*` hooks. The menu button and the context menu now share one menu implementation.
+
+### Patch Changes
+
+- 76430ab: Headless controllers on touch screens and for screen readers:
+
+  - `createSlider` sets `touch-action: none` on the track and thumbs. Before, a touch drag was taken by the browser for scrolling and cancelled after the first move.
+  - `createScrollArea` thumbs and the `createToaster` region set `touch-action` for the same reason (the toaster still lets the page scroll on the other axis).
+  - `createContextMenu`: lifting the finger after a long press no longer closes the menu. The browser's compatibility mouse events moved focus out of it; this is the path iOS takes, since it fires no `contextmenu` event.
+  - `createSelect`: an unnamed list is named by the trigger's `<label>`, since `aria-labelledby` is not followed through the trigger.
+
+  Dark mode, found by a new dark pass over every Storybook story:
+
+  - `ui-dock` glass labels, `ui-animated-list` glass, soft and solid items, and `ui-multi-select` soft and solid fields were tinted toward white even in dark mode, under the dark theme's light text. They now tint the theme surface.
+  - `ui-toggle` contrast variant inside a toggle group: the pressed segment took the theme surface (dark in dark mode) under the variant's dark pressed text; it keeps its light accent fill.
+  - `ui-number-ticker` neutral tone used a fixed `#526175`; it now uses the muted theme colour.
+
+- fbba4bd: Headless toaster: closing a toast from under a still pointer no longer leaves the next toast paused forever. The region shrank without a `pointerleave`, so the hover pause never ended; the controller now re-reads hover and focus when a toast is added, and ends the hover pause when the last toast goes.
+
+## 0.8.0
+
+### Minor Changes
+
+- 2d54245: `Chart` has two new types: `pie` (filled wedges, one per point) and `radar` (one spoke per label and one polygon per series, for comparing several series across the same dimensions). Series and slice colours now come from `--ui-chart-1` to `--ui-chart-6`, which a theme can set; the defaults are six distinct hues. Before, the palette used the status colours, and in the default theme primary and warning are both amber, so the 1st and 3rd slices of a donut were the same colour.
+- b7ecc22: New `DataList` (and `ui-data-list`): label and value pairs (record details, order summaries, metadata) as a native description list, which screen readers announce as terms and their descriptions. Horizontal or vertical, sizes, a fixed label column (`labelWidth`), `divided` rows, label alignment, and an `items` shortcut for plain text; a horizontal list stacks when its container is narrower than 30rem. `editora add data-list` knows the new name.
+- 4cab00f: Headless behaviour, for your own markup and styles: `createDialog`, `createPopover`, `createMenu`, `createTabs` and `createListbox` (`@editora/ui-core/headless`) and the React hooks `useHeadlessDialog`, `useHeadlessPopover`, `useHeadlessMenu`, `useHeadlessTabs` and `useHeadlessListbox`. Each sets the WAI-ARIA roles and states and handles keyboard, focus (trap and return), dismissal and positioning, with `data-state` for styling, built on the same primitives as the styled components. See the "Headless hooks" docs page.
+- 7c363b8: Tailwind CSS support: `@editora/ui-core/tailwind` (a Tailwind v3 preset) and `@editora/ui-core/tailwind.css` (Tailwind v4) map Editora's theme tokens to Tailwind colours (`bg-ui-surface`, `text-ui-muted`, `bg-ui-chart-1` …), radius, fonts and shadows, so Tailwind-styled markup and the components share one theme. Adds state variants (`ui-open:`, `ui-disabled:`, `ui-invalid:` …) and, in v3, `part-[name]:` for styling a component's parts. See the new "Tailwind CSS" theming guide.
+
+## 0.7.0
+
+### Minor Changes
+
+- bb0be84: New components, so nothing that shadcn/ui or Radix offers is missing:
+
+  - Typography and helpers: `Spinner`, `Heading`, `Text`, `Prose` (styles rich HTML such as editor output), `AccessibleIcon`, and `Announcer` with an `announce()` function for screen-reader announcements.
+  - Controls and layout: `ButtonGroup`, `InputGroup` (addons, and toolbars above or below a textarea), `NativeSelect` (a styled native select that stays in your form), `Item` and `ItemGroup` (list rows).
+  - Chat and agent UI: `Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller` (follows streamed output, anchors new turns, keeps your place when history loads), `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question` and `Questionnaire`.
+  - `ui-kbd`, `ui-code-block` and `ui-carousel` custom elements in `@editora/ui-core` for apps without React (the React `Kbd`, `CodeBlock` and `Carousel` are unchanged).
+
+  `Button` accepts `variant="outline"`, `"soft"`, `"surface"` (the looks `recipe` already had) and a new `"link"`. Before, `variant="outline"` silently rendered a solid button.
+
+  The simple wrappers are hook-free and also exported from `@editora/ui-react/server`.
+
 ## 0.6.3
 
 ### Patch Changes

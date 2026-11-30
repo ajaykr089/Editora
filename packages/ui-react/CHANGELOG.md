@@ -1,5 +1,68 @@
 # Change Log
 
+## 0.9.1
+
+### Patch Changes
+
+- da1196b: Export `./package.json`, so `require('<package>/package.json')` works (tools read versions and metadata that way). Before, packages with an `exports` map refused it, and `@editora/ui-core`'s `./*` pattern mapped it to a file that does not exist.
+- Updated dependencies [da1196b]
+  - @editora/ui-core@0.9.1
+
+## 0.9.0
+
+### Minor Changes
+
+- 28caba6: `asChild` on trigger parts: `Popover.Trigger`, `HoverCard.Trigger`, `Dropdown.Trigger`, `Menu.Trigger`, `Accordion.Trigger`, `NavigationMenu.Trigger` and `NavigationMenu.Link` render their single child instead of their own element, with props, event handlers and refs merged. Use it for router links (`<NavigationMenu.Link asChild><Link href="/blog">Blog</Link></NavigationMenu.Link>`) or your own buttons. `HoverCard.Trigger`'s documentation already showed `asChild`, but until now the prop did nothing.
+- f425022: Headless collapsible, accordion, tooltip, hover card, toggle group and toolbar. `@editora/ui-core/headless` adds `createCollapsible`, `createAccordion`, `createTooltip`, `createHoverCard`, `createToggleGroup` and `createToolbar`, and `@editora/ui-react` adds the matching `useHeadless*` hooks: WAI-ARIA roles, keyboard handling and `data-state` on your own markup.
+- ad82fd6: Headless checkbox, switch, radio group and slider. `@editora/ui-core/headless` adds `createCheckbox`, `createSwitch`, `createRadioGroup` and `createSlider` (one thumb or a range), and `@editora/ui-react` adds `useHeadlessCheckbox`, `useHeadlessSwitch`, `useHeadlessRadioGroup` and `useHeadlessSlider`. With a `name` they take part in native forms: their values go into FormData, `required` works, and a form reset restores them.
+- 70eedbb: Headless select, combobox, context menu, navigation menu, scroll area and toast. `@editora/ui-core/headless` adds `createSelect`, `createCombobox`, `createContextMenu`, `createNavigationMenu`, `createScrollArea` and `createToaster`, and `@editora/ui-react` adds the matching `useHeadless*` hooks. The menu button and the context menu now share one menu implementation.
+
+### Patch Changes
+
+- Updated dependencies [94288b4]
+- Updated dependencies [f425022]
+- Updated dependencies [ad82fd6]
+- Updated dependencies [70eedbb]
+- Updated dependencies [76430ab]
+- Updated dependencies [fbba4bd]
+  - @editora/ui-core@0.9.0
+
+## 0.8.0
+
+### Minor Changes
+
+- 2d54245: `Chart` has two new types: `pie` (filled wedges, one per point) and `radar` (one spoke per label and one polygon per series, for comparing several series across the same dimensions). Series and slice colours now come from `--ui-chart-1` to `--ui-chart-6`, which a theme can set; the defaults are six distinct hues. Before, the palette used the status colours, and in the default theme primary and warning are both amber, so the 1st and 3rd slices of a donut were the same colour.
+- b7ecc22: New `DataList` (and `ui-data-list`): label and value pairs (record details, order summaries, metadata) as a native description list, which screen readers announce as terms and their descriptions. Horizontal or vertical, sizes, a fixed label column (`labelWidth`), `divided` rows, label alignment, and an `items` shortcut for plain text; a horizontal list stacks when its container is narrower than 30rem. `editora add data-list` knows the new name.
+- 4cab00f: Headless behaviour, for your own markup and styles: `createDialog`, `createPopover`, `createMenu`, `createTabs` and `createListbox` (`@editora/ui-core/headless`) and the React hooks `useHeadlessDialog`, `useHeadlessPopover`, `useHeadlessMenu`, `useHeadlessTabs` and `useHeadlessListbox`. Each sets the WAI-ARIA roles and states and handles keyboard, focus (trap and return), dismissal and positioning, with `data-state` for styling, built on the same primitives as the styled components. See the "Headless hooks" docs page.
+
+### Patch Changes
+
+- Updated dependencies [2d54245]
+- Updated dependencies [b7ecc22]
+- Updated dependencies [4cab00f]
+- Updated dependencies [7c363b8]
+  - @editora/ui-core@0.8.0
+
+## 0.7.0
+
+### Minor Changes
+
+- bb0be84: New components, so nothing that shadcn/ui or Radix offers is missing:
+
+  - Typography and helpers: `Spinner`, `Heading`, `Text`, `Prose` (styles rich HTML such as editor output), `AccessibleIcon`, and `Announcer` with an `announce()` function for screen-reader announcements.
+  - Controls and layout: `ButtonGroup`, `InputGroup` (addons, and toolbars above or below a textarea), `NativeSelect` (a styled native select that stays in your form), `Item` and `ItemGroup` (list rows).
+  - Chat and agent UI: `Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller` (follows streamed output, anchors new turns, keeps your place when history loads), `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question` and `Questionnaire`.
+  - `ui-kbd`, `ui-code-block` and `ui-carousel` custom elements in `@editora/ui-core` for apps without React (the React `Kbd`, `CodeBlock` and `Carousel` are unchanged).
+
+  `Button` accepts `variant="outline"`, `"soft"`, `"surface"` (the looks `recipe` already had) and a new `"link"`. Before, `variant="outline"` silently rendered a solid button.
+
+  The simple wrappers are hook-free and also exported from `@editora/ui-react/server`.
+
+### Patch Changes
+
+- Updated dependencies [bb0be84]
+  - @editora/ui-core@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

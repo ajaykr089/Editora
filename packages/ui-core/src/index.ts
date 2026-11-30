@@ -125,9 +125,37 @@ import './components/ui-placement-grid';
 import './components/ui-masonry-grid';
 import './components/ui-section';
 import './components/ui-container';
+import './components/ui-spinner';
+import './components/ui-kbd';
+import './components/ui-heading';
+import './components/ui-text';
+import './components/ui-prose';
+import './components/ui-accessible-icon';
+import './components/ui-announcer';
+import './components/ui-button-group';
+import './components/ui-input-group';
+import './components/ui-native-select';
+import './components/ui-item';
+import './components/ui-item-group';
+import './components/ui-code-block';
+import './components/ui-carousel';
+import './components/ui-message';
+import './components/ui-bubble';
+import './components/ui-bubble-group';
+import './components/ui-marker';
+import './components/ui-message-scroller';
+import './components/ui-attachment';
+import './components/ui-attachment-group';
+import './components/ui-trace';
+import './components/ui-trace-item';
+import './components/ui-question';
+import './components/ui-questionnaire';
+import './components/ui-data-list';
 import { showToast } from './toast';
 
 export { showToast };
+export { announce, clearAnnouncements } from './announce';
+export type { AnnounceOptions, AnnouncePoliteness } from './announce';
 export * from './alert-dialog-manager';
 export * from './dialog-manager';
 
@@ -306,3 +334,81 @@ export { UIWizard } from './components/ui-wizard';
 export { UIQuickActions } from './components/ui-quick-actions';
 export { UIRating } from './components/ui-rating';
 export { UIOdometer } from './components/ui-odometer';
+export { UIDataList } from './components/ui-data-list';
+export type { DataListItem } from './components/ui-data-list';
+export { UIMessage } from './components/ui-message';
+export { UIBubble } from './components/ui-bubble';
+export { UIBubbleGroup } from './components/ui-bubble-group';
+export { UIMarker } from './components/ui-marker';
+export { UIMessageScroller } from './components/ui-message-scroller';
+export { UIAttachment } from './components/ui-attachment';
+export { UIAttachmentGroup } from './components/ui-attachment-group';
+export { UITrace } from './components/ui-trace';
+export { UITraceItem } from './components/ui-trace-item';
+export { UIQuestion } from './components/ui-question';
+export type { QuestionDefinition, QuestionOption } from './components/ui-question';
+export { UIQuestionnaire } from './components/ui-questionnaire';
+export { UISpinner } from './components/ui-spinner';
+export { UIKbd } from './components/ui-kbd';
+export { UIHeading } from './components/ui-heading';
+export { UIText } from './components/ui-text';
+export { UIProse } from './components/ui-prose';
+export { UIAccessibleIcon } from './components/ui-accessible-icon';
+export { UIAnnouncer } from './components/ui-announcer';
+export { UIButtonGroup } from './components/ui-button-group';
+export { UIInputGroup } from './components/ui-input-group';
+export { UINativeSelect } from './components/ui-native-select';
+export { UIItem } from './components/ui-item';
+export { UIItemGroup } from './components/ui-item-group';
+export { UICodeBlock } from './components/ui-code-block';
+export { UICarousel } from './components/ui-carousel';
+// Headless behaviour (also `@editora/ui-core/headless`, where the types have short names).
+export { createDialog, createPopover, createMenu, createTabs, createListbox, createCollapsible, createAccordion, createTooltip, createHoverCard, createToggleGroup, createToolbar, createCheckbox, createSwitch, createRadioGroup, createSlider, createContextMenu, createSelect, createCombobox, createNavigationMenu, createScrollArea, createToaster } from './headless';
+export type {
+  DialogOptions as HeadlessDialogOptions,
+  DialogController as HeadlessDialogController,
+  DialogChangeReason as HeadlessDialogChangeReason,
+  PopoverOptions as HeadlessPopoverOptions,
+  PopoverController as HeadlessPopoverController,
+  PopoverChangeReason as HeadlessPopoverChangeReason,
+  MenuOptions as HeadlessMenuOptions,
+  MenuController as HeadlessMenuController,
+  TabsOptions as HeadlessTabsOptions,
+  TabsController as HeadlessTabsController,
+  ListboxOptions as HeadlessListboxOptions,
+  ListboxController as HeadlessListboxController,
+  CollapsibleOptions as HeadlessCollapsibleOptions,
+  CollapsibleController as HeadlessCollapsibleController,
+  AccordionOptions as HeadlessAccordionOptions,
+  AccordionController as HeadlessAccordionController,
+  TooltipOptions as HeadlessTooltipOptions,
+  TooltipController as HeadlessTooltipController,
+  HoverCardOptions as HeadlessHoverCardOptions,
+  HoverCardController as HeadlessHoverCardController,
+  ToggleGroupOptions as HeadlessToggleGroupOptions,
+  ToggleGroupController as HeadlessToggleGroupController,
+  ToolbarOptions as HeadlessToolbarOptions,
+  ToolbarController as HeadlessToolbarController,
+  CheckboxOptions as HeadlessCheckboxOptions,
+  CheckboxController as HeadlessCheckboxController,
+  CheckedState as HeadlessCheckedState,
+  SwitchOptions as HeadlessSwitchOptions,
+  SwitchController as HeadlessSwitchController,
+  RadioGroupOptions as HeadlessRadioGroupOptions,
+  RadioGroupController as HeadlessRadioGroupController,
+  SliderOptions as HeadlessSliderOptions,
+  SliderController as HeadlessSliderController,
+  ContextMenuOptions as HeadlessContextMenuOptions,
+  ContextMenuController as HeadlessContextMenuController,
+  SelectOptions as HeadlessSelectOptions,
+  SelectController as HeadlessSelectController,
+  ComboboxOptions as HeadlessComboboxOptions,
+  ComboboxController as HeadlessComboboxController,
+  NavigationMenuOptions as HeadlessNavigationMenuOptions,
+  NavigationMenuController as HeadlessNavigationMenuController,
+  ScrollAreaOptions as HeadlessScrollAreaOptions,
+  ScrollAreaController as HeadlessScrollAreaController,
+  ToasterOptions as HeadlessToasterOptions,
+  ToasterController as HeadlessToasterController,
+  ToastAddOptions as HeadlessToastAddOptions,
+} from './headless';

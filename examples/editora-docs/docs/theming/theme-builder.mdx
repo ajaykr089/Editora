@@ -1,0 +1,33 @@
+---
+title: "Theme builder"
+description: "Build an Editora theme for light and dark mode together: brand colour, neutrals, status colours, shape, shadows and type, with contrast checks that fix themselves, presets, a shareable link, and React, CSS, Tailwind or JSON output."
+sidebar_label: "Theme builder"
+keywords: [theme builder, design tokens, brand colour, dark mode, css variables]
+---
+
+import ThemeBuilder from '@site/src/components/ThemeBuilder';
+
+# Theme builder
+
+Build one theme for **light and dark mode together**:
+
+1. **Start** from a preset, or from the default.
+2. **Choose** your brand colour, neutrals (cool slate, neutral zinc, warm stone, editorial sand), status colours, corners, shadows, fonts, text size and density.
+3. **Watch** both previews update. They are real Editora components: a form with an error, tabs, a table, alerts, a chart and some markup of your own.
+4. **Check the contrast list.** It tests text, buttons, focus and status colours in both modes against WCAG AA. **Fix** adjusts a failing colour just enough to pass.
+5. **Copy the result:**
+   - React, with both modes;
+   - CSS that follows the system's dark mode;
+   - an `applySystemTheme()` call;
+   - the Tailwind setup;
+   - or JSON to import later.
+
+   **Copy link** shares the exact theme with your team.
+
+<ThemeBuilder />
+
+## Use the result
+
+In React, pass the tokens to `ThemeProvider` once, around your app. Without React, put the CSS in your stylesheet: every element reads the `--ui-*` variables, including inside its shadow root.
+
+The tokens come from `createThemeTokens()` in `@editora/ui-core`, which fills in everything you do not set from the light or dark base theme. To scope a theme to part of a page, use `themeToCss(tokens, '.your-class')` and put the class on a container. See [Custom theme](./custom-theme) and [Dark mode](./dark-mode) for the details.

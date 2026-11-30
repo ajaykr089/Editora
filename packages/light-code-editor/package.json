@@ -1,6 +1,6 @@
 {
   "name": "@editora/light-code-editor",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Lightweight code editor for React and web apps with syntax highlighting, search/replace, extensions, and enterprise SaaS integration patterns.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -9,6 +9,7 @@
   "module": "dist/index.es.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",

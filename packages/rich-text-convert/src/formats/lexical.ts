@@ -130,6 +130,9 @@ function readBlocks(nodes: LexicalNode[] = [], report: Report): Block[] {
       case 'horizontalrule':
         out.push({ type: 'rule' });
         break;
+      case 'page-break': // The Lexical playground's PageBreakNode.
+        out.push({ type: 'pageBreak' });
+        break;
       case 'image':
         out.push({ type: 'image', src: String(node.src ?? ''), ...(node.altText ? { alt: String(node.altText) } : {}) });
         break;
@@ -257,6 +260,9 @@ function writeBlocks(blocks: Block[], report: Report, options: LexicalWriteOptio
       case 'rule':
         if (options.horizontalRules === false) report.warn('Horizontal rules were dropped (horizontalRules: false)');
         else out.push({ type: 'horizontalrule', version: 1 });
+        break;
+      case 'pageBreak':
+        report.warn('Page breaks were dropped; Lexical has no built-in page-break node');
         break;
       case 'image':
         if (options.imageNodes) out.push(paragraphNode([{ type: 'image', version: 1, src: block.src, altText: block.alt ?? '' }]));

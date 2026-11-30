@@ -1,6 +1,6 @@
 {
   "name": "@editora/data-binding",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Data binding plugin for Editora rich text editor with key-path tokens, preview rendering, and API/static data sources",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -26,9 +26,10 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.2.0"
+    "@editora/core": "^1.2.1"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",

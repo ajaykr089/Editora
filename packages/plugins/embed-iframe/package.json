@@ -1,6 +1,6 @@
 {
   "name": "@editora/embed-iframe",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Embed iframe plugin for Editora",
   "keywords": [
     "editora",
@@ -28,6 +28,7 @@
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",
@@ -43,7 +44,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

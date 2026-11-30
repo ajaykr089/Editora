@@ -31,6 +31,8 @@ describe('summarizeWarnings', () => {
 
   it('is a success when only formatting changed', () => {
     expect(summarizeWarnings(['Paragraph alignment was not kept'])).toEqual({ kind: 'success', message: 'All content came through.', notes: ['Formatting simplified: alignment.'] });
+    // Page breaks are kept now; column breaks are layout, not content.
+    expect(summarizeWarnings(['Column breaks were dropped'])).toEqual({ kind: 'success', message: 'All content came through.', notes: ['Formatting simplified: column breaks.'] });
     expect(summarizeWarnings([])).toEqual({ kind: 'success', message: 'Everything came through.', notes: [] });
   });
 });

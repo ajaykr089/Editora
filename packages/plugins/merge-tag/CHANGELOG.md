@@ -1,5 +1,13 @@
 # @editora/merge-tag
 
+## 1.0.7
+
+### Patch Changes
+
+- da1196b: Export `./package.json`, so `require('<package>/package.json')` works (tools read versions and metadata that way). Before, packages with an `exports` map refused it, and `@editora/ui-core`'s `./*` pattern mapped it to a file that does not exist.
+- Updated dependencies [da1196b]
+  - @editora/core@1.2.1
+
 ## 1.0.6
 
 ### Patch Changes

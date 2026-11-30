@@ -1,6 +1,6 @@
 {
   "name": "@editora/pii-redaction",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Native PII detection and redaction plugin for Editora",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -26,9 +26,10 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.0.19"
+    "@editora/core": "^1.2.1"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",

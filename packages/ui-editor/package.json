@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-editor",
-  "version": "0.1.14",
+  "version": "0.1.18",
   "description": "Editor-focused UI extensions for Editora (floating toolbar, command palette, context menus)",
   "keywords": [
     "editora",
@@ -35,16 +35,17 @@
     "prepare": "npm run build"
   },
   "peerDependencies": {
-    "@editora/ui-core": "^0.6.0"
+    "@editora/ui-core": "^0.9.1"
   },
   "dependencies": {
-    "@editora/ui-core": "^0.6.0"
+    "@editora/ui-core": "^0.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "vite": "^7.3.1"
   },
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.esm.js",

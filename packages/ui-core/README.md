@@ -40,6 +40,18 @@
 
 ## What's new
 
+**0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
+
+- **Headless controllers** in `@editora/ui-core/headless`, giving WAI-ARIA behaviour on your own markup: `createDialog`, `createPopover`, `createMenu`, `createContextMenu`, `createTabs`, `createListbox`, `createSelect`, `createCombobox`, `createAccordion`, `createCollapsible`, `createTooltip`, `createHoverCard`, `createToggleGroup`, `createToolbar`, `createCheckbox`, `createSwitch`, `createRadioGroup`, `createSlider`, `createNavigationMenu`, `createScrollArea` and `createToaster`. The form controls join native forms (FormData, `required`, reset).
+- **For every framework:** a Custom Elements Manifest (`custom-elements.json`, linked from `package.json`), Vue and Svelte template typings (`@editora/ui-core/vue`, `@editora/ui-core/svelte`), and VS Code HTML completion data. [Frameworks](https://editora-ecosystem.netlify.app/docs/ui-core/frameworks).
+- Dark mode is tested on every story; contrast fixes in `ui-dock`, `ui-animated-list`, `ui-multi-select`, `ui-toggle` and `ui-number-ticker`. Touch works for sliders, long-press context menus and toast swipes.
+
+**0.7.0 and 0.8.0** (2026-11-28)
+
+- New elements: `ui-heading`, `ui-text`, `ui-prose`, `ui-kbd`, `ui-code-block`, `ui-spinner`, `ui-accessible-icon`, `ui-announcer` (and `announce()`), `ui-button-group`, `ui-input-group`, `ui-native-select`, `ui-item`, `ui-item-group`, `ui-data-list`, `ui-carousel`, and for chat and AI interfaces `ui-message`, `ui-bubble`, `ui-bubble-group`, `ui-marker`, `ui-message-scroller`, `ui-attachment`, `ui-attachment-group`, `ui-trace`, `ui-trace-item`, `ui-question`, `ui-questionnaire`.
+- `ui-chart` draws `pie` and `radar` charts with a six-colour palette (`--ui-chart-1` … `--ui-chart-6`); `ui-button` has `outline`, `soft`, `surface` and `link` looks.
+- A [Tailwind preset](https://editora-ecosystem.netlify.app/docs/theming/tailwind) (`@editora/ui-core/tailwind`, `@editora/ui-core/tailwind.css`) and a [theme builder](https://editora-ecosystem.netlify.app/docs/theming/theme-builder).
+
 **0.4.0** (2026-11-07)
 
 - `ui-form` shows errors from a server response: `setErrors({ email: 'Already registered' })`, `clearErrors()`,
@@ -683,6 +695,23 @@ change one control, use `--ui-control-min-height` (buttons) or `--ui-min-height`
 The 24px size is small for touch. Buttons inside a small field (clear, show password, the dropdown arrow) stay 24px
 tall so they still meet the WCAG 2.2 minimum target size, but prefer the default size on touch screens.
 
+### Tailwind CSS
+
+Use the theme tokens as Tailwind classes (`bg-ui-surface`, `text-ui-muted`, `rounded-ui`), so your Tailwind markup and the components share one theme:
+
+```css
+/* Tailwind v4 */
+@import "tailwindcss";
+@import "@editora/ui-core/tailwind.css";
+```
+
+```js
+// Tailwind v3: tailwind.config.js
+module.exports = { presets: [require('@editora/ui-core/tailwind').editoraPreset], content: ['./src/**/*.{ts,tsx}'] };
+```
+
+Component internals are in a shadow root, which utility classes cannot reach: style them through their parts (`part-[button]:rounded-full` in v3, `[&::part(button)]:rounded-full` in v4) or their custom properties. State variants `ui-open:`, `ui-disabled:`, `ui-invalid:` and others match the attributes the components set.
+
 ## Overlays
 
 Popovers, menus, dropdowns, selects, comboboxes, tooltips and dialogs share one set of behaviours.
@@ -782,6 +811,12 @@ Working examples:
 [Angular](https://github.com/ajaykr089/Editora/tree/main/examples/ui-core-angular-direct), and the
 [guide](https://github.com/ajaykr089/Editora/blob/main/packages/ui-core/docs/FRAMEWORK_DIRECT_USAGE.md). For React,
 use [`@editora/ui-react`](https://www.npmjs.com/package/@editora/ui-react).
+
+Typed templates: add `"types": ["@editora/ui-core/vue"]` (Vue, `vue-tsc`) or `"types": ["@editora/ui-core/svelte"]`
+(Svelte, `svelte-check`) to your tsconfig, and attribute values and event handlers are checked. The package also ships
+a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) (`custom-elements.json`, linked
+from `package.json`) and VS Code HTML completion data (`html-custom-data.json`). See
+[Frameworks](https://editora-ecosystem.netlify.app/docs/ui-core/frameworks).
 
 `@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` are deprecated: they never grew past a few stub
 components. Use `@editora/ui-core` directly instead.
