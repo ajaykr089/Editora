@@ -17,6 +17,7 @@ Catalog of major Editora plugins and recommended integration stacks.
 - `TemplatePlugin`: reusable content templates
 - `CommentsPlugin`: in-editor comments panel
 - `LinkPlugin`: link dialog and actions
+- `MarkdownShortcutsPlugin`: format as you type with Markdown (`## `, `- `, `**bold**`)
 - `PrintPlugin`: print rendering workflow
 - `PreviewPlugin`: modal preview mode
 - `HistoryPlugin`: undo/redo and DOM transactions
