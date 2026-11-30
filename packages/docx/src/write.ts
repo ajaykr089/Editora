@@ -314,6 +314,10 @@ function writeBlocks(blocks: Block[], state: State, quoted = false): string {
       case 'rule':
         out += paragraphXml('', { border: true });
         break;
+      case 'pageBreak':
+        // What Word's Insert > Page Break writes.
+        out += paragraphXml(`<w:r>${el('w:br', { 'w:type': 'page' })}</w:r>`);
+        break;
       case 'image':
         out += paragraphXml(writeInlines([block], state), quoted ? { style: 'Quote' } : {});
         break;

@@ -12,6 +12,27 @@ const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', '
 
 const isElement = (node: HNode): node is HElement => typeof node !== 'string';
 
+// Page breaks: Editora's page-break plugin writes `<div class="rte-page-break" data-type="page-break">`; Word, Google
+// Docs and print stylesheets use `page-break-before/after: always` (or the newer `break-before/after: page`).
+const BREAK_BEFORE = /(?:^|;)\s*(?:page-break-before\s*:\s*always|break-before\s*:\s*(?:page|always|left|right|recto|verso))\b/i;
+const BREAK_AFTER = /(?:^|;)\s*(?:page-break-after\s*:\s*always|break-after\s*:\s*(?:page|always|left|right|recto|verso))\b/i;
+
+/** The HTML written for a page break: what the page-break plugin reads, and a break when printed anywhere else. */
+export const PAGE_BREAK_HTML = '<div class="rte-page-break" data-type="page-break" data-page-break="true" contenteditable="false" style="page-break-after: always"></div>';
+
+function hasContent(node: HNode): boolean {
+  if (!isElement(node)) return node.trim() !== '';
+  return node.tag === 'img' || node.children.some(hasContent);
+}
+
+/** An element that is only a page break: the plugin's marker, or an empty element (often `<br>` or `<hr>`) with a break style. */
+function isPageBreakMarker(element: HElement): boolean {
+  const classes = (element.attrs.class ?? '').split(/\s+/);
+  if (classes.includes('rte-page-break') || element.attrs['data-type'] === 'page-break' || element.attrs['data-page-break'] === 'true') return true;
+  const style = element.attrs.style ?? '';
+  return (BREAK_BEFORE.test(style) || BREAK_AFTER.test(style)) && !hasContent(element);
+}
+
 function styleMarks(element: HElement): Mark[] {
   const style = element.attrs.style ?? '';
   const marks: Mark[] = [];
@@ -74,6 +95,10 @@ function textOf(node: HNode): string {
 export function readBlocks(nodes: HNode[], report: Report): Block[] {
   const out: Block[] = [];
   let pending: HNode[] = [];
+  // Breaks that meet (one element's "after" and the next one's "before") are one break, as when printed.
+  const pageBreak = () => {
+    if (out[out.length - 1]?.type !== 'pageBreak') out.push({ type: 'pageBreak' });
+  };
   const flush = () => {
     if (pending.length === 0) return;
     const inlines = trimInlines(readInlines(pending, report));
@@ -85,6 +110,11 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
   };
 
   for (const node of nodes) {
+    if (isElement(node) && !SKIP.has(node.tag) && isPageBreakMarker(node)) {
+      flush();
+      pageBreak();
+      continue;
+    }
     if (!isElement(node) || !BLOCKS.has(node.tag)) {
       if (isElement(node) && SKIP.has(node.tag)) {
         if (['iframe', 'video', 'audio', 'embed', 'object'].includes(node.tag)) report.warn(`Embedded <${node.tag}> was dropped`);
@@ -95,6 +125,8 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
     }
     flush();
     const tag = node.tag;
+    const style = node.attrs.style ?? '';
+    if (BREAK_BEFORE.test(style)) pageBreak();
     if (tag === 'p' || tag === 'dt' || tag === 'dd' || tag === 'address' || tag === 'figcaption') {
       const inlines = trimInlines(readInlines(node.children, report));
       if (inlines.length === 1 && inlines[0].type === 'image') out.push(inlines[0]);
@@ -123,12 +155,14 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
       out.push({ type: 'rule' });
     } else if (tag === 'table') {
       out.push(readTable(node, report));
-    } else if (tag === 'figure') {
-      out.push(...readBlocks(node.children, report));
     } else {
-      // div, section, body...: transparent.
-      out.push(...readBlocks(node.children, report));
+      // figure, div, section, body...: transparent.
+      for (const block of readBlocks(node.children, report)) {
+        if (block.type === 'pageBreak') pageBreak();
+        else out.push(block);
+      }
     }
+    if (BREAK_AFTER.test(style)) pageBreak();
   }
   flush();
   return out;
@@ -249,6 +283,8 @@ function writeBlock(block: Block): string {
       return `<pre><code${block.language ? ` class="language-${escapeAttr(block.language)}"` : ''}>${escapeText(block.text)}</code></pre>`;
     case 'rule':
       return '<hr>';
+    case 'pageBreak':
+      return PAGE_BREAK_HTML;
     case 'image':
       return `<img src="${escapeAttr(block.src)}" alt="${escapeAttr(block.alt ?? '')}"${block.title ? ` title="${escapeAttr(block.title)}"` : ''}>`;
     case 'table': {
