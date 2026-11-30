@@ -250,6 +250,12 @@
       "require": "./dist/format-painter.cjs.js",
       "default": "./dist/format-painter.esm.js"
     },
+    "./find-replace": {
+      "types": "./index.d.ts",
+      "import": "./dist/find-replace.esm.js",
+      "require": "./dist/find-replace.cjs.js",
+      "default": "./dist/find-replace.esm.js"
+    },
     "./footnote": {
       "types": "./index.d.ts",
       "import": "./dist/footnote.esm.js",
