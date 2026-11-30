@@ -29,6 +29,7 @@ const pluginEntryNames = [
   'font-family',
   'font-size',
   'format-painter',
+  'find-replace',
   'footnote',
   'fullscreen',
   'heading',

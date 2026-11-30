@@ -856,6 +856,71 @@ export interface MarkdownShortcutsPluginOptions {
   undoWithBackspace?: boolean;
 }
 
+export interface FindOptions {
+  /** Match upper and lower case exactly. Default false. */
+  matchCase?: boolean;
+  /** Only match whole words: "cat" does not match inside "concatenate". Default false. */
+  wholeWord?: boolean;
+  /** Read the query as a JavaScript regular expression; the replacement can use `$1`, `$<name>` and `$&`. */
+  regex?: boolean;
+  /** Stop after this many matches. Default 5000. */
+  maxMatches?: number;
+}
+
+export interface TextMatch {
+  /** A live range over the matched text. */
+  range: Range;
+  /** The matched text (non-breaking spaces read as spaces). */
+  text: string;
+}
+
+export interface FindResult {
+  matches: TextMatch[];
+  /** True when the search stopped at `maxMatches`. */
+  truncated: boolean;
+  /** Set when the query is not a valid regular expression. */
+  error?: string;
+}
+
+export interface FindReplaceLabels {
+  panel: string;
+  find: string;
+  replace: string;
+  previous: string;
+  next: string;
+  close: string;
+  matchCase: string;
+  wholeWord: string;
+  regex: string;
+  replaceOne: string;
+  replaceAll: string;
+  noResults: string;
+  count: (current: number, total: number, truncated: boolean) => string;
+  invalidRegex: string;
+  replaced: (count: number) => string;
+}
+
+export interface FindReplacePluginOptions {
+  /** Text for the panel, for other languages. */
+  labels?: Partial<FindReplaceLabels>;
+  /** Stop counting at this many matches. Default 5000. */
+  maxMatches?: number;
+  /** Cmd/Ctrl+F in the editor opens the panel instead of the browser's find bar. Default true. */
+  captureBrowserFind?: boolean;
+}
+
+export interface FindReplaceParams extends FindOptions {
+  /** The text to find. */
+  find?: string;
+  /** The text to replace it with. */
+  replace?: string;
+}
+
+/** Every match of `query` in `root`, as live ranges. */
+export function findInElement(root: Element, query: string, options?: FindOptions): FindResult;
+/** Replaces every match of `query` in `root` and returns how many were replaced. */
+export function replaceAllInElement(root: Element, query: string, replacement: string, options?: FindOptions): number;
+
 export interface FormatPainterPluginOptions {
   ignoredFormats?: string[];
   keepActiveAfterMouseApply?: boolean;
@@ -907,6 +972,7 @@ export function FontSizePlugin(): Plugin;
 export function FontFamilyPlugin(): Plugin;
 export function FormatPainterPlugin(options?: FormatPainterPluginOptions): Plugin;
 export function MarkdownShortcutsPlugin(options?: MarkdownShortcutsPluginOptions): Plugin;
+export function FindReplacePlugin(options?: FindReplacePluginOptions): Plugin;
 export function TextAlignmentPlugin(): Plugin;
 export function TextColorPlugin(): Plugin;
 export function BackgroundColorPlugin(): Plugin;

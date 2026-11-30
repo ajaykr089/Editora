@@ -29,6 +29,7 @@ Functional grouping and engineering guidelines for the Editora plugin ecosystem.
 
 ### Workflow and output
 
+- Find and replace
 - History
 - Preview
 - Print

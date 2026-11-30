@@ -40,6 +40,7 @@ export const BUILT_IN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
   'print', 'preview', 'specialCharacters', 'slashCommands', 'slash-commands', 'spellCheck', 'emojis',
   'a11yChecker', 'comments', 'collaboration', 'document-manager', 'fullscreen', 'template', 'footnote',
   'markdownShortcuts', 'markdown-shortcuts', 'markdownshortcuts',
+  'findReplace', 'find-replace', 'findreplace',
 ]);
 
 /** `plugins="all"` loads every registered plugin, as a bare tag did before 1.1.0. */
@@ -113,6 +114,7 @@ export const TOOLBAR_COMMAND_PLUGINS: Readonly<Record<string, string>> = {
   toggleFullscreen: 'fullscreen',
   insertTemplate: 'template',
   insertFootnote: 'footnote',
+  toggleFindReplace: 'findReplace',
 };
 
 /**
