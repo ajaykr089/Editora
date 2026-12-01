@@ -121,6 +121,20 @@ export type DataTableExportData = {
   rows: string[][];
 };
 
+/** An edit kept in a cell of a column with `data-editable` on its header. */
+export type DataTableCellEditDetail = {
+  rowIndex: number;
+  /** The row's `data-id` (or `data-row-id`, or `id`). */
+  rowId?: string;
+  columnIndex: number;
+  /** The column's key (`data-key`, else from the header text). */
+  key: string;
+  value: string;
+  previousValue: string;
+  /** The row's values before the edit, by column key. */
+  row: Record<string, string>;
+};
+
 /** A footer total: set with `data-aggregate` on a column's header. */
 export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
 
@@ -142,6 +156,8 @@ export interface DataTableElement extends HTMLElement {
   exportCsv(filename?: string, options?: DataTableCsvOptions): boolean;
   /** The footer totals by column key, for the rows that pass the filter. */
   getAggregates(): Record<string, DataTableAggregateValue>;
+  /** Starts editing a cell from code. False when that cell is not editable. */
+  editCell(rowIndex: number, column: string | number): boolean;
 }
 
 export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
@@ -208,6 +224,11 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   onColumnResize?: (detail: DataTableColumnResizeDetail) => void;
   onVirtualRangeChange?: (detail: DataTableVirtualRangeChangeDetail) => void;
   onColumnOrderChange?: (detail: DataTableColumnOrderChangeDetail) => void;
+  /**
+   * An edit was kept in a cell of a column with `data-editable`. With this handler the table leaves the cell to
+   * React: update your data and the new value renders. Without it, the table writes the value into the cell.
+   */
+  onCellEdit?: (detail: DataTableCellEditDetail) => void;
   onBulkClear?: (detail: DataTableBulkClearDetail) => void;
 };
 
@@ -259,6 +280,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onColumnResize,
     onVirtualRangeChange,
     onColumnOrderChange,
+    onCellEdit,
     onBulkClear,
     children,
     ...rest
@@ -306,6 +328,14 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       if (detail) onColumnOrderChange?.(detail);
     };
 
+    const onCellEditHandler = (event: Event) => {
+      const detail = (event as CustomEvent<DataTableCellEditDetail>).detail;
+      if (!detail || !onCellEdit) return;
+      // React owns the cells: the app's data decides what they show.
+      event.preventDefault();
+      onCellEdit(detail);
+    };
+
     const onBulkClearHandler = (event: Event) => {
       const detail = (event as CustomEvent<DataTableBulkClearDetail>).detail;
       if (detail) onBulkClear?.(detail);
@@ -319,7 +349,9 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     el.addEventListener('virtual-range-change', onVirtualRangeHandler as EventListener);
     el.addEventListener('column-order-change', onColumnOrderHandler as EventListener);
     el.addEventListener('bulk-clear', onBulkClearHandler as EventListener);
+    el.addEventListener('cell-edit', onCellEditHandler as EventListener);
     return () => {
+      el.removeEventListener('cell-edit', onCellEditHandler as EventListener);
       el.removeEventListener('sort-change', onSortHandler as EventListener);
       el.removeEventListener('row-select', onRowHandler as EventListener);
       el.removeEventListener('page-change', onPageHandler as EventListener);
@@ -337,7 +369,8 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onColumnResize,
     onVirtualRangeChange,
     onColumnOrderChange,
-    onBulkClear
+    onBulkClear,
+    onCellEdit
   ]);
 
   const filtersAttr =

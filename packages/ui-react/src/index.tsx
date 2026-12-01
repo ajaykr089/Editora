@@ -37,6 +37,7 @@ export type {
   DataTableAggregate,
   DataTableAggregateValue,
   DataTableBulkClearDetail,
+  DataTableCellEditDetail,
   DataTableColumnOrderChangeDetail,
   DataTableColumnResizeDetail,
   DataTableCsvOptions,

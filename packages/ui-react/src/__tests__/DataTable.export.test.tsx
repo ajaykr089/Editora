@@ -45,4 +45,35 @@ describe('DataTable export through a ref', () => {
     expect(container.querySelector('tfoot [data-aggregate-label]')?.textContent).toBe('Sum');
     expect(ref.current!.getAggregates().seats.value).toBe(9);
   });
+
+  it('onCellEdit leaves the cell to React: the state update renders the value', async () => {
+    const edits: any[] = [];
+    function App() {
+      const [rows, setRows] = React.useState([{ id: 'a', name: 'Kim', seats: '3' }]);
+      return (
+        <DataTable
+          onCellEdit={(detail) => {
+            edits.push(detail);
+            setRows((current) => current.map((row) => (row.id === detail.rowId ? { ...row, [detail.key]: detail.value } : row)));
+          }}
+        >
+          <table>
+            <thead><tr><th data-key="name">Name</th><th data-key="seats" data-editable>Seats</th></tr></thead>
+            <tbody>{rows.map((row) => <tr key={row.id} data-id={row.id}><td>{row.name}</td><td>{row.seats}</td></tr>)}</tbody>
+          </table>
+        </DataTable>
+      );
+    }
+    const { container } = render(<App />);
+    await settle();
+    const cell = container.querySelectorAll('tbody td')[1] as HTMLElement;
+    await act(async () => { cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    const input = cell.querySelector('input')!;
+    input.value = '7';
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await settle();
+    expect(edits).toHaveLength(1);
+    expect(edits[0]).toMatchObject({ rowId: 'a', key: 'seats', value: '7', previousValue: '3' });
+    expect((container.querySelectorAll('tbody td')[1] as HTMLElement).textContent).toBe('7');
+  });
 });
