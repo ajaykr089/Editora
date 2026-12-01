@@ -42,7 +42,7 @@
 .rte-toolbar-group-items.font-size {
   display: flex;
   align-items: center;
-  border: 1px solid #ccc;
+  border: 1px solid var(--ui-color-border, #ccc);
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-input.font-size {
@@ -50,8 +50,8 @@
   padding: 0.25rem;
   text-align: center;
   font-size: 14px;
-  background: #fff;
-  color: #1f2937;
+  background: var(--ui-color-surface, #fff);
+  color: var(--ui-color-text, #1f2937);
   border: 1px solid var(--rte-color-border-light);
   border-radius: var(--rte-radius-sm);
 }
@@ -62,13 +62,13 @@
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-item:first-child {
-  border-right: 1px solid #ccc;
+  border-right: 1px solid var(--ui-color-border, #ccc);
   border-top-left-radius: 3px;
   border-bottom-left-radius: 3px;
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-item:last-child {
-  border-left: 1px solid #ccc;
+  border-left: 1px solid var(--ui-color-border, #ccc);
   border-top-right-radius: 3px;
   border-bottom-right-radius: 3px;
 }
@@ -88,6 +88,49 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
+}
+
+/* Toolbar icons follow the button's text colour, so a palette set only through the variables (a dark
+ * surface without dark.css included) still gets readable icons.
+ * Solid glyphs with no fill attribute (Bold, Italic) would otherwise take SVG's initial black: convert
+ * them through the root, skipping outline roots that opt out with fill="none" (forcing fill there
+ * would turn every fill-less outline shape solid). Outline children already carry
+ * stroke="currentColor"; shapes with a hard-coded black fill or stroke of their own are converted
+ * directly, since an attribute on the element itself does not inherit away. */
+.rte-toolbar-button svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]),
+.rte-toolbar-more-button svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]),
+.rte-toolbar-button svg [fill="#000"],
+.rte-toolbar-button svg [fill="#000000"],
+.rte-toolbar-button svg [fill="black"],
+.rte-toolbar-button svg [fill="BLACK"],
+.rte-toolbar-button svg [fill="Black"],
+.rte-toolbar-button svg [fill="#0f0f0f"],
+.rte-toolbar-button svg [fill="#0F0F0F"],
+.rte-toolbar-more-button svg [fill="#000"],
+.rte-toolbar-more-button svg [fill="#000000"],
+.rte-toolbar-more-button svg [fill="black"],
+.rte-toolbar-more-button svg [fill="BLACK"],
+.rte-toolbar-more-button svg [fill="Black"],
+.rte-toolbar-more-button svg [fill="#0f0f0f"],
+.rte-toolbar-more-button svg [fill="#0F0F0F"] {
+  fill: currentColor;
+}
+
+.rte-toolbar-button svg [stroke="#000"],
+.rte-toolbar-button svg [stroke="#000000"],
+.rte-toolbar-button svg [stroke="black"],
+.rte-toolbar-button svg [stroke="BLACK"],
+.rte-toolbar-button svg [stroke="Black"],
+.rte-toolbar-button svg [stroke="#0f0f0f"],
+.rte-toolbar-button svg [stroke="#0F0F0F"],
+.rte-toolbar-more-button svg [stroke="#000"],
+.rte-toolbar-more-button svg [stroke="#000000"],
+.rte-toolbar-more-button svg [stroke="black"],
+.rte-toolbar-more-button svg [stroke="BLACK"],
+.rte-toolbar-more-button svg [stroke="Black"],
+.rte-toolbar-more-button svg [stroke="#0f0f0f"],
+.rte-toolbar-more-button svg [stroke="#0F0F0F"] {
+  stroke: currentColor;
 }
 
 .rte-toolbar-button[data-command="setBlockType"] {
@@ -158,9 +201,9 @@
   position: absolute;
   top: 100%;
   left: 0;
-  background: white;
-  color: #1f2937;
-  border: 1px solid #ccc;
+  background: var(--ui-color-surface, white);
+  color: var(--ui-color-text, #1f2937);
+  border: 1px solid var(--ui-color-border, #ccc);
   border-radius: 3px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   min-width: 150px;
@@ -175,14 +218,14 @@
 
 .rte-toolbar-dropdown-item:hover,
 .rte-toolbar-dropdown-item[data-active="true"] {
-  background: #f0f0f0;
+  background: var(--ui-color-surface-alt, #f0f0f0);
 }
 
 /* The item the arrow keys are on. */
 .rte-toolbar-dropdown-item:focus {
   outline: 2px solid var(--rte-color-primary, #0f62fe);
   outline-offset: -2px;
-  background: #f0f0f0;
+  background: var(--ui-color-surface-alt, #f0f0f0);
 }
 
 /* Responsive Toolbar - More Button */
