@@ -349,3 +349,107 @@ describe('options and scope', () => {
     expect(content.innerHTML).toBe('<p># </p>');
   });
 });
+
+describe('pasting Markdown', () => {
+  const paste = (content: HTMLElement, text: string, html = '') => {
+    const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(event, 'clipboardData', {
+      value: { getData: (type: string) => (type === 'text/plain' ? text : type === 'text/html' ? html : '') },
+    });
+    content.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const markdown = '# Plan\n\nShip **two** things:\n\n- [ ] find\n- [x] paste\n\n```js\nconst a = 1;\n```';
+
+  it('formats plain text that is Markdown', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    expect(paste(content, markdown)).toBe(true);
+    expect(content.innerHTML).toBe(
+      '<h1>Plan</h1><p>Ship <strong>two</strong> things:</p>' +
+        '<ul data-type="checklist"><li data-type="checklist-item" data-checked="false"><p>find</p></li>' +
+        '<li data-type="checklist-item" data-checked="true"><p>paste</p></li></ul>' +
+        '<pre><code class="language-js">const a = 1;</code></pre>',
+    );
+  });
+
+  it('records the pasted text and the formatting as two undo steps', () => {
+    load();
+    const content = editor('<p>Intro</p><p></p>');
+    caretAtEnd(content.querySelectorAll('p')[1]);
+    paste(content, '## Title\n\n- one\n- two');
+    expect(recorded).toHaveLength(2);
+    expect(recorded[0].before).toBe('<p>Intro</p><p></p>');
+    expect(recorded[0].after).toContain('## Title');
+    expect(recorded[0].options).toMatchObject({ inputType: 'insertFromPaste' });
+    expect(recorded[1].before).toBe(recorded[0].after);
+    expect(recorded[1].after).toBe(content.innerHTML);
+    expect(content.innerHTML).toBe('<p>Intro</p><h2>Title</h2><ul><li>one</li><li>two</li></ul>');
+  });
+
+  it('splits the paragraph when pasted mid-sentence', () => {
+    load();
+    const content = editor('<p>before after</p>');
+    const text = content.querySelector('p')!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, 7);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    paste(content, '## Heading\n\n- item');
+    expect(content.innerHTML).toBe('<p>before </p><h2>Heading</h2><ul><li>item</li></ul><p>after</p>');
+  });
+
+  it('leaves text that is not clearly Markdown to the editor', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    expect(paste(content, 'Just a sentence - with a dash and 2*3.')).toBe(false);
+    expect(paste(content, '1. only one numbered line')).toBe(false);
+  });
+
+  it('keeps formatted HTML on the clipboard, but reads past HTML that carries none (VS Code)', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    expect(paste(content, '# A\n\n- b', '<h1>A</h1><ul><li>b</li></ul>')).toBe(false);
+    const vscode = '<meta charset="utf-8"><div style="color: #d4d4d4;font-family: Menlo"><div><span style="color: #569cd6;"># A</span></div><br><div><span>- b</span></div></div>';
+    expect(paste(content, '# A\n\n- b', vscode)).toBe(true);
+    expect(content.innerHTML).toBe('<h1>A</h1><ul><li>b</li></ul>');
+  });
+
+  it('pastes plain text after Cmd/Ctrl+Shift+V', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    content.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', metaKey: true, ctrlKey: true, shiftKey: true, bubbles: true }));
+    expect(paste(content, markdown)).toBe(false);
+    // The next ordinary paste formats again.
+    content.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', metaKey: true, ctrlKey: true, bubbles: true }));
+    expect(paste(content, markdown)).toBe(true);
+  });
+
+  it('does nothing inside code, or with the rule off', () => {
+    load();
+    const content = editor('<pre><code>x</code></pre>');
+    caretAtEnd(content.querySelector('code')!);
+    expect(paste(content, markdown)).toBe(false);
+    plugins.forEach((plugin) => plugin.destroy?.());
+    plugins = [];
+    load({ rules: { paste: false } });
+    const other = editor('<p></p>');
+    caretAtEnd(other.querySelector('p')!);
+    expect(paste(other, markdown)).toBe(false);
+  });
+
+  it('never lets pasted Markdown add script, and keeps only safe links and images', () => {
+    load();
+    const content = editor('<p></p>');
+    caretAtEnd(content.querySelector('p')!);
+    paste(content, '# <img src=x onerror=alert(1)>\n\n- [bad](javascript:alert(1)) ![x](javascript:1) [ok](https://example.com)');
+    expect(content.querySelector('[onerror]')).toBeNull();
+    expect(content.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(content.querySelector('img')).toBeNull();
+    expect(content.querySelector('a[href="https://example.com"]')).not.toBeNull();
+  });
+});
