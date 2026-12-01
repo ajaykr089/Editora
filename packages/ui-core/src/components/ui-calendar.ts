@@ -1207,12 +1207,27 @@ export class UICalendar extends ElementBase {
 
   private _resolvedView(): { year: number; month: number } {
     const now = new Date();
-    const yearRaw = readInt(this.getAttribute('year'), now.getFullYear());
-    const monthRaw = readInt(this.getAttribute('month'), now.getMonth() + 1);
+    // With no month given, show the chosen date's month (a range's start), not today's: a calendar or picker set to
+    // 8 November opened on December once December came, with the chosen day out of view.
+    const anchor = !this.hasAttribute('year') && !this.hasAttribute('month') ? this._selectionAnchor() : null;
+    const yearRaw = readInt(this.getAttribute('year'), anchor?.y ?? now.getFullYear());
+    const monthRaw = readInt(this.getAttribute('month'), anchor?.m ?? now.getMonth() + 1);
     return {
       year: yearRaw,
       month: clamp(monthRaw, 1, 12)
     };
+  }
+
+  /** The date the selection points at: the value, a range's start (else its end), or the first of several. */
+  private _selectionAnchor(): IsoParts | null {
+    const selection = this._normalizeValueForMode(this._resolveSelectionMode());
+    const iso =
+      selection.mode === 'single'
+        ? selection.value
+        : selection.mode === 'range'
+          ? selection.start || selection.end
+          : selection.values[0];
+    return iso ? parseISO(iso) : null;
   }
 
   private _todayIso(): string {
