@@ -17,7 +17,7 @@ const recolor = (theme: PrismTheme, map: Record<string, string>): PrismTheme => 
 const codeLight = recolor(prismThemes.github, {
   "#999988": "#6a6a5c",
   "#e3116c": "#b0084f",
-  "#36acaa": "#1f7a78",
+  "#36acaa": "#186664",
   "#00a4db": "#0369a1",
   "#d73a49": "#b31d28",
 });
@@ -111,6 +111,7 @@ const config: Config = {
       onBrokenMarkdownLinks: "throw",
     },
   },
+  clientModules: [require.resolve("./src/css/fonts.js")],
   headTags: [
     {
       tagName: "link",
@@ -174,7 +175,8 @@ const config: Config = {
           filename: "sitemap.xml",
         },
         theme: {
-          customCss: "./src/css/custom.css",
+          // The shared tokens first, so custom.css can build on them.
+          customCss: ["./src/css/editora-tokens.css", "./src/css/custom.css"],
         },
       } satisfies Preset.Options,
     ],
@@ -254,13 +256,14 @@ const config: Config = {
         width: 28,
         height: 28,
       },
+      // The shared Editora nav, the same on editora-free and Storybook.
       items: [
-        { to: "/docs/intro", label: "Docs", position: "left" },
-        { to: "/docs/getting-started/overview", label: "Getting Started", position: "left" },
-        { to: "/docs/editor/core", label: "Core", position: "left" },
-        { to: "/docs/ui-react", label: "UI React", position: "left" },
-        { to: "/docs/examples/hospital-management-showcase", label: "Showcase", position: "left" },
-        { to: "/docs/ai-usage", label: "AI", position: "left" },
+        { href: "https://editora-free.netlify.app/components", label: "Components", position: "left", target: "_self" },
+        { href: "https://editora-free.netlify.app/blocks", label: "Blocks", position: "left", target: "_self" },
+        { href: "https://editora-free.netlify.app/editor", label: "Editor", position: "left", target: "_self" },
+        { href: "https://editora-free.netlify.app/themes", label: "Themes", position: "left", target: "_self" },
+        { to: "/docs/intro", label: "Docs", position: "left", activeBaseRegex: "^/docs/" },
+        { href: "https://editora-ecosystem-storybook.netlify.app", label: "Playground", position: "left" },
         { type: "search", position: "right" },
         { type: "docsVersionDropdown", position: "right" },
         {
@@ -271,43 +274,47 @@ const config: Config = {
       ],
     },
     footer: {
-      style: "dark",
+      // Light, with the same columns as editora-free's footer.
+      style: "light",
       links: [
         {
-          title: "Editor",
+          title: "Product",
           items: [
-            { label: "@editora/core", to: "/docs/editor/core" },
-            { label: "@editora/react", to: "/docs/editor/react" },
-            { label: "@editora/plugins", to: "/docs/editor/plugins" },
-            { label: "@editora/themes", to: "/docs/editor/themes" },
+            { label: "Home", href: "https://editora-free.netlify.app", target: "_self" },
+            { label: "Components", href: "https://editora-free.netlify.app/components", target: "_self" },
+            { label: "Blocks", href: "https://editora-free.netlify.app/blocks", target: "_self" },
+            { label: "Editor", href: "https://editora-free.netlify.app/editor", target: "_self" },
+            { label: "Themes", href: "https://editora-free.netlify.app/themes", target: "_self" },
           ],
         },
         {
-          title: "UI and Icons",
+          title: "Docs",
           items: [
-            { label: "@editora/icons", to: "/docs/icons" },
-            { label: "@editora/react-icons", to: "/docs/react-icons" },
-            { label: "@editora/ui-core", to: "/docs/ui-core" },
-            { label: "@editora/ui-react", to: "/docs/ui-react" },
-          ],
-        },
-        {
-          title: "Resources",
-          items: [
-            { label: "Contributing", to: "/docs/contributing/overview" },
-            { label: "Migration", to: "/docs/migration/versioning-and-releases" },
+            { label: "Installation", to: "/docs/getting-started/installation" },
+            { label: "Quick start", to: "/docs/getting-started/quick-start" },
+            { label: "API reference", to: "/docs/reference/api" },
             { label: "CLI", to: "/docs/reference/cli" },
-            { label: "SEO", to: "/docs/advanced/seo" },
-            { label: "Hospital Showcase", to: "/docs/examples/hospital-management-showcase" },
-            { label: "AI Guide", to: "/docs/ai-usage" },
-            { label: "Prompt Pack", to: "/docs/editora-prompts" },
-            { label: "Editor AI Guide", to: "/docs/editor/ai-usage" },
-            { label: "Editor Prompt Pack", to: "/docs/editor/editora-prompts" },
-            { label: "Toast AI Guide", to: "/docs/toast/ai-usage" },
-            { label: "React Icons AI Guide", to: "/docs/react-icons/ai-usage" },
-            { label: "Light Code Editor AI Guide", to: "/docs/packages/light-code-editor-ai-usage" },
+            { label: "Using Editora with AI", to: "/docs/ai-usage" },
             { label: "components.json", href: `${siteUrl}/components.json` },
+          ],
+        },
+        {
+          title: "Compare",
+          items: [
+            { label: "Editor alternatives", to: "/docs/getting-started/alternatives" },
+            { label: "UI kit alternatives", to: "/docs/getting-started/ui-alternatives" },
+            { label: "What's new", to: "/docs/whats-new" },
+            { label: "Migration", to: "/docs/migration/versioning-and-releases" },
+          ],
+        },
+        {
+          title: "Community",
+          items: [
             { label: "GitHub", href: "https://github.com/ajaykr089/Editora" },
+            { label: "Releases", href: "https://github.com/ajaykr089/Editora/releases" },
+            { label: "Contributing", to: "/docs/contributing/overview" },
+            { label: "npm", href: "https://www.npmjs.com/org/editora" },
+            { label: "Storybook", href: "https://editora-ecosystem-storybook.netlify.app" },
           ],
         },
       ],

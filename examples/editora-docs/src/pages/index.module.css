@@ -167,8 +167,9 @@
 
 .commandText {
   font-size: 0.78rem;
-  overflow-x: auto;
-  white-space: nowrap;
+  /* Wraps at spaces instead of scrolling, so nothing is out of keyboard reach. */
+  white-space: normal;
+  overflow-wrap: break-word;
   color: var(--ifm-font-color-base);
 }
 

@@ -22,7 +22,7 @@ Checked against each project's packages on npm in December 2026. Corrections are
 
 ## Side by side
 
-| | Editora UI | shadcn/ui | MUI | Fluent UI | Mantine | Chakra UI | daisyUI | Flowbite | Magic UI / Aceternity UI |
+| What you get | Editora UI | shadcn/ui | MUI | Fluent UI | Mantine | Chakra UI | daisyUI | Flowbite | Magic UI / Aceternity UI |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | License | MIT | MIT | MIT; MUI X Pro and Premium are commercial | MIT | MIT | MIT | MIT | MIT; Flowbite Pro is paid | Free components; paid Pro templates |
 | How you use it | npm packages, or copy the source with the CLI | Copy the source with the CLI | npm packages | npm packages | npm packages | npm packages | Tailwind plugin (CSS classes) | Tailwind components plus a small script; framework libraries | Copy the source |
