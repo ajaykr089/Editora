@@ -70,4 +70,23 @@ describe('CommandPalette wrapper', () => {
     ref.current?.clearQuery();
     expect(ref.current?.query).toBe('');
   });
+
+  it('finds an item by its keywords when it also has a label', async () => {
+    const { container } = render(
+      <CommandPalette open query="dark">
+        <CommandPalette.Item value="themes" label="Themes" keywords="colours tokens">
+          Themes
+        </CommandPalette.Item>
+        <CommandPalette.Item value="theming" label="Theming" keywords="theme dark css">
+          Theming
+        </CommandPalette.Item>
+      </CommandPalette>
+    );
+
+    await waitFor(() => {
+      const items = Array.from(container.querySelectorAll<HTMLElement>('[slot="command"]'));
+      expect(items.filter((item) => !item.hidden).map((item) => item.dataset.value)).toEqual(['theming']);
+    });
+  });
 });
+
