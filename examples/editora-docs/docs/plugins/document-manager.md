@@ -31,6 +31,12 @@ setDocumentManagerConfig({
 const plugins = [DocumentManagerPlugin()];
 ```
 
+:::tip Real text in PDFs
+`exportPdf` draws the editor as an image (html2canvas + jsPDF), so its text cannot be selected or searched and
+screen readers get nothing. [`@editora/pdf`](../content-tools/pdf.md) writes real text, links, bookmarks and tags,
+in the browser or on a server.
+:::
+
 ## Command Matrix
 
 | Action | Command | Shortcut | Toolbar |
