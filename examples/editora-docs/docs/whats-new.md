@@ -13,6 +13,7 @@ keywords: [release notes, new components, headless, blocks, shadcn, radix, chang
 
 - [Find and replace](./plugins/find-replace.md): Cmd/Ctrl+F opens a panel that highlights every match, with match case, whole words and regular expressions. Replace one match or all of them, each as one undo step. Also as `@editora/find-replace`.
 - [Markdown shortcuts](./plugins/markdown-shortcuts.md): type `## ` for a heading, `- ` for a list, `**bold**` for bold, and the editor formats it as you go. Undo, or Backspace straight after, leaves what you typed. Also as `@editora/markdown-shortcuts`.
+- [Pasting Markdown](./plugins/markdown-shortcuts.md#pasting-markdown) (plugins 1.4): with the same plugin, Markdown pasted as plain text, such as a chat assistant's answer or a README, comes in formatted. Undo gives back the text.
 
 ```bash
 npm install @editora/plugins@^1.3.0 @editora/react@^1.1.4

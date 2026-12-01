@@ -25,7 +25,7 @@ const { html, source, warnings } = cleanPaste({ html: clipboardHtml, text: clipb
 | Pages, TextEdit | Headings are just bigger text set in a `<style>` block | Real headings |
 | Web pages | Every element carries computed inline styles | Clean tags |
 | VS Code | One `<div>` per line with coloured spans | One `<pre><code>` block |
-| Markdown | `## Heading`, `- lists`, tables, code fences shown as literal text | Headings, nested lists, tables, code blocks, links |
+| Markdown | `## Heading`, `- lists`, tables, code fences shown as literal text | Headings, nested lists, task lists, tables, code blocks, links, images |
 
 Everything is sanitized against an allow-list: no scripts, event handlers, `javascript:`/`data:` links, frames, forms,
 SVG or style sheets get through. Only `href`, `src`, `alt`, `width`/`height`, `colspan`/`rowspan`, `start` and (when
@@ -80,6 +80,7 @@ Other editors: call `cleanPaste` wherever they let you intercept pasted HTML.
 | `detectHeaderRows` | `true` | A fully bold first table row becomes a header row |
 | `markdown` | `true` | Convert plain text that is clearly Markdown |
 | `linkify` | `true` | Link bare URLs in plain text |
+| `taskList` | `'glyph'` | Markdown task items (`- [ ] todo`): `'glyph'` writes ☐ / ☑ before the text; `'checklist'` writes Editora's checklist markup (`ul[data-type="checklist"]`) |
 | `plainText` | `false` | Paragraphs and line breaks only |
 | `parse` | `DOMParser` | On a server, HTML needs one from jsdom or linkedom: `parse: (html) => new JSDOM(html).window.document`. Plain text and Markdown need none |
 

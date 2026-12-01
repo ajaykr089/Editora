@@ -1,6 +1,6 @@
 ---
 title: Markdown Shortcuts Plugin
-description: "Format as you type with Markdown: ## for a heading, - for a list, **bold**, `code` and more, with Undo or Backspace to keep what you typed."
+description: "Format as you type or paste with Markdown: ## for a heading, - for a list, **bold**, `code` and more, with Undo or Backspace to keep what you typed."
 keywords: [editora, plugins, markdown, autoformat, shortcuts, rich text editor]
 ---
 
@@ -91,6 +91,18 @@ A bullet or number typed under a list of the same kind adds to that list. The te
 
 Shortcuts are left alone where they would be wrong: inside code, in list items (no lists inside a list item), and where the opening character follows a letter. That keeps `snake_case_name`, `2*3*4` and `a * b *` as typed.
 
+## Pasting Markdown
+
+Plain text that is clearly Markdown comes in formatted: what a chat assistant's Copy button gives you, a README, notes from a code editor. Headings, bold and italic, links and images, bulleted, numbered and nested lists, task lists (as checklist items), quotes, code blocks and tables all convert.
+
+- **Only clear Markdown.** A paste needs real Markdown structure, such as a heading or two list lines, so a sentence with a dash or `2*3` stays as it is.
+- **Only plain text.** When the clipboard carries formatted HTML (copied from a web page or a document), the editor's usual paste keeps that formatting. HTML with no formatting in it, as VS Code puts on the clipboard, does not count.
+- **Undo leaves the text.** The paste is two undo steps, the text as pasted and then the formatting, so Cmd/Ctrl+Z gives you the Markdown as it was.
+- **Plain text on request.** Cmd/Ctrl+Shift+V pastes the text as it is. Nothing is converted inside code blocks.
+- **Safe.** Links and images keep only `http`, `https`, `mailto` and `tel` links, and `http(s)` or `data:image` pictures, and the editor's sanitizer still runs.
+
+Turn it off with `rules: { paste: false }`.
+
 ## Undo
 
 Each shortcut is two undo steps: the characters you typed, then the formatting. Cmd/Ctrl+Z (or Backspace straight after the shortcut) takes back the formatting and leaves `## ` or `**bold**` as typed. Load `HistoryPlugin` for Cmd/Ctrl+Z; Backspace works without it.
@@ -99,7 +111,7 @@ Each shortcut is two undo steps: the characters you typed, then the formatting. 
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `rules` | all on, except `typography` | Turn single shortcuts off or on: `heading`, `bulletList`, `orderedList`, `checklist`, `blockquote`, `horizontalRule`, `codeBlock`, `bold`, `italic`, `inlineCode`, `strikethrough`, `typography`. |
+| `rules` | all on, except `typography` | Turn single shortcuts off or on: `heading`, `bulletList`, `orderedList`, `checklist`, `blockquote`, `horizontalRule`, `codeBlock`, `bold`, `italic`, `inlineCode`, `strikethrough`, `paste` (pasting Markdown), `typography`. |
 | `headingLevels` | `[1, 2, 3, 4, 5, 6]` | The heading levels `#` can make. `[2, 3]` leaves `# ` as typed. |
 | `undoWithBackspace` | `true` | Backspace straight after a shortcut puts back what you typed. |
 
@@ -123,5 +135,6 @@ MarkdownShortcutsPlugin({
 
 - `## ` then text makes a heading; Backspace straight after puts back `## `.
 - `**bold**` then a space: the space and following text are not bold.
+- Pasting a Markdown README gives headings and lists; Cmd/Ctrl+Z after it gives the text back.
 - `- ` under a list adds an item to it.
 - Undo after a shortcut leaves the typed Markdown.

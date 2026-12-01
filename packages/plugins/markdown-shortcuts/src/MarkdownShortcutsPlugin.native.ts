@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { insertHtml, looksLikeMarkdown, markdownToHtml, textToHtml } from '@editora/paste-cleaner';
 import { recordDomHistory } from '../../shared/historyHelpers';
 
 /**
@@ -6,6 +7,9 @@ import { recordDomHistory } from '../../shared/historyHelpers';
  *
  * Each shortcut is two undo steps: the typed characters, then the formatting. So Undo (or Backspace right after)
  * takes back only the formatting and leaves what you typed, the way Google Docs, Notion and CKEditor behave.
+ *
+ * Pasting Markdown works the same way: plain text that clearly is Markdown (a chat assistant's Copy button, a README)
+ * comes in formatted, and Undo leaves the text as it was pasted.
  */
 
 export type MarkdownShortcutRule =
@@ -20,12 +24,14 @@ export type MarkdownShortcutRule =
   | 'italic'
   | 'inlineCode'
   | 'strikethrough'
+  | 'paste'
   | 'typography';
 
 export interface MarkdownShortcutsPluginOptions {
   /**
    * Turn single shortcuts off (`{ italic: false }`) or on. All are on except `typography` (`--` to an em dash,
-   * `...` to an ellipsis, `(c)` to ©, `->` to an arrow), which changes text people may want as typed.
+   * `...` to an ellipsis, `(c)` to ©, `->` to an arrow), which changes text people may want as typed. `paste` is
+   * pasting Markdown as formatted content.
    */
   rules?: Partial<Record<MarkdownShortcutRule, boolean>>;
   /** Heading levels `#` can make. Default 1 to 6. */
@@ -52,6 +58,7 @@ const DEFAULT_RULES: Record<MarkdownShortcutRule, boolean> = {
   italic: true,
   inlineCode: true,
   strikethrough: true,
+  paste: true,
   typography: false,
 };
 
@@ -63,7 +70,7 @@ const BLOCK_TAGS = new Set([
 /** Blocks a block shortcut may turn into something else. */
 const CONVERTIBLE = new Set(['P', 'DIV']);
 const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
-const INVISIBLE = /[​‌‍⁠﻿]/g;
+const INVISIBLE = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Which editors have the plugin. <editora-editor> passes itself to init; React passes nothing (it runs init before
@@ -308,7 +315,7 @@ function recordDomHistoryWith(
   content: HTMLElement,
   beforeHTML: string,
   afterHTML: string,
-  options: { inputType: string; data: string; selectionCollapsed: boolean },
+  options: { inputType: string; data: string | null; selectionCollapsed: boolean },
 ): void {
   if (beforeHTML === afterHTML || typeof window === 'undefined') return;
   const exec = (window as any).execEditorCommand;
@@ -472,6 +479,126 @@ const TYPOGRAPHY: Array<{ ends: RegExp; replace: (found: RegExpExecArray) => str
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
+// Pasting Markdown
+
+/** Cmd/Ctrl+Shift+V was pressed for this paste: the person asked for plain text. */
+let plainPasteNext = false;
+
+/** HTML a source puts on the clipboard next to the text that carries no formatting (VS Code, terminals, <textarea>s). */
+function isPlainHtml(html: string): boolean {
+  const body = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<\/?(?:html|body|meta|link)\b[^>]*>/gi, '');
+  const tags = body.match(/<\s*([a-zA-Z][\w-]*)/g) ?? [];
+  return tags.every((tag) => /^<\s*(div|span|br|p|pre|code|font)$/i.test(tag));
+}
+
+type Bookmark = { start: number[]; startOffset: number; end: number[]; endOffset: number };
+
+function pathOf(node: Node, root: Node): number[] | null {
+  const path: number[] = [];
+  let current: Node | null = node;
+  while (current && current !== root) {
+    const parent: Node | null = current.parentNode;
+    if (!parent) return null;
+    path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    current = parent;
+  }
+  return current === root ? path : null;
+}
+
+/**
+ * The position a path pointed to. Re-parsed HTML drops empty text nodes, so where a node is gone the position is
+ * where it was in its parent.
+ */
+function positionAtPath(root: Node, path: number[], offset: number): { node: Node; offset: number } {
+  let current: Node = root;
+  for (let depth = 0; depth < path.length; depth += 1) {
+    const child = current.childNodes[path[depth]];
+    if (!child) return { node: current, offset: Math.min(path[depth], current.childNodes.length) };
+    current = child;
+  }
+  const length = current.nodeType === 3 ? (current as Text).data.length : current.childNodes.length;
+  return { node: current, offset: Math.min(offset, length) };
+}
+
+function bookmarkSelection(content: HTMLElement): Bookmark | null {
+  const selection = content.ownerDocument.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  const start = pathOf(range.startContainer, content);
+  const end = pathOf(range.endContainer, content);
+  if (!start || !end) return null;
+  return { start, startOffset: range.startOffset, end, endOffset: range.endOffset };
+}
+
+function restoreBookmark(content: HTMLElement, bookmark: Bookmark): boolean {
+  const selection = content.ownerDocument.getSelection();
+  if (!selection) return false;
+  const start = positionAtPath(content, bookmark.start, bookmark.startOffset);
+  const end = positionAtPath(content, bookmark.end, bookmark.endOffset);
+  const range = content.ownerDocument.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return true;
+}
+
+function insertQuietly(content: HTMLElement, html: string): void {
+  dispatching = true;
+  try {
+    insertHtml(content, html, 'range');
+  } finally {
+    dispatching = false;
+  }
+}
+
+function onPaste(event: Event): void {
+  const paste = event as ClipboardEvent;
+  const plain = plainPasteNext;
+  plainPasteNext = false;
+  if (paste.defaultPrevented || !paste.clipboardData) return;
+  const target = paste.target as HTMLElement | null;
+  const content = target?.closest?.(CONTENT_SELECTOR) as HTMLElement | null;
+  if (!content || content.getAttribute('contenteditable') !== 'true') return;
+  const options = optionsFor(content);
+  if (!options?.rules.paste || plain) return;
+
+  const text = (paste.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+  const html = paste.clipboardData.getData('text/html') || '';
+  if (!text.trim() || !looksLikeMarkdown(text.replace(/\u00A0/g, ' '))) return;
+  // Formatted HTML on the clipboard is what the person copied: the editor's own paste keeps it.
+  if (html && !isPlainHtml(html)) return;
+
+  const selection = content.ownerDocument.getSelection();
+  const anchor = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).startContainer : null;
+  if (!anchor || !content.contains(anchor) || isInside(anchor, 'pre, code, [contenteditable="false"]', content)) return;
+  const bookmark = bookmarkSelection(content);
+  if (!bookmark) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (guard) releaseGuard();
+  lastApplied = null;
+
+  // Two undo steps, like a typed shortcut: the text as pasted, then the formatting.
+  const beforeHTML = content.innerHTML;
+  insertQuietly(content, textToHtml(text, { markdown: false, linkify: false }).html);
+  const literalHTML = content.innerHTML;
+  recordDomHistoryWith(content, beforeHTML, literalHTML, { inputType: 'insertFromPaste', data: null, selectionCollapsed: true });
+
+  content.innerHTML = beforeHTML;
+  if (!restoreBookmark(content, bookmark)) {
+    content.innerHTML = literalHTML;
+    return;
+  }
+  insertQuietly(content, markdownToHtml(text, { taskList: 'checklist' }));
+  recordDomHistory(content, literalHTML, content.innerHTML);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The listeners. They run in the capture phase on the document, before the editor's own: a shortcut takes the key
 // (the editor never sees it), so the editor does not also record it as typing.
 
@@ -505,6 +632,10 @@ function onBeforeInput(event: Event): void {
  * beforeinput still covers on-screen keyboards, which report no key.
  */
 function onKeyDown(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() === 'v' && (event.metaKey || event.ctrlKey)) {
+    plainPasteNext = event.shiftKey;
+    return;
+  }
   if (event.key !== 'Backspace' || event.isComposing || event.defaultPrevented) return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const target = event.target as HTMLElement | null;
@@ -665,6 +796,7 @@ function startListening(): void {
   if (listening || typeof document === 'undefined') return;
   document.addEventListener('beforeinput', onBeforeInput, true);
   document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('paste', onPaste, true);
   document.addEventListener('input', onInput, true);
   document.addEventListener('selectionchange', onSelectionChange);
   listening = true;
@@ -674,6 +806,7 @@ function stopListening(): void {
   if (!listening || scopedHosts.size > 0 || unscoped.size > 0) return;
   document.removeEventListener('beforeinput', onBeforeInput, true);
   document.removeEventListener('keydown', onKeyDown, true);
+  document.removeEventListener('paste', onPaste, true);
   document.removeEventListener('input', onInput, true);
   document.removeEventListener('selectionchange', onSelectionChange);
   releaseGuard();
