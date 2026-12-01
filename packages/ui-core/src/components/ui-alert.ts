@@ -396,7 +396,9 @@ function normalizeRadius(value: string | null, fallback = 'var(--base-alert-radi
 }
 
 function hasSlottedChild(host: Element, slotName?: string): boolean {
-  return Array.from(host.children).some((child) => {
+  return Array.from(host.childNodes).some((child) => {
+    // Bare text such as `<ui-alert title="...">Saved.</ui-alert>` goes to the default slot.
+    if (child.nodeType === Node.TEXT_NODE) return !slotName && !!child.textContent?.trim();
     if (!(child instanceof HTMLElement)) return false;
     const slot = child.getAttribute('slot') || '';
     return slotName ? slot === slotName : slot === '';
