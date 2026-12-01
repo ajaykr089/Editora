@@ -144,6 +144,11 @@ const style = `
   }
 `;
 
+/** For text put into the shadow root's HTML, so quotes or tags in an attribute stay text. */
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
@@ -279,10 +284,10 @@ export class UICommand extends ElementBase {
 
     this.setContent(`
       <style>${style}</style>
-      <input class="search" part="search" type="text" placeholder="${placeholder}" />
+      <input class="search" part="search" type="text" placeholder="${escapeHtml(placeholder)}" />
       <ui-listbox class="list" part="list" role="listbox" aria-label="Command options" item-selector="[slot=&quot;command&quot;]" item-role="option" active-attribute="data-active">
         <slot name="command"></slot>
-        <div class="empty" part="empty" hidden>${emptyText}</div>
+        <div class="empty" part="empty" hidden>${escapeHtml(emptyText)}</div>
       </ui-listbox>
     `);
 

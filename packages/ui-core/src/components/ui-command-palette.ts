@@ -214,7 +214,7 @@ export class UICommandPalette extends ElementBase {
       <style>${style}</style>
       <div class="overlay" part="overlay"></div>
       <section class="panel" part="panel" role="dialog" aria-modal="true" aria-label="${escapeAttr(label)}">
-        <ui-command class="command" part="command" placeholder="${placeholder}" empty-text="${emptyText}">
+        <ui-command class="command" part="command" placeholder="${escapeAttr(placeholder)}" empty-text="${escapeAttr(emptyText)}">
           <slot slot="command" name="command"></slot>
         </ui-command>
       </section>
