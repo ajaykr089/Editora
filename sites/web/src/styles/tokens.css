@@ -1,0 +1,109 @@
+/*
+ * Editora shared design tokens: ink, paper and a highlighter.
+ * The home page, the docs (Docusaurus) and Storybook all read these, so the three sites look like one.
+ * Light values sit on :root. Dark values follow the system setting unless the visitor picked a theme,
+ * which the site stores and mirrors as data-theme on <html>.
+ * The @editora/ui-core variables (--ui-color-*) for the same palettes come from ui-theme.generated.css.
+ */
+:root {
+  /* Colour */
+  --paper: #f7f8fa;
+  --surface: #ffffff;
+  --sunk: #eef0f4;
+  --ink: #14161c;
+  --ink-2: #4a5060;
+  --ink-3: #646a7a;
+  --line: #e1e4ea;
+  --line-strong: #cdd1d9;
+  --mark: #ffd84d;
+  --mark-ink: #241c00;
+  --mark-soft: #fff3c2;
+  --link: #2f5bea;
+  --insert: #1d7f55;
+  --delete: #b83a33;
+  --note: #7a4cc2;
+  --header-bg: rgb(247 248 250 / 0.82);
+  --shadow-float:
+    0 18px 40px -22px rgb(20 22 28 / 0.35), 0 2px 6px -2px rgb(20 22 28 / 0.08);
+
+  /* Type */
+  --f-display:
+    "Schibsted Grotesk Variable", "Schibsted Grotesk", "Helvetica Neue", Arial,
+    sans-serif;
+  --f-body:
+    "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --f-mono:
+    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --t-xs: 0.8125rem; /* 13 */
+  --t-sm: 0.9375rem; /* 15 */
+  --t-md: 1.125rem; /* 18 */
+  --t-lg: 1.5rem; /* 24 */
+  --t-xl: 2rem; /* 32 */
+  --t-2xl: 3rem; /* 48 */
+  --t-3xl: 4rem; /* 64 */
+
+  /* Shape and space */
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --gutter: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --content: 1200px;
+  --header-h: 60px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 200ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e1015;
+    --surface: #161922;
+    --sunk: #1c2030;
+    --ink: #eceef3;
+    --ink-2: #a9afbd;
+    --ink-3: #8d93a3;
+    --line: #2a2f3b;
+    --line-strong: #3a404e;
+    --mark: #ffd84d;
+    --mark-ink: #241c00;
+    --mark-soft: #3a3212;
+    --link: #8ea8ff;
+    --insert: #4cc38a;
+    --delete: #f07a72;
+    --note: #b79af0;
+    --header-bg: rgb(14 16 21 / 0.8);
+    --shadow-float:
+      0 18px 40px -20px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #0e1015;
+  --surface: #161922;
+  --sunk: #1c2030;
+  --ink: #eceef3;
+  --ink-2: #a9afbd;
+  --ink-3: #8d93a3;
+  --line: #2a2f3b;
+  --line-strong: #3a404e;
+  --mark: #ffd84d;
+  --mark-ink: #241c00;
+  --mark-soft: #3a3212;
+  --link: #8ea8ff;
+  --insert: #4cc38a;
+  --delete: #f07a72;
+  --note: #b79af0;
+  --header-bg: rgb(14 16 21 / 0.8);
+  --shadow-float:
+    0 18px 40px -20px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
