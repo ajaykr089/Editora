@@ -77,6 +77,9 @@ export class UICommandPalette extends ElementBase {
 
   private _command: UICommand | null = null;
   private _globalListenersBound = false;
+  /** Whatever had focus when the palette opened, so closing can hand focus back to it. */
+  private _returnFocus: HTMLElement | null = null;
+  private _isOpen = false;
 
   constructor() {
     super();
@@ -158,7 +161,10 @@ export class UICommandPalette extends ElementBase {
   }
 
   private _syncOpenState() {
-    if (this.hasAttribute('open')) {
+    const wasOpen = this._isOpen;
+    this._isOpen = this.hasAttribute('open');
+    if (this._isOpen) {
+      if (!wasOpen) this._rememberFocus();
       this._bindGlobalListeners();
       try {
         OverlayManager.register(this as unknown as HTMLElement);
@@ -174,6 +180,28 @@ export class UICommandPalette extends ElementBase {
         OverlayManager.unregister(this as unknown as HTMLElement);
         OverlayManager.releaseLock();
       } catch {}
+      if (wasOpen) this._restoreFocus();
+    }
+  }
+
+  private _rememberFocus() {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    this._returnFocus = active && active !== document.body && active !== this ? active : null;
+  }
+
+  private _restoreFocus() {
+    const target = this._returnFocus;
+    this._returnFocus = null;
+    if (!target || !target.isConnected || typeof target.focus !== 'function') return;
+    // Only when focus is still in the palette (or was dropped to <body> as it hid): if the page
+    // already moved focus somewhere else on purpose before closing it, leave it there.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== this && !this.contains(active)) return;
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
     }
   }
 
