@@ -749,6 +749,117 @@ function normalizeSortValue(value: string): string | number {
 type SortDirection = 'asc' | 'desc';
 type DataTableState = 'idle' | 'loading' | 'error' | 'success';
 
+/** Which rows an export takes. */
+export type DataTableExportRows = 'filtered' | 'all' | 'selected' | 'page';
+
+export interface DataTableExportOptions {
+  /**
+   * `'filtered'` (default): every row that passes the filter, on every page, in the current sort order.
+   * `'all'`: every row, filtered or not. `'selected'`: the selected rows. `'page'`: the rows on the current page.
+   */
+  rows?: DataTableExportRows;
+  /** `'visible'` (default) leaves out hidden columns; `'all'` includes them. */
+  columns?: 'visible' | 'all';
+}
+
+export interface DataTableCsvOptions extends DataTableExportOptions {
+  /** Include the header row. Default true. */
+  header?: boolean;
+  /** Field separator. Default `','`; `';'` suits Excel in locales that write decimals with a comma. */
+  delimiter?: string;
+  /**
+   * Prefix cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return with `'`, so a spreadsheet does not
+   * run them as formulas (CSV injection). Plain numbers such as `-12.5` are left alone. Default true.
+   */
+  escapeFormulas?: boolean;
+}
+
+export interface DataTableExportData {
+  /** Column keys (`data-key`, else from the header text). */
+  keys: string[];
+  /** Column headings as shown (`data-export-label` overrides). */
+  headers: string[];
+  /** One array of cell values per row, in column order. */
+  rows: string[][];
+}
+
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[-+]?(\d[\d,]*(\.\d+)?|\.\d+)(e[-+]?\d+)?%?$/i;
+
+function columnKey(header: HTMLTableCellElement | undefined, index: number): string {
+  const key = (header?.getAttribute('data-key') || getCellText(header || undefined) || `col_${index + 1}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return key || `col_${index + 1}`;
+}
+
+/** A footer total: one of these on a header's `data-aggregate`. */
+export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
+const AGGREGATES = new Set<string>(['sum', 'avg', 'min', 'max', 'count']);
+
+export interface DataTableAggregateValue {
+  type: DataTableAggregate;
+  /** The total, or null when no row has a number in the column (`count` is never null). */
+  value: number | null;
+  /** The total as shown in the footer. */
+  text: string;
+}
+
+/**
+ * A cell's number: its `data-value`, else its text read as a number ("€1,200.50", "(12)", "45%", "1.234,5").
+ * NaN when there is none.
+ */
+function cellNumber(cell: HTMLTableCellElement | undefined): number {
+  if (!cell) return NaN;
+  const explicit = cell.getAttribute('data-value');
+  if (explicit !== null && explicit.trim() !== '') return Number(explicit);
+  let text = getCellText(cell).replace(/[\s\u00A0\u202F]/g, '');
+  if (!text) return NaN;
+  const negative = /^\(.*\)$/.test(text) || /^[^\d]*-/.test(text);
+  text = text.replace(/[^\d.,]/g, '');
+  if (!text) return NaN;
+  // "1.234,5" and "1234,5" write decimals with a comma; "1,234.5" and "1,234" group with it.
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text) || /^\d+,\d{1,2}$/.test(text)) text = text.replace(/\./g, '').replace(',', '.');
+  else text = text.replace(/,/g, '');
+  const value = Number(text);
+  return Number.isNaN(value) ? NaN : negative ? -value : value;
+}
+
+function formatAggregate(value: number | null, format: string, decimals: string | null, locale: string | undefined): string {
+  if (value === null) return '';
+  const options: Intl.NumberFormatOptions = {};
+  const digits = decimals !== null && /^\d+$/.test(decimals) ? Number(decimals) : null;
+  const [kind, currency] = format.split(':');
+  if (kind === 'currency' && currency) {
+    options.style = 'currency';
+    options.currency = currency.toUpperCase();
+  } else if (kind === 'percent') {
+    options.style = 'unit';
+    options.unit = 'percent';
+  } else if (kind === 'integer') {
+    options.maximumFractionDigits = 0;
+  } else if (digits === null) {
+    options.maximumFractionDigits = 2;
+  }
+  if (digits !== null) {
+    options.minimumFractionDigits = digits;
+    options.maximumFractionDigits = digits;
+  }
+  try {
+    return new Intl.NumberFormat(locale, options).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function csvField(value: string, delimiter: string, escapeFormulas: boolean): string {
+  let text = value;
+  if (escapeFormulas && FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
+  if (text.includes('"') || text.includes(delimiter) || /[\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
 const DATA_TABLE_VISUAL_ONLY_ATTRS = new Set([
   'sticky-header',
   'sticky-footer',
@@ -809,7 +920,8 @@ export class UIDataTable extends ElementBase {
       'hide-summary',
       'server-side',
       'total-rows',
-      'hidden-columns'
+      'hidden-columns',
+      'aggregate-label'
     ];
   }
 
@@ -886,7 +998,11 @@ export class UIDataTable extends ElementBase {
     this._observer.observe(this, {
       childList: true,
       subtree: true,
-      characterData: true
+      characterData: true,
+      // Footer totals follow the headers' settings and the cells' data-value. The table writes these only when they
+      // change, so its own updates settle after one pass.
+      attributes: true,
+      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-value']
     });
 
     this._syncPaginationBinding();
@@ -1601,6 +1717,7 @@ export class UIDataTable extends ElementBase {
       }
 
       this._applyColumnOrder();
+      this._ensureAggregateRow();
       this._applyHiddenColumns();
       this._syncFitWidth();
       this._syncHeaderState();
@@ -1715,6 +1832,8 @@ export class UIDataTable extends ElementBase {
     this._filteredRows = this._totalRows;
     this._serverRowCount = rows.length;
     this._table?.setAttribute('aria-rowcount', String(this._totalRows));
+    // The server holds the other pages: totals cover the rows the table has.
+    this._updateAggregates(rows);
     this._pageCount = known ? Math.max(1, Math.ceil(total / this._pageSize)) : Math.max(1, desiredPage);
     this._page = Math.min(this._pageCount, Math.max(1, desiredPage));
     if (this._page !== desiredPage) this._setPageAttribute(this._page);
@@ -1795,6 +1914,7 @@ export class UIDataTable extends ElementBase {
 
     const start = (this._page - 1) * this._pageSize;
     const end = start + this._pageSize;
+    this._updateAggregates(filteredRows);
     const filteredSet = new Set(filteredRows);
     rows.forEach((row) => {
       const matched = filteredSet.has(row);
@@ -2279,11 +2399,7 @@ export class UIDataTable extends ElementBase {
     const result: Record<string, string> = {};
     cells.forEach((cell, index) => {
       const header = headers[index];
-      const key = (header?.getAttribute('data-key') || getCellText(header || undefined) || `col_${index + 1}`)
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-        .replace(/^_+|_+$/g, '');
-      result[key || `col_${index + 1}`] = getCellText(cell);
+      result[columnKey(header, index)] = getCellText(cell);
     });
     return result;
   }
@@ -2741,6 +2857,181 @@ export class UIDataTable extends ElementBase {
 
     const clearButton = bulk.querySelector('.bulk-clear') as HTMLButtonElement | null;
     if (clearButton) clearButton.textContent = clearLabel;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Footer totals: `data-aggregate="sum"` (or avg, min, max, count) on a column's header adds a totals row in the
+  // footer, computed over the rows that pass the filter, on every page.
+
+  private _aggregateHeaders(): Array<{ header: HTMLTableCellElement; type: DataTableAggregate | null }> {
+    return this._headerCells().map((header) => {
+      const type = (header.getAttribute('data-aggregate') || '').trim().toLowerCase();
+      return { header, type: AGGREGATES.has(type) ? (type as DataTableAggregate) : null };
+    });
+  }
+
+  /** Builds (or removes) the totals row so its cells line up with the columns, before hiding and pinning apply. */
+  private _ensureAggregateRow() {
+    const table = this._table;
+    if (!table) return;
+    const columns = this._aggregateHeaders();
+    let row = table.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!columns.some((column) => column.type)) {
+      if (row) {
+        const foot = row.parentElement as HTMLTableSectionElement | null;
+        row.remove();
+        if (foot?.hasAttribute('data-ui-generated') && foot.rows.length === 0) foot.remove();
+      }
+      return;
+    }
+    let foot = table.tFoot;
+    if (!foot) {
+      foot = table.createTFoot();
+      foot.setAttribute('data-ui-generated', '');
+    }
+    if (!row) {
+      row = document.createElement('tr');
+      row.setAttribute('data-aggregate-row', '');
+      foot.appendChild(row);
+    }
+    // The label goes in the first column without a total that holds data (not the checkbox or actions column).
+    const labelIndex = columns.findIndex(
+      ({ header, type }) => !type && !header.querySelector('[data-select-all]') && header.getAttribute('data-export') !== 'false'
+    );
+    const layout = columns.map(({ header, type }, index) => `${columnKey(header, index)}:${type || (index === labelIndex ? 'label' : '')}`);
+    if (row.getAttribute('data-layout') !== layout.join('|') || row.cells.length !== columns.length) {
+      const cells = columns.map(({ header, type }, index) => {
+        const cell = document.createElement(index === labelIndex ? 'th' : 'td');
+        cell.setAttribute('data-key', columnKey(header, index));
+        if (index === labelIndex) {
+          cell.setAttribute('scope', 'row');
+          cell.setAttribute('data-aggregate-label', '');
+        }
+        if (type) cell.setAttribute('data-aggregate', type);
+        return cell;
+      });
+      row.replaceChildren(...cells);
+      row.setAttribute('data-layout', layout.join('|'));
+    }
+    const label = row.querySelector('[data-aggregate-label]');
+    const labelText = this.getAttribute('aggregate-label') ?? 'Total';
+    if (label && label.textContent !== labelText) label.textContent = labelText;
+  }
+
+  private _updateAggregates(rows: HTMLTableRowElement[]) {
+    const footRow = this._table?.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!footRow) return;
+    const locale = (this.closest('[lang]') as HTMLElement | null)?.lang || undefined;
+    this._aggregateHeaders().forEach(({ header, type }, index) => {
+      const cell = footRow.cells[index];
+      if (!type || !cell) return;
+      const values = rows.map((row) => cellNumber(row.cells[index])).filter((value) => !Number.isNaN(value));
+      let value: number | null;
+      if (type === 'count') value = rows.filter((row) => getCellText(row.cells[index]) !== '').length;
+      else if (!values.length) value = null;
+      else if (type === 'sum') value = values.reduce((total, next) => total + next, 0);
+      else if (type === 'avg') value = values.reduce((total, next) => total + next, 0) / values.length;
+      else if (type === 'min') value = Math.min(...values);
+      else value = Math.max(...values);
+      // Sums of decimals (0.1 + 0.2): round off the floating-point noise.
+      if (value !== null) value = Math.round(value * 1e10) / 1e10;
+      const format = type === 'count' ? 'integer' : header.getAttribute('data-aggregate-format') || 'number';
+      const text = formatAggregate(value, format, header.getAttribute('data-aggregate-decimals'), locale);
+      // Write only what changed: the table watches these, and an unchanged write would start another pass.
+      if (cell.textContent !== text) cell.textContent = text;
+      if (value === null) {
+        if (cell.hasAttribute('data-value')) cell.removeAttribute('data-value');
+      } else if (cell.getAttribute('data-value') !== String(value)) {
+        cell.setAttribute('data-value', String(value));
+      }
+    });
+  }
+
+  /** The footer totals by column key, as computed for the rows that pass the filter. */
+  getAggregates(): Record<string, DataTableAggregateValue> {
+    const result: Record<string, DataTableAggregateValue> = {};
+    const footRow = this._table?.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!footRow) return result;
+    this._aggregateHeaders().forEach(({ header, type }, index) => {
+      if (!type) return;
+      const cell = footRow.cells[index];
+      const raw = cell?.getAttribute('data-value');
+      result[columnKey(header, index)] = { type, value: raw === null || raw === undefined ? null : Number(raw), text: cell?.textContent ?? '' };
+    });
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Export
+
+  /**
+   * The table as data, for a CSV, an Excel library or your own exporter: what you see (column order, sort, filter),
+   * not the markup. Cells give `data-export-value` if they have one, else their text. Columns with
+   * `data-export="false"` on their header (actions, row checkboxes) are left out, and so is the selection column.
+   */
+  getExportData(options: DataTableExportOptions = {}): DataTableExportData {
+    const headers = this._headerCells();
+    const columns = headers
+      .map((header, index) => ({ header, index }))
+      .filter(({ header }) => {
+        if (header.getAttribute('data-export') === 'false') return false;
+        if (header.querySelector('[data-select-all]')) return false;
+        if (options.columns !== 'all' && (header.hidden || header.hasAttribute('data-column-hidden'))) return false;
+        return true;
+      });
+    const rows = this._exportRows(options.rows ?? 'filtered');
+    const cellValue = (cell: HTMLTableCellElement | undefined) => {
+      if (!cell) return '';
+      const explicit = cell.getAttribute('data-export-value');
+      return explicit !== null ? explicit : getCellText(cell);
+    };
+    return {
+      keys: columns.map(({ header, index }) => columnKey(header, index)),
+      headers: columns.map(({ header }) => header.getAttribute('data-export-label') ?? getCellText(header)),
+      rows: rows.map((row) => columns.map(({ index }) => cellValue(row.cells[index]))),
+    };
+  }
+
+  /** The table as CSV text (RFC 4180: quoted where needed, CRLF line ends). */
+  toCsv(options: DataTableCsvOptions = {}): string {
+    const delimiter = options.delimiter ?? ',';
+    const escapeFormulas = options.escapeFormulas !== false;
+    const data = this.getExportData(options);
+    const lines = options.header === false ? data.rows : [data.headers, ...data.rows];
+    return lines.map((line) => line.map((value) => csvField(value, delimiter, escapeFormulas)).join(delimiter)).join('\r\n');
+  }
+
+  /**
+   * Downloads the table as a CSV file. The file starts with a byte order mark, so Excel reads accented and non-Latin
+   * text correctly. Returns false where there is no browser to download in.
+   */
+  exportCsv(filename = 'table.csv', options: DataTableCsvOptions = {}): boolean {
+    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;
+    const blob = new Blob(['\uFEFF', this.toCsv(options)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
+  }
+
+  private _exportRows(scope: DataTableExportRows): HTMLTableRowElement[] {
+    const rows = this._bodyRows();
+    switch (scope) {
+      case 'all':
+        return rows;
+      case 'selected':
+        return rows.filter((row) => this._selectedRows.has(row));
+      case 'page':
+        return rows.filter((row) => !row.hasAttribute('data-hidden-by-filter') && !row.hasAttribute('data-hidden-by-page'));
+      default:
+        return rows.filter((row) => !row.hasAttribute('data-hidden-by-filter'));
+    }
   }
 
   protected override shouldRenderOnAttributeChange(

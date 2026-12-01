@@ -97,6 +97,53 @@ export type DataTableBulkClearDetail = {
 /** A row link (`<tr data-href>`) being followed. `row` maps column keys to cell text. */
 export type DataTableRowNavigateDetail = ComponentNavigateDetail<{ rowId?: string; row: Record<string, string> }>;
 
+/** Which rows an export takes: those passing the filter (default), all, the selected ones, or the current page. */
+export type DataTableExportRows = 'filtered' | 'all' | 'selected' | 'page';
+
+export type DataTableExportOptions = {
+  rows?: DataTableExportRows;
+  /** `'visible'` (default) leaves out hidden columns; `'all'` includes them. */
+  columns?: 'visible' | 'all';
+};
+
+export type DataTableCsvOptions = DataTableExportOptions & {
+  /** Include the header row. Default true. */
+  header?: boolean;
+  /** Field separator. Default `','`. */
+  delimiter?: string;
+  /** Prefix cells that would run as spreadsheet formulas with `'` (CSV injection). Default true. */
+  escapeFormulas?: boolean;
+};
+
+export type DataTableExportData = {
+  keys: string[];
+  headers: string[];
+  rows: string[][];
+};
+
+/** A footer total: set with `data-aggregate` on a column's header. */
+export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
+
+export type DataTableAggregateValue = {
+  type: DataTableAggregate;
+  /** The total, or null when no row has a number in the column. */
+  value: number | null;
+  /** The total as shown in the footer. */
+  text: string;
+};
+
+/** What `ref` gives you: the element, with methods to export what the table shows. Use `useRef<DataTableElement>(null)`. */
+export interface DataTableElement extends HTMLElement {
+  /** The table as data (column order, sort and filter as shown), for an Excel library or your own exporter. */
+  getExportData(options?: DataTableExportOptions): DataTableExportData;
+  /** The table as CSV text. */
+  toCsv(options?: DataTableCsvOptions): string;
+  /** Downloads the table as a CSV file that Excel opens as UTF-8. False where there is no browser. */
+  exportCsv(filename?: string, options?: DataTableCsvOptions): boolean;
+  /** The footer totals by column key, for the rows that pass the filter. */
+  getAggregates(): Record<string, DataTableAggregateValue>;
+}
+
 export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   children?: React.ReactNode;
   sortable?: boolean;
@@ -133,6 +180,8 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   draggableColumns?: boolean;
   resizableColumns?: boolean;
   bulkActionsLabel?: string;
+  /** Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. */
+  aggregateLabel?: string;
   bulkClearLabel?: string;
   virtualize?: boolean;
   rowHeight?: number;
@@ -194,6 +243,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     draggableColumns,
     resizableColumns,
     bulkActionsLabel,
+    aggregateLabel,
     bulkClearLabel,
     virtualize,
     rowHeight,
@@ -353,6 +403,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       ...(draggableColumns ? { 'draggable-columns': '' } : {}),
       ...(resizableColumns ? { 'resizable-columns': '' } : {}),
       ...(bulkActionsLabel ? { 'bulk-actions-label': bulkActionsLabel } : {}),
+      ...(aggregateLabel !== undefined ? { 'aggregate-label': aggregateLabel } : {}),
       ...(bulkClearLabel ? { 'bulk-clear-label': bulkClearLabel } : {}),
       ...(virtualize ? { virtualize: '' } : {}),
       ...(typeof rowHeight === 'number' && Number.isFinite(rowHeight) ? { 'row-height': String(rowHeight) } : {}),

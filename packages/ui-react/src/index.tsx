@@ -33,6 +33,28 @@ export type { BadgeProps, BadgeRemoveDetail } from './components/Badge';
 export { EmptyState } from './components/EmptyState';
 export { Table } from './components/Table';
 export { DataTable } from './components/DataTable';
+export type {
+  DataTableAggregate,
+  DataTableAggregateValue,
+  DataTableBulkClearDetail,
+  DataTableColumnOrderChangeDetail,
+  DataTableColumnResizeDetail,
+  DataTableCsvOptions,
+  DataTableElement,
+  DataTableExportData,
+  DataTableExportOptions,
+  DataTableExportRows,
+  DataTableFilterChangeDetail,
+  DataTableFilterRule,
+  DataTablePageChangeDetail,
+  DataTableProps,
+  DataTableRowNavigateDetail,
+  DataTableRowSelectDetail,
+  DataTableSortChangeDetail,
+  DataTableSortDirection,
+  DataTableState,
+  DataTableVirtualRangeChangeDetail,
+} from './components/DataTable';
 export { Chart } from './components/Chart';
 export { Timeline } from './components/Timeline';
 export { Carousel } from './components/Carousel';

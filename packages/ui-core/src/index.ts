@@ -321,6 +321,7 @@ export { UIDock } from './components/ui-dock';
 export { UISkeleton } from './components/ui-skeleton';
 export { UIEmptyState } from './components/ui-empty-state';
 export { UIDataTable } from './components/ui-data-table';
+export type { DataTableExportRows, DataTableExportOptions, DataTableCsvOptions, DataTableExportData, DataTableAggregate, DataTableAggregateValue } from './components/ui-data-table';
 export { UIChart } from './components/ui-chart';
 export { UITimeline } from './components/ui-timeline';
 export { UICalendar } from './components/ui-calendar';
