@@ -485,6 +485,9 @@ const style = `
 
   .day[data-range="true"] {
     background: var(--ui-calendar-range-bg);
+    /* Days inside a range are selected too: without this they kept the selected days' white text on the pale range
+       background. */
+    color: var(--ui-calendar-text);
     border-color: transparent;
     border-radius: 0;
   }
