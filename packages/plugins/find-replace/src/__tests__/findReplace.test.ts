@@ -323,3 +323,115 @@ describe('FindReplacePlugin', () => {
     expect(panel.querySelector('.rte-find-replace__status')!.textContent).toBe('Keine Treffer');
   });
 });
+
+describe('FindReplacePlugin panel position', () => {
+  // jsdom has no layout: give the editor a rect, the window a height, and make the panel report where its styles put it.
+  const PANEL_HEIGHT = 80;
+  const WINDOW_HEIGHT = 800;
+  let view = { top: 100, bottom: 1100 };
+
+  const rect = (top: number, bottom: number, left = 0, right = 800) =>
+    ({ top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  const open = (editorHeight: number) => {
+    const editable = content('<p>one two one</p>');
+    view = { top: 100, bottom: 100 + editorHeight };
+    const elementRect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this === editable) return rect(view.top, view.bottom);
+      if (this.classList.contains('rte-find-replace')) {
+        const top = parseFloat(this.style.top) || 0;
+        const left = parseFloat(this.style.left) || 0;
+        return rect(top, top + PANEL_HEIGHT, left, left + 300);
+      }
+      return elementRect.call(this);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('rte-find-replace') ? PANEL_HEIGHT : 0;
+    });
+    const plugin = FindReplacePlugin();
+    const context = { contentElement: editable, editorElement: editable.parentElement };
+    plugin.commands!.openFindReplace(context);
+    const panel = editable.parentElement!.querySelector('.rte-find-replace') as HTMLElement;
+    const input = panel.querySelector('input')!;
+    input.value = 'two';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(100);
+    /** Scrolls the page so the editor's top is at `top`, and returns the panel's top. */
+    const scrollTo = (top: number) => {
+      view = { top, bottom: top + editorHeight };
+      window.dispatchEvent(new Event('scroll'));
+      return parseFloat(panel.style.top);
+    };
+    return { panel, scrollTo };
+  };
+
+  let matchRect: DOMRect | null = null;
+  const rangeRect = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
+
+  beforeEach(() => {
+    matchRect = null;
+    vi.useFakeTimers();
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(WINDOW_HEIGHT);
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => matchRect ?? rect(0, 0, 0, 0),
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (rangeRect) Object.defineProperty(Range.prototype, 'getBoundingClientRect', rangeRect);
+    else delete (Range.prototype as any).getBoundingClientRect;
+  });
+
+  it('sits at the top of a visible editor, and sticks to the top of the window while the editor is partly scrolled', () => {
+    const { panel, scrollTo } = open(1000);
+    expect(panel.getAttribute('data-dock')).toBe('top');
+    expect(scrollTo(100)).toBe(108);
+    expect(scrollTo(-500)).toBe(8);
+  });
+
+  it('leaves with the editor once it scrolls out above the window', () => {
+    const { scrollTo } = open(1000);
+    // Editor bottom at 50: no room left for the panel inside it, so it moves up with the editor's bottom.
+    expect(scrollTo(-950)).toBe(50 - PANEL_HEIGHT - 8);
+    expect(scrollTo(-1200)).toBeLessThan(-PANEL_HEIGHT);
+  });
+
+  it('stays with the editor when it is below the window', () => {
+    const { scrollTo } = open(1000);
+    expect(scrollTo(900)).toBe(908);
+    expect(scrollTo(2000)).toBe(2008);
+  });
+
+  it('docked at the bottom, sticks to the bottom of the window and leaves with the editor in both directions', () => {
+    // The first match sits under the top-docked panel, so the panel moves to the bottom.
+    matchRect = rect(110, 125);
+    const { panel, scrollTo } = open(1000);
+    expect(panel.getAttribute('data-dock')).toBe('bottom');
+    expect(scrollTo(100)).toBe(WINDOW_HEIGHT - PANEL_HEIGHT - 8);
+    expect(scrollTo(-500)).toBe(500 - PANEL_HEIGHT - 8);
+    expect(scrollTo(-1200)).toBeLessThan(-PANEL_HEIGHT);
+    expect(scrollTo(750)).toBe(758);
+    expect(scrollTo(2000)).toBe(2008);
+  });
+
+  it('keeps a short editor\'s panel on screen, and off screen with it', () => {
+    const { scrollTo } = open(60);
+    expect(scrollTo(100)).toBe(100 + 60 - PANEL_HEIGHT - 8);
+    expect(scrollTo(0)).toBe(8);
+    expect(scrollTo(-500)).toBeLessThan(-PANEL_HEIGHT);
+    expect(scrollTo(1500)).toBeGreaterThan(WINDOW_HEIGHT);
+  });
+
+  it('moves to the other end of a short editor when the match is under it, and leaves with the editor from there', () => {
+    // Top dock covers 72-152 and the match at 101-106; the bottom dock (108-188) does not.
+    matchRect = rect(101, 106);
+    const { panel, scrollTo } = open(60);
+    expect(panel.getAttribute('data-dock')).toBe('bottom');
+    expect(scrollTo(100)).toBe(108);
+    expect(scrollTo(-500)).toBeLessThan(-PANEL_HEIGHT);
+    expect(scrollTo(1500)).toBeGreaterThan(WINDOW_HEIGHT);
+  });
+});
