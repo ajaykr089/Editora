@@ -607,7 +607,7 @@ Editora also ships a production UI component system through `@editora/ui-core` a
 - **Vue, Svelte and Angular:** a Custom Elements Manifest and typed templates for Vue and Svelte.
 - **Theming:** a Tailwind preset, a theme builder, and dark mode tested on every story.
 
-Start here: [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) · [Tutorials](https://editora-ecosystem.netlify.app/docs/category/tutorials) · [Headless hooks](https://editora-ecosystem.netlify.app/docs/ui-react/headless) · [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks)
+Start here: [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) · [Tutorials](https://editora-ecosystem.netlify.app/docs/category/tutorials) · [Headless hooks](https://editora-ecosystem.netlify.app/docs/ui-react/headless) · [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks) · [How it compares with shadcn/ui, MUI, Mantine and others](https://editora-ecosystem.netlify.app/docs/getting-started/ui-alternatives)
 
 The latest Gantt planning workspace includes task, summary, and milestone bars; dependency links; drag/resize editing; baselines; critical tasks; split segments; keyboard selection; links you draw by dragging; a two-level time header with weekend and holiday shading; scheduling that pushes later tasks and a computed critical path; in-place rename and task creation; translatable labels; SVG export and printing; bar design variants; and row virtualization for large plans.
 
