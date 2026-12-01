@@ -30,6 +30,8 @@ export type CommandPaletteElement = HTMLElement & {
 
 export type CommandPaletteProps = Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'onOpen' | 'onClose'> & {
   open?: boolean;
+  /** The dialog's accessible name, read by screen readers when it opens. Defaults to "Command palette". */
+  label?: string;
   query?: string;
   placeholder?: string;
   emptyText?: string;
@@ -52,7 +54,7 @@ type CommandPaletteComponent = React.ForwardRefExoticComponent<CommandPalettePro
 };
 
 const CommandPaletteRoot = React.forwardRef<CommandPaletteElement, CommandPaletteProps>(function CommandPalette(
-  { children, open, query, placeholder, emptyText, headless, onOpen, onClose, onOpenChange, onSelect, onQueryChange, ...rest },
+  { children, open, label, query, placeholder, emptyText, headless, onOpen, onClose, onOpenChange, onSelect, onQueryChange, ...rest },
   forwardedRef
 ) {
   const ref = React.useRef<CommandPaletteElement | null>(null);
@@ -115,6 +117,7 @@ const CommandPaletteRoot = React.forwardRef<CommandPaletteElement, CommandPalett
     };
 
     if (typeof open === 'boolean') syncAttr('open', open ? '' : null);
+    syncAttr('label', label ?? null, label !== undefined);
     syncAttr('placeholder', placeholder ?? null, placeholder !== undefined);
     syncAttr('empty-text', emptyText ?? null, emptyText !== undefined);
     if (typeof query === 'string' && el.query !== query) {
@@ -122,7 +125,7 @@ const CommandPaletteRoot = React.forwardRef<CommandPaletteElement, CommandPalett
     }
     if (typeof headless === 'boolean') syncAttr('headless', headless ? '' : null);
     flushElementRender(el);
-  }, [open, placeholder, emptyText, query, headless]);
+  }, [open, label, placeholder, emptyText, query, headless]);
 
   return createUIElement('ui-command-palette', { ref, ...rest }, children);
 });

@@ -18,6 +18,7 @@ import { CommandPalette } from '@editora/ui-react';
 | --- | --- | --- |
 | `emptyText` | `string` |   |
 | `headless` | `boolean` |   |
+| `label` | `string` | The dialog's accessible name, read by screen readers when it opens. Defaults to "Command palette". |
 | `onClose` | `() => void` |   |
 | `onOpen` | `() => void` |   |
 | `onOpenChange` | `(detail: CommandPaletteOpenChangeDetail) => void` |   |
@@ -43,4 +44,4 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 CommandPalette renders the `ui-command-palette` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `empty-text`, `headless`, `open`, `placeholder`, `query`
+**Attributes:** `empty-text`, `headless`, `label`, `open`, `placeholder`, `query`
