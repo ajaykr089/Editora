@@ -67,6 +67,8 @@ const style = `
     --ui-animated-text-shadow: none;
     --ui-animated-text-backdrop: none;
     --ui-animated-text-accent: var(--ui-color-primary, var(--ui-primary, #2563eb));
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-animated-text-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-animated-text-accent) 45%, var(--ui-color-text-strong, var(--ui-color-text, var(--ui-text, #0f172a)))));
     --ui-animated-text-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     --ui-animated-text-font-size: 1.375rem;
     --ui-animated-text-line-height: 1.08;
@@ -127,6 +129,15 @@ const style = `
     --ui-animated-text-safe-block-end: 0.16em;
   }
 
+  /* Other accents mix their own text. */
+  :host([tone="neutral"]),
+  :host([tone="info"]),
+  :host([tone="success"]),
+  :host([tone="warning"]),
+  :host([tone="danger"]) {
+    --ui-animated-text-accent-text: color-mix(in srgb, var(--ui-animated-text-accent) 45%, var(--ui-color-text-strong, var(--ui-color-text, var(--ui-text, #0f172a))));
+  }
+
   :host([tone="neutral"]) {
     --ui-animated-text-accent: #526175;
   }
@@ -159,7 +170,7 @@ const style = `
   }
 
   :host([variant="solid"]) {
-    --ui-animated-text-color: color-mix(in srgb, var(--ui-animated-text-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    --ui-animated-text-color: var(--ui-animated-text-accent-text);
     --ui-animated-text-bg:
       linear-gradient(
         180deg,
@@ -201,8 +212,7 @@ const style = `
   }
 
   :host([variant="minimal"]) {
-    --ui-animated-text-color:
-      color-mix(in srgb, var(--ui-animated-text-accent) 45%, var(--ui-color-text-strong, var(--ui-color-text, var(--ui-text, #0f172a))));
+    --ui-animated-text-color: var(--ui-animated-text-accent-text);
     --ui-animated-text-bg: transparent;
     --ui-animated-text-border: none;
     --ui-animated-text-shadow: none;

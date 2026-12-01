@@ -30,7 +30,9 @@ const style = `
     --ui-tabs-accent: var(--ui-tabs-active-bg, var(--ui-color-primary, #2563eb));
     /* The accent as text: readable on the surface, unlike the accent fill itself (light amber, for one). */
     --ui-tabs-accent-text: var(--ui-color-accent-text, var(--ui-tabs-accent));
-    --ui-tabs-active-text: color-mix(in srgb, var(--ui-tabs-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    /* Hover and selected text. Theme accent text (AA); the mix is the fallback. */
+    --ui-tabs-accent-ink: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-tabs-accent) 45%, var(--ui-color-text-strong, #0f172a)));
+    --ui-tabs-active-text: var(--ui-tabs-accent-ink);
     --ui-tabs-focus: var(--ui-color-focus-ring, #2563eb);
     --ui-tabs-indicator-bg: color-mix(in srgb, var(--ui-tabs-accent) 16%, transparent);
     --ui-tabs-indicator-border: color-mix(in srgb, var(--ui-tabs-accent) 32%, transparent);
@@ -55,6 +57,14 @@ const style = `
     display: block;
     min-inline-size: 0;
     font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  /* Other accents and the dark variant mix their own (before the variants). */
+  :host([tone="success"]),
+  :host([tone="warning"]),
+  :host([tone="danger"]),
+  :host([variant="contrast"]) {
+    --ui-tabs-accent-ink: color-mix(in srgb, var(--ui-tabs-accent) 45%, var(--ui-color-text-strong, #0f172a));
   }
 
   .shell {
@@ -119,7 +129,7 @@ const style = `
 
   .tab:hover {
     background: color-mix(in srgb, var(--ui-tabs-accent) 10%, transparent);
-    color: color-mix(in srgb, var(--ui-tabs-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    color: var(--ui-tabs-accent-ink);
   }
 
   .tab[aria-selected="true"] {
