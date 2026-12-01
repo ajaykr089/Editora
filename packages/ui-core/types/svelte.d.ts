@@ -634,9 +634,11 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-command-palette': Omit<HTMLAttributes<HTMLElement>, 'empty-text' | 'headless' | 'open' | 'placeholder' | 'query'> & {
+    'ui-command-palette': Omit<HTMLAttributes<HTMLElement>, 'empty-text' | 'headless' | 'label' | 'open' | 'placeholder' | 'query'> & {
       'empty-text'?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      /** The dialog's accessible name, read by screen readers when it opens. Defaults to "Command palette". */
+      label?: string | true | null;
       open?: boolean | '' | 'true' | 'false' | null;
       placeholder?: string | true | null;
       query?: string | true | null;

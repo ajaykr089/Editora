@@ -3,6 +3,12 @@ import OverlayManager from '../overlayManager';
 import './ui-command';
 import type { UICommand, UICommandSelectDetail } from './ui-command';
 
+const DEFAULT_LABEL = 'Command palette';
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 const style = `
   :host {
     position: fixed;
@@ -66,7 +72,7 @@ const style = `
 
 export class UICommandPalette extends ElementBase {
   static get observedAttributes() {
-    return ['open', 'headless', 'placeholder', 'empty-text', 'query'];
+    return ['open', 'headless', 'placeholder', 'empty-text', 'query', 'label'];
   }
 
   private _command: UICommand | null = null;
@@ -101,6 +107,11 @@ export class UICommandPalette extends ElementBase {
     if (name === 'open') {
       this._syncOpenState();
       this.dispatchEvent(new CustomEvent(newValue != null ? 'open' : 'close', { bubbles: true }));
+      return;
+    }
+    if (name === 'label') {
+      // The dialog's accessible name; no re-render, so the search keeps its text and focus.
+      this.root.querySelector('.panel')?.setAttribute('aria-label', newValue || DEFAULT_LABEL);
       return;
     }
     if (name === 'placeholder' || name === 'empty-text') {
@@ -169,11 +180,12 @@ export class UICommandPalette extends ElementBase {
   protected render() {
     const placeholder = this.getAttribute('placeholder') || 'Search commands...';
     const emptyText = this.getAttribute('empty-text') || 'No commands found.';
+    const label = this.getAttribute('label') || DEFAULT_LABEL;
 
     this.setContent(`
       <style>${style}</style>
       <div class="overlay" part="overlay"></div>
-      <section class="panel" part="panel" role="dialog" aria-modal="true" aria-label="Command palette">
+      <section class="panel" part="panel" role="dialog" aria-modal="true" aria-label="${escapeAttr(label)}">
         <ui-command class="command" part="command" placeholder="${placeholder}" empty-text="${emptyText}">
           <slot slot="command" name="command"></slot>
         </ui-command>

@@ -88,5 +88,26 @@ describe('CommandPalette wrapper', () => {
       expect(items.filter((item) => !item.hidden).map((item) => item.dataset.value)).toEqual(['theming']);
     });
   });
+
+  it('names the dialog from the label prop', async () => {
+    const { container, rerender } = render(
+      <CommandPalette label="Search the docs">
+        <CommandPalette.Item value="open">Open project</CommandPalette.Item>
+      </CommandPalette>
+    );
+    const el = container.querySelector('ui-command-palette') as HTMLElement | null;
+    await waitFor(() =>
+      expect(el?.shadowRoot?.querySelector('.panel')?.getAttribute('aria-label')).toBe('Search the docs')
+    );
+
+    rerender(
+      <CommandPalette label="Search everything">
+        <CommandPalette.Item value="open">Open project</CommandPalette.Item>
+      </CommandPalette>
+    );
+    await waitFor(() =>
+      expect(el?.shadowRoot?.querySelector('.panel')?.getAttribute('aria-label')).toBe('Search everything')
+    );
+  });
 });
 
