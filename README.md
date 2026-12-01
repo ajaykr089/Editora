@@ -666,6 +666,8 @@ npm test
 
 MIT License - see [LICENSE](LICENSE) file for details.
 
+**Versions and support:** each package follows its own version line; [what a release may change, the supported React, Node and browser versions, and how releases are tested and published](https://editora-ecosystem.netlify.app/docs/migration/versioning-and-releases). Releases from December 2026 on are published from GitHub Actions with npm provenance: check yours with `npm audit signatures`.
+
 ## 🙏 Acknowledgments
 
 Built with modern web technologies:
