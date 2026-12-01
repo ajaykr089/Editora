@@ -16,6 +16,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@editora/core": "1.4.0",
+    "@editora/plugins": "1.4.0",
+    "@editora/react": "1.1.4",
+    "@editora/themes": "1.1.2",
     "@editora/ui-core": "0.9.4",
     "@editora/ui-react": "0.9.1",
     "@fontsource-variable/inter": "5.2.8",
