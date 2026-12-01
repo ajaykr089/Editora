@@ -1,0 +1,395 @@
+<title>Editora Site Direction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a working document. Narrow reading column, wide "plates" for wireframes and specimens, a sticky contents rail on desktop. */
+:root{
+  --paper:#F6F7F9; --surface:#FFFFFF; --sunk:#EEF0F4;
+  --ink:#14161C; --ink-2:#4A5060; --ink-3:#6B7182; --line:#E1E4EA;
+  --mark:#FFD84D; --mark-ink:#241C00; --mark-soft:#FFF3C2;
+  --link:#2F5BEA; --insert:#1D7F55; --delete:#B83A33; --note:#7A4CC2;
+  --f-display:"Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0E1015; --surface:#161922; --sunk:#1C2030;
+  --ink:#ECEEF3; --ink-2:#A9AFBD; --ink-3:#858C9C; --line:#272B37;
+  --mark:#FFD84D; --mark-ink:#241C00; --mark-soft:#3A3212;
+  --link:#8EA8FF; --insert:#4CC38A; --delete:#F07A72; --note:#B79AF0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0E1015; --surface:#161922; --sunk:#1C2030;
+  --ink:#ECEEF3; --ink-2:#A9AFBD; --ink-3:#858C9C; --line:#272B37;
+  --mark:#FFD84D; --mark-ink:#241C00; --mark-soft:#3A3212;
+  --link:#8EA8FF; --insert:#4CC38A; --delete:#F07A72; --note:#B79AF0; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.65 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;padding-block:56px 96px}
+nav.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start;font-size:13px}
+nav.toc p{font:600 11px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+nav.toc a{color:var(--ink-2);text-decoration:none}
+nav.toc a:hover{color:var(--ink)}
+main{min-width:0;display:grid;gap:72px}
+section{display:grid;gap:18px;min-width:0}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.015em}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.05;font-weight:800}
+h2{font-size:28px;line-height:1.15;font-weight:700}
+h3{font-size:17px;font-weight:700;letter-spacing:0}
+p{margin:0;max-width:68ch}
+.lede{font-size:18px;color:var(--ink-2);max-width:60ch}
+.eyebrow{font:600 11px/1 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.pil{font-family:var(--f-display);color:var(--ink-3);margin-right:6px;font-weight:600}
+mark{background:linear-gradient(transparent 12%,var(--mark) 12%,var(--mark) 88%,transparent 88%);color:var(--mark-ink);padding:0 .08em}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+code{background:var(--sunk);padding:.1em .35em;border-radius:5px}
+ul.plain{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:72ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:var(--ink-3)}
+
+/* Findings */
+.finding{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.finding:last-child{border-bottom:1px solid var(--line)}
+.sev{font:600 11px/1.9 var(--f-body);letter-spacing:.06em;text-transform:uppercase;align-self:start;justify-self:start;padding:0 8px;border-radius:999px;border:1px solid currentColor}
+.sev.hi{color:var(--delete)} .sev.md{color:var(--note)} .sev.lo{color:var(--ink-3)}
+.finding p+p{color:var(--ink-2);font-size:14px;margin-top:4px}
+
+/* Plates (wide visual blocks) */
+.plate{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.plate-cap{font-size:13px;color:var(--ink-3);margin-top:10px}
+
+/* Sitemap table */
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:620px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 11px/1.4 var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+td:first-child{font-weight:600;white-space:nowrap}
+.dest{display:inline-block;font:500 12px/1.8 var(--f-body);padding:0 8px;border-radius:6px;white-space:nowrap}
+.d-new{background:var(--mark-soft);color:var(--ink)}
+.d-docs{background:color-mix(in srgb,var(--link) 14%,transparent);color:var(--link)}
+.d-sb{background:color-mix(in srgb,var(--note) 14%,transparent);color:var(--note)}
+
+/* Wireframe */
+.wf{display:grid;gap:10px;font-size:12px;color:var(--ink-2)}
+.wf .blk{border:1.5px dashed var(--line);border-radius:10px;padding:12px;background:var(--paper);display:grid;gap:8px;min-width:0}
+.wf .lbl{font:600 11px/1.3 var(--f-body);letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+.wf .row{display:flex;gap:10px;flex-wrap:wrap}
+.wf .row>*{flex:1 1 140px;min-width:0}
+.bar{height:8px;border-radius:4px;background:var(--line)}
+.bar.w60{width:60%} .bar.w40{width:40%} .bar.w80{width:80%}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--surface);font-size:11px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tile{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:10px;min-height:72px}
+.mosaic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mosaic .tall{grid-row:span 2} .mosaic .wide{grid-column:span 2}
+.anno{color:var(--note);font-style:italic}
+
+/* Hero mock using the proposed tokens */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:center}
+.hero h3{font-size:clamp(28px,3.6vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.025em}
+.pill{display:inline-flex;gap:8px;align-items:center;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;background:var(--paper);color:var(--ink-2);justify-self:start}
+.pill b{background:var(--ink);color:var(--paper);border-radius:999px;padding:1px 8px;font-weight:600;font-size:11px}
+.cmd{display:flex;align-items:center;gap:10px;justify-content:space-between;font:13px var(--f-mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0}
+.cmd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:600 14px/1 var(--f-body);padding:11px 16px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.ed{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 18px 40px -22px rgb(0 0 0 / .35);overflow:hidden;min-width:0}
+.ed-tb{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ed-tb i{font:600 12px/1 var(--f-body);font-style:normal;width:28px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--ink-2)}
+.ed-tb i.on{background:var(--mark-soft);color:var(--ink)}
+.ed-body{padding:16px 18px;font-size:14px;display:grid;gap:10px}
+.ed-body h4{font:700 18px/1.2 var(--f-display);margin:0}
+.ins{color:var(--insert);text-decoration:underline;text-decoration-thickness:2px}
+.del{color:var(--delete);text-decoration:line-through}
+.caret{display:inline-block;width:2px;height:1.05em;background:var(--link);vertical-align:-2px;margin-left:1px;animation:blink 1.1s steps(1) infinite}
+.margin-note{font-size:12px;border-left:2px solid var(--note);padding:2px 0 2px 10px;color:var(--ink-2)}
+@keyframes blink{50%{opacity:0}}
+
+/* Tokens */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sw{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.sw div{height:56px;border-bottom:1px solid var(--line)}
+.sw p{padding:8px 10px;font-size:12px;line-height:1.45}
+.sw p b{display:block;font-size:13px}
+.type-spec{display:grid;gap:16px}
+.type-spec>div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:baseline;border-top:1px solid var(--line);padding-top:12px}
+.type-spec small{color:var(--ink-3);font-size:12px}
+
+/* Motion */
+.motion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);display:grid;gap:8px;align-content:start}
+.mcard .demo{height:64px;border-radius:8px;background:var(--sunk);display:grid;place-items:center;overflow:hidden}
+.lift{width:70%;height:34px;border-radius:8px;background:var(--surface);border:1px solid var(--line);transition:transform .18s ease,box-shadow .18s ease}
+.mcard:hover .lift{transform:translateY(-3px);box-shadow:0 10px 20px -12px rgb(0 0 0 / .4)}
+.sweep{font:700 16px var(--f-display);position:relative}
+.sweep::before{content:"";position:absolute;inset:18% -4px;background:var(--mark);z-index:0;transform-origin:left;animation:sweep 2.8s ease-in-out infinite}
+.sweep span{position:relative;color:var(--mark-ink)}
+@keyframes sweep{0%{transform:scaleX(0)}35%,80%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
+.stack{display:flex;gap:6px}
+.stack b{width:22px;height:30px;border-radius:5px;background:var(--surface);border:1px solid var(--line);animation:rise 2.4s ease-out infinite}
+.stack b:nth-child(2){animation-delay:.08s}.stack b:nth-child(3){animation-delay:.16s}.stack b:nth-child(4){animation-delay:.24s}
+@keyframes rise{0%{transform:translateY(8px);opacity:.35}25%,100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* Two-column lists */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start}
+.box h3{display:flex;gap:8px;align-items:center}
+.yes{color:var(--insert)} .no{color:var(--delete)}
+.phase{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.phase .n{font:800 22px/1 var(--f-display);color:var(--ink-3)}
+.decision{border:1px solid var(--line);border-left:3px solid var(--mark);border-radius:10px;padding:14px 16px;background:var(--surface);display:grid;gap:6px}
+.decision p.rec{font-size:14px;color:var(--ink-2)}
+
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:32px;padding-block:32px 72px}
+  nav.toc{position:static}
+  nav.toc ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero,.cols{grid-template-columns:minmax(0,1fr)}
+  .motion{grid-template-columns:minmax(0,1fr)}
+  .mosaic{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finding,.type-spec>div{grid-template-columns:minmax(0,1fr);gap:6px}
+}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#audit">Audit</a></li>
+    <li><a href="#thesis">Thesis</a></li>
+    <li><a href="#sitemap">Sitemap</a></li>
+    <li><a href="#home">Home wireframe</a></li>
+    <li><a href="#look">Look &amp; tokens</a></li>
+    <li><a href="#motion">Motion</a></li>
+    <li><a href="#imagery">Imagery</a></li>
+    <li><a href="#connect">Three sites, one shell</a></li>
+    <li><a href="#tech">Build approach</a></li>
+    <li><a href="#bar">Quality bar</a></li>
+    <li><a href="#phases">Phases</a></li>
+    <li><a href="#decide">Your decisions</a></li>
+  </ol>
+</nav>
+
+<main>
+<header style="display:grid;gap:16px">
+  <span class="eyebrow">Design direction · draft 1 · 1 Dec 2026</span>
+  <h1>Show the editor and the kit <mark>working</mark>, on every page.</h1>
+  <p class="lede">A direction for rebuilding editora-free.netlify.app as the front door to Editora, joined up with the docs site and Storybook. This is the plan to agree on before any code is written.</p>
+  <div class="meta"><span>Reviewed: editora-free, editora-ecosystem, editora-ecosystem-storybook</span><span>Reference: ui.shadcn.com (structure only)</span></div>
+</header>
+
+<section id="audit">
+  <span class="eyebrow"><span class="pil">¶</span>1 · Audit of what's live today</span>
+  <h2>What the current sites get wrong</h2>
+  <div>
+    <div class="finding"><span class="sev hi">High</span><div><p><b>Three sites, three brands.</b> The landing is a navy hero with a yellow button, the docs are light with a rust button, and Storybook is stock grey and blue. Moving between them feels like leaving the product.</p><p>They also lead with different headlines: "The rich text editor your product deserves" and "A rich-text editor you can actually read the source of."</p></div></div>
+    <div class="finding"><span class="sev hi">High</span><div><p><b>The landing describes things it could show.</b> There is no editor on the home page. Plugins appear as emoji cards with "Learn More" links, and features as bulleted lists.</p><p>The first working editor is one click away, behind "Live Examples".</p></div></div>
+    <div class="finding"><span class="sev hi">High</span><div><p><b>The UI kit is invisible.</b> @editora/ui-react has more than 150 components (DataTable, Gantt, Calendar, CommandPalette, Chart, Sortable and more), plus two admin templates. The landing gives them one card each for ui-core and ui-react.</p><p>This is the content shadcn's site is built around, and Editora already has it.</p></div></div>
+    <div class="finding"><span class="sev md">Medium</span><div><p><b>Nine equal feature cards with no hierarchy.</b> "33+ Shortcuts" gets the same weight as "Framework agnostic" and "40+ plugins". Most cards make claims with nothing to back them.</p><p>Real numbers exist and go unused: a 68 KB gzip default editor, a 10.5 KB ui-react root import, typed packages, MIT licence.</p></div></div>
+    <div class="finding"><span class="sev md">Medium</span><div><p><b>Stale and inconsistent copy.</b> The package grid lists "@editora/Auto Save" and "@editora/-performance". The docs home says "8 packages" while the repo publishes about 27. Privacy and Terms in the footer link to <code>#</code>.</p></div></div>
+    <div class="finding"><span class="sev lo">Low</span><div><p><b>Storybook isn't branded.</b> The tab title is "Storybook" (briefly "@storybook/cli"), with the default logo and colours. Nothing links it back to the docs or the landing.</p></div></div>
+  </div>
+</section>
+
+<section id="thesis">
+  <span class="eyebrow"><span class="pil">¶</span>2 · Thesis</span>
+  <h2>The site is the demo</h2>
+  <p>Every section opens with a real Editora component that the visitor can use, and the copy explains what they just tried. Where a live demo would be too heavy (full admin templates, PDF export), we use a real screenshot or a short screen recording, never a picture of something that doesn't exist.</p>
+  <p>The identity comes from the world of editing: highlighter marks, a blinking caret, track-changes green and red, margin notes. Those are what Editora does, so they double as the brand.</p>
+</section>
+
+<section id="sitemap">
+  <span class="eyebrow"><span class="pil">¶</span>3 · Information architecture</span>
+  <h2>One nav across all three sites</h2>
+  <p>The top nav is identical on the landing, the docs and Storybook. Each item lives on the site that already does it best, so nothing is rebuilt twice.</p>
+  <div class="plate tbl">
+    <table>
+      <thead><tr><th>Nav item</th><th>What it is</th><th>Lives on</th></tr></thead>
+      <tbody>
+        <tr><td>Home</td><td>Live editor hero, component mosaic, proof numbers, install</td><td><span class="dest d-new">New site</span></td></tr>
+        <tr><td>Components</td><td>Gallery of all 150+ components with live previews, filter by category, search. Each card links to its docs page, its Storybook story, and the <code>editora add</code> command</td><td><span class="dest d-new">New site</span></td></tr>
+        <tr><td>Blocks</td><td>Ready-made sections and the Copperline and Larkspur admin templates, with a copy-code button and a live preview</td><td><span class="dest d-new">New site</span></td></tr>
+        <tr><td>Editor</td><td>Editor playground: switch lite / full / enterprise presets, see the bundle size change, toggle plugins</td><td><span class="dest d-new">New site</span></td></tr>
+        <tr><td>Themes</td><td>Token editor: pick a colour, radius and type scale, preview components live, copy the CSS</td><td><span class="dest d-new">New site</span></td></tr>
+        <tr><td>Docs</td><td>Guides, API reference, versioned docs (unchanged content, new shell)</td><td><span class="dest d-docs">editora-ecosystem</span></td></tr>
+        <tr><td>Playground ↗</td><td>Every story and its controls (unchanged content, branded)</td><td><span class="dest d-sb">Storybook</span></td></tr>
+        <tr><td>⌘K</td><td>One search across components, blocks and docs pages (built with Editora's own CommandPalette)</td><td><span class="dest d-new">All three</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="plate-cap">The header also carries GitHub stars, the current npm version, and a light / dark toggle.</p>
+</section>
+
+<section id="home">
+  <span class="eyebrow"><span class="pil">¶</span>4 · Home page, top to bottom</span>
+  <h2>Home wireframe</h2>
+  <div class="plate wf" role="img" aria-label="Wireframe of the home page sections in order">
+    <div class="blk"><span class="lbl">Header</span><div class="row"><div class="bar w40"></div><div style="display:flex;gap:6px;flex-wrap:wrap;flex:2 1 260px"><span class="chip">Components</span><span class="chip">Blocks</span><span class="chip">Editor</span><span class="chip">Themes</span><span class="chip">Docs</span><span class="chip">Playground ↗</span><span class="chip">⌘K</span><span class="chip">★ GitHub</span></div></div></div>
+    <div class="blk"><span class="lbl">Hero</span>
+      <div class="row"><div style="display:grid;gap:8px"><span class="chip" style="justify-self:start">New · PDF export with PDF/UA tagging →</span><div class="bar w80" style="height:16px"></div><div class="bar w60" style="height:16px"></div><div class="bar w80"></div><div class="row"><span class="chip on">Get started</span><span class="chip">Browse components</span></div><div class="bar w60"></div><span class="anno">npm i command with copy button</span></div>
+      <div class="tile" style="min-height:150px"><span class="anno">Live editor. It types a short paragraph on load, applies bold and a link while the matching toolbar buttons light up, then hands control to the visitor.</span></div></div>
+    </div>
+    <div class="blk"><span class="lbl">Proof strip</span><div class="row"><div class="tile" style="min-height:44px">68 KB gzip default editor</div><div class="tile" style="min-height:44px">10.5 KB ui-react root</div><div class="tile" style="min-height:44px">150+ components</div><div class="tile" style="min-height:44px">MIT · typed · SSR-safe</div></div><span class="anno">Each number links to how it's measured (size-budget script, CI).</span></div>
+    <div class="blk"><span class="lbl">Component mosaic</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">Editor</span><span class="chip">Dashboard</span><span class="chip">Forms</span><span class="chip">Data</span><span class="chip">Scheduling</span></div>
+      <div class="mosaic"><div class="tile tall">DataTable</div><div class="tile wide">Chart</div><div class="tile">Calendar</div><div class="tile">Toast</div><div class="tile wide">Gantt</div><div class="tile">Command palette</div><div class="tile">Sortable</div><div class="tile">Date range</div></div>
+      <span class="anno">Live components, not images. Tabs swap the set. "View all →" goes to Components.</span></div>
+    <div class="blk"><span class="lbl">Editor deep dive</span><div class="row"><div style="display:grid;gap:6px"><div class="row"><span class="chip on">Lite</span><span class="chip">Full</span><span class="chip">Enterprise</span></div><div class="bar w80"></div><div class="bar w60"></div><span class="anno">Bundle size updates as the preset changes</span></div><div class="tile" style="min-height:96px"><span class="anno">Editor with track changes, comments in the margin, find &amp; replace, markdown shortcuts</span></div></div></div>
+    <div class="blk"><span class="lbl">Blocks &amp; templates</span><div class="row"><div class="tile">Copperline (screenshot → live demo)</div><div class="tile">Larkspur (screenshot → live demo)</div><div class="tile">Hospital ops reference app</div></div></div>
+    <div class="blk"><span class="lbl">Themes teaser</span><div class="row"><div class="tile" style="min-height:56px">Colour · radius · type scale controls</div><div class="tile" style="min-height:56px">The mosaic re-themes live</div></div></div>
+    <div class="blk"><span class="lbl">Ecosystem</span><div class="row"><div class="tile" style="min-height:44px">Editor: core, react, plugins, themes</div><div class="tile" style="min-height:44px">UI kit: ui-core, ui-react, icons, toast, sortable</div><div class="tile" style="min-height:44px">Content tools: pdf, docx, email-html, paste-cleaner, content-a11y, ai-review, agent</div></div><span class="anno">Each card: Docs · Storybook · npm links</span></div>
+    <div class="blk"><span class="lbl">For AI assistants</span><div class="row"><div class="tile" style="min-height:44px">components.json · llms.txt · MCP server · registry</div></div></div>
+    <div class="blk"><span class="lbl">Footer</span><div class="row"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div><span class="anno">Docs, Storybook, GitHub, npm, versions policy, comparison page. No dead links.</span></div>
+  </div>
+</section>
+
+<section id="look">
+  <span class="eyebrow"><span class="pil">¶</span>5 · Visual language</span>
+  <h2>Ink, paper and a highlighter</h2>
+  <p>Cool graphite neutrals, one highlighter yellow (carried over from the current landing's button so the brand doesn't reset), and the logo's blue for links and focus. Track-changes green and red are the success and danger colours. The mock below uses these tokens, and follows your light / dark setting.</p>
+
+  <div class="plate">
+    <div class="hero">
+      <div style="display:grid;gap:14px">
+        <span class="pill"><b>New</b>PDF export with PDF/UA tagging</span>
+        <h3>A rich text editor and UI kit you can <mark>see working</mark> before you install it.</h3>
+        <p style="color:var(--ink-2);font-size:14px">Framework-agnostic editor, 40+ plugins and 150+ React components. MIT licensed, typed, and small enough to ship.</p>
+        <div class="btns"><button class="btn pri" type="button">Get started</button><button class="btn" type="button">Browse components</button></div>
+        <div class="cmd"><span>npm i @editora/react @editora/plugins</span><span style="color:var(--ink-3)">Copy</span></div>
+      </div>
+      <div class="ed" aria-hidden="true">
+        <div class="ed-tb"><i class="on">B</i><i>I</i><i>U</i><i>H2</i><i>❝</i><i>🔗</i><i>⊞</i><i>✓</i></div>
+        <div class="ed-body">
+          <h4>Release notes, v1.2</h4>
+          <p><b>Find &amp; replace</b> now searches tables and <span class="del">footnotes</span> <span class="ins">captions</span>. Markdown shortcuts work as you type<span class="caret"></span></p>
+          <div class="margin-note"><b>Review note:</b> link the migration guide here?</div>
+        </div>
+      </div>
+    </div>
+    <p class="plate-cap">Hero mock with the proposed tokens. On the real site the right side is a live editor, not a drawing.</p>
+  </div>
+
+  <div class="swatches" aria-label="Colour tokens">
+    <div class="sw"><div style="background:var(--paper)"></div><p><b>Paper</b>Page ground</p></div>
+    <div class="sw"><div style="background:var(--ink)"></div><p><b>Ink</b>Text, primary buttons</p></div>
+    <div class="sw"><div style="background:var(--mark)"></div><p><b>Highlighter</b>Selection, emphasis, one accent per view</p></div>
+    <div class="sw"><div style="background:var(--link)"></div><p><b>Logo blue</b>Links, focus ring</p></div>
+    <div class="sw"><div style="background:var(--insert)"></div><p><b>Insert green</b>Success, additions</p></div>
+    <div class="sw"><div style="background:var(--delete)"></div><p><b>Delete red</b>Danger, removals</p></div>
+  </div>
+
+  <div class="plate type-spec">
+    <div><small>Display<br>Schibsted Grotesk 700–800</small><span style="font:800 32px/1.1 var(--f-display);letter-spacing:-.02em">Write, review, publish.</span></div>
+    <div><small>Body<br>Inter 400–600</small><span>A newspaper's own grotesque for headlines, because Editora is a tool for people who publish. Inter keeps long docs and UI labels easy to read.</span></div>
+    <div><small>Code<br>IBM Plex Mono</small><span class="mono">import { EditoraEditor } from "@editora/react";</span></div>
+  </div>
+  <ul class="plain">
+    <li><b>Type scale:</b> 13 / 15 / 18 / 24 / 32 / 48 / 64, headings tight (−1.5% to −2.5% tracking), body at 1.65 line height.</li>
+    <li><b>Radius:</b> 10px on controls and cards, 14px on large panels, pills only for status chips.</li>
+    <li><b>Surfaces:</b> borders before shadows. One soft shadow is kept for floating things: the hero editor, popovers, the command palette.</li>
+    <li><b>Section markers:</b> the pilcrow ¶ marks sections in the docs and on long pages, used once per section, never as decoration on cards.</li>
+    <li><b>Ruled out:</b> purple-to-blue gradient heroes, glassmorphism, emoji icons, rounded-everything, a dark page with one neon colour.</li>
+  </ul>
+</section>
+
+<section id="motion">
+  <span class="eyebrow"><span class="pil">¶</span>6 · Motion</span>
+  <h2>One moment that matters, then quiet</h2>
+  <p>The one choreographed moment is the hero editor typing and formatting itself once. Everything else is small and quick, and all of it turns off when the visitor's system asks for reduced motion. Content is always visible at rest: nothing waits at zero opacity for a scroll trigger.</p>
+  <div class="motion">
+    <div class="mcard"><div class="demo"><span class="sweep"><span>see working</span></span></div><h3>Highlighter sweep</h3><p style="font-size:13px;color:var(--ink-2)">The marked phrase in each headline is swept in once, left to right, 500 ms. This and the hero editor are the only scripted moments.</p></div>
+    <div class="mcard"><div class="demo"><div class="lift"></div></div><h3>Hover lift</h3><p style="font-size:13px;color:var(--ink-2)">Cards rise 3px with a soft shadow, 180 ms. Hover this card to see it.</p></div>
+    <div class="mcard"><div class="demo"><div class="stack"><b></b><b></b><b></b><b></b></div></div><h3>Mosaic stagger</h3><p style="font-size:13px;color:var(--ink-2)">When a mosaic tab changes, tiles settle in 40 ms apart from 8px below, starting from visible.</p></div>
+  </div>
+  <ul class="plain">
+    <li><b>Page changes:</b> the View Transitions API for a cross-fade between pages. No animation library.</li>
+    <li><b>uiverse.io:</b> a source of ideas for button, toggle and input micro-interactions, rebuilt in our own tokens rather than pasted in.</li>
+    <li><b>Budget:</b> animate only transform and opacity, nothing over 600 ms except the hero, no scroll-jacking, no parallax.</li>
+  </ul>
+</section>
+
+<section id="imagery">
+  <span class="eyebrow"><span class="pil">¶</span>7 · Imagery</span>
+  <h2>Real components first, AI images only for atmosphere</h2>
+  <div class="cols">
+    <div class="box"><h3><span class="yes">✓</span>Use</h3><ul class="plain"><li>Live components on the page wherever they load quickly.</li><li>Real screenshots and short recordings of the admin templates, hospital app, Gantt planner and PDF output, captured by script from the actual builds so they can be refreshed each release.</li><li>AI-generated abstract textures for the hero background and social preview (OG) images, if you want them.</li></ul></div>
+    <div class="box"><h3><span class="no">✕</span>Avoid</h3><ul class="plain"><li>AI images of components. They get text and icons wrong, drift from the real UI after the next release, and make visitors trust the rest of the page less.</li><li>Stock photos of people at laptops.</li><li>Device mockups that hide the product at a small size.</li></ul></div>
+  </div>
+</section>
+
+<section id="connect">
+  <span class="eyebrow"><span class="pil">¶</span>8 · Connecting the three sites</span>
+  <h2>Three deployments, one shell</h2>
+  <ul class="plain">
+    <li><b>Shared tokens:</b> one CSS file with the colour, type and radius tokens above, used by the new site, the docs and Storybook.</li>
+    <li><b>Docs (Docusaurus):</b> replace the navbar and footer with the shared ones, apply the tokens to the Infima theme variables, and change the home headline to match. The docs content stays as it is.</li>
+    <li><b>Storybook:</b> a custom manager theme (brand title "Editora UI", logo, colours, link back to the docs) and the shared fonts in the preview.</li>
+    <li><b>Deep links:</b> each component card links to <code>/docs/…/&lt;component&gt;</code> and to its Storybook story. Both sets of links are generated from components.json and checked in CI so they can't go stale.</li>
+    <li><b>Search:</b> ⌘K on the new site searches components, blocks and docs pages from one generated index.</li>
+  </ul>
+</section>
+
+<section id="tech">
+  <span class="eyebrow"><span class="pil">¶</span>9 · Build approach</span>
+  <h2>Pre-rendered React, built from Editora itself</h2>
+  <ul class="plain">
+    <li><b>Stack:</b> Vite + React with every route pre-rendered to HTML at build time, using @editora/ui-react, @editora/react and the editor. ui-react already supports server rendering, so pages arrive as real HTML for search engines and fast first paint.</li>
+    <li><b>Interactive parts load separately:</b> the hero editor, mosaic and theme editor load as their own chunks after the HTML, so a heavy demo never blocks the page.</li>
+    <li><b>Location:</b> a new <code>sites/web</code> workspace in this repo, built in its own worktree and branch, deployed to the same editora-free Netlify site so the URL and its search ranking carry over.</li>
+    <li><b>Keep:</b> the current page's SEO title, meta description, structured data and every URL that search engines already index (with redirects where a page moves).</li>
+  </ul>
+</section>
+
+<section id="bar">
+  <span class="eyebrow"><span class="pil">¶</span>10 · Quality bar</span>
+  <h2>What "done" means</h2>
+  <div class="plate tbl">
+    <table>
+      <thead><tr><th>Check</th><th>Target</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>Lighthouse (mobile)</td><td>Performance ≥ 95, Accessibility 100, SEO 100</td><td>Lighthouse CI on every PR</td></tr>
+        <tr><td>Largest paint</td><td>&lt; 2.0 s on mid-range mobile</td><td>Lighthouse, throttled</td></tr>
+        <tr><td>Home page JS before interaction</td><td>&lt; 120 KB gzip</td><td>Size budget, like ui-size-budgets.json</td></tr>
+        <tr><td>Accessibility</td><td>0 axe violations, full keyboard path, visible focus</td><td>Playwright + axe sweep</td></tr>
+        <tr><td>Layout</td><td>No sideways scroll at 390px, both themes</td><td>Playwright screenshots</td></tr>
+        <tr><td>Reduced motion</td><td>All motion off, nothing hidden</td><td>Emulated media query</td></tr>
+        <tr><td>Links</td><td>0 broken links to docs, Storybook, npm</td><td>Link checker in CI</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="phases">
+  <span class="eyebrow"><span class="pil">¶</span>11 · Phases</span>
+  <h2>Order of work</h2>
+  <div>
+    <div class="phase"><span class="n">1</span><div><h3>Shell and tokens</h3><p>Shared token file, header, footer, ⌘K, theme toggle, the new site skeleton with pre-rendering working.</p></div></div>
+    <div class="phase"><span class="n">2</span><div><h3>Home page</h3><p>Hero with the live editor, proof strip, component mosaic, ecosystem, footer. Design review against this page before going on.</p></div></div>
+    <div class="phase"><span class="n">3</span><div><h3>Components and blocks</h3><p>Gallery generated from components.json with live previews, docs and Storybook links, and the blocks and templates pages.</p></div></div>
+    <div class="phase"><span class="n">4</span><div><h3>Editor and themes playgrounds</h3><p>Preset switcher with live bundle sizes, and the token editor that exports CSS.</p></div></div>
+    <div class="phase"><span class="n">5</span><div><h3>Docs and Storybook reskin</h3><p>Shared navbar, footer and tokens on both, plus the copy fixes from the audit.</p></div></div>
+    <div class="phase"><span class="n">6</span><div><h3>QA and launch</h3><p>The quality bar above, then a Netlify deploy, which you run.</p></div></div>
+  </div>
+</section>
+
+<section id="decide">
+  <span class="eyebrow"><span class="pil">¶</span>12 · Open decisions</span>
+  <h2>What I need from you</h2>
+  <div style="display:grid;gap:12px">
+    <div class="decision"><h3>Visual direction</h3><p>Ink, paper and highlighter as above, or something else?</p><p class="rec">Recommended: this direction. It keeps the yellow from today's landing and ties the brand to what the product does.</p></div>
+    <div class="decision"><h3>Headline</h3><p>Pick one line for all three sites: the current landing's, the docs', or a new one like the mock's.</p><p class="rec">Recommended: a new line that names both the editor and the UI kit, since the kit is now half the product.</p></div>
+    <div class="decision"><h3>AI imagery</h3><p>Abstract AI textures for hero and social images: yes or no? AI images of components are off the table either way.</p><p class="rec">Recommended: no for launch; add them later only if the page feels bare.</p></div>
+    <div class="decision"><h3>Docs and Storybook reskin</h3><p>Do phase 5 as part of this project, or ship the new site first and reskin later?</p><p class="rec">Recommended: in this project. A new front door that leads to two differently styled sites repeats today's main problem.</p></div>
+    <div class="decision"><h3>More references</h3><p>Any other sites whose look or feel you like, besides shadcn and uiverse.</p></div>
+  </div>
+</section>
+</main>
+</div>
