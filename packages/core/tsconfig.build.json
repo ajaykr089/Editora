@@ -6,6 +6,7 @@
       "@editora/plugins": ["../plugins/index.d.ts"],
       "@editora/plugins/*": ["../plugins/index.d.ts"],
       "@editora/light-code-editor": ["../light-code-editor/dist/index.d.ts"],
+      "@editora/paste-cleaner": ["../paste-cleaner/src/index.ts"],
       "@editora/toast": ["../editora-toast/dist/index.d.ts"],
       "@editora/themes": ["../themes/index.d.ts"]
     },

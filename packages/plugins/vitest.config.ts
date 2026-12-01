@@ -9,6 +9,8 @@ export default defineConfig({
       // The publish workflow runs the tests before the build, when the package has no dist yet; the source view's
       // tests drive the real code editor, so they load it from source.
       '@editora/light-code-editor': fileURLToPath(new URL('../light-code-editor/src/index.ts', import.meta.url)),
+      // The Markdown shortcuts plugin pastes Markdown through paste-cleaner's converter.
+      '@editora/paste-cleaner': fileURLToPath(new URL('../paste-cleaner/src/index.ts', import.meta.url)),
     },
   },
   test: {

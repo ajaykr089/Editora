@@ -845,10 +845,11 @@ export type MarkdownShortcutRule =
   | "italic"
   | "inlineCode"
   | "strikethrough"
+  | "paste"
   | "typography";
 
 export interface MarkdownShortcutsPluginOptions {
-  /** Turn single shortcuts off or on. All are on except `typography`. */
+  /** Turn single shortcuts off or on. All are on except `typography`. `paste` is pasting Markdown as formatted content. */
   rules?: Partial<Record<MarkdownShortcutRule, boolean>>;
   /** Heading levels `#` can make. Default 1 to 6. */
   headingLevels?: number[];

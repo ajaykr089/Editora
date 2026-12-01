@@ -5,6 +5,7 @@
     "paths": {
       "@editora/core": ["../core/index.d.ts"],
       "@editora/light-code-editor": ["../light-code-editor/dist/index.d.ts"],
+      "@editora/paste-cleaner": ["../paste-cleaner/dist/index.d.ts"],
       "@editora/toast": ["../editora-toast/dist/index.d.ts"],
       "@editora/themes": ["../themes/index.d.ts"]
     },

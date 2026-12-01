@@ -20,6 +20,8 @@ Type `## ` for a heading, `- ` for a list, `**bold**` for bold text, and the edi
 
 `snake_case_name` and `2*3*4` stay as typed, and nothing happens inside code.
 
+**Pasting Markdown** works too: plain text that clearly is Markdown (a chat assistant's Copy button, a README) comes in with its headings, lists, task lists, tables, code blocks, links and images. Undo gives back the text as pasted, and Cmd/Ctrl+Shift+V pastes plain text. Formatted HTML on the clipboard is left to the editor's usual paste.
+
 ## Install
 
 ```bash
@@ -50,7 +52,7 @@ export function Editor() {
 
 | Option | Default | |
 | --- | --- | --- |
-| `rules` | all on except `typography` | Turn single shortcuts off or on, e.g. `{ italic: false, typography: true }` |
+| `rules` | all on except `typography` | Turn single shortcuts off or on, e.g. `{ italic: false, paste: false, typography: true }` |
 | `headingLevels` | `[1, 2, 3, 4, 5, 6]` | The heading levels `#` can make |
 | `undoWithBackspace` | `true` | Backspace straight after a shortcut puts back what you typed |
 

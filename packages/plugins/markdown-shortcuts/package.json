@@ -46,6 +46,7 @@
     "@editora/core": "^1.3.0"
   },
   "devDependencies": {
+    "@editora/paste-cleaner": "^0.1.3",
     "typescript": "^5.0.0",
     "vite": "^7.3.1"
   }

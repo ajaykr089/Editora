@@ -7,6 +7,26 @@
 export interface TextToHtmlOptions {
   markdown?: boolean;
   linkify?: boolean;
+  /** How Markdown task items (`- [ ] todo`) come out; see `MarkdownToHtmlOptions.taskList`. */
+  taskList?: MarkdownToHtmlOptions['taskList'];
+}
+
+export interface MarkdownToHtmlOptions {
+  /** Turn bare URLs into links. Default true. */
+  autolink?: boolean;
+  /**
+   * Task items (`- [ ] todo`, `- [x] done`): `'glyph'` (default) writes ☐ / ☑ before the text, so they read right in
+   * any editor; `'checklist'` writes Editora's checklist markup (`ul[data-type="checklist"]`, real checkboxes with the
+   * checklist plugin).
+   */
+  taskList?: 'glyph' | 'checklist';
+}
+
+type ResolvedMarkdownOptions = Required<MarkdownToHtmlOptions>;
+
+function resolveMarkdownOptions(options: boolean | MarkdownToHtmlOptions | undefined): ResolvedMarkdownOptions {
+  if (typeof options === 'boolean') return { autolink: options, taskList: 'glyph' };
+  return { autolink: options?.autolink !== false, taskList: options?.taskList ?? 'glyph' };
 }
 
 export function escapeHtml(value: string): string {
@@ -42,7 +62,9 @@ export function textToHtml(text: string, options: TextToHtmlOptions = {}): { htm
   const normalized = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
   if (!normalized.trim()) return { html: '', markdown: false };
   const markdown = options.markdown !== false && looksLikeMarkdown(normalized);
-  if (markdown) return { html: markdownToHtml(normalized, options.linkify !== false), markdown };
+  if (markdown) {
+    return { html: markdownToHtml(normalized, { autolink: options.linkify !== false, taskList: options.taskList }), markdown };
+  }
 
   const paragraphs = normalized.trim().split(/\n[ \t]*\n+/);
   // A single line pasted mid-sentence stays inline.
@@ -61,11 +83,21 @@ export function textToHtml(text: string, options: TextToHtmlOptions = {}): { htm
 
 // ---- Markdown ----------------------------------------------------------------------
 
+const SAFE_IMAGE_SOURCE = /^(https?:\/\/|data:image\/(?:png|jpe?g|gif|webp|avif);base64,)/i;
+
 function inlineMarkdown(source: string, autolink: boolean): string {
   const codes: string[] = [];
   let text = source.replace(/`([^`\n]+)`/g, (_match, code: string) => {
     codes.push(`<code>${escapeHtml(code)}</code>`);
     return `\u0000${codes.length - 1}\u0000`;
+  });
+
+  // Images first: `![alt](src)` would otherwise read as a link after a "!".
+  const images: string[] = [];
+  text = text.replace(/!\[([^\]\n]*)\]\(([^()\s]+)(?:\s+"[^"]*")?\)/g, (match, alt: string, src: string) => {
+    if (!SAFE_IMAGE_SOURCE.test(src)) return match;
+    images.push(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`);
+    return `\u0002${images.length - 1}\u0002`;
   });
 
   const links: string[] = [];
@@ -84,6 +116,7 @@ function inlineMarkdown(source: string, autolink: boolean): string {
     .replace(/~~([^~\n]+?)~~/g, '<s>$1</s>');
 
   return text
+    .replace(/\u0002(\d+)\u0002/g, (_match, index: string) => images[Number(index)])
     .replace(/\u0001(\d+)\u0001/g, (_match, index: string) => links[Number(index)])
     .replace(/\u0000(\d+)\u0000/g, (_match, index: string) => codes[Number(index)]);
 }
@@ -107,9 +140,20 @@ function parseListLine(line: string): ListLine | null {
   };
 }
 
-function renderList(items: ListLine[], autolink: boolean): string {
+const TASK = /^\[([ xX])\]\s+(.*)$/;
+
+function renderList(items: ListLine[], options: ResolvedMarkdownOptions): string {
+  const { autolink } = options;
   let html = '';
-  const stack: Array<{ indent: number; tag: string }> = [];
+  const stack: Array<{ indent: number; tag: string; checklist: boolean }> = [];
+  const open = (item: ListLine) => {
+    const tag = item.ordered ? 'ol' : 'ul';
+    // A bulleted list whose first item is a task becomes a checklist (lists of tasks are not mixed in practice).
+    const checklist = options.taskList === 'checklist' && !item.ordered && TASK.test(item.text);
+    const start = item.ordered && item.start !== 1 ? ` start="${item.start}"` : '';
+    html += `<${tag}${start}${checklist ? ' data-type="checklist"' : ''}>`;
+    stack.push({ indent: item.indent, tag, checklist });
+  };
   for (const item of items) {
     const tag = item.ordered ? 'ol' : 'ul';
     while (stack.length > 0 && item.indent < stack[stack.length - 1].indent) {
@@ -117,20 +161,24 @@ function renderList(items: ListLine[], autolink: boolean): string {
     }
     const top = stack[stack.length - 1];
     if (!top || item.indent > top.indent) {
-      const start = item.ordered && item.start !== 1 ? ` start="${item.start}"` : '';
-      html += `<${tag}${start}>`;
-      stack.push({ indent: item.indent, tag });
+      open(item);
     } else {
       html += '</li>';
       if (top.tag !== tag) {
-        html += `</${stack.pop()!.tag}><${tag}>`;
-        stack.push({ indent: item.indent, tag });
+        html += `</${stack.pop()!.tag}>`;
+        open(item);
       }
     }
-    const task = item.text.match(/^\[([ xX])\]\s+(.*)$/);
-    html += task
-      ? `<li>${task[1] === ' ' ? '☐' : '☑'} ${inlineMarkdown(task[2], autolink)}`
-      : `<li>${inlineMarkdown(item.text, autolink)}`;
+    const task = item.text.match(TASK);
+    if (stack[stack.length - 1].checklist) {
+      const checked = Boolean(task && task[1] !== ' ');
+      const text = task ? task[2] : item.text;
+      html += `<li data-type="checklist-item" data-checked="${checked}"><p>${inlineMarkdown(text, autolink)}</p>`;
+    } else {
+      html += task
+        ? `<li>${task[1] === ' ' ? '☐' : '☑'} ${inlineMarkdown(task[2], autolink)}`
+        : `<li>${inlineMarkdown(item.text, autolink)}`;
+    }
   }
   while (stack.length > 0) html += `</li></${stack.pop()!.tag}>`;
   return html;
@@ -140,7 +188,14 @@ function splitRow(line: string): string[] {
   return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
 }
 
-export function markdownToHtml(markdown: string, autolink = true): string {
+/**
+ * Markdown to HTML: headings, paragraphs, lists (nested, numbered, tasks), quotes, fenced code, tables, rules, links,
+ * images, bold, italic, strikethrough and inline code. The second argument is the options, or (as before 0.2) whether
+ * to turn bare URLs into links.
+ */
+export function markdownToHtml(markdown: string, optionsOrAutolink: boolean | MarkdownToHtmlOptions = true): string {
+  const options = resolveMarkdownOptions(optionsOrAutolink);
+  const { autolink } = options;
   const lines = markdown.split('\n');
   const out: string[] = [];
   let index = 0;
@@ -196,7 +251,7 @@ export function markdownToHtml(markdown: string, autolink = true): string {
     if (/^>\s?/.test(line)) {
       const quoted: string[] = [];
       while (index < lines.length && /^>\s?/.test(lines[index])) quoted.push(lines[index++].replace(/^>\s?/, ''));
-      out.push(`<blockquote>${markdownToHtml(quoted.join('\n'), autolink)}</blockquote>`);
+      out.push(`<blockquote>${markdownToHtml(quoted.join('\n'), options)}</blockquote>`);
       continue;
     }
 
@@ -215,7 +270,7 @@ export function markdownToHtml(markdown: string, autolink = true): string {
           break;
         }
       }
-      out.push(renderList(items, autolink));
+      out.push(renderList(items, options));
       continue;
     }
 

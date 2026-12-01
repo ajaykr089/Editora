@@ -122,10 +122,13 @@ test.describe('date pickers', () => {
     await expect(page.locator('#period ui-calendar .today-btn')).toHaveCount(0);
     await expect(page.locator('#period .panel > header.header')).toBeHidden();
     await expect(page.locator('#period [data-picker-layer] .footer [data-action="clear"]')).toBeHidden();
-    await page.locator('#period ui-calendar .day[data-date="2026-11-03"]').click();
-    await page.locator('#period ui-calendar .day[data-date="2026-11-09"]').click();
+    // An empty range picker opens on the current month: pick two days in it, whatever month it is.
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    await page.locator(`#period ui-calendar .day[data-date="${month}-03"]`).click();
+    await page.locator(`#period ui-calendar .day[data-date="${month}-09"]`).click();
     await page.locator('#period [data-picker-layer] [data-action="apply"]').click();
-    await expect(page.locator('#period')).toHaveAttribute('value', /2026-11-03.*2026-11-09/);
+    await expect(page.locator('#period')).toHaveAttribute('value', new RegExp(`${month}-03.*${month}-09`));
   });
 });
 
