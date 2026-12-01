@@ -6,17 +6,15 @@ import Layout from "@theme/Layout";
 import CodeBlock from "@theme/CodeBlock";
 import styles from "./index.module.css";
 
-const heroCode = `import { Editor } from "@editora/react";
-import { bold, italic, link, table } from "@editora/plugins";
+const heroCode = `import { EditoraEditor } from "@editora/react";
+import { BoldPlugin, ItalicPlugin, LinkPlugin, TablePlugin } from "@editora/plugins/lite";
+import "@editora/themes/themes/default.css";
+import "@editora/plugins/styles.css";
+
+const plugins = [BoldPlugin(), ItalicPlugin(), LinkPlugin(), TablePlugin()];
 
 export function Notes() {
-  return (
-    <Editor
-      plugins={[bold, italic, link, table]}
-      theme="default"
-      onChange={(doc) => save(doc)}
-    />
-  );
+  return <EditoraEditor plugins={plugins} onChange={(html) => save(html)} />;
 }`;
 
 const packageGroups = [
@@ -70,7 +68,7 @@ export default function Home(): JSX.Element {
   return (
     <Layout
       title="Free open-source rich text editor for React and JS"
-      description="Editora is a free, MIT-licensed rich text (WYSIWYG) editor with a framework-agnostic web-component core, a React wrapper, 30+ plugins, themes and a matching UI kit."
+      description="Editora is a free, MIT-licensed rich text (WYSIWYG) editor with a framework-agnostic web-component core, a React wrapper, 58 plugins, themes and a matching UI kit."
     >
       <Head>
         <meta
@@ -85,26 +83,28 @@ export default function Home(): JSX.Element {
         <section className={styles.hero}>
           <div className={styles.heroCopy}>
             <img src={logoUrl} alt="" width={40} height={40} className={styles.heroMark} />
-            <p className={styles.eyebrow}>Editora Ecosystem</p>
-            <h1>A rich-text editor you can actually read the source of.</h1>
+            <p className={styles.eyebrow}>Editora documentation</p>
+            <h1>
+              A rich text editor and UI kit you can <mark>see working</mark> before you install it.
+            </h1>
             <p className={styles.subtitle}>
-              Core runtime, React bindings, a plugin system, and a matching UI kit —
-              versioned, typed, and documented as one coherent system.
+              Guides and API references for the editor, its plugins, the UI kit and the content tools, versioned with
+              every release.
             </p>
             <div className={styles.actions}>
               <Link className="button button--primary button--lg" to="/docs/getting-started/overview">
                 Get started
               </Link>
-              <Link className="button button--secondary button--lg" to="/docs/getting-started/about">
-                Read the architecture
+              <Link className="button button--secondary button--lg" href="https://editora-free.netlify.app" target="_self">
+                Try it live
               </Link>
             </div>
             <div className={styles.heroMeta}>
-              <span><strong>8</strong> packages</span>
+              <span><strong>58</strong> plugins</span>
+              <span className={styles.dot}>·</span>
+              <span><strong>150+</strong> components</span>
               <span className={styles.dot}>·</span>
               <span>MIT licensed</span>
-              <span className={styles.dot}>·</span>
-              <span>Tree-shakeable</span>
             </div>
           </div>
 
