@@ -72,5 +72,57 @@ describe('ui-command-palette integration', () => {
     expect(panel?.getAttribute('aria-label')).toBe('Search "docs"');
     expect(panel?.getAttribute('role')).toBe('dialog');
   });
+
+  describe('focus on close', () => {
+    async function setup() {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open';
+      const other = document.createElement('input');
+      const el = document.createElement('ui-command-palette') as HTMLElement & { closePalette(): void };
+      el.innerHTML = `<button slot="command" data-value="a">Alpha</button><button slot="command" data-value="b">Beta</button>`;
+      document.body.append(trigger, other, el);
+      await flushMicrotask();
+      trigger.focus();
+      el.setAttribute('open', '');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const input = el.shadowRoot!.querySelector('ui-command')!.shadowRoot!.querySelector('.search') as HTMLInputElement;
+      return { trigger, other, el, input };
+    }
+
+    it('returns focus to the opener after Escape', async () => {
+      const { trigger, el } = await setup();
+      expect(document.activeElement).toBe(el);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(el.hasAttribute('open')).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('returns focus after a selection and after an overlay click', async () => {
+      const first = await setup();
+      first.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(first.el.hasAttribute('open')).toBe(false);
+      expect(document.activeElement).toBe(first.trigger);
+
+      document.body.innerHTML = '';
+      const second = await setup();
+      (second.el.shadowRoot!.querySelector('.overlay') as HTMLElement).click();
+      expect(second.el.hasAttribute('open')).toBe(false);
+      expect(document.activeElement).toBe(second.trigger);
+    });
+
+    it('leaves focus alone when the page moved it before closing', async () => {
+      const { other, el } = await setup();
+      other.focus();
+      el.closePalette();
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('does nothing when the opener is gone', async () => {
+      const { trigger, el } = await setup();
+      trigger.remove();
+      expect(() => el.closePalette()).not.toThrow();
+      expect(el.hasAttribute('open')).toBe(false);
+    });
+  });
 });
 
