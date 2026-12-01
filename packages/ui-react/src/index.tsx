@@ -51,6 +51,7 @@ export type {
   DataTableProps,
   DataTableRowNavigateDetail,
   DataTableRowSelectDetail,
+  DataTableRowToggleDetail,
   DataTableSortChangeDetail,
   DataTableSortDirection,
   DataTableState,

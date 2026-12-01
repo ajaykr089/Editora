@@ -135,6 +135,13 @@ export type DataTableCellEditDetail = {
   row: Record<string, string>;
 };
 
+/** A row's detail row (`<tr data-detail-row>` after it) was opened or closed. */
+export type DataTableRowToggleDetail = {
+  rowIndex: number;
+  rowId?: string;
+  expanded: boolean;
+};
+
 /** A footer total: set with `data-aggregate` on a column's header. */
 export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
 
@@ -158,6 +165,10 @@ export interface DataTableElement extends HTMLElement {
   getAggregates(): Record<string, DataTableAggregateValue>;
   /** Starts editing a cell from code. False when that cell is not editable. */
   editCell(rowIndex: number, column: string | number): boolean;
+  /** Opens or closes a row's detail row (toggles when `open` is left out). False when the row has none. */
+  toggleRow(rowIndex: number, open?: boolean): boolean;
+  expandAllRows(): void;
+  collapseAllRows(): void;
 }
 
 export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
@@ -229,6 +240,8 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
    * React: update your data and the new value renders. Without it, the table writes the value into the cell.
    */
   onCellEdit?: (detail: DataTableCellEditDetail) => void;
+  /** A row's detail row was opened or closed (its `[data-row-toggle]`, or `toggleRow()`). */
+  onRowToggle?: (detail: DataTableRowToggleDetail) => void;
   onBulkClear?: (detail: DataTableBulkClearDetail) => void;
 };
 
@@ -281,6 +294,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onVirtualRangeChange,
     onColumnOrderChange,
     onCellEdit,
+    onRowToggle,
     onBulkClear,
     children,
     ...rest
@@ -336,6 +350,11 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       onCellEdit(detail);
     };
 
+    const onRowToggleHandler = (event: Event) => {
+      const detail = (event as CustomEvent<DataTableRowToggleDetail>).detail;
+      if (detail) onRowToggle?.(detail);
+    };
+
     const onBulkClearHandler = (event: Event) => {
       const detail = (event as CustomEvent<DataTableBulkClearDetail>).detail;
       if (detail) onBulkClear?.(detail);
@@ -350,7 +369,9 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     el.addEventListener('column-order-change', onColumnOrderHandler as EventListener);
     el.addEventListener('bulk-clear', onBulkClearHandler as EventListener);
     el.addEventListener('cell-edit', onCellEditHandler as EventListener);
+    el.addEventListener('row-toggle', onRowToggleHandler as EventListener);
     return () => {
+      el.removeEventListener('row-toggle', onRowToggleHandler as EventListener);
       el.removeEventListener('cell-edit', onCellEditHandler as EventListener);
       el.removeEventListener('sort-change', onSortHandler as EventListener);
       el.removeEventListener('row-select', onRowHandler as EventListener);
@@ -370,7 +391,8 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onVirtualRangeChange,
     onColumnOrderChange,
     onBulkClear,
-    onCellEdit
+    onCellEdit,
+    onRowToggle
   ]);
 
   const filtersAttr =

@@ -712,6 +712,14 @@ const lightDomStyle = `
     }
   }
 
+  /* Detail rows (tr[data-detail-row] after a row, opened by its [data-row-toggle]). */
+  ui-data-table:not([headless]) > table tbody tr[data-detail-row] > td {
+    background: var(--ui-data-table-header-bg);
+  }
+  ui-data-table > table [data-row-toggle] {
+    cursor: pointer;
+  }
+
   /* Editable cells (data-editable on the column header): double-click, or Enter / F2, edits. */
   ui-data-table > table tbody td[data-editable-cell] {
     cursor: text;
@@ -825,6 +833,7 @@ function columnKey(header: HTMLTableCellElement | undefined, index: number): str
 /** A footer total: one of these on a header's `data-aggregate`. */
 export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
 const AGGREGATES = new Set<string>(['sum', 'avg', 'min', 'max', 'count']);
+let detailIds = 0;
 
 export interface DataTableAggregateValue {
   type: DataTableAggregate;
@@ -1063,7 +1072,7 @@ export class UIDataTable extends ElementBase {
       // Footer totals follow the headers' settings and the cells' data-value. The table writes these only when they
       // change, so its own updates settle after one pass.
       attributes: true,
-      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-value', 'data-editable']
+      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-value', 'data-editable', 'data-expanded']
     });
 
     this._syncPaginationBinding();
@@ -1216,6 +1225,11 @@ export class UIDataTable extends ElementBase {
     });
   }
 
+  /** A row's detail row (`data-detail-row`): shown under it, not a row of data. */
+  private _isDetailRow(row: HTMLTableRowElement): boolean {
+    return row.hasAttribute('data-detail-row');
+  }
+
   private _isVirtualSpacerRow(row: HTMLTableRowElement): boolean {
     return row.hasAttribute('data-virtual-spacer');
   }
@@ -1262,7 +1276,9 @@ export class UIDataTable extends ElementBase {
   private _hasDataRows(): boolean {
     const body = this._table?.tBodies?.[0];
     if (!body) return false;
-    return Array.from(body.rows).some((row) => row !== this._virtualTopSpacer && row !== this._virtualBottomSpacer && row.cells.length > 0);
+    return Array.from(body.rows).some(
+      (row) => row !== this._virtualTopSpacer && row !== this._virtualBottomSpacer && !this._isDetailRow(row) && row.cells.length > 0
+    );
   }
 
   private _syncStateBar() {
@@ -1462,7 +1478,7 @@ export class UIDataTable extends ElementBase {
     if (!this._table) return [];
     const tbody = this._table.tBodies[0];
     if (!tbody) return [];
-    return Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row));
+    return Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row));
   }
 
   private _headerCells(): HTMLTableCellElement[] {
@@ -1518,7 +1534,9 @@ export class UIDataTable extends ElementBase {
     const { left, right } = this._parsePinColumns(headers);
     if (!left.length && !right.length) return;
 
-    const allRows = Array.from(this._table.rows).filter((row) => !this._isVirtualSpacerRow(row as HTMLTableRowElement));
+    const allRows = Array.from(this._table.rows).filter(
+      (row) => !this._isVirtualSpacerRow(row as HTMLTableRowElement) && !this._isDetailRow(row as HTMLTableRowElement)
+    );
 
     let leftOffset = 0;
     left.forEach((columnIndex, idx) => {
@@ -1591,7 +1609,7 @@ export class UIDataTable extends ElementBase {
     const orderedHeaders = indices.map((index) => headers[index]);
     orderedHeaders.forEach((cell) => theadRow.appendChild(cell));
 
-    Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row)).forEach((row) => {
+    Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row)).forEach((row) => {
       const cells = Array.from(row.cells);
       const orderedCells = indices.map((index) => cells[index]).filter(Boolean);
       orderedCells.forEach((cell) => row.appendChild(cell));
@@ -1621,7 +1639,7 @@ export class UIDataTable extends ElementBase {
     orderedHeaders.forEach((cell) => theadRow.appendChild(cell));
 
     Array.from(tbody.rows)
-      .filter((row) => !this._isVirtualSpacerRow(row))
+      .filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row))
       .forEach((row) => {
         const cells = Array.from(row.cells);
         const orderedCells = order.map((index) => cells[index]).filter(Boolean);
@@ -1902,6 +1920,7 @@ export class UIDataTable extends ElementBase {
     this._table?.setAttribute('aria-rowcount', String(this._totalRows));
     // The server holds the other pages: totals cover the rows the table has.
     this._updateAggregates(rows);
+    queueMicrotask(() => this._syncDetailRows());
     this._pageCount = known ? Math.max(1, Math.ceil(total / this._pageSize)) : Math.max(1, desiredPage);
     this._page = Math.min(this._pageCount, Math.max(1, desiredPage));
     if (this._page !== desiredPage) this._setPageAttribute(this._page);
@@ -1943,6 +1962,7 @@ export class UIDataTable extends ElementBase {
       if (index >= 0) hidden.add(index);
     });
     Array.from(this._table.rows).forEach((row) => {
+      if (this._isDetailRow(row as HTMLTableRowElement)) return;
       Array.from(row.cells).forEach((cell, index) => {
         if (hidden.has(index)) {
           cell.hidden = true;
@@ -2003,6 +2023,7 @@ export class UIDataTable extends ElementBase {
       else row.removeAttribute('data-hidden-by-page');
       row.setAttribute('aria-rowindex', String(index + 1));
     });
+    this._syncDetailRows();
 
     if (emitChange) {
       const total = filteredRows.length;
@@ -2300,7 +2321,7 @@ export class UIDataTable extends ElementBase {
     const nextWidth = Math.max(72, Math.round(width));
     this._columnWidths.set(columnIndex, nextWidth);
 
-    const rows = Array.from(this._table.rows);
+    const rows = Array.from(this._table.rows).filter((row) => !this._isDetailRow(row as HTMLTableRowElement));
     rows.forEach((row) => {
       const cell = row.cells[columnIndex] as HTMLTableCellElement | undefined;
       if (!cell) return;
@@ -2595,7 +2616,8 @@ export class UIDataTable extends ElementBase {
     }
 
     // Server-side, the server sorts: report the change and leave the rows as they are.
-    const rows = this._isServerSide() ? [] : Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row));
+    const details = this._detailRowsByParent();
+    const rows = this._isServerSide() ? [] : this._bodyRows();
     const sorted = rows
       .map((row, rowIndex) => ({
         row,
@@ -2613,7 +2635,11 @@ export class UIDataTable extends ElementBase {
       })
       .map((x) => x.row);
 
-    sorted.forEach((row) => tbody.appendChild(row));
+    sorted.forEach((row) => {
+      tbody.appendChild(row);
+      const detail = details.get(row);
+      if (detail) tbody.appendChild(detail);
+    });
 
     this._syncHeaderState();
     this._applyPagination(false);
@@ -2723,6 +2749,19 @@ export class UIDataTable extends ElementBase {
     if (target.closest('.resize-handle')) return;
     if (target.closest('th') && Date.now() < this._ignoreHeaderClickUntil) return;
     if (this._isInteractionBlocked()) return;
+
+    // A row's [data-row-toggle] opens or closes its detail row; clicks inside a detail row belong to its content.
+    const toggle = target.closest('[data-row-toggle]') as HTMLElement | null;
+    if (toggle && this._table.contains(toggle)) {
+      const row = toggle.closest('tbody tr') as HTMLTableRowElement | null;
+      if (row && !this._isDetailRow(row)) {
+        event.preventDefault();
+        this._setRowExpanded(row, row.getAttribute('data-expanded') !== 'true', true);
+        return;
+      }
+    }
+    const inDetail = target.closest('tbody tr[data-detail-row]');
+    if (inDetail && this._table.contains(inDetail)) return;
 
     // An editable cell takes the click: it is focused (ready for Enter or a double-click), and the row is neither
     // selected nor followed as a link, so editing never navigates away by accident.
@@ -2956,6 +2995,80 @@ export class UIDataTable extends ElementBase {
 
     const clearButton = bulk.querySelector('.bulk-clear') as HTMLButtonElement | null;
     if (clearButton) clearButton.textContent = clearLabel;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Detail rows: a `<tr data-detail-row>` right after a row holds more about it, shown when the row is expanded (a
+  // `[data-row-toggle]` button in the row, `data-expanded="true"` on it, or toggleRow()). It follows its row through
+  // sorting, filtering and paging, and is not a row of data (not selected, exported, totalled or edited).
+
+  private _detailRowsByParent(): Map<HTMLTableRowElement, HTMLTableRowElement> {
+    const map = new Map<HTMLTableRowElement, HTMLTableRowElement>();
+    const tbody = this._table?.tBodies[0];
+    if (!tbody) return map;
+    let parent: HTMLTableRowElement | null = null;
+    for (const row of Array.from(tbody.rows)) {
+      if (this._isVirtualSpacerRow(row)) continue;
+      if (this._isDetailRow(row)) {
+        if (parent && !map.has(parent)) map.set(parent, row);
+      } else {
+        parent = row;
+      }
+    }
+    return map;
+  }
+
+  private _syncDetailRows() {
+    const details = this._detailRowsByParent();
+    if (!details.size) return;
+    const span = Math.max(1, this._headerCells().filter((header) => !header.hidden).length);
+    details.forEach((detail, parent) => {
+      const expanded = parent.getAttribute('data-expanded') === 'true';
+      const show = expanded && !parent.hidden;
+      if (detail.hidden === show) detail.hidden = !show;
+      if (!detail.id) detail.id = `ui-data-table-detail-${++detailIds}`;
+      const cell = detail.cells[0];
+      if (cell && detail.cells.length === 1 && cell.colSpan !== span) cell.colSpan = span;
+      parent.querySelectorAll('[data-row-toggle]').forEach((toggle) => {
+        if (toggle.getAttribute('aria-expanded') !== String(expanded)) toggle.setAttribute('aria-expanded', String(expanded));
+        if (toggle.getAttribute('aria-controls') !== detail.id) toggle.setAttribute('aria-controls', detail.id);
+      });
+    });
+  }
+
+  private _setRowExpanded(row: HTMLTableRowElement, expanded: boolean, emit: boolean) {
+    if ((row.getAttribute('data-expanded') === 'true') === expanded) return;
+    if (expanded) row.setAttribute('data-expanded', 'true');
+    else row.removeAttribute('data-expanded');
+    this._syncDetailRows();
+    if (emit) {
+      this.dispatchEvent(
+        new CustomEvent('row-toggle', {
+          bubbles: true,
+          detail: {
+            rowIndex: this._bodyRows().indexOf(row),
+            rowId: row.getAttribute('data-id') ?? row.getAttribute('data-row-id') ?? (row.id || undefined),
+            expanded,
+          },
+        })
+      );
+    }
+  }
+
+  /** Opens or closes a row's detail row (toggles when `open` is left out). Rows are counted as in the markup. */
+  toggleRow(rowIndex: number, open?: boolean): boolean {
+    const row = this._bodyRows()[rowIndex];
+    if (!row || !this._detailRowsByParent().has(row)) return false;
+    this._setRowExpanded(row, open ?? row.getAttribute('data-expanded') !== 'true', true);
+    return true;
+  }
+
+  expandAllRows(): void {
+    this._detailRowsByParent().forEach((_detail, row) => this._setRowExpanded(row, true, true));
+  }
+
+  collapseAllRows(): void {
+    this._detailRowsByParent().forEach((_detail, row) => this._setRowExpanded(row, false, true));
   }
 
   // ---------------------------------------------------------------------------------------------------------------

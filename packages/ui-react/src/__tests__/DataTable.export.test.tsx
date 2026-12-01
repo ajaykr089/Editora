@@ -76,4 +76,28 @@ describe('DataTable export through a ref', () => {
     expect(edits[0]).toMatchObject({ rowId: 'a', key: 'seats', value: '7', previousValue: '3' });
     expect((container.querySelectorAll('tbody td')[1] as HTMLElement).textContent).toBe('7');
   });
+
+  it('detail rows: onRowToggle and the row methods on the ref', async () => {
+    const ref = React.createRef<DataTableElement>();
+    const toggles: any[] = [];
+    const { container } = render(
+      <DataTable ref={ref} onRowToggle={(detail) => toggles.push(detail)}>
+        <table>
+          <thead><tr><th data-export="false"></th><th data-key="name">Name</th></tr></thead>
+          <tbody>
+            <tr data-id="k"><td><button data-row-toggle aria-label="Details for Kim">+</button></td><td>Kim</td></tr>
+            <tr data-detail-row><td>Kim's notes</td></tr>
+          </tbody>
+        </table>
+      </DataTable>
+    );
+    await settle();
+    const detail = container.querySelector('tr[data-detail-row]') as HTMLElement;
+    expect(detail.hidden).toBe(true);
+    await act(async () => { (container.querySelector('[data-row-toggle]') as HTMLButtonElement).click(); });
+    expect(detail.hidden).toBe(false);
+    expect(toggles).toEqual([{ rowIndex: 0, rowId: 'k', expanded: true }]);
+    await act(async () => { ref.current!.collapseAllRows(); });
+    expect(detail.hidden).toBe(true);
+  });
 });
