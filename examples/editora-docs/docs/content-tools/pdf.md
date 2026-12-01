@@ -1,7 +1,7 @@
 ---
 title: "@editora/pdf"
 sidebar_label: PDF export
-sidebar_position: 7
+sidebar_position: 8
 description: "Export rich text editor content to accessible PDF with real, selectable text, bookmarks, tables, images and embedded fonts. Passes PDF/UA-1, with no dependencies. Try it live in the page."
 keywords: [editora, pdf, pdf export, accessible pdf, pdf/ua, tagged pdf, tiptap pdf, lexical pdf, html to pdf, export pdf react, jspdf alternative]
 ---
@@ -100,7 +100,7 @@ const { data, pageCount, pdfua, warnings } = await writePdf(read(editor.getConte
 
 `writePdf` takes a document tree. `@editora/rich-text-convert` makes one from Tiptap and ProseMirror JSON, Lexical,
 Slate, Plate, Portable Text, Editor.js, HTML and Markdown, so the same call works from any of them, and
-[`@editora/docx`](https://www.npmjs.com/package/@editora/docx) makes one from a Word file.
+[`@editora/docx`](./docx) makes one from a Word file.
 
 | Result | |
 | --- | --- |
@@ -262,4 +262,5 @@ relative to the input file, and only from inside its folder (or `--images <folde
 ## See also
 
 - [`@editora/rich-text-convert`](./rich-text-convert): the formats `writePdf` can start from.
+- [`@editora/docx`](./docx): Word files in and out, with the same document tree.
 - [Content tools overview](./overview): the other packages that work on what people write.
