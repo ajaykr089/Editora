@@ -21,6 +21,10 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {},
   },
+  core: {
+    // Storybook's own "what's new" popup sat over the sidebar of a branded, public Storybook.
+    disableWhatsNewNotifications: true,
+  },
   async viteFinal(config) {
     return mergeConfig(config, {
       resolve: {
