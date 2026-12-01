@@ -37,6 +37,40 @@ const slate = {
   },
 };
 
+// The highlighter as a 12-step accent scale (Radix Colors "amber", steps 9-10 set to the site's yellow).
+// Step 11 is what ui-core uses for accent-coloured text, such as outline and ghost button labels and the
+// selected tab: in light mode it has to be a dark amber to read on white (6:1), not a mix of the yellow.
+const highlighter = {
+  light: {
+    1: "#fefdfb",
+    2: "#fefbe9",
+    3: "#fff7c2",
+    4: "#ffee9c",
+    5: "#fbe577",
+    6: "#f3d673",
+    7: "#e9c162",
+    8: "#e2a336",
+    9: "#ffd84d",
+    10: "#ffcb1f",
+    11: "#8f5a00",
+    12: "#4f3422",
+  },
+  dark: {
+    1: "#16120c",
+    2: "#1d180f",
+    3: "#302008",
+    4: "#3f2700",
+    5: "#4d3000",
+    6: "#5c3d05",
+    7: "#714f19",
+    8: "#8f6424",
+    9: "#ffd84d",
+    10: "#ffcb1f",
+    11: "#ffca16",
+    12: "#ffe7b3",
+  },
+};
+
 // Keep these in step with src/styles/tokens.css.
 const site = {
   light: {
@@ -83,7 +117,7 @@ function tokensFor(mode) {
         warning: "#c27c0e",
         info: s.link,
       },
-      palette: { gray: slate[mode] },
+      palette: { gray: slate[mode], accent: highlighter[mode] },
       radius: "10px",
       typography: {
         family: "var(--f-body)",

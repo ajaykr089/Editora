@@ -11,6 +11,7 @@
     "dev": "npm run build:tokens && vite",
     "build": "npm run build:tokens && vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server && node scripts/prerender.mjs",
     "build:tokens": "node scripts/build-tokens.mjs",
+    "build:components": "node scripts/build-components.mjs",
     "preview": "node scripts/serve.mjs",
     "check:links": "node scripts/check-links.mjs",
     "typecheck": "tsc --noEmit"

@@ -39,6 +39,22 @@ npm run typecheck
 - `src/home/live-editor.css` points the editor's theme variables at the site tokens. It also gives toolbar icons
   `fill: currentColor` and themes the dropdowns, which the default editor theme leaves black and white.
 
+## Components and Blocks pages
+
+- `/components` is generated from `src/data/components.generated.json`. Refresh it with
+  `npm run build:components` after upgrading `@editora/ui-react`. It reads the installed package's entry points,
+  the docs Markdown in this repo (descriptions and guide pages), the published Storybook's `index.json` (real story
+  ids) and the CLI's own catalogue (`editora list`), and prints what it could not match. The output is committed,
+  so builds need no network.
+- The live tiles are in `src/components-page/previews.tsx` (names in `preview-names.ts`), loaded as one chunk when
+  the section scrolls near.
+- `/blocks` renders the CLI-copied blocks one by one as they scroll near. App shell and Not found are full pages
+  with their own `<main>`, so they are listed without a live render.
+- The admin template screenshots in `public/templates` were taken with Playwright from
+  `examples/admin-templates` running locally (`?latency=0`, reduced motion, 1440x900).
+- `npm run check:links` also checks every guide and API link in the gallery. Links to new docs pages fail until
+  the docs site is redeployed.
+
 ## Tokens
 
 `src/styles/tokens.css` holds the shared tokens (ink, paper, highlighter) that the docs and Storybook will

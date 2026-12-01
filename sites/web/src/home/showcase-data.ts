@@ -38,6 +38,8 @@ export type Accent = {
   primary: string;
   hover: string;
   onPrimary: string;
+  /** The accent as text (outline and ghost buttons, the selected tab), readable in both themes. */
+  text?: string;
 };
 
 // The swatches set @editora/ui-core's own theme variables on the frame, the same ones a theme writes.
@@ -56,6 +58,7 @@ export const accents: Accent[] = [
     primary: "var(--ink)",
     hover: "var(--ink-2)",
     onPrimary: "var(--paper)",
+    text: "var(--ink)",
   },
   {
     id: "blue",
@@ -63,6 +66,7 @@ export const accents: Accent[] = [
     primary: "#2f5bea",
     hover: "#2549c4",
     onPrimary: "#ffffff",
+    text: "var(--link)",
   },
   {
     id: "green",
@@ -70,6 +74,7 @@ export const accents: Accent[] = [
     primary: "#1d7f55",
     hover: "#176946",
     onPrimary: "#ffffff",
+    text: "var(--insert)",
   },
 ];
 
