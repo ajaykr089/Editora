@@ -20,7 +20,7 @@ const template = readFileSync(join(client, "index.html"), "utf8");
 const manifest = JSON.parse(
   readFileSync(join(client, ".vite/manifest.json"), "utf8"),
 );
-const { render, routes, notFound } = await import(
+const { render, routes, notFound, playgroundCounts } = await import(
   pathToFileURL(join(root, "dist/server/entry-server.js")).href
 );
 
@@ -58,7 +58,20 @@ async function readMeta() {
       // Offline or rate limited: the header shows the GitHub link without a count.
     }
   }
-  return { version, stars, editorKb };
+  const counts = await playgroundCounts();
+  const presets = Object.fromEntries(
+    Object.entries(counts).map(([id, count]) => [
+      id,
+      {
+        count,
+        kb: measureKb(
+          `src/editor-page/presets/${id[0].toUpperCase()}${id.slice(1)}.tsx`,
+          ["src/pages/Editor.tsx"],
+        ),
+      },
+    ]),
+  );
+  return { version, stars, editorKb, presets };
 }
 
 // A page's manifest key. Vite usually keys a chunk by its source path, but a chunk that shares code
@@ -118,7 +131,7 @@ function measureKb(key, alreadyLoaded = []) {
 const editorKb = measureKb("src/home/LiveEditor.tsx", ["src/pages/Home.tsx"]);
 
 const description =
-  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 56 plugins and 150+ components.";
+  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 58 plugins and 150+ components.";
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [

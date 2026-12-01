@@ -662,9 +662,10 @@ mark,
 /* ui-button mixes 45% of the accent into its outline and ghost label colour. With a light accent like
    the highlighter that lands just under 4.5:1, so use the theme's accent text step instead. A rule on
    the element beats the component's own :host default. */
-ui-button {
+/* Not inside the theme builder preview, which shows the library exactly as it ships. */
+ui-button:not(.tb-preview ui-button) {
   --ui-btn-accent-text: var(--ui-color-accent-text);
 }
-ui-tabs {
+ui-tabs:not(.tb-preview ui-tabs) {
   --ui-tabs-active-text: var(--ui-color-accent-text);
 }

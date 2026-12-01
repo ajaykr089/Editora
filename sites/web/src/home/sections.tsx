@@ -22,7 +22,7 @@ export function Proof() {
       href: npm("@editora/ui-react"),
     },
     {
-      value: "56",
+      value: "58",
       label:
         "Editor plugins, from bold to track changes, PII redaction and translation workflow.",
       href: docs("packages/plugins"),
@@ -120,7 +120,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
       {
         name: "@editora/plugins",
-        body: "56 plugins with lite, enterprise and per-plugin entry points.",
+        body: "58 plugins with lite, enterprise and per-plugin entry points.",
         docs: docs("packages/plugins"),
       },
       {

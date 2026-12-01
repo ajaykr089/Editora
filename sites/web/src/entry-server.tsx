@@ -21,3 +21,17 @@ export async function render(pathname: string, meta: SiteMeta) {
   );
   return { html, route };
 }
+
+/** Plugin counts for the editor playground's presets, read from the preset modules themselves. */
+export async function playgroundCounts() {
+  const [essentials, lite, full] = await Promise.all([
+    import("./editor-page/presets/Essentials"),
+    import("./editor-page/presets/Lite"),
+    import("./editor-page/presets/Full"),
+  ]);
+  return {
+    essentials: essentials.names.length,
+    lite: lite.names.length,
+    full: full.names.length,
+  };
+}
