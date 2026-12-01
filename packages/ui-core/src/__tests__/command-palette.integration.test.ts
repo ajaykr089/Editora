@@ -124,5 +124,24 @@ describe('ui-command-palette integration', () => {
       expect(el.hasAttribute('open')).toBe(false);
     });
   });
+
+  it('keeps quotes and tags in placeholder and empty text as text', async () => {
+    const el = document.createElement('ui-command-palette') as HTMLElement;
+    el.setAttribute('placeholder', 'Search "docs" <b>now</b>');
+    el.setAttribute('empty-text', 'No match for <img src=x onerror="window.__pwned=1">');
+    el.innerHTML = `<button slot="command">Open file</button>`;
+    document.body.appendChild(el);
+    await flushMicrotask();
+
+    const command = el.shadowRoot!.querySelector('ui-command') as HTMLElement;
+    expect(command.getAttribute('placeholder')).toBe('Search "docs" <b>now</b>');
+    expect(command.getAttribute('empty-text')).toBe('No match for <img src=x onerror="window.__pwned=1">');
+
+    const input = command.shadowRoot!.querySelector('.search') as HTMLInputElement;
+    const empty = command.shadowRoot!.querySelector('.empty') as HTMLElement;
+    expect(input.placeholder).toBe('Search "docs" <b>now</b>');
+    expect(empty.textContent).toBe('No match for <img src=x onerror="window.__pwned=1">');
+    expect(command.shadowRoot!.querySelector('img, b')).toBeNull();
+  });
 });
 
