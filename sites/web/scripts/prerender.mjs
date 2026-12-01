@@ -10,6 +10,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const client = join(root, "dist/client");
@@ -57,7 +58,28 @@ async function readMeta() {
       // Offline or rate limited: the header shows the GitHub link without a count.
     }
   }
-  return { version, stars };
+  return { version, stars, editorKb };
+}
+
+// A page's manifest key. Vite usually keys a chunk by its source path, but a chunk that shares code
+// with another lazy chunk can come out keyed by file name ("_Home-xxxx.js") with no source path.
+function pageKey(source) {
+  if (manifest[source]) return source;
+  const bySrc = Object.keys(manifest).find((k) => manifest[k].src === source);
+  if (bySrc) return bySrc;
+  const base = source
+    .split("/")
+    .pop()
+    .replace(/\.tsx?$/, "");
+  const byName = Object.keys(manifest).filter(
+    (k) =>
+      manifest[k].isDynamicEntry &&
+      manifest[k].file.startsWith(`assets/${base}-`),
+  );
+  if (byName.length === 1) return byName[0];
+  throw new Error(
+    `Pre-render: no single chunk found for ${source} in the Vite manifest`,
+  );
 }
 
 // Collect a chunk's own JS and CSS plus everything it imports statically.
@@ -75,8 +97,28 @@ const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
 const entryAssets = chunkAssets(entryKey);
 const entryFiles = new Set([...entryAssets.js, ...entryAssets.css]);
 
+// The hero editor's own cost: its chunk and everything it imports that the page does not already
+// load (React and the shell are not counted), gzipped the way a server sends them.
+function measureKb(key, alreadyLoaded = []) {
+  key = pageKey(key);
+  const skip = new Set(entryFiles);
+  for (const page of alreadyLoaded) {
+    const a = chunkAssets(pageKey(page));
+    [...a.js, ...a.css].forEach((f) => skip.add(f));
+  }
+  const { js, css } = chunkAssets(key);
+  const files = [...new Set([...js, ...css])].filter((f) => !skip.has(f));
+  const bytes = files.reduce(
+    (sum, f) => sum + gzipSync(readFileSync(join(client, f))).length,
+    0,
+  );
+  return Math.round(bytes / 102.4) / 10;
+}
+// The home page chunk is already on the page when the editor loads, so it is not counted either.
+const editorKb = measureKb("src/home/LiveEditor.tsx", ["src/pages/Home.tsx"]);
+
 const description =
-  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 40+ plugins and 150+ components.";
+  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 56 plugins and 150+ components.";
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
@@ -114,7 +156,7 @@ const structuredData = {
 
 function head(route, isNotFound) {
   const url = route.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${route.path}`;
-  const page = chunkAssets(route.source);
+  const page = chunkAssets(pageKey(route.source));
   const lines = [
     `<title>${esc(route.title)}</title>`,
     `<meta name="description" content="${esc(route.description)}">`,

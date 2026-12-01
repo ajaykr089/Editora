@@ -7,9 +7,14 @@ export type SiteMeta = {
   version: string;
   /** GitHub stars at build time, or null when the API could not be reached. */
   stars: number | null;
+  /** Measured at build time: gzipped JS + CSS of the hero editor and its plugins. */
+  editorKb: number | null;
 };
 
-type Props = SiteMeta & { path: string; children: React.ReactNode };
+type Props = Pick<SiteMeta, "version" | "stars"> & {
+  path: string;
+  children: React.ReactNode;
+};
 
 export function Layout({ path, version, stars, children }: Props) {
   return (

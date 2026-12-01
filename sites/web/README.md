@@ -26,6 +26,18 @@ npm run typecheck
 - Each page is its own chunk, preloaded from its HTML. The search palette (`@editora/ui-react` CommandPalette)
   loads only when someone opens it.
 - `SITE_OFFLINE=1 npm run build` skips the GitHub star count. The header shows the count from 50 stars up.
+- The pre-render measures the hero editor (its chunk and CSS, minus what the page already loads, gzipped) and
+  prints that figure in the proof strip, so the number on the page is the number the page ships.
+
+## Home page
+
+- The hero editor is pre-rendered as a static preview; after hydration it types one line while the real
+  `@editora/react` editor downloads, then the real editor takes over (a click or focus skips ahead).
+- The showcase renders four ui-react blocks copied with `npx @editora/cli add block-… --copy` into
+  `src/blocks` (the CLI nests them in `src/blocks/blocks`). Keep them unedited: `npx @editora/cli diff` should
+  report them up to date, and `.prettierignore` stops Prettier reformatting them.
+- `src/home/live-editor.css` points the editor's theme variables at the site tokens. It also gives toolbar icons
+  `fill: currentColor` and themes the dropdowns, which the default editor theme leaves black and white.
 
 ## Tokens
 

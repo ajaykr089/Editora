@@ -18,7 +18,7 @@ export const routes: RouteDef[] = [
     // Kept from the current site so the page's search ranking carries over.
     title: "Editora: Free Open-Source Rich Text Editor for React & JS",
     description:
-      "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web: 40+ plugins, 150+ components, typed and tree-shakable.",
+      "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web: 56 plugins, 150+ components, typed and tree-shakable.",
     source: "src/pages/Home.tsx",
     load: () => import("./pages/Home"),
   },

@@ -11,7 +11,7 @@ function readMeta(): SiteMeta {
   } catch {
     // fall through to the dev defaults
   }
-  return { version: "", stars: null };
+  return { version: "", stars: null, editorKb: null };
 }
 
 async function start() {

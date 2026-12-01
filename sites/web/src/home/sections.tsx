@@ -1,0 +1,297 @@
+import { docs, DOCS_URL, GITHUB_URL, STORYBOOK_URL } from "../data/site";
+import { CopyCommand } from "../shell/CopyCommand";
+import { ArrowRight, ArrowUpRight } from "../shell/icons";
+import { useSiteMeta } from "../shell/SiteMetaContext";
+
+const npm = (pkg: string) => `https://www.npmjs.com/package/${pkg}`;
+
+export function Proof() {
+  const { editorKb } = useSiteMeta();
+  const stats = [
+    {
+      value: editorKb ? `${editorKb} KB` : "64 KB",
+      label: editorKb
+        ? "The editor at the top of this page, gzipped: core, 11 plugins and styles. Measured when this page was built."
+        : "A quick-start editor, gzipped, stylesheet included.",
+      href: docs("packages/plugins"),
+    },
+    {
+      value: "10.5 KB",
+      label:
+        "One ui-react Button, gzipped, React not counted. Each component brings only what it renders.",
+      href: npm("@editora/ui-react"),
+    },
+    {
+      value: "56",
+      label:
+        "Editor plugins, from bold to track changes, PII redaction and translation workflow.",
+      href: docs("packages/plugins"),
+    },
+    {
+      value: "MIT",
+      label:
+        "Free for any use. Typed packages that also import and render on the server.",
+      href: `${GITHUB_URL}/blob/main/LICENSE`,
+    },
+  ];
+  return (
+    <section className="home-section proof" aria-label="Facts">
+      <ul className="proof-grid">
+        {stats.map((s) => (
+          <li key={s.value}>
+            <a href={s.href}>
+              <span className="proof-value">{s.value}</span>
+              <span className="proof-label">{s.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const presets = [
+  {
+    name: "Lite",
+    path: "@editora/plugins/lite",
+    count: "29 plugins",
+    body: "Formatting, headings, lists, links, tables, colours, fonts, history, find and replace, markdown shortcuts.",
+  },
+  {
+    name: "Enterprise",
+    path: "@editora/plugins/enterprise",
+    count: "22 plugins",
+    body: "Track changes, comments, approval workflow, version diff, PII redaction, translation, document schema, citations.",
+  },
+  {
+    name: "One at a time",
+    path: "@editora/plugins/<name>",
+    count: "Any plugin",
+    body: "Import only the plugins you use. Six common ones (bold, italic, headings, lists, links, history) cost 12.5 KB gzipped.",
+  },
+];
+
+export function Presets() {
+  return (
+    <section className="home-section presets" aria-labelledby="presets-title">
+      <div className="section-head">
+        <span className="eyebrow">Editor</span>
+        <h2 id="presets-title">
+          Start small, <mark>add as you go</mark>
+        </h2>
+        <p className="lede">
+          Every entry point tree-shakes: your bundle gets the plugins you
+          import, whichever entry they come from. The enterprise plugins are
+          free too.
+        </p>
+      </div>
+      <ul className="preset-grid">
+        {presets.map((p) => (
+          <li key={p.name} className="preset">
+            <span className="preset-count">{p.count}</span>
+            <h3>{p.name}</h3>
+            <code className="preset-path">{p.path}</code>
+            <p>{p.body}</p>
+          </li>
+        ))}
+      </ul>
+      <a className="text-link" href="/editor">
+        Compare presets in the editor playground <ArrowRight />
+      </a>
+    </section>
+  );
+}
+
+type Pkg = { name: string; body: string; docs?: string; story?: boolean };
+
+const groups: { title: string; packages: Pkg[] }[] = [
+  {
+    title: "Editor",
+    packages: [
+      {
+        name: "@editora/core",
+        body: "The editor engine and the <editora-editor> web component.",
+        docs: docs("packages/core"),
+      },
+      {
+        name: "@editora/react",
+        body: "The React editor, controlled or uncontrolled, server-render safe.",
+        docs: docs("packages/react"),
+      },
+      {
+        name: "@editora/plugins",
+        body: "56 plugins with lite, enterprise and per-plugin entry points.",
+        docs: docs("packages/plugins"),
+      },
+      {
+        name: "@editora/themes",
+        body: "Default, dark and custom editor themes.",
+        docs: docs("packages/themes"),
+      },
+    ],
+  },
+  {
+    title: "UI kit",
+    packages: [
+      {
+        name: "@editora/ui-react",
+        body: "150+ React components, blocks and headless hooks.",
+        docs: docs("ui-react"),
+        story: true,
+      },
+      {
+        name: "@editora/ui-core",
+        body: "The same components as framework-free web components.",
+        docs: docs("ui-core"),
+        story: true,
+      },
+      {
+        name: "@editora/icons",
+        body: "The icon set, with React components in @editora/react-icons.",
+        docs: docs("packages/icons"),
+      },
+      {
+        name: "@editora/toast",
+        body: "Toasts with a promise API, keyboard support and React bindings.",
+        docs: docs("toast"),
+      },
+    ],
+  },
+  {
+    title: "Content tools",
+    packages: [
+      {
+        name: "@editora/pdf",
+        body: "Export documents to tagged, accessible PDF (PDF/UA).",
+      },
+      {
+        name: "@editora/docx",
+        body: "Import and export Word documents, with no dependencies.",
+      },
+      {
+        name: "@editora/paste-cleaner",
+        body: "Clean paste from Word, Google Docs and the web.",
+        docs: docs("content-tools/paste-cleaner"),
+      },
+      {
+        name: "@editora/content-a11y",
+        body: "Accessibility checks and fixes for authored content.",
+        docs: docs("content-tools/content-a11y"),
+      },
+      {
+        name: "@editora/email-html",
+        body: "Turn editor HTML into email-client-safe HTML.",
+        docs: docs("content-tools/email-html"),
+      },
+      {
+        name: "@editora/ai-review",
+        body: "AI review suggestions with your own model or Ollama.",
+        docs: docs("content-tools/ai-review"),
+      },
+    ],
+  },
+];
+
+export function Ecosystem() {
+  return (
+    <section className="home-section ecosystem" aria-labelledby="eco-title">
+      <div className="section-head">
+        <span className="eyebrow">Packages</span>
+        <h2 id="eco-title">
+          One system, <mark>use any part</mark>
+        </h2>
+        <p className="lede">
+          The editor and the UI kit share tokens, icons and themes, and each
+          package works on its own.
+        </p>
+      </div>
+      <div className="eco-groups">
+        {groups.map((g) => (
+          <div key={g.title} className="eco-group">
+            <h3>{g.title}</h3>
+            <ul>
+              {g.packages.map((p) => (
+                <li key={p.name} className="pkg">
+                  <code>{p.name}</code>
+                  <p>{p.body}</p>
+                  <span className="pkg-links">
+                    {p.docs ? <a href={p.docs}>Docs</a> : null}
+                    <a href={npm(p.name)}>npm</a>
+                    {p.story ? <a href={STORYBOOK_URL}>Storybook</a> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function ForAI() {
+  const items = [
+    {
+      label: "components.json",
+      body: "Every component's package, name, docs page and Storybook story, for code generators.",
+      href: `${DOCS_URL}/components.json`,
+    },
+    {
+      label: "llms.txt",
+      body: "The docs in one plain-text file for language models.",
+      href: `${DOCS_URL}/llms.txt`,
+    },
+    {
+      label: "AI guide",
+      body: "How to ask an assistant for Editora code that runs the first time.",
+      href: docs("ai-usage"),
+    },
+  ];
+  return (
+    <section className="home-section for-ai" aria-labelledby="ai-title">
+      <div className="ai-copy">
+        <span className="eyebrow">For AI assistants</span>
+        <h2 id="ai-title">Your assistant can read the catalogue</h2>
+        <p className="lede">
+          Run the MCP server and your coding assistant can search the
+          components, read their docs and copy their source into your project.
+        </p>
+        <CopyCommand command="npx @editora/cli mcp" />
+      </div>
+      <ul className="ai-links">
+        {items.map((i) => (
+          <li key={i.label}>
+            <a href={i.href}>
+              <code>{i.label}</code>
+              <span>{i.body}</span>
+              <ArrowUpRight className="ext" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Closing() {
+  return (
+    <section className="home-section closing" aria-labelledby="closing-title">
+      <h2 id="closing-title">
+        Add an editor in <mark>one command</mark>
+      </h2>
+      <p className="lede">
+        The CLI finds your package manager, installs what the editor needs and
+        shows the code to paste.
+      </p>
+      <CopyCommand command="npx @editora/cli add editor" />
+      <div className="actions">
+        <a className="btn primary" href={docs("getting-started/quick-start")}>
+          Read the quick start <ArrowRight />
+        </a>
+        <a className="btn" href={GITHUB_URL}>
+          View on GitHub
+        </a>
+      </div>
+    </section>
+  );
+}

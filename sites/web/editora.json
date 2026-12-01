@@ -1,0 +1,19 @@
+{
+  "copy": {
+    "dir": "src/blocks",
+    "prefix": "app",
+    "commit": "0e26383514d155aa715587b6524ab2a408e5adbd",
+    "components": [
+      "block-dashboard",
+      "block-login",
+      "block-orders",
+      "block-settings-profile"
+    ],
+    "files": {
+      "src/blocks/blocks/block-dashboard.tsx": "63baa0a78332f015fb4e851dc5e73f1db85b66f43680aa20666b5c98ad877809",
+      "src/blocks/blocks/block-login.tsx": "edba89cf51cc5797ab6be7df4a5e5d708e553ace8e6604afacab49a7fd9650f3",
+      "src/blocks/blocks/block-orders.tsx": "ced4bc0c5149d8d604bea39df39e6b4ad0b0d59766206db21304e8fb1abe64e9",
+      "src/blocks/blocks/block-settings-profile.tsx": "dab5b18ff4d9f4dae8da1b29fbf33c2f3dba639df39194f8ea3d369639f5bade"
+    }
+  }
+}
