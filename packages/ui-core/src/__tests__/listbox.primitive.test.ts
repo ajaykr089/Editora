@@ -74,4 +74,42 @@ describe('listbox primitive', () => {
     expect(container.scrollTop).toBe(84);
     expect(nativeScrollSpy).not.toHaveBeenCalled();
   });
+
+  it('scrolls the list an item is slotted into, not an ancestor of its host', () => {
+    const rect = (top: number, height: number) => () => ({
+      top, left: 0, width: 120, height, bottom: top + height, right: 120, x: 0, y: top, toJSON: () => ({})
+    });
+    const scrollable = (el: HTMLElement, clientHeight: number, scrollHeight: number, top: number) => {
+      el.style.overflowY = 'auto';
+      Object.defineProperties(el, {
+        clientHeight: { configurable: true, value: clientHeight },
+        scrollHeight: { configurable: true, value: scrollHeight },
+        clientWidth: { configurable: true, value: 120 },
+        scrollWidth: { configurable: true, value: 120 },
+        getBoundingClientRect: { configurable: true, value: rect(top, clientHeight) }
+      });
+    };
+
+    // A scrolling page region outside the component, which must not move.
+    const page = document.createElement('div');
+    scrollable(page, 400, 2000, 0);
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const list = document.createElement('div');
+    scrollable(list, 80, 600, 100);
+    list.appendChild(document.createElement('slot'));
+    shadow.appendChild(list);
+
+    const item = document.createElement('div');
+    Object.defineProperty(item, 'getBoundingClientRect', { configurable: true, value: rect(300, 24) });
+    host.appendChild(item);
+    page.appendChild(host);
+    document.body.appendChild(page);
+
+    expect(item.assignedSlot).toBeTruthy();
+    scrollListboxItemIntoView(item);
+    expect(list.scrollTop).toBe(144);
+    expect(page.scrollTop).toBe(0);
+  });
 });
+
