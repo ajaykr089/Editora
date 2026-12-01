@@ -111,5 +111,61 @@ describe('listbox primitive', () => {
     expect(list.scrollTop).toBe(144);
     expect(page.scrollTop).toBe(0);
   });
+
+  describe('syncActiveDescendant with an option element', () => {
+    // jsdom has no ARIA element references; give the owner the property the way browsers do.
+    const withReference = (owner: HTMLElement) => {
+      Object.defineProperty(owner, 'ariaActiveDescendantElement', { configurable: true, writable: true, value: null });
+      return owner as HTMLElement & { ariaActiveDescendantElement: Element | null };
+    };
+
+    it('uses the id when the option is in the same tree', () => {
+      const owner = withReference(document.createElement('input'));
+      const option = document.createElement('div');
+      option.id = 'same-tree';
+      document.body.append(owner, option);
+      syncActiveDescendant(owner, option);
+      expect(owner.getAttribute('aria-activedescendant')).toBe('same-tree');
+      expect(owner.ariaActiveDescendantElement).toBeNull();
+    });
+
+    it('references an option outside the owner\'s shadow root, which an id cannot reach', () => {
+      const host = document.createElement('div');
+      const owner = withReference(document.createElement('input'));
+      host.attachShadow({ mode: 'open' }).appendChild(owner);
+      const option = document.createElement('div');
+      option.id = 'outside';
+      host.appendChild(option);
+      document.body.appendChild(host);
+
+      syncActiveDescendant(owner, option);
+      expect(owner.ariaActiveDescendantElement).toBe(option);
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+
+      syncActiveDescendant(owner, null);
+      expect(owner.ariaActiveDescendantElement).toBeNull();
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+    });
+
+    it('references an option that has no id', () => {
+      const owner = withReference(document.createElement('input'));
+      const option = document.createElement('div');
+      document.body.append(owner, option);
+      syncActiveDescendant(owner, option);
+      expect(owner.ariaActiveDescendantElement).toBe(option);
+    });
+
+    it('falls back to the id where the browser has no element references', () => {
+      const host = document.createElement('div');
+      const owner = document.createElement('input');
+      host.attachShadow({ mode: 'open' }).appendChild(owner);
+      const option = document.createElement('div');
+      option.id = 'fallback';
+      host.appendChild(option);
+      document.body.appendChild(host);
+      syncActiveDescendant(owner, option);
+      expect(owner.getAttribute('aria-activedescendant')).toBe('fallback');
+    });
+  });
 });
 
