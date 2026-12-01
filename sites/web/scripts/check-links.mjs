@@ -44,22 +44,70 @@ try {
   await vite.close();
 }
 
-let broken = 0;
-for (const url of [...urls].sort()) {
-  let status;
+// Gallery links: guide and API pages. (Storybook ids come from Storybook's own index.json, and its
+// ?path= URLs always answer 200, so fetching them would prove nothing.)
+const gallery = JSON.parse(
+  readFileSync(
+    new URL("../src/data/components.generated.json", import.meta.url),
+    "utf8",
+  ),
+);
+for (const c of gallery.components) {
+  for (const path of [c.docs, c.api])
+    if (path) urls.add(`https://editora-ecosystem.netlify.app${path}`);
+}
+
+const list = [...urls].sort();
+const results = new Array(list.length);
+let next = 0;
+// GitHub's web pages throttle scripted requests with 503s; a file or folder link is checked through the
+// contents API instead, which answers 200 when the path exists on that branch.
+const probeUrl = (url) => {
+  const m = url.match(
+    /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|tree)\/([^/]+)\/(.+)$/,
+  );
+  return m
+    ? `https://api.github.com/repos/${m[1]}/${m[2]}/contents/${m[4]}?ref=${m[3]}`
+    : url;
+};
+async function worker() {
+  while (next < list.length) {
+    const i = next++;
+    try {
+      results[i] = (
+        await fetch(probeUrl(list[i]), {
+          redirect: "follow",
+          signal: AbortSignal.timeout(15000),
+        })
+      ).status;
+    } catch (error) {
+      results[i] = error.name;
+    }
+  }
+}
+// Eight at a time: quick, and gentle on the docs host.
+await Promise.all(Array.from({ length: 8 }, worker));
+// GitHub answers bursts with 429 or 503: ask those again one at a time, slowly.
+for (let i = 0; i < list.length; i++) {
+  if (results[i] !== 429 && results[i] !== 503) continue;
+  await new Promise((r) => setTimeout(r, 1500));
   try {
-    status = (
-      await fetch(url, {
+    results[i] = (
+      await fetch(list[i], {
         redirect: "follow",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(15000),
       })
     ).status;
   } catch (error) {
-    status = error.name;
+    results[i] = error.name;
   }
-  const ok = status === 200;
-  if (!ok) broken++;
-  console.log(`${ok ? "ok " : "BAD"} ${status} ${url}`);
 }
+
+let broken = 0;
+list.forEach((url, i) => {
+  const ok = results[i] === 200;
+  if (!ok) broken++;
+  console.log(`${ok ? "ok " : "BAD"} ${results[i]} ${url}`);
+});
 console.log(`\n${urls.size} links, ${broken} broken`);
 process.exitCode = broken ? 1 : 0;

@@ -1,15 +1,16 @@
+import components from "./components.generated.json";
 import { docs, GITHUB_URL, mainNav, STORYBOOK_URL } from "./site";
 
 export type SearchEntry = {
   label: string;
   href: string;
-  group: "Pages" | "Docs" | "Packages" | "Elsewhere";
+  group: "Pages" | "Components" | "Docs" | "Packages" | "Elsewhere";
   hint?: string;
   keywords?: string;
 };
 
-// Phase 1 index: the site's own pages, the main docs sections and the packages.
-// Components and blocks join it when those pages are generated from components.json.
+// The site's pages, every ui-react component, the main docs sections and the packages.
+
 export const searchIndex: SearchEntry[] = [
   {
     label: "Home",
@@ -172,4 +173,12 @@ export const searchIndex: SearchEntry[] = [
     group: "Elsewhere",
     keywords: "source code repo",
   },
+
+  ...components.components.map((c) => ({
+    label: c.name,
+    href: `/components#c-${c.slug}`,
+    group: "Components" as const,
+    hint: c.group,
+    keywords: `${c.slug} ${c.description}`,
+  })),
 ];

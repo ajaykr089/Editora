@@ -44,6 +44,7 @@ export function Showcase() {
     "--ui-color-primary": a.primary,
     "--ui-color-primary-hover": a.hover,
     "--ui-color-foreground-on-primary": a.onPrimary,
+    ...(a.text ? { "--ui-color-accent-text": a.text } : {}),
     "--ui-radius": r.value,
   } as React.CSSProperties;
 

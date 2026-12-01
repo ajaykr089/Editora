@@ -1,26 +1,35 @@
+import data from "../data/components.generated.json";
 import { docs, STORYBOOK_URL } from "../data/site";
-import { Placeholder } from "./Placeholder";
+import { ArrowUpRight } from "../shell/icons";
+import { ComponentIndex, LivePreviews } from "../components-page/Gallery";
+import "../components-page/gallery.css";
 
 export default function Components() {
   return (
-    <Placeholder
-      eyebrow="Components"
-      title={
-        <>
+    <div className="frame gallery">
+      <header className="page-head">
+        <span className="eyebrow">
+          Components · @editora/ui-react {data.uiReactVersion}
+        </span>
+        <h1>
           Every component, <mark>live</mark>
-        </>
-      }
-      lede="More than 150 React components and their web component twins: forms, data tables, charts, scheduling, overlays and layout."
-      phase="phase 3"
-      plan={[
-        "A gallery generated from components.json, with a live preview of each component.",
-        "Filter by category and search by name.",
-        "Each card links to its docs page and its Storybook story, and shows its editora add command.",
-      ]}
-      links={[
-        { label: "Read the UI docs", href: docs("ui-react") },
-        { label: "Open Storybook", href: STORYBOOK_URL },
-      ]}
-    />
+        </h1>
+        <p className="lede">
+          {data.count} React components, each also available as a web component
+          from @editora/ui-core. Add one with the CLI, or import it from the
+          package.
+        </p>
+        <div className="actions">
+          <a className="btn primary" href={docs("ui-react")}>
+            Read the UI docs
+          </a>
+          <a className="btn" href={STORYBOOK_URL}>
+            Open Storybook <ArrowUpRight />
+          </a>
+        </div>
+      </header>
+      <LivePreviews />
+      <ComponentIndex />
+    </div>
   );
 }
