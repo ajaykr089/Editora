@@ -14,6 +14,8 @@ Choosing a rich text editor mostly comes down to three questions: what the licen
 Competitor licensing changes. The links in the table go to each project's own documentation; check them before you decide.
 :::
 
+Comparing Editora's UI kit with component libraries such as shadcn/ui, MUI or Mantine instead? See [Editora UI vs shadcn/ui, MUI and others](./ui-alternatives.md).
+
 ## The short version
 
 Editora is a **free, MIT-licensed** rich text editor with a **framework-agnostic web-component core** and a React wrapper. Features that other editors reserve for paid plans, such as comments, track changes, version diff, approval workflows, and PII redaction, ship as plugins in the same free packages. There is no license key and no usage limit.

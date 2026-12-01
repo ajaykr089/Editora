@@ -5,6 +5,10 @@
 Security fixes go into the latest release of each `@editora/*` package. Please update to the latest version
 before reporting, and say which version you tested.
 
+## Checking a package
+
+Releases from December 2026 on are published from GitHub Actions with [npm provenance](https://docs.npmjs.com/generating-provenance-statements): a signed statement of the commit and workflow that built each package. In a project that uses Editora, `npm audit signatures` checks the registry signatures and provenance of what you installed.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
