@@ -46,6 +46,12 @@ const groups: Group[] = [
     override: true,
   },
   {
+    // PDF export: @editora/pdf, its export UI, and rich-text-convert's `read`.
+    name: 'pdf',
+    test: (code) => /\b(writePdf|downloadPdf|openPdf)\b/.test(code),
+    load: () => import(/* webpackChunkName: "live-scope-pdf" */ './scopes/pdf').then((m) => m.default),
+  },
+  {
     // The <editora-editor> custom element.
     name: 'webcomponent',
     test: (code) => code.includes('editora-editor'),
