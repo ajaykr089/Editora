@@ -64,4 +64,34 @@ describe('ui-command', () => {
     expect(latestQuery).toBe('missing');
     expect(empty?.hasAttribute('hidden')).toBe(false);
   });
+
+  it('matches keywords on items that also have a label', async () => {
+    const el = document.createElement('ui-command') as HTMLElement & { query: string };
+    el.innerHTML = `
+      <div slot="command" data-label="Themes" data-keywords="colours tokens">Themes</div>
+      <div slot="command" data-label="Theming" data-keywords="theme dark css">Theming</div>
+      <div slot="command" aria-label="Billing" data-keywords="invoice">Billing</div>
+      <div slot="command" data-value="/docs/install" data-label="Installation">Installation <small>docs</small></div>
+    `;
+    document.body.appendChild(el);
+    await flushMicrotask();
+
+    const visible = () =>
+      Array.from(el.querySelectorAll<HTMLElement>('[slot="command"]'))
+        .filter((item) => !item.hidden)
+        .map((item) => item.dataset.label || item.getAttribute('aria-label'));
+
+    el.query = 'theme';
+    expect(visible()).toEqual(['Themes', 'Theming']);
+
+    el.query = 'tokens';
+    expect(visible()).toEqual(['Themes']);
+
+    el.query = 'invoice';
+    expect(visible()).toEqual(['Billing']);
+
+    // A label still replaces the value and the visible text, so URLs and hints do not match.
+    el.query = 'docs';
+    expect(visible()).toEqual([]);
+  });
 });

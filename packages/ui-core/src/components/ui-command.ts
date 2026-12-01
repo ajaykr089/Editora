@@ -148,16 +148,18 @@ function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/**
+ * The text a query is matched against. A label (aria-label or data-label) replaces the value and the
+ * visible text, so a query does not match markup like hints or URLs, but keywords always count:
+ * they exist to make an item findable by words that are not in its label.
+ */
 function commandSearchText(command: HTMLElement): string {
-  return normalize(
-    command.getAttribute('aria-label') ||
-      command.getAttribute('data-label') ||
-      [
-        command.getAttribute('data-value') || '',
-        command.getAttribute('data-keywords') || '',
-        command.textContent || ''
-      ].join(' ')
-  );
+  const label = command.getAttribute('aria-label') || command.getAttribute('data-label');
+  const keywords = command.getAttribute('data-keywords') || '';
+  const parts = label
+    ? [label, keywords]
+    : [command.getAttribute('data-value') || '', keywords, command.textContent || ''];
+  return normalize(parts.join(' '));
 }
 
 function flattenAssignedCommands(slot: HTMLSlotElement | null): HTMLElement[] {
