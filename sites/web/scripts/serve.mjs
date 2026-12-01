@@ -1,0 +1,56 @@
+// Serves dist/client the way Netlify does, to check the built site locally:
+// /components -> components/index.html, /x -> x.html, anything else -> 404.html with status 404.
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../dist/client", import.meta.url));
+const portArg = process.argv.indexOf("--port");
+const port = portArg > -1 ? Number(process.argv[portArg + 1]) : 4173;
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".json": "application/json",
+  ".xml": "application/xml",
+  ".txt": "text/plain",
+};
+
+async function isFile(p) {
+  try {
+    return (await stat(p)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const rel = normalize(decodeURIComponent(url.pathname)).replace(
+    /^(\.\.[/\\])+/,
+    "",
+  );
+  const candidates = [
+    join(root, rel),
+    join(root, rel, "index.html"),
+    join(root, `${rel.replace(/\/$/, "")}.html`),
+  ];
+  for (const file of candidates) {
+    if (file.startsWith(root) && (await isFile(file))) {
+      res.writeHead(200, {
+        "content-type": types[extname(file)] ?? "application/octet-stream",
+      });
+      res.end(await readFile(file));
+      return;
+    }
+  }
+  res.writeHead(404, { "content-type": types[".html"] });
+  res.end(await readFile(join(root, "404.html")));
+}).listen(port, () =>
+  console.log(`Serving dist/client at http://localhost:${port}`),
+);

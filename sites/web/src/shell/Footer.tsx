@@ -1,0 +1,44 @@
+import { footerColumns } from "../data/site";
+import { EditoraMark } from "./icons";
+
+export function Footer({ version }: { version: string }) {
+  return (
+    <footer className="site-footer">
+      <div className="frame">
+        <div className="footer-grid">
+          <div className="footer-about">
+            <a className="brand" href="/" aria-label="Editora home">
+              <EditoraMark />
+              <span>Editora</span>
+            </a>
+            <p>
+              A rich text editor and a UI kit for React and the web, built as
+              one system. Free and MIT licensed.
+            </p>
+          </div>
+          {footerColumns.map((col) => (
+            <div className="footer-col" key={col.title}>
+              <h2>{col.title}</h2>
+              <ul>
+                {col.links.map((link) => (
+                  <li key={link.label}>
+                    <a href={link.href}>{link.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="footer-base">
+          <span>MIT licensed.{version ? ` Editora core ${version}.` : ""}</span>
+          <span>
+            Docs at{" "}
+            <a href="https://editora-ecosystem.netlify.app">
+              editora-ecosystem.netlify.app
+            </a>
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+}

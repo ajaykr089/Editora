@@ -1,0 +1,212 @@
+// Renders every route to static HTML after `vite build`, so each page arrives complete for search
+// engines and first paint, then hydrates. Output: dist/client/<route>/index.html and dist/client/404.html.
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const client = join(root, "dist/client");
+const SITE_URL = "https://editora-free.netlify.app";
+
+const template = readFileSync(join(client, "index.html"), "utf8");
+const manifest = JSON.parse(
+  readFileSync(join(client, ".vite/manifest.json"), "utf8"),
+);
+const { render, routes, notFound } = await import(
+  pathToFileURL(join(root, "dist/server/entry-server.js")).href
+);
+
+const esc = (s) =>
+  String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+
+async function readMeta() {
+  const require = createRequire(join(root, "package.json"));
+  let version = "";
+  try {
+    version = require("@editora/core/package.json").version;
+  } catch {
+    // The site does not depend on the editor yet (phase 1).
+  }
+  let stars = null;
+  if (!process.env.SITE_OFFLINE) {
+    try {
+      const headers = {
+        accept: "application/vnd.github+json",
+        "user-agent": "editora-site-build",
+      };
+      if (process.env.GITHUB_TOKEN)
+        headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+      const res = await fetch(
+        "https://api.github.com/repos/ajaykr089/Editora",
+        { headers, signal: AbortSignal.timeout(5000) },
+      );
+      if (res.ok) stars = (await res.json()).stargazers_count ?? null;
+    } catch {
+      // Offline or rate limited: the header shows the GitHub link without a count.
+    }
+  }
+  return { version, stars };
+}
+
+// Collect a chunk's own JS and CSS plus everything it imports statically.
+function chunkAssets(key, seen = new Set(), out = { js: [], css: [] }) {
+  const chunk = manifest[key];
+  if (!chunk || seen.has(key)) return out;
+  seen.add(key);
+  out.js.push(chunk.file);
+  for (const css of chunk.css ?? []) out.css.push(css);
+  for (const imp of chunk.imports ?? []) chunkAssets(imp, seen, out);
+  return out;
+}
+
+const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
+const entryAssets = chunkAssets(entryKey);
+const entryFiles = new Set([...entryAssets.js, ...entryAssets.css]);
+
+const description =
+  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 40+ plugins and 150+ components.";
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "Editora",
+      url: `${SITE_URL}/`,
+      description,
+      inLanguage: "en",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Editora",
+      alternateName: "Editora rich text editor",
+      url: `${SITE_URL}/`,
+      description,
+      image: `${SITE_URL}/og-image.png`,
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "Rich text editor / WYSIWYG editor library",
+      operatingSystem: "Any (browser, Node.js)",
+      license: "https://opensource.org/licenses/MIT",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      downloadUrl: "https://www.npmjs.com/package/@editora/core",
+      softwareHelp: "https://editora-ecosystem.netlify.app/docs/intro",
+      sameAs: [
+        "https://github.com/ajaykr089/Editora",
+        "https://www.npmjs.com/package/@editora/core",
+        "https://editora-ecosystem.netlify.app",
+      ],
+    },
+  ],
+};
+
+function head(route, isNotFound) {
+  const url = route.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${route.path}`;
+  const page = chunkAssets(route.source);
+  const lines = [
+    `<title>${esc(route.title)}</title>`,
+    `<meta name="description" content="${esc(route.description)}">`,
+    isNotFound
+      ? '<meta name="robots" content="noindex">'
+      : `<link rel="canonical" href="${url}">`,
+    isNotFound
+      ? ""
+      : '<meta name="robots" content="index, follow, max-image-preview:large">',
+    '<meta property="og:site_name" content="Editora">',
+    '<meta property="og:type" content="website">',
+    `<meta property="og:title" content="${esc(route.title)}">`,
+    `<meta property="og:description" content="${esc(route.description)}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${SITE_URL}/og-image.png">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="Editora rich text editor">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<meta name="twitter:title" content="${esc(route.title)}">`,
+    `<meta name="twitter:description" content="${esc(route.description)}">`,
+    `<meta name="twitter:image" content="${SITE_URL}/og-image.png">`,
+    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f8fa">',
+    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1015">',
+    // Page chunk and its imports, so the browser fetches them alongside the entry, not after it.
+    ...page.js
+      .filter((f) => !entryFiles.has(f))
+      .map((f) => `<link rel="modulepreload" href="/${f}">`),
+    ...page.css
+      .filter((f) => !entryFiles.has(f))
+      .map((f) => `<link rel="stylesheet" href="/${f}">`),
+  ];
+  if (route.path === "/") {
+    // Search engine ownership checks, carried over from the old home page.
+    lines.push(
+      '<meta name="google-site-verification" content="V_8PYagNIPKGlhnz6pYADRrmThuaZ-MpVU3MxMk9_Gw">',
+    );
+    lines.push(
+      '<meta name="msvalidate.01" content="9DE9CBB2C195ED321B95D19218575BD8">',
+    );
+    lines.push(
+      `<script type="application/ld+json">${json(structuredData)}</script>`,
+    );
+  }
+  return lines.filter(Boolean).join("\n    ");
+}
+
+const meta = await readMeta();
+const metaScript = `<script type="application/json" id="site-meta">${json(meta)}</script>`;
+
+async function write(route, outFile, isNotFound = false) {
+  const { html } = await render(route.path, meta);
+  const page = template
+    .replace("<!--app-head-->", head(route, isNotFound))
+    .replace("<!--app-html-->", html)
+    .replace("</body>", `  ${metaScript}\n  </body>`);
+  mkdirSync(dirname(outFile), { recursive: true });
+  writeFileSync(outFile, page);
+  console.log(
+    `  ${route.path.padEnd(14)} -> ${outFile.slice(client.length + 1)}`,
+  );
+}
+
+console.log(
+  `Pre-rendering (core ${meta.version || "n/a"}, stars ${meta.stars ?? "n/a"})`,
+);
+for (const route of routes) {
+  await write(
+    route,
+    route.path === "/"
+      ? join(client, "index.html")
+      : join(client, route.path.slice(1), "index.html"),
+  );
+}
+await write(notFound, join(client, "404.html"), true);
+
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync(
+  join(client, "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${routes
+    .map(
+      (r) =>
+        `  <url><loc>${SITE_URL}${r.path === "/" ? "/" : r.path}</loc><lastmod>${today}</lastmod></url>`,
+    )
+    .join("\n")}\n</urlset>\n`,
+);
+writeFileSync(
+  join(client, "robots.txt"),
+  `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`,
+);
+
+// The manifest is a build artefact, not something to publish.
+if (existsSync(join(client, ".vite")))
+  rmSync(join(client, ".vite"), { recursive: true });
+console.log("Done.");

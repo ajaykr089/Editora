@@ -1,0 +1,110 @@
+// Every outbound URL the shell uses lives here, so the link check has one list to verify.
+export const SITE_URL = "https://editora-free.netlify.app";
+export const DOCS_URL = "https://editora-ecosystem.netlify.app";
+export const STORYBOOK_URL = "https://editora-ecosystem-storybook.netlify.app";
+export const GITHUB_URL = "https://github.com/ajaykr089/Editora";
+export const NPM_URL = "https://www.npmjs.com/org/editora";
+
+export const docs = (path: string) => `${DOCS_URL}/docs/${path}`;
+
+export type NavItem = {
+  label: string;
+  href: string;
+  /** Opens another Editora site (docs or Storybook). */
+  external?: boolean;
+  /** Shown in search results under the label. */
+  hint?: string;
+};
+
+export const mainNav: NavItem[] = [
+  {
+    label: "Components",
+    href: "/components",
+    hint: "Every ui-react component, live",
+  },
+  {
+    label: "Blocks",
+    href: "/blocks",
+    hint: "Ready-made sections and admin templates",
+  },
+  {
+    label: "Editor",
+    href: "/editor",
+    hint: "Try the editor and its plugin presets",
+  },
+  { label: "Themes", href: "/themes", hint: "Build a theme and copy the CSS" },
+  {
+    label: "Docs",
+    href: docs("intro"),
+    external: true,
+    hint: "Guides and API reference",
+  },
+  {
+    label: "Playground",
+    href: STORYBOOK_URL,
+    external: true,
+    hint: "Every story in Storybook",
+  },
+];
+
+export type FooterColumn = { title: string; links: NavItem[] };
+
+export const footerColumns: FooterColumn[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Components", href: "/components" },
+      { label: "Blocks", href: "/blocks" },
+      { label: "Editor", href: "/editor" },
+      { label: "Themes", href: "/themes" },
+    ],
+  },
+  {
+    title: "Docs",
+    links: [
+      {
+        label: "Installation",
+        href: docs("getting-started/installation"),
+        external: true,
+      },
+      {
+        label: "Quick start",
+        href: docs("getting-started/quick-start"),
+        external: true,
+      },
+      { label: "API reference", href: docs("reference/api"), external: true },
+      { label: "CLI", href: docs("reference/cli"), external: true },
+      {
+        label: "Using Editora with AI",
+        href: docs("ai-usage"),
+        external: true,
+      },
+    ],
+  },
+  {
+    title: "Compare",
+    links: [
+      {
+        label: "Editor alternatives",
+        href: docs("getting-started/alternatives"),
+        external: true,
+      },
+      {
+        label: "UI kit alternatives",
+        href: docs("getting-started/ui-alternatives"),
+        external: true,
+      },
+      { label: "What's new", href: docs("whats-new"), external: true },
+    ],
+  },
+  {
+    title: "Community",
+    links: [
+      { label: "GitHub", href: GITHUB_URL, external: true },
+      { label: "Releases", href: `${GITHUB_URL}/releases`, external: true },
+      { label: "Issues", href: `${GITHUB_URL}/issues`, external: true },
+      { label: "npm", href: NPM_URL, external: true },
+      { label: "Storybook", href: STORYBOOK_URL, external: true },
+    ],
+  },
+];
