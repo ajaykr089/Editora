@@ -9,6 +9,8 @@ export type SiteMeta = {
   stars: number | null;
   /** Measured at build time: gzipped JS + CSS of the hero editor and its plugins. */
   editorKb: number | null;
+  /** The editor playground's presets: plugin count and measured gzipped size, from the build. */
+  presets?: Record<string, { count: number; kb: number | null }>;
 };
 
 type Props = Pick<SiteMeta, "version" | "stars"> & {

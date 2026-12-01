@@ -59,3 +59,12 @@
 .live-editor .rte-toolbar-button {
   flex-shrink: 0;
 }
+
+/* The default editor theme gives inline code and links fixed light-mode colours; follow the site. */
+.live-editor [contenteditable="true"] code {
+  color: inherit;
+  background: var(--sunk);
+}
+.live-editor [contenteditable="true"] a {
+  color: var(--link);
+}

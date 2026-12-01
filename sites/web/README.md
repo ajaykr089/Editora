@@ -55,6 +55,16 @@ npm run typecheck
 - `npm run check:links` also checks every guide and API link in the gallery. Links to new docs pages fail until
   the docs site is redeployed.
 
+## Editor playground and theme builder
+
+- `/editor` loads one of three presets, each its own chunk in `src/editor-page/presets`. The pre-render imports
+  them on the server to count their plugins and measures each chunk's gzipped JS and CSS, so the figures on
+  the preset buttons come from the build. The text is kept when the preset changes.
+- `/themes` uses the docs site's theme builder model (presets, contrast checks with fixes, CSS, React, Tailwind
+  and JSON output, share links). `scripts/sync-theme-model.mjs` copies it into `src/themes-page/model.generated.ts`
+  on every dev start and build (gitignored), so both builders make the same themes. The theme functions come
+  from `@editora/ui-core/runtime`, not the package root, which would load every component (2.1 MB).
+
 ## Tokens
 
 `src/styles/tokens.css` holds the shared tokens (ink, paper, highlighter) that the docs and Storybook will
