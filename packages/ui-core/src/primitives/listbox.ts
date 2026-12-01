@@ -144,8 +144,36 @@ export function scrollListboxItemIntoView(
   }
 }
 
-export function syncActiveDescendant(owner: HTMLElement | null, itemId?: string | null): void {
+type ActiveDescendantOwner = HTMLElement & { ariaActiveDescendantElement?: Element | null };
+
+/**
+ * Point `owner` (usually the input that keeps focus) at the active option, so screen readers announce
+ * it. Pass the option element where you can: an `aria-activedescendant` id only resolves inside the
+ * owner's own tree, so for an option outside it (an item slotted into a component whose input is in
+ * the shadow root) or one without an id, this uses the browser's element reference
+ * (`ariaActiveDescendantElement`) instead. A string is used as the id, as before.
+ */
+export function syncActiveDescendant(owner: HTMLElement | null, item?: HTMLElement | string | null): void {
   if (!owner) return;
-  if (itemId) owner.setAttribute('aria-activedescendant', itemId);
-  else owner.removeAttribute('aria-activedescendant');
+  const target = owner as ActiveDescendantOwner;
+  const canReference = 'ariaActiveDescendantElement' in target;
+
+  if (!item) {
+    owner.removeAttribute('aria-activedescendant');
+    if (canReference) target.ariaActiveDescendantElement = null;
+    return;
+  }
+  if (typeof item === 'string') {
+    owner.setAttribute('aria-activedescendant', item);
+    return;
+  }
+
+  const sameTree = !!item.id && item.getRootNode() === owner.getRootNode();
+  if (sameTree || (!canReference && item.id)) {
+    owner.setAttribute('aria-activedescendant', item.id);
+  } else if (canReference) {
+    target.ariaActiveDescendantElement = item;
+  } else {
+    owner.removeAttribute('aria-activedescendant');
+  }
 }

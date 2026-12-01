@@ -131,7 +131,7 @@ export class UIListbox extends UICollection {
       }
     });
 
-    syncActiveDescendant(options.owner || null, next?.id || null);
+    syncActiveDescendant(options.owner || null, next);
 
     if (!next) return null;
     if (options.scroll !== false) {
