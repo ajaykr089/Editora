@@ -21,6 +21,8 @@ export interface CleanPasteOptions {
   detectHeaderRows?: boolean;
   /** Plain text that looks like Markdown becomes headings, lists, tables... (default true). */
   markdown?: boolean;
+  /** Markdown task items: ☐ / ☑ glyphs (default) or Editora's checklist markup. */
+  taskList?: 'glyph' | 'checklist';
   /** Turn bare URLs in plain text into links (default true). */
   linkify?: boolean;
   /** Return plain text only: formatting is dropped, paragraphs kept (default false). */
@@ -130,7 +132,7 @@ export function cleanPaste(input: PasteInput, options: CleanPasteOptions = {}): 
 
   if (!html.trim()) {
     // Text needs no HTML parser, so this path also runs on a server without `parse`.
-    const converted = textToHtml(text, { markdown: options.markdown !== false && !options.plainText, linkify: options.linkify !== false && !options.plainText });
+    const converted = textToHtml(text, { markdown: options.markdown !== false && !options.plainText, linkify: options.linkify !== false && !options.plainText, taskList: options.taskList });
     return {
       html: converted.html,
       text: text.replace(/\r\n?/g, '\n').trim(),
