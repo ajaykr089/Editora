@@ -82,12 +82,21 @@ export function scrollListboxItemIntoView(
     return /(auto|scroll|overlay)/.test(overflow);
   };
 
-  let container: HTMLElement | null = item.parentElement;
+  // Walk the rendered (flat) tree: an item slotted into a component sits inside that component's
+  // scrolling list on screen, while its parentElement is the component's host outside it.
+  const flatParent = (node: HTMLElement): HTMLElement | null => {
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    const root = node.parentNode;
+    return root && 'host' in root ? ((root as ShadowRoot).host as HTMLElement) : null;
+  };
+
+  let container: HTMLElement | null = flatParent(item);
   while (container) {
     const canScrollY = isScrollable(container, 'y') && container.scrollHeight > container.clientHeight;
     const canScrollX = isScrollable(container, 'x') && container.scrollWidth > container.clientWidth;
     if (canScrollX || canScrollY) break;
-    container = container.parentElement;
+    container = flatParent(container);
   }
 
   if (!container) return;
