@@ -30,7 +30,7 @@ in the browser and in Node, and works from any format [`@editora/rich-text-conve
 reads (Tiptap, Lexical, Slate, HTML, Markdown...). `@editora/pdf/ui` adds `downloadPdf` and `openPdf`, and
 `npx @editora/pdf notes.md -o notes.pdf` converts files. [Try it live](./content-tools/pdf.md#try-it).
 
-`@editora/rich-text-convert` 0.2 and `@editora/docx` 0.2 carry **page breaks**: from Editora's page-break plugin,
+`@editora/rich-text-convert` 0.2 and [`@editora/docx`](./content-tools/docx.md) 0.2 (Word import and export) carry **page breaks**: from Editora's page-break plugin,
 Word, Google Docs and print stylesheets into Markdown, HTML, Word and PDF.
 
 ```bash
