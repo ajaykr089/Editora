@@ -53,9 +53,13 @@ The others work on the HTML you get out of the editor:
 ```js
 import { toEmailHtml } from '@editora/email-html';
 import { convert, read } from '@editora/rich-text-convert';
+import { writePdf } from '@editora/pdf';
 
 const html = editor.getContent();
 const email = toEmailHtml(html, { title: 'Weekly update' }); // { html, text, warnings }
 const { output: markdown } = convert(html, { from: 'html', to: 'markdown' });
-const { data: pdf } = await writePdf(read(html, 'html'), { title: 'Weekly update' }); // import { writePdf } from '@editora/pdf'
+const { data: pdf } = await writePdf(read(html, 'html'), { title: 'Weekly update' }); // { data, pageCount, pdfua, warnings }
 ```
+
+For a download button with a report card, use `downloadPdf` from `@editora/pdf/ui`; the [PDF export page](./pdf)
+has a live example.
