@@ -11,6 +11,8 @@ const style = `
     --ui-aspect-color: var(--ui-color-text, #0f172a);
     --ui-aspect-muted: var(--ui-color-muted, #526175);
     --ui-aspect-accent: var(--ui-color-primary, #2563eb);
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-aspect-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-aspect-accent) 45%, var(--ui-color-text-strong, var(--ui-aspect-color))));
     --ui-aspect-empty-bg: var(--base-aspect-ratio-empty-bg, color-mix(in srgb, var(--ui-aspect-accent) 9%, transparent));
     --ui-aspect-shadow: var(--base-aspect-ratio-shadow, none);
     --ui-aspect-fit: cover;
@@ -74,6 +76,13 @@ const style = `
 
   :host([tone='info']) {
     --ui-aspect-accent: var(--ui-color-primary, #2563eb);
+  }
+
+  /* Other accents mix their own text. */
+  :host([tone='success']),
+  :host([tone='warning']),
+  :host([tone='danger']) {
+    --ui-aspect-accent-text: color-mix(in srgb, var(--ui-aspect-accent) 45%, var(--ui-color-text-strong, var(--ui-aspect-color)));
   }
 
   :host([tone='success']) {
@@ -204,7 +213,7 @@ const style = `
     letter-spacing: 0.02em;
     text-transform: uppercase;
     line-height: 1.2;
-    color: color-mix(in srgb, var(--ui-aspect-accent) 45%, var(--ui-color-text-strong, var(--ui-aspect-color)));
+    color: var(--ui-aspect-accent-text);
     background: color-mix(in srgb, var(--ui-aspect-accent) 14%, var(--ui-color-surface, #ffffff));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-aspect-accent) 24%, transparent);
     pointer-events: none;

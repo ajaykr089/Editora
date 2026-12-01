@@ -18,7 +18,9 @@ const style = `
     --ui-avatar-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
     --ui-avatar-accent: var(--ui-color-primary, #2563eb);
     --ui-avatar-badge-bg: color-mix(in srgb, var(--ui-avatar-accent) 14%, var(--ui-color-surface, #ffffff));
-    --ui-avatar-badge-color: color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-avatar-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-text-strong, #0f172a)));
+    --ui-avatar-badge-color: var(--ui-avatar-accent-text);
     --ui-avatar-badge-radius: var(--base-avatar-badge-radius, 999px);
     color-scheme: light dark;
   }
@@ -60,9 +62,18 @@ const style = `
     --ui-avatar-accent: var(--ui-color-danger, #dc2626);
   }
 
+  /* Other accents mix their own text. */
+  :host([tone="success"]),
+  :host([tone="warning"]),
+  :host([tone="danger"]),
+  :host([state="error"]),
+  :host([state="success"]) {
+    --ui-avatar-accent-text: color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-text-strong, #0f172a));
+  }
+
   :host([variant="surface"]) {
     --ui-avatar-bg: var(--ui-avatar-bg-base);
-    --ui-avatar-color: color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    --ui-avatar-color: var(--ui-avatar-accent-text);
   }
 
   :host([variant="soft"]) {
@@ -81,7 +92,7 @@ const style = `
   :host([variant="outline"]) {
     --ui-avatar-bg: color-mix(in srgb, var(--ui-color-surface, #ffffff) 88%, transparent);
     --ui-avatar-border: 1px solid color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-border, rgba(15, 23, 42, 0.14)));
-    --ui-avatar-color: color-mix(in srgb, var(--ui-avatar-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    --ui-avatar-color: var(--ui-avatar-accent-text);
     --ui-avatar-ring: none;
   }
 

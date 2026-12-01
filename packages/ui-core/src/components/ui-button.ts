@@ -27,7 +27,8 @@ const style = `
     --ui-btn-easing: var(--ui-motion-easing, cubic-bezier(0.2, 0.8, 0.2, 1));
 
     --ui-btn-accent: var(--ui-color-primary, #2563eb);
-    --ui-btn-accent-text: color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text)));
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-btn-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text))));
     --ui-btn-accent-soft: color-mix(in srgb, var(--ui-btn-accent) 10%, var(--ui-color-surface, #ffffff));
 
     --ui-btn-surface: var(--ui-color-surface, #ffffff);
@@ -85,6 +86,17 @@ const style = `
 
   :host([theme="brand"]) {
     --ui-btn-accent: color-mix(in srgb, var(--ui-color-primary, #2563eb) 78%, #0ea5e9 22%);
+  }
+
+  /* Other accents mix their own text. */
+  :host([tone="neutral"]),
+  :host([tone="success"]),
+  :host([tone="warning"]),
+  :host([tone="danger"]),
+  :host([state="error"]),
+  :host([state="success"]),
+  :host([theme="brand"]) {
+    --ui-btn-accent-text: color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text)));
   }
 
   /* Recipes restyle the coloured variants (primary, danger, success, warning); secondary and ghost stay neutral. */
@@ -279,18 +291,21 @@ const style = `
     --ui-btn-accent: var(--ui-color-danger, #dc2626);
     --ui-btn-fill: color-mix(in srgb, var(--ui-btn-accent) 80%, #000000);
     --ui-btn-on-accent: #ffffff;
+    --ui-btn-accent-text: color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text)));
   }
 
   .btn--success {
     --ui-btn-accent: var(--ui-color-success, #15803d);
     --ui-btn-fill: color-mix(in srgb, var(--ui-btn-accent) 76%, #000000);
     --ui-btn-on-accent: #ffffff;
+    --ui-btn-accent-text: color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text)));
   }
 
   /* The warning colour is often amber, which needs dark text. */
   .btn--warning {
     --ui-btn-accent: var(--ui-color-warning, #b45309);
     --ui-btn-on-accent: var(--ui-color-foreground-on-warning, #ffffff);
+    --ui-btn-accent-text: color-mix(in srgb, var(--ui-btn-accent) 45%, var(--ui-color-text-strong, var(--ui-btn-text)));
   }
 
   /* Secondary: a neutral surface with a hairline border. */
