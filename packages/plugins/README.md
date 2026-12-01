@@ -93,7 +93,7 @@ Create the plugins once, outside the component or with `useMemo`, so the editor 
 | Import from | You get |
 | --- | --- |
 | `@editora/plugins` | All 56 plugins. |
-| `@editora/plugins/lite` | The 27 common plugins: formatting, lists, links, tables, colours, fonts, history. |
+| `@editora/plugins/lite` | The 29 common plugins: formatting, lists, links, tables, colours, fonts, history. |
 | `@editora/plugins/enterprise` | The 22 advanced plugins: review, workflow, structured authoring, import and export. |
 | `@editora/plugins/<subpath>` | One plugin, such as `@editora/plugins/bold`. |
 

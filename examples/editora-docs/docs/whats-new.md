@@ -1,11 +1,26 @@
 ---
-title: "What's new in the UI kit"
-description: "New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+title: "What's new"
+description: "New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
 ---
 
-# What's new in the UI kit
+# What's new
+
+## In the editor
+
+`@editora/plugins` 1.3 adds two plugins that every modern editor has:
+
+- [Find and replace](./plugins/find-replace.md): Cmd/Ctrl+F opens a panel that highlights every match, with match case, whole words and regular expressions. Replace one match or all of them, each as one undo step. Also as `@editora/find-replace`.
+- [Markdown shortcuts](./plugins/markdown-shortcuts.md): type `## ` for a heading, `- ` for a list, `**bold**` for bold, and the editor formats it as you go. Undo, or Backspace straight after, leaves what you typed. Also as `@editora/markdown-shortcuts`.
+
+```bash
+npm install @editora/plugins@^1.3.0 @editora/react@^1.1.4
+```
+
+With `<editora-editor>`, add `findReplace` to `toolbar-items` and `markdownShortcuts` to `plugins` (`@editora/core` 1.3).
+
+## In the UI kit
 
 The UI kit grew a lot from **0.6 to 0.9** (`@editora/ui-core`, `@editora/ui-react`) and **1.1 to 1.4** (`@editora/cli`). The aim was to cover everything you would reach for in shadcn/ui or Radix, and to be ready for production use. This page lists the new pieces and links to their docs. Every change, with details, is in the [changelogs on GitHub](https://github.com/ajaykr089/Editora/releases).
 
@@ -14,7 +29,7 @@ npm install @editora/ui-react@^0.9.0     # React
 npm install @editora/ui-core@^0.9.0      # any framework, or none
 ```
 
-## New components
+### New components
 
 26 new custom elements in `@editora/ui-core`, with React wrappers in `@editora/ui-react`:
 
@@ -29,7 +44,7 @@ npm install @editora/ui-core@^0.9.0      # any framework, or none
 
 `Button` also gained the `outline`, `soft`, `surface` and `link` looks.
 
-## Headless hooks
+### Headless hooks
 
 21 `useHeadless*` hooks (and matching `create*` controllers in `@editora/ui-core/headless` for code without React) give you the behaviour of a component on **your own markup and styles**. That covers WAI-ARIA roles, keyboard, focus, dismissal, positioning and form values. They are built for Tailwind or any CSS of your own:
 
@@ -37,7 +52,7 @@ Dialog, popover, menu, context menu, tabs, listbox, select, combobox, accordion,
 
 They work by keyboard, mouse and touch, and are tested in Chromium, Firefox and WebKit. Read the [headless hooks guide](./ui-react/headless.md), or follow the [tutorial](./tutorials/headless-with-tailwind.md).
 
-## `asChild`
+### `asChild`
 
 `Popover.Trigger`, `HoverCard.Trigger`, `Dropdown.Trigger`, `Menu.Trigger`, `Accordion.Trigger`, `NavigationMenu.Trigger` and `NavigationMenu.Link` take `asChild`: they render your element (a router `<Link>`, your own button) with their behaviour merged in.
 
@@ -47,7 +62,7 @@ They work by keyboard, mouse and touch, and are tested in Chromium, Firefox and 
 </NavigationMenu.Link>
 ```
 
-## Blocks
+### Blocks
 
 13 page sections to copy into your app and edit: sign in, sign up, settings profile, dashboard, app shell, chat, pricing, orders table, checkout, team members, FAQ, empty state and 404. All of them work in light and dark themes and pass an axe check.
 
@@ -57,7 +72,7 @@ npx @editora/cli add block-pricing
 
 See [Blocks](./ui-react/blocks.md) and the [blocks tutorial](./tutorials/build-pages-from-blocks.md).
 
-## Copy the source, the shadcn way
+### Copy the source, the shadcn way
 
 `@editora/cli` copies a component's source into your project, so you own it:
 
@@ -68,7 +83,7 @@ See [Blocks](./ui-react/blocks.md) and the [blocks tutorial](./tutorials/build-p
 
 See the [CLI reference](./reference/cli.md).
 
-## Vue, Svelte, Angular and editor support
+### Vue, Svelte, Angular and editor support
 
 `@editora/ui-core` now ships:
 
@@ -78,7 +93,7 @@ See the [CLI reference](./reference/cli.md).
 
 See [Vue, Svelte, Angular and plain HTML](./ui-core/frameworks.md).
 
-## Theming
+### Theming
 
 - **[Theme builder](./theming/theme-builder.mdx):** pick a brand colour, light or dark, radius, density and font, check the contrast, and copy the theme as React or CSS.
 - **[Tailwind preset](./theming/tailwind.md):** utilities that read the theme tokens (`bg-ui-surface`, `text-ui-muted` …) for Tailwind v3 and v4.
@@ -86,7 +101,7 @@ See [Vue, Svelte, Angular and plain HTML](./ui-core/frameworks.md).
 
 Follow the [theming tutorial](./tutorials/theme-your-app.md).
 
-## Fixes worth knowing
+### Fixes worth knowing
 
 - **Touch:** the slider, the scroll-area thumbs and toast swipes work on touch screens. A long press opens a context menu on touch screens, iOS included (it has no `contextmenu` event), and lifting the finger no longer closes it.
 - **Screen readers:** the select's list is named by its label, and toasts are announced through a live region that exists before they appear.

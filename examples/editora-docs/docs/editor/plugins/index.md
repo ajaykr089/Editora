@@ -81,10 +81,10 @@ Use root exports for fast integration, subpath exports for bundle control, `lite
 
 | Surface | Type | Notes |
 | --- | --- | --- |
-| Formatting/structure factories | Plugin exports | `HeadingPlugin`, `BoldPlugin`, `ItalicPlugin`, `UnderlinePlugin`, `StrikethroughPlugin`, `ListPlugin`, `ChecklistPlugin`, `BlockquotePlugin`, `CodePlugin`, `ClearFormattingPlugin` |
+| Formatting/structure factories | Plugin exports | `HeadingPlugin`, `BoldPlugin`, `ItalicPlugin`, `UnderlinePlugin`, `StrikethroughPlugin`, `ListPlugin`, `ChecklistPlugin`, `BlockquotePlugin`, `CodePlugin`, `ClearFormattingPlugin`, `MarkdownShortcutsPlugin` |
 | Typography/style factories | Plugin exports | `FontSizePlugin`, `FontFamilyPlugin`, `TextAlignmentPlugin`, `TextColorPlugin`, `BackgroundColorPlugin`, `LineHeightPlugin`, `IndentPlugin`, `DirectionPlugin`, `CapitalizationPlugin` |
 | Content insertion factories | Plugin exports | `LinkPlugin`, `TablePlugin`, `MathPlugin`, `SpecialCharactersPlugin`, `EmojisPlugin`, `EmbedIframePlugin`, `AnchorPlugin` |
-| Workflow factories | Plugin exports | `HistoryPlugin`, `PreviewPlugin`, `FullscreenPlugin`, `PrintPlugin`, `PageBreakPlugin`, `CodeSamplePlugin`, `MergeTagPlugin`, `FootnotePlugin`, `TemplatePlugin` |
+| Workflow factories | Plugin exports | `HistoryPlugin`, `FindReplacePlugin`, `PreviewPlugin`, `FullscreenPlugin`, `PrintPlugin`, `PageBreakPlugin`, `CodeSamplePlugin`, `MergeTagPlugin`, `FootnotePlugin`, `TemplatePlugin` |
 | Collaboration/quality factories | Plugin exports | `CommentsPlugin`, `SpellCheckPlugin`, `A11yCheckerPlugin` |
 | Manager-backed factories | Plugin exports | `MediaManagerPlugin`, `DocumentManagerPlugin` |
 | Manager config helpers | Functions | `setMediaManagerConfig`, `getMediaManagerConfig`, `setDocumentManagerConfig`, `getDocumentManagerConfig` |

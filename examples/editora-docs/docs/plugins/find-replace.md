@@ -37,6 +37,26 @@ With the web component, add `findReplace` to the toolbar and the plugin loads wi
 
 Load `HistoryPlugin` too, so a replacement can be undone.
 
+## Try it
+
+Click into the editor and press Cmd+F (Ctrl+F on Windows and Linux), or use the magnifier button.
+
+```tsx live
+function FindReplaceDemo() {
+  const plugins = React.useMemo(
+    () => [BoldPlugin(), ItalicPlugin(), HistoryPlugin(), FindReplacePlugin()],
+    [],
+  );
+
+  return (
+    <EditoraEditor
+      plugins={plugins}
+      defaultValue="<h2>Release notes</h2><p>The <b>editor</b> now ships find and replace. Every editor on the page gets its own panel.</p><p>Editors can search with match case, whole words, or a regular expression like 2026-11-30.</p>"
+    />
+  );
+}
+```
+
 ## Keys
 
 | Keys | Where | Action |

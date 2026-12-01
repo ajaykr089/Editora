@@ -30,6 +30,9 @@ import "@editora/plugins/styles.css";
 | `LinkPlugin`, `TablePlugin`, `AnchorPlugin`, `EmbedIframePlugin` | Plugin factories | Insertion/structure plugins |
 | `BlockquotePlugin`, `CodePlugin`, `CodeSamplePlugin` | Plugin factories | Quote/code tooling |
 | `ClearFormattingPlugin` | Plugin factory | Formatting reset behavior |
+| `FindReplacePlugin` | Plugin factory | Find and replace panel (Cmd/Ctrl+F) with match case, whole words and regular expressions |
+| `findInElement`, `replaceAllInElement` | Functions | Search and replace any element without the panel |
+| `MarkdownShortcutsPlugin` | Plugin factory | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more |
 | `FontSizePlugin`, `FontFamilyPlugin`, `LineHeightPlugin` | Plugin factories | Typography controls |
 | `TextAlignmentPlugin`, `IndentPlugin`, `DirectionPlugin`, `CapitalizationPlugin` | Plugin factories | Layout + writing direction controls |
 | `TextColorPlugin`, `BackgroundColorPlugin` | Plugin factories | Color tooling |
@@ -42,7 +45,7 @@ import "@editora/plugins/styles.css";
 | `setDocumentManagerConfig/getDocumentManagerConfig` | Functions | Document manager runtime config |
 | `setGlobalApiConfig/getGlobalApiConfig/getGlobalApiHeaders/buildApiUrl` | Functions | Shared API config layer |
 | `ApiConfig`, `MediaManagerConfig`, `DocumentManagerConfig` | Type exports | Config contracts |
-| `@editora/plugins/lite` | Entry export | The 27 common plugins: formatting, lists, links, tables, colours, fonts, history |
+| `@editora/plugins/lite` | Entry export | The 29 common plugins: formatting, lists, links, tables, colours, fonts, history |
 | `@editora/plugins/enterprise` | Entry export | Advanced/specialized workflow, compliance, and QA plugins |
 | `@editora/plugins/<plugin-name>` | Subpath exports | One plugin per import, such as `@editora/plugins/bold` |
 | `@editora/plugins/styles.css` | CSS export | Plugin UI styles (table toolbar, dialogs, color pickers) |

@@ -35,6 +35,30 @@ With the web component, name it in `plugins`:
 <editora-editor plugins="bold italic heading list blockquote history markdownShortcuts"></editora-editor>
 ```
 
+## Try it
+
+Type `## ` for a heading, `- ` for a list, or `**bold**`, then press Backspace straight after a shortcut to get the Markdown back.
+
+```tsx live
+function MarkdownShortcutsDemo() {
+  const plugins = React.useMemo(
+    () => [
+      HeadingPlugin(),
+      BoldPlugin(),
+      ItalicPlugin(),
+      ListPlugin(),
+      ChecklistPlugin(),
+      BlockquotePlugin(),
+      HistoryPlugin(),
+      MarkdownShortcutsPlugin(),
+    ],
+    [],
+  );
+
+  return <EditoraEditor plugins={plugins} defaultValue="<p>Start typing Markdown here.</p>" />;
+}
+```
+
 ## Shortcuts
 
 At the start of a paragraph, followed by a space:
