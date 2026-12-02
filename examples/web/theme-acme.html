@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width, initial-scale=1.0">
  <title>Editora Acme Theme Demo</title>
  <link rel="stylesheet" href="assets/css/style.css">
- <link rel="stylesheet" href="../../packages/themes/src/themes/acme.css">
+ <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@editora/themes@1/src/themes/acme.css">
  <style>
  .grid {
  display: grid;
@@ -37,7 +37,8 @@
 <body>
     <a href="#main-content" class="skip-link">Skip to content</a>
  <div class="container" style="padding: 24px 0;">
- <h1>Acme Theme Verification</h1>
+ <a id="main-content" tabindex="-1"></a>
+<h1>Acme Theme Verification</h1>
  <p>Compare default, dark, and acme themes side-by-side on web components.</p>
 
  <div class="grid">
@@ -82,8 +83,8 @@
  </div>
  </div>
 
- <script type="module" src="../../packages/core/dist/webcomponent.js"></script>
- <link rel="stylesheet" href="../../packages/core/dist/webcomponent.min.css">
+ <script type="module" src="https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.js"></script>
+ <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.min.css">
     <script src="assets/js/search-index.js"></script>
     <script src="assets/js/site-enhancements.js"></script>
 </body>
