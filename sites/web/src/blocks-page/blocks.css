@@ -1,0 +1,121 @@
+/* Blocks page: each block in a framed stage with its install command; templates as screenshots. */
+.blocks-page {
+  display: grid;
+  gap: 64px;
+}
+.blocks-page .page-head .cmd-line {
+  max-width: 520px;
+}
+.bk-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -32px;
+}
+.bk-toc a {
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 13px;
+  text-decoration: none;
+}
+.bk-toc a:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.bk,
+.bk-templates {
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+.bk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.bk-head h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bk-head p {
+  color: var(--ink-2);
+  max-width: 70ch;
+  margin-top: 4px;
+}
+.bk-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--link);
+  text-decoration: none;
+}
+.bk-stage {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--ui-color-background, var(--paper));
+  min-height: 320px;
+  max-height: 760px;
+  overflow: auto;
+  min-width: 0;
+}
+.bk-wait {
+  height: 320px;
+  background: linear-gradient(var(--sunk), var(--sunk)) 16px 16px / 40% 24px
+    no-repeat;
+}
+.bk .cmd-line {
+  max-width: 520px;
+}
+.bk-note {
+  color: var(--ink-3);
+  font-size: var(--t-xs);
+  max-width: 70ch;
+}
+.tpl {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  gap: 28px;
+  align-items: start;
+  padding-block: 24px;
+  border-top: 1px solid var(--line);
+}
+.tpl-copy {
+  display: grid;
+  gap: 10px;
+}
+.tpl-copy h3 {
+  font-size: var(--t-lg);
+}
+.tpl-stack {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.tpl-copy p {
+  color: var(--ink-2);
+}
+.tpl-shots {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tpl-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-float);
+}
+@media (max-width: 860px) {
+  .tpl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

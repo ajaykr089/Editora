@@ -1,0 +1,78 @@
+import type * as React from "react";
+
+export type RouteDef = {
+  path: string;
+  /** Full document title. */
+  title: string;
+  description: string;
+  /** The page module, as Vite's manifest names it, so the pre-render can preload its chunk. */
+  source: string;
+  load: () => Promise<{ default: React.ComponentType }>;
+};
+
+const suffix = " | Editora";
+
+// Titles and descriptions name what people search for (React UI components, rich text editor, WYSIWYG,
+// admin template, theme builder) in plain words. Titles stay under 60 characters and descriptions near
+// 155, so search results show them whole.
+export const routes: RouteDef[] = [
+  {
+    path: "/",
+    // Kept from the old home page so the page's search ranking carries over.
+    title: "Editora: Free Open-Source Rich Text Editor for React & JS",
+    description:
+      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 58 editor plugins, 154 components, web components, typed and server-render safe.",
+    source: "src/pages/Home.tsx",
+    load: () => import("./pages/Home"),
+  },
+  {
+    path: "/components",
+    title: `React UI Components: 154 Free and Accessible${suffix}`,
+    description:
+      "154 free, MIT-licensed React UI components with web component versions: forms, data tables, charts, date pickers, dialogs. Live previews and docs.",
+    source: "src/pages/Components.tsx",
+    load: () => import("./pages/Components"),
+  },
+  {
+    path: "/blocks",
+    title: `React Blocks and Admin Dashboard Templates${suffix}`,
+    description:
+      "Copy-paste React page sections (dashboard, sign in, pricing, checkout, settings, team) and two free admin dashboard templates built with Editora UI.",
+    source: "src/pages/Blocks.tsx",
+    load: () => import("./pages/Blocks"),
+  },
+  {
+    path: "/editor",
+    title: `Rich Text Editor Playground for React${suffix}`,
+    description:
+      "Try a free React rich text (WYSIWYG) editor in the browser: switch between 11, 29 and 57 plugins, see each preset's bundle size and copy the code.",
+    source: "src/pages/Editor.tsx",
+    load: () => import("./pages/Editor"),
+  },
+  {
+    path: "/themes",
+    title: `Theme Builder for React UI and Editor${suffix}`,
+    description:
+      "Build light and dark themes for Editora's React components and editor: colours, radius, density and fonts, with WCAG contrast checks. Copy CSS or React.",
+    source: "src/pages/Themes.tsx",
+    load: () => import("./pages/Themes"),
+  },
+];
+
+export const notFound: RouteDef = {
+  path: "/404",
+  title: `Page not found${suffix}`,
+  description: "This page does not exist.",
+  source: "src/pages/NotFound.tsx",
+  load: () => import("./pages/NotFound"),
+};
+
+export function normalizePath(pathname: string) {
+  const p = pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "");
+  return p === "" ? "/" : p;
+}
+
+export function matchRoute(pathname: string): RouteDef {
+  const path = normalizePath(pathname);
+  return routes.find((r) => r.path === path) ?? notFound;
+}

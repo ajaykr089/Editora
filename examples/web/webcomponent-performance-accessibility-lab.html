@@ -163,7 +163,8 @@
     <a href="#main-content" class="skip-link">Skip to content</a>
  <div class="shell">
  <section class="card">
- <h1>Webcomponent Performance + Accessibility Lab</h1>
+ <a id="main-content" tabindex="-1"></a>
+<h1>Webcomponent Performance + Accessibility Lab</h1>
  <p class="sub">Validates <code>performance</code> + <code>accessibility</code> config across multiple instances.</p>
  </section>
 
@@ -242,8 +243,8 @@
 
  const loadBundle = async () => {
  try {
- await import('../../packages/core/dist/webcomponent.js');
- append('Loaded local bundle: ../../packages/core/dist/webcomponent.js');
+ await import('https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.js');
+ append('Loaded local bundle: https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.js');
  } catch (localError) {
  append(`Local bundle failed: ${localError}`);
  await import('https://cdn.jsdelivr.net/npm/@editora/core/dist/webcomponent.js');

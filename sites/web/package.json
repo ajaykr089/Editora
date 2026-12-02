@@ -1,0 +1,42 @@
+{
+  "name": "editora-site",
+  "private": true,
+  "version": "0.0.0",
+  "description": "editora-free.netlify.app: the Editora home page, component gallery and playgrounds.",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "npm run build:tokens && vite",
+    "build": "npm run build:tokens && vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server && node scripts/prerender.mjs && node scripts/ai-files.mjs && node scripts/legacy.mjs",
+    "build:tokens": "node scripts/build-tokens.mjs && node scripts/sync-theme-model.mjs && node scripts/sync-shared-tokens.mjs",
+    "check:tokens": "node scripts/sync-shared-tokens.mjs --check",
+    "build:components": "node scripts/build-components.mjs",
+    "preview": "node scripts/serve.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "audit:links": "node scripts/audit-links.mjs site",
+    "audit:docs-links": "node scripts/audit-links.mjs docs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@editora/core": "1.4.0",
+    "@editora/plugins": "1.4.0",
+    "@editora/react": "1.1.4",
+    "@editora/themes": "1.1.2",
+    "@editora/ui-core": "0.9.4",
+    "@editora/ui-react": "0.9.1",
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource-variable/schibsted-grotesk": "5.2.8",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "5.0.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  }
+}

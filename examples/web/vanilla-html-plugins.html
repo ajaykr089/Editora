@@ -99,7 +99,7 @@
  ↷ Redo
  </button>
  </div>
- <div id="editor" class="editor-content" contenteditable="true"></div>
+ <editora-editor id="editor" class="editor-content"><p>Welcome to Editora! This example loads plugins separately for better performance.</p></editora-editor>
  </div>
 
  <div class="info">
@@ -131,47 +131,6 @@
  <!-- Individual Plugins (when available) -->
  <!-- <script src="https://cdn.jsdelivr.net/npm/@editora/plugins/dist/plugins.min.js"></script> -->
 
- <script>
- // Initialize the editor with core plugins
- const editor = new Editora.Editor({
- element: document.getElementById('editor'),
- content: '<p>Welcome to Editora! This example loads plugins separately for better performance.</p>',
- shortcuts: true,
- plugins: [
- // Core plugins are included in the core bundle
- // Additional plugins would be loaded here when available
- ]
- });
-
- // Listen to content changes
- editor.on('change', (content) => {
- console.log('Content updated:', content);
- });
-
- // Programmatic API examples
- window.getContent = () => {
- console.log('Current content:', editor.getContent());
- alert('Check console for content');
- };
-
- window.setContent = (html) => {
- editor.setContent(html);
- };
-
- // Example: Dynamic plugin loading (when plugins are available)
- window.loadAdditionalPlugins = async () => {
- try {
- // This would load additional plugins dynamically
- // const { TablePlugin, CodePlugin } = await import('https://cdn.jsdelivr.net/npm/@editora/plugins/dist/plugins.min.js');
- // editor.addPlugin(TablePlugin());
- // editor.addPlugin(CodePlugin());
- console.log('Additional plugins would be loaded here');
- alert('Dynamic plugin loading example - check console');
- } catch (error) {
- console.error('Failed to load plugins:', error);
- }
- };
- </script>
  </main>
 
  <!-- Footer -->
@@ -203,7 +162,7 @@
                         <li><a href="https://github.com/ajaykr089/Editora" target="_blank" rel="noopener">GitHub</a></li>
                         <li><a href="https://www.npmjs.com/package/@editora/core" target="_blank" rel="noopener">npm Package</a></li>
                         <li><a href="https://github.com/ajaykr089/Editora/issues" target="_blank" rel="noopener">Report Issues</a></li>
-                        <li><a href="https://github.com/ajaykr089/Editora/discussions" target="_blank" rel="noopener">Discussions</a></li>
+                        <li><a href="https://github.com/ajaykr089/Editora/issues" target="_blank" rel="noopener">Issues</a></li>
                     </ul>
                 </div>
                 <div class="footer-section">

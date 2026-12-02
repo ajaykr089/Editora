@@ -1,0 +1,4 @@
+node_modules
+dist
+src/styles/ui-theme.generated.css
+src/themes-page/model.generated.ts

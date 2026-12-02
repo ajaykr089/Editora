@@ -1,0 +1,31 @@
+# Netlify settings for the Editora site once its base directory is set to sites/web.
+# On a custom domain, set SITE_URL (for example https://editora.dev) under build environment variables.
+# Until then this file has no effect: the live site still deploys the old examples/web page.
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Markdown pages and llms.txt are for people and AI agents to read as text.
+[[headers]]
+  for = "/*.md"
+  [headers.values]
+    Content-Type = "text/markdown; charset=utf-8"
+
+[[headers]]
+  for = "/llms*.txt"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"

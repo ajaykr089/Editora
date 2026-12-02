@@ -308,6 +308,7 @@
  <h3>Editor A (Light)</h3>
  <div id="metaA" class="meta">Waiting...</div>
  </header>
+    <a id="main-content" tabindex="-1"></a>
  <editora-editor
  id="editorA"
  height="500"
@@ -397,8 +398,8 @@
 
  async function loadBundle() {
  try {
- injectCss('../../packages/core/dist/webcomponent.min.css');
- await import('../../packages/core/dist/webcomponent.js');
+ injectCss('https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.min.css');
+ await import('https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.js');
  setBundleStatus('Bundle: local dist');
  appendLog('Loaded local bundle.');
  } catch (error) {

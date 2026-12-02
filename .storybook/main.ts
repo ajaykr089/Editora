@@ -4,6 +4,8 @@ import path from 'path';
 
 const config: StorybookConfig = {
   stories: ['./stories/**/*.stories.@(js|jsx|ts|tsx)'],
+  // Storybook takes favicon.svg from a static folder: this one is the Editora mark.
+  staticDirs: ['./brand'],
   docs: {
     autodocs: true,
   },
@@ -20,6 +22,10 @@ const config: StorybookConfig = {
   framework: {
     name: '@storybook/react-vite',
     options: {},
+  },
+  core: {
+    // Storybook's own "what's new" popup sat over the sidebar of a branded, public Storybook.
+    disableWhatsNewNotifications: true,
   },
   async viteFinal(config) {
     return mergeConfig(config, {

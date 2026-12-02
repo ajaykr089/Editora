@@ -1,11 +1,11 @@
 /* ============================================================
    Editora Docs — Design System
-   Aesthetic: Radix/shadcn — neutral grays, sharp borders, dense
-   Single sans system + mono for structural/code elements.
-   Accent: warm ochre — evokes ink/editing without generic SaaS blue.
+   The shared Editora palette (ink, paper and a highlighter, from editora-tokens.css, copied from
+   sites/web) mapped onto Infima and the --et-* tokens below. Links in the logo blue; the highlighter
+   marks the current page and selections.
    ============================================================ */
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+/* Fonts are self-hosted: see src/css/fonts.js. */
 
 /*
    Infima declares its base tokens on `:root:not(#\#):not(#\#)` — a specificity
@@ -16,40 +16,41 @@
 :root,
 :root:not(#\#):not(#\#) {
   /* ── Typography ─────────────────────────────────────────── */
-  --ifm-font-family-base: "Inter", -apple-system, "Segoe UI", sans-serif;
-  --ifm-font-family-monospace: "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
-  --ifm-heading-font-family: "Inter", -apple-system, "Segoe UI", sans-serif;
+  --ifm-font-family-base: var(--f-body);
+  --ifm-font-family-monospace: var(--f-mono);
+  --ifm-heading-font-family: var(--f-display);
   --ifm-heading-font-weight: 700;
   --ifm-font-weight-bold: 600;
   --ifm-code-font-size: 87%;
   --ifm-heading-line-height: 1.15;
   --ifm-line-height-base: 1.6;
 
-  /* ── Accent — warm ochre, not teal/blue/purple ────────────── */
-  --ifm-color-primary: #B45309;
-  --ifm-color-primary-dark: #984807;
-  --ifm-color-primary-darker: #8F4307;
-  --ifm-color-primary-darkest: #763706;
-  --ifm-color-primary-light: #CA5E0F;
-  --ifm-color-primary-lighter: #D16A1E;
-  --ifm-color-primary-lightest: #DD8540;
+  /* ── Accent — the logo blue for links; the highlighter is used for marks ── */
+  --ifm-color-primary: #2f5bea;
+  --ifm-color-primary-dark: #2a52d3;
+  --ifm-color-primary-darker: #2850c7;
+  --ifm-color-primary-darkest: #2142a4;
+  --ifm-color-primary-light: #4a6fed;
+  --ifm-color-primary-lighter: #5679ee;
+  --ifm-color-primary-lightest: #7a95f1;
 
-  /* ── Neutral scale — true grays, Radix-style ──────────────── */
-  --et-gray-50:  #FAFAFA;
-  --et-gray-100: #F4F4F5;
-  --et-gray-200: #E4E4E7;
-  --et-gray-300: #D4D4D8;
-  --et-gray-400: #A1A1AA;
-  --et-gray-500: #71717A;
-  --et-gray-600: #52525B;
-  --et-gray-700: #3F3F46;
-  --et-gray-800: #27272A;
-  --et-gray-900: #18181B;
-  --et-gray-950: #09090B;
+  /* ── Neutral scale — the shared cool graphite; token steps flip with the theme ── */
+  --et-gray-50:  var(--paper);
+  --et-gray-100: var(--sunk);
+  --et-gray-200: var(--line);
+  --et-gray-300: var(--line-strong);
+  --et-gray-400: #9aa0ad;
+  --et-gray-500: var(--ink-3);
+  --et-gray-600: var(--ink-2);
+  --et-gray-700: #343846;
+  --et-gray-800: #22252e;
+  --et-gray-900: var(--ink);
+  --et-gray-950: #0b0c10;
 
-  --ifm-background-color: var(--et-gray-50);
-  --ifm-background-surface-color: #FFFFFF;
-  --ifm-card-background-color: #FFFFFF;
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--surface);
+  --ifm-card-background-color: var(--surface);
+  --ifm-font-color-base: var(--ink);
   --ifm-color-emphasis-300: var(--et-gray-200);
   --ifm-color-emphasis-700: var(--et-gray-600);
   --ifm-color-content-secondary: var(--et-gray-500);
@@ -70,32 +71,27 @@
 
 html[data-theme="dark"],
 html[data-theme="dark"]:not(#\#):not(#\#) {
-  --ifm-color-primary: #E08A3F;
-  --ifm-color-primary-dark: #DB7A28;
-  --ifm-color-primary-darker: #D87220;
-  --ifm-color-primary-darkest: #B25E1A;
-  --ifm-color-primary-light: #E59A57;
-  --ifm-color-primary-lighter: #E8A267;
-  --ifm-color-primary-lightest: #EEB587;
+  --ifm-color-primary: #8ea8ff;
+  --ifm-color-primary-dark: #6f8fff;
+  --ifm-color-primary-darker: #5f83ff;
+  --ifm-color-primary-darkest: #3a66f5;
+  --ifm-color-primary-light: #a3b8ff;
+  --ifm-color-primary-lighter: #adc0ff;
+  --ifm-color-primary-lightest: #ccd7ff;
 
-  --et-gray-50:  #09090B;
-  --et-gray-100: #18181B;
-  --et-gray-200: #27272A;
-  --et-gray-300: #3F3F46;
-  --et-gray-400: #52525B;
-  --et-gray-500: #8A8A93; /* #71717A was 4.1:1 on the dark page, under AA for small text */
-  --et-gray-600: #A1A1AA;
-  --et-gray-700: #D4D4D8;
-  --et-gray-800: #E4E4E7;
-  --et-gray-900: #F4F4F5;
-  --et-gray-950: #FAFAFA;
+  /* The token steps (paper, sunk, line, ink...) already flip; these four are the in-between steps. */
+  --et-gray-400: #5a6170;
+  --et-gray-700: #c9ced8;
+  --et-gray-800: #dde1e8;
+  --et-gray-950: #f7f8fa;
 
-  --ifm-background-color: #0A0A0B;
-  --ifm-background-surface-color: #111113;
-  --ifm-card-background-color: #111113;
+  --ifm-background-color: var(--paper);
+  --ifm-background-surface-color: var(--surface);
+  --ifm-card-background-color: var(--surface);
+  --ifm-font-color-base: var(--ink);
   --ifm-color-emphasis-300: var(--et-gray-200);
   --ifm-color-emphasis-700: var(--et-gray-600);
-  --ifm-table-stripe-background: #0F0F11;
+  --ifm-table-stripe-background: var(--sunk);
 
   --et-border: var(--et-gray-200);
   --et-border-strong: var(--et-gray-300);
@@ -350,7 +346,11 @@ html[data-theme="dark"]:not(#\#):not(#\#) {
    FOOTER
    ════════════════════════════════════════════════════════════ */
 .footer {
-  --ifm-footer-background-color: var(--et-gray-950);
+  --ifm-footer-background-color: var(--surface);
+  --ifm-footer-color: var(--ink-2);
+  --ifm-footer-link-color: var(--ink-2);
+  --ifm-footer-link-hover-color: var(--ink);
+  --ifm-footer-title-color: var(--ink-3);
   border-top: 1px solid var(--et-border);
 }
 
@@ -443,7 +443,7 @@ pre.prism-code {
 html[data-theme="dark"] .prism-code,
 html[data-theme="dark"] div[class*="codeBlockContainer"],
 html[data-theme="dark"] pre.prism-code {
-  background: #0D0D10 !important;
+  background: #12141b !important;
 }
 
 /* Code block header/title bar */
@@ -458,7 +458,7 @@ div[class*="codeBlockTitle"] {
 }
 
 html[data-theme="dark"] div[class*="codeBlockTitle"] {
-  background: #18181B !important;
+  background: var(--et-gray-100) !important;
   color: var(--et-gray-500) !important;
 }
 
@@ -475,7 +475,7 @@ button[class*="copyButton"]:hover {
 article code {
   background: var(--et-gray-100) !important;
   border: 1px solid var(--et-border) !important;
-  color: var(--ifm-color-primary) !important;
+  color: var(--ink) !important;
   font-size: 0.83em;
   padding: 0.1em 0.35em;
   border-radius: 4px;
@@ -485,7 +485,7 @@ html[data-theme="dark"] .markdown code,
 html[data-theme="dark"] article code {
   background: rgba(255,255,255,.06) !important;
   border-color: var(--et-border) !important;
-  color: #E08A3F !important;
+  color: var(--ink) !important;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -519,10 +519,15 @@ html[data-theme="dark"] article code {
   gap: 0.4rem;
 }
 
-.alert--info    [class*="admonitionHeading"] { color: #3B82F6 !important; }
-.alert--success [class*="admonitionHeading"] { color: #22C55E !important; }
-.alert--warning [class*="admonitionHeading"] { color: #F59E0B !important; }
-.alert--danger  [class*="admonitionHeading"] { color: #EF4444 !important; }
+/* Heading text needs 4.5:1: darker shades on light pages, the bright ones on dark pages. */
+.alert--info    [class*="admonitionHeading"] { color: #1d4ed8 !important; }
+.alert--success [class*="admonitionHeading"] { color: #15803d !important; }
+.alert--warning [class*="admonitionHeading"] { color: #a16207 !important; }
+.alert--danger  [class*="admonitionHeading"] { color: #b91c1c !important; }
+html[data-theme="dark"] .alert--info    [class*="admonitionHeading"] { color: #60a5fa !important; }
+html[data-theme="dark"] .alert--success [class*="admonitionHeading"] { color: #4ade80 !important; }
+html[data-theme="dark"] .alert--warning [class*="admonitionHeading"] { color: #fbbf24 !important; }
+html[data-theme="dark"] .alert--danger  [class*="admonitionHeading"] { color: #f87171 !important; }
 
 .alert [class*="admonitionContent"] {
   font-size: 0.88rem !important;
@@ -552,12 +557,12 @@ html[data-theme="dark"] .alert {
   padding: 0.15rem 0.45rem !important;
 }
 
-/* The primary amber on its own 10% tint is under 4.5:1 in light mode; a darker amber keeps the look */
+/* A darker blue on the primary's own 10% tint keeps 4.5:1 for the active item and badges */
 html:not([data-theme="dark"]) .menu__link--active:not(.menu__link--sublist),
 html:not([data-theme="dark"]) .badge--secondary,
 html:not([data-theme="dark"]) [class*="docVersionBadge"],
 html:not([data-theme="dark"]) .theme-doc-version-badge {
-  color: #92400E !important;
+  color: #2142a4 !important;
 }
 
 /* Navbar version dropdown */
@@ -661,8 +666,8 @@ html:not([data-theme="dark"]) .theme-doc-version-badge {
    ════════════════════════════════════════════════════════════ */
 .footer__copyright {
   font-size: 0.78rem !important;
-  /* The footer is dark in both modes, so a light grey (4.6:1 on #303846) */
-  color: #A1A1AA !important;
+  /* The footer uses the page surface in both modes, like editora-free's */
+  color: var(--ink-3) !important;
   margin-top: 1.5rem !important;
   padding-top: 1.5rem !important;
   border-top: 1px solid var(--et-gray-200) !important;
@@ -826,4 +831,64 @@ html {
    @editora/core sets this itself. */
 editora-editor.editora-theme-light {
   color-scheme: light;
+}
+
+
+/* ════════════════════════════════════════════════════════════
+   SHARED EDITORA SHELL — the highlighter and headings, as on editora-free
+   ════════════════════════════════════════════════════════════ */
+::selection {
+  background: var(--mark);
+  color: var(--mark-ink);
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  letter-spacing: -0.02em;
+}
+.navbar__link--active {
+  color: var(--ifm-font-color-base);
+  background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 90%, transparent 90%) no-repeat;
+  background-size: calc(100% - 1.5rem) 100%;
+  background-position: center;
+}
+
+mark {
+  background: linear-gradient(transparent 14%, var(--mark) 14%, var(--mark) 90%, transparent 90%);
+  color: var(--mark-ink);
+  padding: 0 0.06em;
+}
+/* Primary buttons in ink, like editora-free's; links keep the blue. Infima sets these variables on
+   :where(.button--primary):not(#\#):not(#\#), so match its specificity. */
+.button--primary:not(#\#):not(#\#) {
+  --ifm-button-background-color: var(--ink);
+  --ifm-button-border-color: var(--ink);
+  --ifm-button-color: var(--paper);
+  color: var(--paper);
+}
+.button--primary:not(#\#):not(#\#):hover {
+  --ifm-button-background-color: var(--ink-2);
+  --ifm-button-border-color: var(--ink-2);
+}
+
+/* Links to the Editora home page are the same product, not another site: no external-link arrow.
+   (A class, set in docusaurus.config.ts, so this keeps working when the site moves domain.) */
+.editora-site-link svg {
+  display: none;
+}
+
+/* Wide tables scroll inside a focusable region (src/theme/MDXComponents.tsx), so keyboard users can scroll them. */
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: var(--ifm-spacing-vertical);
+}
+.table-scroll:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+/* Infima makes tables the scroller (display: block; overflow: auto) at :not(#\#) specificity. */
+.table-scroll > table:not(#\#):not(#\#) {
+  display: table;
+  overflow: visible;
+  margin-bottom: 0;
 }

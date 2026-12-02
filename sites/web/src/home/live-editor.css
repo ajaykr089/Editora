@@ -1,0 +1,74 @@
+/* The hero editor wears the site's tokens, in both themes, instead of the editor's default theme
+   colours. These are the editor theme's public variables (see @editora/themes). */
+.live-editor {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+}
+.live-editor .rte-editor,
+:root .live-editor .rte-editor {
+  --rte-color-primary: var(--link);
+  --rte-color-primary-hover: var(--link);
+  --rte-color-text-primary: var(--ink);
+  --rte-color-text-secondary: var(--ink-2);
+  --rte-color-text-muted: var(--ink-3);
+  --rte-color-text-inverse: var(--paper);
+  --rte-color-bg-primary: var(--surface);
+  --rte-color-bg-secondary: var(--surface);
+  --rte-color-bg-tertiary: var(--sunk);
+  --rte-color-bg-hover: var(--sunk);
+  --rte-color-bg-active: var(--mark-soft);
+  --rte-color-border: var(--line);
+  --rte-color-border-light: var(--line);
+  --rte-color-border-focus: var(--link);
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* The default editor theme fills toolbar icons black and paints its dropdowns white, which only the
+   editor's own dark.css undoes. Follow the text colour and the site surfaces instead, in both themes. */
+.live-editor .rte-toolbar-button svg:not([fill="none"]),
+.live-editor .rte-toolbar-more-button svg:not([fill="none"]) {
+  fill: currentColor;
+}
+.live-editor .rte-toolbar-button svg[fill="none"],
+.live-editor .rte-toolbar-more-button svg[fill="none"] {
+  stroke: currentColor;
+}
+.live-editor .rte-toolbar-dropdown-menu {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--shadow-float);
+}
+.live-editor .rte-toolbar-dropdown-item:hover,
+.live-editor .rte-toolbar-dropdown-item:focus {
+  background: var(--sunk);
+}
+
+/* The site's base rule caps every svg at its container's width; inside the editor's toolbar that
+   squashed the icons once the buttons shrank on a phone. Keep the icons whole and let the toolbar fold
+   what does not fit into its own "more" menu. */
+.live-editor svg {
+  max-width: none;
+}
+.live-editor .rte-toolbar-button {
+  flex-shrink: 0;
+}
+
+/* The default editor theme gives inline code and links fixed light-mode colours; follow the site. */
+.live-editor [contenteditable="true"] code {
+  color: inherit;
+  background: var(--sunk);
+}
+.live-editor [contenteditable="true"] a {
+  color: var(--link);
+}
+.live-editor [contenteditable="true"] th {
+  background: var(--sunk);
+  color: var(--ink);
+}

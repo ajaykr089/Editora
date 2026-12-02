@@ -1,0 +1,282 @@
+/* Components page: a grid of live tiles, then a dense, filterable index grouped by kind. */
+.gallery {
+  display: grid;
+  gap: 72px;
+}
+
+/* Live tiles */
+.gl-live {
+  display: grid;
+  gap: 20px;
+}
+.gl-live h2,
+.gl-index h2 {
+  font-size: var(--t-xl);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.gl-live-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-auto-rows: minmax(200px, auto);
+  grid-auto-flow: dense;
+  gap: 12px;
+}
+.gl-tile.is-tall {
+  grid-row: span 2;
+}
+.gl-tile {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.gl-tile:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-float);
+}
+.gl-tile-stage {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  padding: 20px;
+  min-width: 0;
+  background: var(--ui-color-background, var(--paper));
+}
+.gl-tile-stage > * {
+  max-width: 100%;
+}
+.gl-tile-wait {
+  width: 60%;
+  height: 28px;
+  border-radius: var(--r);
+  background: var(--sunk);
+}
+.gl-tile-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.gl-tile-foot a:first-child {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.gl-tile-foot a:first-child:hover {
+  text-decoration: underline;
+}
+.gl-tile-docs {
+  font-size: 13px;
+  color: var(--link);
+  text-decoration: none;
+}
+.pv-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+.pv-stack {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.pv-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+/* Index */
+.gl-index {
+  display: grid;
+  gap: 28px;
+}
+.gl-index-head {
+  position: sticky;
+  top: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+  z-index: 5;
+  display: grid;
+  gap: 14px;
+  padding-block: 14px 12px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.gl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.gl-search input {
+  height: 38px;
+  width: min(320px, 100%);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+.gl-search {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.gl-search input:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.gl-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gl-groups button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 13px/1 var(--f-body);
+  padding: 8px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.gl-groups button:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.gl-groups button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.gl-count {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.gl-group {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 200px;
+  /* 154 cards: let the browser skip styling and laying out the groups below the fold until they are
+     near. They stay in the HTML, so search engines and find-in-page still see them. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1200px;
+}
+.gl-group-title {
+  font: 600 13px/1 var(--f-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.gl-group-title span {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.gl-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.gl-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  min-width: 0;
+  scroll-margin-top: 220px;
+}
+.gl-card:target {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--mark);
+}
+.gl-card h4 {
+  font-size: var(--t-md);
+  letter-spacing: -0.01em;
+}
+.gl-card p {
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.gl-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.gl-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--link);
+  text-decoration: none;
+}
+.gl-links a:hover {
+  text-decoration: underline;
+}
+.gl-add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.gl-add code {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.gl-add span {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.gl-add:hover span {
+  color: var(--ink);
+}
+.gl-empty {
+  color: var(--ink-2);
+}
+
+@media (max-width: 560px) {
+  .gl-index-head {
+    position: static;
+  }
+}
+.gl-group[hidden] {
+  display: none;
+}

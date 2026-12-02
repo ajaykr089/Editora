@@ -24,7 +24,7 @@ Editora is also **young and has a small community**. If you need a decade of bat
 
 ## Side by side
 
-| | Editora | TinyMCE 8 | CKEditor 5 | Tiptap | Quill | Lexical |
+| What you get | Editora | TinyMCE 8 | CKEditor 5 | Tiptap | Quill | Lexical |
 | --- | --- | --- | --- | --- | --- | --- |
 | License of the open-source core | MIT | GPL-2.0-or-later, or commercial | GPL 2+, or commercial | MIT | BSD-3-Clause | MIT |
 | License key needed to self-host | No | [Yes](https://www.tiny.cloud/docs/tinymce/latest/license-key/) (`gpl` or a commercial key) | [Yes](https://ckeditor.com/docs/ckeditor5/latest/getting-started/licensing/license-key-and-activation.html) (`licenseKey: 'GPL'` shows a logo) | No | No | No |

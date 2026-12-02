@@ -1,0 +1,220 @@
+// Files for AI assistants and agents, written after the pre-render from the same data the pages use:
+//   /llms.txt       a short map of the project (llmstxt.org format)
+//   /llms-full.txt  the same plus the FAQ, install steps, presets and every component
+//   /<page>.md      a Markdown version of each page, linked from the page's <head>
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const client = join(root, "dist/client");
+const server = await import(
+  pathToFileURL(join(root, "dist/server/entry-server.js")).href
+);
+const {
+  routes,
+  faqs,
+  componentsData,
+  SITE_URL,
+  DOCS_URL,
+  STORYBOOK_URL,
+  GITHUB_URL,
+  showcaseTabs,
+} = server;
+const meta = JSON.parse(
+  /<script type="application\/json" id="site-meta">([^<]*)<\/script>/.exec(
+    readFileSync(join(client, "index.html"), "utf8"),
+  )[1],
+);
+
+const docs = (p) => `${DOCS_URL}/docs/${p}`;
+const page = (path) => routes.find((r) => r.path === path);
+const mdUrl = (path) =>
+  `${SITE_URL}/${path === "/" ? "index" : path.slice(1)}.md`;
+const faqList = faqs(meta.editorKb);
+
+const install = `\`\`\`bash
+npm i @editora/react @editora/plugins @editora/themes
+\`\`\`
+
+\`\`\`tsx
+import { EditoraEditor } from "@editora/react";
+import { BoldPlugin, ItalicPlugin, LinkPlugin, ListPlugin, HistoryPlugin } from "@editora/plugins/lite";
+import "@editora/themes/themes/default.css";
+import "@editora/plugins/styles.css";
+
+const plugins = [BoldPlugin(), ItalicPlugin(), LinkPlugin(), ListPlugin(), HistoryPlugin()];
+
+export function Editor() {
+  return <EditoraEditor plugins={plugins} defaultValue="<p>Hello</p>" />;
+}
+\`\`\`
+
+Or let the CLI install it and print the code: \`npx @editora/cli add editor\`.`;
+
+const presets = meta.presets
+  ? `| Preset | Plugins | Gzipped size (editor, plugins, styles; not React) |
+| --- | --- | --- |
+| Essentials | ${meta.presets.essentials.count} | ${meta.presets.essentials.kb} KB |
+| Lite (\`@editora/plugins/lite\`) | ${meta.presets.lite.count} | ${meta.presets.lite.kb} KB |
+| Everything (\`@editora/plugins\`, without collaboration) | ${meta.presets.full.count} | ${meta.presets.full.kb} KB |`
+  : "";
+
+const faqMd = faqList
+  .map(
+    (f) =>
+      `### ${f.q}\n\n${f.a}${f.link ? ` [${f.link.label}](${f.link.href.startsWith("/") ? SITE_URL + f.link.href : f.link.href})` : ""}`,
+  )
+  .join("\n\n");
+
+const groups = [...new Set(componentsData.components.map((c) => c.group))];
+const componentsMd = groups
+  .map(
+    (g) =>
+      `### ${g}\n\n${componentsData.components
+        .filter((c) => c.group === g)
+        .map(
+          (c) =>
+            `- **${c.name}**${c.description ? `: ${c.description}` : ""}${c.docs ? ` [Docs](${DOCS_URL}${c.docs})` : ""}${c.storybook ? ` [Storybook](${STORYBOOK_URL}${c.storybook})` : ""}${c.cli ? ` Add: \`npx @editora/cli add ${c.cli}\`` : ""}`,
+        )
+        .join("\n")}`,
+  )
+  .join("\n\n");
+
+// --- Markdown pages ---------------------------------------------------------------------------------
+const pages = {
+  "/": `# ${page("/").title}
+
+> ${page("/").description}
+
+Editora is a framework-agnostic rich text (WYSIWYG) editor with 58 plugins, and a UI kit of ${componentsData.count} React components (each also a web component) built on the same design tokens. Everything is MIT licensed.
+
+## Install
+
+${install}
+
+## What is here
+
+- [Components](${SITE_URL}/components): every UI component, with live examples. ([Markdown](${mdUrl("/components")}))
+- [Blocks](${SITE_URL}/blocks): page sections and admin templates to copy. ([Markdown](${mdUrl("/blocks")}))
+- [Editor playground](${SITE_URL}/editor): the editor with three plugin presets and their sizes. ([Markdown](${mdUrl("/editor")}))
+- [Theme builder](${SITE_URL}/themes): light and dark themes with contrast checks. ([Markdown](${mdUrl("/themes")}))
+- [Documentation](${docs("intro")}), [Storybook](${STORYBOOK_URL}), [GitHub](${GITHUB_URL}).
+
+## Questions
+
+${faqMd}
+`,
+  "/components": `# ${page("/components").title}
+
+> ${page("/components").description}
+
+Install the package (\`npm i @editora/ui-react\`) and import a component by name, for example \`import { Button } from "@editora/ui-react"\`, or copy its source into your project with \`npx @editora/cli add <name> --copy\`. The same components are web components in \`@editora/ui-core\` (\`<ui-button>\`).
+
+## All ${componentsData.count} components
+
+${componentsMd}
+`,
+  "/blocks": `# ${page("/blocks").title}
+
+> ${page("/blocks").description}
+
+Blocks are page sections built only from @editora/ui-react components. The CLI copies a block's source into your project: \`npx @editora/cli add block-login --copy\`.
+
+${showcaseTabs.map((t) => `- **${t.label}** (\`${t.block}\`): uses ${t.uses}. \`npx @editora/cli add ${t.block} --copy\``).join("\n")}
+- Also: block-signup, block-team, block-pricing, block-checkout, block-chat, block-faq, block-empty-state, block-not-found, block-app-shell.
+
+Admin templates: Larkspur (React) and Copperline (plain HTML with web components), in [examples/admin-templates](${GITHUB_URL}/tree/main/examples/admin-templates).
+`,
+  "/editor": `# ${page("/editor").title}
+
+> ${page("/editor").description}
+
+${presets}
+
+Every entry point tree-shakes, so a bundle carries only the plugins it imports.
+
+${install}
+
+[Plugin catalogue](${docs("packages/plugins")})
+`,
+  "/themes": `# ${page("/themes").title}
+
+> ${page("/themes").description}
+
+Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every Editora component reads. The builder outputs CSS, a React \`ThemeProvider\` setup, a Tailwind setup, or its settings as JSON, and checks text and control contrast against WCAG AA in light and dark.
+
+[Theming guide](${docs("guide/theming")})
+`,
+};
+for (const [path, md] of Object.entries(pages)) {
+  writeFileSync(
+    join(client, `${path === "/" ? "index" : path.slice(1)}.md`),
+    md,
+  );
+}
+
+// --- llms.txt ---------------------------------------------------------------------------------------
+const llms = `# Editora
+
+> Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: a framework-agnostic editor with 58 plugins, and ${componentsData.count} React components that are also web components. Typed, tree-shakable and server-render safe.
+
+Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora/plugins/lite\`) for its plugins, and \`@editora/ui-react\` for UI components. Import only what you use; every entry point tree-shakes. Plugins are functions: \`BoldPlugin()\`, not \`bold\`.
+
+## Pages
+
+- [Home](${mdUrl("/")}): what Editora is, install, questions and answers
+- [Components](${mdUrl("/components")}): all ${componentsData.count} components with docs links and CLI names
+- [Blocks](${mdUrl("/blocks")}): page sections and admin templates to copy
+- [Editor playground](${mdUrl("/editor")}): plugin presets with measured sizes
+- [Theme builder](${mdUrl("/themes")}): how themes work
+
+## Docs
+
+- [Quick start](${docs("getting-started/quick-start")})
+- [Installation](${docs("getting-started/installation")})
+- [Plugins](${docs("packages/plugins")})
+- [React editor](${docs("packages/react")})
+- [UI components (React)](${docs("ui-react")})
+- [API reference](${docs("reference/api")})
+- [Using Editora with AI](${docs("ai-usage")})
+- [Comparison with TinyMCE, CKEditor, Tiptap, Quill and Lexical](${docs("getting-started/alternatives")})
+
+## Tools for AI assistants
+
+- [components.json](${DOCS_URL}/components.json): every component with its package, name, docs page and Storybook story
+- [Docs in one file](${DOCS_URL}/llms.txt)
+- MCP server: \`npx @editora/cli mcp\` (search, read and copy components)
+
+## Optional
+
+- [Full details for this site](${SITE_URL}/llms-full.txt)
+- [Storybook](${STORYBOOK_URL})
+- [Source on GitHub](${GITHUB_URL})
+`;
+writeFileSync(join(client, "llms.txt"), llms);
+
+const llmsFull = `${llms}
+---
+
+## Install
+
+${install}
+
+## Plugin presets
+
+${presets}
+
+## Questions and answers
+
+${faqMd}
+
+## All ${componentsData.count} UI components
+
+${componentsMd}
+`;
+writeFileSync(join(client, "llms-full.txt"), llmsFull);
+
+console.log(
+  `ai files: llms.txt, llms-full.txt, ${Object.keys(pages).length} Markdown pages`,
+);

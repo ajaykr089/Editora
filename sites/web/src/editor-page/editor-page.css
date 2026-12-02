@@ -1,0 +1,204 @@
+/* Editor playground: preset picker on top, editor and output side by side, the plugin list below. */
+.playground {
+  display: grid;
+  gap: 32px;
+}
+.pg-presets {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pg-preset {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.pg-preset input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.pg-preset-body {
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+.pg-preset:hover .pg-preset-body {
+  border-color: var(--line-strong);
+}
+.pg-preset input:checked + .pg-preset-body {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--mark);
+}
+.pg-preset input:focus-visible + .pg-preset-body {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+.pg-preset-name {
+  font: 700 var(--t-md) / 1.2 var(--f-display);
+}
+.pg-preset-facts {
+  font: 500 13px/1.2 var(--f-mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.2em;
+}
+.pg-preset-summary {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.pg-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.pg-stage {
+  position: relative;
+  height: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+  display: grid;
+  min-width: 0;
+}
+.pg-editor .rte-editor {
+  height: 100%;
+}
+.pg-editor [contenteditable="true"] {
+  padding: 18px 22px;
+  overflow: auto;
+}
+.pg-editor [contenteditable="true"] table {
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+}
+.pg-editor [contenteditable="true"] :is(td, th) {
+  border: 1px solid var(--line-strong);
+  padding: 6px 10px;
+}
+.pg-editor [contenteditable="true"] blockquote {
+  margin: 0 0 10px;
+  padding-left: 14px;
+  border-left: 3px solid var(--mark);
+  color: var(--ink-2);
+}
+.pg-wait,
+.pg-switching {
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.pg-switching {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+.pg-side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--sunk);
+  overflow: hidden;
+  min-width: 0;
+}
+.pg-side-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.pg-side-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 13px/1 var(--f-body);
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.pg-side-tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.pg-side-panel {
+  overflow: auto;
+  min-height: 0;
+}
+.pg-side-panel:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.pg-side-panel pre {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-included {
+  display: grid;
+  gap: 14px;
+}
+.pg-included h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.pg-included ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pg-included li code {
+  display: inline-block;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.pg-note,
+.pg-wait-line {
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: 72ch;
+}
+.pg-included .cmd-line {
+  max-width: 440px;
+}
+@media (max-width: 960px) {
+  .pg-presets,
+  .pg-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-stage {
+    height: 480px;
+  }
+  .pg-side {
+    height: 360px;
+  }
+}
