@@ -16,7 +16,10 @@ const prefersReducedMotion = () =>
  */
 export function HeroEditor() {
   const [phase, setPhase] = React.useState<Phase>("preview");
-  const [typed, setTyped] = React.useState("");
+  // The full line is in the pre-rendered HTML, so it is there without JavaScript and for anyone who
+  // prefers less motion. With motion, CSS keeps it invisible (but in place) until the typing starts.
+  const [typed, setTyped] = React.useState(HERO_TYPED_LINE);
+  const [typingStarted, setTypingStarted] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
   const [focusOnMount, setFocusOnMount] = React.useState(false);
   const typingDone = React.useRef(false);
@@ -38,6 +41,8 @@ export function HeroEditor() {
       return;
     }
     setPhase("typing");
+    setTypingStarted(true);
+    setTyped("");
     let i = 0;
     let timer = 0;
     const step = () => {
@@ -105,7 +110,7 @@ export function HeroEditor() {
             onPointerDown={takeOver}
             onFocus={takeOver}
           >
-            <Preview typed={typed} showCaret />
+            <Preview typed={typed} showCaret pending={!typingStarted} />
           </div>
         )}
       </div>
@@ -118,7 +123,16 @@ export function HeroEditor() {
   );
 }
 
-function Preview({ typed, showCaret }: { typed: string; showCaret: boolean }) {
+function Preview({
+  typed,
+  showCaret,
+  pending = false,
+}: {
+  typed: string;
+  showCaret: boolean;
+  /** Before the typing starts: the line is in the page but hidden from people who accept motion. */
+  pending?: boolean;
+}) {
   return (
     <>
       <div className="he-toolbar" aria-hidden>
@@ -132,7 +146,7 @@ function Preview({ typed, showCaret }: { typed: string; showCaret: boolean }) {
       </div>
       <div className="he-content">
         <div dangerouslySetInnerHTML={{ __html: HERO_DOC_HTML }} />
-        <p>
+        <p className={pending ? "he-typed-pending" : undefined}>
           {typed}
           {showCaret ? <span className="he-caret" aria-hidden /> : null}
         </p>
