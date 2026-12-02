@@ -252,6 +252,12 @@ body::before {
   border-radius: 5px;
   padding: 3px 5px;
 }
+/* Touch screens have no keyboard shortcut to advertise. */
+@media (hover: none) and (pointer: coarse) {
+  .search-trigger .kbd {
+    display: none;
+  }
+}
 .icon-btn {
   display: inline-grid;
   place-items: center;

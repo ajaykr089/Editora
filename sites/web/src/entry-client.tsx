@@ -1,3 +1,5 @@
+// First, before anything can define <ui-tabs>.
+import "./shell/tabs-scroll-shim";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { App } from "./App";
 import { matchRoute, normalizePath } from "./routes";
