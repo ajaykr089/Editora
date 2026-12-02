@@ -25,6 +25,8 @@ npm run typecheck
   browser supports it. There is no client-side router.
 - Each page is its own chunk, preloaded from its HTML. The search palette (`@editora/ui-react` CommandPalette)
   loads only when someone opens it.
+- The app script loads after first paint (`deferEntry` in the pre-render): the page is complete HTML, so it
+  paints at once and the script hydrates it a frame later. Page chunks are preloaded at low priority.
 - `SITE_OFFLINE=1 npm run build` skips the GitHub star count. The header shows the count from 50 stars up.
 - The pre-render measures the hero editor (its chunk and CSS, minus what the page already loads, gzipped) and
   prints that figure in the proof strip, so the number on the page is the number the page ships.
@@ -43,8 +45,10 @@ npm run typecheck
 
 - `/components` is generated from `src/data/components.generated.json`. Refresh it with
   `npm run build:components` after upgrading `@editora/ui-react`. It reads the installed package's entry points,
-  the docs Markdown in this repo (descriptions and guide pages), the published Storybook's `index.json` (real story
-  ids) and the CLI's own catalogue (`editora list`), and prints what it could not match. The output is committed,
+  the docs Markdown in this repo (descriptions and guide pages), the story titles in `.storybook/stories` (ids as
+  Storybook makes them, so new stories link as soon as Storybook is redeployed) and the CLI's own catalogue
+  (`editora list`), and prints what it could not match. Components without a docs guide page take their
+  description from `scripts/component-descriptions.json`. The output is committed,
   so builds need no network.
 - The live tiles are in `src/components-page/previews.tsx` (names in `preview-names.ts`), loaded as one chunk when
   the section scrolls near.
@@ -52,8 +56,13 @@ npm run typecheck
   with their own `<main>`, so they are listed without a live render.
 - The admin template screenshots in `public/templates` were taken with Playwright from
   `examples/admin-templates` running locally (`?latency=0`, reduced motion, 1440x900).
-- `npm run check:links` also checks every guide and API link in the gallery. Links to new docs pages fail until
-  the docs site is redeployed.
+- `npm run check:links` fetches every docs, Storybook and GitHub link from the live sites. Links to new docs
+  pages fail until the docs site is redeployed.
+- `npm run audit:links` checks every link and `#id` on every built page (and the gallery and search links in
+  the JS chunks) without the network: internal pages against `dist/client` and `_redirects`, docs links against
+  the docs' local build (`examples/editora-docs/build`, what its next deploy publishes). Add `-- --external` to
+  fetch every other link too (set `GITHUB_TOKEN` to lift GitHub's rate limit). `npm run audit:docs-links` does
+  the same for the whole docs build, checking its links to this site against `dist/client`.
 
 ## Editor playground and theme builder
 
@@ -79,7 +88,9 @@ in `localStorage` (`editora-theme`) and applied before first paint by the inline
 
 `scripts/legacy.mjs` runs after the pre-render. It copies the old site's standalone demo pages from
 `examples/web` (and their `assets/css|js|img`) to their old paths, writes `_redirects` sending the old
-`docs/*` and `plugins/*` pages to the docs site (301), and keeps the old robots.txt rules for test pages.
+`docs/*` and `plugins/*` pages to the docs site (301). The old internal test pages (the ones the old robots.txt
+hid) and two pages that only ran in local development are not published; their URLs redirect to `/editor`. The
+demo pages load Editora from jsDelivr, so they work without this repo's builds.
 `npm run preview` follows `_redirects` the way Netlify does.
 
 ## Fonts
@@ -115,4 +126,7 @@ The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STOR
 ## Before this replaces the live site
 
 - Point the Netlify site's base directory at `sites/web` (see `netlify.toml`).
+- `src/shell/tabs-scroll-shim.ts` stops `<ui-tabs>` from scrolling the page on load (fixed in ui-core on branch
+  `fix/ui-tabs-page-scroll`). Delete it and its import in `entry-client.tsx` after upgrading to a ui-core release
+  with that fix.
 - Redeploy the docs site: four docs pages linked from here are not live yet (`npm run check:links`).
