@@ -4,6 +4,8 @@ import path from 'path';
 
 const config: StorybookConfig = {
   stories: ['./stories/**/*.stories.@(js|jsx|ts|tsx)'],
+  // Storybook takes favicon.svg from a static folder: this one is the Editora mark.
+  staticDirs: ['./brand'],
   docs: {
     autodocs: true,
   },
