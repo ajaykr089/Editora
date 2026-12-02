@@ -138,7 +138,7 @@ export default function EditorPage() {
       <header className="page-head">
         <span className="eyebrow">Editor</span>
         <h1>
-          Try the editor <mark>before</mark> you install it
+          Try the rich text editor <mark>before</mark> you install it
         </h1>
         <p className="lede">
           Pick a preset and the editor reloads with those plugins and keeps your

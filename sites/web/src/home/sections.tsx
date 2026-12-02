@@ -2,6 +2,7 @@ import { docs, DOCS_URL, GITHUB_URL, STORYBOOK_URL } from "../data/site";
 import { CopyCommand } from "../shell/CopyCommand";
 import { ArrowRight, ArrowUpRight } from "../shell/icons";
 import { useSiteMeta } from "../shell/SiteMetaContext";
+import { faqs } from "../data/faq";
 
 const npm = (pkg: string) => `https://www.npmjs.com/package/${pkg}`;
 
@@ -291,6 +292,38 @@ export function Closing() {
         <a className="btn" href={GITHUB_URL}>
           View on GitHub
         </a>
+      </div>
+    </section>
+  );
+}
+
+export function Faq() {
+  const { editorKb } = useSiteMeta();
+  return (
+    <section className="home-section faq" aria-labelledby="faq-title">
+      <div className="section-head">
+        <span className="eyebrow">Questions</span>
+        <h2 id="faq-title">
+          Before you <mark>choose</mark>
+        </h2>
+      </div>
+      <div className="faq-list">
+        {faqs(editorKb).map((f) => (
+          <details key={f.q} className="faq-item">
+            <summary>
+              <h3>{f.q}</h3>
+            </summary>
+            <p>
+              {f.a}
+              {f.link ? (
+                <>
+                  {" "}
+                  <a href={f.link.href}>{f.link.label}</a>.
+                </>
+              ) : null}
+            </p>
+          </details>
+        ))}
       </div>
     </section>
   );

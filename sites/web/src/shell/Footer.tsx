@@ -1,4 +1,4 @@
-import { footerColumns } from "../data/site";
+import { DOCS_URL, footerColumns } from "../data/site";
 import { EditoraMark } from "./icons";
 
 export function Footer({ version }: { version: string }) {
@@ -32,10 +32,7 @@ export function Footer({ version }: { version: string }) {
         <div className="footer-base">
           <span>MIT licensed.{version ? ` Editora core ${version}.` : ""}</span>
           <span>
-            Docs at{" "}
-            <a href="https://editora-ecosystem.netlify.app">
-              editora-ecosystem.netlify.app
-            </a>
+            Docs at <a href={DOCS_URL}>{DOCS_URL.replace(/^https:\/\//, "")}</a>
           </span>
         </div>
       </div>

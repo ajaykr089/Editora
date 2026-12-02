@@ -701,3 +701,49 @@ mark.sweep {
     font-size: 13px;
   }
 }
+
+/* FAQ: native details, so every answer is in the HTML for readers, search engines and AI tools. */
+.faq-list {
+  display: grid;
+  border-top: 1px solid var(--line);
+  max-width: 880px;
+}
+.faq-item {
+  border-bottom: 1px solid var(--line);
+}
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 2px;
+  cursor: pointer;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item summary::after {
+  content: "+";
+  flex: none;
+  font: 500 22px/1 var(--f-mono);
+  color: var(--ink-3);
+  transition: transform var(--dur) var(--ease);
+}
+.faq-item[open] summary::after {
+  transform: rotate(45deg);
+}
+.faq-item summary:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.faq-item h3 {
+  font-size: var(--t-md);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.faq-item p {
+  padding: 0 2px 20px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}

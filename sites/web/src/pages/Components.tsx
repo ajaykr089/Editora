@@ -12,7 +12,7 @@ export default function Components() {
           Components · @editora/ui-react {data.uiReactVersion}
         </span>
         <h1>
-          Every component, <mark>live</mark>
+          {data.count} React UI components, <mark>live</mark>
         </h1>
         <p className="lede">
           {data.count} React components, each also available as a web component

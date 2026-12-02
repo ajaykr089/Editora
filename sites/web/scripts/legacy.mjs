@@ -16,7 +16,10 @@ import { fileURLToPath } from "node:url";
 const site = fileURLToPath(new URL("..", import.meta.url));
 const legacy = join(site, "../../examples/web");
 const out = join(site, "dist/client");
-const DOCS = "https://editora-ecosystem.netlify.app/docs";
+const DOCS = `${(process.env.DOCS_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "")}/docs`;
+const SITE_URL = (
+  process.env.SITE_URL || "https://editora-free.netlify.app"
+).replace(/\/+$/, "");
 
 // Demo pages, copied unchanged. index.html is replaced by the new home page.
 const pages = readdirSync(legacy).filter(
@@ -25,7 +28,9 @@ const pages = readdirSync(legacy).filter(
 for (const page of pages) {
   if (existsSync(join(out, page)))
     throw new Error(`legacy page ${page} would overwrite a new page`);
-  cpSync(join(legacy, page), join(out, page));
+  // Their canonical and social tags name the old address; point them at this site's address instead.
+  const html = readFileSync(join(legacy, page), "utf8").replaceAll("https://editora-free.netlify.app", SITE_URL);
+  writeFileSync(join(out, page), html);
 }
 // Their stylesheets, scripts and images live in assets/{css,js,img}, next to Vite's hashed files.
 for (const dir of ["css", "js", "img"]) {
@@ -77,7 +82,36 @@ const oldRules = readFileSync(join(legacy, "robots.txt"), "utf8")
   .filter((l) => l.startsWith("Disallow:"));
 writeFileSync(
   join(out, "robots.txt"),
-  `User-agent: *\nAllow: /\n\n# Internal test and debug pages kept from the old site\n${oldRules.join("\n")}\n\nSitemap: https://editora-free.netlify.app/sitemap.xml\n`,
+  [
+    "# Search engines and AI crawlers are all welcome. The AI crawlers are named so the intent is explicit;",
+    "# they share the rules below with everyone else.",
+    "User-agent: *",
+    ...[
+      "GPTBot",
+      "OAI-SearchBot",
+      "ChatGPT-User",
+      "ClaudeBot",
+      "Claude-SearchBot",
+      "Claude-User",
+      "PerplexityBot",
+      "Perplexity-User",
+      "Google-Extended",
+      "Applebot-Extended",
+      "Bingbot",
+      "CCBot",
+    ].map((a) => `User-agent: ${a}`),
+    "Allow: /",
+    "",
+    "# Internal test and debug pages kept from the old site",
+    ...oldRules,
+    "",
+    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    "",
+    "# For AI assistants: a map of the project, and the same in full",
+    `# ${SITE_URL}/llms.txt`,
+    `# ${SITE_URL}/llms-full.txt`,
+    "",
+  ].join("\n"),
 );
 
 console.log(

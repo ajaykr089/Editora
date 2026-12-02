@@ -27,6 +27,8 @@ const defaultSiteUrl = "https://editora-ecosystem.netlify.app";
 const defaultStorybookUrl = "https://editora-ecosystem-storybook.netlify.app";
 const siteUrl = (process.env.DOCS_SITE_URL || defaultSiteUrl).replace(/\/+$/, "");
 const storybookUrl = (process.env.DOCS_STORYBOOK_URL || defaultStorybookUrl).replace(/\/+$/, "");
+// The Editora home page (components, blocks, playgrounds). Set EDITORA_SITE_URL when it moves to its own domain.
+const editoraUrl = (process.env.EDITORA_SITE_URL || "https://editora-free.netlify.app").replace(/\/+$/, "");
 const siteTitle = process.env.DOCS_SITE_TITLE || "Editora";
 const siteDescription =
   process.env.DOCS_SITE_DESCRIPTION ||
@@ -64,7 +66,7 @@ const siteStructuredData = [
     sameAs: [
       "https://github.com/ajaykr089/Editora",
       "https://www.npmjs.com/package/@editora/core",
-      "https://editora-free.netlify.app",
+      editoraUrl,
       storybookUrl,
     ],
   },
@@ -111,6 +113,7 @@ const config: Config = {
       onBrokenMarkdownLinks: "throw",
     },
   },
+  customFields: { editoraUrl },
   clientModules: [require.resolve("./src/css/fonts.js")],
   headTags: [
     {
@@ -258,12 +261,12 @@ const config: Config = {
       },
       // The shared Editora nav, the same on editora-free and Storybook.
       items: [
-        { href: "https://editora-free.netlify.app/components", label: "Components", position: "left", target: "_self" },
-        { href: "https://editora-free.netlify.app/blocks", label: "Blocks", position: "left", target: "_self" },
-        { href: "https://editora-free.netlify.app/editor", label: "Editor", position: "left", target: "_self" },
-        { href: "https://editora-free.netlify.app/themes", label: "Themes", position: "left", target: "_self" },
+        { href: `${editoraUrl}/components`, label: "Components", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/blocks`, label: "Blocks", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/editor`, label: "Editor", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/themes`, label: "Themes", position: "left", target: "_self", className: "editora-site-link" },
         { to: "/docs/intro", label: "Docs", position: "left", activeBaseRegex: "^/docs/" },
-        { href: "https://editora-ecosystem-storybook.netlify.app", label: "Playground", position: "left" },
+        { href: storybookUrl, label: "Playground", position: "left" },
         { type: "search", position: "right" },
         { type: "docsVersionDropdown", position: "right" },
         {
@@ -280,11 +283,11 @@ const config: Config = {
         {
           title: "Product",
           items: [
-            { label: "Home", href: "https://editora-free.netlify.app", target: "_self" },
-            { label: "Components", href: "https://editora-free.netlify.app/components", target: "_self" },
-            { label: "Blocks", href: "https://editora-free.netlify.app/blocks", target: "_self" },
-            { label: "Editor", href: "https://editora-free.netlify.app/editor", target: "_self" },
-            { label: "Themes", href: "https://editora-free.netlify.app/themes", target: "_self" },
+            { label: "Home", href: editoraUrl, target: "_self", className: "editora-site-link" },
+            { label: "Components", href: `${editoraUrl}/components`, target: "_self", className: "editora-site-link" },
+            { label: "Blocks", href: `${editoraUrl}/blocks`, target: "_self", className: "editora-site-link" },
+            { label: "Editor", href: `${editoraUrl}/editor`, target: "_self", className: "editora-site-link" },
+            { label: "Themes", href: `${editoraUrl}/themes`, target: "_self", className: "editora-site-link" },
           ],
         },
         {
@@ -314,7 +317,7 @@ const config: Config = {
             { label: "Releases", href: "https://github.com/ajaykr089/Editora/releases" },
             { label: "Contributing", to: "/docs/contributing/overview" },
             { label: "npm", href: "https://www.npmjs.com/org/editora" },
-            { label: "Storybook", href: "https://editora-ecosystem-storybook.netlify.app" },
+            { label: "Storybook", href: storybookUrl },
           ],
         },
       ],

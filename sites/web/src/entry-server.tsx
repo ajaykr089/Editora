@@ -35,3 +35,9 @@ export async function playgroundCounts() {
     full: full.names.length,
   };
 }
+
+// Data the pre-render publishes as structured data and llms.txt, so it matches the pages exactly.
+export { faqs } from "./data/faq";
+export { default as componentsData } from "./data/components.generated.json";
+export { SITE_URL, DOCS_URL, STORYBOOK_URL, GITHUB_URL } from "./data/site";
+export { showcaseTabs } from "./home/showcase-data";

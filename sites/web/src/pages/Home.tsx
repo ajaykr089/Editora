@@ -3,7 +3,7 @@ import { CopyCommand } from "../shell/CopyCommand";
 import { ArrowRight } from "../shell/icons";
 import { HeroEditor } from "../home/HeroEditor";
 import { Showcase } from "../home/Showcase";
-import { Closing, Ecosystem, ForAI, Presets, Proof } from "../home/sections";
+import { Closing, Ecosystem, Faq, ForAI, Presets, Proof } from "../home/sections";
 import "../home/home.css";
 
 export default function Home() {
@@ -44,6 +44,7 @@ export default function Home() {
       <Presets />
       <Ecosystem />
       <ForAI />
+      <Faq />
       <Closing />
     </div>
   );

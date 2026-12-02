@@ -12,45 +12,48 @@ export type RouteDef = {
 
 const suffix = " | Editora";
 
+// Titles and descriptions name what people search for (React UI components, rich text editor, WYSIWYG,
+// admin template, theme builder) in plain words. Titles stay under 60 characters and descriptions near
+// 155, so search results show them whole.
 export const routes: RouteDef[] = [
   {
     path: "/",
-    // Kept from the current site so the page's search ranking carries over.
+    // Kept from the old home page so the page's search ranking carries over.
     title: "Editora: Free Open-Source Rich Text Editor for React & JS",
     description:
-      "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web: 58 plugins, 150+ components, typed and tree-shakable.",
+      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 58 editor plugins, 154 components, web components, typed and server-render safe.",
     source: "src/pages/Home.tsx",
     load: () => import("./pages/Home"),
   },
   {
     path: "/components",
-    title: `Components${suffix}`,
+    title: `React UI Components: 154 Free and Accessible${suffix}`,
     description:
-      "Every Editora UI component for React and web components, with live previews, docs and Storybook links.",
+      "154 free, MIT-licensed React UI components with web component versions: forms, data tables, charts, date pickers, dialogs. Live previews and docs.",
     source: "src/pages/Components.tsx",
     load: () => import("./pages/Components"),
   },
   {
     path: "/blocks",
-    title: `Blocks and templates${suffix}`,
+    title: `React Blocks and Admin Dashboard Templates${suffix}`,
     description:
-      "Ready-made page sections and admin templates built with Editora UI, ready to copy into your app.",
+      "Copy-paste React page sections (dashboard, sign in, pricing, checkout, settings, team) and two free admin dashboard templates built with Editora UI.",
     source: "src/pages/Blocks.tsx",
     load: () => import("./pages/Blocks"),
   },
   {
     path: "/editor",
-    title: `Editor playground${suffix}`,
+    title: `Rich Text Editor Playground for React${suffix}`,
     description:
-      "Try the Editora rich text editor with the lite, full and enterprise plugin presets, and see what each one costs.",
+      "Try a free React rich text (WYSIWYG) editor in the browser: switch between 11, 29 and 57 plugins, see each preset's bundle size and copy the code.",
     source: "src/pages/Editor.tsx",
     load: () => import("./pages/Editor"),
   },
   {
     path: "/themes",
-    title: `Themes${suffix}`,
+    title: `Theme Builder for React UI and Editor${suffix}`,
     description:
-      "Build an Editora theme: pick colours, radius and type scale, preview the components live, and copy the CSS.",
+      "Build light and dark themes for Editora's React components and editor: colours, radius, density and fonts, with WCAG contrast checks. Copy CSS or React.",
     source: "src/pages/Themes.tsx",
     load: () => import("./pages/Themes"),
   },
@@ -59,7 +62,7 @@ export const routes: RouteDef[] = [
 export const notFound: RouteDef = {
   path: "/404",
   title: `Page not found${suffix}`,
-  description: "This page does not exist on editora-free.netlify.app.",
+  description: "This page does not exist.",
   source: "src/pages/NotFound.tsx",
   load: () => import("./pages/NotFound"),
 };

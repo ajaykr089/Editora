@@ -95,7 +95,7 @@ export default function Home(): JSX.Element {
               <Link className="button button--primary button--lg" to="/docs/getting-started/overview">
                 Get started
               </Link>
-              <Link className="button button--secondary button--lg" href="https://editora-free.netlify.app" target="_self">
+              <Link className="button button--secondary button--lg" href={String(siteConfig.customFields?.editoraUrl ?? "https://editora-free.netlify.app")} target="_self">
                 Try it live
               </Link>
             </div>

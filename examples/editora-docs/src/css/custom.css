@@ -871,9 +871,9 @@ mark {
   --ifm-button-border-color: var(--ink-2);
 }
 
-/* The links to editora-free are the same product, not another site: no external-link arrow. */
-.navbar__link[href^="https://editora-free.netlify.app"] svg,
-.footer__link-item[href^="https://editora-free.netlify.app"] svg {
+/* Links to the Editora home page are the same product, not another site: no external-link arrow.
+   (A class, set in docusaurus.config.ts, so this keeps working when the site moves domain.) */
+.editora-site-link svg {
   display: none;
 }
 
