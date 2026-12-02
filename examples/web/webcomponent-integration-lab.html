@@ -214,6 +214,7 @@
  <h3>Editor A</h3>
  <div id="metaA" class="editor-meta">theme=light</div>
  </header>
+    <a id="main-content" tabindex="-1"></a>
  <editora-editor
  id="editorA"
  height="460"
@@ -280,9 +281,9 @@
 
  async function loadBundle() {
  try {
- injectCss('../../packages/core/dist/webcomponent.min.css');
- await import('../../packages/core/dist/webcomponent.js');
- setBundleStatus('Bundle: local dist (packages/core/dist/webcomponent.js)');
+ injectCss('https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.min.css');
+ await import('https://cdn.jsdelivr.net/npm/@editora/core@1/dist/webcomponent.js');
+ setBundleStatus('Bundle: @editora/core from the CDN');
  appendLog('Loaded local webcomponent bundle.');
  } catch (err) {
  appendLog(`Local bundle failed, falling back to CDN. Reason: ${String(err)}`);
