@@ -790,7 +790,12 @@ class FindSession {
     const left = Math.max(8, Math.min(view.right - width - 8, viewportWidth - width - 8));
     const highest = Math.max(view.top + 8, 8);
     const lowest = Math.max(8, Math.min(view.bottom, viewportHeight) - height - 8);
-    const top = this.dock === 'top' ? Math.min(highest, lowest) : Math.max(highest, lowest);
+    const onScreen = this.dock === 'top' ? Math.min(highest, lowest) : Math.max(highest, lowest);
+    // Like `position: sticky`: stay on screen while any of the editor is, but leave with it once it scrolls away,
+    // between the editor's own top and bottom positions (in either order: a short editor is lower than the panel).
+    const atTop = view.top + 8;
+    const atBottom = view.bottom - height - 8;
+    const top = Math.min(Math.max(onScreen, Math.min(atTop, atBottom)), Math.max(atTop, atBottom));
 
     this.panel.style.left = `${left}px`;
     this.panel.style.top = `${top}px`;
