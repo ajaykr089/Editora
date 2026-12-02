@@ -40,3 +40,16 @@ const theme = create({
 });
 
 addons.setConfig({ theme });
+
+// Storybook titles every page "<story> ⋅ Storybook" and offers no setting for it; name the product instead.
+const BRAND = 'Editora UI';
+const retitle = () => {
+  const next = document.title
+    .replace(/^@storybook\/cli - Storybook$/, BRAND)
+    .replace(/ ⋅ Storybook$/, ` ⋅ ${BRAND}`)
+    .replace(/^Storybook$/, BRAND);
+  if (next !== document.title) document.title = next;
+};
+const titleEl = document.querySelector('title');
+if (titleEl) new MutationObserver(retitle).observe(titleEl, { childList: true, characterData: true, subtree: true });
+retitle();
