@@ -1034,12 +1034,32 @@ export class UITabs extends ElementBase {
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof button.scrollIntoView !== 'function') return;
-    button.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'nearest',
-      inline: shouldCenter ? 'center' : 'nearest'
-    });
+    // Scroll the tab strip only. button.scrollIntoView() also scrolls every scrollable ancestor, the page
+    // included, so a page with tabs below the fold jumped down to them on load and on every resize.
+    const navRect = nav.getBoundingClientRect();
+    const tabRect = button.getBoundingClientRect();
+    let left = nav.scrollLeft;
+    let top = nav.scrollTop;
+    if (nav.scrollWidth > nav.clientWidth) {
+      if (shouldCenter) {
+        left += tabRect.left - navRect.left - (nav.clientWidth - tabRect.width) / 2;
+      } else if (tabRect.left < navRect.left) {
+        left += tabRect.left - navRect.left;
+      } else if (tabRect.right > navRect.right) {
+        left += tabRect.right - navRect.right;
+      }
+    }
+    if (nav.scrollHeight > nav.clientHeight) {
+      if (tabRect.top < navRect.top) top += tabRect.top - navRect.top;
+      else if (tabRect.bottom > navRect.bottom) top += tabRect.bottom - navRect.bottom;
+    }
+    if (left === nav.scrollLeft && top === nav.scrollTop) return;
+    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+    if (typeof nav.scrollTo === 'function') nav.scrollTo({ left, top, behavior });
+    else {
+      nav.scrollLeft = left;
+      nav.scrollTop = top;
+    }
   }
 
   private _onClick(event: MouseEvent): void {
