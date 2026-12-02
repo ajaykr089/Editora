@@ -1,0 +1,24 @@
+<%- include('../partials/app-start') %>
+          <ui-page-header heading="Settings" subtitle="Your profile and the emails you get."></ui-page-header>
+
+          <ui-card class="narrow-card">
+            <form method="post" action="/app/settings" class="stack" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <h2>Profile</h2>
+              <ui-input name="name" label="Name" autocomplete="name" required value="<%= values.name %>"
+                <%- include('../partials/field-error', { message: errors.name }) %>></ui-input>
+              <ui-input type="email" label="Email" value="<%= user.email %>" readonly description="Contact support to change your email."></ui-input>
+
+              <ui-separator decorative></ui-separator>
+
+              <h2>Email notifications</h2>
+              <%# A switch that is off sends nothing, like an unchecked checkbox. %>
+              <ui-switch name="orders" value="on" label="New orders" description="An email for each paid order."<%= values.orders ? ' checked' : '' %>></ui-switch>
+              <ui-switch name="weekly" value="on" label="Weekly summary" description="Revenue and orders, every Monday."<%= values.weekly ? ' checked' : '' %>></ui-switch>
+
+              <div class="form-actions">
+                <ui-button type="submit">Save changes</ui-button>
+              </div>
+            </form>
+          </ui-card>
+<%- include('../partials/app-end') %>

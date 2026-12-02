@@ -1,0 +1,16 @@
+<%- include('partials/head') %>
+  <body class="auth">
+    <main id="main" class="auth-main">
+      <%- include('partials/brand') %>
+      <ui-card class="auth-card center">
+        <p class="eyebrow">Error <%= code %></p>
+        <h1><%= title %></h1>
+        <p class="muted"><%= message %></p>
+        <div class="hero-actions center-actions">
+          <ui-button href="/">Go to the home page</ui-button>
+          <% if (user) { %><ui-button href="/app" variant="secondary">Open the app</ui-button><% } %>
+        </div>
+      </ui-card>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"<% if (themeChoice) { %> data-theme="<%= themeChoice %>"<% } %>>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><%= title %> · Acme</title>
+    <% if (typeof description !== "undefined") { %><meta name="description" content="<%= description %>" /><% } %>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <%# Components a page uses register themselves as their modules load; until then they keep their space. %>
+    <link rel="stylesheet" href="/vendor/ui-core/preload.css" />
+    <%# The theme, written by the server (lib/theme.js): colours are right before any script runs. %>
+    <style><%- themeCss %></style>
+    <link rel="stylesheet" href="/css/site.css" />
+    <%# Two Editora components load icons by package name; point that name at the served files. %>
+    <script type="importmap">
+      {
+        "imports": {
+          "@editora/icons": "/vendor/icons/index.esm.js",
+          "@editora/icons/renderer": "/vendor/icons/renderer.esm.js"
+        }
+      }
+    </script>
+    <script type="module" src="/js/ui.js"></script>
+  </head>
