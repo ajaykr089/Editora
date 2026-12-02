@@ -5,8 +5,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const source = fileURLToPath(new URL("../src/styles/tokens.css", import.meta.url));
-const target = fileURLToPath(new URL("../../../examples/editora-docs/src/css/editora-tokens.css", import.meta.url));
+const source = fileURLToPath(
+  new URL("../src/styles/tokens.css", import.meta.url),
+);
+const target = fileURLToPath(
+  new URL(
+    "../../../examples/editora-docs/src/css/editora-tokens.css",
+    import.meta.url,
+  ),
+);
 const header =
   "/* Copied from sites/web/src/styles/tokens.css by sites/web/scripts/sync-shared-tokens.mjs.\n   Edit the original and run `npm run build:tokens` in sites/web. */\n";
 const expected = header + readFileSync(source, "utf8");
@@ -17,7 +24,9 @@ if (process.argv.includes("--check")) {
     current = readFileSync(target, "utf8");
   } catch {}
   if (current !== expected) {
-    console.error("examples/editora-docs/src/css/editora-tokens.css is out of date: run npm run build:tokens in sites/web");
+    console.error(
+      "examples/editora-docs/src/css/editora-tokens.css is out of date: run npm run build:tokens in sites/web",
+    );
     process.exit(1);
   }
   console.log("shared tokens in sync");

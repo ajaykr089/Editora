@@ -7,6 +7,33 @@
  * which the site stores and mirrors as data-theme on <html>.
  * The @editora/ui-core variables (--ui-color-*) for the same palettes come from ui-theme.generated.css.
  */
+/*
+ * Fallback faces: Arial scaled to the width of each web font, so text wraps the same before and after
+ * the web font arrives and the page does not shift when it swaps in. Headings use the bold face, which
+ * has to be named (a plain local("Arial") is the regular face, made bold by the browser). 107% keeps
+ * every heading on the home page on the same lines at 390 and 1440 px (anything from 104% to 110% did).
+ */
+@font-face {
+  font-family: "Schibsted Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+  font-weight: 600 900;
+  size-adjust: 107%;
+}
+@font-face {
+  font-family: "Schibsted Fallback";
+  src: local("Arial");
+  font-weight: 100 599;
+  size-adjust: 103%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  size-adjust: 106.6%;
+  ascent-override: 90.9%;
+  descent-override: 22.7%;
+  line-gap-override: 0%;
+}
+
 :root {
   /* Colour */
   --paper: #f7f8fa;
@@ -30,11 +57,11 @@
 
   /* Type */
   --f-display:
-    "Schibsted Grotesk Variable", "Schibsted Grotesk", "Helvetica Neue", Arial,
-    sans-serif;
+    "Schibsted Grotesk Variable", "Schibsted Grotesk", "Schibsted Fallback",
+    "Helvetica Neue", Arial, sans-serif;
   --f-body:
-    "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto,
-    sans-serif;
+    "Inter Variable", Inter, "Inter Fallback", system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
   --f-mono:
     "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --t-xs: 0.8125rem; /* 13 */

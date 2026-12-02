@@ -68,3 +68,7 @@
 .live-editor [contenteditable="true"] a {
   color: var(--link);
 }
+.live-editor [contenteditable="true"] th {
+  background: var(--sunk);
+  color: var(--ink);
+}
