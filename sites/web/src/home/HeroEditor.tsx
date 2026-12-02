@@ -123,6 +123,29 @@ export function HeroEditor() {
   );
 }
 
+// The placeholder toolbar, drawn like the real one: letters for text styles, line icons for the rest
+// (text glyphs such as ↶ and ⌕ render tiny and faint on phones).
+const TOOLBAR: (string | string[])[] = [
+  ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"], // undo
+  ["m15 14 5-5-5-5", "M20 9H9.5a5.5 5.5 0 0 0 0 11H13"], // redo
+  "H",
+  "B",
+  "I",
+  "U",
+  "S",
+  [
+    "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
+    "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+  ], // link
+  ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"], // bullets
+  ["M10 6h10", "M10 12h10", "M10 18h10", "M4 6h1v4", "M4 10h2", "M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"], // numbers
+  [
+    "M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z",
+    "M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z",
+  ], // quote
+  ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "m21 21-4.3-4.3"], // find
+];
+
 function Preview({
   typed,
   showCaret,
@@ -136,13 +159,19 @@ function Preview({
   return (
     <>
       <div className="he-toolbar" aria-hidden>
-        {["↶", "↷", "H", "B", "I", "U", "S", "🔗", "•", "1.", "❝", "⌕"].map(
-          (glyph, i) => (
-            <span key={i} className={glyph === "B" ? "on" : undefined}>
-              {glyph}
-            </span>
-          ),
-        )}
+        {TOOLBAR.map((item, i) => (
+          <span key={i} className={item === "B" ? "on" : undefined}>
+            {typeof item === "string" ? (
+              item
+            ) : (
+              <svg viewBox="0 0 24 24" focusable="false">
+                {item.map((d) => (
+                  <path key={d} d={d} />
+                ))}
+              </svg>
+            )}
+          </span>
+        ))}
       </div>
       <div className="he-content">
         <div dangerouslySetInnerHTML={{ __html: HERO_DOC_HTML }} />

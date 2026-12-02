@@ -372,21 +372,23 @@ export default function Themes() {
             ]}
           />
 
-          <div className="tb-row">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setS(DEFAULTS)}
-            >
-              Reset
-            </button>
-            <button type="button" className="btn primary" onClick={share}>
-              Copy a link to this theme
-            </button>
+          <div className="tb-actions">
+            <div className="tb-row">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setS(DEFAULTS)}
+              >
+                Reset
+              </button>
+              <button type="button" className="btn primary" onClick={share}>
+                Copy a link to this theme
+              </button>
+            </div>
+            <p className="tb-status" role="status">
+              {status}
+            </p>
           </div>
-          <p className="tb-status" role="status">
-            {status}
-          </p>
         </form>
 
         <div className="tb-main">

@@ -6,6 +6,7 @@ import { ArrowUpRight } from "../shell/icons";
 import "../blocks-page/blocks.css";
 
 const BlockRender = React.lazy(() => import("../blocks-page/BlockRender"));
+const CodeView = React.lazy(() => import("../shell/CodeView"));
 const SOURCE = `${GITHUB_URL}/blob/main/packages/ui-react/blocks`;
 
 function LiveBlock({ id }: { id: string }) {
@@ -35,6 +36,73 @@ function LiveBlock({ id }: { id: string }) {
         </React.Suspense>
       ) : (
         <div className="bk-wait" aria-hidden />
+      )}
+    </div>
+  );
+}
+
+/** A block's live preview and its source, one at a time. Full-page blocks only have the source. */
+function BlockView({
+  id,
+  title,
+  live,
+}: {
+  id: string;
+  title: string;
+  live: boolean;
+}) {
+  const [view, setView] = React.useState<"preview" | "code">(
+    live ? "preview" : "code",
+  );
+  // The code view is a lazy chunk: render it only in the browser, never during the pre-render (a lazy
+  // component there leaves an unfinished Suspense boundary that React reports when it hydrates).
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+  return (
+    <div className="bk-view">
+      {live ? (
+        <div className="bk-switch" role="group" aria-label={`${title}: show`}>
+          <button
+            type="button"
+            aria-pressed={view === "preview"}
+            onClick={() => setView("preview")}
+          >
+            Preview
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "code"}
+            onClick={() => setView("code")}
+          >
+            Code
+          </button>
+        </div>
+      ) : null}
+      {view === "preview" ? (
+        <LiveBlock id={id} />
+      ) : (
+        <>
+          {!live ? (
+            <p className="bk-note">
+              This block is a whole page with its own main landmark, so it is
+              not previewed inside this one. Its source is below.
+            </p>
+          ) : null}
+          {mounted ? (
+            <React.Suspense fallback={<div className="bk-wait" aria-hidden />}>
+              <CodeView
+                filename={`${id}.tsx`}
+                load={() =>
+                  import("../blocks-page/block-sources").then((m) =>
+                    m.blockSource(id),
+                  )
+                }
+              />
+            </React.Suspense>
+          ) : (
+            <div className="bk-wait" aria-hidden />
+          )}
+        </>
       )}
     </div>
   );
@@ -82,14 +150,7 @@ export default function Blocks() {
               Source <ArrowUpRight className="ext" />
             </a>
           </div>
-          {b.live ? (
-            <LiveBlock id={b.id} />
-          ) : (
-            <p className="bk-note">
-              This block is a whole page with its own main landmark, so it is
-              not shown inside this one. Copy it, or open the source.
-            </p>
-          )}
+          <BlockView id={b.id} title={b.title} live={b.live} />
           <CopyCommand command={`npx @editora/cli add ${b.id} --copy`} />
         </section>
       ))}

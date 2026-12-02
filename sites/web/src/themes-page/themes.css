@@ -61,12 +61,31 @@
   width: 100%;
   accent-color: var(--ink);
 }
+/* Fonts: one row each, label beside its select, so names like "System mono" fit. */
 .tb-two {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.tb-two > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
 }
 .tb-two .tb-label {
-  margin-bottom: 6px;
+  margin-bottom: 0;
+}
+/* Reset and "Copy a link" stay in view at the bottom of the scrolling settings panel. */
+.tb-actions {
+  position: sticky;
+  bottom: -18px;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  margin: 0 -18px -18px;
+  padding: 12px 18px 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 .tb-presets {
   display: flex;

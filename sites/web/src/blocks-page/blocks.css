@@ -119,3 +119,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Preview or code for each block. */
+.bk-view {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bk-switch {
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--sunk);
+}
+.bk-switch button {
+  border: 0;
+  padding: 6px 12px;
+  border-radius: calc(var(--r) - 3px);
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 13px/1 var(--f-body);
+  cursor: pointer;
+}
+.bk-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.bk-view .code-view {
+  --cv-max: 640px;
+}

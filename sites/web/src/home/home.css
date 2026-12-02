@@ -148,6 +148,15 @@ mark.sweep {
   color: var(--ink-3);
   font: 600 13px/1 var(--f-body);
 }
+.he-toolbar svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .he-toolbar span.on {
   background: var(--mark-soft);
   color: var(--ink);

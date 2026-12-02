@@ -1157,7 +1157,7 @@
       "name": "Rating",
       "slug": "rating",
       "group": "Forms",
-      "description": "A dedicated rating wrapper is not currently exported by ui-react.",
+      "description": "Star rating input with half steps, read-only display, sizes, tones and change events.",
       "docs": "/docs/ui-react/form-inputs/rating",
       "api": "/docs/ui-react/api/rating",
       "storybook": "/?path=/docs/ui-rating--docs",

@@ -1,0 +1,82 @@
+/* Source code views (component examples, blocks) and the dialog that holds an example's code. */
+.code-view {
+  --tk-comment: #5f6573;
+  --tk-string: #0a6634;
+  --tk-keyword: #7a2aa3;
+  --tk-tag: #9a3b07;
+  --tk-literal: #0a58a8;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--sunk);
+  overflow: hidden;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .code-view {
+    --tk-comment: #959baa;
+    --tk-string: #82e0a9;
+    --tk-keyword: #d6b0ff;
+    --tk-tag: #ffb47e;
+    --tk-literal: #86c8ff;
+  }
+}
+:root[data-theme="dark"] .code-view {
+  --tk-comment: #959baa;
+  --tk-string: #82e0a9;
+  --tk-keyword: #d6b0ff;
+  --tk-tag: #ffb47e;
+  --tk-literal: #86c8ff;
+}
+.cv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.cv-file {
+  font: 500 12px/1.2 var(--f-mono);
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  max-height: var(--cv-max, 560px);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+  tab-size: 2;
+}
+.cv-pre:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.cv-pre code {
+  font: inherit;
+  background: none;
+  padding: 0;
+}
+.tk-c {
+  color: var(--tk-comment);
+  font-style: italic;
+}
+.tk-s {
+  color: var(--tk-string);
+}
+.tk-k {
+  color: var(--tk-keyword);
+}
+.tk-t {
+  color: var(--tk-tag);
+}
+.tk-n {
+  color: var(--tk-literal);
+}
