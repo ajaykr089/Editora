@@ -2,13 +2,13 @@
 title: Content tools overview
 sidebar_label: Overview
 sidebar_position: 1
-description: Seven packages for what people write in any rich text editor - clean pastes, check accessibility, review AI rewrites, send as email, convert formats, import and export Word files, export accessible PDF.
-keywords: [editora, paste cleaner, accessibility, ai review, email html, rich text converter, docx, word import, pdf export, tiptap, lexical]
+description: Eight packages for what people write in any rich text editor - clean pastes, check accessibility, review AI rewrites, send as email, convert formats, import and export Word files, export accessible PDF, and record and replay how a document was written.
+keywords: [editora, paste cleaner, accessibility, ai review, email html, rich text converter, docx, word import, pdf export, writing replay, authorship, tiptap, lexical]
 ---
 
 # Content tools overview
 
-Seven packages that work on the content itself rather than on the editor. Each one has no runtime dependencies, runs
+Eight packages that work on the content itself rather than on the editor. Each one has no runtime dependencies, runs
 with Editora or any other editor (Tiptap, Lexical, ProseMirror, Quill, a plain `contenteditable`), and most also run
 on a server.
 
@@ -21,6 +21,7 @@ on a server.
 | [`@editora/rich-text-convert`](./rich-text-convert) | Converts between Tiptap/ProseMirror JSON, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown, and reports what could not be carried over | Node, browser, CLI |
 | [`@editora/docx`](./docx) | Imports and exports Word `.docx` files with real headings, numbered lists, links, images and merged cells, with a drop-a-file UI and a report | Node, browser, CLI |
 | [`@editora/pdf`](./pdf) | Exports content as a PDF with real, selectable text, bookmarks, tables and images, tagged for screen readers (PDF/UA-1 with an embedded font) | Node, browser, CLI |
+| [`@editora/authorship`](./authorship) | Records where every part of a document came from (typed, pasted from which app, written by AI, a collaborator), replays how it was written, and exports a record a server can verify | Editor plugin, any `contenteditable`, headless, server |
 
 ## Using them together in Editora
 
