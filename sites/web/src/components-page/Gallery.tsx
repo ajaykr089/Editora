@@ -1,10 +1,11 @@
 import * as React from "react";
 import data from "../data/components.generated.json";
 import { DOCS_URL, STORYBOOK_URL } from "../data/site";
-import { ArrowUpRight } from "../shell/icons";
+import { ArrowUpRight, CloseIcon } from "../shell/icons";
 import { previews as previewNames } from "./preview-names";
 
 const Preview = React.lazy(() => import("./previews"));
+const CodeView = React.lazy(() => import("../shell/CodeView"));
 
 type Entry = (typeof data.components)[number];
 
@@ -74,21 +75,97 @@ export function LivePreviews() {
               </div>
               <div className="gl-tile-foot">
                 <a href={`#c-${c?.slug ?? name}`}>{name}</a>
-                {c?.docs ? (
-                  <a
-                    className="gl-tile-docs"
-                    href={`${DOCS_URL}${c.docs}`}
-                    aria-label={`${name} docs`}
-                  >
-                    Docs
-                  </a>
-                ) : null}
+                <span className="gl-tile-actions">
+                  <TileCode name={name} slug={c?.slug ?? name} docs={c?.docs} />
+                  {c?.docs ? (
+                    <a
+                      className="gl-tile-docs"
+                      href={`${DOCS_URL}${c.docs}`}
+                      aria-label={`${name} docs`}
+                    >
+                      Docs
+                    </a>
+                  ) : null}
+                </span>
               </div>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** "Code": the example's source in a dialog, loaded when it is first opened. */
+function TileCode({
+  name,
+  slug,
+  docs,
+}: {
+  name: string;
+  slug: string;
+  docs?: string | null;
+}) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = React.useState(false);
+  const titleId = `code-${slug}-title`;
+  return (
+    <>
+      <button
+        type="button"
+        className="gl-tile-code"
+        aria-haspopup="dialog"
+        aria-label={`${name} example code`}
+        onClick={() => {
+          setOpen(true);
+          ref.current?.showModal();
+        }}
+      >
+        Code
+      </button>
+      <dialog
+        ref={ref}
+        className="code-dialog"
+        aria-labelledby={titleId}
+        onClose={() => setOpen(false)}
+        // A click on the backdrop lands on the dialog itself, outside its inner box: close.
+        onClick={(e) => {
+          if (e.target === ref.current) ref.current.close();
+        }}
+      >
+        <div className="cd-inner">
+          <div className="cd-head">
+            <h2 id={titleId}>{name}</h2>
+            <button
+              type="button"
+              className="cd-close"
+              aria-label="Close"
+              onClick={() => ref.current?.close()}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          {open ? (
+            <React.Suspense fallback={<p>Loading the code…</p>}>
+              <CodeView
+                filename={`${slug}-example.tsx`}
+                load={() =>
+                  import("./preview-source").then((m) => m.sourceFor(name))
+                }
+              />
+            </React.Suspense>
+          ) : null}
+          <p className="cd-foot">
+            <span>
+              Install: <code>npm i @editora/ui-react</code>
+            </span>
+            {docs ? (
+              <a href={`${DOCS_URL}${docs}`}>{name} guide and props</a>
+            ) : null}
+          </p>
+        </div>
+      </dialog>
+    </>
   );
 }
 
