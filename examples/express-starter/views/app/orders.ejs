@@ -1,0 +1,49 @@
+<%- include('../partials/app-start') %>
+          <ui-page-header heading="Orders" subtitle="<%= total %> order<%= total === 1 ? '' : 's' %><%= q || status !== 'all' ? ' match' : '' %>"></ui-page-header>
+
+          <ui-card>
+            <%# Search and filter are a GET form: the server filters, and the results have a shareable address. %>
+            <form method="get" action="/app/orders" class="toolbar" role="search" aria-label="Orders">
+              <ui-input name="q" type="search" label="Search" placeholder="Customer, email or order number" value="<%= q %>" clearable></ui-input>
+              <ui-select name="status" label="Status" value="<%= status %>">
+                <% [['all', 'All statuses'], ['paid', 'Paid'], ['pending', 'Pending'], ['refunded', 'Refunded'], ['failed', 'Failed']].forEach(([v, label]) => { %>
+                  <option value="<%= v %>"<%= v === status ? ' selected' : '' %>><%= label %></option>
+                <% }) %>
+              </ui-select>
+              <ui-button type="submit" variant="secondary"><ui-icon slot="prefix" name="search" decorative></ui-icon>Search</ui-button>
+            </form>
+          </ui-card>
+
+          <ui-card>
+            <% if (rows.length) { %>
+              <div class="table-scroll" role="region" aria-label="Orders" tabindex="0">
+              <table class="lines">
+                <caption class="visually-hidden">Orders, page <%= page %> of <%= pages %></caption>
+                <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Date</th><th scope="col">Channel</th><th scope="col" class="end">Total</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                  <% rows.forEach((o) => { %>
+                    <tr>
+                      <td><%= o.id %></td>
+                      <td><%= o.customer %><span class="sub"><%= o.email %></span></td>
+                      <td><%= format.date(o.date) %></td>
+                      <td><%= o.channel %></td>
+                      <td class="end"><%= format.money(o.total) %></td>
+                      <td><ui-badge tone="<%= statusTone[o.status] %>" variant="soft"><%= o.status %></ui-badge></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+              </div>
+              <% if (pages > 1) { %>
+                <div class="pager">
+                  <%# href-template makes every page a real link, so paging is handled by the server. %>
+                  <ui-pagination page="<%= page %>" count="<%= pages %>" href-template="<%= hrefTemplate %>" aria-label="Order pages"></ui-pagination>
+                </div>
+              <% } %>
+            <% } else { %>
+              <ui-empty-state title="No orders match" description="Try another search, or show all statuses.">
+                <ui-button slot="actions" variant="secondary" href="/app/orders">Clear the search</ui-button>
+              </ui-empty-state>
+            <% } %>
+          </ui-card>
+<%- include('../partials/app-end') %>

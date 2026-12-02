@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+  <body class="auth">
+    <main id="main" class="auth-main">
+      <%- include('partials/brand') %>
+      <ui-card class="auth-card">
+        <h1>Create an account</h1>
+        <p class="muted">Free to start. Accounts in this starter live in memory and reset when the server restarts.</p>
+        <form method="post" action="/sign-up" class="stack" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrf %>" />
+          <ui-input name="name" label="Name" autocomplete="name" required value="<%= values.name || '' %>"
+            <%- include('partials/field-error', { message: errors.name }) %>></ui-input>
+          <ui-input name="email" type="email" label="Email" autocomplete="email" required value="<%= values.email || '' %>"
+            <%- include('partials/field-error', { message: errors.email }) %>></ui-input>
+          <ui-password-field name="password" label="Password" autocomplete="new-password" required revealable show-strength
+            description="At least 10 characters."
+            <%- include('partials/field-error', { message: errors.password }) %>></ui-password-field>
+          <div>
+            <ui-checkbox name="terms" value="yes"<% if (errors.terms) { %> invalid aria-describedby="terms-error"<% } %>>I accept the terms of service</ui-checkbox>
+            <% if (errors.terms) { %><p class="field-error" id="terms-error"><%= errors.terms %></p><% } %>
+          </div>
+          <ui-button type="submit" block>Create account</ui-button>
+        </form>
+      </ui-card>
+      <p class="muted center">Already have an account? <a href="/sign-in">Sign in</a></p>
+    </main>
+  </body>
+</html>

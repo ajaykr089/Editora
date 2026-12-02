@@ -1,0 +1,21 @@
+{
+  "name": "editora-express-starter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Server-rendered Express + EJS pages built with Editora UI web components: a landing page, sign in and sign up, and an admin area.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/app.test.js"
+  },
+  "engines": {
+    "node": ">=18.18"
+  },
+  "dependencies": {
+    "@editora/icons": "^0.3.1",
+    "@editora/ui-core": "^0.10.0",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0"
+  }
+}

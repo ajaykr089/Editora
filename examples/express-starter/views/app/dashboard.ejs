@@ -1,0 +1,47 @@
+<%- include('../partials/app-start') %>
+          <ui-page-header heading="Dashboard" subtitle="How the store is doing, from the server's sample data.">
+            <ui-button slot="actions" variant="secondary" href="/app/orders"><ui-icon slot="prefix" name="cart" decorative></ui-icon>All orders</ui-button>
+          </ui-page-header>
+
+          <div class="metrics">
+            <% metrics.forEach((m) => { %>
+              <ui-metric-card label="<%= m.label %>" value="<%= m.value %>" icon="<%= m.icon %>"></ui-metric-card>
+            <% }) %>
+          </div>
+
+          <div class="grid-2">
+            <%# Charts take their data as JSON attributes, so the server writes it straight into the page. %>
+            <ui-chart type="area" title="Revenue by month" subtitle="Paid orders, the last six full months" value-prefix="$" heading-level="2"
+                show-legend="false"
+                labels="<%= JSON.stringify(months.map((m) => m.label)) %>"
+                values="<%= JSON.stringify(months.map((m) => m.value)) %>"></ui-chart>
+            <ui-chart type="donut" title="Revenue by channel" subtitle="Paid orders" value-prefix="$" heading-level="2"
+                show-summary="false"
+                data="<%= JSON.stringify(byChannel) %>"></ui-chart>
+          </div>
+
+          <ui-card>
+            <div class="card-head">
+              <h2>Recent orders</h2>
+              <a href="/app/orders">View all</a>
+            </div>
+            <%# On a phone the table scrolls sideways; the region can take focus so the keyboard can scroll it. %>
+            <div class="table-scroll" role="region" aria-label="Recent orders" tabindex="0">
+            <table class="lines">
+              <caption class="visually-hidden">The six most recent orders</caption>
+              <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Date</th><th scope="col" class="end">Total</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                <% recent.forEach((o) => { %>
+                  <tr>
+                    <td><%= o.id %></td>
+                    <td><%= o.customer %></td>
+                    <td><%= format.date(o.date) %></td>
+                    <td class="end"><%= format.money(o.total) %></td>
+                    <td><ui-badge tone="<%= statusTone[o.status] %>" variant="soft"><%= o.status %></ui-badge></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+            </div>
+          </ui-card>
+<%- include('../partials/app-end') %>
