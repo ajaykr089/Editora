@@ -2,7 +2,7 @@
   "copy": {
     "dir": "src/blocks",
     "prefix": "app",
-    "commit": "0e26383514d155aa715587b6524ab2a408e5adbd",
+    "commit": null,
     "components": [
       "block-app-shell",
       "block-chat",
@@ -21,7 +21,7 @@
     "files": {
       "src/blocks/blocks/block-app-shell.tsx": "2c952878f0bf5ca8f4eecaa6a473f1df53e6c5a65f461ed7fd2c8a78845eec7a",
       "src/blocks/blocks/block-chat.tsx": "04cb51de385080050d1bda01298d5ae52b74c10fa0eed4c62c36c4ff46659a3b",
-      "src/blocks/blocks/block-checkout.tsx": "8e6e76645dd92730fdf1d50250a4da66311c2d52cbfb78224d7e249ee18a0be7",
+      "src/blocks/blocks/block-checkout.tsx": "5aeca039ff331f10deee8afd797df1572bf43b34d25250f77a1828499ca4e68d",
       "src/blocks/blocks/block-dashboard.tsx": "63baa0a78332f015fb4e851dc5e73f1db85b66f43680aa20666b5c98ad877809",
       "src/blocks/blocks/block-empty-state.tsx": "92ba5c6dd2ac5104484b16d7618240fadc6b164340c3cd009d7cd7b8b5b3fc2e",
       "src/blocks/blocks/block-faq.tsx": "99397963162553f09aa9c752bccf6bcbc829cecde807568ad831691cce044804",
