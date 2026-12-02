@@ -1259,6 +1259,15 @@ export class UIChart extends ElementBase {
     }
   }
 
+  /** A share of the whole: never in the chart's unit, so no value prefix or suffix ($40.8% before). */
+  private _formatPercent(value: number): string {
+    try {
+      return `${new Intl.NumberFormat(this._numberLocale(), { maximumFractionDigits: 1 }).format(value)}%`;
+    } catch {
+      return `${value.toFixed(1)}%`;
+    }
+  }
+
   private _seriesTone(series: NormalizedSeries, seriesIndex: number): string {
     return resolveTone(series.tone) || palette[seriesIndex % palette.length] || 'var(--ui-chart-accent)';
   }
@@ -1789,7 +1798,7 @@ export class UIChart extends ElementBase {
         const yPct = clamp((y / 64) * 100, 0, 100).toFixed(3);
         const active = activeIndex === index;
         const pct = total > 0 ? (normalized / total) * 100 : 0;
-        const label = `${point.label}: ${this._formatValue(point.value)} (${this._formatValue(pct, { maximumFractionDigits: 1 })}%)`;
+        const label = `${point.label}: ${this._formatValue(point.value)} (${this._formatPercent(pct)})`;
         return `<button type="button" class="plot-hit" data-role="plot-hit" data-point-index="${index}" data-active="${active ? 'true' : 'false'}" style="--x:${xPct};--y:${yPct};" aria-label="${escapeHtml(label)}" ${this._isInteractive() ? '' : 'disabled'}></button>`;
       })
       .join('');
@@ -1874,7 +1883,7 @@ export class UIChart extends ElementBase {
       .map((point, index) => {
         const active = activeIndex === index;
         const pct = positiveTotal > 0 ? (Math.max(0, point.value) / positiveTotal) * 100 : 0;
-        const label = `${point.label}: ${this._formatValue(point.value)} (${this._formatValue(pct, { maximumFractionDigits: 1 })}%)`;
+        const label = `${point.label}: ${this._formatValue(point.value)} (${this._formatPercent(pct)})`;
         return `<button type="button" class="plot-hit" data-role="plot-hit" data-point-index="${index}" data-active="${active ? 'true' : 'false'}" style="--x:${anchors[index].xPct.toFixed(3)};--y:${anchors[index].yPct.toFixed(3)};" aria-label="${escapeHtml(label)}" ${this._isInteractive() ? '' : 'disabled'}></button>`;
       })
       .join('');
