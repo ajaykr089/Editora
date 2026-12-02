@@ -21,6 +21,22 @@ const types = {
   ".txt": "text/plain",
 };
 
+let redirects = null;
+async function loadRedirects() {
+  if (redirects) return redirects;
+  redirects = new Map();
+  try {
+    for (const line of (await readFile(join(root, "_redirects"), "utf8")).split(
+      "\n",
+    )) {
+      const [from, to, status] = line.trim().split(/\s+/);
+      if (from && to && !from.startsWith("#"))
+        redirects.set(from, { to, status: Number(status) || 301 });
+    }
+  } catch {}
+  return redirects;
+}
+
 async function isFile(p) {
   try {
     return (await stat(p)).isFile();
@@ -31,6 +47,15 @@ async function isFile(p) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
+  // Netlify-style _redirects (exact paths only, which is all the build writes).
+  const target =
+    (await loadRedirects()).get(url.pathname.replace(/\/$/, "") || "/") ??
+    (await loadRedirects()).get(url.pathname);
+  if (target) {
+    res.writeHead(target.status, { location: target.to });
+    res.end();
+    return;
+  }
   const rel = normalize(decodeURIComponent(url.pathname)).replace(
     /^(\.\.[/\\])+/,
     "",

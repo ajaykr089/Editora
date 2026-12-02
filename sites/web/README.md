@@ -75,9 +75,20 @@ the page follow the site's colours and its light / dark switch.
 Light / dark: the site follows the system setting until the visitor uses the toggle; the choice is stored
 in `localStorage` (`editora-theme`) and applied before first paint by the inline script in `index.html`.
 
+## Old URLs
+
+`scripts/legacy.mjs` runs after the pre-render. It copies the old site's standalone demo pages from
+`examples/web` (and their `assets/css|js|img`) to their old paths, writes `_redirects` sending the old
+`docs/*` and `plugins/*` pages to the docs site (301), and keeps the old robots.txt rules for test pages.
+`npm run preview` follows `_redirects` the way Netlify does.
+
+## Fonts
+
+Each web font has a fallback face (Arial with `size-adjust`, in `tokens.css`) that wraps text the same way,
+so the page does not shift when the web font arrives. No font is preloaded: preloading the two first-screen
+fonts removed the shift too, but delayed first paint by about 0.45 s on a throttled phone.
+
 ## Before this replaces the live site
 
 - Point the Netlify site's base directory at `sites/web` (see `netlify.toml`).
-- Carry over the old site's URLs: the demo pages in `examples/web/*.html`, `docs/*.html` and
-  `plugins/*.html` are in its sitemap and need to be kept or redirected.
 - Redeploy the docs site: four docs pages linked from here are not live yet (`npm run check:links`).
