@@ -16,7 +16,7 @@ const files = [];
 })(root);
 
 const pattern =
-  /https:\/\/(?:editora-ecosystem(?:-storybook)?\.netlify\.app|github\.com\/ajaykr089)[^"'`\s<>)\\]*/g;
+  /https:\/\/(?:editora-ecosystem(?:-storybook)?\.netlify\.app|github\.com\/ajaykr089)[^"'`\s<>)&\\]*/g;
 const urls = new Set();
 for (const file of files)
   for (const m of readFileSync(file, "utf8").matchAll(pattern))
@@ -55,6 +55,18 @@ const gallery = JSON.parse(
 for (const c of gallery.components) {
   for (const path of [c.docs, c.api])
     if (path) urls.add(`https://editora-ecosystem.netlify.app${path}`);
+}
+
+// Where the old site's redirected URLs now point (written by scripts/legacy.mjs).
+try {
+  for (const line of readFileSync(join(root, "_redirects"), "utf8").split(
+    "\n",
+  )) {
+    const to = line.trim().split(/\s+/)[1];
+    if (to && /^https:\/\//.test(to)) urls.add(to);
+  }
+} catch {
+  // No build yet: nothing to check.
 }
 
 const list = [...urls].sort();

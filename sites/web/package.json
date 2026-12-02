@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "npm run build:tokens && vite",
-    "build": "npm run build:tokens && vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server && node scripts/prerender.mjs",
+    "build": "npm run build:tokens && vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server && node scripts/prerender.mjs && node scripts/legacy.mjs",
     "build:tokens": "node scripts/build-tokens.mjs && node scripts/sync-theme-model.mjs && node scripts/sync-shared-tokens.mjs",
     "check:tokens": "node scripts/sync-shared-tokens.mjs --check",
     "build:components": "node scripts/build-components.mjs",
