@@ -58,6 +58,12 @@ const groups: Group[] = [
     load: () => import(/* webpackChunkName: "live-scope-pdf" */ './scopes/pdf').then((m) => m.default),
   },
   {
+    // Authorship tracking and writing replay: @editora/authorship's Editora plugin.
+    name: 'authorship',
+    test: (code) => /\bAuthorshipPlugin\b/.test(code),
+    load: () => import(/* webpackChunkName: "live-scope-authorship" */ './scopes/authorship').then((m) => m.default),
+  },
+  {
     // The <editora-editor> custom element.
     name: 'webcomponent',
     test: (code) => code.includes('editora-editor'),

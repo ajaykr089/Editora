@@ -17,6 +17,10 @@ keywords:
 
 The History plugin gives an Editora editor undo and redo: the usual keyboard shortcuts, Undo and Redo toolbar buttons, and undo steps that feel natural, so one undo takes back a word you typed rather than a single letter. It works the same in React and in the `<editora-editor>` web component, and it is free and MIT licensed like the rest of Editora.
 
+:::tip Looking for a history you can replay later?
+Undo history lasts while the document is open. To record how a document was written, who typed or pasted each part, and play the writing back afterwards, see [Writing replay and authorship](../content-tools/authorship).
+:::
+
 ## Add undo and redo
 
 ```bash
@@ -119,5 +123,6 @@ Typing, formatting and the built-in plugins (tables, lists, links, checklists, f
 
 ## Related
 
+- [Writing replay and authorship](../content-tools/authorship): record how a document was written and replay it later.
 - [Keyboard shortcuts](../guide/keyboard-shortcuts): every shortcut in the editor.
 - [Plugins](../packages/plugins): the full plugin catalogue and presets.
