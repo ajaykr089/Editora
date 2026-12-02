@@ -747,3 +747,8 @@ mark.sweep {
   color: var(--ink-2);
   max-width: 72ch;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .he-typed-pending {
+    visibility: hidden;
+  }
+}
