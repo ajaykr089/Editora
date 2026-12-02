@@ -72,7 +72,7 @@ export function CheckoutBlock({ lines = SAMPLE, currency = 'USD', onSubmit }: Ch
         </fieldset>
         <Button type="submit" block loading={pending}>Pay {money(subtotal + shipping)}</Button>
       </form>
-      <aside aria-labelledby="summary-title">
+      <section aria-labelledby="summary-title">
       <Card style={{ display: 'grid', gap: 12 }}>
         <Heading level={2} size="lg" id="summary-title">Order summary</Heading>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
@@ -90,7 +90,7 @@ export function CheckoutBlock({ lines = SAMPLE, currency = 'USD', onSubmit }: Ch
           <DataList.Item><DataList.Label>Total</DataList.Label><DataList.Value><strong>{money(subtotal + shipping)}</strong></DataList.Value></DataList.Item>
         </DataList>
       </Card>
-      </aside>
+      </section>
     </Box>
   );
 }
