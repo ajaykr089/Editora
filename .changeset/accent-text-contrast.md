@@ -1,5 +1,0 @@
----
-"@editora/ui-core": patch
----
-
-Accent-coloured text now uses the theme's accent text colour (`--ui-color-accent-text`, the accent scale's step 11) where one is set: outline, ghost, soft, surface and link buttons, the selected and hovered tab, avatar badges and outline/surface avatars, multi-select and tags-input chips, form loading status, quick-actions toggle, aspect-ratio badge and solid/minimal animated text. They mixed 45% of the accent into the text colour, which with a light accent such as a yellow brand colour read about 4.7:1 on white and 4.3:1 on the soft button and selected tab backgrounds, under WCAG AA (with `#ffd84d`: 4.32 → 5.39 on a soft button, 4.25 → 5.30 on a selected soft tab). Without that token, and for success, warning, danger and neutral tones and the dark contrast variants, the text is mixed as before. If you set a component's accent (`--ui-btn-accent`, `--ui-tabs-active-bg`) to a colour other than the theme's, set its text token (`--ui-btn-accent-text`, `--ui-tabs-active-text`) too.

@@ -1,5 +1,24 @@
 # Change Log
 
+## 0.10.0
+
+### Minor Changes
+
+- d064bfa: Command palette fixes:
+
+  - Items that have a label now also match their keywords. Before, `CommandPalette.Item`'s `keywords` prop did nothing whenever `label` was set.
+  - The palette returns focus to whatever opened it when it closes, unless the page has already moved focus elsewhere.
+  - New `label` attribute (React: `label` prop) names the dialog for screen readers. The default name is still "Command palette".
+  - In any list built on `ui-listbox`, the active option now stays scrolled into view when its items are slotted in from outside (the palette's commands, for one). Before, the arrow keys moved the highlight out of sight, and the scroll code could move an unrelated scrolling area on the page.
+  - Screen readers are now told which option is active even when the options sit outside the input's shadow root (through `ariaActiveDescendantElement`). `syncActiveDescendant` accepts the option element as well as an id.
+  - Quotes and angle brackets in a command palette's `placeholder` or `empty-text` are now kept as text. Before, they were written into the component's HTML unescaped and could break it.
+
+### Patch Changes
+
+- 3c5af23: Accent-coloured text now uses the theme's accent text colour (`--ui-color-accent-text`, the accent scale's step 11) where one is set: outline, ghost, soft, surface and link buttons, the selected and hovered tab, avatar badges and outline/surface avatars, multi-select and tags-input chips, form loading status, quick-actions toggle, aspect-ratio badge and solid/minimal animated text. They mixed 45% of the accent into the text colour, which with a light accent such as a yellow brand colour read about 4.7:1 on white and 4.3:1 on the soft button and selected tab backgrounds, under WCAG AA (with `#ffd84d`: 4.32 → 5.39 on a soft button, 4.25 → 5.30 on a selected soft tab). Without that token, and for success, warning, danger and neutral tones and the dark contrast variants, the text is mixed as before. If you set a component's accent (`--ui-btn-accent`, `--ui-tabs-active-bg`) to a colour other than the theme's, set its text token (`--ui-btn-accent-text`, `--ui-tabs-active-text`) too.
+- 95b5104: An alert whose body was plain text, such as `<ui-alert title="Saved">Your changes are live.</ui-alert>` (or `<Alert title="Saved">Your changes are live.</Alert>` in React), showed only the title: the body was rendered only when the alert had an element child. Text children now fill the description; whitespace-only content still leaves it out.
+- e33c004: Tabs no longer scroll the page. Keeping the selected tab visible used `scrollIntoView()`, which scrolls every scrollable ancestor too, so a page with tabs below the fold jumped down to them on load and on every resize. Only the tab strip scrolls now.
+
 ## 0.9.4
 
 ### Patch Changes
