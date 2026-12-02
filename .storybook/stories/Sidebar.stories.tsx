@@ -100,7 +100,9 @@ const premiumTokens = withAccentPalette(
       }
     }
   }),
-  'blue'
+  'blue',
+  // A dark theme: the dark accent scale gives accent text that reads on its navy panels.
+  'dark'
 );
 
 const pageFrameStyle: React.CSSProperties = {

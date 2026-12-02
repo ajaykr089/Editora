@@ -43,4 +43,25 @@ describe('ui-alert', () => {
 
     expect(el.getAttribute('indicator')).toBe('none');
   });
+  it('renders bare text children as the description', async () => {
+    const el = document.createElement('ui-alert');
+    el.setAttribute('title', 'Saved');
+    el.textContent = 'Your changes are live.';
+    document.body.appendChild(el);
+    await flushMicrotask();
+
+    const description = el.shadowRoot?.querySelector('.description');
+    expect(description).toBeTruthy();
+    expect(description?.querySelector('slot:not([name])')).toBeTruthy();
+  });
+
+  it('does not render an empty description for whitespace-only children', async () => {
+    const el = document.createElement('ui-alert');
+    el.setAttribute('title', 'Saved');
+    el.appendChild(document.createTextNode('\n   \n'));
+    document.body.appendChild(el);
+    await flushMicrotask();
+
+    expect(el.shadowRoot?.querySelector('.description')).toBeNull();
+  });
 });

@@ -1901,6 +1901,9 @@
               "name": "--ui-animated-text-accent"
             },
             {
+              "name": "--ui-animated-text-accent-text"
+            },
+            {
               "name": "--ui-animated-text-align"
             },
             {
@@ -2387,6 +2390,9 @@
               "name": "--ui-aspect-accent"
             },
             {
+              "name": "--ui-aspect-accent-text"
+            },
+            {
               "name": "--ui-aspect-badge-radius"
             },
             {
@@ -2871,6 +2877,9 @@
           "cssProperties": [
             {
               "name": "--ui-avatar-accent"
+            },
+            {
+              "name": "--ui-avatar-accent-text"
             },
             {
               "name": "--ui-avatar-badge-bg"
@@ -12479,6 +12488,9 @@
               "name": "--ui-form-accent"
             },
             {
+              "name": "--ui-form-accent-text"
+            },
+            {
               "name": "--ui-form-bg"
             },
             {
@@ -20945,6 +20957,9 @@
               "name": "--ui-quick-accent"
             },
             {
+              "name": "--ui-quick-accent-text"
+            },
+            {
               "name": "--ui-quick-bg"
             },
             {
@@ -25617,6 +25632,9 @@
           "cssProperties": [
             {
               "name": "--ui-tabs-accent"
+            },
+            {
+              "name": "--ui-tabs-accent-ink"
             },
             {
               "name": "--ui-tabs-accent-text"

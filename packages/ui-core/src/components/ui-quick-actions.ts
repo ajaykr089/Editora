@@ -7,6 +7,8 @@ const style = `
     --ui-quick-text: var(--ui-color-text, #0f172a);
     --ui-quick-muted: var(--ui-color-muted, #526175);
     --ui-quick-accent: var(--ui-color-primary, #2563eb);
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-quick-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-quick-accent) 45%, var(--ui-color-text-strong, #0f172a)));
     --ui-quick-focus: var(--ui-color-focus-ring, #2563eb);
 
     display: block;
@@ -46,7 +48,7 @@ const style = `
     border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--ui-quick-border) 82%, transparent);
     background: color-mix(in srgb, var(--ui-quick-accent) 14%, transparent);
-    color: color-mix(in srgb, var(--ui-quick-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    color: var(--ui-quick-accent-text);
     font-size: 17px;
     line-height: 1;
     display: inline-grid;
@@ -113,6 +115,7 @@ const style = `
     --ui-quick-text: #e2e8f0;
     --ui-quick-muted: #93a4bd;
     --ui-quick-accent: var(--ui-color-accent-on-dark, #93c5fd);
+    --ui-quick-accent-text: color-mix(in srgb, var(--ui-quick-accent) 45%, var(--ui-color-text-strong, #0f172a));
     --ui-quick-focus: var(--ui-color-accent-on-dark, #93c5fd);
   }
 

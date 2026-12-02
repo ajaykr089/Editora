@@ -473,7 +473,7 @@ function ProductPage({ product }) {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                 <h1>{product.name}</h1>
-                <Badge variant="success">{product.availability}</Badge>
+                <Badge tone="success">{product.availability}</Badge>
               </div>
               
               <Rating value={product.rating} max={5} />
@@ -746,7 +746,7 @@ function RealTimeDashboard() {
         <Card>
           <h3>CPU Usage</h3>
           <Progress value={metrics.cpu} max={100} />
-          <Badge variant={metrics.cpu > 80 ? 'danger' : 'success'}>
+          <Badge tone={metrics.cpu > 80 ? 'danger' : 'success'}>
             {metrics.cpu.toFixed(1)}%
           </Badge>
         </Card>
@@ -754,7 +754,7 @@ function RealTimeDashboard() {
         <Card>
           <h3>Memory Usage</h3>
           <Progress value={metrics.memory} max={100} />
-          <Badge variant={metrics.memory > 80 ? 'danger' : 'success'}>
+          <Badge tone={metrics.memory > 80 ? 'danger' : 'success'}>
             {metrics.memory.toFixed(1)}%
           </Badge>
         </Card>
@@ -762,7 +762,7 @@ function RealTimeDashboard() {
         <Card>
           <h3>Disk Usage</h3>
           <Progress value={metrics.disk} max={100} />
-          <Badge variant={metrics.disk > 80 ? 'danger' : 'success'}>
+          <Badge tone={metrics.disk > 80 ? 'danger' : 'success'}>
             {metrics.disk.toFixed(1)}%
           </Badge>
         </Card>
@@ -770,7 +770,7 @@ function RealTimeDashboard() {
         <Card>
           <h3>Network Usage</h3>
           <Progress value={metrics.network} max={100} />
-          <Badge variant={metrics.network > 80 ? 'danger' : 'success'}>
+          <Badge tone={metrics.network > 80 ? 'danger' : 'success'}>
             {metrics.network.toFixed(1)}%
           </Badge>
         </Card>
@@ -807,7 +807,7 @@ function RealTimeDashboard() {
               <div key={index}>
                 <strong>{event.time}</strong>
                 <p>{event.message}</p>
-                <Badge variant={event.type}>{event.type}</Badge>
+                <Badge tone={event.type}>{event.type}</Badge>
               </div>
             ))}
           </Timeline>

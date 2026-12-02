@@ -30,6 +30,8 @@ const style = `
     --ui-form-header-border: color-mix(in srgb, var(--ui-form-border-color) 84%, transparent);
     --ui-form-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     --ui-form-accent: var(--ui-color-primary, var(--ui-primary, #2563eb));
+    /* Theme accent text (AA); the mix is the fallback. */
+    --ui-form-accent-text: var(--ui-color-accent-text, color-mix(in srgb, var(--ui-form-accent) 45%, var(--ui-color-text-strong, #0f172a)));
     --ui-form-status-bg: color-mix(in srgb, var(--ui-form-bg) 94%, transparent);
     --ui-form-status-border: color-mix(in srgb, var(--ui-form-border-color) 84%, transparent);
     --ui-form-status-text: var(--ui-form-muted);
@@ -167,7 +169,7 @@ const style = `
   .status[data-tone="loading"] {
     --ui-form-status-bg: color-mix(in srgb, var(--ui-form-accent) 12%, transparent);
     --ui-form-status-border: color-mix(in srgb, var(--ui-form-accent) 44%, var(--ui-form-border-color));
-    --ui-form-status-text: color-mix(in srgb, var(--ui-form-accent) 45%, var(--ui-color-text-strong, #0f172a));
+    --ui-form-status-text: var(--ui-form-accent-text);
   }
 
   .footer {
@@ -228,6 +230,14 @@ const style = `
   :host([variant="elevated"]) {
     --ui-form-bg: var(--ui-color-surface, #ffffff);
     --ui-form-shadow: var(--shadow-3, 0 4px 12px rgba(2, 6, 23, 0.1));
+  }
+
+  /* Other accents and the dark variant mix their own text. */
+  :host([variant="contrast"]),
+  :host([tone="success"]),
+  :host([tone="warning"]),
+  :host([tone="danger"]) {
+    --ui-form-accent-text: color-mix(in srgb, var(--ui-form-accent) 45%, var(--ui-color-text-strong, #0f172a));
   }
 
   :host([tone="success"]) {
