@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -20,6 +20,22 @@ npm install @editora/plugins@^1.3.0 @editora/react@^1.1.4
 ```
 
 With `<editora-editor>`, add `findReplace` to `toolbar-items` and `markdownShortcuts` to `plugins` (`@editora/core` 1.3).
+
+## Content tools
+
+[`@editora/pdf`](./content-tools/pdf.md) 0.1 exports what people write as a PDF with **real text**: selectable and
+searchable, with working links, bookmarks from the headings, tables, images, headers, footers and page numbers. The
+file is tagged for screen readers, and with your own font embedded it passes PDF/UA-1. It has no dependencies, runs
+in the browser and in Node, and works from any format [`@editora/rich-text-convert`](./content-tools/rich-text-convert.md)
+reads (Tiptap, Lexical, Slate, HTML, Markdown...). `@editora/pdf/ui` adds `downloadPdf` and `openPdf`, and
+`npx @editora/pdf notes.md -o notes.pdf` converts files. [Try it live](./content-tools/pdf.md#try-it).
+
+`@editora/rich-text-convert` 0.2 and [`@editora/docx`](./content-tools/docx.md) 0.2 (Word import and export) carry **page breaks**: from Editora's page-break plugin,
+Word, Google Docs and print stylesheets into Markdown, HTML, Word and PDF.
+
+```bash
+npm install @editora/pdf @editora/rich-text-convert
+```
 
 ## In the UI kit
 

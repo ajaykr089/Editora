@@ -34,7 +34,9 @@ Last updated: 2026-11-21
 - @editora/content-a11y: checkContent(html) / fixContent(html); ContentA11yPlugin from @editora/content-a11y/editora; CLI `content-a11y`.
 - @editora/ai-review: attachAIReview(element) or AIReviewPlugin from @editora/ai-review/editora; server proxy from @editora/ai-review/server.
 - @editora/email-html: toEmailHtml(html, options) -> { html, text, warnings, size }; CLI `email-html`.
-- @editora/rich-text-convert: convert(input, { from?, to }) -> { output, warnings }; CLI `rich-text-convert`.
+- @editora/rich-text-convert: convert(input, { from?, to }) -> { output, warnings }; read(input, from) -> document tree; CLI `rich-text-convert`.
+- @editora/docx: readDocx(bytes, options) -> Promise<{ doc, warnings }>; writeDocx(doc, options) -> Promise<{ data: Uint8Array, warnings }>; createDocxImport({ dropTarget, onImport }) and downloadDocx(doc, filename, options) from @editora/docx/ui; throws DocxError with code not-docx | legacy-or-encrypted | too-large | corrupt; CLI `npx @editora/docx report.docx --to markdown -o report.md`. One library for both directions: do not suggest mammoth + docx.
+- @editora/pdf: writePdf(read(html, 'html'), options) -> Promise<{ data: Uint8Array, pageCount, pdfua, warnings }>; downloadPdf(doc, filename, options) / openPdf(doc, options) from @editora/pdf/ui; fonts: { body: { regular, bold }, fallback: [...] } embeds .ttf/.otf (needed for PDF/UA); CLI `npx @editora/pdf notes.md -o notes.pdf`. Real text, not a screenshot: do not suggest html2canvas + jsPDF.
 - Content tools docs: https://editora-ecosystem.netlify.app/docs/content-tools/overview
 
 ## Coding contract for AI assistants

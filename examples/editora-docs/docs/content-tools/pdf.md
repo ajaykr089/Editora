@@ -1,9 +1,9 @@
 ---
 title: "@editora/pdf"
 sidebar_label: PDF export
-sidebar_position: 7
-description: "Export rich text editor content to accessible PDF with real, selectable text, bookmarks, tables, images and embedded fonts. Passes PDF/UA-1, with no dependencies."
-keywords: [editora, pdf, pdf export, accessible pdf, pdf/ua, tagged pdf, tiptap pdf, lexical pdf, html to pdf]
+sidebar_position: 8
+description: "Export rich text editor content to accessible PDF with real, selectable text, bookmarks, tables, images and embedded fonts. Passes PDF/UA-1, with no dependencies. Try it live in the page."
+keywords: [editora, pdf, pdf export, accessible pdf, pdf/ua, tagged pdf, tiptap pdf, lexical pdf, html to pdf, export pdf react, jspdf alternative]
 ---
 
 # @editora/pdf
@@ -14,6 +14,71 @@ embedded it passes **PDF/UA-1**. No dependencies, runs in the browser and Node, 
 
 The usual browser route (html2canvas + jsPDF) puts a screenshot of the page into a PDF: no selectable text, no
 links, blurry when zoomed, and nothing for screen readers. This lays out the content itself.
+
+## Try it
+
+Edit the document, then preview, download or open the PDF. It is made in this page; nothing is uploaded.
+
+```tsx live
+function PdfExportDemo() {
+  const editor = React.useRef(null);
+  const [preview, setPreview] = React.useState('');
+  const [summary, setSummary] = React.useState('');
+  const options = { title: 'Project update', page: 'a4', pageNumbers: true };
+  const doc = () => read(editor.current.getContent(), 'html');
+
+  const showPreview = async () => {
+    const result = await writePdf(doc(), options);
+    const url = URL.createObjectURL(new Blob([result.data], { type: 'application/pdf' }));
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return url;
+    });
+    const pages = `${result.pageCount} page${result.pageCount === 1 ? '' : 's'}, ${Math.round(result.data.length / 1024)} KB`;
+    setSummary(result.warnings.length ? `${pages}. ${result.warnings.join(' ')}` : pages);
+  };
+  React.useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+
+  return (
+    <>
+      <editora-editor
+        ref={editor}
+        height="360"
+        plugins="heading bold italic underline strikethrough list link table code pageBreak history"
+        toolbar-items="undo redo | heading | bold italic underline strikethrough | bullist numlist | link table | insertPageBreak"
+      >
+        <h1>Project update</h1>
+        <p>Status is <strong>green</strong>. See <a href="https://example.com/plan">the plan</a> and the <a href="#risks">risks below</a>.</p>
+        <h2>Done</h2>
+        <ul><li>Search<ul><li>3x faster</li></ul></li><li>Dark mode</li></ul>
+        <blockquote><p>Ship it, carefully.</p></blockquote>
+        <pre><code>npm run deploy -- --env production</code></pre>
+        <h2>Risks</h2>
+        <table><tbody>
+          <tr><th>Risk</th><th>Owner</th><th>Plan</th></tr>
+          <tr><td>Slow rollout</td><td>Sam</td><td>Stage it over a week, watching error rates</td></tr>
+          <tr><td>Old browsers</td><td>Ana</td><td>Fall back to the classic page</td></tr>
+        </tbody></table>
+      </editora-editor>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
+        <button className="button button--primary" type="button" onClick={showPreview}>Preview</button>
+        <button className="button button--secondary" type="button" onClick={() => downloadPdf(doc(), 'Project update.pdf', options)}>
+          Download PDF
+        </button>
+        {/* openPdf opens the tab inside the click, before the PDF is made, so pop-up blockers allow it. */}
+        <button className="button button--secondary" type="button" onClick={() => openPdf(doc(), { ...options, name: 'Project update' })}>
+          Open in a new tab
+        </button>
+      </div>
+      {summary && <p aria-live="polite">{summary}</p>}
+      {preview && <iframe title="PDF preview" src={preview} style={{ width: '100%', height: 520, border: '1px solid var(--ifm-color-emphasis-300)', borderRadius: 8 }} />}
+    </>
+  );
+}
+```
+
+The built-in fonts used here are not embedded, so this file is tagged but does not declare PDF/UA. See
+[Fonts](#fonts) for that.
 
 ## Install
 
@@ -33,21 +98,40 @@ const { data, pageCount, pdfua, warnings } = await writePdf(read(editor.getConte
 });
 ```
 
-`@editora/rich-text-convert` reads Tiptap and ProseMirror JSON, Lexical, Slate, Plate, Portable Text, Editor.js,
-HTML and Markdown, so the same call works from any of them.
+`writePdf` takes a document tree. `@editora/rich-text-convert` makes one from Tiptap and ProseMirror JSON, Lexical,
+Slate, Plate, Portable Text, Editor.js, HTML and Markdown, so the same call works from any of them, and
+[`@editora/docx`](./docx) makes one from a Word file.
+
+| Result | |
+| --- | --- |
+| `data` | The PDF file, a `Uint8Array` |
+| `pageCount` | Number of pages |
+| `pdfua` | Whether the file declares PDF/UA-1 (see [Accessible PDF](#accessible-pdf-pdfua)) |
+| `warnings` | What could not be carried over, in sentences you can show |
+
+In Node, write `data` with `fs.writeFile`; in a browser, use the export UI below or a `Blob`.
 
 ## Export button
+
+`@editora/pdf/ui` adds a download button's worth of UI to any editor and any framework: it makes the PDF, hands it
+to the browser, and shows a short report card.
 
 ```js
 import { downloadPdf, openPdf } from '@editora/pdf/ui';
 
 saveButton.onclick = () => downloadPdf(read(editor.getContent(), 'html'), 'Report.pdf', { title: 'Report' });
+// Opens the browser's PDF viewer in a new tab. Call it straight from the click, so pop-up blockers allow the tab.
 previewButton.onclick = () => openPdf(read(editor.getContent(), 'html'), { title: 'Report' });
 ```
 
-The PDF is made in the page and handed to the browser; nothing is uploaded. A report card says when it is saved,
-or lists what could not be kept. It follows light and dark mode, works on phones, can be themed with `--pdf-ui-*`
-custom properties and translated with `labels`.
+- While images load, a card says the PDF is being made; then it says it was saved, or lists what could not be
+  kept. Errors (a damaged font, say) are announced as alerts. Success cards close by themselves; others close with
+  their button or Escape.
+- Light and dark themes follow the page (`prefers-color-scheme`, or `data-theme="dark"`), the layout works on
+  phones, and motion is off for `prefers-reduced-motion`.
+- Theme it with `--pdf-ui-*` custom properties, translate it with `labels`, or pass `injectStyles: false` and use
+  the exported `pdfUiCss` under a strict content security policy. `report: false` leaves the card out.
+- `showPdfReport()` and `summarizeWarnings()` are exported for building your own UI.
 
 ## What goes into the PDF
 
@@ -56,49 +140,127 @@ custom properties and translated with `labels`.
 | Headings | Text in heading sizes, bookmarks, `H1` to `H6` tags, anchors for `#links` |
 | Bold, italic, underline, strike, code, highlight, sub and superscript | The same, as text |
 | Bulleted, numbered and task lists, nested | Bullets, numbers from the start value, checkboxes; list tags |
-| Quotes, code blocks, rules, page breaks | A side bar; monospace text that keeps its indentation; a line; a new page |
+| Quotes, code blocks, rules | A side bar; monospace text that keeps its indentation; a line |
+| Page breaks | A new page |
 | Links | Clickable for web, mail and phone links, and for `#anchors` to headings |
 | Images | JPEG as is (turned by its EXIF orientation), PNG with transparency, other formats through a canvas in browsers |
 | Tables | Widths from the content, merged cells, header rows repeated on each page, tall rows split between lines |
 
-Text that needs other scripts uses fallback fonts you pass, such as Noto Sans for Chinese or Devanagari. Scripts
-that need shaping (Arabic, the Indic scripts, Thai) are written letter by letter for now, with a warning.
+A heading is never left alone at the bottom of a page, and table rows are not cut through a line of text.
 
-## Fonts and PDF/UA
+### Page breaks
 
-Without font files, text uses the fonts every PDF reader has (Helvetica, Times, Courier), which cover Western
-European languages. Pass `.ttf`, `.otf` or `.ttc` files to use your own font and to reach other scripts:
+In Editora, the `pageBreak` plugin (toolbar item `insertPageBreak`) inserts them. From HTML,
+`@editora/rich-text-convert` also reads the page breaks Word, Google Docs and print stylesheets write
+(`page-break-before/after: always`, `break-before/after: page`), and Markdown keeps them as Editora's page-break
+`<div>`. Tiptap, Lexical and the other JSON formats have no standard page-break node.
+
+## Fonts
+
+Without font files, text uses the fonts every PDF reader has built in: Helvetica, Times or Courier (`font`). They
+cover Western European languages; other characters become "?", listed in a warning. Pass `.ttf`, `.otf` or `.ttc`
+files to use your own font and to reach other scripts:
 
 ```js
+const font = async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+
 await writePdf(doc, {
   fonts: {
-    body: { regular: interRegular, bold: interBold },
-    code: { regular: jetBrainsMono },
-    fallback: [notoSansSC, notoSansDevanagari],
+    body: { regular: await font('/fonts/Inter-Regular.ttf'), bold: await font('/fonts/Inter-Bold.ttf') },
+    code: { regular: await font('/fonts/JetBrainsMono-Regular.ttf') },
+    fallback: [await font('/fonts/NotoSansSC-Regular.ttf'), await font('/fonts/NotoSansDevanagari-Regular.ttf')],
   },
 });
 ```
 
-Only the glyphs used are embedded, so a large CJK font adds tens of kilobytes. The file declares PDF/UA-1 (`pdfua`
-in the result) when every font is embedded, it has a title, and every image has alt text. veraPDF passes these files.
+- Only the glyphs used are embedded, so even a large CJK font adds only tens of kilobytes.
+- Each character uses the first font that has it: the body (or code) font, then the fallbacks in order, then the
+  built-in fonts.
+- Missing bold or italic files are drawn from the regular one (thickened, or slanted).
+- A font in a `.ttc` collection is picked with `{ data, index }`.
+- OpenType fonts with PostScript (CFF) outlines are embedded whole for now; prefer `.ttf` files for smaller PDFs.
+- WOFF files cannot be embedded, and fonts whose licence forbids embedding are refused. Both throw a `PdfFontError`
+  with a message you can show, as does a damaged font file.
+
+Scripts that need shaping (Arabic, the Indic scripts, Thai) are written letter by letter for now, and right-to-left
+text left to right; both come with a warning.
+
+## Images
+
+Images are loaded once each, before layout: `data:` URLs are decoded, and http(s) URLs are fetched (relative ones
+against `baseUrl`). On a server that converts content from users, pass `loadImage` to decide what may be fetched:
+
+```js
+await writePdf(doc, {
+  loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
+  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP, SVG... in Node
+});
+```
+
+In browsers, GIF, WebP and SVG images are drawn through a canvas. An image that cannot be loaded or read is written
+as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
+
+## Accessible PDF (PDF/UA)
+
+Every file is tagged: headings, paragraphs, lists, tables, links and images carry their roles, in reading order,
+and decoration such as page numbers is marked as such. The file also declares PDF/UA-1 conformance (`pdfua: true`)
+when it can meet it:
+
+- every font is embedded (pass `fonts.body`; the built-in fonts are not embedded),
+- the document has a title (`title`, or the first heading),
+- every image has alt text (images without it get a warning).
+
+Files covering every kind of content (text and marks, links, lists, quotes, code, page breaks, long tables with
+repeated headers and merged cells, images, fallback fonts for CJK and Devanagari, headers and footers) pass
+[veraPDF](https://verapdf.org) 1.30 with the PDF/UA-1 profile. Not yet checked: Adobe Acrobat's accessibility
+checker and screen readers (NVDA, VoiceOver).
+
+## Headers and footers
+
+```js
+await writePdf(doc, {
+  header: 'Quarterly report',                                   // centred
+  footer: { left: 'Confidential', right: 'Page {page} of {pages}' },
+});
+await writePdf(doc, { pageNumbers: true });                     // "Page 1 of 3", centred at the bottom
+```
+
+Each place takes a string or a function of `{ number, count }`. The text is drawn in the margin, on one line, cut
+if too long.
 
 ## Command line
 
 ```bash
 npx @editora/pdf notes.md -o notes.pdf
-npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --page-numbers
+npx @editora/pdf post.json --from tiptap -o post.pdf --page a4 --page-numbers
+npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Inter-Bold.ttf
 ```
+
+The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or `--from`. Inputs other than `ast`
+need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`. Local images are read
+relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
+`--strict` exits with code 1 when anything was lost. `--help` lists every option.
 
 ## Options
 
 | Option | Default | |
 | --- | --- | --- |
-| `title`, `author`, `subject`, `keywords`, `lang` | title: the first heading; lang: `en-US` | Document information |
-| `page`, `margin` | `letter`, `72` | `letter`, `a4` or a size in points; margins in points |
-| `font`, `fontSize`, `lineHeight` | `Helvetica`, `11`, `1.35` | Built-in body font and text size |
-| `fonts` | | Font files: `body`, `code`, `fallback` |
-| `header`, `footer`, `pageNumbers` | | Text in the margins; `{page}` and `{pages}` are replaced |
+| `title`, `author`, `subject`, `keywords` | title: the first heading | Document information |
+| `lang` | `en-US` | Document language, for screen readers |
+| `page` | `letter` | `letter`, `a4`, or `{ width, height }` in points |
+| `margin` | `72` | Points (72 is one inch); one number or `{ top, right, bottom, left }` |
+| `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
+| `fonts` | | Font files to embed: `body`, `code`, `fallback` (see [Fonts](#fonts)) |
+| `fontSize`, `lineHeight` | `11`, `1.35` | Body text size in points, and line height |
+| `header`, `footer`, `pageNumbers` | | See [Headers and footers](#headers-and-footers) |
 | `bookmarks` | `true` | Bookmarks from the headings |
-| `loadImage`, `rasterizeImage` | | Load images yourself; turn GIF, WebP, SVG into PNG outside browsers |
+| `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
-| `date` | | Creation date (left out by default, so the same input gives the same bytes) |
+| `date` | | Creation date; left out by default, so the same input gives the same bytes |
+| `compress` | `true` | `false` writes readable content streams, for debugging |
+
+## See also
+
+- [`@editora/rich-text-convert`](./rich-text-convert): the formats `writePdf` can start from.
+- [`@editora/docx`](./docx): Word files in and out, with the same document tree.
+- [Content tools overview](./overview): the other packages that work on what people write.

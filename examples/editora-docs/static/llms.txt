@@ -41,6 +41,8 @@ Content tools (work with any editor; docs: https://editora-ecosystem.netlify.app
 - @editora/ai-review (AI rewrites as accept/reject suggestions; Ollama, OpenAI-compatible, Claude)
 - @editora/email-html (editor HTML to email-safe HTML plus plain text)
 - @editora/rich-text-convert (convert between Tiptap/ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js, HTML, Markdown)
+- @editora/docx (import and export Word .docx files; drop-a-file UI; CLI)
+- @editora/pdf (export content as an accessible PDF with real, selectable text; PDF/UA-1 with an embedded font; CLI)
 
 Machine-readable registries:
 - https://editora-ecosystem.netlify.app/components.json

@@ -46,6 +46,18 @@ const groups: Group[] = [
     override: true,
   },
   {
+    // Word import and export: @editora/docx, its UI, and rich-text-convert's `read` and `convert`.
+    name: 'docx',
+    test: (code) => /\b(readDocx|writeDocx|createDocxImport|downloadDocx)\b/.test(code),
+    load: () => import(/* webpackChunkName: "live-scope-docx" */ './scopes/docx').then((m) => m.default),
+  },
+  {
+    // PDF export: @editora/pdf, its export UI, and rich-text-convert's `read`.
+    name: 'pdf',
+    test: (code) => /\b(writePdf|downloadPdf|openPdf)\b/.test(code),
+    load: () => import(/* webpackChunkName: "live-scope-pdf" */ './scopes/pdf').then((m) => m.default),
+  },
+  {
     // The <editora-editor> custom element.
     name: 'webcomponent',
     test: (code) => code.includes('editora-editor'),

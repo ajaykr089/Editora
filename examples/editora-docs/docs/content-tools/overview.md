@@ -2,13 +2,13 @@
 title: Content tools overview
 sidebar_label: Overview
 sidebar_position: 1
-description: Six packages for what people write in any rich text editor - clean pastes, check accessibility, review AI rewrites, send as email, convert formats, export accessible PDF.
-keywords: [editora, paste cleaner, accessibility, ai review, email html, rich text converter, pdf export, tiptap, lexical]
+description: Seven packages for what people write in any rich text editor - clean pastes, check accessibility, review AI rewrites, send as email, convert formats, import and export Word files, export accessible PDF.
+keywords: [editora, paste cleaner, accessibility, ai review, email html, rich text converter, docx, word import, pdf export, tiptap, lexical]
 ---
 
 # Content tools overview
 
-Six packages that work on the content itself rather than on the editor. Each one has no runtime dependencies, runs
+Seven packages that work on the content itself rather than on the editor. Each one has no runtime dependencies, runs
 with Editora or any other editor (Tiptap, Lexical, ProseMirror, Quill, a plain `contenteditable`), and most also run
 on a server.
 
@@ -19,6 +19,7 @@ on a server.
 | [`@editora/ai-review`](./ai-review) | Shows an AI rewrite as word-level suggestions the user accepts or rejects, like tracked changes | Editor plugin, any `contenteditable`, headless, server proxy |
 | [`@editora/email-html`](./email-html) | Turns editor HTML into email-safe HTML for Outlook, Gmail and Apple Mail, plus a plain-text version | Node, browser, CLI |
 | [`@editora/rich-text-convert`](./rich-text-convert) | Converts between Tiptap/ProseMirror JSON, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown, and reports what could not be carried over | Node, browser, CLI |
+| [`@editora/docx`](./docx) | Imports and exports Word `.docx` files with real headings, numbered lists, links, images and merged cells, with a drop-a-file UI and a report | Node, browser, CLI |
 | [`@editora/pdf`](./pdf) | Exports content as a PDF with real, selectable text, bookmarks, tables and images, tagged for screen readers (PDF/UA-1 with an embedded font) | Node, browser, CLI |
 
 ## Using them together in Editora
@@ -53,9 +54,13 @@ The others work on the HTML you get out of the editor:
 ```js
 import { toEmailHtml } from '@editora/email-html';
 import { convert, read } from '@editora/rich-text-convert';
+import { writePdf } from '@editora/pdf';
 
 const html = editor.getContent();
 const email = toEmailHtml(html, { title: 'Weekly update' }); // { html, text, warnings }
 const { output: markdown } = convert(html, { from: 'html', to: 'markdown' });
-const { data: pdf } = await writePdf(read(html, 'html'), { title: 'Weekly update' }); // import { writePdf } from '@editora/pdf'
+const { data: pdf } = await writePdf(read(html, 'html'), { title: 'Weekly update' }); // { data, pageCount, pdfua, warnings }
 ```
+
+For a download button with a report card, use `downloadPdf` from `@editora/pdf/ui`; the [PDF export page](./pdf)
+has a live example.
