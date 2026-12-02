@@ -46,6 +46,14 @@ describe('ui-chart with a few points', () => {
     expect(text).not.toContain('Range');
   });
 
+  for (const type of ['donut', 'pie']) {
+    it(`keeps value-prefix and value-suffix off the ${type} slice shares`, async () => {
+      const root = await chart({ type, 'value-prefix': '$', 'value-suffix': ' USD', data: JSON.stringify([{ label: 'Web', value: 3148 }, { label: 'App', value: 4567 }]) });
+      const labels = Array.from(root.querySelectorAll('[data-role="plot-hit"]')).map((hit) => hit.getAttribute('aria-label'));
+      expect(labels).toEqual(['Web: $3,148 USD (40.8%)', 'App: $4,567 USD (59.2%)']);
+    });
+  }
+
   it('uses the heading level it is given for its title (default 3)', async () => {
     const plain = await chart({ title: 'Spend', values: '1,2', labels: 'a,b' });
     expect(plain.querySelector('h3.title')!.textContent).toBe('Spend');
