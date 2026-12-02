@@ -46,7 +46,7 @@ export default function Blocks() {
       <header className="page-head">
         <span className="eyebrow">Blocks</span>
         <h1>
-          Sections you can <mark>copy</mark> in
+          React blocks and templates you can <mark>copy</mark> in
         </h1>
         <p className="lede">
           {blocks.length} page sections built only from @editora/ui-react

@@ -16,7 +16,7 @@ export const searchIndex: SearchEntry[] = [
     label: "Home",
     href: "/",
     group: "Pages",
-    hint: "editora-free.netlify.app",
+    hint: "The Editora home page",
   },
   ...mainNav
     .filter((item) => !item.external)

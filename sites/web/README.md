@@ -88,6 +88,30 @@ Each web font has a fallback face (Arial with `size-adjust`, in `tokens.css`) th
 so the page does not shift when the web font arrives. No font is preloaded: preloading the two first-screen
 fonts removed the shift too, but delayed first paint by about 0.45 s on a throttled phone.
 
+## Your own domain
+
+Every address is a build setting, so moving domains is configuration, not code:
+
+| Setting | Used for | Default |
+| --- | --- | --- |
+| `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editora-free.netlify.app` |
+| `DOCS_URL`, `STORYBOOK_URL` | links to the docs and Storybook | the current Netlify addresses |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page (the defaults only apply on the default domain) | the editora-free tokens |
+
+The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STORYBOOK_URL`), and Storybook reads
+`STORYBOOK_EDITORA_SITE_URL`.
+
+## Search engines and AI agents
+
+- Every page has a specific title (under 60 characters) and description (about 150), one `h1`, a canonical
+  URL, Open Graph and Twitter tags, and schema.org JSON-LD: WebSite, Organization, SoftwareApplication,
+  SoftwareSourceCode and FAQPage on the home page; WebPage or CollectionPage with breadcrumbs elsewhere; an
+  ItemList of every component on `/components`.
+- The FAQ on the home page (`src/data/faq.ts`) feeds the page, the FAQPage data and the AI files. Keep its
+  answers true for the current release.
+- `scripts/ai-files.mjs` writes `/llms.txt`, `/llms-full.txt` and a Markdown version of each page
+  (`/index.md`, `/components.md`...), linked from each page's head. robots.txt names the major AI crawlers.
+
 ## Before this replaces the live site
 
 - Point the Netlify site's base directory at `sites/web` (see `netlify.toml`).

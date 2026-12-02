@@ -185,7 +185,7 @@ export default function Themes() {
       <header className="page-head">
         <span className="eyebrow">Themes</span>
         <h1>
-          Make it <mark>yours</mark>
+          A theme builder to make it <mark>yours</mark>
         </h1>
         <p className="lede">
           Pick a colour, corners, density and type, and the components below

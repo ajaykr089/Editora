@@ -14,15 +14,20 @@ import { gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const client = join(root, "dist/client");
-const SITE_URL = "https://editora-free.netlify.app";
+// Same default and setting as vite.config.ts.
+const SITE_URL = (
+  process.env.SITE_URL || "https://editora-free.netlify.app"
+).replace(/\/+$/, "");
+const DOCS_URL = (
+  process.env.DOCS_URL || "https://editora-ecosystem.netlify.app"
+).replace(/\/+$/, "");
 
 const template = readFileSync(join(client, "index.html"), "utf8");
 const manifest = JSON.parse(
   readFileSync(join(client, ".vite/manifest.json"), "utf8"),
 );
-const { render, routes, notFound, playgroundCounts } = await import(
-  pathToFileURL(join(root, "dist/server/entry-server.js")).href
-);
+const { render, routes, notFound, playgroundCounts, faqs, componentsData } =
+  await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
 
 const esc = (s) =>
   String(s)
@@ -130,42 +135,113 @@ function measureKb(key, alreadyLoaded = []) {
 // The home page chunk is already on the page when the editor loads, so it is not counted either.
 const editorKb = measureKb("src/home/LiveEditor.tsx", ["src/pages/Home.tsx"]);
 
-const description =
-  "Editora is a free, MIT-licensed rich text editor and UI kit for React and the web, with 58 plugins and 150+ components.";
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${SITE_URL}/#website`,
-      name: "Editora",
-      url: `${SITE_URL}/`,
-      description,
-      inLanguage: "en",
-    },
-    {
+const description = routes.find((r) => r.path === "/").description;
+const GITHUB = "https://github.com/ajaykr089/Editora";
+const abs = (path) => (path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`);
+
+// Structured data per page (schema.org JSON-LD), built from the same data the pages render.
+function structuredDataFor(route, meta) {
+  const url = abs(route.path);
+  const website = {
+    "@type": "WebSite",
+    "@id": `${SITE_URL}/#website`,
+    name: "Editora",
+    url: `${SITE_URL}/`,
+    description,
+    inLanguage: "en",
+    publisher: { "@id": `${SITE_URL}/#org` },
+  };
+  const org = {
+    "@type": "Organization",
+    "@id": `${SITE_URL}/#org`,
+    name: "Editora",
+    url: `${SITE_URL}/`,
+    logo: `${SITE_URL}/favicon-180.png`,
+    sameAs: [GITHUB, "https://www.npmjs.com/org/editora", DOCS_URL],
+  };
+  if (route.path === "/") {
+    const app = {
       "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#software`,
       name: "Editora",
-      alternateName: "Editora rich text editor",
+      alternateName: ["Editora rich text editor", "Editora UI"],
       url: `${SITE_URL}/`,
       description,
       image: `${SITE_URL}/og-image.png`,
       applicationCategory: "DeveloperApplication",
-      applicationSubCategory: "Rich text editor / WYSIWYG editor library",
+      applicationSubCategory:
+        "Rich text editor (WYSIWYG) and React UI component library",
       operatingSystem: "Any (browser, Node.js)",
+      ...(meta.version ? { softwareVersion: meta.version } : {}),
       license: "https://opensource.org/licenses/MIT",
       isAccessibleForFree: true,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       downloadUrl: "https://www.npmjs.com/package/@editora/core",
-      softwareHelp: "https://editora-ecosystem.netlify.app/docs/intro",
-      sameAs: [
-        "https://github.com/ajaykr089/Editora",
-        "https://www.npmjs.com/package/@editora/core",
-        "https://editora-ecosystem.netlify.app",
+      softwareHelp: { "@type": "CreativeWork", url: `${DOCS_URL}/docs/intro` },
+      author: { "@id": `${SITE_URL}/#org` },
+      sameAs: [GITHUB, "https://www.npmjs.com/package/@editora/core", DOCS_URL],
+    };
+    const code = {
+      "@type": "SoftwareSourceCode",
+      name: "Editora",
+      codeRepository: GITHUB,
+      programmingLanguage: ["TypeScript", "JavaScript"],
+      runtimePlatform: ["Browser", "Node.js"],
+      license: "https://opensource.org/licenses/MIT",
+      targetProduct: { "@id": `${SITE_URL}/#software` },
+    };
+    const faq = {
+      "@type": "FAQPage",
+      mainEntity: faqs(meta.editorKb).map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    };
+    return {
+      "@context": "https://schema.org",
+      "@graph": [website, org, app, code, faq],
+    };
+  }
+  const name = route.title.replace(/ \| Editora$/, "");
+  const page = {
+    "@type":
+      route.path === "/components" || route.path === "/blocks"
+        ? "CollectionPage"
+        : "WebPage",
+    "@id": `${url}#page`,
+    url,
+    name,
+    description: route.description,
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    inLanguage: "en",
+    breadcrumb: {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Editora",
+          item: `${SITE_URL}/`,
+        },
+        { "@type": "ListItem", position: 2, name, item: url },
       ],
     },
-  ],
-};
+  };
+  if (route.path === "/components") {
+    page.mainEntity = {
+      "@type": "ItemList",
+      numberOfItems: componentsData.count,
+      itemListElement: componentsData.components.map((c, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: c.name,
+        url: c.docs ? `${DOCS_URL}${c.docs}` : `${url}#c-${c.slug}`,
+      })),
+    };
+  }
+  return { "@context": "https://schema.org", "@graph": [website, page] };
+}
 
 function head(route, isNotFound) {
   const url = route.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${route.path}`;
@@ -203,15 +279,28 @@ function head(route, isNotFound) {
       .map((f) => `<link rel="stylesheet" href="/${f}">`),
   ];
   if (route.path === "/") {
-    // Search engine ownership checks, carried over from the old home page.
+    // Search engine ownership checks. The defaults belong to editora-free.netlify.app; on another domain,
+    // set GOOGLE_SITE_VERIFICATION and BING_SITE_VERIFICATION to that domain's tokens.
+    const onDefault = SITE_URL === "https://editora-free.netlify.app";
+    const google =
+      process.env.GOOGLE_SITE_VERIFICATION ||
+      (onDefault ? "V_8PYagNIPKGlhnz6pYADRrmThuaZ-MpVU3MxMk9_Gw" : "");
+    const bing =
+      process.env.BING_SITE_VERIFICATION ||
+      (onDefault ? "9DE9CBB2C195ED321B95D19218575BD8" : "");
+    if (google)
+      lines.push(
+        `<meta name="google-site-verification" content="${esc(google)}">`,
+      );
+    if (bing) lines.push(`<meta name="msvalidate.01" content="${esc(bing)}">`);
+  }
+  if (!isNotFound) {
+    // A Markdown version of the page for AI agents (written by scripts/ai-files.mjs).
     lines.push(
-      '<meta name="google-site-verification" content="V_8PYagNIPKGlhnz6pYADRrmThuaZ-MpVU3MxMk9_Gw">',
+      `<link rel="alternate" type="text/markdown" href="/${route.path === "/" ? "index" : route.path.slice(1)}.md">`,
     );
     lines.push(
-      '<meta name="msvalidate.01" content="9DE9CBB2C195ED321B95D19218575BD8">',
-    );
-    lines.push(
-      `<script type="application/ld+json">${json(structuredData)}</script>`,
+      `<script type="application/ld+json">${json(structuredDataFor(route, meta))}</script>`,
     );
   }
   return lines.filter(Boolean).join("\n    ");
@@ -230,6 +319,20 @@ async function write(route, outFile, isNotFound = false) {
   writeFileSync(outFile, page);
   console.log(
     `  ${route.path.padEnd(14)} -> ${outFile.slice(client.length + 1)}`,
+  );
+}
+
+// The components page title names the component count; fail the build if the data has moved on.
+const componentCount = JSON.parse(
+  readFileSync(join(root, "src/data/components.generated.json"), "utf8"),
+).count;
+const componentsRoute = routes.find((r) => r.path === "/components");
+if (
+  !componentsRoute.title.includes(String(componentCount)) ||
+  !componentsRoute.description.includes(String(componentCount))
+) {
+  throw new Error(
+    `Pre-render: /components title and description must say ${componentCount} components (src/routes.ts)`,
   );
 }
 

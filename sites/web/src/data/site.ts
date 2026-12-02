@@ -1,7 +1,13 @@
 // Every outbound URL the shell uses lives here, so the link check has one list to verify.
-export const SITE_URL = "https://editora-free.netlify.app";
-export const DOCS_URL = "https://editora-ecosystem.netlify.app";
-export const STORYBOOK_URL = "https://editora-ecosystem-storybook.netlify.app";
+declare const __SITE_URL__: string;
+declare const __DOCS_URL__: string;
+declare const __STORYBOOK_URL__: string;
+
+/** The public address of this site, from SITE_URL at build time (see vite.config.ts). */
+export const SITE_URL = __SITE_URL__;
+/** The docs and Storybook, from DOCS_URL and STORYBOOK_URL at build time. */
+export const DOCS_URL = __DOCS_URL__;
+export const STORYBOOK_URL = __STORYBOOK_URL__;
 export const GITHUB_URL = "https://github.com/ajaykr089/Editora";
 export const NPM_URL = "https://www.npmjs.com/org/editora";
 

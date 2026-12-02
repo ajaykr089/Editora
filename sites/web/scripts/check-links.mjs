@@ -54,7 +54,10 @@ const gallery = JSON.parse(
 );
 for (const c of gallery.components) {
   for (const path of [c.docs, c.api])
-    if (path) urls.add(`https://editora-ecosystem.netlify.app${path}`);
+    if (path)
+      urls.add(
+        `${process.env.DOCS_URL || "https://editora-ecosystem.netlify.app"}${path}`,
+      );
 }
 
 // Where the old site's redirected URLs now point (written by scripts/legacy.mjs).
