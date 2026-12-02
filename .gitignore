@@ -75,3 +75,6 @@ examples/reference-app/screenshots-review/
 !examples/admin-templates/package-lock.json
 examples/admin-templates/test-results/
 examples/admin-templates/playwright-report/
+
+# Local tooling config; never committed
+.claude/
