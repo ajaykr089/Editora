@@ -3,18 +3,17 @@
 //   - the component list: the installed @editora/ui-react's entry points (what users install)
 //   - descriptions and guide pages: the docs site's own Markdown in this repo
 //   - the API page: the generated docs/ui-react/api/<slug>.md
-//   - Storybook: the published Storybook's index.json (real story ids)
+//   - Storybook: the story titles in .storybook/stories (ids as Storybook makes them)
 //   - the CLI name: the CLI's own catalogue (`editora list`)
-// Run `npm run build:components` after a ui-react upgrade; the output is committed so builds need no network.
+// Run `npm run build:components` after a ui-react upgrade or new stories; the output is committed.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const site = fileURLToPath(new URL("..", import.meta.url));
 const repo = join(site, "../..");
 const docsDir = join(repo, "examples/editora-docs/docs/ui-react");
-const STORYBOOK = "https://editora-ecosystem-storybook.netlify.app";
 
 const pkg = JSON.parse(
   readFileSync(
@@ -55,17 +54,40 @@ const cliSection =
   cliList.split(/^UI components[^\n]*\n/m)[1]?.split(/\n\n/)[0] ?? "";
 const cliNames = new Set(cliSection.split(/\s+/).filter(Boolean));
 
-// Real Storybook ids, by story title ("UI/Button").
-const sb = await fetch(`${STORYBOOK}/index.json`, {
-  signal: AbortSignal.timeout(15000),
-}).then((r) => r.json());
-const storyByTitle = new Map();
-for (const entry of Object.values(sb.entries)) {
-  const prev = storyByTitle.get(entry.title);
-  // Prefer the component's docs page, else its first story.
-  if (!prev || (entry.type === "docs" && prev.type !== "docs"))
-    storyByTitle.set(entry.title, entry);
+// Storybook ids from the stories in this repository (what the next Storybook deploy publishes), not from
+// the deployed index, which can be older. Storybook makes an id from a story title by lower-casing it and
+// turning every run of other characters into one hyphen; autodocs gives each story file a "--docs" page.
+const storiesDir = join(repo, ".storybook/stories");
+const storyTitles = new Set();
+for (const file of readdirSync(storiesDir)) {
+  if (!/\.stories\.(t|j)sx?$/.test(file)) continue;
+  const src = readFileSync(join(storiesDir, file), "utf8");
+  // The CSF title: the first `title: '...'` with a slash in it (the meta, not a story's own props).
+  const m = /\btitle:\s*['"`]([^'"`]*\/[^'"`]*)['"`]/.exec(src);
+  if (m) storyTitles.add(m[1]);
 }
+const storyId = (title) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+// Components documented inside a shared story file.
+const sharedStory = {
+  DatePicker: "UI/Date Time Pickers",
+  DateRangePicker: "UI/Date Time Pickers",
+  DateRangeTimePicker: "UI/Date Time Pickers",
+  DateTimePicker: "UI/Date Time Pickers",
+  TimePicker: "UI/Date Time Pickers",
+  DateField: "UI/DateTimeField",
+};
+function storyFor(name) {
+  const title = sharedStory[name] ?? [...storyTitles].find((t) => norm(t.split("/").pop()) === norm(name));
+  return title && storyTitles.has(title) ? `/?path=/docs/${storyId(title)}--docs` : null;
+}
+
+// Descriptions for components whose docs have no guide page.
+const extraDescriptions = JSON.parse(readFileSync(join(site, "scripts/component-descriptions.json"), "utf8"));
 
 // Grouping for the gallery. Order matters: the first match wins.
 const groups = [
@@ -115,12 +137,14 @@ for (const name of names) {
     existsSync(join(docsDir, "api", `${slug}.mdx`))
       ? `/docs/ui-react/api/${slug}`
       : null;
-  const story = storyByTitle.get(`UI/${name}`) ?? null;
+  const storybook = storyFor(name);
   // Names the CLI lists elsewhere in its catalogue, or under another name.
   const alias = { Card: "card", Toast: "ui-toast" }[name];
   const cli = alias ?? (cliNames.has(slug) ? slug : null);
   if (!cli) warnings.push(`${name}: not in the CLI catalogue as "${slug}"`);
-  if (!story) warnings.push(`${name}: no Storybook entry titled UI/${name}`);
+  if (!storybook) warnings.push(`${name}: no story in .storybook/stories`);
+  if (!description && extraDescriptions[name]) description = extraDescriptions[name];
+  if (!description) warnings.push(`${name}: no description (add one to scripts/component-descriptions.json)`);
   components.push({
     name,
     slug,
@@ -128,9 +152,7 @@ for (const name of names) {
     description,
     docs: guide ?? api,
     api,
-    storybook: story
-      ? `/?path=/${story.type === "docs" ? "docs" : "story"}/${story.id}`
-      : null,
+    storybook,
     cli,
   });
 }
