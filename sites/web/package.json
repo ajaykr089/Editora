@@ -15,6 +15,8 @@
     "build:components": "node scripts/build-components.mjs",
     "preview": "node scripts/serve.mjs",
     "check:links": "node scripts/check-links.mjs",
+    "audit:links": "node scripts/audit-links.mjs site",
+    "audit:docs-links": "node scripts/audit-links.mjs docs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
