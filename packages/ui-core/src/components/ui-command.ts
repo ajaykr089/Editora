@@ -144,20 +144,27 @@ const style = `
   }
 `;
 
+/** For text put into the shadow root's HTML, so quotes or tags in an attribute stay text. */
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/**
+ * The text a query is matched against. A label (aria-label or data-label) replaces the value and the
+ * visible text, so a query does not match markup like hints or URLs, but keywords always count:
+ * they exist to make an item findable by words that are not in its label.
+ */
 function commandSearchText(command: HTMLElement): string {
-  return normalize(
-    command.getAttribute('aria-label') ||
-      command.getAttribute('data-label') ||
-      [
-        command.getAttribute('data-value') || '',
-        command.getAttribute('data-keywords') || '',
-        command.textContent || ''
-      ].join(' ')
-  );
+  const label = command.getAttribute('aria-label') || command.getAttribute('data-label');
+  const keywords = command.getAttribute('data-keywords') || '';
+  const parts = label
+    ? [label, keywords]
+    : [command.getAttribute('data-value') || '', keywords, command.textContent || ''];
+  return normalize(parts.join(' '));
 }
 
 function flattenAssignedCommands(slot: HTMLSlotElement | null): HTMLElement[] {
@@ -277,10 +284,10 @@ export class UICommand extends ElementBase {
 
     this.setContent(`
       <style>${style}</style>
-      <input class="search" part="search" type="text" placeholder="${placeholder}" />
+      <input class="search" part="search" type="text" placeholder="${escapeHtml(placeholder)}" />
       <ui-listbox class="list" part="list" role="listbox" aria-label="Command options" item-selector="[slot=&quot;command&quot;]" item-role="option" active-attribute="data-active">
         <slot name="command"></slot>
-        <div class="empty" part="empty" hidden>${emptyText}</div>
+        <div class="empty" part="empty" hidden>${escapeHtml(emptyText)}</div>
       </ui-listbox>
     `);
 

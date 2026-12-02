@@ -3647,6 +3647,10 @@
           "valueSet": "v"
         },
         {
+          "name": "label",
+          "description": "The dialog's accessible name, read by screen readers when it opens. Defaults to \"Command palette\"."
+        },
+        {
           "name": "open",
           "valueSet": "v"
         },

@@ -74,4 +74,98 @@ describe('listbox primitive', () => {
     expect(container.scrollTop).toBe(84);
     expect(nativeScrollSpy).not.toHaveBeenCalled();
   });
+
+  it('scrolls the list an item is slotted into, not an ancestor of its host', () => {
+    const rect = (top: number, height: number) => () => ({
+      top, left: 0, width: 120, height, bottom: top + height, right: 120, x: 0, y: top, toJSON: () => ({})
+    });
+    const scrollable = (el: HTMLElement, clientHeight: number, scrollHeight: number, top: number) => {
+      el.style.overflowY = 'auto';
+      Object.defineProperties(el, {
+        clientHeight: { configurable: true, value: clientHeight },
+        scrollHeight: { configurable: true, value: scrollHeight },
+        clientWidth: { configurable: true, value: 120 },
+        scrollWidth: { configurable: true, value: 120 },
+        getBoundingClientRect: { configurable: true, value: rect(top, clientHeight) }
+      });
+    };
+
+    // A scrolling page region outside the component, which must not move.
+    const page = document.createElement('div');
+    scrollable(page, 400, 2000, 0);
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const list = document.createElement('div');
+    scrollable(list, 80, 600, 100);
+    list.appendChild(document.createElement('slot'));
+    shadow.appendChild(list);
+
+    const item = document.createElement('div');
+    Object.defineProperty(item, 'getBoundingClientRect', { configurable: true, value: rect(300, 24) });
+    host.appendChild(item);
+    page.appendChild(host);
+    document.body.appendChild(page);
+
+    expect(item.assignedSlot).toBeTruthy();
+    scrollListboxItemIntoView(item);
+    expect(list.scrollTop).toBe(144);
+    expect(page.scrollTop).toBe(0);
+  });
+
+  describe('syncActiveDescendant with an option element', () => {
+    // jsdom has no ARIA element references; give the owner the property the way browsers do.
+    const withReference = (owner: HTMLElement) => {
+      Object.defineProperty(owner, 'ariaActiveDescendantElement', { configurable: true, writable: true, value: null });
+      return owner as HTMLElement & { ariaActiveDescendantElement: Element | null };
+    };
+
+    it('uses the id when the option is in the same tree', () => {
+      const owner = withReference(document.createElement('input'));
+      const option = document.createElement('div');
+      option.id = 'same-tree';
+      document.body.append(owner, option);
+      syncActiveDescendant(owner, option);
+      expect(owner.getAttribute('aria-activedescendant')).toBe('same-tree');
+      expect(owner.ariaActiveDescendantElement).toBeNull();
+    });
+
+    it('references an option outside the owner\'s shadow root, which an id cannot reach', () => {
+      const host = document.createElement('div');
+      const owner = withReference(document.createElement('input'));
+      host.attachShadow({ mode: 'open' }).appendChild(owner);
+      const option = document.createElement('div');
+      option.id = 'outside';
+      host.appendChild(option);
+      document.body.appendChild(host);
+
+      syncActiveDescendant(owner, option);
+      expect(owner.ariaActiveDescendantElement).toBe(option);
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+
+      syncActiveDescendant(owner, null);
+      expect(owner.ariaActiveDescendantElement).toBeNull();
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+    });
+
+    it('references an option that has no id', () => {
+      const owner = withReference(document.createElement('input'));
+      const option = document.createElement('div');
+      document.body.append(owner, option);
+      syncActiveDescendant(owner, option);
+      expect(owner.ariaActiveDescendantElement).toBe(option);
+    });
+
+    it('falls back to the id where the browser has no element references', () => {
+      const host = document.createElement('div');
+      const owner = document.createElement('input');
+      host.attachShadow({ mode: 'open' }).appendChild(owner);
+      const option = document.createElement('div');
+      option.id = 'fallback';
+      host.appendChild(option);
+      document.body.appendChild(host);
+      syncActiveDescendant(owner, option);
+      expect(owner.getAttribute('aria-activedescendant')).toBe('fallback');
+    });
+  });
 });
+

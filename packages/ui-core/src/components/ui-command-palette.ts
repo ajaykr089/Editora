@@ -3,6 +3,12 @@ import OverlayManager from '../overlayManager';
 import './ui-command';
 import type { UICommand, UICommandSelectDetail } from './ui-command';
 
+const DEFAULT_LABEL = 'Command palette';
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 const style = `
   :host {
     position: fixed;
@@ -66,11 +72,14 @@ const style = `
 
 export class UICommandPalette extends ElementBase {
   static get observedAttributes() {
-    return ['open', 'headless', 'placeholder', 'empty-text', 'query'];
+    return ['open', 'headless', 'placeholder', 'empty-text', 'query', 'label'];
   }
 
   private _command: UICommand | null = null;
   private _globalListenersBound = false;
+  /** Whatever had focus when the palette opened, so closing can hand focus back to it. */
+  private _returnFocus: HTMLElement | null = null;
+  private _isOpen = false;
 
   constructor() {
     super();
@@ -101,6 +110,11 @@ export class UICommandPalette extends ElementBase {
     if (name === 'open') {
       this._syncOpenState();
       this.dispatchEvent(new CustomEvent(newValue != null ? 'open' : 'close', { bubbles: true }));
+      return;
+    }
+    if (name === 'label') {
+      // The dialog's accessible name; no re-render, so the search keeps its text and focus.
+      this.root.querySelector('.panel')?.setAttribute('aria-label', newValue || DEFAULT_LABEL);
       return;
     }
     if (name === 'placeholder' || name === 'empty-text') {
@@ -147,7 +161,10 @@ export class UICommandPalette extends ElementBase {
   }
 
   private _syncOpenState() {
-    if (this.hasAttribute('open')) {
+    const wasOpen = this._isOpen;
+    this._isOpen = this.hasAttribute('open');
+    if (this._isOpen) {
+      if (!wasOpen) this._rememberFocus();
       this._bindGlobalListeners();
       try {
         OverlayManager.register(this as unknown as HTMLElement);
@@ -163,18 +180,41 @@ export class UICommandPalette extends ElementBase {
         OverlayManager.unregister(this as unknown as HTMLElement);
         OverlayManager.releaseLock();
       } catch {}
+      if (wasOpen) this._restoreFocus();
+    }
+  }
+
+  private _rememberFocus() {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    this._returnFocus = active && active !== document.body && active !== this ? active : null;
+  }
+
+  private _restoreFocus() {
+    const target = this._returnFocus;
+    this._returnFocus = null;
+    if (!target || !target.isConnected || typeof target.focus !== 'function') return;
+    // Only when focus is still in the palette (or was dropped to <body> as it hid): if the page
+    // already moved focus somewhere else on purpose before closing it, leave it there.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== this && !this.contains(active)) return;
+    try {
+      target.focus({ preventScroll: true });
+    } catch {
+      target.focus();
     }
   }
 
   protected render() {
     const placeholder = this.getAttribute('placeholder') || 'Search commands...';
     const emptyText = this.getAttribute('empty-text') || 'No commands found.';
+    const label = this.getAttribute('label') || DEFAULT_LABEL;
 
     this.setContent(`
       <style>${style}</style>
       <div class="overlay" part="overlay"></div>
-      <section class="panel" part="panel" role="dialog" aria-modal="true" aria-label="Command palette">
-        <ui-command class="command" part="command" placeholder="${placeholder}" empty-text="${emptyText}">
+      <section class="panel" part="panel" role="dialog" aria-modal="true" aria-label="${escapeAttr(label)}">
+        <ui-command class="command" part="command" placeholder="${escapeAttr(placeholder)}" empty-text="${escapeAttr(emptyText)}">
           <slot slot="command" name="command"></slot>
         </ui-command>
       </section>

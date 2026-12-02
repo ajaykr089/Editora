@@ -576,6 +576,8 @@ declare module 'vue' {
     'ui-command-palette': DefineComponent<{
       emptyText?: string | true;
       headless?: boolean | '' | 'true' | 'false';
+      /** The dialog's accessible name, read by screen readers when it opens. Defaults to "Command palette". */
+      label?: string | true;
       open?: boolean | '' | 'true' | 'false';
       placeholder?: string | true;
       query?: string | true;
