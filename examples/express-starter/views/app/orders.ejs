@@ -23,7 +23,7 @@
                 <tbody>
                   <% rows.forEach((o) => { %>
                     <tr>
-                      <td><%= o.id %></td>
+                      <td><a href="/app/orders/<%= o.id.slice(1) %>"><%= o.id %></a></td>
                       <td><%= o.customer %><span class="sub"><%= o.email %></span></td>
                       <td><%= format.date(o.date) %></td>
                       <td><%= o.channel %></td>

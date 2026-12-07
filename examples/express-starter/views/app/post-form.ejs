@@ -1,0 +1,52 @@
+<%- include('../partials/app-start', { editor: true }) %>
+          <ui-page-header heading="<%= post ? 'Edit post' : 'New post' %>" subtitle="<%= post ? (post.status === 'published' ? 'Published on the blog.' : 'A draft: only people who can sign in see it.') : 'It stays a draft until you publish it.' %>">
+            <% if (post && post.status === 'published') { %>
+              <ui-button slot="actions" variant="secondary" href="/blog/<%= post.slug %>"><ui-icon slot="prefix" name="external-link" decorative></ui-icon>View on the blog</ui-button>
+            <% } %>
+          </ui-page-header>
+
+          <ui-card>
+            <form method="post" action="<%= post ? `/app/posts/${post.id}` : '/app/posts' %>" class="stack" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <ui-input name="title" label="Title" required value="<%= values.title %>" maxlength="120"
+                <%- include('../partials/field-error', { message: errors.title }) %>></ui-input>
+
+              <div class="editor-field<%= errors.body ? ' has-error' : '' %>">
+                <span class="field-label" id="body-label">Post <span class="required" aria-hidden="true">*</span></span>
+                <%# <editora-editor> is a form control: with a name, its HTML is sent with the form, like a textarea's text.
+                    The server cleans it (lib/sanitize.js) before storing it, and only cleaned HTML is written in here. %>
+                <editora-editor name="body" required aria-label="Post"
+                    height="420"
+                    toolbar="undo redo | heading | bold italic underline strikethrough | bullist numlist blockquote | link table | clearFormatting"
+                    placeholder="Write your post…"
+                    <% if (errors.body) { %>aria-invalid="true" aria-describedby="body-error"<% } %>><%- values.body %></editora-editor>
+                <% if (errors.body) { %><p class="field-error" id="body-error"><%= errors.body %></p><% } %>
+              </div>
+
+              <ui-select name="status" label="Status" value="<%= values.status %>" description="Published posts appear on the blog.">
+                <option value="draft"<%= values.status === 'draft' ? ' selected' : '' %>>Draft</option>
+                <option value="published"<%= values.status === 'published' ? ' selected' : '' %>>Published</option>
+              </ui-select>
+
+              <div class="form-actions">
+                <ui-button type="submit"><%= post ? 'Save changes' : 'Save post' %></ui-button>
+                <ui-button variant="ghost" href="/app/posts">Cancel</ui-button>
+              </div>
+            </form>
+          </ui-card>
+
+          <% if (post) { %>
+            <ui-card>
+              <%# data-confirm asks first (public/js/ui.js); without JavaScript the form posts straight away. %>
+              <form method="post" action="/app/posts/<%= post.id %>/delete" class="danger-zone"
+                  data-confirm="Delete “<%= post.title %>”?" data-confirm-text="Delete post" data-confirm-tone="danger" data-confirm-description="The post is removed from the blog and cannot be brought back.">
+                <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                <div>
+                  <h2>Delete this post</h2>
+                  <p class="muted">It is removed from the blog and cannot be brought back.</p>
+                </div>
+                <ui-button type="submit" variant="danger"><ui-icon slot="prefix" name="trash" decorative></ui-icon>Delete post</ui-button>
+              </form>
+            </ui-card>
+          <% } %>
+<%- include('../partials/app-end') %>
