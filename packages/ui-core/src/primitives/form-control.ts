@@ -178,3 +178,53 @@ export function isRequired(host: HTMLElement): boolean {
   const value = host.getAttribute('required');
   return value != null && value !== 'false';
 }
+
+/** The validation members a native <input> has, which a form-associated element gets from addValidityApi. */
+export interface FormValidityApi {
+  readonly validity: ValidityState | undefined;
+  readonly validationMessage: string;
+  readonly willValidate: boolean;
+  readonly labels: NodeListOf<HTMLLabelElement> | undefined;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+}
+
+type ValidityAccess = { internals: ElementInternals | null; flush?: () => void };
+
+/**
+ * Gives a form-associated element the members scripts and form libraries use on a native input:
+ * `validity`, `validationMessage`, `willValidate`, `labels`, `checkValidity()` and `reportValidity()`.
+ * Without them a form that will not submit cannot say which field is the problem, and Angular, Vue or
+ * React form code that calls `field.checkValidity()` throws. `flush` brings the element's reported
+ * value and validity up to date first, as the element may update them a microtask late.
+ */
+export function addValidityApi(ctor: { prototype: object }, access: (element: HTMLElement) => ValidityAccess): void {
+  const proto = ctor.prototype;
+  const current = (element: HTMLElement): ElementInternals | null => {
+    const found = access(element);
+    try {
+      found.flush?.();
+    } catch {
+      // A field that cannot sync yet reports what it last had.
+    }
+    return found.internals;
+  };
+  const read = <T>(fn: () => T, fallback: T): T => {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  };
+  const members: PropertyDescriptorMap = {
+    validity: { get(this: HTMLElement) { const internals = current(this); return read(() => internals?.validity, undefined); } },
+    validationMessage: { get(this: HTMLElement) { const internals = current(this); return read(() => internals?.validationMessage ?? '', ''); } },
+    willValidate: { get(this: HTMLElement) { const internals = current(this); return read(() => internals?.willValidate ?? false, false); } },
+    labels: { get(this: HTMLElement) { const internals = access(this).internals; return read(() => internals?.labels as NodeListOf<HTMLLabelElement> | undefined, undefined); } },
+    checkValidity: { value(this: HTMLElement) { const internals = current(this); return read(() => internals?.checkValidity() ?? true, true); } },
+    reportValidity: { value(this: HTMLElement) { const internals = current(this); return read(() => internals?.reportValidity() ?? true, true); } },
+  };
+  for (const [name, descriptor] of Object.entries(members)) {
+    if (!Object.prototype.hasOwnProperty.call(proto, name)) Object.defineProperty(proto, name, { configurable: true, ...descriptor });
+  }
+}

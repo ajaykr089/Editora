@@ -1,5 +1,5 @@
 import { ElementBase } from '../ElementBase';
-import { FormControl } from '../primitives/form-control';
+import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 
 type SliderMark = { value: number; label?: string };
 
@@ -597,6 +597,14 @@ const SLIDER_LIVE_ATTRS = new Set([
 ]);
 
 export class UISlider extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -1047,6 +1055,11 @@ export class UISlider extends ElementBase {
     return !SLIDER_LIVE_ATTRS.has(name);
   }
 }
+
+addValidityApi(UISlider, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-slider')) {
   customElements.define('ui-slider', UISlider);

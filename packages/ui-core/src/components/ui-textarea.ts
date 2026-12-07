@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { numberAttribute } from '../primitives/number-attribute';
-import { FormControl } from '../primitives/form-control';
+import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 
 const CLEAR_ICON = `
@@ -362,6 +362,14 @@ function parseLength(raw: string | null): number | null {
 }
 
 export class UITextarea extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -825,6 +833,11 @@ export class UITextarea extends ElementBase {
     return name === 'label' || name === 'description' || name === 'data-error';
   }
 }
+
+addValidityApi(UITextarea, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-textarea')) {
   customElements.define('ui-textarea', UITextarea);

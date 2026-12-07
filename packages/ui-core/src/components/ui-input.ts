@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
@@ -570,6 +571,14 @@ function isKnownRadius(radius: string): boolean {
 }
 
 export class UIInput extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: the value is part of a surrounding <form>'s FormData, a <fieldset disabled>
   // disables it and form.reset() restores it. The real <input> is in the shadow root, so without
   // this the form never saw the field at all.
@@ -1286,6 +1295,11 @@ export class UIInput extends ElementBase {
     return name === 'label' || name === 'description' || name === 'data-error' || name === 'floating-label';
   }
 }
+
+addValidityApi(UIInput, (element) => {
+  const field = element as unknown as { _internals: ElementInternals | null; _syncFormState(): void };
+  return { internals: field._internals, flush: () => field._syncFormState() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-input')) {
   customElements.define('ui-input', UIInput);

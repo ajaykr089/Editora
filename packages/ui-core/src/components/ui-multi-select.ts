@@ -1,5 +1,5 @@
 import { ElementBase } from '../ElementBase';
-import { FormControl, isRequired } from '../primitives/form-control';
+import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
 import { syncControlDescription } from '../primitives/control-name';
 import { normalizeCollectionText } from '../primitives/collection';
@@ -629,6 +629,14 @@ function normalizeSize(value: string | null): MultiSelectSize {
 }
 
 export class UIMultiSelect extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -1310,6 +1318,11 @@ declare global {
     'ui-multi-select': UIMultiSelect;
   }
 }
+
+addValidityApi(UIMultiSelect, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-multi-select')) {
   customElements.define('ui-multi-select', UIMultiSelect);
