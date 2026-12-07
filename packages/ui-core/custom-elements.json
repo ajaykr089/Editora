@@ -6948,7 +6948,11 @@
               "description": "Default slot"
             }
           ],
-          "cssParts": [],
+          "cssParts": [
+            {
+              "name": "container"
+            }
+          ],
           "cssProperties": [
             {
               "name": "--ui-container-bg"
