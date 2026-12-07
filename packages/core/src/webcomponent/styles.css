@@ -31,23 +31,50 @@
   color-scheme: light;
 }
 
+/* When the whole page is dark (an Editora UI app in dark mode), the dark editor takes the page's palette
+   instead of its own blue-grey one, so it matches the fields and cards around it. A dark editor on a light
+   page keeps its own colours: the page's tokens are light there. Same signals as @editora/themes dark.css. */
+html[data-theme="dark"],
+html.dark,
+html.editora-theme-dark,
+body[data-theme="dark"],
+body.dark,
+body.editora-theme-dark,
+[data-ui-mode="dark"] {
+  --editora-page-toolbar: var(--ui-color-surface-alt);
+  --editora-page-button: var(--ui-color-fill);
+  --editora-page-button-hover: var(--ui-color-fill-hover);
+  --editora-page-button-active: var(--ui-color-primary);
+  --editora-page-border: var(--ui-color-border);
+  --editora-page-border-strong: var(--ui-color-fill-active);
+  --editora-page-text: var(--ui-color-text);
+  --editora-page-text-strong: var(--ui-color-text-strong, var(--ui-color-text));
+  --editora-page-text-muted: var(--ui-color-muted);
+  --editora-page-surface: var(--ui-color-surface-alt);
+  --editora-page-content: var(--ui-color-surface);
+  --editora-page-menu: var(--ui-color-surface-elevated, var(--ui-color-surface-alt));
+}
+
 .editora-theme-dark {
-  --editora-dark-toolbar-bg-start: #353d48;
-  --editora-dark-toolbar-bg-end: #2d3540;
-  --editora-dark-button-bg-start: #46505f;
-  --editora-dark-button-bg-end: #3b4553;
-  --editora-dark-button-hover-start: #525d6d;
-  --editora-dark-button-hover-end: #465262;
-  --editora-dark-button-active-start: #5eaaf6;
-  --editora-dark-button-active-end: #4a95de;
-  --editora-dark-border: #475263;
-  --editora-dark-border-strong: #566275;
-  --editora-dark-text: #e1e9f5;
-  --editora-dark-text-strong: #f3f7ff;
-  --editora-dark-text-muted: #aeb9cc;
-  --editora-dark-surface: #1d242d;
-  --editora-dark-content: #1f2732;
-  background: linear-gradient(180deg, #1b2330 0%, #1c2430 100%);
+  --editora-dark-toolbar-bg-start: var(--editora-page-toolbar, #353d48);
+  --editora-dark-toolbar-bg-end: var(--editora-page-toolbar, #2d3540);
+  --editora-dark-button-bg-start: var(--editora-page-button, #46505f);
+  --editora-dark-button-bg-end: var(--editora-page-button, #3b4553);
+  --editora-dark-button-hover-start: var(--editora-page-button-hover, #525d6d);
+  --editora-dark-button-hover-end: var(--editora-page-button-hover, #465262);
+  --editora-dark-button-active-start: var(--editora-page-button-active, #5eaaf6);
+  --editora-dark-button-active-end: var(--editora-page-button-active, #4a95de);
+  --editora-dark-border: var(--editora-page-border, #475263);
+  --editora-dark-border-strong: var(--editora-page-border-strong, #566275);
+  --editora-dark-text: var(--editora-page-text, #e1e9f5);
+  --editora-dark-text-strong: var(--editora-page-text-strong, #f3f7ff);
+  --editora-dark-text-muted: var(--editora-page-text-muted, #aeb9cc);
+  --editora-dark-surface: var(--editora-page-surface, #1d242d);
+  --editora-dark-content: var(--editora-page-content, #1f2732);
+  --editora-dark-content-end: var(--editora-page-content, #1c232e);
+  --editora-dark-menu: var(--editora-page-menu, #29323d);
+  --editora-dark-separator: var(--editora-page-border-strong, #4d596b);
+  background: var(--editora-page-content, linear-gradient(180deg, #1b2330 0%, #1c2430 100%));
   color: var(--editora-dark-text);
   border-color: var(--editora-dark-border);
 }
@@ -371,7 +398,7 @@
 }
 
 .editora-theme-dark .editora-toolbar-separator {
-  background: #4d596b;
+  background: var(--editora-dark-separator);
 }
 
 /* Toolbar overflow ("more options") */
@@ -473,8 +500,8 @@
 }
 
 .editora-theme-dark .editora-toolbar-dropdown-menu {
-  background: #29323d;
-  border-color: #4d596b;
+  background: var(--editora-dark-menu);
+  border-color: var(--editora-dark-separator);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
@@ -515,11 +542,11 @@
 }
 
 .editora-theme-dark .editora-content {
-  color: #ecf3ff;
+  color: var(--editora-page-text, #ecf3ff);
   background: linear-gradient(
     180deg,
     var(--editora-dark-content) 0%,
-    #1c232e 100%
+    var(--editora-dark-content-end) 100%
   );
 }
 
@@ -672,8 +699,8 @@
 }
 
 .editora-theme-dark .editora-floating-toolbar {
-  background: #29323d;
-  border-color: #4d596b;
+  background: var(--editora-dark-menu);
+  border-color: var(--editora-dark-separator);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
