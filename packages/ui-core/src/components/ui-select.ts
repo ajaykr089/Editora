@@ -966,6 +966,8 @@ export class UISelect extends ElementBase {
     const normalized = String(next || '');
     if (normalized === this.value) return;
     this.setAttribute('value', normalized);
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get disabled(): boolean {

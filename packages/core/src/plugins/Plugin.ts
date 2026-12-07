@@ -5,6 +5,8 @@ import React from 'react';
 export interface ToolbarItem {
   id?: string;
   label: string;
+  /** The control's name when `label` is the text it shows rather than its name (a menu showing the current value). */
+  ariaLabel?: string;
   command?: string;
   icon?: string;
   type?:

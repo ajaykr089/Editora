@@ -411,6 +411,8 @@ export class UICheckbox extends ElementBase {
     if (next === this.checked) return;
     if (next) this.setAttribute('checked', '');
     else this.removeAttribute('checked');
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get indeterminate() {

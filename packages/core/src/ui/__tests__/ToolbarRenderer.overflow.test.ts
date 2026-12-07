@@ -69,4 +69,37 @@ describe('toolbar overflow', () => {
     expect((host.querySelector('.editora-toolbar-more-button') as HTMLElement).style.display).toBe('none');
     renderer.destroy?.();
   });
+
+  it('hides the groups that moved to the "more" row, and the separators next to them', async () => {
+    let observerCallback: (() => void) | null = null;
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observerCallback = cb; } observe() {} disconnect() {} });
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { cb(0); return 1; });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const renderer = new ToolbarRenderer({ items: 'a | b | c | d | e | f' }, [PLUGIN]);
+    renderer.setCommandHandler(() => {});
+    renderer.render(host);
+    layout(host, 200);
+    (observerCallback as (() => void) | null)?.();
+
+    const row = host.querySelector('.editora-toolbar-items-container') as HTMLElement;
+    const shown = (el: Element) => (el as HTMLElement).style.display !== 'none';
+    const groups = Array.from(row.querySelectorAll<HTMLElement>(':scope > .editora-toolbar-group'));
+    const filled = groups.filter((g) => g.childElementCount > 0);
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.length).toBeLessThan(6);
+    // Empty groups are hidden; filled ones are not.
+    groups.forEach((g) => expect(shown(g)).toBe(g.childElementCount > 0));
+    // Exactly one separator between each pair of filled groups, and none after the last.
+    const separators = Array.from(row.querySelectorAll(':scope > .editora-toolbar-separator')).filter(shown);
+    expect(separators.length).toBe(filled.length - 1);
+    const last = Array.from(row.children).filter(shown).pop() as HTMLElement;
+    expect(last.classList.contains('editora-toolbar-group')).toBe(true);
+
+    // A wider toolbar gets everything back, separators included.
+    layout(host, 2000);
+    (observerCallback as (() => void) | null)?.();
+    expect(Array.from(row.children).every(shown)).toBe(true);
+    renderer.destroy?.();
+  });
 });

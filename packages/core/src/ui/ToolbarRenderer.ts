@@ -14,6 +14,11 @@ export interface ToolbarConfig {
 export interface ToolbarButton {
   id?: string;
   label: string;
+  /**
+   * What the control is called, when `label` is the text it shows rather than its name: the heading menu shows
+   * "P" (the current block) but is the "Text style" menu. Used for the accessible name and the tooltip.
+   */
+  ariaLabel?: string;
   command?: string;
   icon?: string;
   placeholder?: string;
@@ -232,6 +237,7 @@ export class ToolbarRenderer {
           buttons.push({
             id: cmd,
             label: item.label,
+            ariaLabel: item.ariaLabel,
             command: item.command,
             icon: item.icon,
             type:
@@ -356,6 +362,10 @@ export class ToolbarRenderer {
           this.overflowUnitHomes.get(unit)?.appendChild(unit);
         }
       });
+      // Measure with every group and separator shown, as the full toolbar would be.
+      Array.from(itemsContainer.children).forEach((child) => {
+        (child as HTMLElement).style.removeProperty("display");
+      });
 
       const toolbarWidth = container.clientWidth;
       const padding = 16;
@@ -394,6 +404,7 @@ export class ToolbarRenderer {
       units.forEach((unit, index) => {
         if (index >= visibleCount) expandedRow.appendChild(unit);
       });
+      this.hideEmptyGroups(itemsContainer);
     };
 
     const scheduleRecalculate = () => {
@@ -404,6 +415,31 @@ export class ToolbarRenderer {
     this.resizeObserver = new ResizeObserver(() => scheduleRecalculate());
     this.resizeObserver.observe(container);
     scheduleRecalculate();
+  }
+
+  /**
+   * Groups whose buttons all moved to the "more" row are hidden, and a `|` separator shows only between two groups
+   * that still have buttons: a narrow toolbar showed a row of empty separators before its "more" button.
+   */
+  private hideEmptyGroups(itemsContainer: HTMLElement): void {
+    let seenFilledGroup = false;
+    let pendingSeparator: HTMLElement | null = null;
+    Array.from(itemsContainer.children).forEach((node) => {
+      const child = node as HTMLElement;
+      if (child.classList.contains("editora-toolbar-separator")) {
+        child.style.display = "none";
+        if (seenFilledGroup && !pendingSeparator) pendingSeparator = child;
+        return;
+      }
+      const empty = child.childElementCount === 0;
+      child.style.display = empty ? "none" : "";
+      if (empty) return;
+      if (pendingSeparator) {
+        pendingSeparator.style.removeProperty("display");
+        pendingSeparator = null;
+      }
+      seenFilledGroup = true;
+    });
   }
 
   private setExpandedOpen(open: boolean): void {
@@ -507,13 +543,23 @@ export class ToolbarRenderer {
   }
 
   /**
+   * A toolbar control's name and tooltip. A text icon ("P", "B") would otherwise be what a screen reader
+   * announces, since the text inside a button wins over its title.
+   */
+  private nameControl(el: HTMLElement, button: ToolbarButton): void {
+    const name = button.ariaLabel || button.label;
+    el.title = name;
+    if (name) el.setAttribute("aria-label", name);
+  }
+
+  /**
    * Create a toolbar button element
    */
   private createButton(button: ToolbarButton): HTMLElement {
     const el = document.createElement("button");
     el.className = "editora-toolbar-button";
     el.type = "button";
-    el.title = button.label;
+    this.nameControl(el, button);
     if (button.command) {
       el.setAttribute("data-command", button.command);
     }
@@ -577,14 +623,54 @@ export class ToolbarRenderer {
     const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
     const isOpen = () => menu.style.display === "block";
 
+    // The toolbar row and the editor clip their content (overflow: hidden), and the menu used to sit inside
+    // them below its button: it opened but could not be seen. An open menu now goes to the top layer as a
+    // popover where the browser has them, placed under its button in viewport coordinates; elsewhere the
+    // same fixed coordinates still take it out of the clipping boxes.
+    const canPopover = typeof (menu as any).showPopover === "function";
+    if (canPopover) menu.setAttribute("popover", "manual");
+    const place = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const rtl = getComputedStyle(trigger).direction === "rtl";
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      const gap = 4;
+      const below = anchor.bottom + gap;
+      const top = below + height > window.innerHeight && anchor.top - gap - height >= 0 ? anchor.top - gap - height : below;
+      let left = rtl ? anchor.right - width : anchor.left;
+      left = Math.max(gap, Math.min(left, window.innerWidth - width - gap));
+      menu.style.setProperty("position", "fixed");
+      menu.style.setProperty("top", `${Math.round(top)}px`);
+      menu.style.setProperty("left", `${Math.round(left)}px`);
+    };
+    let shown = false;
+    const follow = () => place();
+    const show = () => {
+      if (canPopover && !menu.matches(":popover-open")) (menu as any).showPopover();
+      place();
+      window.addEventListener("scroll", follow, true);
+      window.addEventListener("resize", follow);
+    };
+    const hide = () => {
+      if (canPopover && menu.matches(":popover-open")) (menu as any).hidePopover();
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+
     // The menu is opened and closed by setting its display from several places; follow the display, not the callers.
     const observer = new MutationObserver(() => {
-      trigger.setAttribute("aria-expanded", isOpen() ? "true" : "false");
+      const open = isOpen();
+      trigger.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open === shown) return; // placing the menu changes its style too
+      shown = open;
+      if (open) show();
+      else hide();
     });
     observer.observe(menu, { attributes: true, attributeFilter: ["style"] });
     const previousCleanup = (container as any)._cleanupDropdown as (() => void) | undefined;
     (container as any)._cleanupDropdown = () => {
       observer.disconnect();
+      hide();
       previousCleanup?.();
     };
 
@@ -645,6 +731,7 @@ export class ToolbarRenderer {
       "editora-toolbar-button editora-toolbar-dropdown-trigger";
     trigger.type = "button";
     trigger.textContent = button.label;
+    this.nameControl(trigger, button);
 
     const menu = document.createElement("div");
     menu.className = "editora-toolbar-dropdown-menu";
@@ -719,7 +806,7 @@ export class ToolbarRenderer {
     const trigger = document.createElement("button");
     trigger.className = "editora-toolbar-button";
     trigger.type = "button";
-    trigger.title = button.label;
+    this.nameControl(trigger, button);
 
     // Add icon if available
     if (button.icon) {

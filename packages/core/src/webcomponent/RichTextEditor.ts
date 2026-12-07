@@ -12,6 +12,7 @@ import { KeyboardShortcutManager } from '../KeyboardShortcuts';
 import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
 import { restoreSelectionOffsets, saveSelectionOffsets } from '../utils/selectionOffsets';
+import { TYPING_INPUT_TYPE, ensureParagraphForTyping, isStructurallyEmpty } from '../utils/emptyContent';
 import { ConfigResolver, EditorConfigDefaults } from '../config/ConfigResolver';
 import { PluginLoader } from '../config/PluginLoader';
 import { Plugin } from '../plugins/Plugin';
@@ -50,6 +51,18 @@ function isWebComponentEditorElement(value: unknown): value is RichTextEditorEle
       candidate.classList.contains('editora-editor') ||
       candidate.hasAttribute('data-editora-editor'))
   );
+}
+
+/** The browser's own, translated "fill in this field" message, as a required <textarea> reports it. */
+function requiredMessage(): string {
+  try {
+    const probe = document.createElement('textarea');
+    probe.required = true;
+    if (probe.validationMessage) return probe.validationMessage;
+  } catch {
+    // fall through
+  }
+  return 'Please fill out this field.';
 }
 
 function getElementFromNode(node: Node | null): HTMLElement | null {
@@ -195,6 +208,13 @@ const ElementBase: typeof HTMLElement =
   typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
 
 export class RichTextEditorElement extends ElementBase {
+  // A form control, like <textarea>: with a `name` its HTML is submitted with the form, and the form's
+  // reset, a disabled <fieldset> and `required` work on it.
+  static formAssociated = true;
+  private internals: ElementInternals | null = null;
+  /** Set by a disabled <fieldset> (or form) around the editor, apart from the element's own `disabled`. */
+  private formDisabled = false;
+  private formValueObserver?: MutationObserver;
   private engine?: EditorEngine;
   private toolbar?: ToolbarRenderer;
   private floatingToolbar?: FloatingToolbar;
@@ -284,6 +304,9 @@ export class RichTextEditorElement extends ElementBase {
       'security-sanitize-on-paste',
       'security-sanitize-on-input',
       'statusbar',
+      'required',
+      'aria-describedby',
+      'aria-invalid',
     ];
   }
 
@@ -292,6 +315,13 @@ export class RichTextEditorElement extends ElementBase {
     
     // Inject styles into document head
     injectStyles();
+
+    try {
+      this.internals = typeof this.attachInternals === 'function' ? this.attachInternals() : null;
+    } catch {
+      // Browsers and test DOMs without form-associated custom elements keep working, without form support.
+      this.internals = null;
+    }
 
     // Capture initial content before any processing
     if (!this.hasAttribute('data-initial-content')) {
@@ -309,6 +339,8 @@ export class RichTextEditorElement extends ElementBase {
     this.hasConnected = true;
     // Resolve configuration
     this.config = this.resolveConfig();
+    // Plugins load asynchronously: a form submitted before then still sends the starting content.
+    this.syncFormValue();
     
     // Wait for plugin loader to be available, then initialize
     this.waitForPluginLoader().then(() => {
@@ -817,8 +849,21 @@ export class RichTextEditorElement extends ElementBase {
       const hostLabel = this.getAttribute('aria-label')?.trim();
       const placeholder = typeof this.config.placeholder === 'string' ? this.config.placeholder.trim() : '';
       this.contentElement.setAttribute('aria-label', hostLabel || placeholder || DEFAULT_EDITOR_LABEL);
+      if (this.hasAttribute('required')) this.contentElement.setAttribute('aria-required', 'true');
+      else this.contentElement.removeAttribute('aria-required');
+      // Like aria-label, these mean nothing on the host: the editing surface is the textbox. The content is in the
+      // host's own tree, so ids of a hint or an error message next to the editor resolve from it.
+      const describedBy = this.getAttribute('aria-describedby')?.trim();
+      if (describedBy) this.contentElement.setAttribute('aria-describedby', describedBy);
+      else this.contentElement.removeAttribute('aria-describedby');
+      const invalid = this.getAttribute('aria-invalid');
+      if (invalid !== null && invalid !== 'false') this.contentElement.setAttribute('aria-invalid', 'true');
+      else this.contentElement.removeAttribute('aria-invalid');
     } else {
       this.contentElement.removeAttribute('role');
+      this.contentElement.removeAttribute('aria-required');
+      this.contentElement.removeAttribute('aria-describedby');
+      this.contentElement.removeAttribute('aria-invalid');
       this.contentElement.removeAttribute('aria-multiline');
       this.contentElement.removeAttribute('aria-disabled');
       this.contentElement.removeAttribute('aria-label');
@@ -1257,6 +1302,7 @@ export class RichTextEditorElement extends ElementBase {
     
     this.setToolbarControlsDisabled(this.isEditorDisabled());
     this.lastReportedContent = getCleanEditorHTML(this.contentElement);
+    this.observeFormValue();
 
     // Auto-focus if configured
     if (this.config.autofocus && !this.isEditorDisabled()) {
@@ -1298,7 +1344,7 @@ export class RichTextEditorElement extends ElementBase {
    * order, like a disabled form control.
    */
   private isEditorDisabled(): boolean {
-    return this.config.disabled === true;
+    return this.config.disabled === true || this.formDisabled;
   }
 
   private applyDisabledState(): void {
@@ -1346,6 +1392,11 @@ export class RichTextEditorElement extends ElementBase {
 
     this.contentElement.addEventListener('beforeinput', (event: InputEvent) => {
       this.lastBeforeInputType = event.inputType || null;
+      // An empty editor has no block (it is kept empty so the placeholder shows): start a paragraph, with the
+      // caret in it, so the first line is typed into <p> like every line after it.
+      if (this.contentElement && event.inputType && TYPING_INPUT_TYPE.test(event.inputType)) {
+        ensureParagraphForTyping(this.contentElement);
+      }
       // A paste inserts through execCommand, which WebKit reports as typed text: keep the paste's own snapshot.
       if (this.pasteInProgress) return;
       // Undo and redo are the history's own work; everything else the user types or deletes is recorded on `input`.
@@ -1364,6 +1415,10 @@ export class RichTextEditorElement extends ElementBase {
     // Content change
     this.contentElement.addEventListener('input', (event: Event) => {
       if (!this.contentElement) return;
+      // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back.
+      if (this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
+        this.contentElement.innerHTML = '';
+      }
       let html = this.contentElement.innerHTML;
       // A plugin that has just made its own explicit, user-initiated insertion (the embed-iframe
       // dialog) marks its input event with detail.allowedTags so that one mutation survives
@@ -1699,6 +1754,11 @@ export class RichTextEditorElement extends ElementBase {
       case 'disabled':
         this.applyDisabledState();
         break;
+
+      case 'required':
+        this.applyAccessibilitySettings();
+        this.syncFormValue();
+        break;
         
       case 'theme':
         this.applyThemeClass(value);
@@ -1712,6 +1772,8 @@ export class RichTextEditorElement extends ElementBase {
         break;
 
       case 'aria-label':
+      case 'aria-describedby':
+      case 'aria-invalid':
       case 'accessibility':
       case 'accessibility-enable-aria':
       case 'accessibility-keyboard-navigation':
@@ -1870,6 +1932,8 @@ export class RichTextEditorElement extends ElementBase {
       this.persistAutosave(this.preservedContent);
     }
     this.stopAutosave();
+    this.formValueObserver?.disconnect();
+    this.formValueObserver = undefined;
 
     if (this.selectionChangeHandler) {
       document.removeEventListener('selectionchange', this.selectionChangeHandler);
@@ -1905,6 +1969,144 @@ export class RichTextEditorElement extends ElementBase {
   public setContent(html: string): void {
     if (this.contentElement) {
       this.contentElement.innerHTML = this.sanitizeLoadedContent(html);
+    } else {
+      // Not built yet: the build starts from this instead of the markup.
+      this.preservedContent = String(html ?? '');
+    }
+    this.syncFormValue();
+  }
+
+  // Form control API, the same as <textarea>'s.
+
+  /** The editor's HTML, or '' when it has no content (an empty paragraph); setting it is `setContent()`. */
+  get value(): string {
+    if (this.isContentEmpty()) return '';
+    return this.contentElement ? this.getContent() : this.pendingContent();
+  }
+
+  set value(html: string) {
+    this.setContent(html);
+  }
+
+  get form(): HTMLFormElement | null {
+    return this.internals?.form ?? null;
+  }
+
+  get name(): string {
+    return this.getAttribute('name') ?? '';
+  }
+
+  set name(value: string) {
+    this.setAttribute('name', value);
+  }
+
+  get required(): boolean {
+    return this.hasAttribute('required');
+  }
+
+  set required(value: boolean) {
+    this.toggleAttribute('required', Boolean(value));
+  }
+
+  get validity(): ValidityState | undefined {
+    return this.internals?.validity;
+  }
+
+  get validationMessage(): string {
+    return this.internals?.validationMessage ?? '';
+  }
+
+  get willValidate(): boolean {
+    return this.internals?.willValidate ?? false;
+  }
+
+  checkValidity(): boolean {
+    return this.internals?.checkValidity() ?? true;
+  }
+
+  reportValidity(): boolean {
+    return this.internals?.reportValidity() ?? true;
+  }
+
+  /** A <form>'s reset() (or a reset button) puts back the content the page started with. */
+  formResetCallback(): void {
+    const initial = this.getAttribute('data-initial-content') || '';
+    if (this.contentElement) {
+      this.setContent(initial);
+      this.emitContentChange(this.getContent());
+    } else {
+      this.preservedContent = null;
+      this.syncFormValue();
+    }
+  }
+
+  /** A disabled <fieldset> (or form) around the editor disables it like any other control in it. */
+  formDisabledCallback(disabled: boolean): void {
+    this.formDisabled = disabled;
+    this.applyDisabledState();
+    this.syncFormValue();
+  }
+
+  /** The browser giving back what was typed, after going back to the page or restoring the session. */
+  formStateRestoreCallback(state: unknown): void {
+    if (typeof state === 'string') this.setContent(state);
+  }
+
+  /** The HTML before the editor is built: what setContent() or a rebuild left, else the markup. Sanitized. */
+  private pendingContent(): string {
+    // An element made from script gets its children after the constructor, so read them as the build will.
+    const html = this.preservedContent ?? this.getAttribute('data-initial-content') ?? this.innerHTML.trim();
+    return html ? this.sanitizeLoadedContent(html) : '';
+  }
+
+  /** True when there is nothing to submit: no text and no image, table, video or other embedded content. */
+  private isContentEmpty(): boolean {
+    let root: ParentNode | null = this.contentElement ?? null;
+    if (!root) {
+      const template = document.createElement('template');
+      template.innerHTML = this.pendingContent();
+      root = template.content;
+    }
+    if ((root.textContent ?? '').trim()) return false;
+    return !root.querySelector('img, video, audio, iframe, embed, object, svg, math, table, hr, canvas');
+  }
+
+  private observeFormValue(): void {
+    this.formValueObserver?.disconnect();
+    this.formValueObserver = undefined;
+    if (this.internals && this.contentElement && typeof MutationObserver !== 'undefined') {
+      // Every change, whatever made it (typing, a toolbar command, a plugin, a script): the value a form
+      // submits is never behind what the editor shows.
+      this.formValueObserver = new MutationObserver(() => this.syncFormValue());
+      this.formValueObserver.observe(this.contentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+      });
+    }
+    this.syncFormValue();
+  }
+
+  private syncFormValue(): void {
+    const internals = this.internals as (ElementInternals & {
+      setFormValue?: (value: string | null, state?: string) => void;
+      setValidity?: (flags: ValidityStateFlags, message?: string, anchor?: HTMLElement) => void;
+    }) | null;
+    if (!internals || typeof internals.setFormValue !== 'function') return;
+    try {
+      const html = this.value;
+      const empty = html === '';
+      internals.setFormValue(html, html);
+      if (typeof internals.setValidity === 'function') {
+        if (this.required && empty && !this.isEditorDisabled()) {
+          internals.setValidity({ valueMissing: true }, requiredMessage(), this.contentElement);
+        } else {
+          internals.setValidity({});
+        }
+      }
+    } catch {
+      // Partial ElementInternals support (older test DOMs): the editor works, without form support.
     }
   }
 

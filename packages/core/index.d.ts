@@ -27,6 +27,8 @@ export class EditorState {
 export interface ToolbarItem {
   id?: string;
   label: string;
+  /** The control's name when `label` is the text it shows rather than its name (a menu showing the current value). */
+  ariaLabel?: string;
   command?: string;
   icon?: string;
   type?: "button" | "dropdown" | "input" | "inline-menu" | "separator" | "group";
@@ -239,6 +241,8 @@ export interface ToolbarConfig {
 export interface ToolbarButton {
   id?: string;
   label: string;
+  /** The control's name when `label` is the text it shows rather than its name (a menu showing the current value). */
+  ariaLabel?: string;
   command?: string;
   icon?: string;
   placeholder?: string;
@@ -357,6 +361,22 @@ export class RichTextEditorElement extends HTMLElement {
   getHTML(): string;
   setHTML(html: string): void;
   setReadonly(readonly: boolean): void;
+  getContent(): string;
+  setContent(html: string): void;
+  execCommand(name: string, ...args: unknown[]): boolean;
+
+  // A form control, like <textarea>: with a `name`, its HTML is submitted with the surrounding <form>.
+  static readonly formAssociated: true;
+  /** The HTML, or '' when the editor is empty. Setting it is setContent(). */
+  value: string;
+  name: string;
+  required: boolean;
+  readonly form: HTMLFormElement | null;
+  readonly validity: ValidityState | undefined;
+  readonly validationMessage: string;
+  readonly willValidate: boolean;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
 }
 
 export function initWebComponent(): void;
