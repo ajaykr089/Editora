@@ -7466,6 +7466,9 @@
       "description": "Editora <ui-item> element.",
       "attributes": [
         {
+          "name": "aria-current"
+        },
+        {
           "name": "description"
         },
         {

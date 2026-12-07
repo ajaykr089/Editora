@@ -1483,7 +1483,8 @@ declare module 'svelte/elements' {
       /** Marks the group and its control invalid. */
       invalid?: boolean | '' | 'true' | 'false' | null;
     };
-    'ui-item': Omit<HTMLAttributes<HTMLElement>, 'description' | 'disabled' | 'href' | 'label' | 'rel' | 'target'> & {
+    'ui-item': Omit<HTMLAttributes<HTMLElement>, 'aria-current' | 'description' | 'disabled' | 'href' | 'label' | 'rel' | 'target'> & {
+      'aria-current'?: string | true | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       /** Makes the media and text one link; actions stay separate. */

@@ -14540,6 +14540,12 @@
           },
           "attributes": [
             {
+              "name": "aria-current",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "description",
               "type": {
                 "text": "string"

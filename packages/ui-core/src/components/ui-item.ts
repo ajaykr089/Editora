@@ -1,5 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { escapeHtml } from '../primitives/escape-html';
+import { requestNavigate } from '../primitives/navigate';
 
 /**
  * A list row: media, a title and description, and actions. The building block for settings
@@ -19,6 +20,12 @@ import { escapeHtml } from '../primitives/escape-html';
  * controls beside it, so there is never a button inside a link. Attributes: `variant` (default |
  * outline | muted), `size` (sm | md), `media-variant` (icon: a tinted square around an icon |
  * image: a cover-cropped thumbnail), `href`, `target`, `rel`, `disabled`.
+ *
+ * A linked item follows the same link contract as Sidebar and Breadcrumb links: before the browser
+ * follows it, it dispatches a cancelable `navigate` event ({ href }) that an app router can take
+ * (React: `onNavigate`, or `<NavigationProvider>`); `navigation="client"` always keeps the page.
+ * `aria-current` (aria-current="page" on the entry for the page you are on) is passed on to the
+ * link, where screen readers announce it.
  *
  * In a `ui-item-group` (role="list") each item is a listitem.
  */
@@ -178,13 +185,26 @@ const SLOTS = ['media', 'title', 'description', 'actions', 'header', 'footer'];
 
 export class UIItem extends ElementBase {
   static get observedAttributes() {
-    return ['href', 'target', 'rel', 'label', 'description', 'disabled'];
+    return ['href', 'target', 'rel', 'label', 'description', 'disabled', 'aria-current'];
   }
 
   constructor() {
     super();
     // slotchange bubbles: one listener on the shadow root covers every render.
     this.root.addEventListener('slotchange', () => this.syncSlots(this.getAttribute('label') || '', this.getAttribute('description') || ''));
+    this.root.addEventListener('click', (event) => this.onLinkClick(event));
+  }
+
+  private onLinkClick(event: Event): void {
+    const link = (event.target as Element | null)?.closest?.('a.main') as HTMLAnchorElement | null;
+    if (!link) return;
+    if (link.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      return;
+    }
+    if (requestNavigate(this, { href: link.getAttribute('href') || '' }, event, link.getAttribute('target') || '')) {
+      event.preventDefault();
+    }
   }
 
   override connectedCallback(): void {
@@ -211,6 +231,8 @@ export class UIItem extends ElementBase {
     const description = this.getAttribute('description') || '';
     const target = this.getAttribute('target');
     const rel = this.getAttribute('rel') || (target === '_blank' ? 'noopener noreferrer' : '');
+    const current = this.getAttribute('aria-current');
+    const currentAttr = current && current !== 'false' ? ` aria-current="${escapeHtml(current)}"` : '';
 
     // No whitespace between title, pause and description: it would be read as a stray space.
     const inner = [
@@ -223,7 +245,7 @@ export class UIItem extends ElementBase {
       '</span>',
     ].join('');
     const main = href
-      ? `<a class="main" part="main link" href="${escapeHtml(href)}"${target ? ` target="${escapeHtml(target)}"` : ''}${rel ? ` rel="${escapeHtml(rel)}"` : ''}${disabled ? ' aria-disabled="true" tabindex="-1"' : ''}>${inner}</a>`
+      ? `<a class="main" part="main link" href="${escapeHtml(href)}"${target ? ` target="${escapeHtml(target)}"` : ''}${rel ? ` rel="${escapeHtml(rel)}"` : ''}${currentAttr}${disabled ? ' aria-disabled="true" tabindex="-1"' : ''}>${inner}</a>`
       : `<div class="main" part="main">${inner}</div>`;
 
     this.setContent(`

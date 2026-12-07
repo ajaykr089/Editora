@@ -1316,6 +1316,7 @@ declare module 'vue' {
       invalid?: boolean | '' | 'true' | 'false';
     }>;
     'ui-item': DefineComponent<{
+      ariaCurrent?: string | true;
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
       /** Makes the media and text one link; actions stay separate. */
