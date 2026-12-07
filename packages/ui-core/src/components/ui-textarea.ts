@@ -484,6 +484,17 @@ export class UITextarea extends ElementBase {
       return;
     }
 
+    // A label, hint or error that changes (an error shown or cleared as the user types) is updated in
+    // place: re-rendering replaced the <textarea>, so the field lost focus mid-edit.
+    if (name === 'label' || name === 'description' || name === 'data-error') {
+      const slot = this.root.querySelector(`slot[name="${name === 'data-error' ? 'error' : name}"]`);
+      if (slot) {
+        slot.textContent = newValue || '';
+        this._syncControlAttrs();
+        return;
+      }
+    }
+
     const liveAttrs = new Set([
       'placeholder',
       'disabled',
@@ -769,6 +780,14 @@ export class UITextarea extends ElementBase {
   /** `counter` (as on ui-input) or `show-count` shows the character count. */
   private _showsCount(): boolean {
     return this.hasAttribute('show-count') || this.hasAttribute('counter');
+  }
+
+  // The host is not focusable itself, so focus() goes to its textarea, as code that
+  // moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this._textarea;
+    if (target) target.focus(options);
+    else super.focus(options);
   }
 
   protected override render(): void {

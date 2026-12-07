@@ -852,6 +852,14 @@ export class UIInput extends ElementBase {
       this._autofocusApplied = false;
     }
 
+    // A label, hint or error that changes (an error shown or cleared as the user types) is updated in
+    // place. Re-rendering replaced the <input>: the field lost focus, and in Safari the text being typed
+    // went to the discarded input.
+    if ((name === 'label' || name === 'description' || name === 'data-error') && this._syncText()) {
+      this._syncDerivedState();
+      return;
+    }
+
     const liveAttrs = new Set([
       'placeholder',
       'disabled',
@@ -1287,12 +1295,32 @@ export class UIInput extends ElementBase {
     }
   }
 
+  /** Puts the label, hint and error text in the rendered field; false before the first render. */
+  private _syncText(): boolean {
+    const labelSlot = this.root.querySelector('slot[name="label"]');
+    const descriptionSlot = this.root.querySelector('slot[name="description"]');
+    const errorEl = this.root.querySelector('.error');
+    if (!labelSlot || !descriptionSlot || !errorEl) return false;
+
+    const label = this.getAttribute('label') || '';
+    labelSlot.textContent = label;
+    descriptionSlot.textContent = this.getAttribute('description') || '';
+    const floating = this.root.querySelector('.floating-label');
+    if (floating) floating.textContent = label || this.getAttribute('placeholder') || this.getAttribute('name') || 'Input';
+
+    // data-error wins over slotted error content, as in render().
+    const error = this.getAttribute('data-error') || '';
+    if (error) errorEl.textContent = error;
+    else if (!errorEl.querySelector('slot[name="error"]')) errorEl.innerHTML = '<slot name="error"></slot>';
+    return true;
+  }
+
   protected override shouldRenderOnAttributeChange(
     name: string,
     _oldValue: string | null,
     _newValue: string | null
   ): boolean {
-    return name === 'label' || name === 'description' || name === 'data-error' || name === 'floating-label';
+    return name === 'floating-label';
   }
 }
 

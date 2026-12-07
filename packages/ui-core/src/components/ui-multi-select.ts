@@ -772,6 +772,14 @@ export class UIMultiSelect extends ElementBase {
     return false;
   }
 
+  // The host is not focusable itself, so focus() goes to its search box, as code that
+  // moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this._inputEl;
+    if (target) target.focus(options);
+    else super.focus(options);
+  }
+
   protected override render(): void {
     this.setContent(`
       <style>${style}</style>

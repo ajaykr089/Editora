@@ -522,8 +522,8 @@ export class UINumberField extends ElementBase {
     super.disconnectedCallback();
   }
 
-  protected override shouldRenderOnAttributeChange(name: string): boolean {
-    return name === 'label' || name === 'description';
+  protected override shouldRenderOnAttributeChange(_name: string): boolean {
+    return false;
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
@@ -542,8 +542,10 @@ export class UINumberField extends ElementBase {
     // An error appearing or clearing (a server error cleared as the user types) updates the
     // message in place. It used to re-render the whole field, replacing the <input> mid-edit: in
     // Safari the text being typed went to the discarded input and the old value came back.
-    if (name === 'data-error') {
-      const slot = this.root.querySelector('slot[name="error"]');
+    // A label or hint that changes is updated in place too, so the field keeps focus.
+    if (name === 'data-error' || name === 'label' || name === 'description') {
+      const slotName = name === 'data-error' ? 'error' : name;
+      const slot = this.root.querySelector(`slot[name="${slotName}"]`);
       if (!slot) {
         this.requestRender();
         return;

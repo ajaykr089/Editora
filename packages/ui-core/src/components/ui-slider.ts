@@ -692,6 +692,12 @@ export class UISlider extends ElementBase {
       return;
     }
 
+    // A new label or hint is put in place: re-rendering replaced the thumbs, so a focused slider lost focus.
+    if ((name === 'label' || name === 'description') && this._trackWrap) {
+      this._syncText();
+      return;
+    }
+
     if (this.isConnected) this.requestRender();
   }
 
@@ -995,6 +1001,14 @@ export class UISlider extends ElementBase {
     return `<div class="marks" part="marks">${html}</div>`;
   }
 
+  // The host is not focusable itself, so focus() goes to its (first) thumb, as code that
+  // moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this._startInput;
+    if (target) target.focus(options);
+    else super.focus(options);
+  }
+
   protected override render(): void {
     this._syncFromAttributes();
 
@@ -1045,6 +1059,25 @@ export class UISlider extends ElementBase {
     }
 
     this._syncDom();
+  }
+
+  private _syncText(): void {
+    const label = this.getAttribute('label') || '';
+    const description = this.getAttribute('description') || '';
+    const labelEl = this.root.querySelector<HTMLElement>('.label');
+    const descriptionEl = this.root.querySelector<HTMLElement>('.description');
+    const meta = this.root.querySelector<HTMLElement>('.meta');
+    if (labelEl) {
+      labelEl.textContent = label;
+      labelEl.hidden = !label;
+    }
+    if (descriptionEl) {
+      descriptionEl.textContent = description;
+      descriptionEl.hidden = !description;
+    }
+    if (meta) meta.hidden = !label && !description;
+    this._startInput?.setAttribute('aria-label', label ? `${label} start` : 'Slider value');
+    this._endInput?.setAttribute('aria-label', label ? `${label} end` : 'Slider end value');
   }
 
   protected override shouldRenderOnAttributeChange(

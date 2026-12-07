@@ -650,6 +650,14 @@ export class UIRadioGroup extends ElementBase {
     }
   }
 
+  // The host is not focusable itself, so focus() goes to the option Tab would reach (the checked one, else
+  // the first), as code that moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this.root.querySelector<HTMLElement>('.option[tabindex="0"]');
+    if (target) target.focus(options);
+    else super.focus(options);
+  }
+
   protected render(): void {
     const size = normalizeSize(this.getAttribute('size'));
     const variant = normalizeVariant(this.getAttribute('variant'));
