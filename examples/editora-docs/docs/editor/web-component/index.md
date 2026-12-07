@@ -123,6 +123,31 @@ Config resolution order:
 | `security` | `object` | Security sanitization config |
 | `security-sanitize-on-paste`, `security-sanitize-on-input` | flattened attrs | Security bridge fields |
 
+## In a form
+
+From `@editora/core` 1.5.0, `<editora-editor>` is a form field, like a `<textarea>`. Give it a `name` and it sends its
+HTML with the form it is in:
+
+```html
+<form method="post" action="/posts">
+  <editora-editor name="body" required aria-label="Post" aria-describedby="body-error"></editora-editor>
+  <p id="body-error" hidden>Write something before saving.</p>
+  <button>Save</button>
+</form>
+```
+
+| Attribute or member | What it does |
+| --- | --- |
+| `name` | The form field name; the editor's HTML is its value |
+| `required` | An empty editor stops the form from being sent |
+| `value` | The HTML, as on a `<textarea>` (read and write) |
+| `form`, `validity`, `validationMessage` | As on a native field |
+| `checkValidity()`, `reportValidity()` | As on a native field |
+| `aria-describedby`, `aria-invalid` | Passed to the editable area, so a screen reader reads your hint or error |
+
+A form reset puts back the content the editor started with, and a disabled `<fieldset>` disables the editor.
+`new FormData(form)` includes the editor's HTML, so the same code reads it and the native fields.
+
 ## Runtime API
 
 ### Direct element methods

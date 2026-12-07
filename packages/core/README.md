@@ -248,6 +248,25 @@ loaded by, is in [`@editora/plugins`](https://www.npmjs.com/package/@editora/plu
 | `editor-focus` / `editor-blur` | | The editor gained or lost the focus. |
 | `editor-destroy` | | The editor was torn down. |
 
+## Use it in a form
+
+From 1.5.0 the editor is a form field, like a `<textarea>`: give it a `name` and its HTML is sent with the form.
+
+```html
+<form method="post" action="/posts">
+  <editora-editor name="body" required aria-label="Post" aria-describedby="body-error"></editora-editor>
+  <p id="body-error" hidden>Write something before saving.</p>
+  <button>Save</button>
+</form>
+```
+
+- `required` stops an empty editor from being sent, and the form's reset puts the starting content back. A disabled
+  `<fieldset>` disables the editor.
+- `value`, `form`, `validity`, `checkValidity()` and `reportValidity()` work as on a native field, and `new FormData(form)`
+  reads the editor's HTML.
+- `aria-describedby` and `aria-invalid` on the element reach the editable area, so a screen reader reads your error
+  message.
+
 ## Choose a bundle
 
 | File | Contains |
