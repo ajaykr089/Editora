@@ -10,6 +10,25 @@ afterEach(() => {
 });
 
 describe('ui-badge', () => {
+  it('shows text that a framework fills in after the badge is in the page', async () => {
+    // Angular renders `<ui-badge>{{ status }}</ui-badge>` as an empty text node, then sets its value.
+    const el = document.createElement('ui-badge');
+    const text = document.createTextNode('');
+    el.appendChild(text);
+    document.body.appendChild(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const wrap = () => el.shadowRoot?.querySelector('.label-wrap') as HTMLElement;
+    expect(wrap().hasAttribute('hidden')).toBe(true);
+
+    text.data = 'paid';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrap().hasAttribute('hidden')).toBe(false);
+
+    text.data = '';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrap().hasAttribute('hidden')).toBe(true);
+  });
+
   it('normalizes numeric and full radius values', async () => {
     const el = document.createElement('ui-badge');
     el.setAttribute('radius', '12');

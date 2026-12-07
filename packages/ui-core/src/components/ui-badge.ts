@@ -472,16 +472,26 @@ export class UIBadge extends ElementBase {
   private _managedAriaBusy = false;
   private _managedAriaLabel = false;
   private _lastLabelText = '';
+  private _renderedContent = '';
+  // Frameworks fill a text binding after the element is in the page: Angular inserts an empty text node and
+  // sets its value on the next change detection, so `<ui-badge>{{ status }}</ui-badge>` rendered with its label
+  // hidden and stayed an empty pill. Watching the light DOM catches that and any later change of the text.
+  private _contentObserver: MutationObserver | null = null;
 
   constructor() {
     super();
     this._onRemoveClick = this._onRemoveClick.bind(this);
     this._onHostKeyDown = this._onHostKeyDown.bind(this);
+    this._onContentMutations = this._onContentMutations.bind(this);
   }
 
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this._onHostKeyDown);
+    if (typeof MutationObserver !== 'undefined') {
+      this._contentObserver = new MutationObserver(this._onContentMutations);
+      this._contentObserver.observe(this, { childList: true, characterData: true, subtree: true });
+    }
     this._syncInteractiveA11y();
     this._syncBusyState();
     const normalizedRadius = normalizeRadius(this.getAttribute('radius'));
@@ -493,6 +503,8 @@ export class UIBadge extends ElementBase {
   disconnectedCallback() {
     this._detachListeners();
     this.removeEventListener('keydown', this._onHostKeyDown);
+    this._contentObserver?.disconnect();
+    this._contentObserver = null;
     super.disconnectedCallback();
   }
 
@@ -514,7 +526,19 @@ export class UIBadge extends ElementBase {
     }
   }
 
+  /** What the light DOM gives the badge: whether it has a label and an icon, and the label's text. */
+  private _contentKey(): string {
+    const hasIcon = this.querySelector('[slot="icon"]') !== null;
+    return `${hasIcon}|${(this.textContent || '').trim()}`;
+  }
+
+  private _onContentMutations() {
+    // Only a change that shows or hides the label or icon, or changes the text an icon-only badge is named by.
+    if (this.isConnected && this._contentKey() !== this._renderedContent) this.requestRender();
+  }
+
   protected render() {
+    this._renderedContent = this._contentKey();
     this._syncInteractiveA11y();
     this._syncBusyState();
 
