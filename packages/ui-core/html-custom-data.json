@@ -2049,11 +2049,38 @@
       "description": "Editora <ui-box> element.",
       "attributes": [
         {
+          "name": "align"
+        },
+        {
+          "name": "aligncontent"
+        },
+        {
+          "name": "alignself"
+        },
+        {
+          "name": "background"
+        },
+        {
+          "name": "bg"
+        },
+        {
+          "name": "bottom"
+        },
+        {
           "name": "classname"
+        },
+        {
+          "name": "color"
+        },
+        {
+          "name": "columngap"
         },
         {
           "name": "disabled",
           "valueSet": "v"
+        },
+        {
+          "name": "display"
         },
         {
           "name": "elevation",
@@ -2073,15 +2100,150 @@
           ]
         },
         {
+          "name": "flexbasis"
+        },
+        {
+          "name": "flexgrow"
+        },
+        {
+          "name": "flexshrink"
+        },
+        {
+          "name": "gap"
+        },
+        {
+          "name": "gridarea"
+        },
+        {
+          "name": "gridcolumn"
+        },
+        {
+          "name": "gridcolumnend"
+        },
+        {
+          "name": "gridcolumnstart"
+        },
+        {
+          "name": "gridrow"
+        },
+        {
+          "name": "gridrowend"
+        },
+        {
+          "name": "gridrowstart"
+        },
+        {
+          "name": "h"
+        },
+        {
           "name": "headless",
           "valueSet": "v"
+        },
+        {
+          "name": "height"
+        },
+        {
+          "name": "inset"
         },
         {
           "name": "interactive",
           "valueSet": "v"
         },
         {
+          "name": "justify"
+        },
+        {
+          "name": "left"
+        },
+        {
+          "name": "m"
+        },
+        {
+          "name": "maxh"
+        },
+        {
+          "name": "maxheight"
+        },
+        {
+          "name": "maxw"
+        },
+        {
+          "name": "maxwidth"
+        },
+        {
+          "name": "mb"
+        },
+        {
+          "name": "minh"
+        },
+        {
+          "name": "minheight"
+        },
+        {
+          "name": "minw"
+        },
+        {
+          "name": "minwidth"
+        },
+        {
+          "name": "ml"
+        },
+        {
+          "name": "mr"
+        },
+        {
+          "name": "mt"
+        },
+        {
+          "name": "mx"
+        },
+        {
+          "name": "my"
+        },
+        {
+          "name": "opacity"
+        },
+        {
+          "name": "overflow"
+        },
+        {
+          "name": "overflowx"
+        },
+        {
+          "name": "overflowy"
+        },
+        {
+          "name": "p"
+        },
+        {
+          "name": "pb"
+        },
+        {
+          "name": "pl"
+        },
+        {
+          "name": "position"
+        },
+        {
+          "name": "pr"
+        },
+        {
+          "name": "pt"
+        },
+        {
+          "name": "px"
+        },
+        {
+          "name": "py"
+        },
+        {
           "name": "radius"
+        },
+        {
+          "name": "right"
+        },
+        {
+          "name": "rowgap"
         },
         {
           "name": "state",
@@ -2127,6 +2289,9 @@
           ]
         },
         {
+          "name": "top"
+        },
+        {
           "name": "variant",
           "values": [
             {
@@ -2154,6 +2319,15 @@
               "name": "surface"
             }
           ]
+        },
+        {
+          "name": "w"
+        },
+        {
+          "name": "width"
+        },
+        {
+          "name": "zindex"
         }
       ],
       "references": [
@@ -6032,11 +6206,35 @@
       "description": "Editora <ui-flex> element.",
       "attributes": [
         {
+          "name": "align"
+        },
+        {
           "name": "classname"
+        },
+        {
+          "name": "columngap"
+        },
+        {
+          "name": "direction"
+        },
+        {
+          "name": "display"
+        },
+        {
+          "name": "gap"
         },
         {
           "name": "headless",
           "valueSet": "v"
+        },
+        {
+          "name": "justify"
+        },
+        {
+          "name": "rowgap"
+        },
+        {
+          "name": "wrap"
         }
       ],
       "references": [
@@ -6636,11 +6834,56 @@
       "description": "Editora <ui-grid> element.",
       "attributes": [
         {
+          "name": "align"
+        },
+        {
+          "name": "aligncontent"
+        },
+        {
+          "name": "autocolumns"
+        },
+        {
+          "name": "autoflow"
+        },
+        {
+          "name": "autorows"
+        },
+        {
           "name": "classname"
+        },
+        {
+          "name": "columngap"
+        },
+        {
+          "name": "columns"
+        },
+        {
+          "name": "display"
+        },
+        {
+          "name": "gap"
         },
         {
           "name": "headless",
           "valueSet": "v"
+        },
+        {
+          "name": "justify"
+        },
+        {
+          "name": "justifycontent"
+        },
+        {
+          "name": "place"
+        },
+        {
+          "name": "placecontent"
+        },
+        {
+          "name": "rowgap"
+        },
+        {
+          "name": "rows"
         }
       ],
       "references": [
@@ -7787,6 +8030,15 @@
       "attributes": [
         {
           "name": "active-attribute"
+        },
+        {
+          "name": "direct-item-selector"
+        },
+        {
+          "name": "item-role"
+        },
+        {
+          "name": "item-selector"
         }
       ],
       "references": [
@@ -7967,8 +8219,29 @@
           "name": "classname"
         },
         {
+          "name": "columngap"
+        },
+        {
+          "name": "columns"
+        },
+        {
+          "name": "columnwidth"
+        },
+        {
+          "name": "display"
+        },
+        {
+          "name": "fill"
+        },
+        {
+          "name": "gap"
+        },
+        {
           "name": "headless",
           "valueSet": "v"
+        },
+        {
+          "name": "itemgap"
         }
       ],
       "references": [
@@ -9876,12 +10149,198 @@
           "name": "aria-label"
         },
         {
+          "name": "autocomplete"
+        },
+        {
+          "name": "autofocus",
+          "valueSet": "v"
+        },
+        {
+          "name": "clearable",
+          "valueSet": "v"
+        },
+        {
+          "name": "color"
+        },
+        {
+          "name": "counter",
+          "valueSet": "v"
+        },
+        {
+          "name": "data-error"
+        },
+        {
+          "name": "debounce"
+        },
+        {
+          "name": "density",
+          "values": [
+            {
+              "name": "comfortable"
+            },
+            {
+              "name": "compact"
+            },
+            {
+              "name": "default"
+            }
+          ]
+        },
+        {
+          "name": "description"
+        },
+        {
+          "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "floating-label",
+          "valueSet": "v"
+        },
+        {
+          "name": "label"
+        },
+        {
+          "name": "maxlength"
+        },
+        {
+          "name": "minlength"
+        },
+        {
+          "name": "name"
+        },
+        {
+          "name": "pattern"
+        },
+        {
+          "name": "placeholder"
+        },
+        {
+          "name": "radius"
+        },
+        {
+          "name": "readonly"
+        },
+        {
+          "name": "required",
+          "valueSet": "v"
+        },
+        {
           "name": "revealable",
           "valueSet": "v"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "square"
+            }
+          ]
+        },
+        {
           "name": "show-strength",
           "valueSet": "v"
+        },
+        {
+          "name": "size",
+          "values": [
+            {
+              "name": "1"
+            },
+            {
+              "name": "2"
+            },
+            {
+              "name": "3"
+            },
+            {
+              "name": "lg"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "sm"
+            }
+          ]
+        },
+        {
+          "name": "spellcheck"
+        },
+        {
+          "name": "tone",
+          "values": [
+            {
+              "name": "brand"
+            },
+            {
+              "name": "danger"
+            },
+            {
+              "name": "default"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            }
+          ]
+        },
+        {
+          "name": "validation",
+          "values": [
+            {
+              "name": "error"
+            },
+            {
+              "name": "none"
+            },
+            {
+              "name": "success"
+            }
+          ]
+        },
+        {
+          "name": "value"
+        },
+        {
+          "name": "variant",
+          "values": [
+            {
+              "name": "classic"
+            },
+            {
+              "name": "contrast"
+            },
+            {
+              "name": "elevated"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "flushed"
+            },
+            {
+              "name": "minimal"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "surface"
+            }
+          ]
         }
       ],
       "references": [
@@ -10019,11 +10478,38 @@
       "description": "Editora <ui-placement-grid> element.",
       "attributes": [
         {
+          "name": "align"
+        },
+        {
+          "name": "aligncontent"
+        },
+        {
+          "name": "autocolumns"
+        },
+        {
+          "name": "autoflow"
+        },
+        {
+          "name": "autorows"
+        },
+        {
           "name": "classname"
+        },
+        {
+          "name": "columngap"
+        },
+        {
+          "name": "columns"
+        },
+        {
+          "name": "display"
         },
         {
           "name": "draggable",
           "valueSet": "v"
+        },
+        {
+          "name": "gap"
         },
         {
           "name": "headless",
@@ -10032,6 +10518,12 @@
         {
           "name": "interactive",
           "valueSet": "v"
+        },
+        {
+          "name": "justify"
+        },
+        {
+          "name": "justifycontent"
         },
         {
           "name": "order",
@@ -10043,6 +10535,18 @@
               "name": "row-major"
             }
           ]
+        },
+        {
+          "name": "place"
+        },
+        {
+          "name": "placecontent"
+        },
+        {
+          "name": "rowgap"
+        },
+        {
+          "name": "rows"
         }
       ],
       "references": [

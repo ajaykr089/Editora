@@ -319,16 +319,74 @@ declare module 'svelte/elements' {
       'on:ui-navigate'?: (event: CustomEvent) => void;
       'onui-navigate'?: (event: CustomEvent) => void;
     };
-    'ui-box': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'disabled' | 'elevation' | 'headless' | 'interactive' | 'radius' | 'state' | 'tone' | 'variant'> & {
+    'ui-box': Omit<HTMLAttributes<HTMLElement>, 'align' | 'aligncontent' | 'alignself' | 'background' | 'bg' | 'bottom' | 'classname' | 'color' | 'columngap' | 'disabled' | 'display' | 'elevation' | 'flexbasis' | 'flexgrow' | 'flexshrink' | 'gap' | 'gridarea' | 'gridcolumn' | 'gridcolumnend' | 'gridcolumnstart' | 'gridrow' | 'gridrowend' | 'gridrowstart' | 'h' | 'headless' | 'height' | 'inset' | 'interactive' | 'justify' | 'left' | 'm' | 'maxh' | 'maxheight' | 'maxw' | 'maxwidth' | 'mb' | 'minh' | 'minheight' | 'minw' | 'minwidth' | 'ml' | 'mr' | 'mt' | 'mx' | 'my' | 'opacity' | 'overflow' | 'overflowx' | 'overflowy' | 'p' | 'pb' | 'pl' | 'position' | 'pr' | 'pt' | 'px' | 'py' | 'radius' | 'right' | 'rowgap' | 'state' | 'tone' | 'top' | 'variant' | 'w' | 'width' | 'zindex'> & {
+      align?: string | true | null;
+      aligncontent?: string | true | null;
+      alignself?: string | true | null;
+      background?: string | true | null;
+      bg?: string | true | null;
+      bottom?: string | true | null;
       classname?: string | true | null;
+      color?: string | true | null;
+      columngap?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      display?: string | true | null;
       elevation?: 'default' | 'high' | 'low' | 'none' | null;
+      flexbasis?: string | true | null;
+      flexgrow?: string | true | null;
+      flexshrink?: string | true | null;
+      gap?: string | true | null;
+      gridarea?: string | true | null;
+      gridcolumn?: string | true | null;
+      gridcolumnend?: string | true | null;
+      gridcolumnstart?: string | true | null;
+      gridrow?: string | true | null;
+      gridrowend?: string | true | null;
+      gridrowstart?: string | true | null;
+      h?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      height?: string | true | null;
+      inset?: string | true | null;
       interactive?: boolean | '' | 'true' | 'false' | null;
+      justify?: string | true | null;
+      left?: string | true | null;
+      m?: string | true | null;
+      maxh?: string | true | null;
+      maxheight?: string | true | null;
+      maxw?: string | true | null;
+      maxwidth?: string | true | null;
+      mb?: string | true | null;
+      minh?: string | true | null;
+      minheight?: string | true | null;
+      minw?: string | true | null;
+      minwidth?: string | true | null;
+      ml?: string | true | null;
+      mr?: string | true | null;
+      mt?: string | true | null;
+      mx?: string | true | null;
+      my?: string | true | null;
+      opacity?: string | true | null;
+      overflow?: string | true | null;
+      overflowx?: string | true | null;
+      overflowy?: string | true | null;
+      p?: string | true | null;
+      pb?: string | true | null;
+      pl?: string | true | null;
+      position?: string | true | null;
+      pr?: string | true | null;
+      pt?: string | true | null;
+      px?: string | true | null;
+      py?: string | true | null;
       radius?: number | `${number}` | string | true | null;
+      right?: string | true | null;
+      rowgap?: string | true | null;
       state?: 'error' | 'idle' | 'loading' | 'success' | null;
       tone?: 'brand' | 'danger' | 'default' | 'info' | 'neutral' | 'success' | 'warning' | null;
+      top?: string | true | null;
       variant?: 'contrast' | 'default' | 'elevated' | 'glass' | 'gradient' | 'outline' | 'soft' | 'surface' | null;
+      w?: string | true | null;
+      width?: string | true | null;
+      zindex?: string | true | null;
     };
     'ui-breadcrumb': Omit<HTMLAttributes<HTMLElement>, 'aria-label' | 'current-index' | 'disabled' | 'elevation' | 'headless' | 'max-items' | 'radius' | 'separator' | 'size' | 'state' | 'tone' | 'variant' | 'onselect' | 'on:select'> & {
       'aria-label'?: string | true | null;
@@ -1180,9 +1238,17 @@ declare module 'svelte/elements' {
       'on:upload-success'?: (event: CustomEvent) => void;
       'onupload-success'?: (event: CustomEvent) => void;
     };
-    'ui-flex': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'headless'> & {
+    'ui-flex': Omit<HTMLAttributes<HTMLElement>, 'align' | 'classname' | 'columngap' | 'direction' | 'display' | 'gap' | 'headless' | 'justify' | 'rowgap' | 'wrap'> & {
+      align?: string | true | null;
       classname?: string | true | null;
+      columngap?: string | true | null;
+      direction?: string | true | null;
+      display?: string | true | null;
+      gap?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      justify?: string | true | null;
+      rowgap?: string | true | null;
+      wrap?: string | true | null;
     };
     'ui-floating-toolbar': Omit<HTMLAttributes<HTMLElement>, 'align' | 'anchor-id' | 'aria-label' | 'aria-labelledby' | 'close-on-escape' | 'close-on-outside' | 'density' | 'disabled' | 'elevation' | 'headless' | 'offset' | 'open' | 'placement' | 'shape' | 'tone' | 'variant' | 'onchange' | 'on:change' | 'onclose' | 'on:close'> & {
       align?: 'center' | 'end' | 'start' | null;
@@ -1332,9 +1398,24 @@ declare module 'svelte/elements' {
       'on:zoomchange'?: (event: CustomEvent) => void;
       onzoomchange?: (event: CustomEvent) => void;
     };
-    'ui-grid': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'headless'> & {
+    'ui-grid': Omit<HTMLAttributes<HTMLElement>, 'align' | 'aligncontent' | 'autocolumns' | 'autoflow' | 'autorows' | 'classname' | 'columngap' | 'columns' | 'display' | 'gap' | 'headless' | 'justify' | 'justifycontent' | 'place' | 'placecontent' | 'rowgap' | 'rows'> & {
+      align?: string | true | null;
+      aligncontent?: string | true | null;
+      autocolumns?: string | true | null;
+      autoflow?: string | true | null;
+      autorows?: string | true | null;
       classname?: string | true | null;
+      columngap?: string | true | null;
+      columns?: string | true | null;
+      display?: string | true | null;
+      gap?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      justify?: string | true | null;
+      justifycontent?: string | true | null;
+      place?: string | true | null;
+      placecontent?: string | true | null;
+      rowgap?: string | true | null;
+      rows?: string | true | null;
       'on:layoutchange'?: (event: CustomEvent) => void;
       onlayoutchange?: (event: CustomEvent) => void;
     };
@@ -1541,8 +1622,11 @@ declare module 'svelte/elements' {
       'on:sidebar-open-change'?: (event: CustomEvent) => void;
       'onsidebar-open-change'?: (event: CustomEvent) => void;
     };
-    'ui-listbox': Omit<HTMLAttributes<HTMLElement>, 'active-attribute' | 'onselect' | 'on:select'> & {
+    'ui-listbox': Omit<HTMLAttributes<HTMLElement>, 'active-attribute' | 'direct-item-selector' | 'item-role' | 'item-selector' | 'onselect' | 'on:select'> & {
       'active-attribute'?: string | true | null;
+      'direct-item-selector'?: string | true | null;
+      'item-role'?: string | true | null;
+      'item-selector'?: string | true | null;
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
@@ -1566,9 +1650,16 @@ declare module 'svelte/elements' {
       tone?: 'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning' | null;
       variant?: 'contrast' | 'default' | 'glass' | 'minimal' | 'soft' | 'solid' | 'surface' | null;
     };
-    'ui-masonry-grid': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'headless'> & {
+    'ui-masonry-grid': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'columngap' | 'columns' | 'columnwidth' | 'display' | 'fill' | 'gap' | 'headless' | 'itemgap'> & {
       classname?: string | true | null;
+      columngap?: string | true | null;
+      columns?: string | true | null;
+      columnwidth?: string | true | null;
+      display?: string | true | null;
+      fill?: string | true | null;
+      gap?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      itemgap?: string | true | null;
       'on:layoutchange'?: (event: CustomEvent) => void;
       onlayoutchange?: (event: CustomEvent) => void;
     };
@@ -1884,12 +1975,39 @@ declare module 'svelte/elements' {
       'on:resize-start'?: (event: CustomEvent) => void;
       'onresize-start'?: (event: CustomEvent) => void;
     };
-    'ui-password-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'revealable' | 'show-strength' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-password-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'autofocus' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'floating-label' | 'label' | 'maxlength' | 'minlength' | 'name' | 'pattern' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'revealable' | 'shape' | 'show-strength' | 'size' | 'spellcheck' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
+      autocomplete?: string | true | null;
+      autofocus?: boolean | '' | 'true' | 'false' | null;
+      clearable?: boolean | '' | 'true' | 'false' | null;
+      color?: string | true | null;
+      counter?: boolean | '' | 'true' | 'false' | null;
+      'data-error'?: string | true | null;
+      debounce?: number | `${number}` | null;
+      density?: 'comfortable' | 'compact' | 'default' | null;
+      description?: string | true | null;
+      disabled?: boolean | '' | 'true' | 'false' | null;
+      'floating-label'?: boolean | '' | 'true' | 'false' | null;
+      label?: string | true | null;
+      maxlength?: number | `${number}` | null;
+      minlength?: number | `${number}` | null;
+      name?: string | true | null;
+      pattern?: string | true | null;
+      placeholder?: string | true | null;
+      radius?: string | true | null;
+      readonly?: string | true | null;
+      required?: boolean | '' | 'true' | 'false' | null;
       revealable?: boolean | '' | 'true' | 'false' | null;
+      shape?: 'default' | 'soft' | 'square' | null;
       'show-strength'?: boolean | '' | 'true' | 'false' | null;
+      size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
+      spellcheck?: string | true | null;
+      tone?: 'brand' | 'danger' | 'default' | 'success' | 'warning' | null;
+      validation?: 'error' | 'none' | 'success' | null;
+      value?: string | true | null;
+      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:clear'?: (event: CustomEvent) => void;
@@ -1929,12 +2047,27 @@ declare module 'svelte/elements' {
       'on:input'?: (event: CustomEvent) => void;
       oninput?: (event: CustomEvent) => void;
     };
-    'ui-placement-grid': Omit<HTMLAttributes<HTMLElement>, 'classname' | 'draggable' | 'headless' | 'interactive' | 'order'> & {
+    'ui-placement-grid': Omit<HTMLAttributes<HTMLElement>, 'align' | 'aligncontent' | 'autocolumns' | 'autoflow' | 'autorows' | 'classname' | 'columngap' | 'columns' | 'display' | 'draggable' | 'gap' | 'headless' | 'interactive' | 'justify' | 'justifycontent' | 'order' | 'place' | 'placecontent' | 'rowgap' | 'rows'> & {
+      align?: string | true | null;
+      aligncontent?: string | true | null;
+      autocolumns?: string | true | null;
+      autoflow?: string | true | null;
+      autorows?: string | true | null;
       classname?: string | true | null;
+      columngap?: string | true | null;
+      columns?: string | true | null;
+      display?: string | true | null;
       draggable?: boolean | '' | 'true' | 'false' | null;
+      gap?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       interactive?: boolean | '' | 'true' | 'false' | null;
+      justify?: string | true | null;
+      justifycontent?: string | true | null;
       order?: 'dom' | 'row-major' | null;
+      place?: string | true | null;
+      placecontent?: string | true | null;
+      rowgap?: string | true | null;
+      rows?: string | true | null;
       'on:itemmove'?: (event: CustomEvent) => void;
       onitemmove?: (event: CustomEvent) => void;
     };
