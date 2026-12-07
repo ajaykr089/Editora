@@ -1,0 +1,31 @@
+{
+  "copy": {
+    "dir": "src/components/editora",
+    "prefix": "app",
+    "commit": "c88db89f96124c828145b79bf506f6b04fe32525",
+    "components": [
+      "block-app-shell",
+      "block-dashboard",
+      "block-empty-state",
+      "block-faq",
+      "block-login",
+      "block-not-found",
+      "block-orders",
+      "block-pricing",
+      "block-settings-profile",
+      "block-signup"
+    ],
+    "files": {
+      "src/components/editora/blocks/block-app-shell.tsx": "2c952878f0bf5ca8f4eecaa6a473f1df53e6c5a65f461ed7fd2c8a78845eec7a",
+      "src/components/editora/blocks/block-dashboard.tsx": "63baa0a78332f015fb4e851dc5e73f1db85b66f43680aa20666b5c98ad877809",
+      "src/components/editora/blocks/block-empty-state.tsx": "92ba5c6dd2ac5104484b16d7618240fadc6b164340c3cd009d7cd7b8b5b3fc2e",
+      "src/components/editora/blocks/block-faq.tsx": "99397963162553f09aa9c752bccf6bcbc829cecde807568ad831691cce044804",
+      "src/components/editora/blocks/block-login.tsx": "edba89cf51cc5797ab6be7df4a5e5d708e553ace8e6604afacab49a7fd9650f3",
+      "src/components/editora/blocks/block-not-found.tsx": "b225c5993d46ba0af4905f7605d7857fb0d462dce4b261381904d08ccfc6a565",
+      "src/components/editora/blocks/block-orders.tsx": "ced4bc0c5149d8d604bea39df39e6b4ad0b0d59766206db21304e8fb1abe64e9",
+      "src/components/editora/blocks/block-pricing.tsx": "1f24d700176cdbfd323637b50e86a3e1e94b16e5e68083da04e1520d36d6922e",
+      "src/components/editora/blocks/block-settings-profile.tsx": "dab5b18ff4d9f4dae8da1b29fbf33c2f3dba639df39194f8ea3d369639f5bade",
+      "src/components/editora/blocks/block-signup.tsx": "df178bb25e9c338c0cd09b8f2c81105a0c41105c9c4f94b5e48def468347746a"
+    }
+  }
+}
