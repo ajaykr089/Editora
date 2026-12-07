@@ -786,7 +786,7 @@ Each component is a custom element named `ui-*`; the standalone entry is the nam
 
 **Navigation and layout:**
 `ui-layout`, `ui-sidebar`, `ui-app-header`, `ui-breadcrumb`, `ui-navigation-menu`, `ui-menubar`, `ui-tabs`, `ui-drawer`,
-`ui-box`, `ui-flex`, `ui-grid`, `ui-section`, `ui-container`
+`ui-box`, `ui-flex`, `ui-grid`, `ui-row`, `ui-col`, `ui-section`, `ui-container`
 
 **Overlays and interaction:**
 `ui-dialog`, `ui-alert-dialog`, `ui-popover`, `ui-dropdown`, `ui-menu`, `ui-context-menu`, `ui-tooltip`, `ui-hover-card`,

@@ -3186,6 +3186,94 @@
       ]
     },
     {
+      "name": "ui-col",
+      "description": "A column inside `ui-row`.",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Its own cross-axis alignment."
+        },
+        {
+          "name": "lg",
+          "description": "Span from 1024px up.",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "fill"
+            },
+            {
+              "name": "full"
+            }
+          ]
+        },
+        {
+          "name": "md",
+          "description": "Span from 768px up.",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "fill"
+            },
+            {
+              "name": "full"
+            }
+          ]
+        },
+        {
+          "name": "offset",
+          "description": "Columns to skip before this one (0-47), or `auto` to push it to the end of the line."
+        },
+        {
+          "name": "order",
+          "description": "Place in the row."
+        },
+        {
+          "name": "sm",
+          "description": "Span from 640px up.",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "fill"
+            },
+            {
+              "name": "full"
+            }
+          ]
+        },
+        {
+          "name": "span",
+          "description": "Columns covered, one value or per breakpoint. Without one the column shares the row equally."
+        },
+        {
+          "name": "xl",
+          "description": "Span from 1280px up.",
+          "values": [
+            {
+              "name": "auto"
+            },
+            {
+              "name": "fill"
+            },
+            {
+              "name": "full"
+            }
+          ]
+        }
+      ],
+      "references": [
+        {
+          "name": "Editora docs",
+          "url": "https://editora-ecosystem.netlify.app/docs/ui-core"
+        }
+      ]
+    },
+    {
       "name": "ui-collapsible",
       "description": "Editora <ui-collapsible> element.",
       "attributes": [
@@ -11185,6 +11273,49 @@
         {
           "name": "loop",
           "valueSet": "v"
+        }
+      ],
+      "references": [
+        {
+          "name": "Editora docs",
+          "url": "https://editora-ecosystem.netlify.app/docs/ui-core"
+        }
+      ]
+    },
+    {
+      "name": "ui-row",
+      "description": "A row of a column grid: a wrapping flex row whose `ui-col` children take a share of `columns` (12 by default).",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment of the columns."
+        },
+        {
+          "name": "cols",
+          "description": "Size every child without a span to 1/n of the row, or `auto` (content width)."
+        },
+        {
+          "name": "columngap"
+        },
+        {
+          "name": "columns",
+          "description": "How many columns the row is divided into (1-48, default 12)."
+        },
+        {
+          "name": "gap",
+          "description": "Gutter between columns and lines: a space token, a CSS length, or a number of pixels (default `lg`)."
+        },
+        {
+          "name": "justify",
+          "description": "Where leftover space goes."
+        },
+        {
+          "name": "nowrap",
+          "description": "Keep every column on one line.",
+          "valueSet": "v"
+        },
+        {
+          "name": "rowgap"
         }
       ],
       "references": [

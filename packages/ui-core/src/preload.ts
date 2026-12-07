@@ -26,6 +26,7 @@ export const PRELOAD_CSS = `@layer editora-preload {
   ui-carousel:not(:defined),
   ui-chart:not(:defined),
   ui-code-block:not(:defined),
+  ui-col:not(:defined),
   ui-collapsible:not(:defined),
   ui-container:not(:defined),
   ui-context-menu:not(:defined),
@@ -98,6 +99,7 @@ export const PRELOAD_CSS = `@layer editora-preload {
   ui-bubble-group:not(:defined),
   ui-flex:not(:defined),
   ui-item-group:not(:defined),
+  ui-row:not(:defined),
   ui-trace:not(:defined) {
     display: flex;
   }
@@ -191,6 +193,17 @@ export const PRELOAD_CSS = `@layer editora-preload {
   ui-drawer:not(:defined),
   ui-toast:not(:defined) {
     display: none;
+  }
+
+  /* Rows wrap with their gutter; columns share the row until their spans apply. */
+  ui-row:not(:defined) {
+    flex-wrap: wrap;
+    gap: var(--ui-row-gap, var(--ui-space-lg, 20px));
+  }
+
+  ui-row:not(:defined) > * {
+    flex: 1 1 0%;
+    min-inline-size: 0;
   }
 
   /* A carousel shows one slide at a time. */
