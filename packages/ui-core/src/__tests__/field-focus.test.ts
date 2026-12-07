@@ -64,6 +64,19 @@ describe('a focused field keeps focus when its text changes', () => {
     expect(el.shadowRoot!.textContent).toContain(value);
   });
 
+  // React sets attributes after the element has rendered, so a label can arrive into a field that had none.
+  it.each(['ui-input', 'ui-textarea', 'ui-number-field', 'ui-slider'])('%s shows a label that arrives after the first render', async (tag) => {
+    const el = document.createElement(tag);
+    document.body.appendChild(el);
+    await frame();
+    await frame();
+    el.setAttribute('label', 'Bio');
+    await frame();
+    const meta = el.shadowRoot!.querySelector<HTMLElement>('.meta');
+    expect(meta?.hidden).toBe(false);
+    expect(el.shadowRoot!.querySelector<HTMLElement>('.label')?.hidden ?? false).toBe(false);
+  });
+
   it('ui-input shows slotted error content again once data-error is removed', async () => {
     const el = await mount('ui-input');
     el.innerHTML = '<span slot="error">Slotted</span>';

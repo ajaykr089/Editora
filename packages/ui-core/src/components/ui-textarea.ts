@@ -490,6 +490,16 @@ export class UITextarea extends ElementBase {
       const slot = this.root.querySelector(`slot[name="${name === 'data-error' ? 'error' : name}"]`);
       if (slot) {
         slot.textContent = newValue || '';
+        // The label and hint row is rendered hidden when there was neither, so show it once one arrives.
+        const meta = this.root.querySelector<HTMLElement>('.meta');
+        if (meta) {
+          meta.hidden = !(
+            this.getAttribute('label') ||
+            this.getAttribute('description') ||
+            this.querySelector('[slot="label"]') ||
+            this.querySelector('[slot="description"]')
+          );
+        }
         this._syncControlAttrs();
         return;
       }
