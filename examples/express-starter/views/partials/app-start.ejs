@@ -1,0 +1,20 @@
+<%- include('head') %>
+  <body class="app">
+    <nav class="skip" aria-label="Skip link"><a class="skip-link" href="#main">Skip to content</a></nav>
+    <ui-layout variant="shell" sidebar-label="App">
+      <ui-app-header slot="header" bordered show-menu-button="narrow">
+        <div slot="start"><%- include('brand', { href: '/app' }) %></div>
+        <div slot="end" class="app-actions">
+          <%- include('theme-toggle') %>
+          <ui-avatar initials="<%= user.name.split(' ').map((p) => p[0]).slice(0, 2).join('') %>" size="sm" variant="soft" alt="<%= user.name %>"></ui-avatar>
+          <form method="post" action="/sign-out">
+            <input type="hidden" name="_csrf" value="<%= csrf %>" />
+            <ui-button type="submit" variant="ghost" size="sm"><ui-icon slot="prefix" name="logout" decorative></ui-icon>Sign out</ui-button>
+          </form>
+        </div>
+      </ui-app-header>
+      <%# The links are in the sidebar's items attribute; value marks the current page. %>
+      <ui-sidebar slot="sidebar" variant="minimal" aria-label="App" value="<%= section %>" items="<%= JSON.stringify(nav) %>"></ui-sidebar>
+      <main slot="content" id="main" tabindex="-1" class="app-content">
+        <div class="app-page">
+          <%- include('flash') %>

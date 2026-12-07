@@ -1,0 +1,23 @@
+<%- include('partials/head') %>
+  <body class="auth">
+    <main id="main" class="auth-main">
+      <%- include('partials/brand') %>
+      <ui-card class="auth-card">
+        <h1>Sign in</h1>
+        <p class="muted">Demo account: <strong><%= demo.email %></strong> with the password <strong><%= demo.password %></strong>.</p>
+        <%- include('partials/flash') %>
+        <%# A normal HTML form: Editora's inputs take part in it like native ones, so it works with the server alone. %>
+        <form method="post" action="/sign-in" class="stack" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrf %>" />
+          <input type="hidden" name="next" value="<%= next %>" />
+          <ui-input name="email" type="email" label="Email" autocomplete="email" required value="<%= values.email || '' %>"
+            <%- include('partials/field-error', { message: errors.email }) %>></ui-input>
+          <ui-password-field name="password" label="Password" autocomplete="current-password" required revealable
+            <%- include('partials/field-error', { message: errors.password }) %>></ui-password-field>
+          <ui-button type="submit" block>Sign in</ui-button>
+        </form>
+      </ui-card>
+      <p class="muted center">New here? <a href="/sign-up">Create an account</a></p>
+    </main>
+  </body>
+</html>
