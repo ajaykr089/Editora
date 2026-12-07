@@ -29,9 +29,12 @@ export function createApp() {
   const cache = { maxAge: production ? "7d" : 0 };
   app.use("/vendor/ui-core", express.static(path.join(packageDir("@editora/ui-core"), "dist"), cache));
   app.use("/vendor/icons", express.static(path.join(packageDir("@editora/icons"), "dist"), cache));
+  // The rich text editor (<editora-editor>) for the post editor: one module, and its plugins as files it loads.
+  app.use("/vendor/core", express.static(path.join(packageDir("@editora/core"), "dist"), cache));
   app.use(express.static(path.join(here, "public"), cache));
 
-  app.use(express.urlencoded({ extended: false, limit: "20kb" }));
+  // Posts are HTML from the editor, so forms may be larger than a sign-in form.
+  app.use(express.urlencoded({ extended: false, limit: "300kb" }));
   app.use(sessions({ secure: production }));
 
   // What every template can use.

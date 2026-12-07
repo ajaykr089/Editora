@@ -1,5 +1,5 @@
 // Users kept in memory, with passwords hashed by scrypt. Swap this file for your database: the rest
-// of the app only calls createUser, verifyUser, findUser and updateUser.
+// of the app only calls createUser, verifyUser, findUser, updateUser and setPassword.
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -42,6 +42,13 @@ export async function verifyUser(email, password) {
 export function findUser(id) {
   for (const user of users.values()) if (user.id === id) return user;
   return null;
+}
+
+/** Replaces a user's password (the caller has checked the current one with verifyUser). */
+export async function setPassword(id, password) {
+  const user = findUser(id);
+  if (user) Object.assign(user, await hash(password));
+  return user;
 }
 
 export function updateUser(id, changes) {

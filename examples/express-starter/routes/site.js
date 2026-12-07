@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { format } from "../lib/data.js";
+import { excerpt, findPublishedPost, listPosts } from "../lib/posts.js";
 
 const PLANS = [
   {
@@ -67,5 +69,23 @@ export function siteRoutes() {
       faq: FAQ,
     });
   });
+
+  // The blog shows published posts only; drafts stay in the admin area.
+  router.get("/blog", (req, res) => {
+    const posts = listPosts({ status: "published" }).map((post) => ({ ...post, excerpt: excerpt(post) }));
+    res.render("blog", {
+      title: "Blog",
+      description: "News and guides from the Acme team.",
+      posts,
+      format,
+    });
+  });
+
+  router.get("/blog/:slug", (req, res, next) => {
+    const post = findPublishedPost(req.params.slug);
+    if (!post) return next(); // the 404 page
+    res.render("post", { title: post.title, description: excerpt(post, 160), post, format });
+  });
+
   return router;
 }

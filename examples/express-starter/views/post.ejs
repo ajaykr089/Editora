@@ -1,0 +1,15 @@
+<%- include('partials/head') %>
+  <body>
+    <%- include('partials/site-header') %>
+    <main id="main" tabindex="-1">
+      <article class="section wrap narrow">
+        <p><a href="/blog" class="back-link"><ui-icon name="arrow-left" size="16" decorative></ui-icon> All posts</a></p>
+        <h1 class="page-title"><%= post.title %></h1>
+        <p class="muted small"><time datetime="<%= post.publishedAt.toISOString() %>"><%= format.date(post.publishedAt) %></time> · <%= post.author %></p>
+        <%# The body was cleaned by lib/sanitize.js when it was saved, so it is written out as HTML here. %>
+        <div class="prose"><%- post.body %></div>
+      </article>
+    </main>
+    <%- include('partials/site-footer') %>
+  </body>
+</html>

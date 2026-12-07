@@ -182,3 +182,171 @@ describe("app pages", () => {
     assert.doesNotMatch(page.text, /name="orders"[^>]*checked/);
   });
 });
+
+describe("sign-in messages", () => {
+  it("names the empty fields instead of checking an empty attempt", async () => {
+    const a = agent();
+    await a.get("/sign-in");
+    const res = await a.post("/sign-in", { email: "", password: "" });
+    assert.equal(res.status, 422);
+    assert.match(res.text, /Enter your email address/);
+    assert.match(res.text, /Enter your password/);
+    assert.doesNotMatch(res.text, /do not match an account/);
+  });
+});
+
+describe("orders", () => {
+  it("shows one order, and links to it from the list", async () => {
+    const a = await signedIn();
+    const list = await a.get("/app/orders");
+    assert.match(list.text, /href="\/app\/orders\/1163"/);
+    const res = await a.get("/app/orders/1164");
+    assert.equal(res.status, 200);
+    assert.match(res.text, /Order #1164/);
+    assert.equal((await a.get("/app/orders/9999")).status, 404);
+  });
+
+  it("changes an order's status, and refuses one that is not in the list", async () => {
+    const a = await signedIn();
+    await a.get("/app/orders/1163");
+    const ok = await a.post("/app/orders/1163/status", { status: "refunded" });
+    assert.equal(ok.location, "/app/orders/1163");
+    const page = await a.get("/app/orders/1163");
+    assert.match(page.text, /Order #1163 is now refunded/);
+    const bad = await a.post("/app/orders/1163/status", { status: "shipped-to-mars" });
+    assert.equal(bad.location, "/app/orders/1163");
+    assert.match((await a.get("/app/orders/1163")).text, /Choose one of the statuses/);
+  });
+});
+
+describe("blog posts", () => {
+  it("shows published posts on the blog and keeps drafts out", async () => {
+    const res = await agent().get("/blog");
+    assert.equal(res.status, 200);
+    assert.match(res.text, /Welcome to the Acme blog/);
+    assert.doesNotMatch(res.text, /our plans for next year/);
+    assert.equal((await agent().get("/blog/draft-our-plans-for-next-year")).status, 404);
+    const post = await agent().get("/blog/welcome-to-the-acme-blog");
+    assert.equal(post.status, 200);
+    assert.match(post.text, /<div class="prose"><p>This blog is part of the starter/);
+  });
+
+  it("loads the editor only on the post editor, from node_modules", async () => {
+    const a = await signedIn();
+    const form = await a.get("/app/posts/new");
+    assert.match(form.text, /<script type="module" src="\/vendor\/core\/webcomponent.js">/);
+    assert.match(form.text, /<editora-editor name="body" required/);
+    assert.doesNotMatch((await a.get("/app/posts")).text, /vendor\/core\/webcomponent/);
+    const js = await fetch(`${base}/vendor/core/webcomponent.js`);
+    assert.equal(js.status, 200);
+  });
+
+  it("cleans the editor's HTML on the server before storing it", async () => {
+    const a = await signedIn();
+    await a.get("/app/posts/new");
+    const res = await a.post("/app/posts", {
+      title: "Clean me",
+      status: "published",
+      body:
+        '<p onclick="x()">Hi<img src=x onerror="alert(1)"></p><script>alert(2)</script>' +
+        '<a href="javascript:alert(3)">bad</a> <a href="https://example.com" target="_blank">good</a>' +
+        '<h1>Title</h1><p style="color:red; text-align:center">Centred</p><iframe src="https://evil.example"></iframe>',
+    });
+    assert.equal(res.status, 302);
+    const page = await agent().get("/blog/clean-me");
+    const prose = page.text.split('<div class="prose">')[1].split("</div>")[0];
+    for (const bad of ["onclick", "onerror", "<img", "<script", "javascript:", "<iframe", "color:red", "<h1"])
+      assert.ok(!prose.includes(bad), `kept ${bad}`);
+    assert.match(prose, /<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">good<\/a>/);
+    assert.match(prose, /<h2>Title<\/h2>/);
+    assert.match(prose, /<p style="text-align:center">Centred<\/p>/);
+  });
+
+  it("refuses a post without a title or with an empty editor, and keeps what was typed", async () => {
+    const a = await signedIn();
+    await a.get("/app/posts/new");
+    const res = await a.post("/app/posts", { title: "", body: "<p><br></p>", status: "draft" });
+    assert.equal(res.status, 422);
+    assert.match(res.text, /Enter a title/);
+    assert.match(res.text, /Write something in the post/);
+    assert.match(res.text, /aria-invalid="true" aria-describedby="body-error"/);
+    const kept = await a.post("/app/posts", { title: "Kept <b>title</b>", body: "", status: "draft" });
+    assert.match(kept.text, /value="Kept &lt;b&gt;title&lt;\/b&gt;"/);
+  });
+
+  it("saves a draft, publishes it, then deletes it", async () => {
+    const a = await signedIn();
+    await a.get("/app/posts/new");
+    const created = await a.post("/app/posts", { title: "Round trip", body: "<p>First</p>", status: "draft" });
+    const edit = created.location;
+    assert.match(edit, /^\/app\/posts\/[\w-]+\/edit$/);
+    assert.equal((await agent().get("/blog/round-trip")).status, 404);
+
+    const form = await a.get(edit);
+    assert.match(form.text, /Draft saved/);
+    assert.match(form.text, /<editora-editor[^>]*><p>First<\/p><\/editora-editor>/);
+    const id = edit.split("/")[3];
+    const saved = await a.post(`/app/posts/${id}`, { title: "Round trip", body: "<p>Second</p>", status: "published" });
+    assert.equal(saved.location, edit);
+    assert.match((await a.get(edit)).text, /Post published/);
+    assert.match((await agent().get("/blog/round-trip")).text, /<p>Second<\/p>/);
+
+    const gone = await a.post(`/app/posts/${id}/delete`, {});
+    assert.equal(gone.location, "/app/posts");
+    assert.match((await a.get("/app/posts")).text, /“Round trip” was deleted/);
+    assert.equal((await agent().get("/blog/round-trip")).status, 404);
+    assert.equal((await a.get(edit)).status, 404);
+  });
+
+  it("needs a signed-in user and the form's CSRF token to change posts", async () => {
+    const outsider = agent();
+    await outsider.get("/sign-in"); // a real token, but nobody signed in
+    const res = await outsider.post("/app/posts", { title: "x", body: "<p>x</p>" });
+    assert.equal(res.status, 302);
+    assert.match(res.location, /^\/sign-in\?next=/);
+    const a = await signedIn();
+    await a.get("/app/posts/new");
+    a.setCsrf("forged");
+    assert.equal((await a.post("/app/posts", { title: "x", body: "<p>x</p>" })).status, 403);
+  });
+});
+
+describe("password change", () => {
+  async function newUser(email) {
+    const a = agent();
+    await a.get("/sign-up");
+    await a.post("/sign-up", { name: "Pat Example", email, password: "first-password", terms: "yes" });
+    return a;
+  }
+
+  it("checks the current password and the new one", async () => {
+    const a = await newUser("pat1@example.com");
+    await a.get("/app/settings");
+    const wrong = await a.post("/app/settings/password", { current: "not-it-at-all", password: "second-password" });
+    assert.equal(wrong.status, 422);
+    assert.match(wrong.text, /That is not your current password/);
+    const short = await a.post("/app/settings/password", { current: "first-password", password: "short" });
+    assert.match(short.text, /Use at least 10 characters/);
+    const same = await a.post("/app/settings/password", { current: "first-password", password: "first-password" });
+    assert.match(same.text, /Choose a password you are not using now/);
+  });
+
+  it("changes it, ends the other sessions, and the new password signs in", async () => {
+    const a = await newUser("pat2@example.com");
+    const other = agent();
+    await other.get("/sign-in");
+    await other.post("/sign-in", { email: "pat2@example.com", password: "first-password" });
+    assert.equal((await other.get("/app")).status, 200);
+
+    await a.get("/app/settings");
+    const res = await a.post("/app/settings/password", { current: "first-password", password: "second-password" });
+    assert.equal(res.location, "/app/settings");
+    assert.match((await a.get("/app/settings")).text, /Password changed/);
+    assert.equal((await other.get("/app")).status, 302, "the other session ended");
+
+    const again = agent();
+    await again.get("/sign-in");
+    assert.equal((await again.post("/sign-in", { email: "pat2@example.com", password: "first-password" })).status, 401);
+    assert.equal((await again.post("/sign-in", { email: "pat2@example.com", password: "second-password" })).status, 302);
+  });
+});

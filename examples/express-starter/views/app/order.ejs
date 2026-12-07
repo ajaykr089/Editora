@@ -1,0 +1,36 @@
+<%- include('../partials/app-start') %>
+          <p><a href="/app/orders" class="back-link"><ui-icon name="arrow-left" size="16" decorative></ui-icon> All orders</a></p>
+          <ui-page-header heading="Order <%= order.id %>" subtitle="Placed on <%= format.date(order.date) %> through <%= order.channel %>.">
+            <ui-badge slot="actions" tone="<%= statusTone[order.status] %>" variant="soft" size="lg"><%= order.status %></ui-badge>
+          </ui-page-header>
+
+          <div class="grid-2">
+            <ui-card>
+              <h2 class="card-title">Details</h2>
+              <dl class="details">
+                <div><dt>Customer</dt><dd><%= order.customer %></dd></div>
+                <div><dt>Email</dt><dd><a href="mailto:<%= order.email %>"><%= order.email %></a></dd></div>
+                <div><dt>Date</dt><dd><%= format.date(order.date) %></dd></div>
+                <div><dt>Channel</dt><dd><%= order.channel %></dd></div>
+                <div><dt>Total</dt><dd><strong><%= format.money(order.total) %></strong></dd></div>
+              </dl>
+            </ui-card>
+
+            <ui-card>
+              <h2 class="card-title">Status</h2>
+              <form method="post" action="/app/orders/<%= order.id.slice(1) %>/status" class="stack"
+                  data-confirm-when="refunded" data-confirm="Refund order <%= order.id %>?" data-confirm-text="Refund"
+                  data-confirm-description="The customer gets <%= format.money(order.total) %> back. Payments are not real in this starter.">
+                <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                <ui-select name="status" label="Status" value="<%= order.status %>">
+                  <% statuses.forEach((s) => { %>
+                    <option value="<%= s %>"<%= s === order.status ? ' selected' : '' %>><%= s[0].toUpperCase() + s.slice(1) %></option>
+                  <% }) %>
+                </ui-select>
+                <div class="form-actions">
+                  <ui-button type="submit" variant="secondary">Update status</ui-button>
+                </div>
+              </form>
+            </ui-card>
+          </div>
+<%- include('../partials/app-end') %>
