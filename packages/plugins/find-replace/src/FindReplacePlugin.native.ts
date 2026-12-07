@@ -161,11 +161,11 @@ const STYLES = `
 .rte-find-replace__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 ::highlight(${MATCH_HIGHLIGHT}) { background-color: rgba(250, 204, 21, 0.45); }
 ::highlight(${CURRENT_HIGHLIGHT}) { background-color: #f59e0b; color: #111827; }
-:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace { border-color: #3f4652; background: #1f2430; color: #e6edf3; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__field { border-color: #3f4652; background: #161b22; }
-:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__button { border-color: #3f4652; background: #2a303c; }
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-menu, #1f2430); color: var(--editora-page-text, #e6edf3); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__field { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-content, #161b22); }
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__button { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-menu, #2a303c); }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__toggle,
-:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__status { color: #9da7b3; }
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__status { color: var(--editora-page-text-muted, #9da7b3); }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__toggle[aria-pressed="true"] { color: #93c5fd; border-color: #60a5fa; background: rgba(96, 165, 250, 0.16); }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__status[data-state="error"],
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__status[data-state="empty"] { color: #ff8182; }

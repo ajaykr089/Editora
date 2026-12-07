@@ -42,20 +42,20 @@ export const injectMediaDialogStyles = (): void => {
 
     .rte-media-overlay.rte-ui-theme-dark {
       --rte-media-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-media-bg: #202938;
-      --rte-media-text: #e8effc;
-      --rte-media-muted: #a5b1c5;
-      --rte-media-border: #49566c;
-      --rte-media-surface: #2a3444;
-      --rte-media-surface-hover: #344256;
+      --rte-media-bg: var(--editora-page-menu, #202938);
+      --rte-media-text: var(--editora-page-text, #e8effc);
+      --rte-media-muted: var(--editora-page-text-muted, #a5b1c5);
+      --rte-media-border: var(--editora-page-field-border, #49566c);
+      --rte-media-surface: var(--editora-page-button, #2a3444);
+      --rte-media-surface-hover: var(--editora-page-button-hover, #344256);
       --rte-media-accent: #1f6feb;
       --rte-media-accent-hover: #4598f4;
       --rte-media-primary: #e8effc;
       --rte-media-primary-hover: #ffffff;
-      --rte-media-primary-text: #101828;
+      --rte-media-primary-text: var(--editora-page-text, #101828);
       --rte-media-danger: #ff7b72;
       --rte-media-danger-hover: #ff645b;
-      --rte-media-danger-text: #ffa39d;
+      --rte-media-danger-text: var(--editora-page-text, #ffa39d);
       --rte-media-ring: rgba(88, 166, 255, 0.22);
     }
 

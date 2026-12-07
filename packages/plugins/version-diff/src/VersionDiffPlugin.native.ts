@@ -679,9 +679,9 @@ function ensureStylesInjected(): void {
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-dialog,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-dialog {
-      background: #1f2937;
-      color: #e5e7eb;
-      border-color: #334155;
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #e5e7eb);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-header,
@@ -690,13 +690,13 @@ function ensureStylesInjected(): void {
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-header,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-footer,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-tabs {
-      background: #111827;
-      border-color: #334155;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-body,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-body {
-      background: #1f2937;
+      background: var(--editora-page-menu, #1f2937);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-select,
@@ -705,16 +705,16 @@ function ensureStylesInjected(): void {
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-select,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-btn,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-tab {
-      background: #0f172a;
-      color: #e5e7eb;
-      border-color: #475569;
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e5e7eb);
+      border-color: var(--editora-page-field-border, #475569);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-close-btn,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-close-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-close-btn:hover,
@@ -737,9 +737,9 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-version-diff-side-pane,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-inline,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-side-pane {
-      background: #0f172a;
-      border-color: #334155;
-      color: #e5e7eb;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-border, #334155);
+      color: var(--editora-page-text, #e5e7eb);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-pane-title,
@@ -748,7 +748,7 @@ function ensureStylesInjected(): void {
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-pane-title,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-summary,
     .${OVERLAY_CLASS}.rte-version-diff-theme-dark .rte-version-diff-empty {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     ${DARK_THEME_SELECTOR} .rte-version-diff-insert,

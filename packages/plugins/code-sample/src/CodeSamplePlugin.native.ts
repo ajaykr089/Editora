@@ -135,17 +135,17 @@ function createCodeSampleDialog(
   const palette = isDarkTheme
     ? {
       overlay: 'rgba(0, 0, 0, 0.62)',
-      dialogBg: '#1f2937',
-      dialogBorder: '#4b5563',
-      text: '#e2e8f0',
-      mutedText: '#a8b5c8',
-      headerFooterBg: '#222d3a',
-      border: '#3b4657',
-      fieldBg: '#111827',
-      fieldBorder: '#4b5563',
-      cancelBg: '#334155',
-      cancelHover: '#475569',
-      cancelText: '#e2e8f0',
+      dialogBg: 'var(--editora-page-menu, #1f2937)',
+      dialogBorder: 'var(--editora-page-field-border, #4b5563)',
+      text: 'var(--editora-page-text, #e2e8f0)',
+      mutedText: 'var(--editora-page-text-muted, #a8b5c8)',
+      headerFooterBg: 'var(--editora-page-menu, #222d3a)',
+      border: 'var(--editora-page-border, #3b4657)',
+      fieldBg: 'var(--editora-page-content, #111827)',
+      fieldBorder: 'var(--editora-page-field-border, #4b5563)',
+      cancelBg: 'var(--editora-page-button, #334155)',
+      cancelHover: 'var(--editora-page-button, #475569)',
+      cancelText: 'var(--editora-page-text, #e2e8f0)',
       primaryBg: '#2563eb',
       primaryHover: '#2563eb',
     }
@@ -327,7 +327,7 @@ function createCodeSampleDialog(
 
   closeBtn.onmouseover = () => {
     closeBtn.style.color = '#f8fafc';
-    closeBtn.style.background = isDarkTheme ? '#334155' : '#f0f0f0';
+    closeBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #334155)' : '#f0f0f0';
     closeBtn.style.borderRadius = '4px';
   };
   closeBtn.onmouseout = () => {

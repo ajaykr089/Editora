@@ -142,58 +142,58 @@ const injectLinkDialogStyles = (): void => {
   style.id = 'rte-link-dialog-theme-styles';
   style.textContent = `
     .link-dialog-overlay.rte-theme-dark .link-dialog {
-      background: #1f2937 !important;
-      border: 1px solid #4b5563 !important;
-      color: #e2e8f0 !important;
+      background: var(--editora-page-menu, #1f2937) !important;
+      border: 1px solid var(--editora-page-field-border, #4b5563) !important;
+      color: var(--editora-page-text, #e2e8f0) !important;
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .link-dialog-header {
-      border-bottom-color: #3b4657 !important;
-      background: #222d3a !important;
+      border-bottom-color: var(--editora-page-border, #3b4657) !important;
+      background: var(--editora-page-menu, #222d3a) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .link-dialog-header h3,
     .link-dialog-overlay.rte-theme-dark label {
-      color: #e2e8f0 !important;
+      color: var(--editora-page-text, #e2e8f0) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .link-dialog-close {
-      color: #94a3b8 !important;
+      color: var(--editora-page-text-muted, #94a3b8) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .link-dialog-close:hover {
-      background: #334155 !important;
-      color: #f8fafc !important;
+      background: var(--editora-page-button, #334155) !important;
+      color: var(--editora-page-text, #f8fafc) !important;
       border-radius: 4px;
     }
 
     .link-dialog-overlay.rte-theme-dark .link-dialog-footer {
-      border-top-color: #3b4657 !important;
-      background: #222d3a !important;
+      border-top-color: var(--editora-page-border, #3b4657) !important;
+      background: var(--editora-page-menu, #222d3a) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark input[type='text'],
     .link-dialog-overlay.rte-theme-dark input[type='url'] {
-      background: #111827 !important;
-      border-color: #4b5563 !important;
-      color: #e2e8f0 !important;
+      background: var(--editora-page-content, #111827) !important;
+      border-color: var(--editora-page-field-border, #4b5563) !important;
+      color: var(--editora-page-text, #e2e8f0) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark input[type='text']::placeholder,
     .link-dialog-overlay.rte-theme-dark input[type='url']::placeholder {
-      color: #94a3b8 !important;
+      color: var(--editora-page-text-muted, #94a3b8) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .btn-cancel {
-      background: #334155 !important;
-      border-color: #4b5563 !important;
-      color: #e2e8f0 !important;
+      background: var(--editora-page-button, #334155) !important;
+      border-color: var(--editora-page-field-border, #4b5563) !important;
+      color: var(--editora-page-text, #e2e8f0) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .btn-cancel:hover {
-      background: #475569 !important;
-      border-color: #64748b !important;
+      background: var(--editora-page-button, #475569) !important;
+      border-color: var(--editora-page-field-border, #64748b) !important;
     }
 
     .link-dialog-overlay.rte-theme-dark .btn-submit {

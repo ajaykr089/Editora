@@ -76,21 +76,21 @@ export function ensureStylesInjected(): void {
 
     ${DARK_THEME_SELECTOR} .rte-slash-panel,
     .rte-slash-panel.rte-slash-theme-dark {
-      border-color: #364152;
-      background: #1f2937;
+      border-color: var(--editora-page-border, #364152);
+      background: var(--editora-page-menu, #1f2937);
       box-shadow: 0 22px 44px rgba(0, 0, 0, 0.48);
     }
 
     ${DARK_THEME_SELECTOR} .rte-slash-item,
     .rte-slash-panel.rte-slash-theme-dark .rte-slash-item {
-      color: #e5e7eb;
+      color: var(--editora-page-text, #e5e7eb);
     }
 
     ${DARK_THEME_SELECTOR} .rte-slash-item:hover,
     ${DARK_THEME_SELECTOR} .rte-slash-item.active,
     .rte-slash-panel.rte-slash-theme-dark .rte-slash-item:hover,
     .rte-slash-panel.rte-slash-theme-dark .rte-slash-item.active {
-      background: #334155;
+      background: var(--editora-page-button, #334155);
       color: #bfdbfe;
     }
 
@@ -98,7 +98,7 @@ export function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-slash-empty,
     .rte-slash-panel.rte-slash-theme-dark .rte-slash-item-description,
     .rte-slash-panel.rte-slash-theme-dark .rte-slash-empty {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
   `;
 

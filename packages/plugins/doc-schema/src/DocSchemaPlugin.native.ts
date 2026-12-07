@@ -1742,9 +1742,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark {
-      border-color: #334155;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
       box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
     }
 
@@ -1759,8 +1759,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-header {
-      border-color: #1e293b;
-      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      border-color: var(--editora-page-border, #1e293b);
+      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
     }
 
     .rte-doc-schema-title {
@@ -1795,9 +1795,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-icon-btn {
-      border-color: #475569;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-field-border, #475569);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-icon-btn:hover,
@@ -1822,7 +1822,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-label {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-doc-schema-select {
@@ -1842,9 +1842,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-select {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-doc-schema-description,
@@ -1861,7 +1861,7 @@ function ensureStylesInjected(): void {
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-summary,
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-helper,
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-doc-schema-actions {
@@ -1906,9 +1906,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-btn {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-btn-primary {
@@ -1927,8 +1927,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issues-wrap {
-      border-color: #334155;
-      background: #0b1220;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
     }
 
     .rte-doc-schema-issues {
@@ -1964,9 +1964,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue.error {
@@ -1997,11 +1997,11 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue-message {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue-suggestion {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-doc-schema-empty {

@@ -505,28 +505,28 @@ function ensureStylesInjected(): void {
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-dialog,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-dialog {
-      background: #1f2937;
-      border-color: #334155;
+      background: var(--editora-page-menu, #1f2937);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-header,
     ${DARK_THEME_SELECTOR} .rte-data-binding-footer,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-header,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-footer {
-      background: #111827;
-      border-color: #334155;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-title,
     ${DARK_THEME_SELECTOR} .rte-data-binding-field label,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-title,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field label {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-help,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-help {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-field input,
@@ -535,9 +535,9 @@ function ensureStylesInjected(): void {
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field input,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field select,
     .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-data-binding-btn-primary,

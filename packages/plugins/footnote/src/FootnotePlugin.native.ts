@@ -101,7 +101,7 @@ function injectFootnoteStyles(): void {
     }
 
     :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-footnotes {
-      border-top-color: #4b5563;
+      border-top-color: var(--editora-page-field-border, #4b5563);
     }
 
     :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-footnote-backref {

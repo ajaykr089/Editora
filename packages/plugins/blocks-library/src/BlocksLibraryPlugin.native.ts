@@ -1737,9 +1737,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark {
-      border-color: #334155;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
       box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
     }
 
@@ -1754,8 +1754,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-header {
-      border-color: #1e293b;
-      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      border-color: var(--editora-page-border, #1e293b);
+      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
     }
 
     .rte-blocks-library-title {
@@ -1792,9 +1792,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-icon-btn {
-      border-color: #475569;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-field-border, #475569);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-icon-btn:hover,
@@ -1821,7 +1821,7 @@ function ensureStylesInjected(): void {
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-search-label,
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-category-label {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-blocks-library-input,
@@ -1844,9 +1844,9 @@ function ensureStylesInjected(): void {
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-input,
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-select {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-blocks-library-status,
@@ -1867,7 +1867,7 @@ function ensureStylesInjected(): void {
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-status,
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-helper,
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-last-inserted {
@@ -1884,8 +1884,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-list-wrap {
-      border-color: #334155;
-      background: #0b1220;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
     }
 
     .rte-blocks-library-list {
@@ -1926,9 +1926,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item.active {
@@ -1985,11 +1985,11 @@ function ensureStylesInjected(): void {
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-meta,
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-description {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-preview {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-blocks-library-empty {
@@ -2034,9 +2034,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-btn {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-btn-primary {

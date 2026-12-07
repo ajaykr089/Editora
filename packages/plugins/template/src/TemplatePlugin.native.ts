@@ -765,12 +765,12 @@ function injectTemplateDialogStyles() {
     }
     .rte-dialog-overlay.rte-ui-theme-dark {
       --rte-tmpl-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-tmpl-dialog-bg: #202938;
-      --rte-tmpl-dialog-text: #e8effc;
-      --rte-tmpl-border: #49566c;
-      --rte-tmpl-subtle-bg: #2a3444;
-      --rte-tmpl-subtle-hover: #344256;
-      --rte-tmpl-muted-text: #a5b1c5;
+      --rte-tmpl-dialog-bg: var(--editora-page-menu, #202938);
+      --rte-tmpl-dialog-text: var(--editora-page-text, #e8effc);
+      --rte-tmpl-border: var(--editora-page-field-border, #49566c);
+      --rte-tmpl-subtle-bg: var(--editora-page-menu, #2a3444);
+      --rte-tmpl-subtle-hover: var(--editora-page-button-hover, #344256);
+      --rte-tmpl-muted-text: var(--editora-page-text, #a5b1c5);
       --rte-tmpl-accent: #58a6ff;
       --rte-tmpl-accent-fill: #1f6feb;
       --rte-tmpl-accent-strong: #1a5fd0;
