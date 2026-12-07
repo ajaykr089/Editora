@@ -16,3 +16,30 @@ describe('ui-card without a header', () => {
     expect(css).toMatch(/\.card\[data-has-header="false"\]\[data-has-media="false"\] \.body \{\s*padding-top: var\(--ui-card-padding\);/);
   });
 });
+
+describe('ui-card clipping', () => {
+  it('does not clip a plain card, so a select or menu opened in it is not cut off', async () => {
+    const card = document.createElement('ui-card');
+    card.innerHTML = '<p>Body</p>';
+    document.body.appendChild(card);
+    await new Promise((r) => setTimeout(r, 0));
+    const inner = card.shadowRoot!.querySelector('.card') as HTMLElement;
+    expect(inner.getAttribute('data-has-media')).toBe('false');
+    expect(inner.getAttribute('data-has-inset')).toBe('false');
+    card.remove();
+  });
+
+  it('marks a card with media or inset content, which the stylesheet clips to the rounded corners', async () => {
+    for (const slot of ['media', 'inset']) {
+      const card = document.createElement('ui-card');
+      card.innerHTML = `<img slot="${slot}" alt="" src="data:,"><p>Body</p>`;
+      document.body.appendChild(card);
+      await new Promise((r) => setTimeout(r, 0));
+      const inner = card.shadowRoot!.querySelector('.card') as HTMLElement;
+      expect(inner.getAttribute(`data-has-${slot}`)).toBe('true');
+      const css = card.shadowRoot!.querySelector('style')!.textContent!;
+      expect(css).toContain(`.card[data-has-${slot}="true"]`);
+      card.remove();
+    }
+  });
+});

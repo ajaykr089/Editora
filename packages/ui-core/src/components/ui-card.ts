@@ -198,6 +198,13 @@ const style = `
     color: var(--ui-card-color);
     box-shadow: var(--ui-card-shadow);
     backdrop-filter: var(--ui-card-backdrop);
+  }
+
+  /* Only edge-to-edge media and inset content need their corners cut to the card's radius. Clipping every card
+     cut off a select's, combobox's or menu's list opened in it: a select near the bottom of a card showed one
+     option of four. */
+  .card[data-has-media="true"],
+  .card[data-has-inset="true"] {
     overflow: hidden;
   }
 
@@ -505,7 +512,7 @@ export class UICard extends ElementBase {
     if (name === 'footer') (this.root.querySelector('.card') as HTMLElement | null)?.setAttribute('data-has-footer', String(assigned));
     // Likewise the header section comes first even when hidden, so `.body:first-child` never
     // matched and a card without a header had no padding above its content.
-    if (name === 'header' || name === 'media') (this.root.querySelector('.card') as HTMLElement | null)?.setAttribute(`data-has-${name}`, String(assigned));
+    if (name === 'header' || name === 'media' || name === 'inset') (this.root.querySelector('.card') as HTMLElement | null)?.setAttribute(`data-has-${name}`, String(assigned));
   }
 
   private _onKeyDown(event: KeyboardEvent): void {
