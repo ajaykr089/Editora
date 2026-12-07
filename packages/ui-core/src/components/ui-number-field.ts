@@ -586,6 +586,8 @@ export class UINumberField extends ElementBase {
   set value(next: string) {
     if (!next) this.removeAttribute('value');
     else this.setAttribute('value', next);
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get valueAsNumber(): number | null {

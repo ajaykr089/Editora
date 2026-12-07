@@ -775,6 +775,8 @@ export class UIPasswordField extends ElementBase {
   set value(next: string) {
     if (next) this.setAttribute('value', next);
     else this.removeAttribute('value');
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get revealed(): boolean {

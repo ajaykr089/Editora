@@ -501,6 +501,8 @@ export class UISwitch extends ElementBase {
   set checked(next: boolean) {
     if (next) this.setAttribute('checked', '');
     else this.removeAttribute('checked');
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get disabled(): boolean {

@@ -704,6 +704,8 @@ export class UIMultiSelect extends ElementBase {
   set value(next: string[] | string) {
     const parsed = Array.isArray(next) ? next.map((entry) => String(entry)).filter(Boolean) : parseSelected(String(next ?? ''));
     this._setSelected(parsed, 'api');
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get open(): boolean {

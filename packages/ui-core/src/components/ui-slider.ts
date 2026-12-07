@@ -695,6 +695,8 @@ export class UISlider extends ElementBase {
     const normalized = Number(next);
     if (!Number.isFinite(normalized)) return;
     this.setAttribute('value', String(normalized));
+    // The form value now, not on the next microtask: `field.value = x; form.requestSubmit()` must send x.
+    this._formControl.syncNow();
   }
 
   get valueStart(): number {
@@ -705,6 +707,7 @@ export class UISlider extends ElementBase {
     const normalized = Number(next);
     if (!Number.isFinite(normalized)) return;
     this.setAttribute('value-start', String(normalized));
+    this._formControl.syncNow();
   }
 
   get valueEnd(): number {
@@ -715,6 +718,7 @@ export class UISlider extends ElementBase {
     const normalized = Number(next);
     if (!Number.isFinite(normalized)) return;
     this.setAttribute('value-end', String(normalized));
+    this._formControl.syncNow();
   }
 
   private _syncFromAttributes(): void {
