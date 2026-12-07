@@ -851,6 +851,12 @@ export class UISelect extends ElementBase {
   private _panelEl: HTMLElement | null = null;
   private _menuEl: UIListbox | null = null;
   private _observer: MutationObserver | null = null;
+  // The value the page asked for. Frameworks set `value` before they add the <option>s (Angular's @for,
+  // options from a request): with no matching option yet the select falls back to the first one, and when
+  // the options came it kept that fallback, showing and submitting the wrong choice. It is restored as
+  // soon as an option with that value exists.
+  private _requestedValue: string | null = null;
+  private _settingFallback = false;
   private _formUnregister: (() => void) | null = null;
   private _optionsSyncRaf = 0;
   private _panelPlacementRaf = 0;
@@ -947,6 +953,7 @@ export class UISelect extends ElementBase {
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+    if (name === 'value' && !this._settingFallback) this._requestedValue = newValue;
     if (oldValue === newValue) return;
     if (name === 'name') this._attachFormRegistration();
 
@@ -1269,10 +1276,16 @@ export class UISelect extends ElementBase {
     return !!this.querySelector(`[slot="${name}"]`);
   }
 
+  /** Sets the value the select falls back to; the value the page asked for is kept to restore later. */
   private _setValueAttr(next: string): void {
     const normalized = String(next ?? '');
     if (this.getAttribute('value') === normalized) return;
-    this.setAttribute('value', normalized);
+    this._settingFallback = true;
+    try {
+      this.setAttribute('value', normalized);
+    } finally {
+      this._settingFallback = false;
+    }
   }
 
   private _buildOptionsFromChildren(): SelectOption[] {
@@ -1361,7 +1374,12 @@ export class UISelect extends ElementBase {
     this._options = nextOptions;
     this._optionsFingerprint = nextFingerprint;
 
-    const current = this.getAttribute('value') || '';
+    let current = this.getAttribute('value') || '';
+    const requested = this._requestedValue;
+    if (requested !== null && requested !== current && this._options.some((option) => option.value === requested)) {
+      this._setValueAttr(requested);
+      current = requested;
+    }
     const hasValueAttr = this.hasAttribute('value');
     const hasMatch = this._options.some((option) => option.value === current);
     const required = isTruthyAttr(this.getAttribute('required')) || this.hasAttribute('required');
