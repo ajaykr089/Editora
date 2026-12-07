@@ -99,7 +99,7 @@ const HANDLERS: Record<string, (value: string) => string[]> = {
 // columngap/rowgap after gap, so the specific one wins at the same breakpoint.
 export const ROW_ATTRS = ['columns', 'cols', 'gap', 'columngap', 'rowgap', 'align', 'justify'] as const;
 
-export function rowCss(getAttribute: (name: string) => string | null): string {
+export function rowCss(getAttribute: (name: string) => string | null, element: Element | null = null): string {
   const declarations: Declarations = {};
   for (const attr of ROW_ATTRS) {
     const values = parseResponsive(getAttribute(attr));
@@ -108,7 +108,7 @@ export function rowCss(getAttribute: (name: string) => string | null): string {
       if (value != null) addDeclarations(declarations, bp, HANDLERS[attr](value));
     }
   }
-  return responsiveHostCss(declarations);
+  return responsiveHostCss(declarations, element);
 }
 
 /**
@@ -140,7 +140,7 @@ export class UIRow extends ElementBase {
   }
 
   protected override render(): void {
-    const css = rowCss((name) => this.getAttribute(name));
+    const css = rowCss((name) => this.getAttribute(name), this);
     this.setContent(`<style>${style}${css ? `\n${css}` : ''}</style><slot></slot>`);
   }
 }

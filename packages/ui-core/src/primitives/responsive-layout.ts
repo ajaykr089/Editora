@@ -19,6 +19,25 @@ export const BREAKPOINT_MIN_WIDTH: Record<Exclude<Breakpoint, 'initial'>, string
   xl: '1280px'
 };
 
+const WIDTH = /^\d+(\.\d+)?(px|em|rem)$/;
+
+/**
+ * The min-width of a breakpoint for `element`: the theme's --ui-breakpoint-* token when it is set
+ * (createTheme({ breakpoints }) / applyTheme), else the default. Read when the rules are built, so
+ * a theme applied later takes effect on the element's next render.
+ */
+export function breakpointWidth(element: Element | null, bp: Exclude<Breakpoint, 'initial'>): string {
+  if (element && typeof getComputedStyle === 'function') {
+    try {
+      const token = getComputedStyle(element).getPropertyValue(`--ui-breakpoint-${bp}`).trim();
+      if (WIDTH.test(token)) return token;
+    } catch {
+      // Not in a document yet: use the default.
+    }
+  }
+  return BREAKPOINT_MIN_WIDTH[bp];
+}
+
 export function parseResponsive(raw: string | null): ResponsiveValues {
   if (raw == null) return {};
   const value = raw.trim();
@@ -57,6 +76,31 @@ export function safeCssValue(value: string): string | null {
   return depth === 0 ? trimmed : null;
 }
 
+/**
+ * A value for a declaration in a generated stylesheet, or null. Looser than safeCssValue: grid
+ * templates need quotes ("a b" "c d") and line names ([full-start] 1fr), and box takes colours and
+ * url() backgrounds. Still nothing that could end the declaration, the rule or the <style>
+ * element: no ; { } < > or backslash, no comment, and balanced quotes, brackets and parentheses.
+ */
+export function cssDeclarationValue(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 1000 || /[;{}<>\\]/.test(trimmed)) return null;
+  if (trimmed.includes('/*') || trimmed.includes('*/')) return null;
+  const closers: string[] = [];
+  let quote: string | null = null;
+  for (const char of trimmed) {
+    if (quote) {
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '(') closers.push(')');
+    else if (char === '[') closers.push(']');
+    else if ((char === ')' || char === ']') && closers.pop() !== char) return null;
+  }
+  return quote || closers.length ? null : trimmed;
+}
+
 const SPACE_TOKENS: Record<string, string> = {
   none: '0px',
   '0': '0px',
@@ -87,13 +131,13 @@ export function addDeclarations(target: Declarations, bp: Breakpoint, declaratio
 }
 
 /** `:host` rules, the breakpoint ones wrapped in min-width media queries, in mobile-first order. */
-export function responsiveHostCss(declarations: Declarations): string {
+export function responsiveHostCss(declarations: Declarations, element: Element | null = null): string {
   const lines: string[] = [];
   for (const bp of BREAKPOINTS) {
     const list = declarations[bp];
     if (!list?.length) continue;
     const rule = `:host { ${list.join(' ')} }`;
-    lines.push(bp === 'initial' ? rule : `@media (min-width: ${BREAKPOINT_MIN_WIDTH[bp]}) { ${rule} }`);
+    lines.push(bp === 'initial' ? rule : `@media (min-width: ${breakpointWidth(element, bp)}) { ${rule} }`);
   }
   return lines.join('\n');
 }

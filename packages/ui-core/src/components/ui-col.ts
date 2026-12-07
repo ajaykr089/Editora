@@ -85,7 +85,7 @@ export function colSpans(getAttribute: (name: string) => string | null): Respons
   return spans;
 }
 
-export function colCss(getAttribute: (name: string) => string | null): string {
+export function colCss(getAttribute: (name: string) => string | null, element: Element | null = null): string {
   const declarations: Declarations = {};
   const spans = colSpans(getAttribute);
   const add = (values: ResponsiveValues, toDeclarations: (value: string) => string[]) => {
@@ -107,7 +107,7 @@ export function colCss(getAttribute: (name: string) => string | null): string {
   add(parseResponsive(getAttribute('offset')), offsetDeclarations);
   add(parseResponsive(getAttribute('order')), orderDeclarations);
   add(parseResponsive(getAttribute('align')), alignDeclarations);
-  return responsiveHostCss(declarations);
+  return responsiveHostCss(declarations, element);
 }
 
 /**
@@ -134,7 +134,7 @@ export class UICol extends ElementBase {
   }
 
   protected override render(): void {
-    const css = colCss((name) => this.getAttribute(name));
+    const css = colCss((name) => this.getAttribute(name), this);
     this.setContent(`<style>${style}${css ? `\n${css}` : ''}</style><slot></slot>`);
   }
 }

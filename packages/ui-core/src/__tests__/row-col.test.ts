@@ -174,6 +174,20 @@ describe('ui-col', () => {
     expect(colCss(attrs({ span: '1/*', md: 'x' }))).toBe('');
   });
 
+  it('uses the theme breakpoint tokens, and ignores ones a media query cannot take', async () => {
+    // jsdom does not inherit custom properties, so set them on the element (browsers: checked by hand).
+    const col = document.createElement('ui-col');
+    col.style.setProperty('--ui-breakpoint-md', '900px');
+    col.style.setProperty('--ui-breakpoint-lg', 'var(--x)');
+    col.setAttribute('md', '6');
+    col.setAttribute('lg', '4');
+    document.body.appendChild(col);
+    await flush();
+    const css = shadowCss(col);
+    expect(css).toContain('@media (min-width: 900px)');
+    expect(css).toContain(LG);
+  });
+
   it('re-renders on a shorthand change', async () => {
     const col = document.createElement('ui-col');
     document.body.appendChild(col);

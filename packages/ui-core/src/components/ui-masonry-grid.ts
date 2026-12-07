@@ -1,13 +1,9 @@
 import { ElementBase } from '../ElementBase';
+// Media queries cannot read custom properties (`@media (min-width: var(--ui-breakpoint-md))` never
+// matches), so breakpointWidth() reads the theme's token and the rule gets the literal width.
+import { breakpointWidth, cssDeclarationValue } from '../primitives/responsive-layout';
 
 type ResponsiveMap = Partial<Record<'initial' | 'sm' | 'md' | 'lg' | 'xl', string>>;
-
-const BREAKPOINTS: Record<Exclude<keyof ResponsiveMap, 'initial'>, string> = {
-  sm: 'var(--ui-breakpoint-sm, 640px)',
-  md: 'var(--ui-breakpoint-md, 768px)',
-  lg: 'var(--ui-breakpoint-lg, 1024px)',
-  xl: 'var(--ui-breakpoint-xl, 1280px)'
-};
 
 const MASONRY_ATTRS = ['display', 'columns', 'columnwidth', 'gap', 'columngap', 'itemgap', 'fill'] as const;
 
@@ -195,7 +191,11 @@ export class UIMasonryGrid extends ElementBase {
     });
 
     const ruleFor = (selector: string, values: Record<string, string>): string => {
-      const entries = Object.entries(values);
+      // The rule goes into a <style> element: drop any value that could end the declaration or the element.
+      const entries = Object.entries(values).flatMap(([key, value]) => {
+        const safe = cssDeclarationValue(String(value));
+        return safe ? [[key, safe] as const] : [];
+      });
       if (!entries.length) return '';
       return `${selector} { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`;
     };
@@ -206,7 +206,7 @@ export class UIMasonryGrid extends ElementBase {
 
     (Object.keys(media) as Array<Exclude<keyof ResponsiveMap, 'initial'>>).forEach((bp) => {
       const body = ruleFor(':host', media[bp]);
-      if (body) lines.push(`@media (min-width: ${BREAKPOINTS[bp]}) { ${body} }`);
+      if (body) lines.push(`@media (min-width: ${breakpointWidth(this, bp)}) { ${body} }`);
     });
 
     return lines.join('\n');
