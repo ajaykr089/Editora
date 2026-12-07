@@ -372,6 +372,7 @@ export const HeadingPlugin = (): Plugin => {
     toolbar: [
       {
         label: 'P',
+        ariaLabel: 'Text style',
         command: 'setBlockType',
         type: 'dropdown',
         options: [

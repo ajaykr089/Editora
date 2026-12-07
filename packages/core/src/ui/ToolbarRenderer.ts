@@ -14,6 +14,11 @@ export interface ToolbarConfig {
 export interface ToolbarButton {
   id?: string;
   label: string;
+  /**
+   * What the control is called, when `label` is the text it shows rather than its name: the heading menu shows
+   * "P" (the current block) but is the "Text style" menu. Used for the accessible name and the tooltip.
+   */
+  ariaLabel?: string;
   command?: string;
   icon?: string;
   placeholder?: string;
@@ -232,6 +237,7 @@ export class ToolbarRenderer {
           buttons.push({
             id: cmd,
             label: item.label,
+            ariaLabel: item.ariaLabel,
             command: item.command,
             icon: item.icon,
             type:
@@ -356,6 +362,10 @@ export class ToolbarRenderer {
           this.overflowUnitHomes.get(unit)?.appendChild(unit);
         }
       });
+      // Measure with every group and separator shown, as the full toolbar would be.
+      Array.from(itemsContainer.children).forEach((child) => {
+        (child as HTMLElement).style.removeProperty("display");
+      });
 
       const toolbarWidth = container.clientWidth;
       const padding = 16;
@@ -394,6 +404,7 @@ export class ToolbarRenderer {
       units.forEach((unit, index) => {
         if (index >= visibleCount) expandedRow.appendChild(unit);
       });
+      this.hideEmptyGroups(itemsContainer);
     };
 
     const scheduleRecalculate = () => {
@@ -404,6 +415,31 @@ export class ToolbarRenderer {
     this.resizeObserver = new ResizeObserver(() => scheduleRecalculate());
     this.resizeObserver.observe(container);
     scheduleRecalculate();
+  }
+
+  /**
+   * Groups whose buttons all moved to the "more" row are hidden, and a `|` separator shows only between two groups
+   * that still have buttons: a narrow toolbar showed a row of empty separators before its "more" button.
+   */
+  private hideEmptyGroups(itemsContainer: HTMLElement): void {
+    let seenFilledGroup = false;
+    let pendingSeparator: HTMLElement | null = null;
+    Array.from(itemsContainer.children).forEach((node) => {
+      const child = node as HTMLElement;
+      if (child.classList.contains("editora-toolbar-separator")) {
+        child.style.display = "none";
+        if (seenFilledGroup && !pendingSeparator) pendingSeparator = child;
+        return;
+      }
+      const empty = child.childElementCount === 0;
+      child.style.display = empty ? "none" : "";
+      if (empty) return;
+      if (pendingSeparator) {
+        pendingSeparator.style.removeProperty("display");
+        pendingSeparator = null;
+      }
+      seenFilledGroup = true;
+    });
   }
 
   private setExpandedOpen(open: boolean): void {
@@ -507,13 +543,23 @@ export class ToolbarRenderer {
   }
 
   /**
+   * A toolbar control's name and tooltip. A text icon ("P", "B") would otherwise be what a screen reader
+   * announces, since the text inside a button wins over its title.
+   */
+  private nameControl(el: HTMLElement, button: ToolbarButton): void {
+    const name = button.ariaLabel || button.label;
+    el.title = name;
+    if (name) el.setAttribute("aria-label", name);
+  }
+
+  /**
    * Create a toolbar button element
    */
   private createButton(button: ToolbarButton): HTMLElement {
     const el = document.createElement("button");
     el.className = "editora-toolbar-button";
     el.type = "button";
-    el.title = button.label;
+    this.nameControl(el, button);
     if (button.command) {
       el.setAttribute("data-command", button.command);
     }
@@ -645,6 +691,7 @@ export class ToolbarRenderer {
       "editora-toolbar-button editora-toolbar-dropdown-trigger";
     trigger.type = "button";
     trigger.textContent = button.label;
+    this.nameControl(trigger, button);
 
     const menu = document.createElement("div");
     menu.className = "editora-toolbar-dropdown-menu";
@@ -719,7 +766,7 @@ export class ToolbarRenderer {
     const trigger = document.createElement("button");
     trigger.className = "editora-toolbar-button";
     trigger.type = "button";
-    trigger.title = button.label;
+    this.nameControl(trigger, button);
 
     // Add icon if available
     if (button.icon) {
