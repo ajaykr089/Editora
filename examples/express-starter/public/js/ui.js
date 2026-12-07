@@ -23,20 +23,18 @@ import "/vendor/ui-core/chart.esm.js";
 import "/vendor/ui-core/data-table.esm.js";
 import "/vendor/ui-core/pagination.esm.js";
 import "/vendor/ui-core/empty-state.esm.js";
-import "/vendor/ui-core/alert-dialog.esm.js";
-import { createAlertDialogManager } from "/vendor/ui-core/runtime.esm.js";
 import { addIcons } from "/vendor/ui-core/add-icons.esm.js";
 import {
-  arrowLeftIcon, arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, downloadIcon,
-  externalLinkIcon, fileTextIcon, inboxIcon, lockIcon, logoutIcon, menuIcon, moonIcon, plusIcon, receiptIcon,
-  searchIcon, settingsIcon, sparklesIcon, sunIcon, trashIcon, usersIcon, walletIcon, xIcon,
+  arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, downloadIcon, inboxIcon, lockIcon,
+  logoutIcon, menuIcon, moonIcon, receiptIcon, searchIcon, settingsIcon, sparklesIcon, sunIcon, usersIcon,
+  walletIcon, xIcon,
 } from "/vendor/icons/glyphs.esm.js";
 
 // Only these icons are sent to the browser; add the ones your pages use.
 addIcons(
-  arrowLeftIcon, arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, downloadIcon,
-  externalLinkIcon, fileTextIcon, inboxIcon, lockIcon, logoutIcon, menuIcon, moonIcon, plusIcon, receiptIcon,
-  searchIcon, settingsIcon, sparklesIcon, sunIcon, trashIcon, usersIcon, walletIcon, xIcon,
+  arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, downloadIcon, inboxIcon, lockIcon,
+  logoutIcon, menuIcon, moonIcon, receiptIcon, searchIcon, settingsIcon, sparklesIcon, sunIcon, usersIcon,
+  walletIcon, xIcon,
 );
 
 // Theme toggle: the server writes the choice back on <html data-theme> on the next page, from a cookie.
@@ -49,10 +47,6 @@ function showToggleState() {
     button.setAttribute("aria-label", isDark() ? "Use the light theme" : "Use the dark theme");
     button.querySelector("ui-icon")?.setAttribute("name", isDark() ? "sun" : "moon");
   }
-  // The rich text editor has its own light and dark look: keep it with the page.
-  for (const editor of document.querySelectorAll("editora-editor")) {
-    editor.setAttribute("theme", isDark() ? "dark" : "light");
-  }
 }
 
 document.addEventListener("click", (event) => {
@@ -63,31 +57,3 @@ document.addEventListener("click", (event) => {
   showToggleState();
 });
 showToggleState();
-// Follow the system when the visitor has not picked a theme.
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showToggleState);
-
-// Forms with data-confirm ask first, in an Editora alert dialog. Without JavaScript they post straight away,
-// so the server never relies on the question. data-confirm-when="refunded" asks only when the form's
-// status field is set to that value. data-confirm-tone="danger" marks a question about something that cannot
-// be undone.
-const alerts = createAlertDialogManager();
-document.addEventListener("submit", async (event) => {
-  const form = event.target;
-  if (!(form instanceof HTMLFormElement) || !form.dataset.confirm) return;
-  if (form.dataset.confirmWhen && new FormData(form).get("status") !== form.dataset.confirmWhen) return;
-  if (form.dataset.confirmed) {
-    delete form.dataset.confirmed;
-    return;
-  }
-  event.preventDefault();
-  const answer = await alerts.confirm({
-    title: form.dataset.confirm,
-    description: form.dataset.confirmDescription,
-    confirmText: form.dataset.confirmText || "Continue",
-    cancelText: "Cancel",
-    tone: form.dataset.confirmTone || "warning",
-  });
-  if (answer.action !== "confirm") return;
-  form.dataset.confirmed = "true";
-  form.requestSubmit();
-});

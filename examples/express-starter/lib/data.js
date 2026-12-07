@@ -75,20 +75,6 @@ export function dashboard() {
   };
 }
 
-export const ORDER_STATUSES = ["paid", "pending", "refunded", "failed"];
-
-/** One order by its number, with or without the "#": "1101" or "#1101". */
-export function findOrder(number) {
-  const id = `#${String(number ?? "").replace(/^#/, "")}`;
-  return orders.find((o) => o.id === id) ?? null;
-}
-
-export function setOrderStatus(order, status) {
-  if (!ORDER_STATUSES.includes(status)) return false;
-  order.status = status;
-  return true;
-}
-
 /** Orders filtered by search text and status, one page at a time. */
 export function findOrders({ q = "", status = "all", page = 1, perPage = 12 } = {}) {
   const text = String(q).trim().toLowerCase();

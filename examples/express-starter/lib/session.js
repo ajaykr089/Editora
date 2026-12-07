@@ -63,11 +63,6 @@ export function sessions({ secure = false } = {}) {
   };
 }
 
-/** Ends every session signed in as this user, for example after a password change. */
-export function endSessionsFor(userId) {
-  for (const [id, entry] of store) if (entry.data.userId === userId) store.delete(id);
-}
-
 /** Rejects a POST whose form did not carry this session's CSRF token. */
 export function csrfCheck(req, res, next) {
   if (req.method !== "POST") return next();

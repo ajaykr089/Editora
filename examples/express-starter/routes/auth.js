@@ -19,19 +19,6 @@ export function authRoutes() {
   router.post("/sign-in", async (req, res, next) => {
     try {
       const values = { email: normalizeEmail(req.body.email) };
-      // Empty fields get their own message; only a real attempt is checked against the accounts.
-      const missing = {};
-      if (!values.email) missing.email = "Enter your email address.";
-      if (!req.body.password) missing.password = "Enter your password.";
-      if (Object.keys(missing).length) {
-        return res.status(422).render("sign-in", {
-          title: "Sign in",
-          values,
-          errors: missing,
-          next: safeNext(req.body.next),
-          demo: DEMO,
-        });
-      }
       const user = await verifyUser(req.body.email, req.body.password);
       if (!user) {
         return res.status(401).render("sign-in", {
