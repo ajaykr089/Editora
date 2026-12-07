@@ -41,6 +41,14 @@ export interface RichTextEditorProps {
   /** Focus the editing area when the editor mounts (and when it turns editable). Off by default: focusing also scrolls the page to the editor. */
   autofocus?: boolean;
   placeholder?: string;
+  /** Accessible name of the editing area (what a screen reader announces). Without it, the placeholder or "Rich text editor" is used. */
+  ariaLabel?: string;
+  /** Id of a visible label for the editing area; wins over ariaLabel. */
+  ariaLabelledBy?: string;
+  /** Ids (space-separated) of text that describes the editing area, such as a hint or an error message. */
+  ariaDescribedBy?: string;
+  /** Marks the content as invalid (aria-invalid), for a form that found a problem with it. Pair it with ariaDescribedBy pointing at the message. */
+  ariaInvalid?: boolean;
   onChange?: (html: string) => void;
   onInit?: (editor: EditorAPI) => void;
   onDestroy?: () => void;

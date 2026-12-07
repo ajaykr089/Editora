@@ -64,6 +64,26 @@ describe('<editora-editor> accessible name', () => {
     expect(content.getAttribute('aria-label')).toBe('Type here');
   });
 
+  it('takes its name from a visible label named by aria-labelledby, over the placeholder', async () => {
+    const label = document.createElement('span');
+    label.id = 'post-label';
+    label.textContent = 'Post';
+    document.body.appendChild(label);
+    const { el, content } = await mount({ placeholder: 'Write your post…', 'aria-labelledby': 'post-label' });
+    expect(content.getAttribute('aria-labelledby')).toBe('post-label');
+    expect(content.hasAttribute('aria-label')).toBe(false);
+
+    // An aria-label on the host still wins, as on any element.
+    el.setAttribute('aria-label', 'Body');
+    expect(content.getAttribute('aria-label')).toBe('Body');
+    expect(content.hasAttribute('aria-labelledby')).toBe(false);
+
+    el.removeAttribute('aria-label');
+    el.removeAttribute('aria-labelledby');
+    expect(content.getAttribute('aria-label')).toBe('Write your post…');
+    expect(content.hasAttribute('aria-labelledby')).toBe(false);
+  });
+
   it('adds no role or name when ARIA support is switched off', async () => {
     const { content } = await mount({}, { accessibility: { enableARIA: false } });
     expect(content.hasAttribute('role')).toBe(false);

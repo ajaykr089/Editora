@@ -1,5 +1,4 @@
 // block: An empty state: a simple illustration, what is missing, and the first action to take.
-import * as React from 'react';
 import { Box, Button, Flex, Heading, Text } from '@editora/ui-react';
 
 export type EmptyStateBlockProps = {

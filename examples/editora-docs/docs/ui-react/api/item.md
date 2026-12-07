@@ -21,6 +21,7 @@ import { Item } from '@editora/ui-react';
 | `href` | `string` | Makes the media and text one link; actions stay separate. |
 | `label` | `string` | The title (or use a slot="title" child). |
 | `mediaVariant` | `'icon' \| 'image'` |   |
+| `onNavigate` | `(detail: ComponentNavigateDetail<{ href: string }>) => void` | Called before a linked item's link is followed. `detail.preventDefault()` keeps the page so your router can handle `detail.href`; one `<NavigationProvider>` does this for every link in the app. |
 | `rel` | `string` |   |
 | `size` | `'sm' \| 'md'` |   |
 | `target` | `string` |   |
@@ -32,4 +33,4 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 Item renders the `ui-item` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `description`, `disabled`, `href`, `label`, `rel`, `target`
+**Attributes:** `aria-current`, `description`, `disabled`, `href`, `label`, `rel`, `target`

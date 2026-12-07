@@ -372,6 +372,8 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
           placeholder={config.placeholder}
           ariaLabel={props.ariaLabel}
           ariaLabelledBy={props.ariaLabelledBy}
+          ariaDescribedBy={props.ariaDescribedBy}
+          ariaInvalid={props.ariaInvalid}
           onChange={handleContentChange}
           pasteConfig={config.paste}
           contentConfig={config.content}

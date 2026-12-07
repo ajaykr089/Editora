@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { numberAttribute } from '../primitives/number-attribute';
-import { FormControl } from '../primitives/form-control';
+import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 
 const CLEAR_ICON = `
@@ -362,6 +362,14 @@ function parseLength(raw: string | null): number | null {
 }
 
 export class UITextarea extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -474,6 +482,27 @@ export class UITextarea extends ElementBase {
       this._syncDynamicUi();
       this._applyAutosize();
       return;
+    }
+
+    // A label, hint or error that changes (an error shown or cleared as the user types) is updated in
+    // place: re-rendering replaced the <textarea>, so the field lost focus mid-edit.
+    if (name === 'label' || name === 'description' || name === 'data-error') {
+      const slot = this.root.querySelector(`slot[name="${name === 'data-error' ? 'error' : name}"]`);
+      if (slot) {
+        slot.textContent = newValue || '';
+        // The label and hint row is rendered hidden when there was neither, so show it once one arrives.
+        const meta = this.root.querySelector<HTMLElement>('.meta');
+        if (meta) {
+          meta.hidden = !(
+            this.getAttribute('label') ||
+            this.getAttribute('description') ||
+            this.querySelector('[slot="label"]') ||
+            this.querySelector('[slot="description"]')
+          );
+        }
+        this._syncControlAttrs();
+        return;
+      }
     }
 
     const liveAttrs = new Set([
@@ -763,6 +792,14 @@ export class UITextarea extends ElementBase {
     return this.hasAttribute('show-count') || this.hasAttribute('counter');
   }
 
+  // The host is not focusable itself, so focus() goes to its textarea, as code that
+  // moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this._textarea;
+    if (target) target.focus(options);
+    else super.focus(options);
+  }
+
   protected override render(): void {
     const value = this.getAttribute('value') || '';
     const label = this.getAttribute('label') || '';
@@ -825,6 +862,11 @@ export class UITextarea extends ElementBase {
     return name === 'label' || name === 'description' || name === 'data-error';
   }
 }
+
+addValidityApi(UITextarea, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-textarea')) {
   customElements.define('ui-textarea', UITextarea);

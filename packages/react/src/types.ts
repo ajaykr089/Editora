@@ -68,6 +68,10 @@ export interface RichTextEditorProps {
   ariaLabel?: string;
   /** Id of a visible label for the editing area; wins over ariaLabel. */
   ariaLabelledBy?: string;
+  /** Ids (space-separated) of text that describes the editing area, such as a hint or an error message. */
+  ariaDescribedBy?: string;
+  /** Marks the content as invalid (aria-invalid), for a form that found a problem with it. Pair it with ariaDescribedBy pointing at the message. */
+  ariaInvalid?: boolean;
   onChange?: (html: string) => void;
   onInit?: (editor: EditorAPI) => void;
   onDestroy?: () => void;
@@ -208,7 +212,7 @@ export interface RichTextEditorProps {
 /**
  * Internal merged configuration (after defaults applied)
  */
-export interface EditorConfig extends Required<Omit<RichTextEditorProps, 'id' | 'className' | 'autofocus' | 'ariaLabel' | 'ariaLabelledBy' | 'value' | 'defaultValue' | 'onChange' | 'onInit' | 'onDestroy' | 'plugins' | 'pluginConfig' | 'floatingToolbar' | 'mediaConfig'>> {
+export interface EditorConfig extends Required<Omit<RichTextEditorProps, 'id' | 'className' | 'autofocus' | 'ariaLabel' | 'ariaLabelledBy' | 'ariaDescribedBy' | 'ariaInvalid' | 'value' | 'defaultValue' | 'onChange' | 'onInit' | 'onDestroy' | 'plugins' | 'pluginConfig' | 'floatingToolbar' | 'mediaConfig'>> {
   id?: string;
   className?: string;
   value?: string;

@@ -10,7 +10,7 @@
  *   node scripts/generate-custom-elements.mjs          write the files
  *   node scripts/generate-custom-elements.mjs --check  exit 1 if any is out of date (CI)
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -119,7 +119,24 @@ function elementFacts(tag) {
     ? oneLine(classDoc[1].split('\n').map((line) => line.replace(/^\s*\*\s?/, '')).join('\n').split(/\n\s*\n|@/)[0])
     : '';
   const observed = /static get observedAttributes\(\)[^{]*\{\s*return\s*\[([\s\S]*?)\]/.exec(source);
-  const attributes = observed ? [...new Set([...observed[1].matchAll(/['"]([a-z0-9-]+)['"]/g)].map((m) => m[1]))].sort() : [];
+  // A list can spread a constant of the same file (`return [...FORWARDED_ATTRS, 'revealable']`) or a base
+  // class's list (`...UICollection.observedAttributes`): read those strings too, or every forwarded attribute
+  // (label, name, required…) is missing from the output.
+  let observedSource = observed?.[1] ?? '';
+  for (const spread of observedSource.matchAll(/\.\.\.\s*([A-Za-z_$][\w$]*)(\.observedAttributes)?/g)) {
+    if (spread[2]) {
+      const base = readdirSync(join(coreDir, 'src/components')).find((file) =>
+        new RegExp(`class\\s+${spread[1]}\\b`).test(readFileSync(join(coreDir, 'src/components', file), 'utf8')));
+      const baseList = base && /static get observedAttributes\(\)[^{]*\{\s*return\s*\[([\s\S]*?)\]/.exec(readFileSync(join(coreDir, 'src/components', base), 'utf8'));
+      if (!baseList) throw new Error(`${modulePath}: observedAttributes spreads ${spread[1]}.observedAttributes, which was not found`);
+      observedSource += `,${baseList[1]}`;
+      continue;
+    }
+    const list = new RegExp(`(?:const|let)\\s+${spread[1].replace(/\$/g, '\\$')}\\b[^=]*=\\s*\\[([\\s\\S]*?)\\]`).exec(source);
+    if (!list) throw new Error(`${modulePath}: observedAttributes spreads ${spread[1]}, which is not an array in this file`);
+    observedSource += `,${list[1]}`;
+  }
+  const attributes = observed ? [...new Set([...observedSource.matchAll(/['"]([a-z0-9-]+)['"]/g)].map((m) => m[1]))].sort() : [];
   const events = new Set();
   for (const pattern of [/new CustomEvent(?:<[^>]*>)?\(\s*['"]([a-z][a-z0-9-]*)['"]/g, /\b_?emit(?:Event)?\(\s*['"]([a-z][a-z0-9-]*)['"]/g, /new Event\(\s*['"]([a-z][a-z0-9-]*)['"]/g]) {
     for (const match of source.matchAll(pattern)) events.add(match[1]);

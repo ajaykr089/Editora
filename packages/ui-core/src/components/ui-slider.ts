@@ -1,5 +1,5 @@
 import { ElementBase } from '../ElementBase';
-import { FormControl } from '../primitives/form-control';
+import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 
 type SliderMark = { value: number; label?: string };
 
@@ -597,6 +597,14 @@ const SLIDER_LIVE_ATTRS = new Set([
 ]);
 
 export class UISlider extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -681,6 +689,12 @@ export class UISlider extends ElementBase {
     if (SLIDER_LIVE_ATTRS.has(name) && this._trackWrap) {
       this._syncFromAttributes();
       this._syncDom();
+      return;
+    }
+
+    // A new label or hint is put in place: re-rendering replaced the thumbs, so a focused slider lost focus.
+    if ((name === 'label' || name === 'description') && this._trackWrap) {
+      this._syncText();
       return;
     }
 
@@ -987,6 +1001,14 @@ export class UISlider extends ElementBase {
     return `<div class="marks" part="marks">${html}</div>`;
   }
 
+  // The host is not focusable itself, so focus() goes to its (first) thumb, as code that
+  // moves focus to the first field with an error expects.
+  override focus(options?: FocusOptions): void {
+    const target = this._startInput;
+    if (target) target.focus(options);
+    else super.focus(options);
+  }
+
   protected override render(): void {
     this._syncFromAttributes();
 
@@ -1039,6 +1061,25 @@ export class UISlider extends ElementBase {
     this._syncDom();
   }
 
+  private _syncText(): void {
+    const label = this.getAttribute('label') || '';
+    const description = this.getAttribute('description') || '';
+    const labelEl = this.root.querySelector<HTMLElement>('.label');
+    const descriptionEl = this.root.querySelector<HTMLElement>('.description');
+    const meta = this.root.querySelector<HTMLElement>('.meta');
+    if (labelEl) {
+      labelEl.textContent = label;
+      labelEl.hidden = !label;
+    }
+    if (descriptionEl) {
+      descriptionEl.textContent = description;
+      descriptionEl.hidden = !description;
+    }
+    if (meta) meta.hidden = !label && !description;
+    this._startInput?.setAttribute('aria-label', label ? `${label} start` : 'Slider value');
+    this._endInput?.setAttribute('aria-label', label ? `${label} end` : 'Slider end value');
+  }
+
   protected override shouldRenderOnAttributeChange(
     name: string,
     _oldValue: string | null,
@@ -1047,6 +1088,11 @@ export class UISlider extends ElementBase {
     return !SLIDER_LIVE_ATTRS.has(name);
   }
 }
+
+addValidityApi(UISlider, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-slider')) {
   customElements.define('ui-slider', UISlider);

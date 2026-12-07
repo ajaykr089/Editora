@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
-import { FormControl } from '../primitives/form-control';
+import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
 import { syncControlName, syncSlotFallbackText, syncControlDescription } from '../primitives/control-name';
 
@@ -730,6 +730,14 @@ function computeStrength(value: string): StrengthState {
 }
 
 export class UIPasswordField extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _slottedInput: HTMLInputElement | null = null;
@@ -1384,6 +1392,11 @@ declare global {
     'ui-password-field': UIPasswordField;
   }
 }
+
+addValidityApi(UIPasswordField, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-password-field')) {
   customElements.define('ui-password-field', UIPasswordField);

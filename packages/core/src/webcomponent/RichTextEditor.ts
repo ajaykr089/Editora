@@ -305,6 +305,7 @@ export class RichTextEditorElement extends ElementBase {
       'security-sanitize-on-input',
       'statusbar',
       'required',
+      'aria-labelledby',
       'aria-describedby',
       'aria-invalid',
     ];
@@ -848,7 +849,16 @@ export class RichTextEditorElement extends ElementBase {
       // placeholder, then a generic fallback so the surface is never announced as unnamed.
       const hostLabel = this.getAttribute('aria-label')?.trim();
       const placeholder = typeof this.config.placeholder === 'string' ? this.config.placeholder.trim() : '';
-      this.contentElement.setAttribute('aria-label', hostLabel || placeholder || DEFAULT_EDITOR_LABEL);
+      // A visible label (`aria-labelledby`, as for a heading or a <span> above the editor) is the name a
+      // sighted user sees, so it beats the placeholder; an aria-label on the host still beats both.
+      const labelledBy = this.getAttribute('aria-labelledby')?.trim();
+      if (labelledBy && !hostLabel) {
+        this.contentElement.setAttribute('aria-labelledby', labelledBy);
+        this.contentElement.removeAttribute('aria-label');
+      } else {
+        this.contentElement.removeAttribute('aria-labelledby');
+        this.contentElement.setAttribute('aria-label', hostLabel || placeholder || DEFAULT_EDITOR_LABEL);
+      }
       if (this.hasAttribute('required')) this.contentElement.setAttribute('aria-required', 'true');
       else this.contentElement.removeAttribute('aria-required');
       // Like aria-label, these mean nothing on the host: the editing surface is the textbox. The content is in the
@@ -867,6 +877,7 @@ export class RichTextEditorElement extends ElementBase {
       this.contentElement.removeAttribute('aria-multiline');
       this.contentElement.removeAttribute('aria-disabled');
       this.contentElement.removeAttribute('aria-label');
+      this.contentElement.removeAttribute('aria-labelledby');
     }
 
     this.contentElement.tabIndex = accessibility.keyboardNavigation && !this.isEditorDisabled() ? 0 : -1;
@@ -1772,6 +1783,7 @@ export class RichTextEditorElement extends ElementBase {
         break;
 
       case 'aria-label':
+      case 'aria-labelledby':
       case 'aria-describedby':
       case 'aria-invalid':
       case 'accessibility':

@@ -2,14 +2,41 @@
 import * as React from 'react';
 import { Box, Button, Card, Checkbox, Flex, Heading, Input, Separator, Text } from '@editora/ui-react';
 
+const LINK: React.CSSProperties = { color: 'inherit', textDecoration: 'underline' };
+
+export type LoginValues = { email: string; password: string; remember: boolean };
+export type LoginProvider = 'google' | 'github';
+
 export type LoginBlockProps = {
-  onSubmit?: (values: { email: string; password: string; remember: boolean }) => void | Promise<void>;
-  onProvider?: (provider: 'google' | 'github') => void;
+  onSubmit?: (values: LoginValues) => void | Promise<void>;
+  onProvider?: (provider: LoginProvider) => void;
+  /** Sign-in buttons for these providers, above the form. Pass [] to show none. */
+  providers?: LoginProvider[];
+  /** A message for the whole form, such as "That email and password do not match an account." */
   error?: string;
+  /** Messages for single fields, shown under them: { email: '...' }. */
+  errors?: Partial<Record<'email' | 'password', string>>;
+  /** Where the "Create one" link goes. */
+  signUpHref?: string;
+  /** Where the "Forgot password?" link goes. Leave it out to hide the link. */
+  resetHref?: string;
+  /** Fills the email field, for a demo account for example. */
+  defaultEmail?: string;
 };
 
-/** A sign-in card: email and password, remember me, two OAuth providers, links to sign up and reset. */
-export function LoginBlock({ onSubmit, onProvider, error }: LoginBlockProps) {
+const PROVIDER_LABEL: Record<LoginProvider, string> = { google: 'Google', github: 'GitHub' };
+
+/** A sign-in card: email and password, remember me, OAuth providers, links to sign up and reset. */
+export function LoginBlock({
+  onSubmit,
+  onProvider,
+  providers = ['google', 'github'],
+  error,
+  errors = {},
+  signUpHref = '/sign-up',
+  resetHref,
+  defaultEmail,
+}: LoginBlockProps) {
   const [pending, setPending] = React.useState(false);
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -28,23 +55,31 @@ export function LoginBlock({ onSubmit, onProvider, error }: LoginBlockProps) {
           <Heading level={1} size="xl">Sign in</Heading>
           <Text variant="muted">Welcome back. Enter your details to continue.</Text>
         </Card.Header>
-        <form onSubmit={handleSubmit} noValidate={false} style={{ display: 'grid', gap: 14 }}>
-          <Flex style={{ gap: 8 }}>
-            <Button type="button" variant="secondary" block style={{ flex: 1 }} onClick={() => onProvider?.('google')}>Google</Button>
-            <Button type="button" variant="secondary" block style={{ flex: 1 }} onClick={() => onProvider?.('github')}>GitHub</Button>
-          </Flex>
-          <Separator label="or" />
-          <Input name="email" type="email" label="Email" placeholder="you@example.com" required autoComplete="email" />
-          <Input name="password" type="password" label="Password" required autoComplete="current-password" />
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
+          {providers.length ? (
+            <>
+              <Flex style={{ gap: 8 }}>
+                {providers.map((provider) => (
+                  <Button key={provider} type="button" variant="secondary" block style={{ flex: 1 }} onClick={() => onProvider?.(provider)}>
+                    {PROVIDER_LABEL[provider]}
+                  </Button>
+                ))}
+              </Flex>
+              <Separator label="or" />
+            </>
+          ) : null}
+          <Input name="email" type="email" label="Email" placeholder="you@example.com" required autoComplete="email" defaultValue={defaultEmail} error={errors.email} validation={errors.email ? 'error' : undefined} />
+          <Input name="password" type="password" label="Password" required autoComplete="current-password" error={errors.password} validation={errors.password ? 'error' : undefined} />
           <Flex style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Checkbox name="remember">Remember me</Checkbox>
-            <a href="#reset" style={{ fontSize: 'var(--ui-font-size-sm, 13px)', color: 'inherit', textDecoration: 'underline' }}>Forgot password?</a>
+            {resetHref ? <a href={resetHref} style={{ ...LINK, fontSize: 'var(--ui-font-size-sm, 13px)' }}>Forgot password?</a> : null}
           </Flex>
-          {error ? <Text tone="danger" role="alert">{error}</Text> : null}
+          {/* Always in the page, so screen readers announce a message when it appears. */}
+          <div role="alert">{error ? <Text tone="danger">{error}</Text> : null}</div>
           <Button type="submit" block loading={pending}>Sign in</Button>
         </form>
         <Card.Footer>
-          <Text variant="muted" size="sm">No account? <a href="#signup" style={{ color: 'inherit', textDecoration: 'underline' }}>Create one</a></Text>
+          <Text variant="muted" size="sm">No account? <a href={signUpHref} style={LINK}>Create one</a></Text>
         </Card.Footer>
       </Card>
     </Box>

@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { hideCloneSource } from '../primitives/clone-source';
-import { FormControl, isRequired } from '../primitives/form-control';
+import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
 import { externalDescriptionMarkup } from '../primitives/control-name';
 import { findFirstEnabledIndex, findIndexByValue, findLastEnabledIndex } from '../primitives/collection';
@@ -787,6 +787,14 @@ const LIVE_ATTRS = new Set([
 ]);
 
 export class UISelect extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -843,6 +851,12 @@ export class UISelect extends ElementBase {
   private _panelEl: HTMLElement | null = null;
   private _menuEl: UIListbox | null = null;
   private _observer: MutationObserver | null = null;
+  // The value the page asked for. Frameworks set `value` before they add the <option>s (Angular's @for,
+  // options from a request): with no matching option yet the select falls back to the first one, and when
+  // the options came it kept that fallback, showing and submitting the wrong choice. It is restored as
+  // soon as an option with that value exists.
+  private _requestedValue: string | null = null;
+  private _settingFallback = false;
   private _formUnregister: (() => void) | null = null;
   private _optionsSyncRaf = 0;
   private _panelPlacementRaf = 0;
@@ -939,6 +953,7 @@ export class UISelect extends ElementBase {
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+    if (name === 'value' && !this._settingFallback) this._requestedValue = newValue;
     if (oldValue === newValue) return;
     if (name === 'name') this._attachFormRegistration();
 
@@ -1261,10 +1276,16 @@ export class UISelect extends ElementBase {
     return !!this.querySelector(`[slot="${name}"]`);
   }
 
+  /** Sets the value the select falls back to; the value the page asked for is kept to restore later. */
   private _setValueAttr(next: string): void {
     const normalized = String(next ?? '');
     if (this.getAttribute('value') === normalized) return;
-    this.setAttribute('value', normalized);
+    this._settingFallback = true;
+    try {
+      this.setAttribute('value', normalized);
+    } finally {
+      this._settingFallback = false;
+    }
   }
 
   private _buildOptionsFromChildren(): SelectOption[] {
@@ -1353,7 +1374,12 @@ export class UISelect extends ElementBase {
     this._options = nextOptions;
     this._optionsFingerprint = nextFingerprint;
 
-    const current = this.getAttribute('value') || '';
+    let current = this.getAttribute('value') || '';
+    const requested = this._requestedValue;
+    if (requested !== null && requested !== current && this._options.some((option) => option.value === requested)) {
+      this._setValueAttr(requested);
+      current = requested;
+    }
     const hasValueAttr = this.hasAttribute('value');
     const hasMatch = this._options.some((option) => option.value === current);
     const required = isTruthyAttr(this.getAttribute('required')) || this.hasAttribute('required');
@@ -1768,6 +1794,11 @@ export class UISelect extends ElementBase {
     this._syncControlState();
   }
 }
+
+addValidityApi(UISelect, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-select')) {
   customElements.define('ui-select', UISelect);

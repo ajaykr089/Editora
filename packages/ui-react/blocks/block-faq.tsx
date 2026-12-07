@@ -1,6 +1,6 @@
 // block: A frequently asked questions section: an accordion of questions with a contact link.
 import * as React from 'react';
-import { Accordion, Box, Heading, Text } from '@editora/ui-react';
+import { Accordion, Heading, Text } from '@editora/ui-react';
 
 const LINK: React.CSSProperties = { color: 'inherit', textDecoration: 'underline' };
 

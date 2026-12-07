@@ -1,11 +1,12 @@
 import { ElementBase } from '../ElementBase';
-import { FormControl, isRequired } from '../primitives/form-control';
+import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 
 const style = `
   :host {
     --ui-checkbox-size: 16px;
     --ui-checkbox-hit-area: 24px;
-    --ui-checkbox-radius: calc(var(--ui-radius, 6px) - 2px);
+    /* Follows the theme's radius, but a 16px box with 8px corners is a circle and reads as a radio button. */
+    --ui-checkbox-radius: clamp(0px, calc(var(--ui-radius, 6px) - 2px), 5px);
     /* An unchecked box is only its outline: 3:1 against the page (was about 1.9:1). */
     --ui-checkbox-border: 1px solid var(--ui-color-field-border, color-mix(in srgb, var(--ui-color-text, #0f172a) 52%, var(--ui-color-surface, #ffffff)));
     --ui-checkbox-background: var(--ui-bg, var(--color-panel-solid, var(--ui-color-surface, #ffffff)));
@@ -341,6 +342,14 @@ function isInteractive(node: EventTarget): boolean {
 }
 
 export class UICheckbox extends ElementBase {
+  // The validation members of a native input, added by addValidityApi below the class.
+  declare readonly validity: FormValidityApi['validity'];
+  declare readonly validationMessage: string;
+  declare readonly willValidate: boolean;
+  declare readonly labels: FormValidityApi['labels'];
+  declare checkValidity: () => boolean;
+  declare reportValidity: () => boolean;
+
   // Form-associated: part of a surrounding <form>'s FormData, reset and validation (see form-control.ts).
   static formAssociated = true;
   private _formControl: FormControl = new FormControl(this, {
@@ -564,6 +573,11 @@ export class UICheckbox extends ElementBase {
     `);
   }
 }
+
+addValidityApi(UICheckbox, (element) => {
+  const control = (element as unknown as { _formControl: FormControl })._formControl;
+  return { internals: control.internals, flush: () => control.syncNow() };
+});
 
 if (typeof customElements !== 'undefined' && !customElements.get('ui-checkbox')) {
   customElements.define('ui-checkbox', UICheckbox);
