@@ -1,5 +1,16 @@
 # Change Log
 
+## 1.4.2
+
+### Patch Changes
+
+- 1f9892d: The heading menu's button is named "Text style" for screen readers instead of "P".
+- a3e2cc9: Plugin dialogs, pickers and panels (link, table, anchor, math, code sample, emoji, special characters, embed, template, merge tag, media, colours, conditional content, data binding, version diff, source view, accessibility checker, comments and more) now take a dark page's colours instead of their own blue-grey palette, so they match a dark Editora UI page. On a light page, or with a dark editor on a light page, they look exactly as before.
+- Updated dependencies [5f7ddd3]
+- Updated dependencies [f25c67b]
+- Updated dependencies [3e0ec36]
+  - @editora/core@1.5.0
+
 ## 1.4.1
 
 ### Patch Changes

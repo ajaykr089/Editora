@@ -1,5 +1,20 @@
 # Change Log
 
+## 1.5.0
+
+### Minor Changes
+
+- f25c67b: `<editora-editor>` is now a form field. Give it a `name` and it sends its HTML with the form it is in, like a textarea; `required` stops an empty editor from being sent, a form reset puts the starting content back, and a disabled fieldset disables it. It has `value`, `form`, `validity`, `checkValidity()` and `reportValidity()`.
+
+  `aria-describedby` and `aria-invalid` on the element now reach the editable area, so a screen reader reads a field error. Typing into an empty editor now starts a paragraph instead of a bare text line. Toolbar items can set `ariaLabel` for a name that differs from their text (the heading menu is now named "Text style"), and an overflowing toolbar no longer leaves a separator beside an empty group.
+
+### Patch Changes
+
+- 5f7ddd3: In a dark `<editora-editor>`, content and panels that use the shared `--rte-color-*` tokens kept their light values, because core bundles only the light theme. A blockquote was near white with pale text, and the comments panel stayed white. The dark editor now sets those tokens to dark values, the same as `@editora/themes` dark.css, following the page's colours when the page is dark.
+- 3e0ec36: Toolbar menus in `<editora-editor>` (the Text style menu, font menus, inline menus) could open without being seen: the toolbar row and the editor clip their content, and the menu was placed inside them. An open menu now shows in the top layer, under its button, and follows it when the page scrolls.
+
+  A dark editor on a dark Editora UI page (`<html data-theme="dark">`, `.dark` or `[data-ui-mode="dark"]`) now takes the page's colours for its toolbar, buttons, menus, borders and writing area instead of its own blue-grey palette. A dark editor on a light page keeps its own colours.
+
 ## 1.4.0
 
 ### Minor Changes
