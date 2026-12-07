@@ -24,6 +24,8 @@ import { Field } from '../components/Field';
 import { FloatingOverlay } from '../hooks/useFloatingInteractions';
 import { Flex } from '../components/Flex';
 import { Grid } from '../components/Grid';
+import { Row } from '../components/Row';
+import { Col } from '../components/Col';
 import { NavigationMenu } from '../components/NavigationMenu';
 import { Skeleton } from '../components/Skeleton';
 import { Table } from '../components/Table';
@@ -40,6 +42,8 @@ const cases: Array<[string, (ref: React.Ref<any>) => React.ReactElement, string]
   ['Field', (ref) => <Field ref={ref} />, 'ui-field'],
   ['Flex', (ref) => <Flex ref={ref} />, 'ui-flex'],
   ['Grid', (ref) => <Grid ref={ref} />, 'ui-grid'],
+  ['Row', (ref) => <Row ref={ref} />, 'ui-row'],
+  ['Col', (ref) => <Col ref={ref} />, 'ui-col'],
   ['NavigationMenu', (ref) => <NavigationMenu ref={ref} />, 'ui-navigation-menu'],
   ['Skeleton', (ref) => <Skeleton ref={ref} />, 'ui-skeleton'],
   ['Table', (ref) => <Table ref={ref} />, 'ui-table'],

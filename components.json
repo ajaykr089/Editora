@@ -603,6 +603,26 @@
       }
     },
     {
+      "id": "ui-core:ui-col",
+      "package": "@editora/ui-core",
+      "framework": "web-component",
+      "name": "col",
+      "tagName": "ui-col",
+      "source": "packages/ui-core/src/components/ui-col.ts",
+      "docsPath": "/docs/ui-core",
+      "storybookPath": "/story/ui-col--playground",
+      "styleApi": {
+        "cssVars": true,
+        "parts": true,
+        "states": [
+          "disabled",
+          "invalid",
+          "open",
+          "active"
+        ]
+      }
+    },
+    {
       "id": "ui-core:ui-collapsible",
       "package": "@editora/ui-core",
       "framework": "web-component",
@@ -2283,6 +2303,26 @@
       }
     },
     {
+      "id": "ui-core:ui-row",
+      "package": "@editora/ui-core",
+      "framework": "web-component",
+      "name": "row",
+      "tagName": "ui-row",
+      "source": "packages/ui-core/src/components/ui-row.ts",
+      "docsPath": "/docs/ui-core",
+      "storybookPath": "/story/ui-row--playground",
+      "styleApi": {
+        "cssVars": true,
+        "parts": true,
+        "states": [
+          "disabled",
+          "invalid",
+          "open",
+          "active"
+        ]
+      }
+    },
+    {
       "id": "ui-core:ui-scroll-area",
       "package": "@editora/ui-core",
       "framework": "web-component",
@@ -3368,6 +3408,17 @@
       "notes": "React composite or provider/API component"
     },
     {
+      "id": "ui-react:Col",
+      "package": "@editora/ui-react",
+      "framework": "react",
+      "name": "Col",
+      "reactExport": "Col",
+      "source": "packages/ui-react/src/components/Col.tsx",
+      "docsPath": "/docs/ui-react",
+      "storybookPath": "/story/ui-col--playground",
+      "wrapperFor": "ui-col"
+    },
+    {
       "id": "ui-react:Collapsible",
       "package": "@editora/ui-react",
       "framework": "react",
@@ -4347,6 +4398,17 @@
       "docsPath": "/docs/ui-react",
       "storybookPath": "/story/ui-roving-focus-group--playground",
       "wrapperFor": "ui-roving-focus-group"
+    },
+    {
+      "id": "ui-react:Row",
+      "package": "@editora/ui-react",
+      "framework": "react",
+      "name": "Row",
+      "reactExport": "Row",
+      "source": "packages/ui-react/src/components/Row.tsx",
+      "docsPath": "/docs/ui-react",
+      "storybookPath": "/story/ui-row--playground",
+      "wrapperFor": "ui-row"
     },
     {
       "id": "ui-react:ScrollArea",

@@ -423,6 +423,18 @@
       "require": "./dist/Grid.cjs.js",
       "default": "./dist/Grid.esm.js"
     },
+    "./Row": {
+      "types": "./dist/components/Row.d.ts",
+      "import": "./dist/Row.esm.js",
+      "require": "./dist/Row.cjs.js",
+      "default": "./dist/Row.esm.js"
+    },
+    "./Col": {
+      "types": "./dist/components/Col.d.ts",
+      "import": "./dist/Col.esm.js",
+      "require": "./dist/Col.cjs.js",
+      "default": "./dist/Col.esm.js"
+    },
     "./PlacementGrid": {
       "types": "./dist/components/PlacementGrid.d.ts",
       "import": "./dist/PlacementGrid.esm.js",

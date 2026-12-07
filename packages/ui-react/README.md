@@ -564,7 +564,7 @@ More hooks: `useHover`, `useFocus`, `useRole`, `useListNavigation` and `useTypea
 
 **Navigation and layout:**
 `Layout`, `Sidebar`, `AppHeader`, `Breadcrumb`, `NavigationMenu`, `Tabs`,
-`Box`, `Flex`, `Grid`, `Section`, `Container`, `Separator`, `Slot`, `VisuallyHidden`,
+`Box`, `Flex`, `Grid`, `Row`, `Col`, `Section`, `Container`, `Separator`, `Slot`, `VisuallyHidden`,
 `Accordion`, `Collapsible`, `Stepper`, `Wizard`, `DirectionProvider`
 
 **Text and feedback:**
@@ -616,7 +616,7 @@ only in the browser. A `'use client'` file that uses these components is still r
 does this), and that HTML carries the `<ui-*>` tags, which upgrade once the browser has loaded the package.
 
 In React Server Components import from `@editora/ui-react/server`. It has no hooks, so a server component can load it,
-and it holds the components that need none: `Box`, `Flex`, `Grid`, `Container`, `Section`, `Separator`, `Anchor`,
+and it holds the components that need none: `Box`, `Flex`, `Grid`, `Row`, `Col`, `Container`, `Section`, `Separator`, `Anchor`,
 `AspectRatio`, `Field`, `Label`, `Icon`, `Kbd`, `Shortcut`, `Stat`, `MetricCard`, `CodeBlock`, `CodeSnippet`,
 `DirectionProvider` and `VisuallyHidden`. It only renders the markup. To define the elements, import
 `@editora/ui-react/client` (or the package root) from a client component; a page made of server components alone never

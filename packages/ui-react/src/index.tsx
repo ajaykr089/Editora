@@ -203,6 +203,10 @@ export {
 export { Box } from './components/Box';
 export { Flex } from './components/Flex';
 export { Grid } from './components/Grid';
+export { Row } from './components/Row';
+export type { RowProps, RowSpace } from './components/Row';
+export { Col } from './components/Col';
+export type { ColProps, ColSpan } from './components/Col';
 export { PlacementGrid } from './components/PlacementGrid';
 export { MasonryGrid } from './components/MasonryGrid';
 export { Section } from './components/Section';
