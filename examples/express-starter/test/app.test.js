@@ -350,3 +350,92 @@ describe("password change", () => {
     assert.equal((await again.post("/sign-in", { email: "pat2@example.com", password: "second-password" })).status, 302);
   });
 });
+
+describe("components on every page", () => {
+  // Every page, as the server renders it. The browser can only show a component whose module the server
+  // serves, so this follows each page's scripts through their imports and checks every tag is defined.
+  async function pages() {
+    const a = await signedIn();
+    const post = /href="(\/app\/posts\/[\w-]+\/edit)"/.exec((await a.get("/app/posts")).text)[1];
+    const list = [
+      ["/", agent()],
+      ["/sign-in", agent()],
+      ["/sign-up", agent()],
+      ["/blog", agent()],
+      ["/blog/welcome-to-the-acme-blog", agent()],
+      ["/nope", agent()],
+      ["/app", a],
+      ["/app/orders", a],
+      ["/app/orders?q=no-such-order", a],
+      ["/app/orders/1164", a],
+      ["/app/posts", a],
+      ["/app/posts/new", a],
+      [post, a],
+      ["/app/settings", a],
+    ];
+    const out = [];
+    for (const [path, who] of list) out.push({ path, html: (await who.get(path)).text });
+    return out;
+  }
+
+  // Not after a quote or a dot: an icon has the alias "import".
+  const IMPORT = /(?<!["'.\w$])(?:import\s*(?:[\w$*{}\s,]+?\s*from\s*)?|export\s*[\w$*{}\s,]+?\s*from\s*|import\s*\(\s*)["']([^"']+)["']/g;
+  const DEFINE = /customElements\.define\(\s*["'`]([a-z][a-z0-9]*-[a-z0-9-]*)["'`]/g;
+  const modules = new Map(); // url -> { defines, imports }
+
+  async function load(url) {
+    if (modules.has(url)) return modules.get(url);
+    const entry = { defines: [], imports: [] };
+    modules.set(url, entry);
+    const res = await fetch(base + url);
+    assert.equal(res.status, 200, `${url} is served`);
+    assert.match(res.headers.get("content-type"), /javascript/, `${url} is served as JavaScript`);
+    const code = await res.text();
+    entry.defines = [...code.matchAll(DEFINE)].map((m) => m[1]);
+    entry.imports = [...code.matchAll(IMPORT)].map((m) => m[1]);
+    return entry;
+  }
+
+  async function crawl(entries, importMap) {
+    const defined = new Set();
+    const queue = [...entries];
+    const seen = new Set();
+    while (queue.length) {
+      const url = queue.shift();
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const { defines, imports } = await load(url);
+      defines.forEach((tag) => defined.add(tag));
+      for (const spec of imports) {
+        let next;
+        if (/^(\.|\/)/.test(spec)) next = new URL(spec, base + url).pathname;
+        else if (importMap[spec]) next = importMap[spec];
+        else assert.fail(`${url} imports "${spec}", which the page's import map does not name`);
+        queue.push(next);
+      }
+    }
+    return defined;
+  }
+
+  it("serves every component a page uses, and loads the import map first", async () => {
+    for (const { path, html } of await pages()) {
+      const map = /<script type="importmap">([\s\S]*?)<\/script>/.exec(html);
+      assert.ok(map, `${path} has the import map`);
+      const firstModule = html.indexOf('<script type="module"');
+      assert.ok(map.index < firstModule, `${path}: the import map comes before any module script`);
+      const scripts = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
+      const defined = await crawl(scripts, JSON.parse(map[1]).imports);
+      const used = new Set([...html.matchAll(/<((?:ui|editora)-[a-z0-9-]+)[\s>]/g)].map((m) => m[1]));
+      for (const tag of used) assert.ok(defined.has(tag), `${path} uses <${tag}>, which no served module defines`);
+    }
+  });
+
+  it("puts the editor's scripts and styles only on the post editor", async () => {
+    for (const { path, html } of await pages()) {
+      const editor = path.startsWith("/app/posts/");
+      assert.equal(html.includes("/vendor/core/webcomponent.js"), editor, path);
+      assert.equal(html.includes("/vendor/core/webcomponent.min.css"), editor, path);
+      if (editor) assert.equal((await fetch(`${base}/vendor/core/webcomponent.min.css`)).status, 200);
+    }
+  });
+});
