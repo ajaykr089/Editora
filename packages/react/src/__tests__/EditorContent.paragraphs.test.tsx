@@ -46,6 +46,31 @@ describe('editor accessible name', () => {
     expect(content.getAttribute('aria-labelledby')).toBe('body-label');
     expect(content.hasAttribute('aria-label')).toBe(false);
   });
+
+  it('points at an error message and says the content is invalid, for a form', () => {
+    const { container, rerender } = render(<EditoraEditor value="" ariaLabelledBy="body-label" ariaDescribedBy="body-error" ariaInvalid plugins={[]} />);
+    const content = container.querySelector('.rte-content') as HTMLElement;
+    expect(content.getAttribute('aria-describedby')).toBe('body-error');
+    expect(content.getAttribute('aria-invalid')).toBe('true');
+    rerender(<EditoraEditor value="" ariaLabelledBy="body-label" plugins={[]} />);
+    expect(content.hasAttribute('aria-describedby')).toBe(false);
+    expect(content.hasAttribute('aria-invalid')).toBe(false);
+  });
+});
+
+// index.d.ts is written by hand, apart from src/types.ts: ariaLabel and ariaLabelledBy were in the source for a
+// release but missing from the typings, so TypeScript users could not pass them. Every prop must be in both.
+describe('published typings', () => {
+  it('list every editor prop that the source has', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const props = (file: string) => {
+      const text = readFileSync(resolve(__dirname, file), 'utf8');
+      const body = /export interface RichTextEditorProps[^{]*\{([\s\S]*?)\n\}/.exec(text)![1];
+      return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1]).sort();
+    };
+    expect(props('../../index.d.ts')).toEqual(props('../types.ts'));
+  });
 });
 
 describe('controlled editor and its debounced onChange', () => {

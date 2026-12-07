@@ -232,6 +232,8 @@ interface EditorContentProps {
   placeholder?: string;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
   onChange?: (html: string) => void;
   pasteConfig?: {
     clean?: boolean;
@@ -286,6 +288,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
   placeholder,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
+  ariaInvalid,
   onChange,
   pasteConfig,
   contentConfig,
@@ -432,14 +436,21 @@ export const EditorContent: React.FC<EditorContentProps> = ({
         el.removeAttribute('aria-labelledby');
         el.setAttribute('aria-label', ariaLabel?.trim() || placeholder?.trim() || 'Rich text editor');
       }
+      // A hint or an error message, and whether the form found a problem: as on any form field.
+      if (ariaDescribedBy?.trim()) el.setAttribute('aria-describedby', ariaDescribedBy.trim());
+      else el.removeAttribute('aria-describedby');
+      if (ariaInvalid) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
     } else {
       el.removeAttribute('role');
       el.removeAttribute('aria-multiline');
       el.removeAttribute('aria-label');
       el.removeAttribute('aria-labelledby');
+      el.removeAttribute('aria-describedby');
+      el.removeAttribute('aria-invalid');
       el.removeAttribute('aria-disabled');
     }
-  }, [accessibilityConfig?.enableARIA, placeholder, readonly, ariaLabel, ariaLabelledBy]);
+  }, [accessibilityConfig?.enableARIA, placeholder, readonly, ariaLabel, ariaLabelledBy, ariaDescribedBy, ariaInvalid]);
 
   useEffect(() => {
     syncAutoHeight(contentRef.current);
