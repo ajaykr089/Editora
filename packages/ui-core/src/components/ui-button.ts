@@ -915,7 +915,7 @@ export class UIButton extends ElementBase {
     const hasPrefix = hasNamedSlot(this, 'prefix');
     const hasSuffix = hasNamedSlot(this, 'suffix');
     const iconMarkup = !loading && icon
-      ? `<ui-icon class="icon" name="${escapeAttr(icon)}" aria-hidden="true"></ui-icon>`
+      ? `<ui-icon class="icon" name="${escapeAttr(icon)}" decorative aria-hidden="true"></ui-icon>`
       : '';
     const spinnerMarkup = loading ? `<span class="spinner" aria-hidden="true" part="spinner"></span>` : '';
 
