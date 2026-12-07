@@ -1,6 +1,7 @@
 ---
 "@editora/ui-core": minor
 "@editora/ui-react": minor
+"@editora/cli": patch
 ---
 
 New `ui-row` and `ui-col` layout elements, and `Row` and `Col` in React: a 12-column grid (any count with `columns`) in the style of Bootstrap's rows and columns.
@@ -11,3 +12,5 @@ New `ui-row` and `ui-col` layout elements, and `Row` and `Col` in React: a 12-co
 - Values that are not plain CSS are ignored, so attribute text can never reach the element's stylesheet as markup.
 
 Importing `@editora/ui-core/row` also registers `ui-col`. `Row` and `Col` are hook-free and also exported from `@editora/ui-react/server`.
+
+`npx @editora/cli add row` and `add col` install them.
