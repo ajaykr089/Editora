@@ -1,5 +1,18 @@
 # Change Log
 
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [fad2d72]
+- Updated dependencies [dab83aa]
+- Updated dependencies [c65ae5a]
+- Updated dependencies [51701cb]
+- Updated dependencies [9c3ab9a]
+- Updated dependencies [2f73443]
+- Updated dependencies [d037c41]
+  - @editora/ui-core@0.11.0
+
 ## 0.2.4
 
 ### Patch Changes

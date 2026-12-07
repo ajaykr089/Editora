@@ -1,5 +1,24 @@
 # Change Log
 
+## 0.11.0
+
+### Minor Changes
+
+- 9c3ab9a: Form fields have the validation members of a native input: `checkValidity()`, `reportValidity()`, `validity`, `validationMessage`, `willValidate` and `labels`. This applies to `ui-input`, `ui-textarea`, `ui-password-field`, `ui-number-field`, `ui-select`, `ui-multi-select`, `ui-checkbox`, `ui-switch`, `ui-radio-group` and `ui-slider`. A form that would not submit could not say which field was the problem, and form code that calls `field.checkValidity()`, as Angular and Vue form helpers and plain scripts do, threw. The answer is current even right after a script sets the value.
+
+### Patch Changes
+
+- fad2d72: `ui-badge` shows text that is filled in after it is in the page. Angular renders `<ui-badge>{{ status }}</ui-badge>` as an empty text node and sets its value a moment later; the badge had already hidden its empty label and stayed an empty coloured pill. It now follows changes to its text and icon.
+- dab83aa: `ui-checkbox` stays a rounded square with a larger theme radius. Its corners were the theme's `--ui-radius` minus 2px, so a 10px radius gave the 16px box 8px corners: a circle, which reads as a radio button. The corners now stop at 5px; the default theme's 4px is unchanged.
+- c65ae5a: The Vue and Svelte types, the custom elements manifest and the VS Code HTML data now list every attribute of `ui-password-field`, `ui-listbox` and the other elements that take part of their attribute list from a shared constant or a base class. `label`, `name`, `required` and 130 more were missing, so editors offered no completion for them and strict template checks could reject them.
+- 51701cb: Form fields keep focus, and take it from `focus()`:
+
+  - `focus()` on `ui-textarea`, `ui-multi-select`, `ui-slider`, `ui-time-field`, `ui-date-field` and `ui-radio-group` did nothing. It now focuses the control Tab would reach, so code that moves focus to the first field with an error works for every field.
+  - Setting `data-error`, `label` or `description` on a focused `ui-input` or `ui-textarea` (and `label` or `description` on `ui-number-field` and `ui-slider`) rebuilt the control, and focus fell back to the page. The text is now updated in place: an error shown while someone types no longer interrupts them.
+
+- 2f73443: A linked `ui-item` (`<Item href>`) now asks before the browser follows it, with the same cancelable `navigate` event as Sidebar, Breadcrumb and link Button, so `<NavigationProvider>` or your own `navigate` listener can route it. In a single-page app every click on one used to load the whole page again. `aria-current` on the item is now passed on to its link, so screen readers say which entry is the current page.
+- d037c41: `ui-select` keeps a value set before its options exist. Angular's `@for`, or options loaded from a request, add the `<option>`s after `value` is set; the select fell back to the first option and kept it once the options came, so it showed and submitted the wrong choice (an order that was "failed" showed "Paid"). The value asked for is now selected as soon as an option with it appears.
+
 ## 0.10.2
 
 ### Patch Changes

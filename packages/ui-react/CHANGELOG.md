@@ -1,5 +1,19 @@
 # Change Log
 
+## 0.10.1
+
+### Patch Changes
+
+- 2f73443: A linked `ui-item` (`<Item href>`) now asks before the browser follows it, with the same cancelable `navigate` event as Sidebar, Breadcrumb and link Button, so `<NavigationProvider>` or your own `navigate` listener can route it. In a single-page app every click on one used to load the whole page again. `aria-current` on the item is now passed on to its link, so screen readers say which entry is the current page.
+- Updated dependencies [fad2d72]
+- Updated dependencies [dab83aa]
+- Updated dependencies [c65ae5a]
+- Updated dependencies [51701cb]
+- Updated dependencies [9c3ab9a]
+- Updated dependencies [2f73443]
+- Updated dependencies [d037c41]
+  - @editora/ui-core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
