@@ -8,7 +8,7 @@ sidebar_label: Row and Col
 
 `Row` and `Col` lay a page out in columns, in the style of Bootstrap's rows and columns. A row is divided into 12 columns (any count with `columns`), and each `Col` covers some of them. Columns wrap onto a new line when the row is full. The gutter is a real `gap`, so it needs no negative margins and never adds space at the row's edges.
 
-They render the `ui-row` and `ui-col` elements from `@editora/ui-core`, which work the same without React.
+They render the `ui-row` and `ui-col` elements from `@editora/ui-core`, which work the same without React. The [layout system guide](../layout-system.md) shows how they fit with Container, Section, Grid and Flex.
 
 ```tsx
 import { Row, Col } from '@editora/ui-react';
@@ -52,7 +52,7 @@ export function Page() {
 
 ## Responsive
 
-Breakpoints are mobile first: `sm` from 640px, `md` from 768px, `lg` from 1024px, `xl` from 1280px. Set the span for each with the `sm`, `md`, `lg` and `xl` props, or pass `span` an object:
+Breakpoints are mobile first: `sm` from 640px, `md` from 768px, `lg` from 1024px, `xl` from 1280px (a theme can change them, see [custom breakpoints](../layout-system.md#custom-breakpoints)). Set the span for each with the `sm`, `md`, `lg` and `xl` props, or pass `span` an object:
 
 ```tsx
 <Row>
