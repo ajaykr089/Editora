@@ -5,7 +5,7 @@
 
 /** True when there is no text and no embedded or block content: only whitespace, <br> and empty blocks. */
 export function isStructurallyEmpty(el: HTMLElement): boolean {
-  const text = (el.textContent || '').replace(/​/g, '').trim();
+  const text = (el.textContent || '').replace(/\u200B/g, '').trim();
   if (text.length > 0) return false;
   return !el.querySelector('img, video, audio, table, iframe, hr, pre, blockquote, ul, ol, figure, math, svg');
 }
@@ -20,7 +20,7 @@ export function ensureParagraphForTyping(root: HTMLElement): void {
     (node) => node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName !== 'BR'
   );
   if (hasBlock) return;
-  if ((root.textContent || '').replace(/​/g, '').trim()) return;
+  if ((root.textContent || '').replace(/\u200B/g, '').trim()) return;
   const paragraph = document.createElement('p');
   paragraph.appendChild(document.createElement('br'));
   root.replaceChildren(paragraph);
