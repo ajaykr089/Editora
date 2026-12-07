@@ -9,6 +9,25 @@ This directory contains example projects demonstrating different use cases of th
 
 ## 📁 Examples
 
+### App starters
+
+The React, Vue and Angular starters are the same small business app: a landing page, a blog, sign-in, and an admin
+area with a dashboard, orders, posts written with the rich text editor, and settings. The Express starter is a
+server-rendered app built the same way. Copy one to start a project:
+
+| Starter | Stack |
+| --- | --- |
+| [`react-starter/`](react-starter/) | React 19, Vite, React Router, `@editora/ui-react` and copied blocks |
+| [`vue-starter/`](vue-starter/) | Vue 3, Vite, Vue Router, Editora web components |
+| [`angular-starter/`](angular-starter/) | Angular 22 (standalone, signals, zoneless), Editora web components |
+| [`express-starter/`](express-starter/) | Express and EJS, server-rendered forms, no build step |
+
+```bash
+cd examples/vue-starter
+npm install
+npm run dev
+```
+
 ### 1. Basic React Example (`basic/`)
 Simple React editor setup with essential plugins. Great for getting started with Editora in React applications.
 
