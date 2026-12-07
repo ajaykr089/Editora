@@ -643,46 +643,46 @@ function initTextColorPlugin(): void {
       }
 
       .rte-inline-color-picker.rte-theme-dark {
-        background: #1f2937;
-        border: 1px solid #4b5563;
+        background: var(--editora-page-menu, #1f2937);
+        border: 1px solid var(--editora-page-field-border, #4b5563);
         box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-picker-header {
-        border-bottom-color: #3b4657;
+        border-bottom-color: var(--editora-page-border, #3b4657);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-picker-title {
-        color: #e2e8f0;
+        color: var(--editora-page-text, #e2e8f0);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-picker-close {
-        color: #94a3b8;
+        color: var(--editora-page-text-muted, #94a3b8);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-picker-close:hover {
-        color: #f8fafc;
+        color: var(--editora-page-text, #f8fafc);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-preview-section {
-        background-color: #111827;
-        border-color: #4b5563;
+        background-color: var(--editora-page-content, #111827);
+        border-color: var(--editora-page-field-border, #4b5563);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-preview-label {
-        color: #cbd5e1;
+        color: var(--editora-page-text, #cbd5e1);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-section-label {
-        color: #9fb0c6;
+        color: var(--editora-page-text-muted, #9fb0c6);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-swatch {
-        border-color: #4b5563;
+        border-color: var(--editora-page-field-border, #4b5563);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-swatch:hover {
-        border-color: #7a8ba5;
+        border-color: var(--editora-page-field-border, #7a8ba5);
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
       }
 
@@ -693,13 +693,13 @@ function initTextColorPlugin(): void {
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-input-native,
       .rte-inline-color-picker.rte-theme-dark .rte-color-input-text {
-        background: #111827;
-        border-color: #4b5563;
-        color: #e2e8f0;
+        background: var(--editora-page-content, #111827);
+        border-color: var(--editora-page-field-border, #4b5563);
+        color: var(--editora-page-text, #e2e8f0);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-input-text::placeholder {
-        color: #94a3b8;
+        color: var(--editora-page-text-muted, #94a3b8);
       }
 
       .rte-inline-color-picker.rte-theme-dark .rte-color-input-text:focus {

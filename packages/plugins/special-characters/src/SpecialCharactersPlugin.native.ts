@@ -203,12 +203,12 @@ const injectStyles = (): void => {
 
     .special-characters-overlay.rte-ui-theme-dark {
       --rte-sc-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-sc-dialog-bg: #202938;
-      --rte-sc-dialog-text: #e8effc;
-      --rte-sc-border: #49566c;
-      --rte-sc-subtle-bg: #2a3444;
-      --rte-sc-subtle-hover: #344256;
-      --rte-sc-muted-text: #a5b1c5;
+      --rte-sc-dialog-bg: var(--editora-page-menu, #202938);
+      --rte-sc-dialog-text: var(--editora-page-text, #e8effc);
+      --rte-sc-border: var(--editora-page-field-border, #49566c);
+      --rte-sc-subtle-bg: var(--editora-page-menu, #2a3444);
+      --rte-sc-subtle-hover: var(--editora-page-button-hover, #344256);
+      --rte-sc-muted-text: var(--editora-page-text, #a5b1c5);
       --rte-sc-accent: #1f6feb;
       --rte-sc-accent-strong: #4598f4;
       --rte-sc-ring: rgba(88, 166, 255, 0.22);

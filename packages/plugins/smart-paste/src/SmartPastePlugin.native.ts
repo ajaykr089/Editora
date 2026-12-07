@@ -1628,7 +1628,7 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
     .${PANEL_CLASS}.rte-smart-paste-theme-dark {
-      border-color: #566275;
+      border-color: var(--editora-page-field-border, #566275);
     }
 
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
@@ -1664,9 +1664,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark {
-      border-color: #334155;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
       box-shadow: 0 20px 46px rgba(2, 6, 23, 0.68);
     }
 
@@ -1681,8 +1681,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-header {
-      border-color: #1e293b;
-      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      border-color: var(--editora-page-border, #1e293b);
+      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
     }
 
     .rte-smart-paste-title {
@@ -1717,9 +1717,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-icon-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-icon-btn:hover,
@@ -1745,7 +1745,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-status {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-smart-paste-controls {
@@ -1787,15 +1787,15 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn:hover,
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn:focus-visible {
-      border-color: #475569;
-      background: #1e293b;
+      border-color: var(--editora-page-field-border, #475569);
+      background: var(--editora-page-menu, #1e293b);
     }
 
     .rte-smart-paste-profile {
@@ -1812,7 +1812,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-profile-heading {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-smart-paste-profile-grid {
@@ -1845,9 +1845,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-chip {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-chip.active {
@@ -1866,8 +1866,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-metrics {
-      border-color: #334155;
-      background: #0b1220;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
     }
 
     .rte-smart-paste-report-title {
@@ -1885,7 +1885,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-empty {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-smart-paste-report {
@@ -1914,7 +1914,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-line dt {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-smart-paste-shortcut {
@@ -1924,7 +1924,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-smart-paste-live {

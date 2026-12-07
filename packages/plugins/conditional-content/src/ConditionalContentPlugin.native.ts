@@ -680,8 +680,8 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-conditional-block,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-block,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-block {
-      background: #111827;
-      border-color: #334155;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-header,
@@ -690,20 +690,20 @@ function ensureStylesInjected(): void {
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-else-label,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-header,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-else-label {
-      background: #0f172a;
-      border-color: #334155;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-summary,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-summary,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-summary {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-meta,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-meta,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-meta {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-chip,
@@ -725,15 +725,15 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-conditional-body,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-body,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-body {
-      background: #1f2937;
-      color: #e2e8f0;
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-dialog,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog {
-      background: #1f2937;
-      border-color: #334155;
+      background: var(--editora-page-menu, #1f2937);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-dialog-header,
@@ -742,8 +742,8 @@ function ensureStylesInjected(): void {
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog-footer,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-header,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-footer {
-      background: #111827;
-      border-color: #334155;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-border, #334155);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-dialog-title,
@@ -755,13 +755,13 @@ function ensureStylesInjected(): void {
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-title,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-field label,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-checkbox {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-help,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-help,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-help {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-field input[type="text"],
@@ -770,9 +770,9 @@ function ensureStylesInjected(): void {
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-btn,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-field input[type="text"],
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-btn-primary,
@@ -800,16 +800,16 @@ function ensureStylesInjected(): void {
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .${FLOATING_TOOLBAR_CLASS},
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark {
       background: rgba(17, 24, 39, 0.98);
-      border-color: #334155;
+      border-color: var(--editora-page-border, #334155);
       box-shadow: 0 14px 30px rgba(2, 6, 23, 0.5);
     }
 
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
     .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark .rte-conditional-float-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn[data-action="delete"],

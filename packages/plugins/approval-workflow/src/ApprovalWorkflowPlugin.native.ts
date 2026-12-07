@@ -1063,7 +1063,7 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
     .${PANEL_CLASS}.rte-approval-theme-dark {
-      border-color: #566275;
+      border-color: var(--editora-page-field-border, #566275);
     }
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button svg,
@@ -1111,9 +1111,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark {
-      background: #0f172a;
-      color: #e2e8f0;
-      border-color: #334155;
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
+      border-color: var(--editora-page-border, #334155);
       box-shadow: 0 20px 40px rgba(2, 6, 23, 0.5);
     }
 
@@ -1127,8 +1127,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-header {
-      border-bottom-color: #334155;
-      background: #111827;
+      border-bottom-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
     }
 
     .rte-approval-title {
@@ -1164,9 +1164,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-icon-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-icon-btn:hover,
@@ -1190,7 +1190,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-summary {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-approval-controls {
@@ -1235,9 +1235,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-btn {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-btn-primary {
@@ -1256,7 +1256,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-form {
-      border-color: #334155;
+      border-color: var(--editora-page-border, #334155);
     }
 
     .rte-approval-label {
@@ -1286,9 +1286,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-field {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-approval-section {
@@ -1298,7 +1298,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-section {
-      border-color: #334155;
+      border-color: var(--editora-page-border, #334155);
     }
 
     .rte-approval-section-title {
@@ -1332,8 +1332,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-item {
-      border-color: #334155;
-      background: #111827;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
     }
 
     .rte-approval-item-head {
@@ -1355,7 +1355,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-item-time {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-approval-item-message {
@@ -1374,8 +1374,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-empty {
-      border-color: #334155;
-      color: #94a3b8;
+      border-color: var(--editora-page-border, #334155);
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-approval-shortcut {
@@ -1385,7 +1385,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-approval-theme-dark .rte-approval-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-approval-live {

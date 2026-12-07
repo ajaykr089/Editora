@@ -379,12 +379,12 @@ function injectEmojiDialogStyles(): void {
 
     .emojis-overlay.rte-ui-theme-dark {
       --rte-emoji-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-emoji-dialog-bg: #202938;
-      --rte-emoji-dialog-text: #e8effc;
-      --rte-emoji-border: #49566c;
-      --rte-emoji-subtle-bg: #2a3444;
-      --rte-emoji-subtle-hover: #344256;
-      --rte-emoji-muted-text: #a5b1c5;
+      --rte-emoji-dialog-bg: var(--editora-page-menu, #202938);
+      --rte-emoji-dialog-text: var(--editora-page-text, #e8effc);
+      --rte-emoji-border: var(--editora-page-field-border, #49566c);
+      --rte-emoji-subtle-bg: var(--editora-page-menu, #2a3444);
+      --rte-emoji-subtle-hover: var(--editora-page-button-hover, #344256);
+      --rte-emoji-muted-text: var(--editora-page-text, #a5b1c5);
       --rte-emoji-accent: #1f6feb;
       --rte-emoji-accent-strong: #4598f4;
       --rte-emoji-ring: rgba(88, 166, 255, 0.22);

@@ -1064,35 +1064,35 @@ function injectEmbedDialogStyles(): void {
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-content {
-      background: #1f2937;
-      border: 1px solid #4b5563;
-      color: #e2e8f0;
+      background: var(--editora-page-menu, #1f2937);
+      border: 1px solid var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e2e8f0);
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-header,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-footer {
-      background: #222d3a;
-      border-color: #3b4657;
+      background: var(--editora-page-menu, #222d3a);
+      border-color: var(--editora-page-border, #3b4657);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-header h3,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-label,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-checkbox-label {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-buttons {
-      border-right-color: #3b4657;
+      border-right-color: var(--editora-page-border, #3b4657);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button {
-      color: #a8b5c8;
+      color: var(--editora-page-text-muted, #a8b5c8);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button:hover {
-      background: #334155;
-      color: #f8fafc;
+      background: var(--editora-page-button, #334155);
+      color: var(--editora-page-text, #f8fafc);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button.active {
@@ -1104,14 +1104,14 @@ function injectEmbedDialogStyles(): void {
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-select,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-textarea {
-      background: #111827;
-      border-color: #4b5563;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input::placeholder,
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-textarea::placeholder {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input:focus,
@@ -1122,13 +1122,13 @@ function injectEmbedDialogStyles(): void {
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-constrain-btn {
-      background: #111827;
-      border-color: #4b5563;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-constrain-btn:hover {
-      background: #334155;
+      background: var(--editora-page-button, #334155);
       border-color: #58a6ff;
     }
 
@@ -1139,14 +1139,14 @@ function injectEmbedDialogStyles(): void {
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-secondary {
-      background: #334155;
-      border-color: #4b5563;
-      color: #e2e8f0;
+      background: var(--editora-page-button, #334155);
+      border-color: var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-secondary:hover {
-      background: #475569;
-      border-color: #64748b;
+      background: var(--editora-page-button, #475569);
+      border-color: var(--editora-page-field-border, #64748b);
     }
 
     .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-primary {

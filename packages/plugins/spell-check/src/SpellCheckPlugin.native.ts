@@ -154,9 +154,9 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spell-check-panel {
-      border-color: #4b5563;
-      background: #1f2937;
-      color: #e5e7eb;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #e5e7eb);
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
     }
 
@@ -170,7 +170,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-header {
-      border-bottom-color: #374151;
+      border-bottom-color: var(--editora-page-border, #374151);
     }
 
     .rte-spellcheck-title {
@@ -186,7 +186,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-subtitle {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     .rte-spellcheck-close {
@@ -210,12 +210,12 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-close {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     .editora-theme-dark .rte-spellcheck-close:hover {
       background: rgba(255, 255, 255, 0.08);
-      color: #f3f4f6;
+      color: var(--editora-page-text, #f3f4f6);
     }
 
     .rte-spellcheck-stats {
@@ -227,7 +227,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-stats {
-      border-bottom-color: #374151;
+      border-bottom-color: var(--editora-page-border, #374151);
     }
 
     .rte-spellcheck-stat {
@@ -240,8 +240,8 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-stat {
-      background: #111827;
-      border-color: #374151;
+      background: var(--editora-page-content, #111827);
+      border-color: var(--editora-page-border, #374151);
     }
 
     .rte-spellcheck-stat-label {
@@ -252,7 +252,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-stat-label {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     .rte-spellcheck-stat-value {
@@ -262,7 +262,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-stat-value {
-      color: #f3f4f6;
+      color: var(--editora-page-text, #f3f4f6);
     }
 
     .rte-spellcheck-list {
@@ -309,9 +309,9 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-empty {
-      color: #9ca3af;
-      border-color: #4b5563;
-      background: #111827;
+      color: var(--editora-page-text-muted, #9ca3af);
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-content, #111827);
     }
 
     .editora-theme-dark .rte-spellcheck-list {
@@ -319,16 +319,16 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-list::-webkit-scrollbar-track {
-      background: #1f2937;
+      background: var(--editora-page-menu, #1f2937);
     }
 
     .editora-theme-dark .rte-spellcheck-list::-webkit-scrollbar-thumb {
-      background: #4b5563;
-      border-color: #1f2937;
+      background: var(--editora-page-button, #4b5563);
+      border-color: var(--editora-page-border, #1f2937);
     }
 
     .editora-theme-dark .rte-spellcheck-list::-webkit-scrollbar-thumb:hover {
-      background: #64748b;
+      background: var(--editora-page-button, #64748b);
     }
 
     .rte-spellcheck-item {
@@ -339,8 +339,8 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-item {
-      border-color: #4b5563;
-      background: #111827;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-content, #111827);
     }
 
     .rte-spell-check-panel .rte-spellcheck-word-header {
@@ -371,7 +371,7 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-word-header {
-      color: #e5e7eb !important;
+      color: var(--editora-page-text, #e5e7eb) !important;
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-word {
@@ -399,8 +399,8 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-suggestions {
-      border-top-color: #374151;
-      color: #d1d5db !important;
+      border-top-color: var(--editora-page-border, #374151);
+      color: var(--editora-page-text, #d1d5db) !important;
     }
 
     .rte-spell-check-panel .rte-spellcheck-suggestions.show {
@@ -447,13 +447,13 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-btn {
-      border-color: #4b5563;
-      background: #1f2937;
-      color: #f3f4f6 !important;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #f3f4f6) !important;
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-btn:hover {
-      background: #374151;
+      background: var(--editora-page-button, #374151);
     }
 
     .editora-theme-dark .rte-spell-check-panel .rte-spellcheck-btn.primary {
@@ -495,18 +495,18 @@ function ensureSpellCheckStyles(): void {
     }
 
     .editora-theme-dark .rte-spellcheck-menu {
-      background: #1f2937;
-      border-color: #4b5563;
-      color: #e5e7eb;
+      background: var(--editora-page-menu, #1f2937);
+      border-color: var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e5e7eb);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     }
 
     .editora-theme-dark .rte-spellcheck-menu-item:hover {
-      background: #374151;
+      background: var(--editora-page-button, #374151);
     }
 
     .editora-theme-dark .rte-spellcheck-menu-item.meta {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     .editora-theme-dark .rte-spellcheck-menu-item.positive {
@@ -514,23 +514,23 @@ function ensureSpellCheckStyles(): void {
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel {
-      border-color: #4b5563;
-      background: #1f2937;
-      color: #e5e7eb;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #e5e7eb);
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-header {
-      border-bottom-color: #374151;
+      border-bottom-color: var(--editora-page-border, #374151);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-subtitle {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-item {
-      border-color: #4b5563;
-      background: #111827;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-content, #111827);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-list {
@@ -538,20 +538,20 @@ function ensureSpellCheckStyles(): void {
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-list::-webkit-scrollbar-track {
-      background: #1f2937;
+      background: var(--editora-page-menu, #1f2937);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-list::-webkit-scrollbar-thumb {
-      background: #4b5563;
-      border-color: #1f2937;
+      background: var(--editora-page-button, #4b5563);
+      border-color: var(--editora-page-border, #1f2937);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-list::-webkit-scrollbar-thumb:hover {
-      background: #64748b;
+      background: var(--editora-page-button, #64748b);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-word-header {
-      color: #e5e7eb !important;
+      color: var(--editora-page-text, #e5e7eb) !important;
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-word {
@@ -559,18 +559,18 @@ function ensureSpellCheckStyles(): void {
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-suggestions {
-      border-top-color: #374151;
-      color: #d1d5db !important;
+      border-top-color: var(--editora-page-border, #374151);
+      color: var(--editora-page-text, #d1d5db) !important;
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-btn {
-      border-color: #4b5563;
-      background: #1f2937;
-      color: #f3f4f6 !important;
+      border-color: var(--editora-page-field-border, #4b5563);
+      background: var(--editora-page-menu, #1f2937);
+      color: var(--editora-page-text, #f3f4f6) !important;
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-btn:hover {
-      background: #374151;
+      background: var(--editora-page-button, #374151);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spell-check-panel .rte-spellcheck-btn.primary {
@@ -580,18 +580,18 @@ function ensureSpellCheckStyles(): void {
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-menu {
-      background: #1f2937;
-      border-color: #4b5563;
-      color: #e5e7eb;
+      background: var(--editora-page-menu, #1f2937);
+      border-color: var(--editora-page-field-border, #4b5563);
+      color: var(--editora-page-text, #e5e7eb);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-menu-item:hover {
-      background: #374151;
+      background: var(--editora-page-button, #374151);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-menu-item.meta {
-      color: #9ca3af;
+      color: var(--editora-page-text-muted, #9ca3af);
     }
 
     :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-spellcheck-menu-item.positive {

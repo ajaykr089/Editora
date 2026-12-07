@@ -920,8 +920,8 @@ function ensureTableToolbarStylesInjected(): void {
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .table-toolbar,
     .table-toolbar.rte-theme-dark {
-      background: linear-gradient(180deg, #2f3844 0%, #2a323c 100%);
-      border-color: #4d596b;
+      background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
+      border-color: var(--editora-page-border, #4d596b);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-divider,
@@ -930,7 +930,7 @@ function ensureTableToolbarStylesInjected(): void {
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn,
     .table-toolbar.rte-theme-dark .toolbar-icon-btn {
-      color: #d7deea;
+      color: var(--editora-page-text, #d7deea);
       border-color: transparent;
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg,
@@ -955,9 +955,9 @@ function ensureTableToolbarStylesInjected(): void {
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:hover:not(:disabled),
     .table-toolbar.rte-theme-dark .toolbar-icon-btn:hover:not(:disabled) {
-      background: #3a4554;
-      border-color: #607088;
-      color: #f3f8ff;
+      background: var(--editora-page-button-hover, #3a4554);
+      border-color: var(--editora-page-field-border, #607088);
+      color: var(--editora-page-text, #f3f8ff);
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:active:not(:disabled),
     .table-toolbar.rte-theme-dark .toolbar-icon-btn:active:not(:disabled) {
@@ -967,7 +967,7 @@ function ensureTableToolbarStylesInjected(): void {
     }
     :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:disabled,
     .table-toolbar.rte-theme-dark .toolbar-icon-btn:disabled {
-      color: #7f8ca1;
+      color: var(--editora-page-text-muted, #7f8ca1);
     }
     @media (max-width: 768px) {
       .table-toolbar {

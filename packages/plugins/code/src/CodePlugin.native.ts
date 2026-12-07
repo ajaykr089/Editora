@@ -290,31 +290,31 @@ const SOURCE_EDITOR_CSS = `/* Source Editor Dialog Styles */
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-modal {
   background: #1e1e1e;
-  color: #f8f9fa;
-  border: 1px solid #434d5f;
+  color: var(--editora-page-text, #f8f9fa);
+  border: 1px solid var(--editora-page-field-border, #434d5f);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-header,
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-footer {
-  background: #2a3442;
-  border-color: #434d5f;
+  background: var(--editora-page-menu, #2a3442);
+  border-color: var(--editora-page-field-border, #434d5f);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-header h2 {
-  color: #f8f9fa;
+  color: var(--editora-page-text, #f8f9fa);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-toolbar-btn,
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-fullscreen-btn,
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-close-btn {
-  color: #c1cede;
+  color: var(--editora-page-text-muted, #c1cede);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-toolbar-btn:hover:not(:disabled),
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-fullscreen-btn:hover,
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-close-btn:hover {
-  background: #404a5a;
-  color: #f8fafc;
+  background: var(--editora-page-button-hover, #404a5a);
+  color: var(--editora-page-text, #f8fafc);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-toolbar-btn.active {
@@ -328,11 +328,11 @@ const SOURCE_EDITOR_CSS = `/* Source Editor Dialog Styles */
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-loading,
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-footer-info {
-  color: #cbd5e1;
+  color: var(--editora-page-text, #cbd5e1);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-spinner {
-  border-color: #3f4b60;
+  border-color: var(--editora-page-border, #3f4b60);
   border-top-color: #58a6ff;
 }
 
@@ -349,14 +349,14 @@ const SOURCE_EDITOR_CSS = `/* Source Editor Dialog Styles */
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-btn-cancel {
-  background: #334155;
-  border-color: #475569;
-  color: #f1f5f9;
+  background: var(--editora-page-button, #334155);
+  border-color: var(--editora-page-field-border, #475569);
+  color: var(--editora-page-text, #f1f5f9);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-btn-cancel:hover:not(:disabled) {
-  background: #475569;
-  border-color: #64748b;
+  background: var(--editora-page-button, #475569);
+  border-color: var(--editora-page-field-border, #64748b);
 }
 
 .rte-source-editor-overlay.rte-theme-dark .rte-source-editor-btn-save {

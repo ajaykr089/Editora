@@ -370,22 +370,22 @@ const showMathDialog = async (
   const palette = isDarkTheme
     ? {
       overlay: 'rgba(0, 0, 0, 0.62)',
-      dialogBg: '#1f2937',
-      border: '#3b4657',
-      panelBg: '#222d3a',
-      fieldBg: '#111827',
-      fieldBorder: '#4b5563',
-      text: '#e2e8f0',
-      muted: '#94a3b8',
-      templateBtnBg: '#273244',
-      templateBtnHover: '#334155',
+      dialogBg: 'var(--editora-page-menu, #1f2937)',
+      border: 'var(--editora-page-border, #3b4657)',
+      panelBg: 'var(--editora-page-menu, #222d3a)',
+      fieldBg: 'var(--editora-page-content, #111827)',
+      fieldBorder: 'var(--editora-page-field-border, #4b5563)',
+      text: 'var(--editora-page-text, #e2e8f0)',
+      muted: 'var(--editora-page-text-muted, #94a3b8)',
+      templateBtnBg: 'var(--editora-page-button-hover, #273244)',
+      templateBtnHover: 'var(--editora-page-button, #334155)',
       templateBtnText: '#dbe7f7',
-      templateSubText: '#9fb0c6',
-      previewBg: '#111827',
-      previewText: '#cbd5e1',
-      cancelBg: '#334155',
-      cancelText: '#e2e8f0',
-      cancelBorder: '#4b5563',
+      templateSubText: 'var(--editora-page-text-muted, #9fb0c6)',
+      previewBg: 'var(--editora-page-content, #111827)',
+      previewText: 'var(--editora-page-text, #cbd5e1)',
+      cancelBg: 'var(--editora-page-button, #334155)',
+      cancelText: 'var(--editora-page-text, #e2e8f0)',
+      cancelBorder: 'var(--editora-page-field-border, #4b5563)',
       insertBg: '#3b82f6',
       insertHover: '#2563eb',
       invalid: '#f87171',
@@ -562,7 +562,7 @@ const showMathDialog = async (
   };
   closeBtn.onmouseover = () => {
     closeBtn.style.color = '#f8fafc';
-    closeBtn.style.background = isDarkTheme ? '#334155' : '#e5e7eb';
+    closeBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #334155)' : '#e5e7eb';
     closeBtn.style.borderRadius = '4px';
   };
   closeBtn.onmouseout = () => {
@@ -570,7 +570,7 @@ const showMathDialog = async (
     closeBtn.style.background = 'none';
   };
   cancelBtn.onmouseover = () => {
-    cancelBtn.style.background = isDarkTheme ? '#475569' : '#f3f4f6';
+    cancelBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #475569)' : '#f3f4f6';
   };
   cancelBtn.onmouseout = () => {
     cancelBtn.style.background = palette.cancelBg;

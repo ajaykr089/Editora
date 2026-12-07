@@ -1225,12 +1225,12 @@ function ensureStylesInjected(): void {
 
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-toolbar-group-items.track-changes,
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .editora-toolbar-group-items.track-changes {
-      border-color: #566275;
+      border-color: var(--editora-page-field-border, #566275);
     }
 
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-toolbar-group-items.track-changes .rte-toolbar-button,
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .editora-toolbar-group-items.track-changes .editora-toolbar-button {
-      border-right-color: #566275;
+      border-right-color: var(--editora-page-field-border, #566275);
     }
 
     .rte-toolbar-button[data-command="toggleTrackChanges"].active,

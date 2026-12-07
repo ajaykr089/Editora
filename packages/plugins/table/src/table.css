@@ -235,19 +235,19 @@ th:hover > .resize-handle {
    ============================================ */
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) :is(.rte-table, :where(.rte-content, .editora-content) table) {
-  border-color: #607088;
-  background: #24303c;
-  color: #e6eefb;
+  border-color: var(--editora-page-field-border, #607088);
+  background: var(--editora-page-content, #24303c);
+  color: var(--editora-page-text, #e6eefb);
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) :is(.rte-table td, .rte-table th, :where(.rte-content, .editora-content) table td, :where(.rte-content, .editora-content) table th) {
-  border-color: #607088;
-  color: #e6eefb;
+  border-color: var(--editora-page-field-border, #607088);
+  color: var(--editora-page-text, #e6eefb);
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) :is(.rte-table th, :where(.rte-content, .editora-content) table th) {
-  background: linear-gradient(180deg, #3b4553 0%, #333d4a 100%);
-  color: #f3f8ff;
+  background: linear-gradient(180deg, var(--editora-page-button, #3b4553) 0%, var(--editora-page-button, #333d4a) 100%);
+  color: var(--editora-page-text, #f3f8ff);
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) :is(.rte-table tr:hover, :where(.rte-content, .editora-content) table tr:hover) {
@@ -260,18 +260,18 @@ th:hover > .resize-handle {
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) :is(.rte-table td[contenteditable]:empty::before, :where(.rte-content, .editora-content) table td[contenteditable]:empty::before) {
-  color: #94a3b8;
+  color: var(--editora-page-text-muted, #94a3b8);
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) .table-toolbar {
-  background: linear-gradient(180deg, #2f3844 0%, #2a323c 100%);
-  border-color: #4d596b;
+  background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
+  border-color: var(--editora-page-border, #4d596b);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 .table-toolbar.rte-theme-dark {
-  background: linear-gradient(180deg, #2f3844 0%, #2a323c 100%);
-  border-color: #4d596b;
+  background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
+  border-color: var(--editora-page-border, #4d596b);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
@@ -284,12 +284,12 @@ th:hover > .resize-handle {
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn {
-  color: #d7deea;
+  color: var(--editora-page-text, #d7deea);
   border-color: transparent;
 }
 
 .table-toolbar.rte-theme-dark .toolbar-icon-btn {
-  color: #d7deea;
+  color: var(--editora-page-text, #d7deea);
   border-color: transparent;
 }
 
@@ -332,15 +332,15 @@ th:hover > .resize-handle {
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:hover:not(:disabled) {
-  background: #3a4554;
-  border-color: #607088;
-  color: #f3f8ff;
+  background: var(--editora-page-button-hover, #3a4554);
+  border-color: var(--editora-page-field-border, #607088);
+  color: var(--editora-page-text, #f3f8ff);
 }
 
 .table-toolbar.rte-theme-dark .toolbar-icon-btn:hover:not(:disabled) {
-  background: #3a4554;
-  border-color: #607088;
-  color: #f3f8ff;
+  background: var(--editora-page-button-hover, #3a4554);
+  border-color: var(--editora-page-field-border, #607088);
+  color: var(--editora-page-text, #f3f8ff);
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:active:not(:disabled) {
@@ -356,11 +356,11 @@ th:hover > .resize-handle {
 }
 
 :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:disabled {
-  color: #7f8ca1;
+  color: var(--editora-page-text-muted, #7f8ca1);
 }
 
 .table-toolbar.rte-theme-dark .toolbar-icon-btn:disabled {
-  color: #7f8ca1;
+  color: var(--editora-page-text-muted, #7f8ca1);
 }
 
 /* Responsive table */

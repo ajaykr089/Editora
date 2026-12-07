@@ -2021,9 +2021,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark {
-      border-color: #334155;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
       box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
     }
 
@@ -2038,8 +2038,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-header {
-      border-color: #1e293b;
-      background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+      border-color: var(--editora-page-border, #1e293b);
+      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
     }
 
     .rte-translation-title {
@@ -2074,9 +2074,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-icon-btn {
-      border-color: #475569;
-      background: #0f172a;
-      color: #e2e8f0;
+      border-color: var(--editora-page-field-border, #475569);
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-icon-btn:hover,
@@ -2113,7 +2113,7 @@ function ensureStylesInjected(): void {
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-source-label,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-target-label {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-translation-select {
@@ -2133,9 +2133,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-select {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-translation-summary,
@@ -2150,7 +2150,7 @@ function ensureStylesInjected(): void {
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-summary,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-helper,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-translation-actions {
@@ -2195,9 +2195,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-btn {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-btn-primary {
@@ -2225,8 +2225,8 @@ function ensureStylesInjected(): void {
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segments-wrap,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-preview-wrap,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issues-wrap {
-      border-color: #334155;
-      background: #0b1220;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
     }
 
     .rte-translation-subtitle {
@@ -2237,7 +2237,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-subtitle {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-translation-segments {
@@ -2272,8 +2272,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-item {
-      border-color: #334155;
-      background: #111827;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-item.locked {
@@ -2305,11 +2305,11 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-meta {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-text {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-translation-segment-lock {
@@ -2339,8 +2339,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-lock {
-      border-color: #334155;
-      background: #111827;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
     }
 
     .rte-translation-preview-block {
@@ -2371,14 +2371,14 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-preview-label {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-source-preview,
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-target-preview {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-translation-issues {
@@ -2417,9 +2417,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue {
-      border-color: #334155;
-      background: #111827;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue.error {
@@ -2450,11 +2450,11 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue-message {
-      color: #e2e8f0;
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue-suggestion {
-      color: #cbd5e1;
+      color: var(--editora-page-text, #cbd5e1);
     }
 
     .rte-translation-empty {

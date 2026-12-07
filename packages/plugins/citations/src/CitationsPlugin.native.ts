@@ -1664,7 +1664,7 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations,
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations,
     .${PANEL_CLASS}.rte-citations-theme-dark {
-      border-color: #566275;
+      border-color: var(--editora-page-field-border, #566275);
     }
 
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations .rte-toolbar-button[data-command="refreshCitations"] svg,
@@ -1703,9 +1703,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark {
-      background: #0f172a;
-      color: #e2e8f0;
-      border-color: #334155;
+      background: var(--editora-page-content, #0f172a);
+      color: var(--editora-page-text, #e2e8f0);
+      border-color: var(--editora-page-border, #334155);
       box-shadow: 0 20px 40px rgba(2, 6, 23, 0.5);
     }
 
@@ -1719,8 +1719,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-header {
-      border-bottom-color: #334155;
-      background: #111827;
+      border-bottom-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #111827);
     }
 
     .rte-citations-title {
@@ -1756,9 +1756,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-icon-btn {
-      background: #0f172a;
-      border-color: #475569;
-      color: #e2e8f0;
+      background: var(--editora-page-content, #0f172a);
+      border-color: var(--editora-page-field-border, #475569);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-icon-btn:hover,
@@ -1782,7 +1782,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-status {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-citations-grid {
@@ -1823,9 +1823,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-field {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .rte-citations-controls {
@@ -1865,9 +1865,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-btn {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-btn-primary {
@@ -1883,7 +1883,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent {
-      border-color: #334155;
+      border-color: var(--editora-page-border, #334155);
     }
 
     .rte-citations-recent-heading {
@@ -1951,9 +1951,9 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-btn {
-      border-color: #334155;
-      background: #0b1220;
-      color: #e2e8f0;
+      border-color: var(--editora-page-border, #334155);
+      background: var(--editora-page-content, #0b1220);
+      color: var(--editora-page-text, #e2e8f0);
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-delete {
@@ -1975,7 +1975,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-meta {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-citations-empty {
@@ -1987,8 +1987,8 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-empty {
-      border-color: #334155;
-      color: #94a3b8;
+      border-color: var(--editora-page-border, #334155);
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-citations-shortcut {
@@ -1998,7 +1998,7 @@ function ensureStylesInjected(): void {
     }
 
     .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-shortcut {
-      color: #94a3b8;
+      color: var(--editora-page-text-muted, #94a3b8);
     }
 
     .rte-citations-status {
