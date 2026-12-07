@@ -250,16 +250,23 @@ describe("blog posts", () => {
       body:
         '<p onclick="x()">Hi<img src=x onerror="alert(1)"></p><script>alert(2)</script>' +
         '<a href="javascript:alert(3)">bad</a> <a href="https://example.com" target="_blank">good</a>' +
-        '<h1>Title</h1><p style="color:red; text-align:center">Centred</p><iframe src="https://evil.example"></iframe>',
+        '<h1>Title</h1><p style="color:red; text-align:center">Centred</p><iframe src="https://evil.example"></iframe>' +
+        "<p><b>Bold</b> and <i>italic</i></p><h5>Small heading</h5>" +
+        "<table><tbody><tr><td>One</td></tr></tbody></table><table><tbody><tr><td>Two</td></tr></tbody></table>",
     });
     assert.equal(res.status, 302);
     const page = await agent().get("/blog/clean-me");
-    const prose = page.text.split('<div class="prose">')[1].split("</div>")[0];
+    const prose = page.text.split('<div class="prose">')[1].split("</article>")[0];
     for (const bad of ["onclick", "onerror", "<img", "<script", "javascript:", "<iframe", "color:red", "<h1"])
       assert.ok(!prose.includes(bad), `kept ${bad}`);
     assert.match(prose, /<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">good<\/a>/);
     assert.match(prose, /<h2>Title<\/h2>/);
     assert.match(prose, /<p style="text-align:center">Centred<\/p>/);
+    // The editor's <b>, <i> and smallest headings become the tags the blog uses.
+    assert.match(prose, /<p><strong>Bold<\/strong> and <em>italic<\/em><\/p><h4>Small heading<\/h4>/);
+    // Each table scrolls on its own, in a named region the keyboard can reach.
+    assert.match(prose, /<div class="table-scroll" role="region" aria-label="Table 1" tabindex="0"><table><tbody><tr><td>One<\/td><\/tr><\/tbody><\/table><\/div>/);
+    assert.match(prose, /aria-label="Table 2" tabindex="0"><table>/);
   });
 
   it("refuses a post without a title or with an empty editor, and keeps what was typed", async () => {

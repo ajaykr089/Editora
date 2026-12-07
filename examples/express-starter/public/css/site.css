@@ -578,8 +578,14 @@ main:focus {
   width: 100%;
   border-collapse: collapse;
   font-size: 15px;
-  display: block;
+}
+/* Each table is in a region that scrolls sideways (lib/sanitize.js withScrollingTables). */
+.prose .table-scroll {
+  margin: 0 0 1em;
   overflow-x: auto;
+}
+.prose .table-scroll table {
+  margin: 0;
 }
 .prose th,
 .prose td {

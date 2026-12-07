@@ -7,7 +7,8 @@
         <h1 class="page-title"><%= post.title %></h1>
         <p class="muted small"><time datetime="<%= post.publishedAt.toISOString() %>"><%= format.date(post.publishedAt) %></time> · <%= post.author %></p>
         <%# The body was cleaned by lib/sanitize.js when it was saved, so it is written out as HTML here. %>
-        <div class="prose"><%- post.body %></div>
+        <%# The body was cleaned by lib/sanitize.js when it was stored, so it is printed as HTML. %>
+        <div class="prose"><%- withScrollingTables(post.body) %></div>
       </article>
     </main>
     <%- include('partials/site-footer') %>

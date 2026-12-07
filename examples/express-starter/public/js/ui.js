@@ -68,7 +68,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showToggle
 
 // Forms with data-confirm ask first, in an Editora alert dialog. Without JavaScript they post straight away,
 // so the server never relies on the question. data-confirm-when="refunded" asks only when the form's
-// status field is set to that value.
+// status field is set to that value. data-confirm-tone="danger" marks a question about something that cannot
+// be undone.
 const alerts = createAlertDialogManager();
 document.addEventListener("submit", async (event) => {
   const form = event.target;
@@ -84,6 +85,7 @@ document.addEventListener("submit", async (event) => {
     description: form.dataset.confirmDescription,
     confirmText: form.dataset.confirmText || "Continue",
     cancelText: "Cancel",
+    tone: form.dataset.confirmTone || "warning",
   });
   if (answer.action !== "confirm") return;
   form.dataset.confirmed = "true";

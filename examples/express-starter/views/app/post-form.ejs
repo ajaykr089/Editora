@@ -39,7 +39,7 @@
             <ui-card>
               <%# data-confirm asks first (public/js/ui.js); without JavaScript the form posts straight away. %>
               <form method="post" action="/app/posts/<%= post.id %>/delete" class="danger-zone"
-                  data-confirm="Delete “<%= post.title %>”?" data-confirm-text="Delete post" data-confirm-description="The post is removed from the blog and cannot be brought back.">
+                  data-confirm="Delete “<%= post.title %>”?" data-confirm-text="Delete post" data-confirm-tone="danger" data-confirm-description="The post is removed from the blog and cannot be brought back.">
                 <input type="hidden" name="_csrf" value="<%= csrf %>" />
                 <div>
                   <h2>Delete this post</h2>

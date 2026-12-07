@@ -6,7 +6,7 @@ import sanitizeHtml from "sanitize-html";
 
 const OPTIONS = {
   allowedTags: [
-    "p", "br", "h2", "h3", "h4", "strong", "b", "em", "i", "u", "s", "del", "mark", "sub", "sup", "code", "pre",
+    "p", "br", "h2", "h3", "h4", "strong", "em", "u", "s", "del", "mark", "sub", "sup", "code", "pre",
     "blockquote", "ul", "ol", "li", "a", "hr", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption",
   ],
   allowedAttributes: {
@@ -25,8 +25,14 @@ const OPTIONS = {
   allowedSchemes: ["http", "https", "mailto"],
   allowProtocolRelative: false,
   transformTags: {
-    // The page's own title is the <h1>, so a heading 1 in the body becomes a heading 2.
+    // The page's own title is the <h1>, so a heading 1 in the body becomes a heading 2, and the editor's
+    // smallest headings become the smallest one the blog styles; dropping them would leave loose text.
     h1: "h2",
+    h5: "h4",
+    h6: "h4",
+    // The editor's bold and italic buttons write <b> and <i>; store the tags that carry the meaning.
+    b: "strong",
+    i: "em",
     // Links that open a new tab cannot reach back into this page.
     a: (tagName, attribs) => ({
       tagName,
@@ -40,6 +46,18 @@ const OPTIONS = {
 /** The HTML to store and show: only what the post editor can make. */
 export function cleanHtml(html) {
   return sanitizeHtml(String(html ?? ""), OPTIONS).trim();
+}
+
+/**
+ * Cleaned post HTML, ready to show: each table goes in a region that scrolls sideways when the table is wider
+ * than the page, so the table itself can fill the width. Done when showing, not storing, so the editor gets
+ * back exactly what it wrote. Only call this on HTML that cleanHtml has made.
+ */
+export function withScrollingTables(html) {
+  let n = 0;
+  return String(html ?? "")
+    .replace(/<table\b/g, () => `<div class="table-scroll" role="region" aria-label="Table ${++n}" tabindex="0"><table`)
+    .replace(/<\/table>/g, "</table></div>");
 }
 
 /** The text of some HTML, on one line, for summaries and search. */

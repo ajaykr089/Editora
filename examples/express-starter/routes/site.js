@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { format } from "../lib/data.js";
 import { excerpt, findPublishedPost, listPosts } from "../lib/posts.js";
+import { withScrollingTables } from "../lib/sanitize.js";
 
 const PLANS = [
   {
@@ -84,7 +85,7 @@ export function siteRoutes() {
   router.get("/blog/:slug", (req, res, next) => {
     const post = findPublishedPost(req.params.slug);
     if (!post) return next(); // the 404 page
-    res.render("post", { title: post.title, description: excerpt(post, 160), post, format });
+    res.render("post", { title: post.title, description: excerpt(post, 160), post, format, withScrollingTables });
   });
 
   return router;

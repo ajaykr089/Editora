@@ -19,7 +19,7 @@
             <ui-card>
               <h2 class="card-title">Status</h2>
               <form method="post" action="/app/orders/<%= order.id.slice(1) %>/status" class="stack"
-                  data-confirm-when="refunded" data-confirm="Refund order <%= order.id %>?" data-confirm-text="Refund"
+                  data-confirm-when="refunded" data-confirm="Refund order <%= order.id %>?" data-confirm-text="Refund" data-confirm-tone="danger"
                   data-confirm-description="The customer gets <%= format.money(order.total) %> back. Payments are not real in this starter.">
                 <input type="hidden" name="_csrf" value="<%= csrf %>" />
                 <ui-select name="status" label="Status" value="<%= order.status %>">
