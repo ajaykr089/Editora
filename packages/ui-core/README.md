@@ -40,6 +40,10 @@
 
 ## What's new
 
+**0.10** (2026-12-07): form fields set from script send their new value at once (`field.value = x; form.requestSubmit()`
+sent the old value, so a filled-in password field could submit empty), and `ui-card` no longer clips a select menu or
+tooltip that opens past its edge.
+
 **0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
 
 - **Headless controllers** in `@editora/ui-core/headless`, giving WAI-ARIA behaviour on your own markup: `createDialog`, `createPopover`, `createMenu`, `createContextMenu`, `createTabs`, `createListbox`, `createSelect`, `createCombobox`, `createAccordion`, `createCollapsible`, `createTooltip`, `createHoverCard`, `createToggleGroup`, `createToolbar`, `createCheckbox`, `createSwitch`, `createRadioGroup`, `createSlider`, `createNavigationMenu`, `createScrollArea` and `createToaster`. The form controls join native forms (FormData, `required`, reset).

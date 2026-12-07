@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -8,6 +8,23 @@ keywords: [release notes, new components, headless, blocks, shadcn, radix, chang
 # What's new
 
 ## In the editor
+
+`@editora/core` **1.5** makes [`<editora-editor>` a form field](./editor/web-component/index.md#in-a-form): give it a
+`name` and its HTML is sent with the form, like a textarea. `required`, form reset, a disabled fieldset, `value`,
+`checkValidity()` and `reportValidity()` work as on a native field, and `aria-describedby` and `aria-invalid` reach the
+editable area so a screen reader reads your error message.
+
+On a dark Editora UI page (`<html data-theme="dark">`), a dark editor now takes the page's colours for its toolbar,
+menus and writing area, and with `@editora/plugins` 1.4.2 so do the plugin dialogs (link, table, emoji, comments and
+the rest). Toolbar menus open in the top layer, so the editor's edges no longer hide them.
+
+```bash
+npm install @editora/core@^1.5.0 @editora/plugins@^1.4.2
+```
+
+`@editora/ui-core` **0.10.2**: fields set from script send their new value at once, and `ui-card` no longer clips a
+select menu that opens past its edge.
+
 
 `@editora/plugins` 1.3 adds two plugins that every modern editor has:
 
