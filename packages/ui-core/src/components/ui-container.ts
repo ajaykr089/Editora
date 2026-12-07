@@ -152,7 +152,9 @@ export class UIContainer extends ElementBase {
     let size = (this.getAttribute('size') || 'md');
     if (!validSizes.includes(size)) size = 'md';
     const cls = `container ${size}`;
-    this.setContent(`<style>${style}</style><div class="${cls}" role="group" aria-label="Container"><slot></slot></div>`);
+    // No role: a width wrapper is not a group, and a generic 'Container' label on every page section
+    // was only noise for screen readers.
+    this.setContent(`<style>${style}</style><div class="${cls}" part="container"><slot></slot></div>`);
     this._observeResize();
   }
 

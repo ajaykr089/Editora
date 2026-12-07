@@ -392,4 +392,14 @@ describe('layout primitives (ui-box / ui-flex / ui-grid / ui-masonry-grid / ui-s
       el.remove();
     }
   });
+
+  it('ui-container adds nothing to the accessibility tree', async () => {
+    const el = document.createElement('ui-container');
+    document.body.appendChild(el);
+    await flushRender();
+    const inner = el.shadowRoot!.querySelector('.container')!;
+    expect(inner.hasAttribute('role')).toBe(false);
+    expect(inner.hasAttribute('aria-label')).toBe(false);
+    el.remove();
+  });
 });
