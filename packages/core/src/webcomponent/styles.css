@@ -463,6 +463,15 @@
   z-index: 1000;
 }
 
+/* An open menu is a popover in the top layer (ToolbarRenderer places it under its button). Undo the
+   browser's popover defaults: centred in the viewport, its own border, padding and colours. */
+.editora-toolbar-dropdown-menu[popover] {
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  color: inherit;
+}
+
 .editora-theme-dark .editora-toolbar-dropdown-menu {
   background: #29323d;
   border-color: #4d596b;

@@ -623,14 +623,54 @@ export class ToolbarRenderer {
     const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
     const isOpen = () => menu.style.display === "block";
 
+    // The toolbar row and the editor clip their content (overflow: hidden), and the menu used to sit inside
+    // them below its button: it opened but could not be seen. An open menu now goes to the top layer as a
+    // popover where the browser has them, placed under its button in viewport coordinates; elsewhere the
+    // same fixed coordinates still take it out of the clipping boxes.
+    const canPopover = typeof (menu as any).showPopover === "function";
+    if (canPopover) menu.setAttribute("popover", "manual");
+    const place = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const rtl = getComputedStyle(trigger).direction === "rtl";
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
+      const gap = 4;
+      const below = anchor.bottom + gap;
+      const top = below + height > window.innerHeight && anchor.top - gap - height >= 0 ? anchor.top - gap - height : below;
+      let left = rtl ? anchor.right - width : anchor.left;
+      left = Math.max(gap, Math.min(left, window.innerWidth - width - gap));
+      menu.style.setProperty("position", "fixed");
+      menu.style.setProperty("top", `${Math.round(top)}px`);
+      menu.style.setProperty("left", `${Math.round(left)}px`);
+    };
+    let shown = false;
+    const follow = () => place();
+    const show = () => {
+      if (canPopover && !menu.matches(":popover-open")) (menu as any).showPopover();
+      place();
+      window.addEventListener("scroll", follow, true);
+      window.addEventListener("resize", follow);
+    };
+    const hide = () => {
+      if (canPopover && menu.matches(":popover-open")) (menu as any).hidePopover();
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+
     // The menu is opened and closed by setting its display from several places; follow the display, not the callers.
     const observer = new MutationObserver(() => {
-      trigger.setAttribute("aria-expanded", isOpen() ? "true" : "false");
+      const open = isOpen();
+      trigger.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open === shown) return; // placing the menu changes its style too
+      shown = open;
+      if (open) show();
+      else hide();
     });
     observer.observe(menu, { attributes: true, attributeFilter: ["style"] });
     const previousCleanup = (container as any)._cleanupDropdown as (() => void) | undefined;
     (container as any)._cleanupDropdown = () => {
       observer.disconnect();
+      hide();
       previousCleanup?.();
     };
 
