@@ -47,6 +47,7 @@ body.editora-theme-dark,
   --editora-page-button-active: var(--ui-color-primary);
   --editora-page-border: var(--ui-color-border);
   --editora-page-border-strong: var(--ui-color-fill-active);
+  --editora-page-field-border: var(--ui-color-field-border, var(--ui-color-border));
   --editora-page-text: var(--ui-color-text);
   --editora-page-text-strong: var(--ui-color-text-strong, var(--ui-color-text));
   --editora-page-text-muted: var(--ui-color-muted);
@@ -74,6 +75,31 @@ body.editora-theme-dark,
   --editora-dark-content-end: var(--editora-page-content, #1c232e);
   --editora-dark-menu: var(--editora-page-menu, #29323d);
   --editora-dark-separator: var(--editora-page-border-strong, #4d596b);
+  /* The shared --rte-color-* tokens that content and plugin styles use (blockquote, tables, panels). Core
+     bundles only the light theme's values, so in a dark editor they stayed light: a blockquote was near
+     white with pale text. Same values as @editora/themes dark.css, following a dark page's colours. */
+  --rte-color-primary: var(--editora-page-button-active, #58a6ff);
+  --rte-color-primary-hover: #4b9cf8;
+  --rte-color-secondary: #9aa4b2;
+  --rte-color-success: #4ecb71;
+  --rte-color-danger: #ff7b72;
+  --rte-color-warning: #f2cc60;
+  --rte-color-info: #58a6ff;
+  --rte-color-text-primary: var(--editora-page-text, #ecf3ff);
+  --rte-color-text-secondary: var(--editora-page-text, #c5d0df);
+  --rte-color-text-muted: var(--editora-page-text-muted, #8f9bb0);
+  --rte-color-text-inverse: #0f1722;
+  --rte-color-bg-primary: var(--editora-page-content, #1d242d);
+  --rte-color-bg-secondary: var(--editora-page-surface, #2b333d);
+  --rte-color-bg-tertiary: var(--editora-page-button, #36404c);
+  --rte-color-bg-hover: var(--editora-page-button-hover, #414c5b);
+  --rte-color-bg-active: var(--editora-page-border-strong, #556277);
+  --rte-color-border: var(--editora-page-border, #475263);
+  --rte-color-border-light: var(--editora-page-border, #3c4656);
+  --rte-color-border-focus: var(--editora-page-button-active, #58a6ff);
+  --rte-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --rte-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --rte-shadow-lg: 0 14px 24px rgba(0, 0, 0, 0.45);
   background: var(--editora-page-content, linear-gradient(180deg, #1b2330 0%, #1c2430 100%));
   color: var(--editora-dark-text);
   border-color: var(--editora-dark-border);
