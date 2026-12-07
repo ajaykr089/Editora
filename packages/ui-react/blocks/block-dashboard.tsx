@@ -1,5 +1,4 @@
 // block: A dashboard overview: four metric cards, a revenue chart and recent activity.
-import * as React from 'react';
 import { Badge, Box, Card, Chart, Heading, Item, ItemGroup, Text } from '@editora/ui-react';
 
 export type DashboardMetric = { label: string; value: string; change: string; positive?: boolean };

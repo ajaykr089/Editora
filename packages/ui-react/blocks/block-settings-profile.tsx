@@ -37,7 +37,7 @@ export function SettingsProfileBlock({ defaultValues = {}, onSave }: SettingsPro
       <Card>
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
           <Flex style={{ gap: 14, alignItems: 'center' }}>
-            <Avatar initials={(defaultValues.name || 'You').slice(0, 2).toUpperCase()} size="lg" />
+            <Avatar initials={(defaultValues.name || 'You').split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()} size="lg" />
             <Button type="button" variant="secondary" size="sm">Change photo</Button>
           </Flex>
           <Box style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>

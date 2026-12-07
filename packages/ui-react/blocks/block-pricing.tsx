@@ -1,6 +1,6 @@
 // block: A pricing section: three plans, a monthly/yearly switch, feature lists and a highlighted plan.
 import * as React from 'react';
-import { Badge, Box, Button, Card, Flex, Heading, Switch, Text } from '@editora/ui-react';
+import { Badge, Button, Card, Flex, Heading, Switch, Text } from '@editora/ui-react';
 
 export type PricingPlan = {
   id: string;
