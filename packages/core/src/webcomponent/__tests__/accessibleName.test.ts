@@ -70,3 +70,31 @@ describe('<editora-editor> accessible name', () => {
     expect(content.hasAttribute('aria-label')).toBe(false);
   });
 });
+
+describe('<editora-editor> description and invalid state', () => {
+  beforeAll(() => {
+    (document as any).execCommand ??= () => false;
+    (RichTextEditorElement as any).__globalPluginLoader = new PluginLoader();
+    if (!customElements.get('editora-editor')) {
+      customElements.define('editora-editor', RichTextEditorElement);
+    }
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('gives the host aria-describedby and aria-invalid to the textbox, which is what screen readers read', async () => {
+    const { el, content } = await mount({ 'aria-describedby': 'body-error', 'aria-invalid': 'true' });
+    expect(content.getAttribute('aria-describedby')).toBe('body-error');
+    expect(content.getAttribute('aria-invalid')).toBe('true');
+
+    el.setAttribute('aria-describedby', 'body-hint body-error');
+    el.setAttribute('aria-invalid', 'false');
+    expect(content.getAttribute('aria-describedby')).toBe('body-hint body-error');
+    expect(content.hasAttribute('aria-invalid')).toBe(false);
+
+    el.removeAttribute('aria-describedby');
+    expect(content.hasAttribute('aria-describedby')).toBe(false);
+  });
+});
