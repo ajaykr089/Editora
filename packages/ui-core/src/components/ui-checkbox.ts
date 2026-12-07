@@ -5,7 +5,8 @@ const style = `
   :host {
     --ui-checkbox-size: 16px;
     --ui-checkbox-hit-area: 24px;
-    --ui-checkbox-radius: calc(var(--ui-radius, 6px) - 2px);
+    /* Follows the theme's radius, but a 16px box with 8px corners is a circle and reads as a radio button. */
+    --ui-checkbox-radius: clamp(0px, calc(var(--ui-radius, 6px) - 2px), 5px);
     /* An unchecked box is only its outline: 3:1 against the page (was about 1.9:1). */
     --ui-checkbox-border: 1px solid var(--ui-color-field-border, color-mix(in srgb, var(--ui-color-text, #0f172a) 52%, var(--ui-color-surface, #ffffff)));
     --ui-checkbox-background: var(--ui-bg, var(--color-panel-solid, var(--ui-color-surface, #ffffff)));
