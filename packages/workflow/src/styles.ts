@@ -312,7 +312,8 @@ export const WORKFLOW_CSS = String.raw`
 .ewf[data-mode="run"] .ewf-zoom .ewf-zoom-fit { border-left-color: var(--ewf-float-border); }
 .ewf-zoom-value { font-size: 12px; font-variant-numeric: tabular-nums; width: 40px; text-align: center; color: var(--ewf-text); }
 .ewf[data-mode="run"] .ewf-zoom-value { font-variant-numeric: normal; }
-.ewf-legend { position: absolute; left: 28px; top: 24px; display: flex; gap: 16px; font-size: 12px; color: var(--ewf-muted); pointer-events: none; }
+/* The legend sits on a patch of canvas so steps scrolled under it stay readable; its text keeps the mockup's 28/24 spot. */
+.ewf-legend { position: absolute; left: 20px; top: 18px; padding: 6px 8px; border-radius: 8px; background: var(--ewf-canvas); display: flex; flex-wrap: wrap; gap: 4px 16px; max-width: calc(100% - 40px); font-size: 12px; color: var(--ewf-muted); pointer-events: none; }
 .ewf-legend span { display: flex; align-items: center; gap: 6px; }
 .ewf-legend-taken { width: 16px; height: 2px; background: var(--ewf-taken); }
 .ewf-legend-muted { width: 16px; height: 0; border-top: 2px dashed var(--ewf-not-taken); }
@@ -433,7 +434,9 @@ textarea.ewf-control { height: 76px; padding: 8px 10px; resize: vertical; line-h
   .ewf-td-bar { display: none; }
   .ewf-td-step { width: auto; flex: 1 1 0; min-width: 0; }
   .ewf-td-time { width: 72px; padding-right: 0; }
-  .ewf-header { gap: 8px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+  /* The buttons wrap onto a second row rather than scroll out of sight. */
+  .ewf-header { flex-wrap: wrap; height: auto; min-height: 56px; gap: 8px; padding: 10px 12px; }
+  .ewf[data-mode="run"] .ewf-header { padding: 10px 12px; }
   .ewf-header .ewf-meta, .ewf-header .ewf-badge, .ewf-header .ewf-crumb, .ewf-header .ewf-sep { display: none; }
   .ewf-header .ewf-btn:has(.ewf-i) { padding: 0 8px; }
   .ewf-header .ewf-btn:has(.ewf-i) .ewf-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
