@@ -126,6 +126,7 @@ npx @editora/cli init ui-react toast
 | `ui-sortable` | drag-and-drop lists and boards on their own: `@editora/ui-sortable` |
 | `toast` | `@editora/toast` |
 | `icons`, `react-icons` | `@editora/icons`, `@editora/react-icons` |
+| `workflow` | the workflow builder: `@editora/workflow` |
 | `ai-review`, `agent`, `authorship`, `collaboration` | the editor's AI, authorship and real-time packages |
 | `paste-cleaner`, `content-a11y`, `rich-text-convert`, `email-html`, `docx` | the content tools |
 | `ui-testing` | `@editora/ui-testing`, as a development dependency |
