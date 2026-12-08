@@ -135,20 +135,34 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   notAnOption: '{value} is not one of the {field} options',
   issueCount: '{count} problems',
   workflowIssue: 'Workflow',
+  stepsSelected: '{count} steps selected',
+  stepsPasted: '{count} steps pasted',
+  groupHint: 'Drag one to move them all',
+  copy: 'Copy',
+  cut: 'Cut',
+  paste: 'Paste',
+  selectAll: 'Select all',
+  openSettings: 'Open settings',
 };
 
 type Selection = { kind: 'node' | 'edge'; id: string } | null;
 
+/** Marks clipboard text as steps copied from a workflow builder. */
+const CLIP_KEY = 'editora-workflow';
+const CLIP_MIME = 'application/x-editora-workflow+json';
+
 export interface WorkflowEventMap {
   change: { graph: WorkflowGraph; change: WorkflowChange };
-  select: { id: string | null; kind: 'node' | 'edge' | null };
+  /** `ids` lists every selected step, when several are. */
+  select: { id: string | null; kind: 'node' | 'edge' | null; ids: string[] };
   action: WorkflowActionDetail;
   issues: { issues: WorkflowIssue[] };
 }
 
 type Drag =
   | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number; moved: boolean }
-  | { kind: 'node' | 'note'; id: string; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean }
+  | { kind: 'node' | 'note'; id: string; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean; group?: Array<{ id: string; x: number; y: number }> }
+  | { kind: 'marquee'; start: Point; base: string[]; moved: boolean }
   | { kind: 'connect'; from: string; start: Point }
   | { kind: 'minimap'; scale: number; ox: number; oy: number };
 
@@ -236,6 +250,11 @@ export class WorkflowBuilder {
   private historyTimer: ReturnType<typeof setTimeout> | null = null;
   private types = new Map<string, WorkflowStepType>();
   private selection: Selection = null;
+  /** Every selected step, when two or more are; `selection` is the one the keyboard and the panel follow. */
+  private picked = new Set<string>();
+  /** The last steps copied, for the menu's Paste when the system clipboard cannot be read. */
+  private clip: string | null = null;
+  private pasteCount = 0;
   private runSelection: string | null = null;
   private view = { x: 0, y: 0, zoom: 1 };
   private inspectorTab: 'settings' | 'input' | 'output' = 'settings';
@@ -292,6 +311,7 @@ export class WorkflowBuilder {
     nodes?: HTMLElement;
     overlay?: HTMLElement;
     minimap?: HTMLElement;
+    marquee?: HTMLElement;
     zoomValue?: HTMLElement;
     undo?: HTMLButtonElement;
     toolSelect?: HTMLButtonElement;
@@ -315,6 +335,9 @@ export class WorkflowBuilder {
     this.el = { root };
     this.shadowRoot.append(root);
     root.addEventListener('keydown', this.onKeyDown);
+    root.addEventListener('copy', this.onCopy as EventListener);
+    root.addEventListener('cut', this.onCut as EventListener);
+    root.addEventListener('paste', this.onPaste as EventListener);
     root.addEventListener('pointerdown', this.onRootPointerDown, true);
     this.ensureRunSelection();
     this.refreshIssues(false);
@@ -408,6 +431,43 @@ export class WorkflowBuilder {
     if (id && findNode(this.graph, id)) this.setSelection({ kind: 'node', id });
     else if (id && findEdge(this.graph, id)) this.setSelection({ kind: 'edge', id });
     else this.setSelection(null);
+  }
+
+  /** The ids of the selected steps: several after Shift-click or a selection box, one, or none. */
+  getSelectedSteps(): string[] {
+    return this.selectedSteps();
+  }
+
+  /** Selects these steps (unknown ids are left out). */
+  selectSteps(ids: string[]): void {
+    if (this.mode === 'run') return;
+    this.pickSteps(ids.filter((id) => findNode(this.graph, id)));
+  }
+
+  /** Removes several steps and their lines in one undo step. */
+  removeSteps(ids: string[]): void {
+    this.removeStepsInternal(ids.filter((id) => findNode(this.graph, id)));
+  }
+
+  /**
+   * The given steps (by default the selected ones) and the lines between them, as the text Copy puts on the
+   * clipboard. Returns null when there is nothing to copy.
+   */
+  copySteps(ids: string[] = this.selectedSteps()): string | null {
+    const keep = new Set(ids.filter((id) => findNode(this.graph, id)));
+    if (!keep.size) return null;
+    const nodes = this.graph.nodes.filter((n) => keep.has(n.id)).map((n) => clone(n));
+    const edges = this.graph.edges.filter((e) => keep.has(e.from) && keep.has(e.to)).map((e) => clone(e));
+    return JSON.stringify({ [CLIP_KEY]: 1, nodes, edges });
+  }
+
+  /**
+   * Adds steps from `copySteps` text, with new ids, and selects them: next to the originals when they are in this
+   * workflow, otherwise in the middle of the view, or with their top-left corner at `at`. Steps of a type this
+   * builder does not know are left out. Returns the new ids.
+   */
+  pasteSteps(text: string, at?: Point): string[] {
+    return this.pasteInternal(text, at);
   }
 
   /** Adds a step: below `after` (connected to it), at `x`/`y`, or in the middle of the view. Returns its id. */
@@ -614,8 +674,8 @@ export class WorkflowBuilder {
     return step > 0 ? Math.round(n / step) * step : Math.round(n);
   }
 
-  private format(template: string, values: Record<string, string>): string {
-    return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
+  private format(template: string, values: Record<string, string | number>): string {
+    return template.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
   }
 
   private selectionExists(sel: NonNullable<Selection>): boolean {
@@ -704,9 +764,39 @@ export class WorkflowBuilder {
     if (this.el.undo) this.el.undo.disabled = !this.canUndo;
   }
 
+  private selectedSteps(): string[] {
+    if (this.picked.size) return this.graph.nodes.filter((n) => this.picked.has(n.id)).map((n) => n.id);
+    return this.selection?.kind === 'node' ? [this.selection.id] : [];
+  }
+
+  /** Selects several steps (one or none falls back to a plain selection). */
+  private pickSteps(ids: string[], primary?: string, focus = false): void {
+    const unique = [...new Set(ids)];
+    if (unique.length < 2) {
+      this.setSelection(unique.length ? { kind: 'node', id: unique[0] } : null, focus);
+      return;
+    }
+    const lead = primary && unique.includes(primary) ? primary : unique[unique.length - 1];
+    const same = unique.length === this.picked.size && unique.every((id) => this.picked.has(id)) && this.selection?.id === lead;
+    this.picked = new Set(unique);
+    this.selection = { kind: 'node', id: lead };
+    if (!same) {
+      this.flushHistory();
+      this.renderNodes();
+      this.renderEdges();
+      this.renderOverlay();
+      this.renderMinimap();
+      this.renderInspector();
+      this.emit('select', { id: lead, kind: 'node', ids: this.selectedSteps() });
+      this.announce(this.format(this.labels.stepsSelected, { count: unique.length }));
+    }
+    if (focus) this.nodeEls.get(lead)?.focus();
+  }
+
   private setSelection(sel: Selection, focus = false): void {
-    const same = sel?.kind === this.selection?.kind && sel?.id === this.selection?.id;
+    const same = sel?.kind === this.selection?.kind && sel?.id === this.selection?.id && !this.picked.size;
     this.selection = sel;
+    this.picked.clear();
     if (!same) {
       this.inspectorTab = 'settings';
       this.flushHistory();
@@ -715,7 +805,7 @@ export class WorkflowBuilder {
       this.renderOverlay();
       this.renderMinimap();
       this.renderInspector();
-      this.emit('select', { id: sel?.id ?? null, kind: sel?.kind ?? null });
+      this.emit('select', { id: sel?.id ?? null, kind: sel?.kind ?? null, ids: sel?.kind === 'node' ? [sel.id] : [] });
     }
     if (focus && sel?.kind === 'node') this.nodeEls.get(sel.id)?.focus();
   }
@@ -1172,6 +1262,7 @@ export class WorkflowBuilder {
     );
 
     vp.addEventListener('pointerdown', this.onPointerDown);
+    vp.addEventListener('contextmenu', this.onContextMenu);
     vp.addEventListener('pointermove', this.onPointerMove);
     vp.addEventListener('pointerup', this.onPointerUp);
     vp.addEventListener('pointercancel', this.onPointerUp);
@@ -1253,11 +1344,11 @@ export class WorkflowBuilder {
     const title = this.titleOf(node);
     const type = this.typeOf(node);
     const run = this.mode === 'run';
-    const selected = run ? this.runSelection === node.id : this.selection?.kind === 'node' && this.selection.id === node.id;
+    const selected = run ? this.runSelection === node.id : this.picked.has(node.id) || (this.selection?.kind === 'node' && this.selection.id === node.id);
     const classes = ['ewf-node'];
     if (condition) classes.push('ewf-node--condition');
     if (selected) classes.push('is-selected');
-    if (this.drag?.kind === 'node' && this.drag.id === node.id && this.drag.moved) classes.push('is-dragging');
+    if (this.drag?.kind === 'node' && this.drag.moved && (this.drag.id === node.id || this.drag.group?.some((g) => g.id === node.id))) classes.push('is-dragging');
     el.style.left = `${node.x}px`;
     el.style.top = `${node.y}px`;
     el.style.width = `${size.width}px`;
@@ -1632,10 +1723,20 @@ export class WorkflowBuilder {
         this.selectRunStep(id);
         return;
       }
-      this.setSelection({ kind: 'node', id });
+      if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+        // Shift- or ⌘-click adds a step to the selection, or takes it out.
+        const ids = this.selectedSteps();
+        this.pickSteps(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id], id);
+        ev.preventDefault();
+        return;
+      }
+      const inGroup = this.picked.has(id);
+      if (inGroup) this.selection = { kind: 'node', id };
+      else this.setSelection({ kind: 'node', id });
       const node = findNode(this.graph, id)!;
       if (!this.opts.readOnly) {
-        this.drag = { kind: 'node', id, startX: ev.clientX, startY: ev.clientY, nodeX: node.x, nodeY: node.y, moved: false };
+        const group = inGroup ? this.selectedSteps().map((gid) => findNode(this.graph, gid)!).map((n) => ({ id: n.id, x: n.x, y: n.y })) : undefined;
+        this.drag = { kind: 'node', id, startX: ev.clientX, startY: ev.clientY, nodeX: node.x, nodeY: node.y, moved: false, group };
         this.capture(vp, ev);
       }
       return;
@@ -1661,9 +1762,34 @@ export class WorkflowBuilder {
       this.setTool('select');
       return;
     }
+    if (ev.shiftKey && this.mode === 'edit') {
+      // Shift-drag on the canvas draws a selection box; a plain drag still pans.
+      const start = this.clientToWorld(ev.clientX, ev.clientY, false);
+      if (start) {
+        this.drag = { kind: 'marquee', start, base: this.selectedSteps(), moved: false };
+        this.capture(vp, ev);
+        ev.preventDefault();
+        return;
+      }
+    }
     this.drag = { kind: 'pan', startX: ev.clientX, startY: ev.clientY, viewX: this.view.x, viewY: this.view.y, moved: false };
     this.capture(vp, ev);
   };
+
+  private marqueeRect(d: Extract<Drag, { kind: 'marquee' }>, ev: PointerEvent): Rect | null {
+    const p = this.clientToWorld(ev.clientX, ev.clientY, false);
+    if (!p) return null;
+    return { x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), width: Math.abs(p.x - d.start.x), height: Math.abs(p.y - d.start.y) };
+  }
+
+  private marqueeHits(r: Rect): string[] {
+    return this.graph.nodes
+      .filter((n) => {
+        const b = this.rectOf(n);
+        return b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y;
+      })
+      .map((n) => n.id);
+  }
 
   private capture(el: HTMLElement, ev: PointerEvent): void {
     try {
@@ -1683,6 +1809,24 @@ export class WorkflowBuilder {
     if (d.kind === 'connect') {
       const p = this.clientToWorld(ev.clientX, ev.clientY, false);
       if (p) this.el.preview?.setAttribute('d', `M ${d.start.x} ${d.start.y} L ${p.x} ${p.y}`);
+      return;
+    }
+    if (d.kind === 'marquee') {
+      const r = this.marqueeRect(d, ev);
+      if (!r || (!d.moved && Math.hypot(r.width, r.height) * this.view.zoom < 3)) return;
+      d.moved = true;
+      let box = this.el.marquee;
+      if (!box?.isConnected) {
+        box = h('div', { class: 'ewf-marquee', 'aria-hidden': 'true' });
+        this.el.world?.append(box);
+        this.el.marquee = box;
+      }
+      box.style.left = `${r.x}px`;
+      box.style.top = `${r.y}px`;
+      box.style.width = `${r.width}px`;
+      box.style.height = `${r.height}px`;
+      const hits = new Set([...d.base, ...this.marqueeHits(r)]);
+      for (const [id, el] of this.nodeEls) el.classList.toggle('is-selected', hits.has(id));
       return;
     }
     const dx = ev.clientX - d.startX;
@@ -1709,15 +1853,20 @@ export class WorkflowBuilder {
       this.renderNotes();
       return;
     }
-    const node = findNode(this.graph, d.id);
-    if (!node) return;
-    node.x = x;
-    node.y = y;
-    const el = this.nodeEls.get(d.id);
-    if (el) {
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.classList.add('is-dragging');
+    const moves = d.group
+      ? d.group.map((g) => ({ id: g.id, x: this.snap(g.x + dx / this.view.zoom), y: this.snap(g.y + dy / this.view.zoom) }))
+      : [{ id: d.id, x, y }];
+    for (const m of moves) {
+      const node = findNode(this.graph, m.id);
+      if (!node) continue;
+      node.x = m.x;
+      node.y = m.y;
+      const el = this.nodeEls.get(m.id);
+      if (el) {
+        el.style.left = `${m.x}px`;
+        el.style.top = `${m.y}px`;
+        el.classList.add('is-dragging');
+      }
     }
     this.renderEdges();
     this.renderOverlay();
@@ -1733,6 +1882,14 @@ export class WorkflowBuilder {
       if (!d.moved && this.mode === 'edit') this.setSelection(null);
       return;
     }
+    if (d.kind === 'marquee') {
+      this.el.marquee?.remove();
+      if (!d.moved) return;
+      const r = this.marqueeRect(d, ev);
+      this.pickSteps([...d.base, ...(r ? this.marqueeHits(r) : [])]);
+      this.renderNodes();
+      return;
+    }
     if (d.kind === 'connect') {
       this.el.preview?.setAttribute('d', '');
       const p = this.clientToWorld(ev.clientX, ev.clientY, false);
@@ -1741,10 +1898,14 @@ export class WorkflowBuilder {
       return;
     }
     if (d.kind === 'node' || d.kind === 'note') {
-      this.nodeEls.get(d.id)?.classList.remove('is-dragging');
+      const ids = d.kind === 'node' && d.group ? d.group.map((g) => g.id) : [d.id];
+      for (const id of ids) this.nodeEls.get(id)?.classList.remove('is-dragging');
       if (d.moved) {
-        this.mutate('move', [d.id], () => undefined, false);
+        this.mutate('move', ids, () => undefined, false);
         this.renderOverlay();
+      } else if (d.kind === 'node' && d.group) {
+        // A plain click on one of several selected steps selects just that one.
+        this.setSelection({ kind: 'node', id: d.id });
       }
     }
   };
@@ -1920,16 +2081,28 @@ export class WorkflowBuilder {
       this.el.search.focus();
       return;
     }
+    if ((ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) && (nodeId || inCanvas)) {
+      ev.preventDefault();
+      const edgeId = target.closest?.('[data-edge-id]')?.getAttribute('data-edge-id') ?? undefined;
+      this.openContextMenu(target, { nodeId, edgeId });
+      return;
+    }
+    if (mod && key === 'a' && (nodeId || inCanvas || target === this.el.root)) {
+      ev.preventDefault();
+      this.pickSteps(this.graph.nodes.map((n) => n.id), this.selection?.kind === 'node' ? this.selection.id : undefined);
+      return;
+    }
     if (this.opts.readOnly) return;
     if ((ev.key === 'Delete' || ev.key === 'Backspace') && this.selection && (nodeId || inCanvas || target === this.el.root)) {
       ev.preventDefault();
-      if (this.selection.kind === 'node') this.removeNodeInternal(this.selection.id, true);
+      if (this.picked.size) this.removeStepsInternal(this.selectedSteps(), true);
+      else if (this.selection.kind === 'node') this.removeNodeInternal(this.selection.id, true);
       else this.disconnect(this.selection.id);
       return;
     }
     if (mod && key === 'd' && this.selection?.kind === 'node') {
       ev.preventDefault();
-      this.duplicate(this.selection.id);
+      this.duplicateSteps(this.selectedSteps());
       return;
     }
     if (nodeId && /^Arrow/.test(ev.key)) {
@@ -1938,18 +2111,21 @@ export class WorkflowBuilder {
         this.focusNeighbour(nodeId, ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : -1);
         return;
       }
-      const node = findNode(this.graph, nodeId)!;
       const step = ev.shiftKey ? 16 : Math.max(this.opts.snap ?? 4, 1);
-      if (ev.key === 'ArrowLeft') node.x -= step;
-      if (ev.key === 'ArrowRight') node.x += step;
-      if (ev.key === 'ArrowUp') node.y -= step;
-      if (ev.key === 'ArrowDown') node.y += step;
+      const ids = this.picked.has(nodeId) ? this.selectedSteps() : [nodeId];
+      for (const id of ids) {
+        const node = findNode(this.graph, id)!;
+        if (ev.key === 'ArrowLeft') node.x -= step;
+        if (ev.key === 'ArrowRight') node.x += step;
+        if (ev.key === 'ArrowUp') node.y -= step;
+        if (ev.key === 'ArrowDown') node.y += step;
+      }
       this.renderNodes();
       this.renderEdges();
       this.renderOverlay();
       this.renderMinimap();
       this.scrollIntoView(nodeId);
-      this.edit('move', [nodeId]);
+      this.edit('move', ids);
       return;
     }
     if (nodeId && ev.key === 'Enter') {
@@ -2325,12 +2501,123 @@ export class WorkflowBuilder {
     }
   }
 
+  private removeStepsInternal(ids: string[], focusNext = false): void {
+    if (this.opts.readOnly || !ids.length) return;
+    if (ids.length === 1) {
+      this.removeNodeInternal(ids[0], focusNext);
+      return;
+    }
+    const first = Math.min(...ids.map((id) => this.graph.nodes.findIndex((n) => n.id === id)));
+    this.picked.clear();
+    this.selection = null;
+    this.mutate('remove', ids, () => removeNodes(this.graph, ids));
+    this.emit('select', { id: null, kind: null, ids: [] });
+    this.announce(`${this.labels.delete}: ${this.format(this.labels.stepsSelected, { count: ids.length })}`);
+    if (focusNext) {
+      const next = this.graph.nodes[Math.min(first, this.graph.nodes.length - 1)];
+      if (next) this.setSelection({ kind: 'node', id: next.id }, true);
+      else this.el.viewport?.focus();
+    }
+  }
+
   private duplicate(id: string): void {
-    const node = findNode(this.graph, id);
-    if (!node) return;
-    const copy: WorkflowNode = { ...clone(node), id: uid('step', this.graph.nodes.map((n) => n.id)), x: node.x + 24, y: node.y + 24 };
-    this.mutate('add', [copy.id], () => this.graph.nodes.push(copy));
-    this.setSelection({ kind: 'node', id: copy.id }, true);
+    this.duplicateSteps([id]);
+  }
+
+  /** Copies of the steps (and the lines between them) just below and right of them, selected. */
+  private duplicateSteps(ids: string[]): void {
+    const text = this.copySteps(ids);
+    if (!text || this.opts.readOnly) return;
+    const ids2 = this.pasteInternal(text, undefined, 24);
+    if (ids2.length === 1) this.nodeEls.get(ids2[0])?.focus();
+  }
+
+  private pasteInternal(text: string, at?: Point, offset?: number): string[] {
+    if (this.opts.readOnly || this.mode === 'run') return [];
+    let data: { nodes?: unknown; edges?: unknown };
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return [];
+    }
+    if (!data || typeof data !== 'object' || !(CLIP_KEY in data) || !Array.isArray(data.nodes)) return [];
+    const nodes = (data.nodes as WorkflowNode[]).filter((n) => n && typeof n.id === 'string' && this.types.has(n.type));
+    if (!nodes.length) return [];
+    const taken = new Set(this.graph.nodes.map((n) => n.id));
+    const map = new Map<string, string>();
+    const fresh: WorkflowNode[] = [];
+    // Next to the originals when they are here (each paste a little further), else in the middle of the view.
+    const box = unionRect(nodes.map((n) => this.rectOf(n)))!;
+    let dx = 0;
+    let dy = 0;
+    if (at) {
+      dx = at.x - box.x;
+      dy = at.y - box.y;
+    } else if (offset !== undefined || nodes.some((n) => taken.has(n.id))) {
+      this.pasteCount = offset !== undefined ? 0 : this.pasteCount + 1;
+      dx = dy = offset ?? 32 * this.pasteCount;
+    } else {
+      const size = this.viewportSize();
+      dx = (size.width / 2 - this.view.x) / this.view.zoom - (box.x + box.width / 2);
+      dy = (size.height / 2 - this.view.y) / this.view.zoom - (box.y + box.height / 2);
+    }
+    for (const n of nodes) {
+      const id = uid('step', taken);
+      taken.add(id);
+      map.set(n.id, id);
+      fresh.push({ ...clone(n), id, x: this.snap(n.x + dx), y: this.snap(n.y + dy) });
+    }
+    const edgeIds = new Set(this.graph.edges.map((e) => e.id));
+    const lines = (Array.isArray(data.edges) ? (data.edges as WorkflowEdge[]) : [])
+      .filter((e) => e && map.has(e.from) && map.has(e.to))
+      .map((e) => {
+        const id = uid('line', edgeIds);
+        edgeIds.add(id);
+        return { ...clone(e), id, from: map.get(e.from)!, to: map.get(e.to)! };
+      });
+    const ids = fresh.map((n) => n.id);
+    this.mutate('add', ids, () => {
+      this.graph.nodes.push(...fresh);
+      this.graph.edges.push(...lines);
+    });
+    this.pickSteps(ids, undefined, true);
+    this.announce(this.format(this.labels.stepsPasted, { count: ids.length }));
+    return ids;
+  }
+
+  private onCopy = (ev: ClipboardEvent): void => this.clipboardEvent(ev, 'copy');
+  private onCut = (ev: ClipboardEvent): void => this.clipboardEvent(ev, 'cut');
+  private onPaste = (ev: ClipboardEvent): void => this.clipboardEvent(ev, 'paste');
+
+  private clipboardEvent(ev: ClipboardEvent, kind: 'copy' | 'cut' | 'paste'): void {
+    const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement;
+    // Text fields and notes keep their own copy and paste.
+    if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+    if (!target?.closest?.('.ewf-viewport, [data-node-id]') && target !== this.el.root) return;
+    if (this.mode === 'run') return;
+    if (kind === 'paste') {
+      const text = ev.clipboardData?.getData(CLIP_MIME) || ev.clipboardData?.getData('text/plain') || '';
+      if (this.pasteInternal(text).length) ev.preventDefault();
+      return;
+    }
+    const ids = this.selectedSteps();
+    const text = this.copySteps(ids);
+    if (!text || !ev.clipboardData) return;
+    ev.clipboardData.setData('text/plain', text);
+    ev.clipboardData.setData(CLIP_MIME, text);
+    ev.preventDefault();
+    this.clip = text;
+    this.pasteCount = 0;
+    if (kind === 'cut' && !this.opts.readOnly) this.removeStepsInternal(ids);
+  }
+
+  /** Copy from a menu: the system clipboard when the page may write to it, and the builder's own either way. */
+  private copyToClipboard(ids: string[]): void {
+    const text = this.copySteps(ids);
+    if (!text) return;
+    this.clip = text;
+    this.pasteCount = 0;
+    void globalThis.navigator?.clipboard?.writeText?.(text).catch(() => undefined);
   }
 
   private addNote(p: Point): void {
@@ -2348,14 +2635,88 @@ export class WorkflowBuilder {
 
   // ---------------------------------------------------------------- menus
 
-  private openMenu(anchor: HTMLElement, build: (menu: HTMLElement) => void): void {
+  private onContextMenu = (ev: MouseEvent): void => {
+    if (this.mode !== 'edit') return;
+    const target = ev.target as HTMLElement;
+    if (target.closest('textarea, input, .ewf-tools, .ewf-zoom, .ewf-minimap')) return;
+    ev.preventDefault();
+    const nodeId = target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
+    const edgeId = nodeId ? undefined : target.closest('[data-edge-id]')?.getAttribute('data-edge-id') ?? undefined;
+    if (nodeId && !this.picked.has(nodeId)) this.setSelection({ kind: 'node', id: nodeId });
+    else if (edgeId) this.setSelection({ kind: 'edge', id: edgeId });
+    const focus = (nodeId && this.nodeEls.get(nodeId)) || this.el.viewport!;
+    this.openContextMenu(focus, { nodeId, edgeId, point: { x: ev.clientX, y: ev.clientY } });
+  };
+
+  /** The right-click menu (also Shift+F10 or the menu key) for a step, a line or the canvas. */
+  private openContextMenu(anchor: HTMLElement, at: { nodeId?: string; edgeId?: string; point?: Point }): void {
+    const ro = !!this.opts.readOnly;
+    const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
+    const keys = (k: string) => h('span', { class: 'ewf-menu-aside', text: mac ? k.replace('Mod+', '⌘') : k.replace('Mod+', 'Ctrl+') });
+    const item = (label: string, shortcut: string | null, fn: () => void, opts: { danger?: boolean; disabled?: boolean } = {}) => {
+      const el = this.menuItem([label, shortcut ? keys(shortcut) : null], fn, opts.danger);
+      if (opts.disabled) {
+        el.setAttribute('aria-disabled', 'true');
+        el.classList.add('is-disabled');
+        el.onclick = (e) => e.preventDefault();
+      }
+      return el;
+    };
+    const world = at.point ? this.clientToWorld(at.point.x, at.point.y, false) ?? undefined : undefined;
+    this.openMenu(at.point ? { x: at.point.x, y: at.point.y, focus: anchor } : anchor, (menu) => {
+      if (at.nodeId && findNode(this.graph, at.nodeId)) {
+        const ids = this.picked.has(at.nodeId) ? this.selectedSteps() : [at.nodeId];
+        if (ids.length > 1) menu.append(h('div', { class: 'ewf-menu-title', role: 'presentation', text: this.format(this.labels.stepsSelected, { count: ids.length }) }));
+        else
+          menu.append(item(this.labels.openSettings, 'Enter', () => {
+            this.setSelection({ kind: 'node', id: ids[0] });
+            this.el.inspector?.querySelector<HTMLElement>('.ewf-insp-title')?.focus();
+          }));
+        menu.append(
+          item(this.labels.duplicate, 'Mod+D', () => this.duplicateSteps(ids), { disabled: ro }),
+          item(this.labels.copy, 'Mod+C', () => this.copyToClipboard(ids)),
+          item(this.labels.cut, 'Mod+X', () => {
+            this.copyToClipboard(ids);
+            this.removeStepsInternal(ids);
+          }, { disabled: ro }),
+          item(this.labels.delete, 'Del', () => this.removeStepsInternal(ids, true), { danger: true, disabled: ro }),
+        );
+        return;
+      }
+      if (at.edgeId && findEdge(this.graph, at.edgeId)) {
+        menu.append(
+          item(this.labels.openSettings, null, () => {
+            this.setSelection({ kind: 'edge', id: at.edgeId! });
+            this.el.inspector?.querySelector<HTMLElement>('input, select, button:not(.ewf-icon-btn)')?.focus();
+          }),
+          item(this.labels.removeConnection, 'Del', () => this.disconnect(at.edgeId!), { danger: true, disabled: ro }),
+        );
+        return;
+      }
+      menu.append(
+        item(this.labels.paste, 'Mod+V', () => this.clip && this.pasteInternal(this.clip, world), { disabled: ro || !this.clip }),
+        item(this.labels.addNote, null, () => this.addNote(world ?? this.viewCenter()), { disabled: ro }),
+        item(this.labels.selectAll, 'Mod+A', () => this.pickSteps(this.graph.nodes.map((n) => n.id)), { disabled: !this.graph.nodes.length }),
+        item(this.labels.tidy, null, () => this.tidy(), { disabled: ro }),
+        item(this.labels.fit, null, () => this.fitView()),
+      );
+    });
+  }
+
+  private viewCenter(): Point {
+    const size = this.viewportSize();
+    return { x: (size.width / 2 - this.view.x) / this.view.zoom, y: (size.height / 2 - this.view.y) / this.view.zoom };
+  }
+
+  private openMenu(target: HTMLElement | { x: number; y: number; focus: HTMLElement }, build: (menu: HTMLElement) => void): void {
     this.closeMenu();
+    const anchor = target instanceof HTMLElement ? target : target.focus;
     const menu = h('div', { class: 'ewf-menu', role: 'menu' });
     build(menu);
     this.el.root.append(menu);
     this.menu = { el: menu, anchor };
     const root = this.el.root.getBoundingClientRect();
-    const a = anchor.getBoundingClientRect();
+    const a = target instanceof HTMLElement ? target.getBoundingClientRect() : { left: target.x, right: target.x, top: target.y, bottom: target.y };
     const mw = menu.offsetWidth;
     const mh = menu.offsetHeight;
     let left = a.left - root.left;
@@ -2365,7 +2726,7 @@ export class WorkflowBuilder {
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     menu.addEventListener('keydown', (ev) => {
-      const items = [...menu.querySelectorAll<HTMLElement>('.ewf-menu-item')];
+      const items = [...menu.querySelectorAll<HTMLElement>('.ewf-menu-item:not(.is-disabled)')];
       const i = items.indexOf(this.shadowRoot.activeElement as HTMLElement);
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         ev.preventDefault();
@@ -2376,7 +2737,7 @@ export class WorkflowBuilder {
         (ev.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
       } else if (ev.key === 'Tab') this.closeMenu();
     });
-    menu.querySelector<HTMLElement>('.ewf-menu-item')?.focus();
+    menu.querySelector<HTMLElement>('.ewf-menu-item:not(.is-disabled)')?.focus();
   }
 
   private closeMenu(): void {
@@ -2433,7 +2794,8 @@ export class WorkflowBuilder {
     box.classList.toggle('is-empty', !sel);
     const node = sel?.kind === 'node' ? findNode(this.graph, sel.id) : undefined;
     const edge = sel?.kind === 'edge' ? findEdge(this.graph, sel.id) : undefined;
-    if (node) this.buildNodeInspector(box, node);
+    if (this.picked.size > 1) this.buildGroupInspector(box);
+    else if (node) this.buildNodeInspector(box, node);
     else if (edge) this.buildEdgeInspector(box, edge);
     else {
       box.append(
@@ -2449,6 +2811,41 @@ export class WorkflowBuilder {
     if (this.focusAfterRender) {
       box.querySelector<HTMLElement>(this.focusAfterRender)?.focus();
       this.focusAfterRender = null;
+    }
+  }
+
+  /** Several steps selected: what they are, and what can be done to all of them. */
+  private buildGroupInspector(box: HTMLElement): void {
+    const ids = this.selectedSteps();
+    const ro = !!this.opts.readOnly;
+    const title = h('h2', { class: 'ewf-insp-title ewf-insp-title--static', tabindex: '-1', text: this.format(this.labels.stepsSelected, { count: ids.length }) });
+    box.append(this.inspectorHead(h('span', { class: 'ewf-tile' }, icon('cursor')), title, this.labels.groupHint));
+    const list = h('ul', { class: 'ewf-group-list' });
+    for (const id of ids) {
+      const n = findNode(this.graph, id)!;
+      list.append(
+        h(
+          'li',
+          {},
+          h(
+            'button',
+            { type: 'button', class: 'ewf-group-item', onclick: () => this.setSelection({ kind: 'node', id }, true) },
+            h('span', { class: 'ewf-item-icon', 'data-tone': this.toneOf(n) }, icon(this.iconOf(n))),
+            h('span', { text: this.titleOf(n) }),
+          ),
+        ),
+      );
+    }
+    box.append(h('div', { class: 'ewf-insp-body' }, list));
+    if (!ro) {
+      box.append(
+        h(
+          'div',
+          { class: 'ewf-insp-foot' },
+          h('button', { type: 'button', class: 'ewf-btn ewf-btn--outline ewf-test', onclick: () => this.duplicateSteps(ids) }, icon('copy'), this.labels.duplicate),
+          h('button', { type: 'button', class: 'ewf-btn ewf-btn--outline ewf-danger-btn', onclick: () => this.removeStepsInternal(ids, true) }, icon('trash'), this.labels.delete),
+        ),
+      );
     }
   }
 
@@ -2933,7 +3330,7 @@ export class WorkflowBuilder {
     this.renderRunPanel();
     if (id) this.scrollIntoView(id);
     if (this.el.runFrom) this.el.runFrom.disabled = !id;
-    this.emit('select', { id, kind: id ? 'node' : null });
+    this.emit('select', { id, kind: id ? 'node' : null, ids: id ? [id] : [] });
   }
 
   private renderRunPanel(): void {

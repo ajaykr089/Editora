@@ -351,6 +351,16 @@ export interface WorkflowLabels {
   notAnOption: string;
   issueCount: string;
   workflowIssue: string;
+  /** "{count} steps selected" */
+  stepsSelected: string;
+  /** "{count} steps pasted" */
+  stepsPasted: string;
+  groupHint: string;
+  copy: string;
+  cut: string;
+  paste: string;
+  selectAll: string;
+  openSettings: string;
 }
 
 export interface WorkflowBuilderOptions {
