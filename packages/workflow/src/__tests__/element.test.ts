@@ -65,6 +65,28 @@ describe('<editora-workflow>', () => {
     late.remove();
   });
 
+  it('keeps undo history when given back the value it reported', () => {
+    const el = make();
+    el.addEventListener('change', (e) => (el.value = (e as CustomEvent).detail.graph));
+    el.builder!.removeStep('b');
+    expect(el.builder!.canUndo).toBe(true);
+    el.builder!.undo();
+    expect(el.value.nodes.map((n) => n.id)).toEqual(['a', 'b']);
+    el.remove();
+  });
+
+  it('opens on the selected step', () => {
+    const el = document.createElement('editora-workflow') as EditoraWorkflowElement;
+    el.stepTypes = editorialStepTypes;
+    el.value = value;
+    el.selected = 'b';
+    document.body.append(el);
+    expect(el.shadowRoot!.querySelector('[data-node-id="b"]')!.getAttribute('aria-pressed')).toBe('true');
+    el.selected = 'a';
+    expect(el.selected).toBe('a');
+    el.remove();
+  });
+
   it('switches to the editor on the run view Edit action', () => {
     const el = make({ mode: 'run' });
     el.run = { id: '1', steps: { a: { status: 'success' } } };

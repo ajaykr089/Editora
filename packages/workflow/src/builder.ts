@@ -286,6 +286,7 @@ export class WorkflowBuilder {
     root.addEventListener('pointerdown', this.onRootPointerDown, true);
     this.ensureRunSelection();
     this.renderAll();
+    this.revealRunSelection();
   }
 
   // ---------------------------------------------------------------- public API
@@ -317,13 +318,18 @@ export class WorkflowBuilder {
     const layout: Array<keyof WorkflowBuilderOptions> = [
       'mode', 'theme', 'header', 'palette', 'inspector', 'minimap', 'readOnly', 'labels', 'stepTypes', 'nodeSize',
     ];
+    // A different run opens on its own first step that needs attention.
+    if ('run' in partial && partial.run?.id !== before.run?.id) this.runSelection = null;
+    const modeChanged = 'mode' in partial && partial.mode !== before.mode;
+    const runChanged = 'run' in partial && !same(partial.run, before.run);
     if (layout.some((k) => k in partial && !same(partial[k], before[k]))) {
       this.ensureRunSelection();
       this.renderAll();
-    } else if ('run' in partial && !same(partial.run, before.run)) {
+    } else if (runChanged) {
       this.ensureRunSelection();
       this.refreshRun();
     }
+    if (modeChanged || runChanged) this.revealRunSelection();
   }
 
   setMode(mode: WorkflowMode): void {
@@ -2447,11 +2453,20 @@ export class WorkflowBuilder {
 
   // ---------------------------------------------------------------- run panel
 
+  /** Brings the selected run step into view, once the canvas has its size. */
+  private revealRunSelection(): void {
+    if (this.mode !== 'run' || typeof requestAnimationFrame === 'undefined') return;
+    requestAnimationFrame(() => {
+      if (!this.destroyed && this.mode === 'run' && this.runSelection) this.scrollIntoView(this.runSelection);
+    });
+  }
+
   private selectRunStep(id: string | null): void {
     if (this.runSelection === id) return;
     this.runSelection = id;
     this.renderNodes();
     this.renderRunPanel();
+    if (id) this.scrollIntoView(id);
     if (this.el.runFrom) this.el.runFrom.disabled = !id;
     this.emit('select', { id, kind: id ? 'node' : null });
   }

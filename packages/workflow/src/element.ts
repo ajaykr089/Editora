@@ -13,11 +13,11 @@ import type {
 // Importing this module on a server must not fail: there is no HTMLElement there.
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
-const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize'] as const;
+const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'selected'] as const;
 
 /**
- * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header` and `labels` as
- * properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector` and `no-minimap` as attributes. It sends
+ * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels` and
+ * `selected` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector` and `no-minimap` as attributes. It sends
  * `change`, `select` and `action` events, each with the builder's detail.
  */
 export class EditoraWorkflowElement extends Base {
@@ -80,7 +80,9 @@ export class EditoraWorkflowElement extends Base {
   }
   set value(value: WorkflowGraph) {
     this._options.value = value;
-    this._builder?.setValue(value);
+    // Frameworks bind the value back after each change: giving it the graph it just reported must keep
+    // undo history and the selection.
+    if (this._builder && JSON.stringify(value) !== JSON.stringify(this._builder.getValue())) this._builder.setValue(value);
   }
 
   get stepTypes(): WorkflowStepType[] {
@@ -116,6 +118,16 @@ export class EditoraWorkflowElement extends Base {
   }
   set nodeSize(value: { width: number; height: number } | undefined) {
     this.set('nodeSize', value);
+  }
+
+  /** The selected step: set it to open on a step, read it to see what the user picked. */
+  get selected(): string | null {
+    if (!this._builder) return this._options.selected ?? null;
+    const selection = this._builder.getSelection();
+    return selection?.kind === 'node' ? selection.id : null;
+  }
+  set selected(value: string | null) {
+    this.set('selected', value);
   }
 
   get mode(): WorkflowMode {

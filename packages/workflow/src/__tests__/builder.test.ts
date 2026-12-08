@@ -235,6 +235,13 @@ describe('run view', () => {
     expect(bar!.style.width).toBe('64%');
   });
 
+  it('opens a new run on its own step that needs attention', () => {
+    const { builder } = mount({ mode: 'run', run });
+    expect(builder.getSelection()).toEqual({ kind: 'node', id: 'review' });
+    builder.setRun({ id: '2', steps: { submitted: { status: 'error', startedAt: 0, duration: 5 } } });
+    expect(builder.getSelection()).toEqual({ kind: 'node', id: 'submitted' });
+  });
+
   it('switches back to editing', () => {
     const { builder, $ } = mount({ mode: 'run', run });
     builder.setMode('edit');
