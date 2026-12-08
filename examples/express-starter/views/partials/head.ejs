@@ -10,6 +10,10 @@
     <link rel="stylesheet" href="/vendor/ui-core/preload.css" />
     <%# The theme, written by the server (lib/theme.js): colours are right before any script runs. %>
     <style><%- themeCss %></style>
+    <% if (typeof editor !== "undefined" && editor) { %>
+    <%# The rich text editor, only on pages that have one. Its plugins load from /vendor/core as the editor needs them. %>
+    <link rel="stylesheet" href="/vendor/core/webcomponent.min.css" />
+    <% } %>
     <link rel="stylesheet" href="/css/site.css" />
     <%# Two Editora components load icons by package name; point that name at the served files. %>
     <script type="importmap">
@@ -21,4 +25,6 @@
       }
     </script>
     <script type="module" src="/js/ui.js"></script>
+    <%# After the import map: a browser that allows one import map ignores it once a module script has started. %>
+    <% if (typeof editor !== "undefined" && editor) { %><script type="module" src="/vendor/core/webcomponent.js"></script><% } %>
   </head>

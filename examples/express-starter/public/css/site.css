@@ -424,6 +424,184 @@ main:focus {
   justify-content: flex-end;
 }
 
+.form-actions {
+  gap: 8px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.card-title {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.details {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.details > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+}
+.details dt {
+  color: var(--ui-color-muted);
+}
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.danger-zone h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+/* The post editor: a label and an error message around <editora-editor>, like Editora's own fields. */
+.editor-field {
+  display: grid;
+  gap: 6px;
+}
+.field-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.field-label .required {
+  color: var(--ui-color-danger-text, var(--ui-color-danger));
+}
+.editor-field editora-editor {
+  border-radius: var(--ui-radius, 10px);
+}
+.editor-field.has-error .field-label {
+  color: var(--ui-color-danger-text, var(--ui-color-danger));
+}
+.editor-field.has-error editora-editor {
+  outline: 1px solid var(--ui-color-danger);
+}
+.editor-field .field-error {
+  margin-top: 0;
+}
+
+/* Blog */
+.page-title {
+  font-size: clamp(32px, 5vw, 44px);
+  margin: 8px 0 12px;
+}
+.post-list {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 32px;
+}
+.post-teaser {
+  display: grid;
+  gap: 6px;
+}
+.post-teaser h2 {
+  font-size: 24px;
+}
+.post-teaser h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.post-teaser h2 a:hover {
+  text-decoration: underline;
+}
+
+/* Post bodies: the HTML the editor made, after the server cleaned it. */
+.prose {
+  margin-top: 32px;
+  font-size: 17px;
+  line-height: 1.7;
+}
+.prose > * + * {
+  margin-top: 1em;
+}
+.prose h2 {
+  font-size: 26px;
+  margin-top: 1.6em;
+}
+.prose h3 {
+  font-size: 21px;
+  margin-top: 1.4em;
+}
+.prose h4 {
+  font-size: 18px;
+  margin-top: 1.2em;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+.prose li + li {
+  margin-top: 0.35em;
+}
+.prose blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 4px 0 4px 18px;
+  border-left: 3px solid var(--ui-color-primary);
+  color: var(--ui-color-muted);
+}
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--ui-color-surface-alt, var(--ui-color-surface));
+}
+.prose pre {
+  overflow-x: auto;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--ui-color-surface-alt, var(--ui-color-surface));
+}
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+/* Each table is in a region that scrolls sideways (lib/sanitize.js withScrollingTables). */
+.prose .table-scroll {
+  margin: 0 0 1em;
+  overflow-x: auto;
+}
+.prose .table-scroll table {
+  margin: 0;
+}
+.prose th,
+.prose td {
+  padding: 8px 10px;
+  border: 1px solid var(--ui-color-border);
+  text-align: left;
+}
+.prose th {
+  background: var(--ui-color-surface-alt, var(--ui-color-surface));
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--ui-color-border);
+  margin: 2em 0;
+}
+
 @media (max-width: 900px) {
   .grid-2 {
     grid-template-columns: minmax(0, 1fr);

@@ -21,4 +21,21 @@
               </div>
             </form>
           </ui-card>
+
+          <ui-card class="narrow-card">
+            <form method="post" action="/app/settings/password" class="stack" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <h2>Password</h2>
+              <%# Hidden, so password managers know which account this is for. %>
+              <input type="text" name="username" autocomplete="username" value="<%= user.email %>" hidden />
+              <ui-password-field name="current" label="Current password" autocomplete="current-password" required revealable
+                <%- include('../partials/field-error', { message: passwordErrors.current }) %>></ui-password-field>
+              <ui-password-field name="password" label="New password" autocomplete="new-password" required revealable show-strength
+                description="At least 10 characters. Signs you out on your other devices."
+                <%- include('../partials/field-error', { message: passwordErrors.password }) %>></ui-password-field>
+              <div class="form-actions">
+                <ui-button type="submit" variant="secondary">Change password</ui-button>
+              </div>
+            </form>
+          </ui-card>
 <%- include('../partials/app-end') %>
