@@ -1,7 +1,7 @@
 {
   "name": "editora-monorepo",
   "version": "1.0.0",
-  "description": "Editora ecosystem monorepo for modern design system UI components and rich text editor packages.",
+  "description": "Open-source building blocks for writing apps: an accessible rich text editor, document tools and a UI kit.",
   "homepage": "https://editora-ecosystem.netlify.app/",
   "private": true,
   "authors": [
