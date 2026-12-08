@@ -188,6 +188,10 @@ Notes:
 | `accessibility.enableARIA` | `boolean` | `true` |
 | `accessibility.keyboardNavigation` | `boolean` | `true` |
 | `accessibility.checker` | `boolean` | `false` |
+| `ariaLabel` | `string` | none (the placeholder is used) |
+| `ariaLabelledBy` | `string` (an element id) | none |
+| `ariaDescribedBy` | `string` (element ids) | none (1.2) |
+| `ariaInvalid` | `boolean` | `false` (1.2) |
 | `performance.debounceInputMs` | `number` | `100` |
 | `performance.viewportOnlyScan` | `boolean` | `true` |
 

@@ -144,6 +144,7 @@ HTML with the form it is in:
 | `form`, `validity`, `validationMessage` | As on a native field |
 | `checkValidity()`, `reportValidity()` | As on a native field |
 | `aria-describedby`, `aria-invalid` | Passed to the editable area, so a screen reader reads your hint or error |
+| `aria-labelledby` | Names the editable area from a visible label, such as your form's own label (1.5.1). An `aria-label` on the element wins over it |
 
 A form reset puts back the content the editor started with, and a disabled `<fieldset>` disables the editor.
 `new FormData(form)` includes the editor's HTML, so the same code reads it and the native fields.

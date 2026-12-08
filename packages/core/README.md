@@ -265,7 +265,7 @@ From 1.5.0 the editor is a form field, like a `<textarea>`: give it a `name` and
 - `value`, `form`, `validity`, `checkValidity()` and `reportValidity()` work as on a native field, and `new FormData(form)`
   reads the editor's HTML.
 - `aria-describedby` and `aria-invalid` on the element reach the editable area, so a screen reader reads your error
-  message.
+  message. From 1.5.1, `aria-labelledby` names the editable area from a visible label (an `aria-label` still wins).
 
 ## Choose a bundle
 
