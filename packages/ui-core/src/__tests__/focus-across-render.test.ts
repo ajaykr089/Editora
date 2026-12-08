@@ -5,6 +5,7 @@ import '../components/ui-button';
 import '../components/ui-page-header';
 import '../components/ui-pagination';
 import '../components/ui-badge';
+import '../components/ui-calendar';
 
 // Changing an attribute re-renders most components, which replaced the focused input or button: focus fell
 // back to the page while someone was typing or using a button, and in a dialog it left the modal. After a
@@ -157,5 +158,27 @@ describe('IME composition', () => {
     await frame();
     expect(box.shadowRoot!.textContent).toContain('required');
     expect(deepActive()?.localName).toBe('input');
+  });
+});
+
+describe('range calendar', () => {
+  it('picks the end date after the pointer moved to it (restored focus does not re-render under the pointer)', async () => {
+    const calendar = await mount('<ui-calendar selection="range" year="2026" month="3"></ui-calendar>');
+    const day = (d: string) => calendar.shadowRoot!.querySelector<HTMLButtonElement>(`.day[data-date="2026-03-${d}"]`)!;
+
+    day('03').focus();
+    day('03').click();
+    await frame();
+    // The pointer moves to the 9th: the calendar previews the range and re-renders.
+    day('09').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+    await frame();
+    // Pressing the 9th focuses it; the button must still be the one the click lands on.
+    const pressed = day('09');
+    pressed.focus();
+    await frame();
+    expect(pressed.isConnected).toBe(true);
+    pressed.click();
+    await frame();
+    expect(calendar.getAttribute('value')).toMatch(/2026-03-03.*2026-03-09/);
   });
 });

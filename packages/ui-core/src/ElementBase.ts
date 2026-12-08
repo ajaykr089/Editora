@@ -183,6 +183,7 @@ export abstract class ElementBase extends DOMElement {
     }
     if (!next || next.disabled) return;
     const selection = snapshot[2];
+    restoringFocus = true;
     try {
       next.focus({ preventScroll: true });
       if (selection) {
@@ -191,7 +192,18 @@ export abstract class ElementBase extends DOMElement {
       }
     } catch {
       // Some input types (number, email) have no selection API.
+    } finally {
+      restoringFocus = false;
     }
+  }
+
+  /**
+   * True while focus is being put back on a control after a re-render (by this component or one around
+   * it). A component that renders on focus (a hover preview, for example) can skip these: the user did
+   * not move.
+   */
+  protected get isRestoringFocus(): boolean {
+    return restoringFocus;
   }
 
   protected abstract render(): void;
@@ -199,6 +211,8 @@ export abstract class ElementBase extends DOMElement {
 
 /** The focused control, its place among controls of the same kind, its selection, and the focused control
  * inside its own shadow root when it is a component. */
+let restoringFocus = false;
+
 type FocusSnapshot = [element: Element, index: number, selection: [number, number, any] | null, inner: FocusSnapshot | null];
 
 /** Controls are matched across renders by tag, id and part, then by their order among those; a control
