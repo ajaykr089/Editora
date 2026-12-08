@@ -2016,6 +2016,13 @@
               "type": {
                 "text": "'assertive' | 'off' | 'polite'"
               }
+            },
+            {
+              "name": "quiet",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Do not announce the text present when it mounts."
             }
           ],
           "events": [],
@@ -5656,9 +5663,21 @@
               }
             },
             {
+              "name": "density",
+              "type": {
+                "text": "'comfortable' | 'compact' | 'default'"
+              }
+            },
+            {
               "name": "disabled",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -5686,10 +5705,36 @@
               }
             },
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form field name: the checkbox takes part in <form> and ui-form submissions."
+            },
+            {
+              "name": "preset",
+              "type": {
+                "text": "'admin' | 'default'"
+              }
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
               "name": "tabindex",
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "Submitted value when checked (default \"on\")."
             }
           ],
           "events": [
@@ -8282,6 +8327,12 @@
               }
             },
             {
+              "name": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "label",
               "type": {
                 "text": "string"
@@ -8930,6 +8981,12 @@
               "name": "open",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "outside-click",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -11341,7 +11398,14 @@
           "superclass": {
             "name": "HTMLElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "surface",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -13146,6 +13210,13 @@
               "description": "Dates that are not working days: `'YYYY-MM-DD'` strings, `Date`s, or `{ date, label }`. Shaded apart from `nonWorkingDays`, and the label names them in the day header."
             },
             {
+              "name": "initial-scroll",
+              "type": {
+                "text": "'start' | 'today'"
+              },
+              "description": "Where the chart opens: on `'today'` (the default, when today is not on the first screen) or at the `'start'`."
+            },
+            {
               "name": "labels",
               "type": {
                 "text": "string"
@@ -13234,6 +13305,12 @@
               "name": "variant",
               "type": {
                 "text": "'contrast' | 'default'"
+              }
+            },
+            {
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
               }
             },
             {
@@ -13760,6 +13837,12 @@
               "name": "headless",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -14446,6 +14529,12 @@
               }
             },
             {
+              "name": "label",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "multiline",
               "type": {
                 "text": "boolean"
@@ -14467,6 +14556,12 @@
               "name": "readonly",
               "type": {
                 "text": "string"
+              }
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
               }
             },
             {
@@ -14643,6 +14738,12 @@
               "name": "floating-label",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -15678,6 +15779,13 @@
               "type": {
                 "text": "'dashboard' | 'split' | 'stack'"
               }
+            },
+            {
+              "name": "sidebar-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Accessible name of the drawer. Default \"Navigation\"."
             },
             {
               "name": "sidebar-open",
@@ -17011,11 +17119,30 @@
           },
           "attributes": [
             {
+              "name": "anchor-peek",
+              "type": {
+                "text": "number"
+              },
+              "description": "Pixels of the previous message kept visible above a new turn."
+            },
+            {
               "name": "busy",
               "type": {
                 "text": "boolean"
               },
               "description": "Hold screen-reader announcements while a reply streams."
+            },
+            {
+              "name": "initial-scroll",
+              "type": {
+                "text": "'end' | 'last-anchor' | 'start'"
+              }
+            },
+            {
+              "name": "jump-label",
+              "type": {
+                "text": "string"
+              }
             },
             {
               "name": "label",
@@ -17351,6 +17478,12 @@
               "name": "elevation",
               "type": {
                 "text": "'high' | 'low' | 'none'"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -18000,6 +18133,12 @@
               "name": "disabled",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -19639,6 +19778,12 @@
               "name": "floating-label",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -21925,6 +22070,12 @@
               }
             },
             {
+              "name": "density",
+              "type": {
+                "text": "'comfortable' | 'compact' | 'default'"
+              }
+            },
+            {
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -21964,6 +22115,12 @@
               "name": "tabindex",
               "type": {
                 "text": "string"
+              }
+            },
+            {
+              "name": "tone",
+              "type": {
+                "text": "'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning'"
               }
             },
             {
@@ -22101,6 +22258,12 @@
               "name": "disabled",
               "type": {
                 "text": "boolean"
+              }
+            },
+            {
+              "name": "form",
+              "type": {
+                "text": "string"
               }
             },
             {
@@ -23049,6 +23212,12 @@
             },
             {
               "name": "error",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "form",
               "type": {
                 "text": "string"
               }
@@ -24395,6 +24564,12 @@
               }
             },
             {
+              "name": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "format",
               "type": {
                 "text": "'percent' | 'range' | 'value'"
@@ -24456,6 +24631,12 @@
             },
             {
               "name": "range",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "required",
               "type": {
                 "text": "boolean"
               }
@@ -26181,6 +26362,12 @@
               }
             },
             {
+              "name": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "headless",
               "type": {
                 "text": "boolean"
@@ -26771,6 +26958,18 @@
           },
           "attributes": [
             {
+              "name": "add-on-blur",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "allow-duplicates",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
               "name": "aria-describedby",
               "type": {
                 "text": "string"
@@ -26808,6 +27007,12 @@
             },
             {
               "name": "disabled",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
+              "name": "invalid",
               "type": {
                 "text": "boolean"
               }
@@ -27114,6 +27319,12 @@
               }
             },
             {
+              "name": "form",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "headless",
               "type": {
                 "text": "boolean"
@@ -27404,6 +27615,12 @@
             },
             {
               "name": "disabled",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "form",
               "type": {
                 "text": "string"
               }
@@ -28414,6 +28631,12 @@
               }
             },
             {
+              "name": "no-loop",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
               "name": "orientation",
               "type": {
                 "text": "'horizontal' | 'vertical'"
@@ -28935,6 +29158,12 @@
               }
             },
             {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              }
+            },
+            {
               "name": "selected-empty-label",
               "type": {
                 "text": "string"
@@ -29426,7 +29655,19 @@
               }
             },
             {
+              "name": "label",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "selected",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "value",
               "type": {
                 "text": "string"
               }

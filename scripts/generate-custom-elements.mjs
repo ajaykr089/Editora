@@ -109,6 +109,9 @@ function wrapperProps(tag) {
 
 const GLOBAL_TOKENS = /^--(base-|ui-(color|radius|space|spacing|font|text|shadow|motion|ring|control|elevation|z|focus|duration|easing|surface|border|density|size|line|letter|theme|primary|accent|tone)\b)/;
 
+const GLOBAL_HTML_ATTRIBUTE = /^(aria-.+|data-.+|role|tabindex|dir|id|class|style|slot|title|hidden|lang|part|inert|autofocus)$/;
+const FORM_ATTRIBUTES = ['form', 'name', 'required'];
+
 function elementFacts(tag) {
   const modulePath = `src/components/${tag}.ts`;
   const source = readFileSync(join(coreDir, modulePath), 'utf8');
@@ -136,7 +139,25 @@ function elementFacts(tag) {
     if (!list) throw new Error(`${modulePath}: observedAttributes spreads ${spread[1]}, which is not an array in this file`);
     observedSource += `,${list[1]}`;
   }
-  const attributes = observed ? [...new Set([...observedSource.matchAll(/['"]([a-z0-9-]+)['"]/g)].map((m) => m[1]))].sort() : [];
+  const watched = new Set(observed ? [...observedSource.matchAll(/['"]([a-z0-9-]+)['"]/g)].map((m) => m[1]) : []);
+  const attributes = new Set(watched);
+  // Attributes read, not watched (`this.getAttribute('sidebar-label')` when the shell renders): they are still
+  // public, so a template that sets one must type-check. Global HTML attributes are left to the base types.
+  // Read with hasAttribute, it is a presence flag: typed boolean when no wrapper prop says otherwise.
+  const flags = new Set();
+  for (const match of source.matchAll(/\bthis\.(getAttribute|hasAttribute)\(\s*['"]([a-z][a-z0-9-]*)['"]/g)) {
+    if (watched.has(match[2]) || GLOBAL_HTML_ATTRIBUTE.test(match[2])) continue;
+    attributes.add(match[2]);
+    if (match[1] === 'hasAttribute') flags.add(match[2]);
+  }
+  // …unless the element gives it a value itself (`setAttribute('surface', 'dropzone')`).
+  for (const match of source.matchAll(/\bsetAttribute\(\s*['"]([a-z][a-z0-9-]*)['"]\s*,\s*['"][^'"]+['"]/g)) flags.delete(match[1]);
+  // Form-associated elements: the form reads `name` and `required` (form-control.ts, `required` as a flag) and
+  // the browser associates `form`, but none of them is in the base HTMLAttributes of the template types.
+  if (/static\s+formAssociated\s*=\s*true/.test(source)) {
+    for (const name of FORM_ATTRIBUTES) attributes.add(name);
+  }
+  if (attributes.has('required') && !watched.has('required')) flags.add('required');
   const events = new Set();
   for (const pattern of [/new CustomEvent(?:<[^>]*>)?\(\s*['"]([a-z][a-z0-9-]*)['"]/g, /\b_?emit(?:Event)?\(\s*['"]([a-z][a-z0-9-]*)['"]/g, /new Event\(\s*['"]([a-z][a-z0-9-]*)['"]/g]) {
     for (const match of source.matchAll(pattern)) events.add(match[1]);
@@ -166,7 +187,8 @@ function elementFacts(tag) {
     modulePath,
     className,
     description,
-    attributes,
+    attributes: [...attributes].sort(),
+    flags,
     events: [...events].sort(),
     slots: [...slots].sort(),
     parts: [...parts].sort(),
@@ -179,9 +201,10 @@ const elements = tags.filter((tag) => existsSync(join(coreDir, `src/components/$
   const props = wrapperProps(tag);
   const attributes = facts.attributes.map((name) => {
     const prop = props.get(camel(name)) ?? props.get(name);
-    return { name, type: prop?.type ?? 'string', description: prop?.description ?? '' };
+    return { name, type: prop?.type ?? (facts.flags.has(name) ? 'boolean' : 'string'), description: prop?.description ?? '' };
   });
-  return { tag, ...facts, attributes };
+  const { flags, ...rest } = facts;
+  return { tag, ...rest, attributes };
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
