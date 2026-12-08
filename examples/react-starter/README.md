@@ -37,7 +37,7 @@ src/pages/                    One file per page; pages/app is the admin area
 
 **Forms read like native ones.** Editora's fields (`ui-input`, `ui-password-field`, `ui-select`, `ui-switch`, `ui-checkbox`) are form-associated, so `new FormData(form)` reads them, `required` works, and a form reset clears them. A field shows an error with `validation="error"` and `data-error="..."`. After a failed save, focus moves to the first field with an error (`src/lib/form-errors.ts`).
 
-**The editor.** The post editor uses `EditoraEditor` from `@editora/react`, kept in the page's state through `onChange`. The post body is HTML: the blog runs it through DOMPurify (`src/lib/sanitize.ts`) before showing it. In `@editora/react` 1.1.4 the editor cannot yet point a screen reader at its label and error message; the next release adds `ariaLabelledBy`, `ariaDescribedBy` and `ariaInvalid` for that.
+**The editor.** The post editor uses `EditoraEditor` from `@editora/react`, kept in the page's state through `onChange`. The post body is HTML: the blog runs it through DOMPurify (`src/lib/sanitize.ts`) before showing it. `ariaLabelledBy`, `ariaDescribedBy` and `ariaInvalid` (`@editora/react` 1.2) point a screen reader at the editor's label and error message.
 
 **Light and dark.** `src/lib/theme.ts` builds the `--ui-*` variables with `createThemeTokens` from `@editora/ui-core/runtime` and writes them before the first render, so there is no flash. Light is the default, dark follows the system, and the toggle stores the visitor's choice. Change the brand colour with `accentPalette` in that file.
 

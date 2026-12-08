@@ -2,7 +2,7 @@
 // filtered list can be bookmarked or shared and the Back button undoes a filter.
 import { Component, CUSTOM_ELEMENTS_SCHEMA, computed, inject, input, resource } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { format, listOrders, STATUS_TONE, type OrderStatus } from "../../api/orders";
+import { format, listOrders, ORDER_STATUSES, STATUS_TONE, type OrderStatus } from "../../api/orders";
 
 @Component({
   imports: [RouterLink],
@@ -18,11 +18,9 @@ import { format, listOrders, STATUS_TONE, type OrderStatus } from "../../api/ord
           (debounced-input)="update({ q: valueOf($event) })" (clear)="update({ q: '' })"></ui-input>
         <ui-select label="Status" [value]="statusValue()" (change)="update({ status: valueOf($event) })">
           <option value="all">All statuses</option>
-          <!-- Written out, not @for: options added after [value] is set lose it in @editora/ui-core 0.10.2. -->
-          <option value="paid">Paid</option>
-          <option value="pending">Pending</option>
-          <option value="refunded">Refunded</option>
-          <option value="failed">Failed</option>
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ label(s) }}</option>
+          }
         </ui-select>
       </div>
 
@@ -53,7 +51,7 @@ import { format, listOrders, STATUS_TONE, type OrderStatus } from "../../api/ord
                     <td>{{ order.customer }}<span class="sub">{{ order.email }}</span></td>
                     <td>{{ format.date(order.date) }}</td>
                     <td>{{ order.channel }}</td>
-                    <td><ui-badge [attr.tone]="tone[order.status]" [attr.text]="order.status"></ui-badge></td>
+                    <td><ui-badge [attr.tone]="tone[order.status]">{{ order.status }}</ui-badge></td>
                     <td class="end">{{ format.money(order.total) }}</td>
                   </tr>
                 }
@@ -98,11 +96,15 @@ export default class Orders {
     return `/app/orders?${params}${params.size ? "&" : ""}page={page}`;
   });
   readonly tone = STATUS_TONE;
+  readonly statuses = ORDER_STATUSES;
   readonly format = format;
   readonly #router = inject(Router);
 
   valueOf(event: Event): string {
     return (event.target as HTMLInputElement).value;
+  }
+  label(status: string): string {
+    return status[0].toUpperCase() + status.slice(1);
   }
 
   /** Changes the filters; any change starts again from page 1. Typing replaces the entry, so it does not fill the history. */

@@ -11,7 +11,5 @@ export function focusFirstError(form: HTMLFormElement): void {
  */
 export function injectFocusFirstError(): (form: HTMLFormElement) => void {
   const injector = inject(Injector);
-  // A frame later, because an Editora field finishes updating after Angular's render (ui-core 0.10.2 rebuilds
-  // ui-input when its error appears, which would drop focus taken any sooner).
-  return (form) => afterNextRender(() => requestAnimationFrame(() => focusFirstError(form)), { injector });
+  return (form) => afterNextRender(() => focusFirstError(form), { injector });
 }
