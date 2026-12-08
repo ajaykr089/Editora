@@ -156,6 +156,11 @@ const groups: { title: string; packages: Pkg[] }[] = [
         body: "Toasts with a promise API, keyboard support and React bindings.",
         docs: docs("toast"),
       },
+      {
+        name: "@editora/workflow",
+        body: "A workflow builder: step palette, branching canvas, step settings and a run view.",
+        docs: docs("workflow"),
+      },
     ],
   },
   {
