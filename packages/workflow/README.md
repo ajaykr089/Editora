@@ -24,7 +24,11 @@
 - **Branches and loops.** Lines route themselves at right angles, around the cards. A decision step gets Yes and No
   lines; a line back up is drawn as a loop. Lines take a label, a colour (neutral, success, danger) and a dashed style.
 - **A settings panel for each step.** Step types describe their fields (select, text, number, switch, a group of
-  switches, or a value an earlier step produces), their outputs and where they go next.
+  switches, a value an earlier step produces, or your own control), their outputs and where they go next. Select
+  options can come from your API.
+- **Checks as you edit.** A missing trigger, steps nothing leads to, conditions without both answers, empty required
+  fields and your own rules mark the step and say what is wrong; your server's findings show the same way.
+- **An HTTP request step** ready to add, for calling an API from a workflow.
 - **A run view.** The same graph, with each step's status and time on its card, the path the run took drawn solid and
   the rest dashed, a waterfall of step timings, and the selected step's output, data and logs.
 - **Canvas tools**: pan, zoom (Ctrl or ⌘ and the wheel, or the zoom bar), fit to screen, a minimap, notes, tidy layout,
@@ -102,9 +106,9 @@ Importing the package registers `<editora-workflow>`. Set the data as properties
 ```
 
 Attributes: `theme` (`light`, `dark`), `mode` (`edit`, `run`), `readonly`, `no-palette`, `no-inspector`,
-`no-minimap`. Properties: `value`, `stepTypes`, `run`, `header`, `labels`, `nodeSize`, `selected`, `mode`, `theme`, and
-`builder` (the `WorkflowBuilder` behind it). Events: `change`, `select` and `action`, with the same `detail` as the
-builder's events below. Giving `value` back the graph a `change` event reported keeps undo history, so a framework
+`no-minimap`, `no-validation`. Properties: `value`, `stepTypes`, `run`, `header`, `labels`, `nodeSize`, `selected`,
+`issues`, `mode`, `theme`, and `builder` (the `WorkflowBuilder` behind it). Events: `change`, `select`, `action` and
+`issues`, with the same `detail` as the builder's events below. Giving `value` back the graph a `change` event reported keeps undo history, so a framework
 can bind it both ways. The element fills the height you give it.
 
 ### In React
@@ -201,8 +205,81 @@ const stepTypes = [
   icon. Only shapes are kept from it; still, never build it from text a user typed.
 - `tone` is `amber`, `blue`, `purple`, `green`, `red` or `gray`.
 - Field kinds: `select`, `text`, `textarea`, `number`, `switch`, `reference` (a value from an earlier step's
-  `outputs`, shown as a chip) and `switches` (a titled group). Values are stored in the step's `config`.
+  `outputs`, shown as a chip), `switches` (a titled group) and `custom` (your own control, below). Values are stored in
+  the step's `config`. Every field but `switches` takes `required`, `help` (a line under it) and `validate`.
 - `hidden: true` keeps a type out of the palette and still draws steps that use it.
+
+### Options from your server
+
+A `select` can fetch its options, for example the channels of the workspace picked above it:
+
+```js
+{ kind: 'select', key: 'channel', label: 'Channel', required: true,
+  dependsOn: ['workspace'],
+  loadOptions: async ({ config }) => {
+    const res = await fetch(`/api/slack/channels?workspace=${encodeURIComponent(config.workspace)}`);
+    return (await res.json()).map((c) => ({ value: c.id, label: `#${c.name}` }));
+  } }
+```
+
+It loads when the step is opened and keeps the answer for that step, and loads again when a setting named in
+`dependsOn` changes. While it loads, the stored value stays shown; if it fails, the field offers **Try again**.
+`options` given as well are listed first. `builder.reloadOptions()` forgets every answer after your data changed.
+
+### Your own controls
+
+`kind: 'custom'` puts any control in the settings panel: a code editor, a colour picker, a person picker.
+
+```js
+{ kind: 'custom', key: 'script', label: 'Script', default: '',
+  render: ({ container, value, setValue, readOnly, labelId, describedById }) => {
+    const editor = createCodeEditor(container, { value, readOnly });   // yours
+    editor.textarea.setAttribute('aria-labelledby', labelId);
+    editor.textarea.setAttribute('aria-describedby', describedById);
+    editor.onChange((text) => setValue(text));                        // records undo, sends change
+    return () => editor.destroy();                                    // called when the step closes
+  } }
+```
+
+The container is inside the builder's shadow root, so page CSS does not reach it: use a custom element, inline styles,
+or the builder's own `ewf-control` class for a plain input that matches.
+
+### Checks
+
+The builder checks the workflow as it is edited. A step with a problem gets a red (error) or amber (warning) marker,
+the field says what is wrong under it, and the header shows a **Problems** button that lists them all and opens the
+step on a click.
+
+Built in: the workflow has a trigger; every step can be reached from one (warning); a condition has a line for each
+answer (warning); `required` fields are filled; `number` fields keep to `min` and `max`. Add your own:
+
+```js
+{ type: 'publish', label: 'Publish', fields: [
+    { kind: 'text', key: 'slug', label: 'Address', required: true, help: 'Lowercase words and dashes',
+      validate: (value) => (/^[a-z0-9-]*$/.test(value ?? '') ? null : 'Use lowercase words and dashes') },
+  ],
+  // the whole step: one message, several, or { key, message } to show it under a field
+  validate: ({ config, graph }) => (config.slug === 'home' ? { key: 'slug', message: 'That address is taken' } : null) }
+```
+
+`builder.getIssues()` returns them all as `{ nodeId?, key?, message, severity? }`, `onIssues` reports every change,
+and the `activate` and `test-run` actions carry them as `issues`, so you can refuse to activate while there are errors:
+
+```js
+onAction: ({ action, issues }) => {
+  if (action === 'activate' && issues.some((i) => i.severity !== 'warning')) return toast('Fix the problems first');
+}
+```
+
+Your server's own findings go in `issues` and show the same way: `builder.setOptions({ issues: await check(graph) })`.
+`validation: false` turns the built-in checks off and keeps yours.
+
+### HTTP request
+
+`httpRequestStepType` is a ready-made step that calls an API: method, URL (checked), headers (one `Name: value` per
+line), body, timeout and whether a 4xx or 5xx answer fails the step, with `http.status`, `http.body` and
+`http.headers` as outputs. Add it to your list: `stepTypes: [...myStepTypes, httpRequestStepType]`. Like every step,
+it only describes the call; your server makes it when the workflow runs.
 
 ## Options
 
@@ -220,10 +297,13 @@ const stepTypes = [
 | `nodeSize` | `224 × 64` | Size of new cards |
 | `selected` | none | Step selected at start |
 | `labels` | English | Every word it shows, for translation |
+| `validation` | `true` | Run the built-in checks and mark steps with problems |
+| `issues` | `[]` | Problems you found yourself (your server's checks), shown with the builder's own |
 | `nonce` | none | For the fallback `<style>` under a strict CSP |
 | `onChange(graph, change)` | | After each edit; `change.kind` is `add`, `remove`, `move`, `connect`, `disconnect`, `update`, `layout`, `undo`, `redo` |
 | `onSelect(id)` | | When the selection changes |
-| `onAction({ action, nodeId })` | | Header and panel buttons: `versions`, `test-run`, `activate`, `test-step`, `rerun`, `run-from`, `edit`, `output-action`, `breadcrumb` |
+| `onAction({ action, nodeId, issues })` | | Header and panel buttons: `versions`, `test-run`, `activate`, `test-step`, `rerun`, `run-from`, `edit`, `output-action`, `breadcrumb`; `issues` comes with `activate` and `test-run` |
+| `onIssues(issues)` | | When the problems change, and once at the start |
 
 ## Methods
 
@@ -240,8 +320,10 @@ builder.disconnect(edgeId);
 builder.select('review'); builder.getSelection();
 builder.undo(); builder.redo(); builder.canUndo; builder.canRedo;
 builder.zoomIn(); builder.zoomOut(); builder.setZoom(1.5); builder.fitView(); builder.tidy();
+builder.getIssues();                      // the problems found now
+builder.reloadOptions();                  // fetch loadOptions again
 
-const off = builder.on('change', ({ graph, change }) => {}); // also 'select' and 'action'; returns an unsubscribe
+const off = builder.on('change', ({ graph, change }) => {}); // also 'select', 'action' and 'issues'; returns an unsubscribe
 builder.destroy();
 ```
 
