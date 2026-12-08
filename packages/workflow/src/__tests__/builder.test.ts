@@ -228,6 +228,14 @@ describe('run view', () => {
     expect($('.ewf-run')!.textContent).toContain('Image has no alt text');
   });
 
+  it('does not count a loop back to an earlier step as taken', () => {
+    const value = graph();
+    value.edges.push({ id: 'loop', from: 'changes', to: 'submitted', label: 'Resubmit', dashed: true });
+    const { $ } = mount({ value, mode: 'run', run });
+    expect($('.ewf-edge[data-edge-id="loop"]')!.getAttribute('class')).toContain('is-muted');
+    expect($('.ewf-edge[data-edge-id="e3"]')!.getAttribute('class')).toContain('is-taken');
+  });
+
   it('places waterfall bars by start time and duration', () => {
     const { $ } = mount({ mode: 'run', run });
     const bar = $('.ewf-tr[data-step-id="review"] .ewf-bar') ?? $('.ewf-tr.is-selected .ewf-bar');

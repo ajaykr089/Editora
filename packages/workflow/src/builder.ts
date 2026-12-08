@@ -713,7 +713,11 @@ export class WorkflowBuilder {
   }
 
   private edgeTaken(edge: WorkflowEdge): boolean {
-    return RAN.has(this.statusOf(edge.from)) && RAN.has(this.statusOf(edge.to));
+    if (!RAN.has(this.statusOf(edge.from)) || !RAN.has(this.statusOf(edge.to))) return false;
+    // A line back to a step that ran earlier (a loop) was not taken just because both ends ran.
+    const from = this.stepOf(edge.from)?.startedAt;
+    const to = this.stepOf(edge.to)?.startedAt;
+    return from === undefined || to === undefined || to >= from;
   }
 
   // ---------------------------------------------------------------- rendering
