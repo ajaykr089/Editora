@@ -9,10 +9,22 @@ export abstract class ElementBase extends DOMElement {
   private _visibilityGuardApplied = false;
   private _lastRenderedContent: string | null = null;
   private _focusBeforeRender: FocusSnapshot | null = null;
+  private _composing = false;
+  private _renderDeferred = false;
 
   constructor() {
     super();
     this.root = this.attachShadow({ mode: 'open' });
+    // Replacing an input while an IME composes text in it (Japanese, Chinese, Korean, dictation) cancels
+    // the composition, and restoring focus cannot bring it back: wait until the composition ends.
+    this.root.addEventListener('compositionstart', () => (this._composing = true));
+    this.root.addEventListener('compositionend', () => {
+      this._composing = false;
+      if (this._renderDeferred) {
+        this._renderDeferred = false;
+        this._scheduleRender();
+      }
+    });
   }
 
   connectedCallback() {
@@ -123,6 +135,10 @@ export abstract class ElementBase extends DOMElement {
       this._renderRequested = true;
       return;
     }
+    if (this._composing && this._hasRendered) {
+      this._renderDeferred = true;
+      return;
+    }
     this._isRendering = true;
     try {
       this.render();
@@ -185,10 +201,13 @@ export abstract class ElementBase extends DOMElement {
  * inside its own shadow root when it is a component. */
 type FocusSnapshot = [element: Element, index: number, selection: [number, number, any] | null, inner: FocusSnapshot | null];
 
-/** Controls are matched across renders by tag, id and part, then by their order among those. */
-const kindOf = (el: Element) => el.localName + '#' + el.id + '|' + el.getAttribute('part');
-const sameKind = (root: ShadowRoot, kind: string) => Array.from(root.querySelectorAll('*')).filter((el) => kindOf(el) === kind);
-const matching = (root: ShadowRoot, snapshot: FocusSnapshot) => sameKind(root, kindOf(snapshot[0]))[snapshot[1]];
+/** Controls are matched across renders by tag, id and part, then by their order among those; a control
+ * whose tag changed (a button that became a link with href) by its part alone. */
+const kindOf = (el: Element, tag = true) => (tag ? el.localName + '#' + el.id : '') + '|' + el.getAttribute('part');
+const sameKind = (root: ShadowRoot, kind: string, tag = true) =>
+  Array.from(root.querySelectorAll('*')).filter((el) => kindOf(el, tag) === kind);
+const matching = (root: ShadowRoot, [el, index]: FocusSnapshot) =>
+  sameKind(root, kindOf(el))[index] || (el.getAttribute('part') ? sameKind(root, kindOf(el, false), false)[0] : undefined);
 
 /** True when focus is on nothing, the page, or this element or one of the hosts around it. */
 function focusFellOut(host: HTMLElement): boolean {

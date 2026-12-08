@@ -127,3 +127,35 @@ describe('dialog re-render', () => {
     expect(document.activeElement).toBe(input);
   });
 });
+
+describe('pagination re-render', () => {
+  it('keeps focus on the page number that had it when the page count changes', async () => {
+    const pager = await mount('<ui-pagination count="10" page="2"></ui-pagination>');
+    const three = pager.shadowRoot!.querySelector<HTMLButtonElement>('[data-page="3"]:not([aria-label])')!;
+    three.focus();
+    pager.setAttribute('count', '12');
+    await frame();
+    expect(deepActive()?.getAttribute('data-page')).toBe('3');
+    expect(deepActive()?.hasAttribute('aria-label')).toBe(false);
+  });
+});
+
+describe('IME composition', () => {
+  it('waits for a composition to end before re-rendering, then keeps focus', async () => {
+    const box = await mount('<ui-combobox label="Country"><option value="jp">日本</option></ui-combobox>');
+    const input = box.shadowRoot!.querySelector('input')!;
+    input.focus();
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, composed: true }));
+
+    box.setAttribute('label', 'Country (required)');
+    await frame();
+    // The input being composed into is still the same node.
+    expect(box.shadowRoot!.querySelector('input')).toBe(input);
+    expect(box.shadowRoot!.textContent).not.toContain('required');
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true, data: '日本' }));
+    await frame();
+    expect(box.shadowRoot!.textContent).toContain('required');
+    expect(deepActive()?.localName).toBe('input');
+  });
+});
