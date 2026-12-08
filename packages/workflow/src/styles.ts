@@ -159,6 +159,7 @@ export const WORKFLOW_CSS = String.raw`
 .ewf *, .ewf *::before, .ewf *::after { box-sizing: border-box; }
 :where(.ewf) :where(button, input, select, textarea) { font: inherit; color: inherit; margin: 0; }
 :where(.ewf) :where(p) { margin: 0; }
+.ewf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ewf button { cursor: pointer; }
 .ewf button:disabled { cursor: default; opacity: 0.45; }
 .ewf :focus-visible { outline: 2px solid var(--ewf-accent); outline-offset: 2px; }

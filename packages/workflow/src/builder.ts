@@ -1013,7 +1013,7 @@ export class WorkflowBuilder {
     this.el.edges = svg;
     this.el.labels = h('div');
     this.el.notes = h('div');
-    this.el.nodes = h('div', { role: 'list', 'aria-label': this.labels.steps });
+    this.el.nodes = h('div', { role: 'group', 'aria-label': this.labels.steps });
     this.el.overlay = h('div');
     world.append(svg, this.el.labels, this.el.notes, this.el.nodes, this.el.overlay);
     vp.append(world);
@@ -1110,7 +1110,7 @@ export class WorkflowBuilder {
       seen.add(node.id);
       let el = this.nodeEls.get(node.id);
       if (!el) {
-        el = h('button', { type: 'button', role: 'listitem' });
+        el = h('button', { type: 'button' });
         el.dataset.nodeId = node.id;
         this.nodeEls.set(node.id, el);
       }
@@ -1175,11 +1175,12 @@ export class WorkflowBuilder {
         'span',
         { class: 'ewf-node-text' },
         h('span', { class: 'ewf-node-title', text: title }),
+        // The name is the visible text (so voice control can say what it sees), then where the step sits.
+        sub ? document.createTextNode(' ') : null,
         sub ? h('span', { class: 'ewf-node-sub', text: sub }) : null,
       ),
+      h('span', { class: 'ewf-sr', text: `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}` }),
     );
-    const where = `${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}`;
-    el.setAttribute('aria-label', `${title}${sub ? `, ${sub}` : ''}. ${where}`);
   }
 
   private renderNotes(): void {

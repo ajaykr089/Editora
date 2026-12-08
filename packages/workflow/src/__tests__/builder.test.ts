@@ -41,6 +41,17 @@ describe('rendering', () => {
     expect($$('.ewf-edge-label').map((l) => l.textContent)).toEqual(['Yes', 'No']);
   });
 
+  it('makes each card a plain button named by its visible text and position', () => {
+    const { $ } = mount({ selected: 'review' });
+    const card = $('[data-node-id="review"]')!;
+    expect(card.tagName).toBe('BUTTON');
+    expect(card.getAttribute('role')).toBeNull();
+    expect(card.getAttribute('aria-label')).toBeNull();
+    expect(card.getAttribute('aria-pressed')).toBe('true');
+    expect(card.textContent).toMatch(/^AI review Grammar, tone, facts\. Step 2, Checks$/);
+    expect(card.parentElement!.getAttribute('role')).toBe('group');
+  });
+
   it('uses the step type for a card without its own label', () => {
     const { $ } = mount();
     expect($('[data-node-id="review"]')!.textContent).toContain('AI review');
