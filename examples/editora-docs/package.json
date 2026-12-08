@@ -33,7 +33,7 @@
     "@editora/rich-text-convert": "^0.2.0",
     "@editora/themes": "^1.1.3",
     "@editora/toast": "^2.2.0",
-    "@editora/ui-core": "^0.12.0",
+    "@editora/ui-core": "^0.12.1",
     "@editora/ui-react": "^0.11.0",
     "@fontsource-variable/inter": "5.2.8",
     "@fontsource-variable/schibsted-grotesk": "5.2.8",
