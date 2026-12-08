@@ -250,6 +250,11 @@ export class WorkflowBuilder {
   private suppressPaletteClick = false;
   private routes = new Map<string, Point[]>();
   private nodeEls = new Map<string, HTMLButtonElement>();
+  private edgeEls = new Map<string, { key: string; g: SVGElement; label: HTMLElement | null }>();
+  private miniSize: { width: number; height: number } | null = null;
+  /** The canvas size, read once per resize: reading it after DOM changes forces a layout of every card. */
+  private vpSize: { width: number; height: number } | null = null;
+  private miniObserver: ResizeObserver | null = null;
   private noteEls = new Map<string, HTMLElement>();
   private menu: { el: HTMLElement; anchor: HTMLElement | null } | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -524,6 +529,7 @@ export class WorkflowBuilder {
     this.flushHistory();
     this.closeMenu();
     this.resizeObserver?.disconnect();
+    this.miniObserver?.disconnect();
     if (this.hoverTimer) clearTimeout(this.hoverTimer);
     this.el.root.remove();
     this.styleEl?.remove();
@@ -815,7 +821,11 @@ export class WorkflowBuilder {
     this.renderInspector();
     this.renderRunPanel();
     if (typeof ResizeObserver !== 'undefined' && this.el.viewport) {
-      this.resizeObserver = new ResizeObserver(() => this.renderMinimap());
+      this.vpSize = null;
+      this.resizeObserver = new ResizeObserver(() => {
+        this.vpSize = null;
+        this.renderMinimap();
+      });
       this.resizeObserver.observe(this.el.viewport);
     }
   }
@@ -1124,8 +1134,19 @@ export class WorkflowBuilder {
     if (this.mode === 'edit') {
       if (!this.opts.readOnly) vp.append(this.buildTools());
       if (this.opts.minimap !== false) {
-        this.el.minimap = h('div', { class: 'ewf-minimap', role: 'img', 'aria-label': this.labels.minimap });
-        vp.append(this.el.minimap);
+        const mm = h('div', { class: 'ewf-minimap', role: 'img', 'aria-label': this.labels.minimap });
+        this.el.minimap = mm;
+        vp.append(mm);
+        this.miniObserver?.disconnect();
+        if (typeof ResizeObserver !== 'undefined') {
+          this.miniObserver = new ResizeObserver(() => {
+            const size = { width: mm.clientWidth, height: mm.clientHeight };
+            if (size.width === this.miniSize?.width && size.height === this.miniSize?.height) return;
+            this.miniSize = size;
+            this.renderMinimap();
+          });
+          this.miniObserver.observe(mm);
+        }
       }
     } else {
       vp.append(
@@ -1245,7 +1266,8 @@ export class WorkflowBuilder {
     el.setAttribute('aria-pressed', String(selected));
 
     let sub = node.description ?? type?.description ?? '';
-    let lead: Node;
+    let makeLead: () => Node;
+    let leadKey: unknown;
     if (run) {
       const step = this.stepOf(node.id);
       const status = step?.status ?? 'skipped';
@@ -1257,9 +1279,13 @@ export class WorkflowBuilder {
               : status === 'running' ? 'statusRunning'
                 : status === 'pending' ? 'statusPending'
                   : 'statusSkipped';
-      const svg = icon(statusIcon, 20, this.statusText(step));
-      svg.classList.add('ewf-status');
-      lead = svg;
+      const statusLabel = this.statusText(step);
+      leadKey = [statusIcon, statusLabel];
+      makeLead = () => {
+        const svg = icon(statusIcon, 20, statusLabel);
+        svg.classList.add('ewf-status');
+        return svg;
+      };
       if (status === 'skipped' || status === 'pending') sub = status === 'skipped' ? this.labels.skipped : this.labels.pending;
       else {
         sub = [step?.summary ?? this.statusText(step), step?.duration !== undefined ? formatDuration(step.duration) : '']
@@ -1267,14 +1293,23 @@ export class WorkflowBuilder {
           .join(' · ');
       }
     } else {
-      lead = h('span', { class: 'ewf-tile', 'data-tone': this.toneOf(node) }, icon(this.iconOf(node)));
+      const tone = this.toneOf(node);
+      const iconName = this.iconOf(node);
+      leadKey = [tone, iconName];
+      makeLead = () => h('span', { class: 'ewf-tile', 'data-tone': tone }, icon(iconName));
     }
     const problems = run ? [] : this.issuesOf(node.id);
     const hasError = problems.some((i) => i.severity !== 'warning');
     if (problems.length) classes.push(hasError ? 'has-error' : 'has-warning');
     el.className = classes.join(' ');
+    const srText = `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}${problems.length ? `. ${problems.map((i) => i.message).join('. ')}` : ''}`;
+    // Rebuilding every card's icon and text on each nudge made moving a step O(steps) in DOM work: skip unchanged cards.
+    const key = JSON.stringify([leadKey, title, sub, srText, problems.length, hasError]);
+    const painted = el as HTMLButtonElement & { _ewfKey?: string };
+    if (painted._ewfKey === key) return;
+    painted._ewfKey = key;
     el.replaceChildren(
-      lead,
+      makeLead(),
       h(
         'span',
         { class: 'ewf-node-text' },
@@ -1283,7 +1318,7 @@ export class WorkflowBuilder {
         sub ? document.createTextNode(' ') : null,
         sub ? h('span', { class: 'ewf-node-sub', text: sub }) : null,
       ),
-      h('span', { class: 'ewf-sr', text: `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}${problems.length ? `. ${problems.map((i) => i.message).join('. ')}` : ''}` }),
+      h('span', { class: 'ewf-sr', text: srText }),
     );
     if (problems.length) el.append(h('span', { class: 'ewf-node-issue', 'aria-hidden': 'true', text: hasError ? '!' : String(problems.length) }));
   }
@@ -1330,13 +1365,15 @@ export class WorkflowBuilder {
     const svg = this.el.edges;
     const labels = this.el.labels;
     if (!svg || !labels) return;
-    svg.querySelectorAll('.ewf-edge').forEach((g) => g.remove());
-    labels.replaceChildren();
+    // A layer rebuilt elsewhere (renderAll) starts empty: forget elements that are no longer in it.
+    for (const [id, cached] of this.edgeEls) if (cached.g.parentNode !== svg || (cached.label && cached.label.parentNode !== labels)) this.edgeEls.delete(id);
     this.routes.clear();
     const run = this.mode === 'run';
+    const byId = new Map(this.graph.nodes.map((n) => [n.id, n]));
+    const seen = new Set<string>();
     for (const edge of this.graph.edges) {
-      const from = findNode(this.graph, edge.from);
-      const to = findNode(this.graph, edge.to);
+      const from = byId.get(edge.from);
+      const to = byId.get(edge.to);
       if (!from || !to) continue;
       const points = routeEdge(this.rectOf(from), this.rectOf(to));
       this.routes.set(edge.id, points);
@@ -1348,19 +1385,45 @@ export class WorkflowBuilder {
         if (this.selection?.kind === 'edge' && this.selection.id === edge.id) classes.push('is-selected');
       }
       if (run && edge.dashed && taken) classes.push('is-dashed');
-      const g = s('g', { class: classes.join(' '), 'data-edge-id': edge.id });
-      if (!run) g.append(s('path', { class: 'ewf-edge-hit', d: routePath(points, 0) }));
-      g.append(s('path', { class: 'ewf-edge-line', d: routePath(points, 4, !!edge.dashed || (run && !taken)) }), s('path', { class: 'ewf-edge-head', d: arrowHead(points) }));
-      svg.insertBefore(g, this.el.preview!);
+      const hit = run ? '' : routePath(points, 0);
+      const line = routePath(points, 4, !!edge.dashed || (run && !taken));
+      const head = arrowHead(points);
+      let label: { text: string; cls: string; tone: string; x: number; y: number; align: string } | null = null;
       if (edge.label) {
         const at = labelPlacement(points);
-        const label = h('div', { class: `ewf-edge-label${edge.dashed ? ' is-dashed' : ''}`, 'data-align': at.align, text: edge.label });
-        if (run) label.classList.add(taken ? 'is-taken' : 'is-muted');
-        else if (edge.tone && edge.tone !== 'neutral') label.dataset.tone = edge.tone;
-        label.style.left = `${at.x}px`;
-        label.style.top = `${at.y}px`;
-        labels.append(label);
+        const state = run ? (taken ? ' is-taken' : ' is-muted') : '';
+        label = { text: edge.label, cls: `ewf-edge-label${edge.dashed ? ' is-dashed' : ''}${state}`, tone: !run && edge.tone && edge.tone !== 'neutral' ? edge.tone : '', x: at.x, y: at.y, align: at.align };
       }
+      const key = JSON.stringify([classes, hit, line, head, label]);
+      seen.add(edge.id);
+      const cached = this.edgeEls.get(edge.id);
+      if (cached && cached.key === key) continue;
+      const g = s('g', { class: classes.join(' '), 'data-edge-id': edge.id });
+      if (!run) g.append(s('path', { class: 'ewf-edge-hit', d: hit }));
+      g.append(s('path', { class: 'ewf-edge-line', d: line }), s('path', { class: 'ewf-edge-head', d: head }));
+      let labelEl: HTMLElement | null = null;
+      if (label) {
+        labelEl = h('div', { class: label.cls, 'data-align': label.align, text: label.text });
+        if (label.tone) labelEl.dataset.tone = label.tone;
+        labelEl.style.left = `${label.x}px`;
+        labelEl.style.top = `${label.y}px`;
+      }
+      if (cached) {
+        cached.g.replaceWith(g);
+        if (cached.label && labelEl) cached.label.replaceWith(labelEl);
+        else cached.label?.remove();
+        if (labelEl && !cached.label) labels.append(labelEl);
+      } else {
+        svg.insertBefore(g, this.el.preview!);
+        if (labelEl) labels.append(labelEl);
+      }
+      this.edgeEls.set(edge.id, { key, g, label: labelEl });
+    }
+    for (const [id, cached] of this.edgeEls) {
+      if (seen.has(id)) continue;
+      cached.g.remove();
+      cached.label?.remove();
+      this.edgeEls.delete(id);
     }
   }
 
@@ -1424,37 +1487,58 @@ export class WorkflowBuilder {
     const mm = this.el.minimap;
     const vp = this.el.viewport;
     if (!mm || !vp) return;
-    const W = mm.clientWidth || 118;
-    const H = mm.clientHeight || 86;
+    // Reading clientWidth here forced a layout of the whole canvas on every nudge; the size is cached instead.
+    const W = this.miniSize?.width || 118;
+    const H = this.miniSize?.height || 86;
     const z = this.view.zoom;
-    const viewRect: Rect = { x: -this.view.x / z, y: -this.view.y / z, width: vp.clientWidth / z, height: vp.clientHeight / z };
+    const viewRect: Rect = { x: -this.view.x / z, y: -this.view.y / z, width: this.viewportSize().width / z, height: this.viewportSize().height / z };
     const rects = this.graph.nodes.map((n) => this.rectOf(n));
     const bounds = unionRect([...rects, ...(viewRect.width > 0 ? [viewRect] : [])]);
-    mm.replaceChildren();
-    if (!bounds) return;
+    if (!bounds) {
+      mm.replaceChildren();
+      return;
+    }
     const pad = 6;
     const scale = Math.min((W - pad * 2) / bounds.width, (H - pad * 2) / bounds.height);
     const ox = (W - bounds.width * scale) / 2 - bounds.x * scale;
     const oy = (H - bounds.height * scale) / 2 - bounds.y * scale;
     (mm as HTMLElement & { _map?: { scale: number; ox: number; oy: number } })._map = { scale, ox, oy };
     const selected = this.selection?.kind === 'node' ? this.selection.id : null;
+    // Reuse the dots: only their position and classes change between paints.
+    const dots = [...mm.querySelectorAll<HTMLElement>('.ewf-mini-node')];
+    let view = mm.querySelector<HTMLElement>('.ewf-mini-view');
     this.graph.nodes.forEach((n, i) => {
       const r = rects[i];
-      const d = h('div', { class: `ewf-mini-node${this.isCondition(n) ? ' is-condition' : ''}${n.id === selected ? ' is-selected' : ''}` });
+      let d = dots[i];
+      if (!d) {
+        d = h('div', {});
+        mm.insertBefore(d, view);
+      }
+      const cls = `ewf-mini-node${this.isCondition(n) ? ' is-condition' : ''}${n.id === selected ? ' is-selected' : ''}`;
+      if (d.className !== cls) d.className = cls;
       d.style.left = `${r.x * scale + ox}px`;
       d.style.top = `${r.y * scale + oy}px`;
       d.style.width = `${Math.max(2, r.width * scale)}px`;
       d.style.height = `${Math.max(2, r.height * scale)}px`;
-      mm.append(d);
     });
+    for (const extra of dots.slice(this.graph.nodes.length)) extra.remove();
     if (viewRect.width > 0) {
-      const v = h('div', { class: 'ewf-mini-view' });
-      v.style.left = `${viewRect.x * scale + ox}px`;
-      v.style.top = `${viewRect.y * scale + oy}px`;
-      v.style.width = `${viewRect.width * scale}px`;
-      v.style.height = `${viewRect.height * scale}px`;
-      mm.append(v);
-    }
+      if (!view) {
+        view = h('div', { class: 'ewf-mini-view' });
+        mm.append(view);
+      }
+      view.style.left = `${viewRect.x * scale + ox}px`;
+      view.style.top = `${viewRect.y * scale + oy}px`;
+      view.style.width = `${viewRect.width * scale}px`;
+      view.style.height = `${viewRect.height * scale}px`;
+    } else view?.remove();
+  }
+
+  private viewportSize(): { width: number; height: number } {
+    const vp = this.el.viewport;
+    if (!vp) return { width: 0, height: 0 };
+    if (!this.vpSize || !this.vpSize.width) this.vpSize = { width: vp.clientWidth, height: vp.clientHeight };
+    return this.vpSize;
   }
 
   private applyView(): void {
@@ -1755,10 +1839,11 @@ export class WorkflowBuilder {
     const m = 24;
     let dx = 0;
     let dy = 0;
+    const size = this.viewportSize();
     if (left < m) dx = m - left;
-    else if (right > vp.clientWidth - m) dx = vp.clientWidth - m - right;
+    else if (right > size.width - m) dx = size.width - m - right;
     if (top < m) dy = m - top;
-    else if (bottom > vp.clientHeight - m) dy = vp.clientHeight - m - bottom;
+    else if (bottom > size.height - m) dy = size.height - m - bottom;
     if (dx || dy) {
       this.view.x += dx;
       this.view.y += dy;
@@ -1920,13 +2005,14 @@ export class WorkflowBuilder {
         }
         for (const n of nodes) if (!reached.has(n.id)) out.push({ nodeId: n.id, message: this.labels.unreachable, severity: 'warning' });
       }
+      const shared: { graph?: WorkflowGraph } = {};
       for (const n of nodes) {
         if (this.isCondition(n) && outgoing(this.graph, n.id).length < 2) {
           out.push({ nodeId: n.id, message: this.labels.conditionLines, severity: 'warning' });
         }
         const type = this.typeOf(n);
         if (!type) continue;
-        const context = this.fieldContext(n);
+        const context = this.fieldContext(n, shared);
         for (const f of type.fields ?? []) {
           if (f.kind === 'switches') continue;
           const message = this.fieldProblem(n, f, context);
@@ -1951,8 +2037,19 @@ export class WorkflowBuilder {
     return out;
   }
 
-  private fieldContext(node: WorkflowNode): WorkflowFieldContext {
-    return { node: clone(node), config: { ...(node.config ?? {}) }, graph: this.getValue() };
+  /**
+   * What a field's or step's own code gets. `graph` is copied on first read only, and one pass over every step
+   * shares a single copy through `shared`: copying the graph for each step made each keystroke O(steps²).
+   */
+  private fieldContext(node: WorkflowNode, shared: { graph?: WorkflowGraph } = {}): WorkflowFieldContext {
+    const copy = () => (shared.graph ??= this.getValue());
+    return {
+      node: clone(node),
+      config: { ...(node.config ?? {}) },
+      get graph() {
+        return copy();
+      },
+    };
   }
 
   private fieldProblem(node: WorkflowNode, f: Exclude<WorkflowField, { kind: 'switches' }>, context: WorkflowFieldContext): string | null {
