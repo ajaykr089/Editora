@@ -171,26 +171,48 @@ With `mobileSidebar="drawer"`, the sidebar becomes an off-canvas drawer on narro
 
 `cols` on a row sizes every child, so the cards need no `Col` wrappers:
 
-```tsx
-<Row cols={{ initial: 1, sm: 2, xl: 4 }} gap="md">
-  <MetricCard label="Revenue" value="$48,200" />
-  <MetricCard label="Orders" value="1,204" />
-  <MetricCard label="Refunds" value="18" />
-  <MetricCard label="Churn" value="2.1%" />
-</Row>
+```tsx live
+function DashboardCards() {
+  const metrics = [
+    ['Revenue', '$48,200'],
+    ['Orders', '1,204'],
+    ['Refunds', '18'],
+    ['Churn', '2.1%'],
+  ];
+  return (
+    <ThemeProvider>
+      <Row cols={{ initial: 1, sm: 2, xl: 4 }} gap="md">
+        {metrics.map(([label, value]) => (
+          <Box key={label} variant="surface" radius="lg" p="md">
+            <Text size="sm">{label}</Text>
+            <Heading level={3}>{value}</Heading>
+          </Box>
+        ))}
+      </Row>
+    </ThemeProvider>
+  );
+}
 ```
 
 ### Two-column form
 
-```tsx
-<Row gap="md">
-  <Col md={6}><Field label="First name"><Input /></Field></Col>
-  <Col md={6}><Field label="Last name"><Input /></Field></Col>
-  <Col span="full"><Field label="Street address"><Input /></Field></Col>
-  <Col md={8}><Field label="City"><Input /></Field></Col>
-  <Col md={4}><Field label="Postcode"><Input /></Field></Col>
-</Row>
+```tsx live
+function AddressForm() {
+  return (
+    <ThemeProvider>
+      <Row gap="md">
+        <Col md={6}><Input name="first-name" label="First name" /></Col>
+        <Col md={6}><Input name="last-name" label="Last name" /></Col>
+        <Col span="full"><Input name="street" label="Street address" /></Col>
+        <Col md={8}><Input name="city" label="City" /></Col>
+        <Col md={4}><Input name="postcode" label="Postcode" /></Col>
+      </Row>
+    </ThemeProvider>
+  );
+}
 ```
+
+The fields stack on phones and pair up from `md`.
 
 ### Header with actions
 

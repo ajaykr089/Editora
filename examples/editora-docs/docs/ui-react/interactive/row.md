@@ -40,30 +40,55 @@ export function Page() {
 | `auto` | as wide as its content |
 | `full` | the whole row |
 
-```tsx
-<Row>
-  <Col span={4}>4 of 12</Col>
-  <Col span={8}>8 of 12</Col>
-  <Col>Equal</Col>
-  <Col>Equal</Col>
-  <Col>Equal</Col>
-</Row>
+```tsx live
+function ColumnWidths() {
+  return (
+    <ThemeProvider>
+      <Flex direction="column" gap="md">
+        <Row gap="md">
+          <Col span={4}><Box variant="surface" p="md">span 4</Box></Col>
+          <Col span={8}><Box variant="surface" p="md">span 8</Box></Col>
+        </Row>
+        <Row gap="md">
+          <Col><Box variant="surface" p="md">equal</Box></Col>
+          <Col><Box variant="surface" p="md">equal</Box></Col>
+          <Col><Box variant="surface" p="md">equal</Box></Col>
+        </Row>
+        <Row gap="md">
+          <Col span="auto"><Box variant="surface" p="md">auto: as wide as its text</Box></Col>
+          <Col span="fill"><Box variant="surface" p="md">fill: the rest</Box></Col>
+        </Row>
+      </Flex>
+    </ThemeProvider>
+  );
+}
 ```
 
 ## Responsive
 
 Breakpoints are mobile first: `sm` from 640px, `md` from 768px, `lg` from 1024px, `xl` from 1280px (a theme can change them, see [custom breakpoints](../layout-system.md#custom-breakpoints)). Set the span for each with the `sm`, `md`, `lg` and `xl` props, or pass `span` an object:
 
-```tsx
-<Row>
-  {/* Full width on phones, half from md, a third from lg */}
-  <Col md={6} lg={4}>One</Col>
-  <Col md={6} lg={4}>Two</Col>
-  <Col md={12} lg={4}>Three</Col>
+Make the window narrower or wider to see the columns change:
 
-  {/* Two per line until lg, then four */}
-  <Col span={{ initial: 6, lg: 3 }}>A</Col>
-</Row>
+```tsx live
+function ResponsiveColumns() {
+  return (
+    <ThemeProvider>
+      <Row gap={{ initial: 'sm', md: 'md' }}>
+        {/* Full width on phones, half from md, a third from lg */}
+        <Col md={6} lg={4}><Box variant="surface" p="md">md 6, lg 4</Box></Col>
+        <Col md={6} lg={4}><Box variant="surface" p="md">md 6, lg 4</Box></Col>
+        <Col md={12} lg={4}><Box variant="surface" p="md">md 12, lg 4</Box></Col>
+
+        {/* Two per line until lg, then four */}
+        <Col span={{ initial: 6, lg: 3 }}><Box variant="surface" p="md">6, then 3</Box></Col>
+        <Col span={{ initial: 6, lg: 3 }}><Box variant="surface" p="md">6, then 3</Box></Col>
+        <Col span={{ initial: 6, lg: 3 }}><Box variant="surface" p="md">6, then 3</Box></Col>
+        <Col span={{ initial: 6, lg: 3 }}><Box variant="surface" p="md">6, then 3</Box></Col>
+      </Row>
+    </ThemeProvider>
+  );
+}
 ```
 
 A column that only has breakpoint spans is full width below the first one, so content stacks on phones without extra props. Every other prop of `Row` and `Col` takes the same `{ initial, sm, md, lg, xl }` object.
@@ -74,22 +99,37 @@ In HTML the object is JSON: `<ui-col span='{"initial":6,"lg":3}'>`.
 
 `cols` on the row sizes every child that has no span of its own, so a list of cards needs no `Col` wrappers:
 
-```tsx
-<Row cols={{ initial: 1, sm: 2, lg: 4 }} gap="md">
-  {products.map((product) => <ProductCard key={product.id} {...product} />)}
-</Row>
+```tsx live
+function CardGrid() {
+  const products = ['Desk', 'Chair', 'Lamp', 'Shelf', 'Rug', 'Plant', 'Clock', 'Mirror'];
+  return (
+    <ThemeProvider>
+      <Row cols={{ initial: 1, sm: 2, lg: 4 }} gap="md">
+        {products.map((name) => (
+          <Box key={name} variant="surface" p="md">{name}</Box>
+        ))}
+      </Row>
+    </ThemeProvider>
+  );
+}
 ```
 
 `cols="auto"` makes each child as wide as its content. Children that are not `Col` are sized like a `Col` without a span.
 
 ## Offset, order and alignment
 
-```tsx
-<Row align="center" justify="between">
-  <Col span={6} offset={3}>Centred</Col>
-  <Col span="auto" order="last">Moved to the end of the row</Col>
-  <Col span="auto" offset="auto" align="end">Pushed right, aligned to the bottom</Col>
-</Row>
+```tsx live
+function OffsetOrderAlign() {
+  return (
+    <ThemeProvider>
+      <Row gap="md" align="center" style={{ minHeight: 140 }}>
+        <Col span={6} offset={3}><Box variant="surface" p="md">Centred: span 6, offset 3</Box></Col>
+        <Col span="auto" order="last"><Box variant="surface" p="md">First in the source, shown last</Box></Col>
+        <Col span="auto" offset="auto" align="end"><Box variant="surface" p="md">Pushed right, aligned to the bottom</Box></Col>
+      </Row>
+    </ThemeProvider>
+  );
+}
 ```
 
 - `offset`: columns to skip before this one, or `auto` to push it (and everything after it) to the end of the line.
@@ -108,6 +148,27 @@ In HTML the object is JSON: `<ui-col span='{"initial":6,"lg":3}'>`.
 ## Nesting
 
 A `Row` inside a `Col` starts fresh: its own column count, gutter and `cols`. Nothing is inherited from the outer row.
+
+```tsx live
+function NestedRows() {
+  return (
+    <ThemeProvider>
+      <Row gap="md">
+        <Col md={8}>
+          <Box variant="surface" p="md">
+            Outer: md 8
+            <Row gap="xs" columns={4} style={{ marginTop: 12 }}>
+              <Col span={1}><Box variant="outline" p="sm">1 of 4</Box></Col>
+              <Col span={3}><Box variant="outline" p="sm">3 of 4</Box></Col>
+            </Row>
+          </Box>
+        </Col>
+        <Col md={4}><Box variant="surface" p="md">Outer: md 4</Box></Col>
+      </Row>
+    </ThemeProvider>
+  );
+}
+```
 
 ## Props
 
