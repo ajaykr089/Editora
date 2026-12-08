@@ -15,7 +15,7 @@
   "dependencies": {
     "@editora/core": "^1.5.0",
     "@editora/icons": "^0.3.1",
-    "@editora/ui-core": "^0.10.0",
+    "@editora/ui-core": "^0.12.1",
     "ejs": "^3.1.10",
     "express": "^5.1.0",
     "sanitize-html": "^2.18.2"
