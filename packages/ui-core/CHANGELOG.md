@@ -1,5 +1,12 @@
 # Change Log
 
+## 0.12.1
+
+### Patch Changes
+
+- f60b2b0: A component no longer re-renders while an IME (Japanese, Chinese, Korean input, dictation) is composing text in one of its inputs, which cancelled the composition; it updates once the composition ends. A pagination page number keeps focus when `count` or another attribute changes, instead of focus jumping to the current page, and a `ui-button` or `ui-trace-item` keeps focus when `href` turns it into a link.
+- f2118a4: Changing an attribute on a focused component no longer drops focus. Most components rebuild their markup when an attribute changes, which removed the focused input or button: typing in a combobox stopped when its `validation` changed, and focus left a dialog when its `error-message` or `submit-text` changed. Focus now goes to the same control after the update, with the caret where it was, and an open dialog no longer moves focus back to its first control when it updates.
+
 ## 0.12.0
 
 ### Minor Changes
