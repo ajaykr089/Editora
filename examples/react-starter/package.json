@@ -10,12 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@editora/core": "^1.5.0",
+    "@editora/core": "^1.5.1",
     "@editora/plugins": "^1.4.2",
-    "@editora/react": "^1.1.4",
+    "@editora/react": "^1.2.0",
     "@editora/themes": "^1.1.3",
-    "@editora/ui-core": "^0.10.2",
-    "@editora/ui-react": "^0.10.0",
+    "@editora/ui-core": "^0.11.0",
+    "@editora/ui-react": "^0.10.1",
     "dompurify": "^3.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

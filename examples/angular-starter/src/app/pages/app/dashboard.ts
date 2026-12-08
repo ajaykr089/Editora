@@ -65,7 +65,7 @@ import { Auth } from "../../lib/auth";
                 <tr>
                   <th scope="row"><a [routerLink]="['/app/orders', order.id]">#{{ order.id }}</a></th>
                   <td>{{ order.customer }}<span class="sub">{{ format.date(order.date) }}</span></td>
-                  <td><ui-badge [attr.tone]="tone[order.status]" [attr.text]="order.status"></ui-badge></td>
+                  <td><ui-badge [attr.tone]="tone[order.status]">{{ order.status }}</ui-badge></td>
                   <td class="end">{{ format.money(order.total) }}</td>
                 </tr>
               }

@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -21,6 +21,28 @@ the rest). Toolbar menus open in the top layer, so the editor's edges no longer 
 ```bash
 npm install @editora/core@^1.5.0 @editora/plugins@^1.4.2
 ```
+
+`@editora/core` **1.5.1** takes the editor's name from `aria-labelledby`, so it can point at your form's visible label.
+`@editora/react` **1.2** adds the matching props, `ariaDescribedBy` and `ariaInvalid`, and lists `ariaLabel` and
+`ariaLabelledBy` in its typings:
+
+```tsx
+<span id="post-label">Post</span>
+<EditoraEditor ariaLabelledBy="post-label" ariaDescribedBy={error ? "post-error" : undefined} ariaInvalid={!!error} />
+{error ? <p id="post-error">{error}</p> : null}
+```
+
+`@editora/ui-core` **0.11** makes its form fields behave like native ones in the places a real form needs:
+`checkValidity()`, `reportValidity()` and `validity` on every field, and `focus()` that reaches the control, so you can
+move focus to the first field with an error. A focused field keeps focus when its error appears, a `ui-select` keeps a
+value set before its options arrive (as with Angular's `@for`), and `ui-item` with an `href` goes through your router.
+
+```bash
+npm install @editora/core@^1.5.1 @editora/react@^1.2.0 @editora/ui-core@^0.11.0 @editora/ui-react@^0.10.1
+```
+
+New [app starters](https://github.com/ajaykr089/Editora/tree/main/examples) for React, Vue and Angular show all of this
+in a full app: sign-in, a dashboard, orders, and a blog written with the editor.
 
 `@editora/ui-core` **0.10.2**: fields set from script send their new value at once, and `ui-card` no longer clips a
 select menu that opens past its edge.

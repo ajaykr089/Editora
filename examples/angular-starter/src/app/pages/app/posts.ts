@@ -38,7 +38,7 @@ import { format } from "../../api/orders";
               @for (post of posts.value(); track post.id) {
                 <tr>
                   <th scope="row"><a [routerLink]="['/app/posts', post.id]">{{ post.title }}</a></th>
-                  <td><ui-badge [attr.tone]="post.status === 'published' ? 'success' : 'neutral'" [attr.text]="post.status"></ui-badge></td>
+                  <td><ui-badge [attr.tone]="post.status === 'published' ? 'success' : 'neutral'">{{ post.status }}</ui-badge></td>
                   <td>{{ format.date(post.updatedAt) }}</td>
                 </tr>
               }
