@@ -166,6 +166,9 @@ export function PostEditor() {
                 toolbar={TOOLBAR}
                 placeholder="Write your post…"
                 content={{ minHeight: 320 }}
+                ariaLabelledBy={labelId}
+                ariaDescribedBy={errors.body ? errorId : undefined}
+                ariaInvalid={!!errors.body}
               />
             </div>
             {errors.body ? (

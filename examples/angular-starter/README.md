@@ -39,13 +39,11 @@ src/app/pages/               One file per page; pages/app is the admin area
 
 **Forms read like native ones.** Editora's fields (`ui-input`, `ui-password-field`, `ui-select`, `ui-switch`, `ui-checkbox`) are form-associated, so `new FormData(form)` reads them, `required` works, and a form reset clears them. A field shows an error with `validation="error"` and `data-error="..."`. After a failed save, focus moves to the first field with an error (`src/app/lib/focus-error.ts`).
 
-**The editor is a form field too.** From `@editora/core` 1.5.0, `<editora-editor>` takes `name`, `required`, `aria-describedby` and `aria-invalid`; the post editor uses them to point a screen reader at its error. The post body is HTML: the blog runs it through DOMPurify (`src/app/lib/sanitize.ts`) before showing it.
+**The editor is a form field too.** `<editora-editor>` takes `name`, `required`, `aria-labelledby`, `aria-describedby` and `aria-invalid` (`@editora/core` 1.5.1); the post editor uses them so a screen reader reads its label and error. The post body is HTML: the blog runs it through DOMPurify (`src/app/lib/sanitize.ts`) before showing it.
 
 **Light and dark.** `src/app/lib/theme.ts` builds the `--ui-*` variables with `createThemeTokens` from `@editora/ui-core/runtime` and writes them before the first render, so there is no flash. Light is the default, dark follows the system, and the toggle stores the visitor's choice. Change the brand colour with `accentPalette` in that file.
 
 **Links go through the router.** Editora's links (sidebar, pagination, link buttons) send a cancelable `navigate` event first; `app.ts` cancels it and hands the address to the router, so moving between pages never reloads.
-
-**With `@editora/ui-core` 0.10.2.** Two workarounds in the templates can go once a newer ui-core is out: status badges take their text from `[attr.text]` (text that Angular adds after the badge renders was not shown), and the status selects list their `<option>`s in full rather than with `@for` (options added after `[value]` is set lost the value).
 
 ## Before you ship it
 

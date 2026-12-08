@@ -1,7 +1,7 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, computed, effect, inject, input, resource, signal } from "@angular/core";
 import { Title } from "@angular/platform-browser";
 import { RouterLink } from "@angular/router";
-import { format, getOrder, setOrderStatus, STATUS_TONE, type OrderStatus } from "../../api/orders";
+import { format, getOrder, setOrderStatus, ORDER_STATUSES, STATUS_TONE, type OrderStatus } from "../../api/orders";
 import { ApiError } from "../../api/store";
 import { confirmDanger } from "../../lib/confirm";
 
@@ -18,7 +18,7 @@ import { confirmDanger } from "../../lib/confirm";
     } @else if (order.hasValue()) {
       <header class="page-head with-badge">
         <h1>Order #{{ order.value().id }}</h1>
-        <ui-badge [attr.tone]="tone[order.value().status]" [attr.text]="order.value().status"></ui-badge>
+        <ui-badge [attr.tone]="tone[order.value().status]">{{ order.value().status }}</ui-badge>
       </header>
       @if (message(); as message) {
         <ui-alert [attr.tone]="message.tone" [attr.title]="message.text" dismissible (close)="message$.set(undefined)"></ui-alert>
@@ -38,11 +38,9 @@ import { confirmDanger } from "../../lib/confirm";
           <h2 class="card-title">Change the status</h2>
           <form class="stack" (submit)="save($event)">
             <ui-select label="Status" name="status" [value]="chosen()" (change)="picked.set(valueOf($event))">
-              <!-- Written out, not @for: options added after [value] is set lose it in @editora/ui-core 0.10.2. -->
-              <option value="paid">Paid</option>
-              <option value="pending">Pending</option>
-              <option value="refunded">Refunded</option>
-              <option value="failed">Failed</option>
+              @for (s of statuses; track s) {
+                <option [value]="s">{{ label(s) }}</option>
+              }
             </ui-select>
             <div class="form-actions">
               <ui-button type="submit" [attr.loading]="saving() ? '' : null" [attr.disabled]="chosen() === order.value().status ? '' : null">Save status</ui-button>
@@ -64,6 +62,7 @@ export default class Order {
   readonly message$ = signal<{ tone: "success" | "danger"; text: string } | undefined>(undefined);
   readonly message = this.message$.asReadonly();
   readonly tone = STATUS_TONE;
+  readonly statuses = ORDER_STATUSES;
   readonly format = format;
 
   constructor() {
@@ -76,6 +75,9 @@ export default class Order {
 
   valueOf(event: Event): OrderStatus {
     return (event.target as HTMLSelectElement).value as OrderStatus;
+  }
+  label(status: string): string {
+    return status[0].toUpperCase() + status.slice(1);
   }
 
   async save(event: SubmitEvent): Promise<void> {
