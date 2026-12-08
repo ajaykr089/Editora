@@ -40,6 +40,12 @@
 
 ## What's new
 
+**0.11** (2026-12-08): form fields have `checkValidity()`, `reportValidity()` and `validity`, like native fields, and
+`focus()` reaches the control in every field (it did nothing on `ui-textarea`, `ui-multi-select`, `ui-slider`,
+`ui-time-field`, `ui-date-field` and `ui-radio-group`). A focused field keeps focus when its error, label or hint
+changes, and a `ui-select` keeps a value set before its options arrive. `ui-item` with an `href` goes through your
+router, and `ui-badge` shows text that arrives after it renders.
+
 **0.10** (2026-12-07): form fields set from script send their new value at once (`field.value = x; form.requestSubmit()`
 sent the old value, so a filled-in password field could submit empty), and `ui-card` no longer clips a select menu or
 tooltip that opens past its edge.
