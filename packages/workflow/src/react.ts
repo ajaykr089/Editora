@@ -14,6 +14,7 @@ export interface WorkflowBuilderProps extends Omit<WorkflowBuilderOptions, 'valu
 
 const OPTION_KEYS = [
   'stepTypes', 'mode', 'run', 'theme', 'header', 'palette', 'inspector', 'minimap', 'readOnly', 'snap', 'nodeSize', 'labels',
+  'validation', 'issues',
 ] as const;
 
 /**
@@ -36,6 +37,7 @@ export const WorkflowBuilder = React.forwardRef<Builder | null, WorkflowBuilderP
       onChange: (graph, change) => latest.current.onChange?.(graph, change),
       onSelect: (id) => latest.current.onSelect?.(id),
       onAction: (detail) => latest.current.onAction?.(detail),
+      onIssues: (issues) => latest.current.onIssues?.(issues),
     });
     setBuilder(instance);
     return () => {

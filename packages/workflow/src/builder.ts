@@ -35,9 +35,12 @@ import type {
   WorkflowEdge,
   WorkflowEdgeTone,
   WorkflowField,
+  WorkflowFieldContext,
+  WorkflowFieldOption,
   WorkflowGraph,
   WorkflowIcon,
   WorkflowIconName,
+  WorkflowIssue,
   WorkflowLabels,
   WorkflowMode,
   WorkflowNode,
@@ -118,6 +121,20 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   noRun: 'No run to show.',
   deleteNote: 'Delete note',
   connectFrom: 'Drag to connect {step} to another step',
+  loadingOptions: 'Loading options…',
+  optionsFailed: 'The options did not load.',
+  retry: 'Try again',
+  required: '{field} is required',
+  belowMin: '{field} must be at least {min}',
+  aboveMax: '{field} must be at most {max}',
+  noTrigger: 'Add a trigger to start the workflow',
+  unreachable: 'Not connected to a trigger',
+  conditionLines: 'Needs a line for each answer',
+  issues: 'Problems',
+  issueOne: '1 problem',
+  notAnOption: '{value} is not one of the {field} options',
+  issueCount: '{count} problems',
+  workflowIssue: 'Workflow',
 };
 
 type Selection = { kind: 'node' | 'edge'; id: string } | null;
@@ -126,6 +143,7 @@ export interface WorkflowEventMap {
   change: { graph: WorkflowGraph; change: WorkflowChange };
   select: { id: string | null; kind: 'node' | 'edge' | null };
   action: WorkflowActionDetail;
+  issues: { issues: WorkflowIssue[] };
 }
 
 type Drag =
@@ -243,7 +261,16 @@ export class WorkflowBuilder {
     change: new Set(),
     select: new Set(),
     action: new Set(),
+    issues: new Set(),
   };
+  private issues: WorkflowIssue[] = [];
+  private issueKey = '';
+  /** Options fetched by `loadOptions`, per step, field and the settings it depends on. */
+  private optionCache = new Map<string, { status: 'loading' | 'ready' | 'error'; options: Array<string | WorkflowFieldOption> }>();
+  /** Fields of the step open in the inspector, so messages update without rebuilding it (keeps focus and caret). */
+  private fieldEls = new Map<string, { wrap: HTMLElement; msg: HTMLElement; control?: HTMLElement; field: WorkflowField; nodeId: string }>();
+  private stepIssueBox: HTMLElement | null = null;
+  private fieldCleanups: Array<() => void> = [];
   private el: {
     root: HTMLDivElement;
     live?: HTMLElement;
@@ -285,6 +312,7 @@ export class WorkflowBuilder {
     root.addEventListener('keydown', this.onKeyDown);
     root.addEventListener('pointerdown', this.onRootPointerDown, true);
     this.ensureRunSelection();
+    this.refreshIssues(false);
     this.renderAll();
     this.revealRunSelection();
   }
@@ -303,6 +331,7 @@ export class WorkflowBuilder {
     this.history.clear();
     if (this.selection && !this.selectionExists(this.selection)) this.selection = null;
     this.ensureRunSelection();
+    this.refreshIssues(false);
     this.renderCanvas();
     this.renderInspector();
     this.renderRunPanel();
@@ -322,7 +351,14 @@ export class WorkflowBuilder {
     if ('run' in partial && partial.run?.id !== before.run?.id) this.runSelection = null;
     const modeChanged = 'mode' in partial && partial.mode !== before.mode;
     const runChanged = 'run' in partial && !same(partial.run, before.run);
-    if (layout.some((k) => k in partial && !same(partial[k], before[k]))) {
+    const changed = layout.filter((k) => k in partial && !same(partial[k], before[k]));
+    if (changed.length === 1 && changed[0] === 'header' && this.el.header && this.opts.header) {
+      // A new title or status redraws only the bar, so typing in the settings panel goes on undisturbed.
+      const header = this.buildHeader();
+      this.el.header.replaceWith(header);
+      this.el.header = header;
+      if (runChanged) this.refreshRun();
+    } else if (changed.length) {
       this.ensureRunSelection();
       this.renderAll();
     } else if (runChanged) {
@@ -330,6 +366,7 @@ export class WorkflowBuilder {
       this.refreshRun();
     }
     if (modeChanged || runChanged) this.revealRunSelection();
+    if (['issues', 'validation', 'stepTypes', 'labels'].some((k) => k in partial)) this.refreshIssues(true);
   }
 
   setMode(mode: WorkflowMode): void {
@@ -469,8 +506,20 @@ export class WorkflowBuilder {
     return () => this.listeners[type].delete(fn);
   }
 
+  /** The problems found now: the builder's checks (unless `validation: false`) and the `issues` you gave. */
+  getIssues(): WorkflowIssue[] {
+    return clone(this.issues);
+  }
+
+  /** Forgets the options `loadOptions` fetched, so they load again (after your data changed). */
+  reloadOptions(): void {
+    this.optionCache.clear();
+    this.renderInspector();
+  }
+
   destroy(): void {
     if (this.destroyed) return;
+    this.runFieldCleanups();
     this.destroyed = true;
     this.flushHistory();
     this.closeMenu();
@@ -513,6 +562,7 @@ export class WorkflowBuilder {
 
   private registerTypes(list: WorkflowStepType[] | undefined): void {
     this.types = new Map((list ?? []).map((t) => [t.type, t]));
+    this.optionCache.clear();
   }
 
   private serialize(): string {
@@ -581,11 +631,13 @@ export class WorkflowBuilder {
       const d = detail as WorkflowEventMap['change'];
       this.opts.onChange?.(d.graph, d.change);
     } else if (type === 'select') this.opts.onSelect?.((detail as WorkflowEventMap['select']).id);
+    else if (type === 'issues') this.opts.onIssues?.((detail as WorkflowEventMap['issues']).issues);
     else this.opts.onAction?.(detail as WorkflowActionDetail);
   }
 
   private action(action: WorkflowAction, extra: Partial<WorkflowActionDetail> = {}): void {
-    this.emit('action', { action, ...extra });
+    const withIssues = action === 'activate' || action === 'test-run' ? { issues: clone(this.issues) } : {};
+    this.emit('action', { action, ...withIssues, ...extra });
     if (action === 'edit') this.setMode('edit');
   }
 
@@ -594,6 +646,7 @@ export class WorkflowBuilder {
     if (this.opts.readOnly) return;
     this.flushHistory();
     fn();
+    this.refreshIssues(!render);
     this.recordHistory();
     if (render) {
       this.renderCanvas();
@@ -607,6 +660,7 @@ export class WorkflowBuilder {
     if (this.historyTimer) clearTimeout(this.historyTimer);
     this.historyTimer = setTimeout(() => this.recordHistory(), 400);
     this.updateUndo();
+    this.refreshIssues(true);
     this.emit('change', { graph: this.getValue(), change: { kind, ids } });
   }
 
@@ -631,6 +685,7 @@ export class WorkflowBuilder {
     this.graph = JSON.parse(next);
     this.saved = next;
     if (this.selection && !this.selectionExists(this.selection)) this.selection = null;
+    this.refreshIssues(false);
     this.renderCanvas();
     this.renderInspector();
     this.updateUndo();
@@ -795,6 +850,42 @@ export class WorkflowBuilder {
       if (cfg.title) header.append(h('span', { class: 'ewf-title', text: cfg.title }));
       if (cfg.status) header.append(h('span', { class: 'ewf-badge', text: cfg.status }));
       header.append(h('div', { class: 'ewf-spacer' }));
+      if (this.issues.length) {
+        const count = this.issues.length;
+        const errors = this.issues.some((i) => i.severity !== 'warning');
+        const button: HTMLButtonElement = h(
+          'button',
+          {
+            type: 'button',
+            class: `ewf-btn ewf-btn--ghost ewf-issues-btn${errors ? ' is-error' : ''}`,
+            'aria-haspopup': 'menu',
+            onclick: () =>
+              this.openMenu(button, (menu) => {
+                menu.append(h('div', { class: 'ewf-menu-title', role: 'presentation', text: this.labels.issues }));
+                for (const issue of this.issues) {
+                  const node = issue.nodeId ? findNode(this.graph, issue.nodeId) : undefined;
+                  menu.append(
+                    this.menuItem(
+                      [h('span', { class: 'ewf-issue-where', text: node ? this.titleOf(node) : this.labels.workflowIssue }), h('span', { class: 'ewf-menu-aside', text: issue.message })],
+                      () => {
+                        if (!node) return;
+                        this.inspectorTab = 'settings';
+                        this.setSelection({ kind: 'node', id: node.id });
+                        this.scrollIntoView(node.id);
+                        const field = issue.key ? this.fieldEls.get(issue.key)?.control : undefined;
+                        (field ?? this.nodeEls.get(node.id))?.focus();
+                      },
+                      issue.severity !== 'warning',
+                    ),
+                  );
+                }
+              }),
+          },
+          icon('statusWarning'),
+          count === 1 ? this.labels.issueOne : this.format(this.labels.issueCount, { count: String(count) }),
+        );
+        header.append(button);
+      }
       const actions = cfg.actions ?? ['versions', 'test-run', 'activate'];
       if (actions.includes('versions')) {
         header.append(
@@ -1178,6 +1269,9 @@ export class WorkflowBuilder {
     } else {
       lead = h('span', { class: 'ewf-tile', 'data-tone': this.toneOf(node) }, icon(this.iconOf(node)));
     }
+    const problems = run ? [] : this.issuesOf(node.id);
+    const hasError = problems.some((i) => i.severity !== 'warning');
+    if (problems.length) classes.push(hasError ? 'has-error' : 'has-warning');
     el.className = classes.join(' ');
     el.replaceChildren(
       lead,
@@ -1189,8 +1283,9 @@ export class WorkflowBuilder {
         sub ? document.createTextNode(' ') : null,
         sub ? h('span', { class: 'ewf-node-sub', text: sub }) : null,
       ),
-      h('span', { class: 'ewf-sr', text: `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}` }),
+      h('span', { class: 'ewf-sr', text: `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}${problems.length ? `. ${problems.map((i) => i.message).join('. ')}` : ''}` }),
     );
+    if (problems.length) el.append(h('span', { class: 'ewf-node-issue', 'aria-hidden': 'true', text: hasError ? '!' : String(problems.length) }));
   }
 
   private renderNotes(): void {
@@ -1785,6 +1880,165 @@ export class WorkflowBuilder {
     if (next) this.nodeEls.get(next.id)?.focus();
   }
 
+  // ---------------------------------------------------------------- validation
+
+  /** Finds the problems again; when they changed, tells listeners and, with `paint`, updates what shows them. */
+  private refreshIssues(paint: boolean): void {
+    this.issues = this.computeIssues();
+    const key = JSON.stringify(this.issues);
+    if (key === this.issueKey) return;
+    this.issueKey = key;
+    if (paint) {
+      this.renderNodes();
+      this.updateFieldMessages();
+    }
+    // Paths that redraw the canvas and panel themselves still leave the bar, with its Problems button, to this.
+    if (this.mode === 'edit' && this.el.header?.isConnected) {
+      const header = this.buildHeader();
+      this.el.header.replaceWith(header);
+      this.el.header = header;
+    }
+    this.emit('issues', { issues: clone(this.issues) });
+  }
+
+  private computeIssues(): WorkflowIssue[] {
+    const out: WorkflowIssue[] = [];
+    if (this.opts.validation !== false) {
+      const nodes = this.graph.nodes;
+      // Only workflows whose step types name a trigger can be checked for one.
+      const hasTriggerTypes = [...this.types.values()].some((t) => t.kind === 'trigger');
+      const triggers = nodes.filter((n) => this.typeOf(n)?.kind === 'trigger');
+      if (hasTriggerTypes && nodes.length && !triggers.length) out.push({ message: this.labels.noTrigger });
+      if (triggers.length) {
+        const reached = new Set<string>();
+        const stack = triggers.map((t) => t.id);
+        while (stack.length) {
+          const id = stack.pop()!;
+          if (reached.has(id)) continue;
+          reached.add(id);
+          for (const e of outgoing(this.graph, id)) stack.push(e.to);
+        }
+        for (const n of nodes) if (!reached.has(n.id)) out.push({ nodeId: n.id, message: this.labels.unreachable, severity: 'warning' });
+      }
+      for (const n of nodes) {
+        if (this.isCondition(n) && outgoing(this.graph, n.id).length < 2) {
+          out.push({ nodeId: n.id, message: this.labels.conditionLines, severity: 'warning' });
+        }
+        const type = this.typeOf(n);
+        if (!type) continue;
+        const context = this.fieldContext(n);
+        for (const f of type.fields ?? []) {
+          if (f.kind === 'switches') continue;
+          const message = this.fieldProblem(n, f, context);
+          if (message) out.push({ nodeId: n.id, key: f.key, message });
+        }
+        if (type.validate) {
+          let result: ReturnType<NonNullable<WorkflowStepType['validate']>>;
+          try {
+            result = type.validate(context);
+          } catch (error) {
+            console.error(error);
+          }
+          const list = result == null ? [] : Array.isArray(result) ? result : [result];
+          for (const item of list) {
+            if (!item) continue;
+            out.push(typeof item === 'string' ? { nodeId: n.id, message: item } : { nodeId: n.id, key: item.key, message: item.message });
+          }
+        }
+      }
+    }
+    for (const issue of this.opts.issues ?? []) out.push({ ...issue });
+    return out;
+  }
+
+  private fieldContext(node: WorkflowNode): WorkflowFieldContext {
+    return { node: clone(node), config: { ...(node.config ?? {}) }, graph: this.getValue() };
+  }
+
+  private fieldProblem(node: WorkflowNode, f: Exclude<WorkflowField, { kind: 'switches' }>, context: WorkflowFieldContext): string | null {
+    const value = this.configValue(node, f.key, f.default);
+    const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length);
+    if (f.required && empty) return this.format(this.labels.required, { field: f.label });
+    if (f.kind === 'select' && !empty) {
+      // Known options: the static ones, plus fetched ones once they arrived. Not known yet: no verdict.
+      let known: Array<string | WorkflowFieldOption> | null = f.options?.length && !f.loadOptions ? f.options : null;
+      if (f.loadOptions) {
+        const cached = this.optionCache.get(this.optionKey(node, f));
+        known = cached?.status === 'ready' ? [...(f.options ?? []), ...cached.options] : null;
+      }
+      if (known && !known.some((o) => optionValue(o) === String(value))) {
+        return this.format(this.labels.notAnOption, { value: String(value), field: f.label });
+      }
+    }
+    if (f.kind === 'number' && typeof value === 'number') {
+      if (f.min !== undefined && value < f.min) return this.format(this.labels.belowMin, { field: f.label, min: String(f.min) });
+      if (f.max !== undefined && value > f.max) return this.format(this.labels.aboveMax, { field: f.label, max: String(f.max) });
+    }
+    if (f.validate) {
+      try {
+        return f.validate(value, context) || null;
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    return null;
+  }
+
+  private optionKey(node: WorkflowNode, field: { key: string; dependsOn?: string[] }): string {
+    const deps = (field.dependsOn ?? []).map((k) => node.config?.[k]);
+    return `${node.id}\u0000${field.key}\u0000${JSON.stringify(deps)}`;
+  }
+
+  private issuesOf(nodeId: string): WorkflowIssue[] {
+    return this.issues.filter((i) => i.nodeId === nodeId);
+  }
+
+  /** Shows the open step's problems under its fields and at the top of its settings, in place. */
+  private updateFieldMessages(): void {
+    for (const [key, entry] of this.fieldEls) {
+      const problem = this.issues.find((i) => i.nodeId === entry.nodeId && i.key === key)?.message;
+      const help = 'help' in entry.field ? entry.field.help : undefined;
+      entry.msg.textContent = problem ?? help ?? '';
+      entry.msg.classList.toggle('is-error', !!problem);
+      entry.msg.hidden = !entry.msg.textContent;
+      entry.wrap.classList.toggle('is-invalid', !!problem);
+      if (entry.control) {
+        if (problem) entry.control.setAttribute('aria-invalid', 'true');
+        else entry.control.removeAttribute('aria-invalid');
+      }
+    }
+    const box = this.stepIssueBox;
+    const sel = this.selection;
+    if (box && sel?.kind === 'node') {
+      const keys = new Set(this.fieldEls.keys());
+      const general = this.issuesOf(sel.id).filter((i) => !i.key || !keys.has(i.key));
+      box.replaceChildren(...general.map((i) => h('li', { class: i.severity === 'warning' ? 'is-warning' : '', text: i.message })));
+      box.hidden = !general.length;
+    }
+  }
+
+  private runFieldCleanups(): void {
+    for (const fn of this.fieldCleanups.splice(0)) {
+      try {
+        fn();
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  /** Builds one field of the open step again (its options arrived, or a setting it depends on changed). */
+  private refreshField(nodeId: string, key: string): void {
+    const entry = this.fieldEls.get(key);
+    const node = findNode(this.graph, nodeId);
+    if (!entry || entry.nodeId !== nodeId || !node || !entry.wrap.isConnected) return;
+    const hadFocus = entry.wrap.contains(this.shadowRoot.activeElement);
+    const next = this.buildField(node, entry.field);
+    entry.wrap.replaceWith(next);
+    this.updateFieldMessages();
+    if (hadFocus) this.fieldEls.get(key)?.control?.focus();
+  }
+
   // ---------------------------------------------------------------- changes
 
   private initialConfig(type: WorkflowStepType | undefined): Record<string, unknown> | undefined {
@@ -1793,7 +2047,7 @@ export class WorkflowBuilder {
     for (const f of type.fields) {
       if (f.kind === 'switches') for (const item of f.items) config[item.key] = item.default ?? false;
       else if (f.default !== undefined) config[f.key] = f.default;
-      else if (f.kind === 'select' && f.options.length) config[f.key] = optionValue(f.options[0]);
+      else if (f.kind === 'select' && f.options?.length) config[f.key] = optionValue(f.options[0]);
       else if (f.kind === 'switch') config[f.key] = false;
     }
     return config;
@@ -2074,6 +2328,9 @@ export class WorkflowBuilder {
     this.updatePaletteCurrent();
     const box = this.el.inspector;
     if (!box) return;
+    this.runFieldCleanups();
+    this.fieldEls.clear();
+    this.stepIssueBox = null;
     box.replaceChildren();
     const sel = this.selection;
     box.classList.toggle('is-empty', !sel);
@@ -2091,6 +2348,7 @@ export class WorkflowBuilder {
         ),
       );
     }
+    this.updateFieldMessages();
     if (this.focusAfterRender) {
       box.querySelector<HTMLElement>(this.focusAfterRender)?.focus();
       this.focusAfterRender = null;
@@ -2172,6 +2430,10 @@ export class WorkflowBuilder {
     const body = h('div', { class: 'ewf-insp-body', role: 'tabpanel', id: panelId, 'aria-labelledby': `${this.prefix}-tab-${this.inspectorTab}` });
     box.append(body);
     if (this.inspectorTab === 'settings') {
+      // Problems of the whole step (not of one field) are listed above the fields.
+      this.stepIssueBox = h('ul', { class: 'ewf-step-issues' });
+      this.stepIssueBox.hidden = true;
+      body.append(this.stepIssueBox);
       for (const field of type?.fields ?? []) body.append(this.buildField(node, field));
       if (type?.outputs?.length) body.append(this.outputsList(type.outputs));
       if (!type?.fields?.length && !type?.outputs?.length) body.append(h('p', { class: 'ewf-muted-text', text: type?.description ?? '' }));
@@ -2295,6 +2557,10 @@ export class WorkflowBuilder {
   private setConfig(node: WorkflowNode, key: string, value: unknown): void {
     node.config = { ...(node.config ?? {}), [key]: value };
     this.edit('update', [node.id]);
+    // Fields whose options depend on this setting load them again.
+    for (const f of this.typeOf(node)?.fields ?? []) {
+      if (f.kind === 'select' && f.dependsOn?.includes(key)) this.refreshField(node.id, f.key);
+    }
   }
 
   private buildField(node: WorkflowNode, field: WorkflowField): HTMLElement {
@@ -2307,19 +2573,115 @@ export class WorkflowBuilder {
         ...field.items.map((item) => this.switchRow(node, item.key, item.label, !!this.configValue(node, item.key, item.default ?? false), ro)),
       );
     }
+    // Each field sits in a wrapper (display: contents) with its message under it: a problem, or the help text.
+    const msgId = `${this.prefix}-msg-${field.key}`;
+    const msg = h('span', { class: 'ewf-field-msg', id: msgId });
+    msg.hidden = true;
+    const wrap = h('div', { class: 'ewf-field-wrap', 'data-field-wrap': field.key });
+    const entry: { wrap: HTMLElement; msg: HTMLElement; control?: HTMLElement; field: WorkflowField; nodeId: string } = { wrap, msg, field, nodeId: node.id };
+    this.fieldEls.set(field.key, entry);
+    const described = (control: HTMLElement) => {
+      control.setAttribute('aria-describedby', msgId);
+      if (field.required) control.setAttribute('aria-required', 'true');
+      entry.control = control;
+      return control;
+    };
+
     if (field.kind === 'switch') {
-      return this.switchRow(node, field.key, field.label, !!this.configValue(node, field.key, field.default ?? false), ro);
+      const row = this.switchRow(node, field.key, field.label, !!this.configValue(node, field.key, field.default ?? false), ro);
+      described(row.querySelector<HTMLElement>('.ewf-switch')!);
+      wrap.append(row, msg);
+      return wrap;
+    }
+    if (field.kind === 'custom') {
+      const labelId = `${this.prefix}-label-${field.key}`;
+      const container = h('div', { class: 'ewf-custom', 'data-field': field.key });
+      wrap.append(h('div', { class: 'ewf-field' }, h('span', { id: labelId, text: field.label }), container), msg);
+      try {
+        const cleanup = field.render({
+          ...this.fieldContext(node),
+          container,
+          value: this.configValue(node, field.key, field.default),
+          setValue: (value) => {
+            const current = findNode(this.graph, node.id);
+            if (current && !this.opts.readOnly) this.setConfig(current, field.key, value);
+          },
+          readOnly: ro,
+          labelId,
+          describedById: msgId,
+        });
+        if (typeof cleanup === 'function') this.fieldCleanups.push(cleanup);
+      } catch (error) {
+        console.error(error);
+      }
+      return wrap;
     }
     if (field.kind === 'select') {
-      const value = String(this.configValue(node, field.key, field.default ?? optionValue(field.options[0] ?? '')));
+      const known = field.options ?? [];
+      const value = String(this.configValue(node, field.key, field.default ?? optionValue(known[0] ?? '')) ?? '');
+      let options = known;
+      let state: 'ready' | 'loading' | 'error' = 'ready';
+      let cacheKey = '';
+      if (field.loadOptions) {
+        cacheKey = this.optionKey(node, field);
+        let cached = this.optionCache.get(cacheKey);
+        if (!cached) {
+          cached = { status: 'loading', options: [] };
+          this.optionCache.set(cacheKey, cached);
+          const key = cacheKey;
+          Promise.resolve()
+            .then(() => field.loadOptions!(this.fieldContext(node)))
+            .then(
+              (loaded) => this.optionCache.set(key, { status: 'ready', options: Array.isArray(loaded) ? loaded : [] }),
+              (error: unknown) => {
+                console.error(error);
+                this.optionCache.set(key, { status: 'error', options: [] });
+              },
+            )
+            .then(() => {
+              if (this.destroyed) return;
+              // A stored value the answer does not include is now a problem to show.
+              this.refreshIssues(true);
+              this.refreshField(node.id, field.key);
+            });
+        }
+        state = cached.status;
+        const seen = new Set(known.map(optionValue));
+        options = [...known, ...cached.options.filter((o) => !seen.has(optionValue(o)))];
+      }
+      // The stored value stays visible while the options load, or when they no longer include it.
+      if (value && !options.some((o) => optionValue(o) === value)) options = [value, ...options];
+      if (!options.length) options = [{ value: '', label: state === 'loading' ? this.labels.loadingOptions : '—' }];
       const select = h(
         'select',
-        { class: 'ewf-control', disabled: ro },
-        ...field.options.map((o) => h('option', { value: optionValue(o), text: optionLabel(o) })),
+        { class: 'ewf-control', disabled: ro, 'aria-busy': state === 'loading' ? 'true' : undefined },
+        ...options.map((o) => h('option', { value: optionValue(o), text: optionLabel(o) })),
       );
       select.value = value;
       select.addEventListener('change', () => this.setConfig(node, field.key, select.value));
-      return h('label', { class: 'ewf-field' }, field.label, h('span', { class: 'ewf-select' }, select, icon('chevron')));
+      wrap.append(h('label', { class: 'ewf-field' }, field.label, h('span', { class: 'ewf-select' }, select, icon('chevron'))));
+      described(select);
+      if (state !== 'ready') {
+        const status = h('span', { class: `ewf-field-status${state === 'error' ? ' is-failed' : ''}`, role: 'status' });
+        status.append(state === 'loading' ? this.labels.loadingOptions : this.labels.optionsFailed);
+        if (state === 'error') {
+          status.append(
+            ' ',
+            h('button', {
+              type: 'button',
+              class: 'ewf-link',
+              text: this.labels.retry,
+              onclick: () => {
+                this.optionCache.delete(cacheKey);
+                this.refreshField(node.id, field.key);
+              },
+            }),
+          );
+        }
+        wrap.append(status);
+      }
+      wrap.append(msg);
+      return wrap;
     }
     if (field.kind === 'reference') {
       const value = this.configValue(node, field.key, field.default ?? '') as string;
@@ -2351,7 +2713,8 @@ export class WorkflowBuilder {
         },
         value ? h('span', { class: 'ewf-chip', text: value }) : h('span', { class: 'ewf-placeholder', text: field.placeholder ?? '—' }),
       );
-      return h('label', { class: 'ewf-field' }, field.label, button);
+      wrap.append(h('label', { class: 'ewf-field' }, field.label, described(button)), msg);
+      return wrap;
     }
     const input =
       field.kind === 'textarea'
@@ -2370,7 +2733,8 @@ export class WorkflowBuilder {
       const v = field.kind === 'number' ? (input.value === '' ? undefined : Number(input.value)) : input.value;
       this.setConfig(node, field.key, v);
     });
-    return h('label', { class: 'ewf-field' }, field.label, input);
+    wrap.append(h('label', { class: 'ewf-field' }, field.label, described(input)), msg);
+    return wrap;
   }
 
   private switchRow(node: WorkflowNode | null, key: string, label: string, on: boolean, ro: boolean, set?: (v: boolean) => void): HTMLElement {

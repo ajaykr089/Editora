@@ -181,3 +181,63 @@ export const editorialStepTypes: WorkflowStepType[] = [
     fields: [{ kind: 'textarea', key: 'message', label: 'Message to the author', placeholder: 'What needs to change' }],
   },
 ];
+
+/** True for `https://…` / `http://…` addresses, and for ones that start with a value picked from an earlier step. */
+function isUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || !value.trim()) return true; // emptiness is `required`'s message
+  const v = value.trim();
+  if (/^\{\{[^}]+\}\}/.test(v)) return true;
+  try {
+    const url = new URL(v);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Calls an API: method, address, headers and body, with the answer as outputs for later steps. The builder only
+ * describes the call; your server makes it when the workflow runs. Add it to any list of step types.
+ */
+export const httpRequestStepType: WorkflowStepType = {
+  type: 'http-request',
+  label: 'HTTP request',
+  group: 'Actions',
+  icon: 'globe',
+  tone: 'blue',
+  description: 'Call an API',
+  fields: [
+    { kind: 'select', key: 'method', label: 'Method', options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], default: 'POST' },
+    {
+      kind: 'text',
+      key: 'url',
+      label: 'URL',
+      placeholder: 'https://api.example.com/hooks/publish',
+      required: true,
+      validate: (value) => (isUrl(value) ? null : 'Enter an address that starts with https://'),
+    },
+    {
+      kind: 'textarea',
+      key: 'headers',
+      label: 'Headers',
+      placeholder: 'Authorization: Bearer {{secrets.api_token}}',
+      help: 'One per line. Keep tokens in your server’s secrets, not here.',
+      validate: (value) =>
+        typeof value === 'string' && value.split('\n').some((line) => line.trim() && !/^[\w-]+\s*:/.test(line.trim()))
+          ? 'Write each header as Name: value'
+          : null,
+    },
+    { kind: 'textarea', key: 'body', label: 'Body', placeholder: '{ "title": "{{trigger.document.title}}" }' },
+    { kind: 'number', key: 'timeout', label: 'Timeout (seconds)', min: 1, max: 120, default: 30 },
+    { kind: 'switch', key: 'failOnError', label: 'Fail the step on a 4xx or 5xx answer', default: true },
+  ],
+  outputs: [
+    { name: 'http.status', type: 'number' },
+    { name: 'http.body', type: 'json' },
+    { name: 'http.headers', type: 'json' },
+  ],
+  validate: ({ config }) =>
+    config.method === 'GET' && typeof config.body === 'string' && config.body.trim()
+      ? { key: 'body', message: 'A GET request has no body: use POST or PUT' }
+      : null,
+};

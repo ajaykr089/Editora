@@ -37,16 +37,58 @@ interface FieldBase {
   /** Key in the step's `config`. */
   key: string;
   label: string;
+  /** Shown under the field. */
+  help?: string;
+  /** An empty value is a problem: the step gets a marker and the field says so. */
+  required?: boolean;
+  /** Your own check: return a message to show under the field, or nothing when the value is fine. */
+  validate?: (value: unknown, context: WorkflowFieldContext) => string | null | undefined | void;
+}
+
+/** What a field's callbacks get: the step, its settings so far, and the whole workflow. */
+export interface WorkflowFieldContext {
+  node: WorkflowNode;
+  config: Record<string, unknown>;
+  graph: WorkflowGraph;
+}
+
+/** What a `custom` field's `render` gets, on top of the field context. */
+export interface WorkflowCustomFieldContext extends WorkflowFieldContext {
+  /** Put your control in here. It is inside the builder's shadow root: page CSS does not reach it. */
+  container: HTMLElement;
+  /** The stored value, or the field's `default`. */
+  value: unknown;
+  /** Stores a new value: records undo and sends `change`. */
+  setValue: (value: unknown) => void;
+  readOnly: boolean;
+  /** Id of the field's visible label, for your control's `aria-labelledby`. */
+  labelId: string;
+  /** Id of the field's message (help or problem), for your control's `aria-describedby`. */
+  describedById: string;
 }
 
 export type WorkflowField =
-  | (FieldBase & { kind: 'select'; options: Array<string | WorkflowFieldOption>; default?: string })
+  | (FieldBase & {
+    kind: 'select';
+    /** Options known up front. Shown first when `loadOptions` adds more. */
+    options?: Array<string | WorkflowFieldOption>;
+    /**
+     * Fetches options, for example from your API. Called when the step is opened, and again when a setting named in
+     * `dependsOn` changes; answers are kept per step until then.
+     */
+    loadOptions?: (context: WorkflowFieldContext) => Promise<Array<string | WorkflowFieldOption>>;
+    /** Keys of other settings the options depend on, such as a workspace picked above. */
+    dependsOn?: string[];
+    default?: string;
+  })
   | (FieldBase & { kind: 'text'; placeholder?: string; default?: string })
   | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string })
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number; default?: number })
   | (FieldBase & { kind: 'switch'; default?: boolean })
   /** A value an earlier step produces, picked from their `outputs` (shown as a chip). */
   | (FieldBase & { kind: 'reference'; default?: string; placeholder?: string })
+  /** Your own control, such as a code editor or a colour picker. Return a function to clean up, if it needs one. */
+  | (FieldBase & { kind: 'custom'; default?: unknown; render: (context: WorkflowCustomFieldContext) => void | (() => void) })
   /** A titled group of on/off switches, each with its own key. */
   | { kind: 'switches'; label: string; items: Array<{ key: string; label: string; default?: boolean }> };
 
@@ -73,6 +115,10 @@ export interface WorkflowStepType {
   outputs?: WorkflowOutput[];
   /** Kept out of the palette (still drawn when a workflow uses it). */
   hidden?: boolean;
+  /** Checks the whole step, beyond single fields: return one message or several, or nothing when it is fine. */
+  validate?: (
+    context: WorkflowFieldContext,
+  ) => string | { key?: string; message: string } | Array<string | { key?: string; message: string }> | null | undefined | void;
 }
 
 export interface WorkflowNode {
@@ -158,6 +204,17 @@ export interface WorkflowRun {
   steps: Record<string, WorkflowRunStep>;
 }
 
+/** Something wrong with the workflow, found by the builder's checks or given by you (`issues`). */
+export interface WorkflowIssue {
+  /** The step it is about. Leave out for the whole workflow ("Add a trigger"). */
+  nodeId?: string;
+  /** The setting it is about, shown under that field. */
+  key?: string;
+  message: string;
+  /** `error` (default) or `warning`. */
+  severity?: 'error' | 'warning';
+}
+
 export interface WorkflowHeader {
   /** Links before the title, such as `[{ label: 'Workflows', href: '/workflows' }]`. */
   breadcrumb?: Array<{ label: string; href?: string }>;
@@ -187,6 +244,8 @@ export interface WorkflowActionDetail {
   nodeId?: string | null;
   /** For `breadcrumb`: the index of the link pressed. */
   index?: number;
+  /** For `activate` and `test-run`: the problems found, so you can refuse to go on while there are errors. */
+  issues?: WorkflowIssue[];
 }
 
 export type WorkflowChangeKind =
@@ -278,6 +337,20 @@ export interface WorkflowLabels {
   noRun: string;
   deleteNote: string;
   connectFrom: string;
+  loadingOptions: string;
+  optionsFailed: string;
+  retry: string;
+  required: string;
+  belowMin: string;
+  aboveMax: string;
+  noTrigger: string;
+  unreachable: string;
+  conditionLines: string;
+  issues: string;
+  issueOne: string;
+  notAnOption: string;
+  issueCount: string;
+  workflowIssue: string;
 }
 
 export interface WorkflowBuilderOptions {
@@ -302,9 +375,18 @@ export interface WorkflowBuilderOptions {
   /** Step selected at start. */
   selected?: string | null;
   labels?: Partial<WorkflowLabels>;
+  /**
+   * Check the workflow as it is edited and mark steps with problems. Default true. Built-in checks: a trigger exists,
+   * every step can be reached, conditions have a Yes and a No line, required and numeric fields, and your `validate`s.
+   */
+  validation?: boolean;
+  /** Problems you found yourself, such as your server's answer. Shown with the builder's own. */
+  issues?: WorkflowIssue[];
   /** Nonce for the fallback <style> element, where the browser cannot adopt a stylesheet (strict CSP). */
   nonce?: string;
   onChange?: (graph: WorkflowGraph, change: WorkflowChange) => void;
   onSelect?: (id: string | null) => void;
   onAction?: (detail: WorkflowActionDetail) => void;
+  /** The problems found, each time they change. */
+  onIssues?: (issues: WorkflowIssue[]) => void;
 }

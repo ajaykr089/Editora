@@ -1,5 +1,6 @@
 import { WorkflowBuilder } from './builder';
 import type {
+  WorkflowIssue,
   WorkflowBuilderOptions,
   WorkflowGraph,
   WorkflowHeader,
@@ -13,16 +14,16 @@ import type {
 // Importing this module on a server must not fail: there is no HTMLElement there.
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
-const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'selected'] as const;
+const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'selected', 'issues'] as const;
 
 /**
- * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels` and
- * `selected` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector` and `no-minimap` as attributes. It sends
- * `change`, `select` and `action` events, each with the builder's detail.
+ * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels`, `selected`
+ * and `issues` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector`, `no-minimap` and `no-validation` as
+ * attributes. It sends `change`, `select`, `action` and `issues` events, each with the builder's detail.
  */
 export class EditoraWorkflowElement extends Base {
   static get observedAttributes(): string[] {
-    return ['theme', 'mode', 'readonly', 'no-palette', 'no-inspector', 'no-minimap'];
+    return ['theme', 'mode', 'readonly', 'no-palette', 'no-inspector', 'no-minimap', 'no-validation'];
   }
 
   private _builder: WorkflowBuilder | null = null;
@@ -41,6 +42,9 @@ export class EditoraWorkflowElement extends Base {
     this._builder = new WorkflowBuilder(this, { ...this._options, ...this.attributeOptions() });
     this._builder.on('change', (detail) => this.dispatchEvent(new CustomEvent('change', { detail })));
     this._builder.on('select', (detail) => this.dispatchEvent(new CustomEvent('select', { detail })));
+    this._builder.on('issues', (detail) => this.dispatchEvent(new CustomEvent('issues', { detail })));
+    // The first check ran while the builder was made, before anyone could listen.
+    this.dispatchEvent(new CustomEvent('issues', { detail: { issues: this._builder.getIssues() } }));
     this._builder.on('action', (detail) => {
       // "Edit workflow" switches the builder to edit mode itself: keep the attribute in step.
       if (detail.action === 'edit' && this.getAttribute('mode') === 'run') this.setAttribute('mode', 'edit');
@@ -62,6 +66,7 @@ export class EditoraWorkflowElement extends Base {
       palette: !this.hasAttribute('no-palette'),
       inspector: !this.hasAttribute('no-inspector'),
       minimap: !this.hasAttribute('no-minimap'),
+      validation: !this.hasAttribute('no-validation'),
     };
   }
 
@@ -118,6 +123,14 @@ export class EditoraWorkflowElement extends Base {
   }
   set nodeSize(value: { width: number; height: number } | undefined) {
     this.set('nodeSize', value);
+  }
+
+  /** Problems you found yourself (your server's checks), shown with the builder's own. */
+  get issues(): WorkflowIssue[] | undefined {
+    return this._options.issues;
+  }
+  set issues(value: WorkflowIssue[] | undefined) {
+    this.set('issues', value);
   }
 
   /** The selected step: set it to open on a step, read it to see what the user picked. */

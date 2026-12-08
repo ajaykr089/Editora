@@ -421,6 +421,28 @@ textarea.ewf-control { height: 76px; padding: 8px 10px; resize: vertical; line-h
 .ewf-issue-detail { font-size: 12px; color: var(--ewf-muted); font-family: var(--ewf-mono); }
 .ewf-run-note { font-size: 12px; color: var(--ewf-muted); }
 
+/* Problems: markers on steps, messages under fields, the header's list */
+.ewf-node.has-error:not(.is-selected) { border-color: var(--ewf-error-text); }
+.ewf-node-issue { position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--ewf-error-text); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--ewf-canvas); }
+.ewf-node.has-warning .ewf-node-issue { background: var(--ewf-accent); color: var(--ewf-accent-contrast); }
+.ewf-field-wrap { display: contents; }
+.ewf-field-msg { margin-top: -10px; font-size: 12px; line-height: 16px; color: var(--ewf-muted); }
+.ewf-field-msg.is-error { color: var(--ewf-error-text); }
+.ewf-field-wrap.is-invalid .ewf-control { border-color: var(--ewf-error-text); }
+.ewf-field-status { margin-top: -10px; font-size: 12px; color: var(--ewf-muted); }
+.ewf-field-status.is-failed { color: var(--ewf-error-text); }
+.ewf-link { border: 0; background: none; padding: 0; color: var(--ewf-text); font-size: 12px; font-weight: 600; text-decoration: underline; }
+.ewf-custom { display: flex; flex-direction: column; gap: 6px; font-weight: 400; }
+.ewf-step-issues { margin: 0; padding: 10px 12px 10px 28px; border-radius: 8px; background: var(--ewf-error-node-bg); color: var(--ewf-error-text); font-size: 12px; line-height: 17px; display: flex; flex-direction: column; gap: 4px; }
+.ewf-step-issues li.is-warning { color: var(--ewf-warn-text); }
+.ewf-step-issues:not(:has(li:not(.is-warning))) { background: var(--ewf-warn-node-bg); }
+.ewf-step-issues[hidden] { display: none; }
+.ewf-issues-btn { color: var(--ewf-warn-text); }
+.ewf-issues-btn.is-error { color: var(--ewf-error-text); }
+.ewf-menu-item:has(.ewf-issue-where) { height: auto; padding: 6px 8px; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ewf-menu-item:has(.ewf-issue-where) .ewf-menu-aside { margin-left: 0; }
+.ewf-issue-where { font-weight: 600; }
+
 /* Narrow containers: the palette gives way to an "Add step" button, the inspector floats over the canvas. */
 @container (max-width: 900px) {
   .ewf-palette { display: none; }

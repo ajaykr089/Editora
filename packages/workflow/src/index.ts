@@ -5,7 +5,7 @@ import type { WorkflowBuilderOptions } from './types';
 export { WorkflowBuilder, DEFAULT_LABELS, formatDuration } from './builder';
 export type { WorkflowEventMap } from './builder';
 export { EditoraWorkflowElement, defineWorkflowElement } from './element';
-export { editorialStepTypes } from './presets';
+export { editorialStepTypes, httpRequestStepType } from './presets';
 export { routeEdge, tidyLayout } from './geometry';
 export { WORKFLOW_ICON_NAMES } from './icons';
 export type * from './types';
