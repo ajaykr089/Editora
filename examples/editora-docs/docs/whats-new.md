@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -39,6 +39,15 @@ value set before its options arrive (as with Angular's `@for`), and `ui-item` wi
 
 ```bash
 npm install @editora/core@^1.5.1 @editora/react@^1.2.0 @editora/ui-core@^0.11.0 @editora/ui-react@^0.10.1
+```
+
+`@editora/ui-core` **0.12.1** keeps focus where it is when a component updates while you use it. Changing a label, an
+error or button text on a focused combobox, dialog, pager or other component used to rebuild it and drop focus to the
+page; now focus stays on the same control, with the caret where it was. A component also waits for an IME
+(Japanese, Chinese, Korean input, dictation) to finish composing before it updates, so the composition is not cut off.
+
+```bash
+npm install @editora/ui-core@^0.12.1
 ```
 
 New [app starters](https://github.com/ajaykr089/Editora/tree/main/examples) for React, Vue and Angular show all of this
