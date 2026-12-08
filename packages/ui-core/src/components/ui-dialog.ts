@@ -989,7 +989,7 @@ export class UIDialog extends ElementBase {
     overlay.hidden = true;
   }
 
-  private _syncRuntimeControllers() {
+  private _syncRuntimeControllers(autoFocus: 'first' | 'none' = 'first') {
     this._destroyRuntimeControllers();
     if (!this.open || !this._isTopMost()) return;
     const panel = this._queryPanel();
@@ -1019,7 +1019,7 @@ export class UIDialog extends ElementBase {
       trapped: true,
       loop: true,
       restoreFocus: false,
-      autoFocus: 'first',
+      autoFocus,
       initialFocus: () => {
         const selector = this.getAttribute('initial-focus') || this._config.initialFocus || '';
         return selector ? panel.querySelector<HTMLElement>(selector) : null;
@@ -1211,6 +1211,9 @@ export class UIDialog extends ElementBase {
         `
         : '';
 
+    // A re-render of an open dialog (a new error message, button text or title) keeps focus on the control
+    // that had it, instead of the trap moving it back to the first control.
+    const hadFocus = this._hasFocusWithin();
     this._destroyRuntimeControllers();
     this.setContent(`
       ${this.hasAttribute('headless') ? '' : `<style>${style}</style>`}
@@ -1255,8 +1258,16 @@ export class UIDialog extends ElementBase {
       </div>
     `);
     this._syncOpenUi();
-    if (this.open) this._syncRuntimeControllers();
+    if (this.open) this._syncRuntimeControllers(hadFocus ? 'none' : 'first');
     else this._destroyRuntimeControllers();
+  }
+
+  private _hasFocusWithin(): boolean {
+    if (typeof document === 'undefined') return false;
+    // A control in the dialog's shadow root, or one of the dialog's own children (a field in a slotted form).
+    if (this.root.activeElement) return true;
+    const active = document.activeElement;
+    return Boolean(active && active !== this && this.contains(active));
   }
 }
 

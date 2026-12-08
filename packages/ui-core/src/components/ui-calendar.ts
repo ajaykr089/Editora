@@ -1795,6 +1795,10 @@ export class UICalendar extends ElementBase {
     if (!day) return;
 
     const iso = day.getAttribute('data-date') || '';
+    // Focus put back on the day that had it after a re-render is not the user moving: previewing the range
+    // for it re-rendered under the pointer, which then replaced the day being pressed, and the click that
+    // should pick the end date never fired.
+    if (this.isRestoringFocus) return;
     if (parseISO(iso)) {
       this._focusedIso = iso;
       if (this._resolveSelectionMode() === 'range') {

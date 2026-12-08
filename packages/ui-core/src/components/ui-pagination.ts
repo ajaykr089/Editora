@@ -259,12 +259,13 @@ export class UIPagination extends ElementBase {
       return;
     }
     // Re-rendering replaces the buttons; remember which one had focus so a keyboard user who
-    // pressed Next keeps focus on Next (or on the page they picked).
+    // pressed Next keeps focus on Next, and one on a page number stays on that page (the page they
+    // picked, or the one they were on when count or another attribute changed).
     const focused = this.root.activeElement as HTMLElement | null;
     const focusKey = focused?.matches?.('[data-page][aria-label]')
       ? `[data-page][aria-label="${focused.getAttribute('aria-label')}"]`
       : focused?.matches?.('[data-page]')
-        ? '[data-page][aria-current="page"]'
+        ? `[data-page="${focused.getAttribute('data-page')}"]:not([aria-label])`
         : '';
     // With href-template ("?page={page}") the controls are real links (open in a new tab, shareable,
     // crawlable) that go through the shared navigate contract; otherwise buttons.
