@@ -686,3 +686,30 @@ main:focus {
 ng-component {
   display: contents;
 }
+
+/* Publishing workflow (src/app/pages/app/workflow.ts). The builder reads --ewf-* variables from its host. */
+.workflow-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.workflow-toolbar ui-select {
+  min-width: 280px;
+}
+.workflow-frame {
+  height: clamp(560px, calc(100vh - 260px), 860px);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius);
+  overflow: hidden;
+}
+.workflow-frame > * {
+  height: 100%;
+  --ewf-font: var(--ui-font-family);
+}
+.workflow-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}

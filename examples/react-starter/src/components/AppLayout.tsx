@@ -9,6 +9,7 @@ const NAV: AppShellNavItem[] = [
   { label: "Dashboard", href: "/app" },
   { label: "Orders", href: "/app/orders" },
   { label: "Posts", href: "/app/posts" },
+  { label: "Workflow", href: "/app/workflow" },
   { label: "Settings", href: "/app/settings" },
 ];
 

@@ -15,6 +15,7 @@ import { OrderPage } from "./pages/app/Order";
 import { Posts } from "./pages/app/Posts";
 import { PostEditor } from "./pages/app/PostEditor";
 import { Settings } from "./pages/app/Settings";
+import { Workflow } from "./pages/app/Workflow";
 
 export function App() {
   const navigate = useNavigate();
@@ -47,6 +48,7 @@ export function App() {
               <Route path="posts" element={<Posts />} />
               <Route path="posts/new" element={<PostEditor />} />
               <Route path="posts/:id" element={<PostEditor />} />
+              <Route path="workflow" element={<Workflow />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
