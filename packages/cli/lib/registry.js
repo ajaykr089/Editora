@@ -359,6 +359,17 @@ const specialRegistry = {
     usage: ["import { SettingsIcon } from '@editora/react-icons';", "", "<SettingsIcon />"],
     docs: npm("@editora/react-icons")
   },
+  workflow: {
+    group: "UI",
+    packages: ["@editora/workflow"],
+    note: "A workflow builder: step palette, branching canvas, step settings and a run view",
+    usage: [
+      "import { WorkflowBuilder, editorialStepTypes } from '@editora/workflow';",
+      "",
+      "const builder = new WorkflowBuilder(host, { stepTypes: editorialStepTypes, onChange: (graph) => save(graph) });"
+    ],
+    docs: npm("@editora/workflow")
+  },
 
   // Content tools
   "ai-review": {

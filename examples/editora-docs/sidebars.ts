@@ -86,7 +86,7 @@ const sidebars: SidebarsConfig = {
         type: "generated-index",
         title: "UI Kit",
         description:
-          "Editora's free UI kit: framework-agnostic web components, React components and hooks, SVG icons, React icons and toast notifications.",
+          "Editora's free UI kit: framework-agnostic web components, React components and hooks, SVG icons, React icons, toast notifications and a workflow builder.",
       },
       items: [
         section("UI React", "ui-react", "ui-react", "React components, providers and hooks from @editora/ui-react: forms, dialogs, menus, data display and more, built on the @editora/ui-core web components."),
@@ -94,6 +94,7 @@ const sidebars: SidebarsConfig = {
         section("Icons", "icons", "icons", "Framework-agnostic SVG icons from @editora/icons: icon definitions, a registry API and rendering helpers for Editora editors and apps."),
         section("React Icons", "react-icons", "react-icons", "React icon components, the icon provider and typed dynamic icon rendering from @editora/react-icons, with AI usage notes and a prompt pack."),
         section("Toast", "toast", "toast", "Toast notifications from @editora/toast: success, error, loading and promise toasts, positions, actions and accessibility, for any framework."),
+        section("Workflow builder", "workflow", "workflow", "A workflow builder from @editora/workflow: a step palette, a branching canvas, settings for each step, checks as you edit and a run view, for any framework."),
       ],
     },
 

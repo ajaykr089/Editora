@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editora Workflow Studio</title>
+<meta name="claude:search" content="A working demo of the Editora workflow builder inside a publishing app: a list of workflows, their recent runs, and a node canvas where steps are dragged in, connected and configured. Test runs play live step by step and open in a run view with timings, outputs and logs. Looks like a clean SaaS automation studio, similar to Zapier, n8n or GitHub Actions run views.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a shipped product screen, calm and exact
+   IDEA the automation studio of a magazine's newsroom, where editors wire up what happens to a story
+   PICTURE the builder itself, full height: canvas, palette, inspector, live run view
+   COLOUR white / near-black night, ink #202020, the builder's amber #ffc53d for selection, green and red for outcomes
+   TYPE Inter throughout, the builder's own face
+   LAYOUT top bar, 264px rail of workflows and runs, builder fills the rest; under 980px the rail folds into a bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111113);--rail:light-dark(#fbfbfb,#161618);--ink:light-dark(#202020,#ededed);--muted:light-dark(#646464,#a0a0a0);--line:light-dark(#e8e8e8,#26262a);--hover:light-dark(#f2f2f2,#1f1f22);--sel:light-dark(#fff7e0,#2a2108);--selline:light-dark(#ffc53d,#a77b00);--green:light-dark(#218358,#3dd68c);--amber:light-dark(#ab6400,#ffca16);--red:light-dark(#ce2c31,#ff9592);--blue:light-dark(#0d74ce,#70b8ff);--chip:light-dark(#f0f0f0,#222225)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;display:grid;grid-template-rows:52px minmax(0,1fr)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.mark{width:28px;height:28px;border-radius:7px;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.mark svg{width:16px;height:16px}
+.brand{font-weight:600;font-size:15px;white-space:nowrap}
+.crumb{color:var(--muted);white-space:nowrap}
+.sp{flex:1}
+.pill{font-size:12px;color:var(--muted);background:var(--chip);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.avatar{width:30px;height:30px;border-radius:50%;background:#ffe3a2;color:#4f3422;font-weight:600;font-size:12px;display:grid;place-items:center;flex:none}
+.mobile{display:none;gap:8px;align-items:center}
+.app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:0}
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.sec{padding:14px 12px 6px}
+.sechead{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
+.sechead h2{font-size:12px;font-weight:600;color:var(--muted);margin:0}
+.iconbtn{border:1px solid var(--line);background:var(--bg);border-radius:7px;height:28px;padding:0 9px;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500}
+.iconbtn:hover{background:var(--hover)}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 10px;height:34px;margin:0 0 8px}
+.search svg{width:14px;height:14px;color:var(--muted);flex:none}
+.search input{border:0;background:none;outline:none;width:100%;font-size:14px}
+.wf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:9px;padding:9px 10px;margin-bottom:2px}
+.wf:hover{background:var(--hover)}
+.wf[aria-current=true]{background:var(--sel);border-color:var(--selline)}
+.wf b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf small{grid-column:1/-1;color:var(--muted);font-size:12px}
+.st{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;align-self:center;white-space:nowrap}
+.st.active{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+.st.draft{color:var(--muted);background:var(--chip)}
+.st.paused{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.field{display:grid;gap:5px;padding:0 4px 10px}
+.field label{font-size:12px;color:var(--muted)}
+.field select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
+.run{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:0 9px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 8px}
+.run:hover{background:var(--hover)}
+.run[aria-current=true]{background:var(--chip)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.success{background:var(--green)}.dot.warning{background:var(--amber)}.dot.danger{background:var(--red)}.dot.info{background:var(--blue);animation:pulse 1s ease-in-out infinite}
+.run b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run span{color:var(--muted);font-size:12px;white-space:nowrap}
+.run em{grid-column:2/-1;font-style:normal;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--muted);font-size:13px;padding:6px 8px}
+.foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.link{border:0;background:none;color:var(--blue);padding:0;font-size:12px}
+.stage{min-height:0;display:grid}
+editora-workflow{height:100%;min-height:0}
+.toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:8px;z-index:10;pointer-events:none}
+.toast{pointer-events:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:13px;max-width:340px;box-shadow:0 8px 24px rgb(0 0 0 / .18);animation:rise .18s ease-out}
+dialog{border:1px solid var(--line);border-radius:12px;padding:0;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px));box-shadow:0 20px 50px rgb(0 0 0 / .25)}
+dialog::backdrop{background:rgb(0 0 0 / .35)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.dhead h2{margin:0;font-size:16px}
+.ver{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.ver:last-child{border-bottom:0}
+.ver small{color:var(--muted);font-size:12px}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dot.info,.toast{animation:none}}
+@media (max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}.mobile{display:flex}.crumb,.pill{display:none}.mobile select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;max-width:46vw}}
+@media (max-width:600px){#mDoc{display:none}.mobile select{max-width:60vw}}
+@media (max-width:520px){.brand{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v4.5a2 2 0 0 0 2 2h7a2 2 0 0 1 2 2"/></svg></span>
+  <span class="brand">Fieldnotes</span>
+  <span class="crumb">/ Automations</span>
+  <div class="mobile">
+    <select id="mPick" aria-label="Workflow"></select>
+    <select id="mDoc" aria-label="Test with"></select>
+  </div>
+  <span class="sp"></span>
+  <span class="pill">Sample workspace</span>
+  <span class="avatar" title="Priya N.">PN</span>
+</header>
+<div class="app">
+  <nav class="rail" aria-label="Workflows">
+    <div class="sec">
+      <div class="sechead"><h2 id="wfHead">Workflows</h2><button class="iconbtn" id="newWf" type="button"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button></div>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="find" type="search" placeholder="Find a workflow" aria-label="Find a workflow"></div>
+      <div id="wfList" aria-labelledby="wfHead"></div>
+    </div>
+    <div class="sec">
+      <div class="field"><label for="doc">Test runs use</label><select id="doc"></select></div>
+      <div class="sechead"><h2 id="runHead">Recent runs</h2></div>
+      <div id="runList" aria-labelledby="runHead"></div>
+    </div>
+    <div class="foot"><span>Sample data, kept in this browser</span><button class="link" id="reset" type="button">Reset</button></div>
+  </nav>
+  <main class="stage"><editora-workflow id="flow"></editora-workflow></main>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<dialog id="versions" aria-labelledby="verTitle">
+  <div class="dhead"><h2 id="verTitle">Version history</h2><button class="iconbtn" type="button" id="verClose">Close</button></div>
+  <div id="verList"></div>
+</dialog>
+<script type="module">
+import { editorialStepTypes, httpRequestStepType } from './lib/index.esm.js';
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const n = (id, type, x, y, extra = {}) => ({ id, type, x, y, ...extra });
+const e = (id, from, to, extra = {}) => ({ id, from, to, ...extra });
+
+const docs = [
+  { id: 'spring', title: 'Spring launch notes', author: 'Priya N.', words: 1840, score: 72, issues: ['alt', 'heading', 'link'], embargo: false, approved: true },
+  { id: 'birds', title: 'A field guide to winter birds', author: 'Sam K.', words: 2310, score: 91, issues: [], embargo: true, approved: true },
+  { id: 'keeper', title: 'Interview: the last lighthouse keeper', author: 'Ines R.', words: 3120, score: 86, issues: ['alt'], embargo: false, approved: false },
+  { id: 'trails', title: 'Ten trails within an hour of the city', author: 'Marco D.', words: 1460, score: 94, issues: [], embargo: false, approved: true },
+];
+const issueText = {
+  alt: { title: 'Image has no alt text', detail: 'img.hero · paragraph 2' },
+  heading: { title: 'Heading level skipped (h2 → h4)', detail: '“Pricing details”' },
+  link: { title: 'Link text is not descriptive', detail: '“click here” · paragraph 5' },
+};
+
+// Channels come from a pretend API, slowly, as they would from Slack.
+const channels = { newsroom: ['#desk', '#breaking', '#corrections'], partners: ['#sponsored', '#legal-review'] };
+const fetchChannels = (workspace) => new Promise((resolve) => setTimeout(() => resolve((channels[workspace] ?? []).map((c) => ({ value: c, label: c }))), 700));
+
+// A custom control: three buttons that pick a priority, drawn by the page inside the builder's settings panel.
+function priorityControl({ container, value, setValue, readOnly, labelId, describedById }) {
+  const group = document.createElement('div');
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-labelledby', labelId);
+  group.setAttribute('aria-describedby', describedById);
+  group.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border:1px solid var(--ewf-control);border-radius:8px';
+  const paint = (current) => {
+    for (const b of group.children) {
+      const on = b.dataset.v === current;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+      b.style.background = on ? (current === 'urgent' ? 'var(--ewf-error-text)' : 'var(--ewf-text)') : 'transparent';
+      b.style.color = on ? 'var(--ewf-bg)' : 'var(--ewf-text)';
+    }
+  };
+  for (const [v, label] of [['low', 'Low'], ['normal', 'Normal'], ['urgent', 'Urgent']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.role = 'radio'; b.dataset.v = v; b.textContent = label; b.disabled = readOnly;
+    b.style.cssText = 'height:28px;border:0;border-radius:6px;font:inherit;font-size:13px;cursor:pointer';
+    b.addEventListener('click', () => { setValue(v); paint(v); });
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const all = [...group.children], i = all.indexOf(b), next = all[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+      next.click(); next.focus(); e.preventDefault();
+    });
+    group.append(b);
+  }
+  paint(value);
+  container.append(group);
+}
+
+const slackStep = {
+  type: 'post-slack', label: 'Post to Slack', group: 'Actions', tone: 'purple', description: 'Tell a channel',
+  icon: { svg: '<path d="M14.5 3a1.5 1.5 0 0 0-1.5 1.5v5h5a1.5 1.5 0 0 0 0-3h-2v-2A1.5 1.5 0 0 0 14.5 3z"/><path d="M9.5 21a1.5 1.5 0 0 0 1.5-1.5v-5H6a1.5 1.5 0 0 0 0 3h2v2A1.5 1.5 0 0 0 9.5 21z"/><path d="M3 9.5A1.5 1.5 0 0 0 4.5 11h5V6a1.5 1.5 0 0 0-3 0v2h-2A1.5 1.5 0 0 0 3 9.5z"/><path d="M21 14.5a1.5 1.5 0 0 0-1.5-1.5h-5v5a1.5 1.5 0 0 0 3 0v-2h2a1.5 1.5 0 0 0 1.5-1.5z"/>' },
+  fields: [
+    { kind: 'select', key: 'workspace', label: 'Workspace', options: [{ value: 'newsroom', label: 'Newsroom' }, { value: 'partners', label: 'Partners' }], default: 'newsroom' },
+    { kind: 'select', key: 'channel', label: 'Channel', required: true, dependsOn: ['workspace'], loadOptions: ({ config }) => fetchChannels(config.workspace ?? 'newsroom'), help: 'Loaded from the workspace' },
+    { kind: 'textarea', key: 'message', label: 'Message', required: true, placeholder: 'Published: {{trigger.document.title}}' },
+    { kind: 'custom', key: 'priority', label: 'Priority', default: 'normal', render: priorityControl },
+  ],
+  outputs: [{ name: 'slack.ts', type: 'text' }],
+};
+const stepTypes = [...editorialStepTypes, httpRequestStepType, slackStep];
+
+const seedWorkflows = () => [
+  { id: 'article', name: 'Publish article', state: 'active', version: 12, edited: '2 min ago', runNo: 1284, selected: 'review',
+    graph: { nodes: [
+      n('submitted', 'document-submitted', 40, 48), n('review', 'ai-review', 40, 160), n('a11y', 'accessibility-check', 40, 272),
+      n('issues', 'condition', 40, 384, { label: 'Any issues?', description: 'Score < 80 or errors', config: { rule: 'issues' } }),
+      n('changes', 'request-changes', 352, 384), n('approval', 'wait-approval', 40, 496, { label: 'Editor approval' }),
+      n('publish', 'publish-cms', 352, 496), n('newsletter', 'send-email', 352, 608, { label: 'Send newsletter' }),
+    ], edges: [
+      e('e1', 'submitted', 'review'), e('e2', 'review', 'a11y'), e('e3', 'a11y', 'issues'),
+      e('e4', 'issues', 'changes', { label: 'Yes', tone: 'danger' }), e('e5', 'issues', 'approval', { label: 'No' }),
+      e('e6', 'approval', 'publish', { label: 'Approved', tone: 'success' }), e('e7', 'publish', 'newsletter'),
+      e('e8', 'changes', 'submitted', { label: 'Resubmit', dashed: true }),
+    ] } },
+  { id: 'newsletter', name: 'Weekly newsletter', state: 'active', version: 7, edited: 'Dec 4', runNo: 49, selected: 'proof',
+    graph: { nodes: [
+      n('monday', 'schedule', 40, 48, { label: 'Every Monday 08:00', description: 'Europe/Lisbon' }),
+      n('proof', 'ai-review', 40, 160, { label: 'Proofread the digest', description: 'Grammar and tone' }),
+      n('signoff', 'wait-approval', 40, 272, { label: 'Editor sign-off' }),
+      n('send', 'send-email', 40, 384, { label: 'Send to subscribers', description: '18,420 readers' }),
+      n('archive', 'export-pdf', 352, 384, { label: 'Archive as PDF' }),
+    ], edges: [e('n1', 'monday', 'proof'), e('n2', 'proof', 'signoff'), e('n3', 'signoff', 'send', { label: 'Approved', tone: 'success' }), e('n4', 'send', 'archive')] } },
+  { id: 'breaking', name: 'Breaking news', state: 'draft', version: 0, edited: 'just now', runNo: 3, selected: 'wiredesk',
+    graph: { nodes: [
+      n('wire', 'webhook', 40, 48, { label: 'Wire alert', description: 'POST /hooks/wire' }),
+      n('clean', 'clean-paste', 40, 160), n('embargo', 'condition', 40, 272, { label: 'Under embargo?', description: 'Checks the wire header', config: { rule: 'embargo' } }),
+      n('hold', 'delay', 352, 272, { label: 'Hold until it lifts' }),
+      n('live', 'publish-cms', 40, 384, { label: 'Publish now' }), n('push', 'send-email', 40, 496, { label: 'Alert subscribers' }),
+      n('wiredesk', 'http-request', 352, 496, { label: 'Tell the wire desk', config: { method: 'POST', url: '', timeout: 30, failOnError: true } }),
+      n('slack', 'post-slack', 40, 608, { label: 'Post in #breaking', config: { workspace: 'newsroom', channel: '#breaking', message: 'Live now: {{trigger.document.title}}', priority: 'urgent' } }),
+    ], edges: [
+      e('b1', 'wire', 'clean'), e('b2', 'clean', 'embargo'), e('b3', 'embargo', 'hold', { label: 'Yes' }),
+      e('b4', 'embargo', 'live', { label: 'No' }), e('b5', 'hold', 'live'), e('b6', 'live', 'push'), e('b7', 'push', 'wiredesk'), e('b8', 'push', 'slack'),
+    ] } },
+  { id: 'sponsored', name: 'Sponsored content', state: 'paused', version: 3, edited: 'Nov 28', runNo: 112, selected: 'legal',
+    // What a server check could send back: shown on the step like the builder's own problems.
+    serverIssues: [{ nodeId: 'legal', message: 'No one on the legal team is set to approve this week', severity: 'warning' }],
+    graph: { nodes: [
+      n('in', 'document-submitted', 40, 48, { label: 'Partner post submitted' }), n('check', 'accessibility-check', 40, 160),
+      n('legal', 'wait-approval', 40, 272, { label: 'Legal review', description: 'Disclosure and claims' }),
+      n('ok', 'condition', 40, 384, { label: 'Cleared by legal?', config: { rule: 'approved' } }),
+      n('pub', 'publish-cms', 40, 496, { label: 'Publish with label', description: '“Paid partnership”' }),
+      n('back', 'request-changes', 352, 384, { label: 'Send back to partner' }),
+    ], edges: [e('s1', 'in', 'check'), e('s2', 'check', 'legal'), e('s3', 'legal', 'ok'), e('s4', 'ok', 'pub', { label: 'Yes', tone: 'success' }), e('s5', 'ok', 'back', { label: 'No', tone: 'danger' })] } },
+];
+
+// A small seeded random, so the sample history is the same on every visit.
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const base = { 'document-submitted': 12, schedule: 8, webhook: 20, 'ai-review': 2300, 'accessibility-check': 640, 'clean-paste': 180, condition: 2, 'wait-approval': 1400, delay: 600, 'publish-cms': 820, 'send-email': 1380, 'export-pdf': 960, 'request-changes': 410 };
+
+function stepFor(node, doc, ctx) {
+  const d = Math.round((base[node.type] ?? 300) * (0.75 + rand() * 0.5));
+  const who = doc.approved ? 'Sam K.' : 'Legal team';
+  switch (node.type) {
+    case 'document-submitted': return { d, status: 'success', summary: 'Trigger', logs: [`Received “${doc.title}” from ${doc.author}`] };
+    case 'schedule': return { d, status: 'success', summary: 'Mon 08:00', logs: ['Started on schedule'] };
+    case 'webhook': return { d, status: 'success', summary: '200 OK', output: { data: { source: 'wire', slug: doc.id, embargo: doc.embargo } }, logs: ['POST /hooks/wire · 2.1 KB'] };
+    case 'ai-review': ctx.score = doc.score; return { d, status: 'success', summary: `Score ${doc.score}`, statusLabel: `Ran · score ${doc.score}`, output: { items: doc.score < 80 ? [{ title: 'Intro buries the news', detail: 'Lead with the launch date' }, { title: 'Passive voice in 6 sentences', detail: 'Paragraphs 3, 4 and 7' }] : [{ title: 'Reads well', detail: 'Two optional tweaks' }], data: { score: doc.score, words: doc.words } }, logs: [`Sent ${doc.words.toLocaleString('en')} words for review`, `Score ${doc.score} (fails below 80)`] };
+    case 'accessibility-check': { ctx.issues = doc.issues.length; const k = doc.issues.length; return { d, status: k ? 'warning' : 'success', summary: k ? `${k} issue${k > 1 ? 's' : ''}` : 'No issues', statusLabel: k ? `${k} issue${k > 1 ? 's' : ''}` : 'Ran', output: k ? { action: 'Open in editor', items: doc.issues.map((i) => issueText[i]), note: k > 1 ? `${k - 1} of ${k} can be fixed automatically.` : 'It can be fixed automatically.', data: { errors: k } } : { note: 'Alt text, headings and links all pass.' }, logs: [k ? `${k} issue${k > 1 ? 's' : ''} found` : 'All checks passed'] }; }
+    case 'clean-paste': return { d, status: 'success', summary: 'Cleaned', output: { note: 'Removed 14 inline styles and 3 empty paragraphs.' }, logs: ['Cleaned pasted HTML'] };
+    case 'condition': { const rule = node.config?.rule; const yes = rule === 'embargo' ? doc.embargo : rule === 'approved' ? doc.approved : ctx.score < 80 || ctx.issues > 0; return { d, status: 'success', summary: yes ? 'Yes' : 'No', statusLabel: `Took “${yes ? 'Yes' : 'No'}”`, branch: yes ? 'Yes' : 'No' }; }
+    case 'wait-approval': return { d, status: 'success', summary: `By ${who}`, statusLabel: doc.approved ? 'Approved' : 'Answered', logs: [`${who} answered`] };
+    case 'delay': return { d, status: 'success', summary: 'Until 09:00', logs: ['Embargo lifts at 09:00'] };
+    case 'publish-cms': return { d, status: 'success', summary: 'Live', output: { action: 'View post', items: [{ title: `fieldnotes.example/${doc.id}`, detail: 'Published' }] }, logs: ['Published to the site'] };
+    case 'send-email': return { d, status: 'success', summary: 'Sent', logs: ['Queued for 18,420 subscribers'] };
+    case 'export-pdf': return { d, status: 'success', summary: 'PDF · 1.2 MB', output: { items: [{ title: `fieldnotes-${doc.id}.pdf`, detail: '12 pages' }] }, logs: ['Saved to the archive'] };
+    case 'http-request': return { d: Math.round(320 * (0.75 + rand() * 0.5)), status: 'success', summary: '200 OK', statusLabel: 'Ran · 200', output: { data: { status: 200, body: { received: true } } }, logs: [`${node.config?.method ?? 'POST'} ${node.config?.url || '(no URL)'}`, '200 OK'] };
+    case 'post-slack': return { d: Math.round(260 * (0.75 + rand() * 0.5)), status: 'success', summary: `Posted in ${node.config?.channel ?? '#desk'}`, logs: [`Posted in ${node.config?.channel ?? '#desk'} (${node.config?.priority ?? 'normal'})`] };
+    case 'request-changes': return { d, status: 'success', summary: 'Sent back', output: { note: `${doc.author} gets the notes by email.` }, logs: [`Assigned to ${doc.author}`] };
+    default: return { d, status: 'success', summary: 'Ran' };
+  }
+}
+
+// Walks the graph from its trigger, taking the Yes or No line at each condition.
+function simulate(graph, doc, no, when) {
+  const kinds = new Map(stepTypes.map((t) => [t.type, t.kind]));
+  const triggers = graph.nodes.filter((x) => kinds.get(x.type) === 'trigger');
+  const ctx = { score: 100, issues: 0 }, steps = {}, order = [], seen = new Set();
+  let at = 0, cur = triggers[0];
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const { d, branch, ...s } = stepFor(cur, doc, ctx);
+    steps[cur.id] = { ...s, startedAt: at, duration: d };
+    order.push(cur.id);
+    at += d + 8;
+    const out = graph.edges.filter((y) => y.from === cur.id && !y.dashed);
+    const next = branch ? out.find((y) => (y.label ?? '').toLowerCase() === branch.toLowerCase()) ?? out[0] : out[0];
+    cur = next && graph.nodes.find((x) => x.id === next.to);
+  }
+  const types = order.map((id) => graph.nodes.find((x) => x.id === id).type);
+  const status = types.includes('request-changes') ? { label: 'Changes requested', tone: 'warning' } : types.includes('publish-cms') ? { label: 'Published', tone: 'success' } : { label: 'Completed', tone: 'success' };
+  return { id: `${no}`, label: `Run #${no}`, status, meta: `${when} · ${(at / 1000).toFixed(1)} s · ${doc.author}`, duration: at, steps, doc: doc.title, when, order };
+}
+
+const KEY = 'ewf-showcase-v2';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { saved = {}; }
+let workflows = seedWorkflows().map((w) => ({ ...w, ...(saved[w.id] ?? {}) }));
+for (const extra of Object.values(saved)) if (extra.custom && !workflows.some((w) => w.id === extra.id)) workflows.push(extra);
+const histories = {};
+const times = ['Today 14:02', 'Today 11:37', 'Yesterday 16:20', 'Yesterday 09:12', 'Dec 6 15:48'];
+for (const w of workflows) {
+  w.versions ??= w.version ? [{ v: w.version, when: w.edited, by: 'Priya N.', graph: clone(w.graph) }, { v: w.version - 1, when: 'Last week', by: 'Sam K.', graph: clone(w.graph) }].filter((x) => x.v > 0) : [];
+  histories[w.id] = w.state === 'draft' ? [] : times.map((t, i) => simulate(w.graph, docs[i % docs.length], w.runNo - i, t));
+}
+function persist() {
+  const out = {};
+  for (const w of workflows) out[w.id] = { id: w.id, name: w.name, state: w.state, version: w.version, edited: w.edited, graph: w.graph, versions: w.versions, custom: w.custom, runNo: w.runNo, selected: w.selected };
+  try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* private mode: keep going without saving */ }
+}
+
+const flow = $('flow');
+flow.stepTypes = stepTypes;
+let current = workflows[0], openRun = null, live = 0;
+
+const themeNow = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; };
+const applyTheme = () => flow.setAttribute('theme', themeNow());
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+applyTheme();
+
+const stateLabel = (w) => (w.state === 'active' ? 'Active' : w.state === 'paused' ? 'Paused' : 'Draft');
+function header() {
+  const w = current;
+  const status = w.dirty && w.state !== 'draft' ? `${stateLabel(w)} · v${w.version} · unpublished changes` : w.state === 'draft' ? `Draft · saved ${w.edited}` : `${stateLabel(w)} · v${w.version}`;
+  flow.header = { breadcrumb: [{ label: 'Workflows', href: '#' }], title: w.name, status };
+  flow.labels = { activate: w.state === 'active' && !w.dirty ? 'Pause' : w.state === 'active' ? 'Publish changes' : 'Activate' };
+}
+
+function renderList() {
+  const q = $('find').value.trim().toLowerCase();
+  const shown = workflows.filter((w) => w.name.toLowerCase().includes(q));
+  $('wfList').innerHTML = shown.length ? shown.map((w) => `<button class="wf" type="button" data-wf="${esc(w.id)}" aria-current="${w === current}"><b>${esc(w.name)}</b><span class="st ${w.state}">${stateLabel(w)}</span><small>${w.graph.nodes.length} steps · ${histories[w.id].length ? `last run ${esc(histories[w.id][0].when.replace('Today ', ''))}` : 'never run'}</small></button>`).join('') : '<p class="empty">No workflow matches.</p>';
+  $('mPick').innerHTML = workflows.map((w) => `<option value="${esc(w.id)}"${w === current ? ' selected' : ''}>${esc(w.name)}</option>`).join('');
+  const runs = histories[current.id];
+  $('runList').innerHTML = runs.length ? runs.map((r) => `<button class="run" type="button" data-run="${esc(r.id)}" aria-current="${openRun?.id === r.id}"><span class="dot ${r.status.tone}"></span><b>${esc(r.label)} · ${esc(r.status.label)}</b><span>${esc(r.when.replace(/^(Today|Yesterday) /, ''))}</span><em>${esc(r.doc)}</em></button>`).join('') : '<p class="empty">No runs yet. Press Test run to try it on a sample post.</p>';
+}
+
+function open(w) {
+  live++;
+  current = w; openRun = null;
+  flow.run = null;
+  flow.setAttribute('mode', 'edit');
+  flow.issues = w.serverIssues ?? [];
+  flow.value = clone(w.graph);
+  // On a phone the settings panel would cover the canvas: open with nothing selected.
+  flow.selected = innerWidth < 760 ? null : w.selected ?? null;
+  header(); renderList();
+}
+function showRun(r) {
+  openRun = r;
+  flow.run = r;
+  flow.setAttribute('mode', 'run');
+  renderList();
+}
+
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  $('toasts').append(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+const docPick = [$('doc'), $('mDoc')];
+for (const s of docPick) {
+  s.innerHTML = docs.map((d) => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join('');
+  s.addEventListener('change', () => docPick.forEach((o) => (o.value = s.value)));
+}
+
+// A test run plays step by step, as a real run streams in, then stays open in the run view.
+async function testRun() {
+  const token = ++live;
+  const doc = docs.find((d) => d.id === $('doc').value) ?? docs[0];
+  const w = current;
+  w.runNo += 1;
+  const final = simulate(flow.value, doc, w.runNo, 'Just now');
+  const steps = {};
+  const frame = (status) => ({ ...final, status, meta: `Just now · ${doc.title}`, steps: { ...steps } });
+  showRun(frame({ label: 'Running', tone: 'info' }));
+  histories[w.id].unshift(openRun);
+  renderList();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const id of final.order) {
+    steps[id] = { status: 'running', startedAt: final.steps[id].startedAt };
+    flow.run = frame({ label: 'Running', tone: 'info' });
+    await new Promise((r) => setTimeout(r, reduce ? 60 : Math.min(900, Math.max(260, final.steps[id].duration * 0.35))));
+    if (token !== live) return;
+    steps[id] = final.steps[id];
+  }
+  const done = { ...final, meta: `Just now · ${(final.duration / 1000).toFixed(1)} s · ${doc.author}` };
+  histories[w.id][0] = done;
+  showRun(done);
+  persist();
+  toast(`${done.label}: ${done.status.label.toLowerCase()} for “${doc.title}”`);
+}
+
+function renderVersions() {
+  const w = current;
+  $('verList').innerHTML = w.versions.length ? w.versions.map((v, i) => `<div class="ver"><span><b>v${v.v}</b>${i === 0 ? ' · live' : ''}</span>${i === 0 ? '<span></span>' : `<button class="iconbtn" type="button" data-restore="${i}">Restore</button>`}<small>${esc(v.when)} · ${esc(v.by)} · ${v.graph.nodes.length} steps</small></div>`).join('') : '<p class="empty" style="padding:16px 18px">Not activated yet. Each activation saves a version you can go back to.</p>';
+}
+
+flow.addEventListener('change', (ev) => {
+  current.graph = ev.detail.graph;
+  current.edited = 'just now';
+  if (current.state !== 'draft') current.dirty = true;
+  persist(); header(); renderList();
+});
+flow.addEventListener('select', (ev) => { if (flow.getAttribute('mode') !== 'run') current.selected = ev.detail.id ?? null; });
+flow.addEventListener('action', (ev) => {
+  const { action } = ev.detail;
+  if (action === 'test-run' || action === 'rerun' || action === 'run-from' || action === 'test-step') testRun();
+  else if (action === 'edit') { live++; openRun = null; flow.run = null; renderList(); }
+  else if (action === 'versions') { renderVersions(); $('versions').showModal(); }
+  else if (action === 'breadcrumb') $('find').focus();
+  else if (action === 'output-action') toast('In the app this opens the post in the editor.');
+  else if (action === 'activate') {
+    const w = current;
+    const errors = (ev.detail.issues ?? []).filter((i) => i.severity !== 'warning');
+    if (errors.length && !(w.state === 'active' && !w.dirty)) { toast(`Fix ${errors.length === 1 ? 'the problem' : `the ${errors.length} problems`} first: ${errors[0].message}.`); return; }
+    if (w.state === 'active' && !w.dirty) { w.state = 'paused'; toast(`${w.name} is paused. New posts wait until you turn it back on.`); }
+    else {
+      w.version += 1; w.state = 'active'; w.dirty = false;
+      w.versions.unshift({ v: w.version, when: 'Just now', by: 'You', graph: clone(w.graph) });
+      toast(`${w.name} v${w.version} is live.`);
+    }
+    persist(); header(); renderList();
+  }
+});
+
+$('verList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-restore]');
+  if (!b) return;
+  const v = current.versions[Number(b.dataset.restore)];
+  current.graph = clone(v.graph); current.dirty = current.state !== 'draft';
+  $('versions').close();
+  open(current); persist();
+  toast(`Restored v${v.v}. Activate to make it live.`);
+});
+$('verClose').addEventListener('click', () => $('versions').close());
+$('wfList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-wf]'); if (b) open(workflows.find((w) => w.id === b.dataset.wf)); });
+$('mPick').addEventListener('change', (ev) => open(workflows.find((w) => w.id === ev.target.value)));
+$('runList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-run]'); if (b) { live++; showRun(histories[current.id].find((r) => r.id === b.dataset.run)); } });
+$('find').addEventListener('input', renderList);
+$('newWf').addEventListener('click', () => {
+  const id = `wf${Date.now().toString(36)}`;
+  const w = { id, name: 'Untitled workflow', state: 'draft', version: 0, edited: 'just now', runNo: 0, custom: true, versions: [], selected: 'start', graph: { nodes: [n('start', 'document-submitted', 40, 48)], edges: [] } };
+  workflows.push(w); histories[id] = [];
+  open(w); persist();
+  toast('New workflow. Drag steps in from the left, or select the trigger and press a step to add it below.');
+});
+$('reset').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } location.reload(); });
+
+open(current);
+// #run opens on the latest run, as after a test run.
+if (location.hash === '#run') showRun(histories[current.id][0]);
+addEventListener('hashchange', () => (location.hash === '#run' ? showRun(histories[current.id][0]) : open(current)));
+}
+</script>
+</body>
+</html>

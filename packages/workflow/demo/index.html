@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@editora/workflow demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      body { margin: 0; font-family: Inter, system-ui, sans-serif; }
+      .frame { width: 1280px; height: 800px; display: flex; overflow: hidden; }
+      .frame editora-workflow { flex: 1; min-width: 0; height: 800px; }
+      .rail { width: 56px; flex: none; box-sizing: border-box; padding: 12px 0; border-right: 1px solid #26262a; background: #0b0b0c; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .rail span, .rail a { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #a0a0a0; }
+      .rail .logo { width: 32px; height: 32px; border-radius: 9px; background: #ffc53d; color: #2a1d00; margin-bottom: 10px; }
+      .rail .on { background: #232327; color: #ededed; }
+      .rail svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      editora-workflow.dark { --ewf-mono: "JetBrains Mono", ui-monospace, monospace; }
+      .switch { position: fixed; right: 12px; bottom: 12px; font: 13px Inter, sans-serif; display: flex; gap: 8px; }
+      .switch a { padding: 6px 10px; border-radius: 8px; background: #202020; color: #fff; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <nav class="switch" aria-label="Demo screens">
+      <a href="?view=editor">Editor</a>
+      <a href="?view=run">Run</a>
+      <a href="?view=editor&amp;theme=dark">Editor (dark)</a>
+      <a href="?view=run&amp;theme=light">Run (light)</a>
+    </nav>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
