@@ -11,7 +11,7 @@ This directory contains example projects demonstrating different use cases of th
 
 ### App starters
 
-The React, Vue and Angular starters are the same small business app: a landing page, a blog, sign-in, and an admin
+The React, Vue, Svelte and Angular starters are the same small business app: a landing page, a blog, sign-in, and an admin
 area with a dashboard, orders, posts written with the rich text editor, and settings. The Express starter is a
 server-rendered app built the same way. Copy one to start a project:
 
@@ -19,6 +19,7 @@ server-rendered app built the same way. Copy one to start a project:
 | --- | --- |
 | [`react-starter/`](react-starter/) | React 19, Vite, React Router, `@editora/ui-react` and copied blocks |
 | [`vue-starter/`](vue-starter/) | Vue 3, Vite, Vue Router, Editora web components |
+| [`svelte-starter/`](svelte-starter/) | Svelte 5, SvelteKit (single-page app), Editora web components |
 | [`angular-starter/`](angular-starter/) | Angular 22 (standalone, signals, zoneless), Editora web components |
 | [`express-starter/`](express-starter/) | Express and EJS, server-rendered forms, no build step |
 
@@ -203,7 +204,7 @@ Includes:
 - direct `ui-sortable` property assignment through refs
 
 ### 9. ui-core Direct in Svelte (`ui-core-svelte-direct/`)
-Svelte example using `@editora/ui-core` directly, without `@editora/ui-svelte`.
+Svelte 3 showcase of `@editora/ui-core` components, without `@editora/ui-svelte`. To start a Svelte 5 app, copy [`svelte-starter/`](svelte-starter/) instead.
 
 ```bash
 source /usr/local/opt/nvm/nvm.sh
