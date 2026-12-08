@@ -1,5 +1,29 @@
 # Change Log
 
+## 0.12.0
+
+### Minor Changes
+
+- 4125871: New `ui-row` and `ui-col` layout elements, and `Row` and `Col` in React: a 12-column grid (any count with `columns`) in the style of Bootstrap's rows and columns.
+
+  - `span` takes a column count, `fill` (share the row equally, the default), `auto` (content width) or `full`. `sm`, `md`, `lg` and `xl` set the span from 640, 768, 1024 and 1280px up. A column with only those stacks full width on smaller screens.
+  - `offset`, `order` and `align` place a single column. On the row, `cols` sizes every child that has no span (card grids), `gap`, `rowgap` and `columngap` set the gutter, and `align`, `justify` and `nowrap` control alignment and wrapping.
+  - Every attribute also takes a per-breakpoint JSON object, such as `span='{"initial":12,"md":6}'` (a plain object in React).
+  - Values that are not plain CSS are ignored, so attribute text can never reach the element's stylesheet as markup.
+
+  Importing `@editora/ui-core/row` also registers `ui-col`. `Row` and `Col` are hook-free and also exported from `@editora/ui-react/server`.
+
+  `npx @editora/cli add row` and `add col` install them.
+
+### Patch Changes
+
+- 8d9fb22: Fixes for `ui-box`, `ui-flex`, `ui-grid`, `ui-masonry-grid` and `ui-placement-grid`:
+
+  - **Security:** a responsive attribute value (the JSON form, such as `gap='{"md":"…"}'`) was written into the element's stylesheet unchecked, so a value containing `</style>` could add markup and run script. This mattered wherever an app passes user data into these attributes. Values that could end the declaration, the rule or the stylesheet are now dropped.
+  - Responsive values for `sm`, `md`, `lg` and `xl` never applied: the rules used `var(--ui-breakpoint-*)` inside `@media`, which browsers ignore. They now use the theme's breakpoint widths (`createTheme({ breakpoints })`) or the defaults of 640, 768, 1024 and 1280px.
+  - `align="center"` also centred the text inside in Chrome, which treats the HTML `align` attribute as a legacy text-align hint. The elements now keep the inherited text alignment.
+  - `ui-container` no longer labels its inner wrapper `role="group"` with `aria-label="Container"`. Screen readers announced "Container, group" around every page that used it, though a width wrapper is not a group.
+
 ## 0.11.0
 
 ### Minor Changes
