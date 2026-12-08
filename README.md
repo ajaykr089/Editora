@@ -3,8 +3,8 @@
 
   <h1>Editora</h1>
 
-  <p><strong>A free, accessible rich text editor (WYSIWYG) for React and the web.</strong><br>
-  Modular plugins, light and dark themes, TypeScript types. MIT licensed.</p>
+  <p><strong>Open-source building blocks for writing apps: an accessible rich text editor, document tools and a UI kit.</strong><br>
+  React and plain JavaScript. Word, PDF and email output, AI review, light and dark themes. MIT licensed.</p>
 
   <p>
     <a href="https://www.npmjs.com/package/@editora/core"><img alt="npm version" src="https://img.shields.io/npm/v/@editora/core?label=%40editora%2Fcore&color=cb3837"></a>
@@ -81,6 +81,18 @@ export default function App() {
 Add plugins and the toolbar grows with them. The same editor is available as a web component for plain HTML, Vue, Angular and Svelte (`@editora/core`). **Free alternative to TinyMCE, Quill, Draft.js and Slate:** see an [honest comparison, including when not to use Editora](https://editora-ecosystem.netlify.app/docs/getting-started/alternatives).
 
 Also available: a [CodeSandbox](https://codesandbox.io/p/github/ajaykr089/editora-codesandbox/main) and an [editor example](https://qjr47y-5173.csb.app/editora-editor).
+
+## What's in Editora
+
+The editor is where Editora started, but it is one part of the project now. Every package is published separately under `@editora/*`, so you install only what you use.
+
+| Group | Packages |
+|---|---|
+| **Editors** | [`core`](packages/core/README.md) (framework-agnostic editor and web component) · [`react`](packages/react/README.md) · [`plugins`](packages/plugins/README.md) · [`themes`](packages/themes/README.md) · [`markdown-editor`](packages/markdown-editor/README.md) · [`light-code-editor`](packages/light-code-editor/README.md) |
+| **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF/UA output) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
+| **AI and authorship** | [`agent`](packages/agent/README.md) (models and MCP clients edit through suggestions) · [`ai-review`](packages/ai-review/README.md) (accept or reject AI rewrites) · [`authorship`](packages/authorship/README.md) (who or what wrote each passage) |
+| **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) |
+| **Tooling** | [`cli`](packages/cli/README.md) · [`ui-testing`](packages/ui-testing/README.md) · [`codemods`](packages/codemods/README.md) |
 
 ## 🚀 Why Editora? (Free Premium Features)
 

@@ -92,7 +92,7 @@ const softwareStructuredData = {
 
 const config: Config = {
   title: siteTitle,
-  tagline: "Free, open-source rich text editor for React and the web",
+  tagline: "Open-source building blocks for writing apps: a rich text editor, document tools and a UI kit",
   favicon: "img/favicon-32.png",
 
   future: {
