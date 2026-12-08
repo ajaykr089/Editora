@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/workflow/docs/images/editor.png" alt="The workflow editor: a palette of steps grouped into Triggers, Checks, Logic and Actions on the left; a dotted canvas in the middle with a Publish article flow (Document submitted, AI review, Accessibility check, an Any issues? decision with Yes and No branches, Editor approval, Publish to CMS, Send newsletter and a dashed Resubmit loop); and the settings of the selected AI review step on the right" width="880">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/workflow/docs/images/hero.png" alt="The workflow builder inside a sample publishing app. In front, a dark run view of Run #1284: the path the run took is drawn in green, the Accessibility check step is highlighted in amber with 3 issues, and below it a table of steps with times and timeline bars next to the three issues it found. Behind it, the light editor: a list of workflows and recent runs, a palette of steps, the Publish article flow on a dotted canvas, and the settings of the selected AI review step" width="880">
 </p>
 
 ## Features
@@ -33,6 +33,17 @@
   ⌘/Ctrl+D duplicates, ⌘/Ctrl+Z undoes, `/` searches the palette.
 - **No dependencies, any framework.** A class, a `<editora-workflow>` element, and a React component. It renders in a
   shadow root, so its styles and yours stay apart; theme it with CSS variables.
+
+## Try the demo
+
+`demo/showcase` is the builder inside a small publishing app: four sample workflows, their recent runs, test runs that
+play step by step, activation with version history, and edits kept in the browser. Run it with:
+
+```bash
+npm run showcase
+```
+
+and open http://localhost:5173/showcase/. Its sample data and the step simulator are in `demo/showcase/index.html`.
 
 ## Install
 
