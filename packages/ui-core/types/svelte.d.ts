@@ -580,6 +580,24 @@ declare module 'svelte/elements' {
       'on:code-copy'?: (event: CustomEvent) => void;
       'oncode-copy'?: (event: CustomEvent) => void;
     };
+    'ui-col': Omit<HTMLAttributes<HTMLElement>, 'align' | 'lg' | 'md' | 'offset' | 'order' | 'sm' | 'span' | 'xl'> & {
+      /** Its own cross-axis alignment. */
+      align?: string | true | null;
+      /** Span from 1024px up. */
+      lg?: 'auto' | 'fill' | 'full' | number | `${number}` | null;
+      /** Span from 768px up. */
+      md?: 'auto' | 'fill' | 'full' | number | `${number}` | null;
+      /** Columns to skip before this one (0-47), or `auto` to push it to the end of the line. */
+      offset?: string | true | null;
+      /** Place in the row. */
+      order?: string | true | null;
+      /** Span from 640px up. */
+      sm?: 'auto' | 'fill' | 'full' | number | `${number}` | null;
+      /** Columns covered, one value or per breakpoint. Without one the column shares the row equally. */
+      span?: string | true | null;
+      /** Span from 1280px up. */
+      xl?: 'auto' | 'fill' | 'full' | number | `${number}` | null;
+    };
     'ui-collapsible': Omit<HTMLAttributes<HTMLElement>, 'close-on-escape' | 'disabled' | 'headless' | 'icon-position' | 'open' | 'readonly' | 'size' | 'state' | 'tone' | 'variant' | 'onchange' | 'on:change' | 'ontoggle' | 'on:toggle'> & {
       'close-on-escape'?: boolean | '' | 'true' | 'false' | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
@@ -2304,6 +2322,22 @@ declare module 'svelte/elements' {
       loop?: boolean | '' | 'true' | 'false' | null;
       'on:active-item-change'?: (event: CustomEvent) => void;
       'onactive-item-change'?: (event: CustomEvent) => void;
+    };
+    'ui-row': Omit<HTMLAttributes<HTMLElement>, 'align' | 'cols' | 'columngap' | 'columns' | 'gap' | 'justify' | 'nowrap' | 'rowgap'> & {
+      /** Cross-axis alignment of the columns. */
+      align?: string | true | null;
+      /** Size every child without a span to 1/n of the row, or `auto` (content width). */
+      cols?: string | true | null;
+      columngap?: string | true | null;
+      /** How many columns the row is divided into (1-48, default 12). */
+      columns?: string | true | null;
+      /** Gutter between columns and lines: a space token, a CSS length, or a number of pixels (default `lg`). */
+      gap?: string | true | null;
+      /** Where leftover space goes. */
+      justify?: string | true | null;
+      /** Keep every column on one line. */
+      nowrap?: boolean | '' | 'true' | 'false' | null;
+      rowgap?: string | true | null;
     };
     'ui-scroll-area': Omit<HTMLAttributes<HTMLElement>, 'auto-hide' | 'headless' | 'orientation' | 'shadows' | 'size' | 'tone' | 'variant' | 'onscroll' | 'on:scroll'> & {
       'auto-hide'?: boolean | '' | 'true' | 'false' | null;

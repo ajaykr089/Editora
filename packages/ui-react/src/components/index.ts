@@ -138,6 +138,10 @@ export type { FormProps, FormActionsProps, FormStatusProps, FormTitleProps } fro
 export { Box } from './Box';
 export { Flex } from './Flex';
 export { Grid } from './Grid';
+export { Row } from './Row';
+export type { RowProps, RowSpace } from './Row';
+export { Col } from './Col';
+export type { ColProps, ColSpan } from './Col';
 export { PlacementGrid } from './PlacementGrid';
 export { MasonryGrid } from './MasonryGrid';
 export { Section } from './Section';

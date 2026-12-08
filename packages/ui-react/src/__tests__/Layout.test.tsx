@@ -8,8 +8,9 @@ async function flushRender() {
   await Promise.resolve();
 }
 
-const MD_MEDIA = '@media (min-width: var(--ui-breakpoint-md, 768px))';
-const SM_MEDIA = '@media (min-width: var(--ui-breakpoint-sm, 640px))';
+// Literal widths: media queries cannot read custom properties.
+const MD_MEDIA = '@media (min-width: 768px)';
+const SM_MEDIA = '@media (min-width: 640px)';
 
 describe('React layout wrappers', () => {
   it('Box renders ui-box and forwards attributes', async () => {

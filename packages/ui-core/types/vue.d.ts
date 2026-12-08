@@ -539,6 +539,24 @@ declare module 'vue' {
       wrap?: string | true;
       onCodeCopy?: (event: CustomEvent) => void;
     }>;
+    'ui-col': DefineComponent<{
+      /** Its own cross-axis alignment. */
+      align?: string | true;
+      /** Span from 1024px up. */
+      lg?: 'auto' | 'fill' | 'full' | number | `${number}`;
+      /** Span from 768px up. */
+      md?: 'auto' | 'fill' | 'full' | number | `${number}`;
+      /** Columns to skip before this one (0-47), or `auto` to push it to the end of the line. */
+      offset?: string | true;
+      /** Place in the row. */
+      order?: string | true;
+      /** Span from 640px up. */
+      sm?: 'auto' | 'fill' | 'full' | number | `${number}`;
+      /** Columns covered, one value or per breakpoint. Without one the column shares the row equally. */
+      span?: string | true;
+      /** Span from 1280px up. */
+      xl?: 'auto' | 'fill' | 'full' | number | `${number}`;
+    }>;
     'ui-collapsible': DefineComponent<{
       closeOnEscape?: boolean | '' | 'true' | 'false';
       disabled?: boolean | '' | 'true' | 'false';
@@ -2063,6 +2081,22 @@ declare module 'vue' {
       itemSelector?: string | true;
       loop?: boolean | '' | 'true' | 'false';
       onActiveItemChange?: (event: CustomEvent) => void;
+    }>;
+    'ui-row': DefineComponent<{
+      /** Cross-axis alignment of the columns. */
+      align?: string | true;
+      /** Size every child without a span to 1/n of the row, or `auto` (content width). */
+      cols?: string | true;
+      columngap?: string | true;
+      /** How many columns the row is divided into (1-48, default 12). */
+      columns?: string | true;
+      /** Gutter between columns and lines: a space token, a CSS length, or a number of pixels (default `lg`). */
+      gap?: string | true;
+      /** Where leftover space goes. */
+      justify?: string | true;
+      /** Keep every column on one line. */
+      nowrap?: boolean | '' | 'true' | 'false';
+      rowgap?: string | true;
     }>;
     'ui-scroll-area': DefineComponent<{
       autoHide?: boolean | '' | 'true' | 'false';

@@ -3,6 +3,7 @@ import '../components/ui-box';
 import '../components/ui-flex';
 import '../components/ui-grid';
 import '../components/ui-masonry-grid';
+import '../components/ui-placement-grid';
 import '../components/ui-section';
 import '../components/ui-container';
 
@@ -11,8 +12,9 @@ async function flushRender() {
   await Promise.resolve();
 }
 
-const MD_MEDIA = '@media (min-width: var(--ui-breakpoint-md, 768px))';
-const SM_MEDIA = '@media (min-width: var(--ui-breakpoint-sm, 640px))';
+// Literal widths: media queries cannot read custom properties, so a var() here never matched.
+const MD_MEDIA = '@media (min-width: 768px)';
+const SM_MEDIA = '@media (min-width: 640px)';
 
 describe('layout primitives (ui-box / ui-flex / ui-grid / ui-masonry-grid / ui-section / ui-container)', () => {
   beforeEach(() => {
@@ -324,6 +326,80 @@ describe('layout primitives (ui-box / ui-flex / ui-grid / ui-masonry-grid / ui-s
     const inner = el.shadowRoot!.querySelector('.container') as HTMLElement | null;
     expect(inner).toBeTruthy();
 
+    el.remove();
+  });
+
+  it('writes no breakpoint rule a browser would drop', async () => {
+    for (const tag of ['ui-box', 'ui-flex', 'ui-grid', 'ui-masonry-grid', 'ui-placement-grid']) {
+      const el = document.createElement(tag);
+      el.setAttribute('gap', JSON.stringify({ initial: 'sm', md: 'lg' }));
+      document.body.appendChild(el);
+      await flushRender();
+      const css = el.shadowRoot!.querySelector('style')!.textContent || '';
+      expect(css, tag).toContain(`${MD_MEDIA} {`);
+      expect(css, tag).not.toMatch(/@media \(min-width: var\(/);
+      el.remove();
+    }
+  });
+
+  it('never lets a responsive value out of the stylesheet', async () => {
+    const hostile = [
+      '</style><img src=x onerror="window.__layoutPwned=1">',
+      '1px; color: red',
+      '1px } :host { color: red',
+      '1px /* hide the rest',
+      'calc(1px',
+      '"unclosed',
+      '\\7d'
+    ];
+    for (const tag of ['ui-box', 'ui-flex', 'ui-grid', 'ui-masonry-grid', 'ui-placement-grid']) {
+      for (const value of hostile) {
+        const el = document.createElement(tag);
+        el.setAttribute('gap', JSON.stringify({ initial: value, md: value }));
+        document.body.appendChild(el);
+        await flushRender();
+        const root = el.shadowRoot!;
+        expect(root.querySelector('img'), `${tag} ${value}`).toBeNull();
+        expect(root.querySelectorAll('style').length, `${tag} ${value}`).toBe(1);
+        const css = root.querySelector('style')!.textContent || '';
+        expect(css, `${tag} ${value}`).not.toContain('color: red');
+        expect(css, `${tag} ${value}`).not.toContain('hide the rest');
+        expect(css, `${tag} ${value}`).not.toContain('unclosed');
+        el.remove();
+      }
+    }
+  });
+
+  it('keeps grid templates with quotes and line names', async () => {
+    const el = document.createElement('ui-grid');
+    el.setAttribute('columns', JSON.stringify({ initial: '[full-start] minmax(0, 1fr) [full-end]', md: 'repeat(auto-fill, minmax(200px, 1fr))' }));
+    el.setAttribute('autoflow', JSON.stringify({ initial: 'row', md: 'dense' }));
+    document.body.appendChild(el);
+    await flushRender();
+    const css = el.shadowRoot!.querySelector('style')!.textContent || '';
+    expect(css).toContain('--ui-grid-columns: [full-start] minmax(0, 1fr) [full-end];');
+    expect(css).toContain(`${MD_MEDIA} { :host { --ui-grid-columns: repeat(auto-fill, minmax(200px, 1fr)); --ui-grid-auto-flow: dense; } }`);
+    el.remove();
+  });
+
+  it('keeps the legacy align attribute from aligning the text', async () => {
+    for (const tag of ['ui-box', 'ui-flex', 'ui-grid', 'ui-placement-grid']) {
+      const el = document.createElement(tag);
+      el.setAttribute('align', 'center');
+      document.body.appendChild(el);
+      await flushRender();
+      expect(el.shadowRoot!.querySelector('style')!.textContent, tag).toContain('text-align: inherit;');
+      el.remove();
+    }
+  });
+
+  it('ui-container adds nothing to the accessibility tree', async () => {
+    const el = document.createElement('ui-container');
+    document.body.appendChild(el);
+    await flushRender();
+    const inner = el.shadowRoot!.querySelector('.container')!;
+    expect(inner.hasAttribute('role')).toBe(false);
+    expect(inner.hasAttribute('aria-label')).toBe(false);
     el.remove();
   });
 });

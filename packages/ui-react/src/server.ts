@@ -14,6 +14,10 @@
 export { Box } from './components/server/Box';
 export { Flex } from './components/server/Flex';
 export { Grid } from './components/server/Grid';
+export { Row } from './components/server/Row';
+export type { RowProps, RowSpace } from './components/server/Row';
+export { Col } from './components/server/Col';
+export type { ColProps, ColSpan } from './components/server/Col';
 export { Container } from './components/server/Container';
 export { DirectionProvider } from './components/server/DirectionProvider';
 export { Anchor } from './components/server/Anchor';

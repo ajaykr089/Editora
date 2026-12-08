@@ -5981,6 +5981,107 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/components/ui-col.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UICol",
+          "tagName": "ui-col",
+          "customElement": true,
+          "description": "A column inside `ui-row`.",
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "attributes": [
+            {
+              "name": "align",
+              "type": {
+                "text": "string"
+              },
+              "description": "Its own cross-axis alignment."
+            },
+            {
+              "name": "lg",
+              "type": {
+                "text": "'auto' | 'fill' | 'full' | number"
+              },
+              "description": "Span from 1024px up."
+            },
+            {
+              "name": "md",
+              "type": {
+                "text": "'auto' | 'fill' | 'full' | number"
+              },
+              "description": "Span from 768px up."
+            },
+            {
+              "name": "offset",
+              "type": {
+                "text": "string"
+              },
+              "description": "Columns to skip before this one (0-47), or `auto` to push it to the end of the line."
+            },
+            {
+              "name": "order",
+              "type": {
+                "text": "string"
+              },
+              "description": "Place in the row."
+            },
+            {
+              "name": "sm",
+              "type": {
+                "text": "'auto' | 'fill' | 'full' | number"
+              },
+              "description": "Span from 640px up."
+            },
+            {
+              "name": "span",
+              "type": {
+                "text": "string"
+              },
+              "description": "Columns covered, one value or per breakpoint. Without one the column shares the row equally."
+            },
+            {
+              "name": "xl",
+              "type": {
+                "text": "'auto' | 'fill' | 'full' | number"
+              },
+              "description": "Span from 1280px up."
+            }
+          ],
+          "events": [],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot"
+            }
+          ],
+          "cssParts": [],
+          "cssProperties": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UICol",
+          "declaration": {
+            "name": "UICol",
+            "module": "src/components/ui-col.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "ui-col",
+          "declaration": {
+            "name": "UICol",
+            "module": "src/components/ui-col.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/components/ui-collapsible.ts",
       "declarations": [
         {
@@ -7195,7 +7296,11 @@
               "description": "Default slot"
             }
           ],
-          "cssParts": [],
+          "cssParts": [
+            {
+              "name": "container"
+            }
+          ],
           "cssProperties": [
             {
               "name": "--ui-container-bg"
@@ -22444,6 +22549,121 @@
           "declaration": {
             "name": "UIRovingFocusGroup",
             "module": "src/components/ui-roving-focus-group.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/components/ui-row.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UIRow",
+          "tagName": "ui-row",
+          "customElement": true,
+          "description": "A row of a column grid: a wrapping flex row whose `ui-col` children take a share of `columns` (12 by default).",
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "attributes": [
+            {
+              "name": "align",
+              "type": {
+                "text": "string"
+              },
+              "description": "Cross-axis alignment of the columns."
+            },
+            {
+              "name": "cols",
+              "type": {
+                "text": "string"
+              },
+              "description": "Size every child without a span to 1/n of the row, or `auto` (content width)."
+            },
+            {
+              "name": "columngap",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "columns",
+              "type": {
+                "text": "string"
+              },
+              "description": "How many columns the row is divided into (1-48, default 12)."
+            },
+            {
+              "name": "gap",
+              "type": {
+                "text": "string"
+              },
+              "description": "Gutter between columns and lines: a space token, a CSS length, or a number of pixels (default `lg`)."
+            },
+            {
+              "name": "justify",
+              "type": {
+                "text": "string"
+              },
+              "description": "Where leftover space goes."
+            },
+            {
+              "name": "nowrap",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keep every column on one line."
+            },
+            {
+              "name": "rowgap",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "events": [],
+          "slots": [
+            {
+              "name": "",
+              "description": "Default slot"
+            }
+          ],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--ui-row-column-gap"
+            },
+            {
+              "name": "--ui-row-columns"
+            },
+            {
+              "name": "--ui-row-item-flex"
+            },
+            {
+              "name": "--ui-row-item-size"
+            },
+            {
+              "name": "--ui-row-row-gap"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UIRow",
+          "declaration": {
+            "name": "UIRow",
+            "module": "src/components/ui-row.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "ui-row",
+          "declaration": {
+            "name": "UIRow",
+            "module": "src/components/ui-row.ts"
           }
         }
       ]
