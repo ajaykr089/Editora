@@ -1,0 +1,97 @@
+{
+  "name": "@editora/workflow",
+  "version": "0.0.0",
+  "description": "A workflow builder for any framework: a step palette, a canvas with branching lines you can pan and zoom, a settings panel, and a run view that shows the path a run took and how long each step took. No dependencies; light and dark; keyboard access.",
+  "main": "dist/index.cjs.js",
+  "module": "dist/index.esm.js",
+  "types": "types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/index.esm.js",
+      "require": "./dist/index.cjs.js",
+      "default": "./dist/index.esm.js"
+    },
+    "./react": {
+      "types": "./types/react.d.ts",
+      "import": "./dist/react.esm.js",
+      "require": "./dist/react.cjs.js",
+      "default": "./dist/react.esm.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "react": [
+        "types/react.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "types",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": [
+    "./dist/index.*",
+    "./src/index.ts"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "dev": "vite build --watch",
+    "demo": "vite demo",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rm -rf dist types"
+  },
+  "peerDependencies": {
+    "react": ">=16.8 <21",
+    "react-dom": ">=16.8 <21"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^22.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0",
+    "vite": "^7.3.1",
+    "vitest": "^1.6.1"
+  },
+  "keywords": [
+    "editora",
+    "workflow",
+    "workflow-builder",
+    "flow",
+    "node-editor",
+    "automation",
+    "approval",
+    "web-components",
+    "react",
+    "framework-agnostic",
+    "accessibility",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/workflow"
+  },
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/workflow#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}

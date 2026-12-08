@@ -1,0 +1,310 @@
+/** Colour family of a step: tints its icon tile and its palette icon. */
+export type WorkflowTone = 'amber' | 'blue' | 'purple' | 'green' | 'red' | 'gray';
+
+/** Names of the icons the package draws itself. */
+export type WorkflowIconName =
+  | 'bolt'
+  | 'calendar'
+  | 'link'
+  | 'sparkles'
+  | 'accessibility'
+  | 'pen'
+  | 'branch'
+  | 'approval'
+  | 'clock'
+  | 'upload'
+  | 'mail'
+  | 'file'
+  | 'undo'
+  | 'user'
+  | 'database'
+  | 'code'
+  | 'filter'
+  | 'globe';
+
+/**
+ * A built-in icon by name, or your own: `{ svg }` is the inner markup of a 24x24 stroke icon (paths, circles), drawn
+ * with `currentColor`. It is your code, not user content: never build it from text a user typed.
+ */
+export type WorkflowIcon = WorkflowIconName | { svg: string };
+
+export interface WorkflowFieldOption {
+  value: string;
+  label: string;
+}
+
+interface FieldBase {
+  /** Key in the step's `config`. */
+  key: string;
+  label: string;
+}
+
+export type WorkflowField =
+  | (FieldBase & { kind: 'select'; options: Array<string | WorkflowFieldOption>; default?: string })
+  | (FieldBase & { kind: 'text'; placeholder?: string; default?: string })
+  | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string })
+  | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number; default?: number })
+  | (FieldBase & { kind: 'switch'; default?: boolean })
+  /** A value an earlier step produces, picked from their `outputs` (shown as a chip). */
+  | (FieldBase & { kind: 'reference'; default?: string; placeholder?: string })
+  /** A titled group of on/off switches, each with its own key. */
+  | { kind: 'switches'; label: string; items: Array<{ key: string; label: string; default?: boolean }> };
+
+export interface WorkflowOutput {
+  /** The name later steps refer to, such as `review.score`. */
+  name: string;
+  /** A short type hint shown beside it: number, list, html… */
+  type: string;
+}
+
+/** A kind of step people can add from the palette. */
+export interface WorkflowStepType {
+  type: string;
+  label: string;
+  /** Palette group (Triggers, Checks…); also the second half of the inspector's "Step 2 · Checks" line. */
+  group?: string;
+  icon?: WorkflowIcon;
+  tone?: WorkflowTone;
+  /** `condition` draws the rounded, dashed decision card; its outgoing lines are labelled Yes and No. */
+  kind?: 'trigger' | 'step' | 'condition';
+  /** Second line of a new step's card. */
+  description?: string;
+  fields?: WorkflowField[];
+  outputs?: WorkflowOutput[];
+  /** Kept out of the palette (still drawn when a workflow uses it). */
+  hidden?: boolean;
+}
+
+export interface WorkflowNode {
+  id: string;
+  /** A `WorkflowStepType.type`. An unknown type still draws, as a grey step. */
+  type: string;
+  /** Card title; the step type's label when left out. */
+  label?: string;
+  /** Card subtitle; the step type's description when left out. */
+  description?: string;
+  /** Top-left corner on the canvas, in px at 100 % zoom. */
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  tone?: WorkflowTone;
+  icon?: WorkflowIcon;
+  config?: Record<string, unknown>;
+}
+
+export type WorkflowEdgeTone = 'neutral' | 'success' | 'danger';
+
+export interface WorkflowEdge {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  tone?: WorkflowEdgeTone;
+  /** Drawn dashed, as for a loop back. */
+  dashed?: boolean;
+}
+
+export interface WorkflowNote {
+  id: string;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  text: string;
+}
+
+export interface WorkflowGraph {
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+  notes?: WorkflowNote[];
+}
+
+export type WorkflowStepStatus = 'success' | 'warning' | 'error' | 'running' | 'skipped' | 'pending';
+
+export interface WorkflowRunStep {
+  status: WorkflowStepStatus;
+  /** When the step started, in ms from the start of the run. */
+  startedAt?: number;
+  /** How long it took, in ms. */
+  duration?: number;
+  /** Short result on the card, before the time: "Score 72", "3 issues". */
+  summary?: string;
+  /** Text of the Status column: "Ran · score 72". Defaults to Ran, Needs attention, Failed, Running, Skipped. */
+  statusLabel?: string;
+  output?: {
+    items?: Array<{ title: string; detail?: string }>;
+    note?: string;
+    /** Label of a button above the items ("Open in editor"); pressing it sends the `output-action` action. */
+    action?: string;
+    /** Anything else the step produced: shown in the Data tab. */
+    data?: unknown;
+  };
+  logs?: string[];
+}
+
+export type WorkflowRunTone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+
+export interface WorkflowRun {
+  id: string;
+  /** Shown after the workflow title: "Run #482". */
+  label?: string;
+  status?: { label: string; tone?: WorkflowRunTone };
+  /** Free text after the status: "Today 14:02 · 4.8 s · by Priya N." */
+  meta?: string;
+  /** Total length in ms; the latest step end when left out. */
+  duration?: number;
+  /** Keyed by node id. A node with no entry counts as skipped. */
+  steps: Record<string, WorkflowRunStep>;
+}
+
+export interface WorkflowHeader {
+  /** Links before the title, such as `[{ label: 'Workflows', href: '/workflows' }]`. */
+  breadcrumb?: Array<{ label: string; href?: string }>;
+  title?: string;
+  /** Badge after the title: "Draft · saved 2 min ago". */
+  status?: string;
+  /** Which buttons to show in edit mode. All three by default. */
+  actions?: Array<'versions' | 'test-run' | 'activate'>;
+  /** Hide the square logo mark. */
+  logo?: boolean;
+}
+
+export type WorkflowAction =
+  | 'versions'
+  | 'test-run'
+  | 'activate'
+  | 'test-step'
+  | 'rerun'
+  | 'run-from'
+  | 'edit'
+  | 'output-action'
+  | 'breadcrumb';
+
+export interface WorkflowActionDetail {
+  action: WorkflowAction;
+  /** The step it is about, when there is one. */
+  nodeId?: string | null;
+  /** For `breadcrumb`: the index of the link pressed. */
+  index?: number;
+}
+
+export type WorkflowChangeKind =
+  | 'add'
+  | 'remove'
+  | 'move'
+  | 'connect'
+  | 'disconnect'
+  | 'update'
+  | 'layout'
+  | 'undo'
+  | 'redo'
+  | 'set';
+
+export interface WorkflowChange {
+  kind: WorkflowChangeKind;
+  ids?: string[];
+}
+
+export type WorkflowMode = 'edit' | 'run';
+export type WorkflowTheme = 'light' | 'dark';
+
+export interface WorkflowLabels {
+  searchSteps: string;
+  paletteHint: string;
+  noStepsMatch: string;
+  versions: string;
+  testRun: string;
+  activate: string;
+  settings: string;
+  input: string;
+  output: string;
+  testStep: string;
+  moreActions: string;
+  closeInspector: string;
+  outputs: string;
+  emptyInspector: string;
+  step: string;
+  duplicate: string;
+  delete: string;
+  select: string;
+  addNote: string;
+  tidy: string;
+  undo: string;
+  redo: string;
+  zoomIn: string;
+  zoomOut: string;
+  fit: string;
+  minimap: string;
+  addStep: string;
+  addStepBetween: string;
+  canvas: string;
+  connection: string;
+  label: string;
+  style: string;
+  dashed: string;
+  removeConnection: string;
+  goesTo: string;
+  addConnection: string;
+  noUpstream: string;
+  inputHint: string;
+  pathTaken: string;
+  notTaken: string;
+  needsAttention: string;
+  steps: string;
+  data: string;
+  logs: string;
+  stepColumn: string;
+  statusColumn: string;
+  timeColumn: string;
+  timelineColumn: string;
+  runFrom: string;
+  rerun: string;
+  editWorkflow: string;
+  ran: string;
+  failed: string;
+  running: string;
+  skipped: string;
+  pending: string;
+  noOutput: string;
+  noLogs: string;
+  yes: string;
+  no: string;
+  note: string;
+  stepName: string;
+  styleDefault: string;
+  styleSuccess: string;
+  styleDanger: string;
+  noRun: string;
+  deleteNote: string;
+  connectFrom: string;
+}
+
+export interface WorkflowBuilderOptions {
+  value?: WorkflowGraph;
+  stepTypes?: WorkflowStepType[];
+  mode?: WorkflowMode;
+  run?: WorkflowRun | null;
+  theme?: WorkflowTheme;
+  /** The bar above the builder; `false` leaves it out. */
+  header?: WorkflowHeader | false;
+  /** Show the step list on the left (edit mode). Default true. */
+  palette?: boolean;
+  /** Show the settings panel on the right (edit mode). Default true. */
+  inspector?: boolean;
+  minimap?: boolean;
+  /** Nothing can be added, moved or removed. */
+  readOnly?: boolean;
+  /** Cards snap to this grid when dragged, in px. Default 4. */
+  snap?: number;
+  /** Size of new cards. Default 224 x 64. */
+  nodeSize?: { width: number; height: number };
+  /** Step selected at start. */
+  selected?: string | null;
+  labels?: Partial<WorkflowLabels>;
+  /** Nonce for the fallback <style> element, where the browser cannot adopt a stylesheet (strict CSP). */
+  nonce?: string;
+  onChange?: (graph: WorkflowGraph, change: WorkflowChange) => void;
+  onSelect?: (id: string | null) => void;
+  onAction?: (detail: WorkflowActionDetail) => void;
+}

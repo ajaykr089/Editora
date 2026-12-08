@@ -1,0 +1,2647 @@
+import { WORKFLOW_CSS } from './styles';
+import { icon, type UiIconName } from './icons';
+import {
+  labelPlacement,
+  longestSegment,
+  routeEdge,
+  routePath,
+  segmentMiddle,
+  tidyLayout,
+  unionRect,
+  type Point,
+  type Rect,
+} from './geometry';
+import {
+  DEFAULT_NODE_SIZE,
+  History,
+  ancestors,
+  canConnect,
+  clone,
+  descendants,
+  findEdge,
+  findNode,
+  nodeSize,
+  normalizeGraph,
+  outgoing,
+  removeNodes,
+  uid,
+} from './model';
+import type {
+  WorkflowAction,
+  WorkflowActionDetail,
+  WorkflowBuilderOptions,
+  WorkflowChange,
+  WorkflowChangeKind,
+  WorkflowEdge,
+  WorkflowEdgeTone,
+  WorkflowField,
+  WorkflowGraph,
+  WorkflowIcon,
+  WorkflowIconName,
+  WorkflowLabels,
+  WorkflowMode,
+  WorkflowNode,
+  WorkflowRun,
+  WorkflowRunStep,
+  WorkflowStepStatus,
+  WorkflowStepType,
+  WorkflowTheme,
+  WorkflowTone,
+} from './types';
+
+export const DEFAULT_LABELS: WorkflowLabels = {
+  searchSteps: 'Search steps',
+  paletteHint: 'Drag a step onto the canvas, or onto a line to insert it.',
+  noStepsMatch: 'No steps match.',
+  versions: 'Versions',
+  testRun: 'Test run',
+  activate: 'Activate',
+  settings: 'Settings',
+  input: 'Input',
+  output: 'Output',
+  testStep: 'Test this step',
+  moreActions: 'More actions',
+  closeInspector: 'Close inspector',
+  outputs: 'Outputs',
+  emptyInspector: 'Select a step to see its settings.',
+  step: 'Step',
+  duplicate: 'Duplicate',
+  delete: 'Delete',
+  select: 'Select',
+  addNote: 'Add a note',
+  tidy: 'Tidy layout',
+  undo: 'Undo',
+  redo: 'Redo',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  fit: 'Fit to screen',
+  minimap: 'Minimap',
+  addStep: 'Add step',
+  addStepBetween: 'Add a step between {from} and {to}',
+  canvas: 'Workflow canvas',
+  connection: 'Connection',
+  label: 'Label',
+  style: 'Style',
+  dashed: 'Dashed line',
+  removeConnection: 'Remove connection',
+  goesTo: 'Goes to',
+  addConnection: 'Add a connection…',
+  noUpstream: 'No earlier step shares values yet.',
+  inputHint: 'Values from earlier steps that this one can use.',
+  pathTaken: 'Path taken',
+  notTaken: 'Not taken',
+  needsAttention: 'Needs attention',
+  steps: 'Steps',
+  data: 'Data',
+  logs: 'Logs',
+  stepColumn: 'Step',
+  statusColumn: 'Status',
+  timeColumn: 'Time',
+  timelineColumn: 'Timeline',
+  runFrom: 'Run from this step',
+  rerun: 'Re-run',
+  editWorkflow: 'Edit workflow',
+  ran: 'Ran',
+  failed: 'Failed',
+  running: 'Running',
+  skipped: 'Skipped',
+  pending: 'Pending',
+  noOutput: 'This step produced no output.',
+  noLogs: 'No log lines.',
+  yes: 'Yes',
+  no: 'No',
+  note: 'Note',
+  stepName: 'Step name',
+  styleDefault: 'Default',
+  styleSuccess: 'Success',
+  styleDanger: 'Danger',
+  noRun: 'No run to show.',
+  deleteNote: 'Delete note',
+  connectFrom: 'Drag to connect {step} to another step',
+};
+
+type Selection = { kind: 'node' | 'edge'; id: string } | null;
+
+export interface WorkflowEventMap {
+  change: { graph: WorkflowGraph; change: WorkflowChange };
+  select: { id: string | null; kind: 'node' | 'edge' | null };
+  action: WorkflowActionDetail;
+}
+
+type Drag =
+  | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number; moved: boolean }
+  | { kind: 'node' | 'note'; id: string; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean }
+  | { kind: 'connect'; from: string; start: Point }
+  | { kind: 'minimap'; scale: number; ox: number; oy: number };
+
+interface PaletteDrag {
+  type: string;
+  startX: number;
+  startY: number;
+  moved: boolean;
+  ghost: HTMLElement | null;
+  dropEdge: string | null;
+}
+
+type Child = Node | string | null | undefined | false;
+
+function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Record<string, unknown> = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') el.className = String(value);
+    else if (key === 'text') el.textContent = String(value);
+    else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value as EventListener);
+    else if (key === 'value' && 'value' in el) (el as HTMLInputElement).value = String(value);
+    else el.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const child of children) if (child !== null && child !== undefined && child !== false) el.append(child);
+  return el;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function s(tag: string, attrs: Record<string, string> = {}): SVGElement {
+  const el = document.createElementNS(SVG_NS, tag) as SVGElement;
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+const RAN: ReadonlySet<WorkflowStepStatus> = new Set(['success', 'warning', 'error', 'running']);
+
+let sharedSheet: CSSStyleSheet | null = null;
+function canAdopt(root: ShadowRoot): boolean {
+  return typeof CSSStyleSheet !== 'undefined' && 'replaceSync' in CSSStyleSheet.prototype && 'adoptedStyleSheets' in root;
+}
+
+/**
+ * Wraps the words of each header button in a span, so a narrow container can
+ * hide them visually and keep the icon, with the words still read out.
+ */
+function wrapButtonText(header: HTMLElement): HTMLElement {
+  header.querySelectorAll('.ewf-btn').forEach((btn) => {
+    btn.childNodes.forEach((node) => {
+      if (node.nodeType === 3 && node.textContent?.trim()) {
+        const span = document.createElement('span');
+        span.className = 'ewf-btn-text';
+        node.replaceWith(span);
+        span.append(node);
+      }
+    });
+  });
+  return header;
+}
+
+/** Duration as the run view writes it: "12 ms", "2.31 s". */
+export function formatDuration(ms: number | undefined): string {
+  if (ms === undefined || !Number.isFinite(ms)) return '—';
+  if (ms < 100) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toFixed(2)} s`;
+}
+
+/**
+ * The workflow builder: a step palette, a canvas you can pan and zoom, a settings panel, and a run view that shows
+ * which path a run took and how long each step took. It renders into the host element's shadow root.
+ */
+export class WorkflowBuilder {
+  readonly host: HTMLElement;
+  readonly shadowRoot: ShadowRoot;
+
+  private opts: WorkflowBuilderOptions;
+  private labels: WorkflowLabels;
+  private graph: WorkflowGraph;
+  private saved: string;
+  private history = new History();
+  private historyTimer: ReturnType<typeof setTimeout> | null = null;
+  private types = new Map<string, WorkflowStepType>();
+  private selection: Selection = null;
+  private runSelection: string | null = null;
+  private view = { x: 0, y: 0, zoom: 1 };
+  private inspectorTab: 'settings' | 'input' | 'output' = 'settings';
+  private runTab: 'steps' | 'data' | 'logs' = 'steps';
+  private query = '';
+  private tool: 'select' | 'note' = 'select';
+  private hoverEdge: string | null = null;
+  private hoverNode: string | null = null;
+  private hoverTimer: ReturnType<typeof setTimeout> | null = null;
+  private drag: Drag | null = null;
+  private paletteDrag: PaletteDrag | null = null;
+  private suppressPaletteClick = false;
+  private routes = new Map<string, Point[]>();
+  private nodeEls = new Map<string, HTMLButtonElement>();
+  private noteEls = new Map<string, HTMLElement>();
+  private menu: { el: HTMLElement; anchor: HTMLElement | null } | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private styleEl: HTMLStyleElement | null = null;
+  private focusAfterRender: string | null = null;
+  private destroyed = false;
+  private readonly prefix = uid('ewf');
+  private listeners: { [K in keyof WorkflowEventMap]: Set<(detail: WorkflowEventMap[K]) => void> } = {
+    change: new Set(),
+    select: new Set(),
+    action: new Set(),
+  };
+  private el: {
+    root: HTMLDivElement;
+    live?: HTMLElement;
+    header?: HTMLElement;
+    palette?: HTMLElement;
+    groups?: HTMLElement;
+    search?: HTMLInputElement;
+    viewport?: HTMLElement;
+    world?: HTMLElement;
+    edges?: SVGElement;
+    preview?: SVGElement;
+    labels?: HTMLElement;
+    notes?: HTMLElement;
+    nodes?: HTMLElement;
+    overlay?: HTMLElement;
+    minimap?: HTMLElement;
+    zoomValue?: HTMLElement;
+    undo?: HTMLButtonElement;
+    toolSelect?: HTMLButtonElement;
+    toolNote?: HTMLButtonElement;
+    inspector?: HTMLElement;
+    run?: HTMLElement;
+    runFrom?: HTMLButtonElement;
+  };
+
+  constructor(host: HTMLElement, options: WorkflowBuilderOptions = {}) {
+    this.host = host;
+    this.shadowRoot = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+    this.opts = { ...options };
+    this.labels = { ...DEFAULT_LABELS, ...options.labels };
+    this.registerTypes(options.stepTypes);
+    this.graph = normalizeGraph(options.value);
+    this.saved = this.serialize();
+    if (options.selected && findNode(this.graph, options.selected)) this.selection = { kind: 'node', id: options.selected };
+    this.adoptStyles();
+    const root = document.createElement('div');
+    this.el = { root };
+    this.shadowRoot.append(root);
+    root.addEventListener('keydown', this.onKeyDown);
+    root.addEventListener('pointerdown', this.onRootPointerDown, true);
+    this.ensureRunSelection();
+    this.renderAll();
+  }
+
+  // ---------------------------------------------------------------- public API
+
+  /** A copy of the workflow. */
+  getValue(): WorkflowGraph {
+    return clone(this.graph);
+  }
+
+  /** Replaces the workflow without sending `change`. Undo history starts again. */
+  setValue(value: WorkflowGraph): void {
+    this.graph = normalizeGraph(value);
+    this.saved = this.serialize();
+    this.history.clear();
+    if (this.selection && !this.selectionExists(this.selection)) this.selection = null;
+    this.ensureRunSelection();
+    this.renderCanvas();
+    this.renderInspector();
+    this.renderRunPanel();
+  }
+
+  setOptions(partial: Partial<WorkflowBuilderOptions>): void {
+    const before = this.opts;
+    this.opts = { ...this.opts, ...partial };
+    if ('labels' in partial) this.labels = { ...DEFAULT_LABELS, ...partial.labels };
+    if ('stepTypes' in partial) this.registerTypes(partial.stepTypes);
+    if (partial.value) this.setValue(partial.value);
+    if ('selected' in partial) this.select(partial.selected ?? null);
+    const layout: Array<keyof WorkflowBuilderOptions> = [
+      'mode', 'theme', 'header', 'palette', 'inspector', 'minimap', 'readOnly', 'labels', 'stepTypes', 'nodeSize',
+    ];
+    if (layout.some((k) => k in partial && !same(partial[k], before[k]))) {
+      this.ensureRunSelection();
+      this.renderAll();
+    } else if ('run' in partial && !same(partial.run, before.run)) {
+      this.ensureRunSelection();
+      this.refreshRun();
+    }
+  }
+
+  setMode(mode: WorkflowMode): void {
+    this.setOptions({ mode });
+  }
+
+  setRun(run: WorkflowRun | null): void {
+    this.setOptions({ run });
+  }
+
+  setTheme(theme: WorkflowTheme): void {
+    this.setOptions({ theme });
+  }
+
+  setStepTypes(stepTypes: WorkflowStepType[]): void {
+    this.setOptions({ stepTypes });
+  }
+
+  get mode(): WorkflowMode {
+    return this.opts.mode ?? 'edit';
+  }
+
+  /** The selected step or line (edit mode), or the step shown in the run panel (run mode). */
+  getSelection(): { kind: 'node' | 'edge'; id: string } | null {
+    if (this.mode === 'run') return this.runSelection ? { kind: 'node', id: this.runSelection } : null;
+    return this.selection ? { ...this.selection } : null;
+  }
+
+  select(id: string | null): void {
+    if (this.mode === 'run') {
+      if (!id || findNode(this.graph, id)) this.selectRunStep(id);
+      return;
+    }
+    if (id && findNode(this.graph, id)) this.setSelection({ kind: 'node', id });
+    else if (id && findEdge(this.graph, id)) this.setSelection({ kind: 'edge', id });
+    else this.setSelection(null);
+  }
+
+  /** Adds a step: below `after` (connected to it), at `x`/`y`, or in the middle of the view. Returns its id. */
+  addStep(type: string, at: { after?: string; x?: number; y?: number } = {}): string {
+    if (at.x !== undefined && at.y !== undefined) return this.addAt(type, { x: at.x, y: at.y }, false);
+    return this.addAfter(type, at.after);
+  }
+
+  removeStep(id: string): void {
+    this.removeNodeInternal(id);
+  }
+
+  /** Joins two steps. Returns the new line's id, or null when they are already joined (or the same). */
+  connect(from: string, to: string, edge: Partial<Omit<WorkflowEdge, 'id' | 'from' | 'to'>> = {}): string | null {
+    return this.connectInternal(from, to, edge);
+  }
+
+  disconnect(edgeId: string): void {
+    const edge = findEdge(this.graph, edgeId);
+    if (!edge) return;
+    this.mutate('disconnect', [edgeId], () => {
+      this.graph.edges = this.graph.edges.filter((e) => e.id !== edgeId);
+    });
+    if (this.selection?.id === edgeId) this.setSelection(null);
+  }
+
+  undo(): boolean {
+    return this.travel('undo');
+  }
+
+  redo(): boolean {
+    return this.travel('redo');
+  }
+
+  get canUndo(): boolean {
+    return this.history.canUndo || this.historyTimer !== null;
+  }
+
+  get canRedo(): boolean {
+    return this.history.canRedo;
+  }
+
+  get zoom(): number {
+    return this.view.zoom;
+  }
+
+  setZoom(zoom: number): void {
+    const vp = this.el.viewport;
+    this.zoomAt({ x: (vp?.clientWidth ?? 0) / 2, y: (vp?.clientHeight ?? 0) / 2 }, zoom);
+  }
+
+  zoomIn(): void {
+    this.setZoom(this.view.zoom * 1.2);
+  }
+
+  zoomOut(): void {
+    this.setZoom(this.view.zoom / 1.2);
+  }
+
+  /** Zooms and pans so every step is in view (never past 100 %). */
+  fitView(): void {
+    const vp = this.el.viewport;
+    const bounds = unionRect([
+      ...this.graph.nodes.map((n) => this.rectOf(n)),
+      ...(this.graph.notes ?? []).map((n) => ({ x: n.x, y: n.y, width: n.width ?? 200, height: n.height ?? 120 })),
+    ]);
+    if (!vp || !bounds) return;
+    const pad = 48;
+    const w = vp.clientWidth;
+    const hgt = vp.clientHeight;
+    if (!w || !hgt) return;
+    const zoom = clamp(Math.min((w - pad * 2) / bounds.width, (hgt - pad * 2) / bounds.height), 0.25, 1);
+    this.view = {
+      zoom,
+      x: Math.round((w - bounds.width * zoom) / 2 - bounds.x * zoom),
+      y: Math.round((hgt - bounds.height * zoom) / 2 - bounds.y * zoom),
+    };
+    this.applyView();
+  }
+
+  /** Lays the steps out again, top to bottom. */
+  tidy(): void {
+    if (!this.graph.nodes.length) return;
+    const originX = Math.min(...this.graph.nodes.map((n) => n.x));
+    const originY = Math.min(...this.graph.nodes.map((n) => n.y));
+    const positions = tidyLayout(
+      this.graph.nodes.map((n) => ({ id: n.id, ...this.sizeOf(n) })),
+      this.graph.edges,
+      { originX, originY },
+    );
+    this.mutate('layout', this.graph.nodes.map((n) => n.id), () => {
+      for (const n of this.graph.nodes) {
+        n.x = positions[n.id].x;
+        n.y = positions[n.id].y;
+      }
+    });
+  }
+
+  on<K extends keyof WorkflowEventMap>(type: K, fn: (detail: WorkflowEventMap[K]) => void): () => void {
+    this.listeners[type].add(fn);
+    return () => this.listeners[type].delete(fn);
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.flushHistory();
+    this.closeMenu();
+    this.resizeObserver?.disconnect();
+    if (this.hoverTimer) clearTimeout(this.hoverTimer);
+    this.el.root.remove();
+    this.styleEl?.remove();
+    this.host.removeAttribute('data-ewf-theme');
+    if (sharedSheet && canAdopt(this.shadowRoot)) {
+      this.shadowRoot.adoptedStyleSheets = this.shadowRoot.adoptedStyleSheets.filter((sheet) => sheet !== sharedSheet);
+    }
+    for (const set of Object.values(this.listeners)) set.clear();
+  }
+
+  // ---------------------------------------------------------------- setup
+
+  private adoptStyles(): void {
+    if (canAdopt(this.shadowRoot)) {
+      try {
+        if (!sharedSheet) {
+          sharedSheet = new CSSStyleSheet();
+          sharedSheet.replaceSync(WORKFLOW_CSS);
+        }
+        if (!this.shadowRoot.adoptedStyleSheets.includes(sharedSheet)) {
+          this.shadowRoot.adoptedStyleSheets = [...this.shadowRoot.adoptedStyleSheets, sharedSheet];
+        }
+        return;
+      } catch {
+        // Fall through to a <style> element.
+      }
+    }
+    const style = document.createElement('style');
+    const nonce =
+      this.opts.nonce ?? document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.content ?? undefined;
+    if (nonce) style.setAttribute('nonce', nonce);
+    style.textContent = WORKFLOW_CSS;
+    this.shadowRoot.prepend(style);
+    this.styleEl = style;
+  }
+
+  private registerTypes(list: WorkflowStepType[] | undefined): void {
+    this.types = new Map((list ?? []).map((t) => [t.type, t]));
+  }
+
+  private serialize(): string {
+    return JSON.stringify(this.graph);
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  private typeOf(node: WorkflowNode): WorkflowStepType | undefined {
+    return this.types.get(node.type);
+  }
+
+  private sizeOf(node: WorkflowNode): { width: number; height: number } {
+    return nodeSize(node, this.opts.nodeSize ?? DEFAULT_NODE_SIZE);
+  }
+
+  private rectOf(node: WorkflowNode): Rect {
+    return { x: node.x, y: node.y, ...this.sizeOf(node) };
+  }
+
+  private titleOf(node: WorkflowNode): string {
+    return node.label ?? this.typeOf(node)?.label ?? node.type;
+  }
+
+  private toneOf(node: WorkflowNode): WorkflowTone {
+    return node.tone ?? this.typeOf(node)?.tone ?? 'gray';
+  }
+
+  private iconOf(node: WorkflowNode): WorkflowIcon {
+    return node.icon ?? this.typeOf(node)?.icon ?? 'bolt';
+  }
+
+  private isCondition(node: WorkflowNode): boolean {
+    return this.typeOf(node)?.kind === 'condition';
+  }
+
+  private get readOnly(): boolean {
+    return !!this.opts.readOnly || this.mode === 'run';
+  }
+
+  private snap(n: number): number {
+    const step = this.opts.snap ?? 4;
+    return step > 0 ? Math.round(n / step) * step : Math.round(n);
+  }
+
+  private format(template: string, values: Record<string, string>): string {
+    return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
+  }
+
+  private selectionExists(sel: NonNullable<Selection>): boolean {
+    return sel.kind === 'node' ? !!findNode(this.graph, sel.id) : !!findEdge(this.graph, sel.id);
+  }
+
+  private announce(message: string): void {
+    const live = this.el.live;
+    if (!live) return;
+    live.textContent = '';
+    setTimeout(() => {
+      if (!this.destroyed) live.textContent = message;
+    }, 30);
+  }
+
+  private emit<K extends keyof WorkflowEventMap>(type: K, detail: WorkflowEventMap[K]): void {
+    for (const fn of this.listeners[type]) fn(detail);
+    if (type === 'change') {
+      const d = detail as WorkflowEventMap['change'];
+      this.opts.onChange?.(d.graph, d.change);
+    } else if (type === 'select') this.opts.onSelect?.((detail as WorkflowEventMap['select']).id);
+    else this.opts.onAction?.(detail as WorkflowActionDetail);
+  }
+
+  private action(action: WorkflowAction, extra: Partial<WorkflowActionDetail> = {}): void {
+    this.emit('action', { action, ...extra });
+    if (action === 'edit') this.setMode('edit');
+  }
+
+  /** Changes the workflow, records one undo step and tells listeners. */
+  private mutate(kind: WorkflowChangeKind, ids: string[], fn: () => void, render = true): void {
+    if (this.opts.readOnly) return;
+    this.flushHistory();
+    fn();
+    this.recordHistory();
+    if (render) {
+      this.renderCanvas();
+      this.renderInspector();
+    }
+    this.emit('change', { graph: this.getValue(), change: { kind, ids } });
+  }
+
+  /** A small edit (typing, a switch, a nudge): one undo step per pause. */
+  private edit(kind: WorkflowChangeKind, ids: string[]): void {
+    if (this.historyTimer) clearTimeout(this.historyTimer);
+    this.historyTimer = setTimeout(() => this.recordHistory(), 400);
+    this.updateUndo();
+    this.emit('change', { graph: this.getValue(), change: { kind, ids } });
+  }
+
+  private recordHistory(): void {
+    if (this.historyTimer) clearTimeout(this.historyTimer);
+    this.historyTimer = null;
+    const now = this.serialize();
+    this.history.record(this.saved, now);
+    this.saved = now;
+    this.updateUndo();
+  }
+
+  private flushHistory(): void {
+    if (this.historyTimer) this.recordHistory();
+  }
+
+  private travel(dir: 'undo' | 'redo'): boolean {
+    if (this.opts.readOnly) return false;
+    this.flushHistory();
+    const next = dir === 'undo' ? this.history.undo(this.serialize()) : this.history.redo(this.serialize());
+    if (next === null) return false;
+    this.graph = JSON.parse(next);
+    this.saved = next;
+    if (this.selection && !this.selectionExists(this.selection)) this.selection = null;
+    this.renderCanvas();
+    this.renderInspector();
+    this.updateUndo();
+    this.emit('change', { graph: this.getValue(), change: { kind: dir } });
+    this.announce(dir === 'undo' ? this.labels.undo : this.labels.redo);
+    return true;
+  }
+
+  private updateUndo(): void {
+    if (this.el.undo) this.el.undo.disabled = !this.canUndo;
+  }
+
+  private setSelection(sel: Selection, focus = false): void {
+    const same = sel?.kind === this.selection?.kind && sel?.id === this.selection?.id;
+    this.selection = sel;
+    if (!same) {
+      this.inspectorTab = 'settings';
+      this.flushHistory();
+      this.renderNodes();
+      this.renderEdges();
+      this.renderOverlay();
+      this.renderMinimap();
+      this.renderInspector();
+      this.emit('select', { id: sel?.id ?? null, kind: sel?.kind ?? null });
+    }
+    if (focus && sel?.kind === 'node') this.nodeEls.get(sel.id)?.focus();
+  }
+
+  private stepOf(id: string): WorkflowRunStep | undefined {
+    return this.opts.run?.steps?.[id];
+  }
+
+  private statusOf(id: string): WorkflowStepStatus {
+    return this.stepOf(id)?.status ?? 'skipped';
+  }
+
+  private ensureRunSelection(): void {
+    const run = this.opts.run;
+    if (!run) return;
+    if (this.runSelection && findNode(this.graph, this.runSelection)) return;
+    const ordered = this.runOrder();
+    const attention = ordered.find((n) => ['warning', 'error'].includes(this.statusOf(n.id)));
+    this.runSelection = (attention ?? ordered[0])?.id ?? null;
+  }
+
+  /** Steps in the order they ran, then the ones that did not run, in workflow order. */
+  private runOrder(): WorkflowNode[] {
+    const ran = this.graph.nodes
+      .filter((n) => this.stepOf(n.id)?.startedAt !== undefined)
+      .sort((a, b) => (this.stepOf(a.id)!.startedAt ?? 0) - (this.stepOf(b.id)!.startedAt ?? 0));
+    const rest = this.graph.nodes.filter((n) => this.stepOf(n.id)?.startedAt === undefined);
+    return [...ran, ...rest];
+  }
+
+  private runTotal(): number {
+    const run = this.opts.run;
+    if (!run) return 0;
+    if (run.duration) return run.duration;
+    let end = 0;
+    for (const step of Object.values(run.steps ?? {})) end = Math.max(end, (step.startedAt ?? 0) + (step.duration ?? 0));
+    return end;
+  }
+
+  private statusText(step: WorkflowRunStep | undefined): string {
+    if (step?.statusLabel) return step.statusLabel;
+    switch (step?.status ?? 'skipped') {
+      case 'success':
+        return this.labels.ran;
+      case 'warning':
+        return this.labels.needsAttention;
+      case 'error':
+        return this.labels.failed;
+      case 'running':
+        return this.labels.running;
+      case 'pending':
+        return this.labels.pending;
+      default:
+        return this.labels.skipped;
+    }
+  }
+
+  private edgeTaken(edge: WorkflowEdge): boolean {
+    return RAN.has(this.statusOf(edge.from)) && RAN.has(this.statusOf(edge.to));
+  }
+
+  // ---------------------------------------------------------------- rendering
+
+  private renderAll(): void {
+    const root = this.el.root;
+    this.closeMenu();
+    this.resizeObserver?.disconnect();
+    root.className = 'ewf';
+    root.dataset.theme = this.opts.theme ?? 'light';
+    this.host.setAttribute('data-ewf-theme', this.opts.theme ?? 'light');
+    root.dataset.mode = this.mode;
+    root.replaceChildren();
+    this.nodeEls.clear();
+    this.noteEls.clear();
+    this.el = { root };
+
+    if (this.opts.header !== false) {
+      this.el.header = this.buildHeader();
+      root.append(this.el.header);
+    }
+    const body = h('div', { class: 'ewf-body' });
+    root.append(body);
+    if (this.mode === 'edit') {
+      if (this.opts.palette !== false) body.append(this.buildPalette());
+      body.append(this.buildViewport());
+      if (this.opts.inspector !== false) {
+        this.el.inspector = h('aside', { class: 'ewf-inspector', 'aria-label': this.labels.settings });
+        body.append(this.el.inspector);
+      }
+    } else {
+      this.el.run = h('section', { class: 'ewf-run', 'aria-label': this.labels.steps });
+      body.append(h('div', { class: 'ewf-main' }, this.buildViewport(), this.el.run));
+    }
+    this.el.live = h('div', { class: 'ewf-live', 'aria-live': 'polite' });
+    root.append(this.el.live);
+
+    this.renderCanvas();
+    this.applyView();
+    this.renderInspector();
+    this.renderRunPanel();
+    if (typeof ResizeObserver !== 'undefined' && this.el.viewport) {
+      this.resizeObserver = new ResizeObserver(() => this.renderMinimap());
+      this.resizeObserver.observe(this.el.viewport);
+    }
+  }
+
+  private refreshRun(): void {
+    if (this.mode !== 'run') return;
+    if (this.el.header) {
+      const header = this.buildHeader();
+      this.el.header.replaceWith(header);
+      this.el.header = header;
+    }
+    this.renderCanvas();
+    this.renderRunPanel();
+  }
+
+  private buildHeader(): HTMLElement {
+    return wrapButtonText(this.buildHeaderContent());
+  }
+
+  private buildHeaderContent(): HTMLElement {
+    const header = h('header', { class: 'ewf-header' });
+    const cfg = this.opts.header || {};
+    if (this.mode === 'edit') {
+      if (cfg.logo !== false) header.append(h('span', { class: 'ewf-logo', 'aria-hidden': 'true' }, icon('bolt')));
+      (cfg.breadcrumb ?? []).forEach((crumb, index) => {
+        const link = crumb.href
+          ? h('a', { class: 'ewf-crumb', href: crumb.href, text: crumb.label })
+          : h('button', { class: 'ewf-crumb', type: 'button', text: crumb.label });
+        link.addEventListener('click', () => this.action('breadcrumb', { index }));
+        header.append(link, h('span', { class: 'ewf-sep', 'aria-hidden': 'true', text: '/' }));
+      });
+      if (cfg.title) header.append(h('span', { class: 'ewf-title', text: cfg.title }));
+      if (cfg.status) header.append(h('span', { class: 'ewf-badge', text: cfg.status }));
+      header.append(h('div', { class: 'ewf-spacer' }));
+      const actions = cfg.actions ?? ['versions', 'test-run', 'activate'];
+      if (actions.includes('versions')) {
+        header.append(
+          h('button', { class: 'ewf-btn ewf-btn--ghost', type: 'button', onclick: () => this.action('versions') }, icon('clock'), this.labels.versions),
+        );
+      }
+      if (actions.includes('test-run')) {
+        header.append(
+          h('button', { class: 'ewf-btn ewf-btn--outline', type: 'button', onclick: () => this.action('test-run') }, icon('play'), this.labels.testRun),
+        );
+      }
+      if (actions.includes('activate')) {
+        header.append(
+          h('button', { class: 'ewf-btn ewf-btn--primary', type: 'button', onclick: () => this.action('activate') }, this.labels.activate),
+        );
+      }
+      return header;
+    }
+    const run = this.opts.run;
+    if (cfg.title) {
+      header.append(
+        h('button', { class: 'ewf-crumb', type: 'button', text: cfg.title, onclick: () => this.action('edit') }),
+        h('span', { class: 'ewf-sep', 'aria-hidden': 'true', text: '/' }),
+      );
+    }
+    header.append(h('span', { class: 'ewf-run-label', text: run?.label ?? run?.id ?? '' }));
+    if (run?.status) header.append(h('span', { class: 'ewf-pill', 'data-tone': run.status.tone ?? 'neutral', text: run.status.label }));
+    if (run?.meta) header.append(h('span', { class: 'ewf-meta', text: run.meta }));
+    header.append(h('div', { class: 'ewf-spacer' }));
+    this.el.runFrom = h('button', {
+      class: 'ewf-btn ewf-btn--outline',
+      type: 'button',
+      disabled: !this.runSelection,
+      text: this.labels.runFrom,
+      onclick: () => this.action('run-from', { nodeId: this.runSelection }),
+    });
+    header.append(
+      this.el.runFrom,
+      h('button', { class: 'ewf-btn ewf-btn--outline', type: 'button', onclick: () => this.action('rerun') }, icon('rerun'), this.labels.rerun),
+      h('button', { class: 'ewf-btn ewf-btn--solid', type: 'button', text: this.labels.editWorkflow, onclick: () => this.action('edit') }),
+    );
+    return header;
+  }
+
+  // ---------------------------------------------------------------- palette
+
+  private buildPalette(): HTMLElement {
+    const search = h('input', {
+      type: 'search',
+      placeholder: this.labels.searchSteps,
+      'aria-label': this.labels.searchSteps,
+      value: this.query,
+    });
+    search.addEventListener('input', () => {
+      this.query = search.value;
+      this.renderPaletteGroups();
+    });
+    search.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        const first = this.el.groups?.querySelector<HTMLElement>('.ewf-item');
+        if (first) this.addAfter(first.dataset.type!);
+      }
+    });
+    this.el.search = search;
+    const groups = h('div');
+    groups.style.display = 'contents';
+    this.el.groups = groups;
+    const palette = h(
+      'aside',
+      { class: 'ewf-palette', 'aria-label': this.labels.steps },
+      h('label', { class: 'ewf-search' }, icon('search'), search, h('span', { class: 'ewf-kbd', 'aria-hidden': 'true', text: '/' })),
+      groups,
+      this.opts.readOnly ? null : h('p', { class: 'ewf-hint', text: this.labels.paletteHint }),
+    );
+    palette.addEventListener('pointerdown', this.onPalettePointerDown);
+    palette.addEventListener('click', this.onPaletteClick);
+    this.el.palette = palette;
+    this.renderPaletteGroups();
+    return palette;
+  }
+
+  private paletteTypes(): WorkflowStepType[] {
+    const q = this.query.trim().toLowerCase();
+    return [...this.types.values()].filter(
+      (t) => !t.hidden && (!q || t.label.toLowerCase().includes(q) || (t.group ?? '').toLowerCase().includes(q)),
+    );
+  }
+
+  private grouped(list: WorkflowStepType[]): Array<[string, WorkflowStepType[]]> {
+    const groups = new Map<string, WorkflowStepType[]>();
+    for (const t of list) {
+      const g = t.group ?? '';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g)!.push(t);
+    }
+    return [...groups.entries()];
+  }
+
+  private renderPaletteGroups(): void {
+    const box = this.el.groups;
+    if (!box) return;
+    box.replaceChildren();
+    const list = this.paletteTypes();
+    if (!list.length) {
+      box.append(h('p', { class: 'ewf-empty', text: this.labels.noStepsMatch }));
+      return;
+    }
+    for (const [name, types] of this.grouped(list)) {
+      const titleId = uid(`${name || 'steps'}`.replace(/\W+/g, '-'));
+      box.append(
+        h(
+          'div',
+          { class: 'ewf-group', role: 'group', 'aria-labelledby': name ? titleId : undefined },
+          name ? h('div', { class: 'ewf-group-title', id: titleId, text: name }) : null,
+          ...types.map((t) =>
+            h(
+              'button',
+              { class: 'ewf-item', type: 'button', 'data-type': t.type, disabled: !!this.opts.readOnly },
+              h('span', { class: 'ewf-item-icon', 'data-tone': t.tone ?? 'gray' }, icon(t.icon ?? 'bolt')),
+              t.label,
+            ),
+          ),
+        ),
+      );
+    }
+    this.updatePaletteCurrent();
+  }
+
+  private updatePaletteCurrent(): void {
+    const node = this.selection?.kind === 'node' ? findNode(this.graph, this.selection.id) : undefined;
+    this.el.groups?.querySelectorAll<HTMLElement>('.ewf-item').forEach((item) => {
+      item.classList.toggle('is-current', !!node && item.dataset.type === node.type);
+    });
+  }
+
+  private onPaletteClick = (ev: MouseEvent): void => {
+    const item = (ev.target as Element).closest<HTMLElement>('.ewf-item');
+    if (!item) return;
+    if (this.suppressPaletteClick) {
+      this.suppressPaletteClick = false;
+      return;
+    }
+    this.addAfter(item.dataset.type!);
+  };
+
+  private onPalettePointerDown = (ev: PointerEvent): void => {
+    const item = (ev.target as Element).closest<HTMLElement>('.ewf-item');
+    if (!item || this.opts.readOnly || ev.button !== 0) return;
+    this.paletteDrag = { type: item.dataset.type!, startX: ev.clientX, startY: ev.clientY, moved: false, ghost: null, dropEdge: null };
+    try {
+      item.setPointerCapture(ev.pointerId);
+    } catch {
+      // Synthetic events have no active pointer.
+    }
+    const move = (e: PointerEvent) => this.onPaletteMove(e);
+    const up = (e: PointerEvent) => {
+      item.removeEventListener('pointermove', move);
+      item.removeEventListener('pointerup', up);
+      item.removeEventListener('pointercancel', up);
+      this.onPaletteUp(e, e.type === 'pointercancel');
+    };
+    item.addEventListener('pointermove', move);
+    item.addEventListener('pointerup', up);
+    item.addEventListener('pointercancel', up);
+  };
+
+  private onPaletteMove(ev: PointerEvent): void {
+    const d = this.paletteDrag;
+    if (!d) return;
+    if (!d.moved && Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY) < 4) return;
+    if (!d.moved) {
+      d.moved = true;
+      const type = this.types.get(d.type);
+      const size = this.opts.nodeSize ?? DEFAULT_NODE_SIZE;
+      const ghost = h(
+        'div',
+        { class: `ewf-node ewf-ghost${type?.kind === 'condition' ? ' ewf-node--condition' : ''}`, 'aria-hidden': 'true' },
+        h('span', { class: 'ewf-tile', 'data-tone': type?.tone ?? 'gray' }, icon(type?.icon ?? 'bolt')),
+        h('span', { class: 'ewf-node-text' }, h('span', { class: 'ewf-node-title', text: type?.label ?? d.type })),
+      );
+      ghost.style.width = `${size.width}px`;
+      ghost.style.height = `${size.height}px`;
+      this.el.root.append(ghost);
+      d.ghost = ghost;
+    }
+    const size = this.opts.nodeSize ?? DEFAULT_NODE_SIZE;
+    if (d.ghost) {
+      d.ghost.style.left = `${ev.clientX - size.width / 2}px`;
+      d.ghost.style.top = `${ev.clientY - size.height / 2}px`;
+    }
+    const world = this.clientToWorld(ev.clientX, ev.clientY);
+    const edge = world ? this.edgeAt(world) : null;
+    if (edge !== d.dropEdge) {
+      d.dropEdge = edge;
+      this.el.edges?.querySelectorAll('.ewf-edge').forEach((g) => {
+        g.classList.toggle('is-drop', g.getAttribute('data-edge-id') === edge);
+      });
+    }
+  }
+
+  private onPaletteUp(ev: PointerEvent, cancelled: boolean): void {
+    const d = this.paletteDrag;
+    this.paletteDrag = null;
+    if (!d) return;
+    d.ghost?.remove();
+    this.el.edges?.querySelectorAll('.is-drop').forEach((g) => g.classList.remove('is-drop'));
+    if (!d.moved) return;
+    this.suppressPaletteClick = true;
+    setTimeout(() => (this.suppressPaletteClick = false), 0);
+    if (cancelled) return;
+    const world = this.clientToWorld(ev.clientX, ev.clientY);
+    if (!world) return;
+    if (d.dropEdge) this.insertOnEdge(d.dropEdge, d.type);
+    else this.addAt(d.type, world, true);
+  }
+
+  // ---------------------------------------------------------------- canvas
+
+  private buildViewport(): HTMLElement {
+    const vp = h('div', { class: 'ewf-viewport', role: 'region', 'aria-label': this.labels.canvas, tabindex: '-1' });
+    const world = h('div', { class: 'ewf-world' });
+    const svg = s('svg', { class: 'ewf-edges', 'aria-hidden': 'true' });
+    const preview = s('path', { class: 'ewf-preview', d: '' });
+    svg.append(preview);
+    this.el.preview = preview;
+    this.el.edges = svg;
+    this.el.labels = h('div');
+    this.el.notes = h('div');
+    this.el.nodes = h('div', { role: 'list', 'aria-label': this.labels.steps });
+    this.el.overlay = h('div');
+    world.append(svg, this.el.labels, this.el.notes, this.el.nodes, this.el.overlay);
+    vp.append(world);
+    this.el.viewport = vp;
+    this.el.world = world;
+
+    if (this.mode === 'edit') {
+      if (!this.opts.readOnly) vp.append(this.buildTools());
+      if (this.opts.minimap !== false) {
+        this.el.minimap = h('div', { class: 'ewf-minimap', role: 'img', 'aria-label': this.labels.minimap });
+        vp.append(this.el.minimap);
+      }
+    } else {
+      vp.append(
+        h(
+          'div',
+          { class: 'ewf-legend' },
+          h('span', {}, h('span', { class: 'ewf-legend-taken' }), this.labels.pathTaken),
+          h('span', {}, h('span', { class: 'ewf-legend-muted' }), this.labels.notTaken),
+          h('span', {}, h('span', { class: 'ewf-legend-attention' }), this.labels.needsAttention),
+        ),
+      );
+    }
+    this.el.zoomValue = h('span', { class: 'ewf-zoom-value', 'aria-live': 'off' });
+    vp.append(
+      h(
+        'div',
+        { class: 'ewf-zoom' },
+        this.toolButton('minus', this.labels.zoomOut, () => this.zoomOut()),
+        this.el.zoomValue,
+        this.toolButton('plus', this.labels.zoomIn, () => this.zoomIn()),
+        this.toolButton('fit', this.labels.fit, () => this.fitView(), 'ewf-zoom-fit'),
+      ),
+    );
+
+    vp.addEventListener('pointerdown', this.onPointerDown);
+    vp.addEventListener('pointermove', this.onPointerMove);
+    vp.addEventListener('pointerup', this.onPointerUp);
+    vp.addEventListener('pointercancel', this.onPointerUp);
+    vp.addEventListener('pointerover', this.onPointerOver);
+    vp.addEventListener('wheel', this.onWheel, { passive: false });
+    vp.addEventListener('focusin', this.onFocusIn);
+    vp.addEventListener('dblclick', this.onDoubleClick);
+    return vp;
+  }
+
+  private toolButton(name: UiIconName | WorkflowIconName, label: string, fn: () => void, cls?: string): HTMLButtonElement {
+    return h('button', { type: 'button', class: cls, 'aria-label': label, title: label, onclick: fn }, icon(name));
+  }
+
+  private buildTools(): HTMLElement {
+    const tool = (name: UiIconName | WorkflowIconName, label: string, fn: () => void, extra = '') =>
+      h('button', { type: 'button', class: `ewf-tool${extra}`, 'aria-label': label, title: label, onclick: fn }, icon(name));
+    const add = tool('plus', this.labels.addStep, () => this.openStepPicker(add, (t) => this.addAfter(t)), ' ewf-tool--add');
+    this.el.toolSelect = tool('cursor', this.labels.select, () => this.setTool('select'));
+    this.el.toolNote = tool('note', this.labels.addNote, () => this.setTool(this.tool === 'note' ? 'select' : 'note'));
+    this.el.undo = tool('undo', this.labels.undo, () => this.undo());
+    const bar = h(
+      'div',
+      { class: 'ewf-tools', role: 'toolbar', 'aria-label': this.labels.canvas },
+      add,
+      this.el.toolSelect,
+      this.el.toolNote,
+      tool('grid', this.labels.tidy, () => this.tidy()),
+      this.el.undo,
+    );
+    this.setTool(this.tool);
+    this.updateUndo();
+    return bar;
+  }
+
+  private setTool(tool: 'select' | 'note'): void {
+    this.tool = tool;
+    this.el.toolSelect?.setAttribute('aria-pressed', String(tool === 'select'));
+    this.el.toolNote?.setAttribute('aria-pressed', String(tool === 'note'));
+    this.el.viewport?.classList.toggle('is-placing', tool === 'note');
+  }
+
+  private renderCanvas(): void {
+    if (!this.el.world) return;
+    this.renderNodes();
+    this.renderNotes();
+    this.renderEdges();
+    this.renderOverlay();
+    this.renderMinimap();
+    this.updateUndo();
+  }
+
+  private renderNodes(): void {
+    const layer = this.el.nodes;
+    if (!layer) return;
+    const seen = new Set<string>();
+    this.graph.nodes.forEach((node, index) => {
+      seen.add(node.id);
+      let el = this.nodeEls.get(node.id);
+      if (!el) {
+        el = h('button', { type: 'button', role: 'listitem' });
+        el.dataset.nodeId = node.id;
+        this.nodeEls.set(node.id, el);
+      }
+      if (el.parentNode !== layer || layer.children[index] !== el) layer.insertBefore(el, layer.children[index] ?? null);
+      this.paintNode(el, node, index);
+    });
+    for (const [id, el] of this.nodeEls) {
+      if (!seen.has(id)) {
+        el.remove();
+        this.nodeEls.delete(id);
+      }
+    }
+  }
+
+  private paintNode(el: HTMLButtonElement, node: WorkflowNode, index: number): void {
+    const size = this.sizeOf(node);
+    const condition = this.isCondition(node);
+    const title = this.titleOf(node);
+    const type = this.typeOf(node);
+    const run = this.mode === 'run';
+    const selected = run ? this.runSelection === node.id : this.selection?.kind === 'node' && this.selection.id === node.id;
+    const classes = ['ewf-node'];
+    if (condition) classes.push('ewf-node--condition');
+    if (selected) classes.push('is-selected');
+    if (this.drag?.kind === 'node' && this.drag.id === node.id && this.drag.moved) classes.push('is-dragging');
+    el.style.left = `${node.x}px`;
+    el.style.top = `${node.y}px`;
+    el.style.width = `${size.width}px`;
+    el.style.height = `${size.height}px`;
+    el.style.borderRadius = condition ? `${size.height / 2}px` : '';
+    el.setAttribute('aria-pressed', String(selected));
+
+    let sub = node.description ?? type?.description ?? '';
+    let lead: Node;
+    if (run) {
+      const step = this.stepOf(node.id);
+      const status = step?.status ?? 'skipped';
+      classes.push('ewf-node--run', `is-${status}`);
+      const statusIcon: UiIconName =
+        status === 'success' ? 'statusSuccess'
+          : status === 'warning' ? 'statusWarning'
+            : status === 'error' ? 'statusError'
+              : status === 'running' ? 'statusRunning'
+                : status === 'pending' ? 'statusPending'
+                  : 'statusSkipped';
+      const svg = icon(statusIcon, 20, this.statusText(step));
+      svg.classList.add('ewf-status');
+      lead = svg;
+      if (status === 'skipped' || status === 'pending') sub = status === 'skipped' ? this.labels.skipped : this.labels.pending;
+      else {
+        sub = [step?.summary ?? this.statusText(step), step?.duration !== undefined ? formatDuration(step.duration) : '']
+          .filter(Boolean)
+          .join(' · ');
+      }
+    } else {
+      lead = h('span', { class: 'ewf-tile', 'data-tone': this.toneOf(node) }, icon(this.iconOf(node)));
+    }
+    el.className = classes.join(' ');
+    el.replaceChildren(
+      lead,
+      h(
+        'span',
+        { class: 'ewf-node-text' },
+        h('span', { class: 'ewf-node-title', text: title }),
+        sub ? h('span', { class: 'ewf-node-sub', text: sub }) : null,
+      ),
+    );
+    const where = `${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}`;
+    el.setAttribute('aria-label', `${title}${sub ? `, ${sub}` : ''}. ${where}`);
+  }
+
+  private renderNotes(): void {
+    const layer = this.el.notes;
+    if (!layer) return;
+    const notes = this.graph.notes ?? [];
+    const seen = new Set<string>();
+    for (const note of notes) {
+      seen.add(note.id);
+      let el = this.noteEls.get(note.id);
+      if (!el) {
+        const area = h('textarea', { 'aria-label': this.labels.note, value: note.text, readonly: this.readOnly });
+        area.addEventListener('input', () => {
+          const current = (this.graph.notes ?? []).find((n) => n.id === note.id);
+          if (!current) return;
+          current.text = area.value;
+          this.edit('update', [note.id]);
+        });
+        const del = this.readOnly
+          ? null
+          : h('button', { type: 'button', 'aria-label': this.labels.deleteNote, onclick: () => this.removeNote(note.id) }, icon('close'));
+        el = h('div', { class: 'ewf-note', 'data-note-id': note.id }, h('div', { class: 'ewf-note-bar', 'data-note-drag': note.id }, del), area);
+        this.noteEls.set(note.id, el);
+        layer.append(el);
+      }
+      const area = el.querySelector('textarea')!;
+      if (area.value !== note.text && this.shadowRoot.activeElement !== area) area.value = note.text;
+      el.style.left = `${note.x}px`;
+      el.style.top = `${note.y}px`;
+      el.style.width = `${note.width ?? 200}px`;
+      el.style.height = `${note.height ?? 120}px`;
+    }
+    for (const [id, el] of this.noteEls) {
+      if (!seen.has(id)) {
+        el.remove();
+        this.noteEls.delete(id);
+      }
+    }
+  }
+
+  private renderEdges(): void {
+    const svg = this.el.edges;
+    const labels = this.el.labels;
+    if (!svg || !labels) return;
+    svg.querySelectorAll('.ewf-edge').forEach((g) => g.remove());
+    labels.replaceChildren();
+    this.routes.clear();
+    const run = this.mode === 'run';
+    for (const edge of this.graph.edges) {
+      const from = findNode(this.graph, edge.from);
+      const to = findNode(this.graph, edge.to);
+      if (!from || !to) continue;
+      const points = routeEdge(this.rectOf(from), this.rectOf(to));
+      this.routes.set(edge.id, points);
+      const classes = ['ewf-edge'];
+      const taken = run && this.edgeTaken(edge);
+      if (run) classes.push(taken ? 'is-taken' : 'is-muted');
+      else {
+        if (edge.dashed) classes.push('is-dashed');
+        if (this.selection?.kind === 'edge' && this.selection.id === edge.id) classes.push('is-selected');
+      }
+      if (run && edge.dashed && taken) classes.push('is-dashed');
+      const g = s('g', { class: classes.join(' '), 'data-edge-id': edge.id });
+      if (!run) g.append(s('path', { class: 'ewf-edge-hit', d: routePath(points, 0) }));
+      g.append(s('path', { class: 'ewf-edge-line', d: routePath(points, 4, !!edge.dashed || (run && !taken)) }), s('path', { class: 'ewf-edge-head', d: arrowHead(points) }));
+      svg.insertBefore(g, this.el.preview!);
+      if (edge.label) {
+        const at = labelPlacement(points);
+        const label = h('div', { class: `ewf-edge-label${edge.dashed ? ' is-dashed' : ''}`, 'data-align': at.align, text: edge.label });
+        if (run) label.classList.add(taken ? 'is-taken' : 'is-muted');
+        else if (edge.tone && edge.tone !== 'neutral') label.dataset.tone = edge.tone;
+        label.style.left = `${at.x}px`;
+        label.style.top = `${at.y}px`;
+        labels.append(label);
+      }
+    }
+  }
+
+  private renderOverlay(): void {
+    const layer = this.el.overlay;
+    if (!layer) return;
+    layer.replaceChildren();
+    if (this.mode !== 'edit' || this.opts.readOnly) return;
+    const selectedId = this.selection?.kind === 'node' ? this.selection.id : null;
+    const ids = [selectedId, this.hoverNode].filter((id, i, all): id is string => !!id && all.indexOf(id) === i);
+    for (const id of ids) {
+      const node = findNode(this.graph, id);
+      if (!node) continue;
+      const r = this.rectOf(node);
+      const selected = id === selectedId;
+      const port = (kind: 'in' | 'out' | 'side', x: number, y: number) => {
+        const el =
+          kind === 'in'
+            ? h('span', { class: 'ewf-port', 'data-port': kind, 'aria-hidden': 'true' })
+            : h('button', {
+              type: 'button',
+              class: 'ewf-port',
+              'data-port': kind,
+              'data-port-for': id,
+              tabindex: '-1',
+              'aria-label': this.format(this.labels.connectFrom, { step: this.titleOf(node) }),
+            });
+        if (!selected) el.classList.add('is-idle');
+        el.style.left = `${x - 5}px`;
+        el.style.top = `${y - 5}px`;
+        layer.append(el);
+      };
+      if (selected) port('in', r.x + r.width / 2, r.y);
+      port('out', r.x + r.width / 2, r.y + r.height);
+      if (this.isCondition(node)) port('side', r.x + r.width, r.y + r.height / 2);
+    }
+    if (this.drag) return;
+    // The hovered line and every line leaving the selected step get an
+    // insert button, so the selected step always shows where to add next.
+    const edgeIds = [this.hoverEdge, ...(selectedId ? outgoing(this.graph, selectedId).map((e) => e.id) : [])];
+    for (const edgeId of edgeIds.filter((id, i, all): id is string => !!id && all.indexOf(id) === i)) {
+      const points = this.routes.get(edgeId);
+      const edge = findEdge(this.graph, edgeId);
+      if (!edge || !points) continue;
+      const mid = segmentMiddle(longestSegment(points));
+      const from = findNode(this.graph, edge.from);
+      const to = findNode(this.graph, edge.to);
+      const label = this.format(this.labels.addStepBetween, {
+        from: from ? this.titleOf(from) : '',
+        to: to ? this.titleOf(to) : '',
+      });
+      const btn = h('button', { type: 'button', class: 'ewf-insert', 'data-insert': edge.id, 'aria-label': label, title: label }, icon('plus', 12));
+      btn.style.left = `${Math.round(mid.x - 12)}px`;
+      btn.style.top = `${Math.round(mid.y - 12)}px`;
+      btn.addEventListener('click', () => this.openStepPicker(btn, (t) => this.insertOnEdge(edge.id, t)));
+      layer.append(btn);
+    }
+  }
+
+  private renderMinimap(): void {
+    const mm = this.el.minimap;
+    const vp = this.el.viewport;
+    if (!mm || !vp) return;
+    const W = mm.clientWidth || 118;
+    const H = mm.clientHeight || 86;
+    const z = this.view.zoom;
+    const viewRect: Rect = { x: -this.view.x / z, y: -this.view.y / z, width: vp.clientWidth / z, height: vp.clientHeight / z };
+    const rects = this.graph.nodes.map((n) => this.rectOf(n));
+    const bounds = unionRect([...rects, ...(viewRect.width > 0 ? [viewRect] : [])]);
+    mm.replaceChildren();
+    if (!bounds) return;
+    const pad = 6;
+    const scale = Math.min((W - pad * 2) / bounds.width, (H - pad * 2) / bounds.height);
+    const ox = (W - bounds.width * scale) / 2 - bounds.x * scale;
+    const oy = (H - bounds.height * scale) / 2 - bounds.y * scale;
+    (mm as HTMLElement & { _map?: { scale: number; ox: number; oy: number } })._map = { scale, ox, oy };
+    const selected = this.selection?.kind === 'node' ? this.selection.id : null;
+    this.graph.nodes.forEach((n, i) => {
+      const r = rects[i];
+      const d = h('div', { class: `ewf-mini-node${this.isCondition(n) ? ' is-condition' : ''}${n.id === selected ? ' is-selected' : ''}` });
+      d.style.left = `${r.x * scale + ox}px`;
+      d.style.top = `${r.y * scale + oy}px`;
+      d.style.width = `${Math.max(2, r.width * scale)}px`;
+      d.style.height = `${Math.max(2, r.height * scale)}px`;
+      mm.append(d);
+    });
+    if (viewRect.width > 0) {
+      const v = h('div', { class: 'ewf-mini-view' });
+      v.style.left = `${viewRect.x * scale + ox}px`;
+      v.style.top = `${viewRect.y * scale + oy}px`;
+      v.style.width = `${viewRect.width * scale}px`;
+      v.style.height = `${viewRect.height * scale}px`;
+      mm.append(v);
+    }
+  }
+
+  private applyView(): void {
+    const { x, y, zoom } = this.view;
+    if (this.el.world) this.el.world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+    const vp = this.el.viewport;
+    if (vp) {
+      const gap = (this.opts.theme === 'dark' ? 18 : 16) * zoom;
+      vp.style.backgroundSize = `${gap}px ${gap}px`;
+      vp.style.backgroundPosition = `${x}px ${y}px`;
+    }
+    if (this.el.zoomValue) this.el.zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    this.renderMinimap();
+  }
+
+  private zoomAt(p: Point, zoom: number): void {
+    const z = clamp(zoom, 0.25, 2);
+    const wx = (p.x - this.view.x) / this.view.zoom;
+    const wy = (p.y - this.view.y) / this.view.zoom;
+    this.view = { zoom: z, x: p.x - wx * z, y: p.y - wy * z };
+    this.applyView();
+  }
+
+  private clientToWorld(clientX: number, clientY: number, inside = true): Point | null {
+    const vp = this.el.viewport;
+    if (!vp) return null;
+    const r = vp.getBoundingClientRect();
+    if (inside && (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom)) return null;
+    return { x: (clientX - r.left - this.view.x) / this.view.zoom, y: (clientY - r.top - this.view.y) / this.view.zoom };
+  }
+
+  private nodeAt(p: Point): WorkflowNode | undefined {
+    for (let i = this.graph.nodes.length - 1; i >= 0; i--) {
+      const r = this.rectOf(this.graph.nodes[i]);
+      if (p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height) return this.graph.nodes[i];
+    }
+    return undefined;
+  }
+
+  private edgeAt(p: Point): string | null {
+    const tolerance = 10 / this.view.zoom;
+    let best: string | null = null;
+    let bestDist = tolerance;
+    for (const [id, pts] of this.routes) {
+      for (let i = 1; i < pts.length; i++) {
+        const d = distToSegment(p, pts[i - 1], pts[i]);
+        if (d <= bestDist) {
+          bestDist = d;
+          best = id;
+        }
+      }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- canvas input
+
+  private onRootPointerDown = (ev: PointerEvent): void => {
+    if (this.menu && !this.menu.el.contains(ev.target as Node) && !this.menu.anchor?.contains(ev.target as Node)) this.closeMenu();
+  };
+
+  private onPointerDown = (ev: PointerEvent): void => {
+    if (ev.button !== 0) return;
+    const target = ev.target as Element;
+    const vp = this.el.viewport!;
+    if (target.closest('.ewf-minimap')) {
+      const map = (this.el.minimap as HTMLElement & { _map?: { scale: number; ox: number; oy: number } })._map;
+      if (map) {
+        this.drag = { kind: 'minimap', ...map };
+        this.capture(vp, ev);
+        this.panToMinimap(ev);
+      }
+      return;
+    }
+    if (target.closest('.ewf-tools, .ewf-zoom, .ewf-legend, .ewf-insert, textarea, .ewf-note-bar button')) return;
+    const port = target.closest<HTMLElement>('[data-port-for]');
+    if (port && this.mode === 'edit' && !this.opts.readOnly) {
+      const from = findNode(this.graph, port.dataset.portFor!);
+      if (!from) return;
+      const r = this.rectOf(from);
+      const start = port.dataset.port === 'side' ? { x: r.x + r.width, y: r.y + r.height / 2 } : { x: r.x + r.width / 2, y: r.y + r.height };
+      this.drag = { kind: 'connect', from: from.id, start };
+      this.capture(vp, ev);
+      ev.preventDefault();
+      return;
+    }
+    const nodeEl = target.closest<HTMLElement>('[data-node-id]');
+    if (nodeEl) {
+      const id = nodeEl.dataset.nodeId!;
+      if (this.mode === 'run') {
+        this.selectRunStep(id);
+        return;
+      }
+      this.setSelection({ kind: 'node', id });
+      const node = findNode(this.graph, id)!;
+      if (!this.opts.readOnly) {
+        this.drag = { kind: 'node', id, startX: ev.clientX, startY: ev.clientY, nodeX: node.x, nodeY: node.y, moved: false };
+        this.capture(vp, ev);
+      }
+      return;
+    }
+    const noteBar = target.closest<HTMLElement>('[data-note-drag]');
+    if (noteBar && !this.readOnly) {
+      const note = (this.graph.notes ?? []).find((n) => n.id === noteBar.dataset.noteDrag);
+      if (note) {
+        this.drag = { kind: 'note', id: note.id, startX: ev.clientX, startY: ev.clientY, nodeX: note.x, nodeY: note.y, moved: false };
+        this.capture(vp, ev);
+      }
+      return;
+    }
+    if (target.closest('.ewf-note')) return;
+    const edgeEl = target.closest('[data-edge-id]');
+    if (edgeEl && this.mode === 'edit') {
+      this.setSelection({ kind: 'edge', id: edgeEl.getAttribute('data-edge-id')! });
+      return;
+    }
+    if (this.tool === 'note' && this.mode === 'edit' && !this.opts.readOnly) {
+      const p = this.clientToWorld(ev.clientX, ev.clientY);
+      if (p) this.addNote(p);
+      this.setTool('select');
+      return;
+    }
+    this.drag = { kind: 'pan', startX: ev.clientX, startY: ev.clientY, viewX: this.view.x, viewY: this.view.y, moved: false };
+    this.capture(vp, ev);
+  };
+
+  private capture(el: HTMLElement, ev: PointerEvent): void {
+    try {
+      el.setPointerCapture(ev.pointerId);
+    } catch {
+      // Synthetic events have no active pointer.
+    }
+  }
+
+  private onPointerMove = (ev: PointerEvent): void => {
+    const d = this.drag;
+    if (!d) return;
+    if (d.kind === 'minimap') {
+      this.panToMinimap(ev);
+      return;
+    }
+    if (d.kind === 'connect') {
+      const p = this.clientToWorld(ev.clientX, ev.clientY, false);
+      if (p) this.el.preview?.setAttribute('d', `M ${d.start.x} ${d.start.y} L ${p.x} ${p.y}`);
+      return;
+    }
+    const dx = ev.clientX - d.startX;
+    const dy = ev.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    if (!d.moved) {
+      d.moved = true;
+      this.hoverEdge = null;
+      if (d.kind === 'pan') this.el.viewport?.classList.add('is-panning');
+    }
+    if (d.kind === 'pan') {
+      this.view.x = d.viewX + dx;
+      this.view.y = d.viewY + dy;
+      this.applyView();
+      return;
+    }
+    const x = this.snap(d.nodeX + dx / this.view.zoom);
+    const y = this.snap(d.nodeY + dy / this.view.zoom);
+    if (d.kind === 'note') {
+      const note = (this.graph.notes ?? []).find((n) => n.id === d.id);
+      if (!note) return;
+      note.x = x;
+      note.y = y;
+      this.renderNotes();
+      return;
+    }
+    const node = findNode(this.graph, d.id);
+    if (!node) return;
+    node.x = x;
+    node.y = y;
+    const el = this.nodeEls.get(d.id);
+    if (el) {
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.classList.add('is-dragging');
+    }
+    this.renderEdges();
+    this.renderOverlay();
+    this.renderMinimap();
+  };
+
+  private onPointerUp = (ev: PointerEvent): void => {
+    const d = this.drag;
+    this.drag = null;
+    this.el.viewport?.classList.remove('is-panning');
+    if (!d) return;
+    if (d.kind === 'pan') {
+      if (!d.moved && this.mode === 'edit') this.setSelection(null);
+      return;
+    }
+    if (d.kind === 'connect') {
+      this.el.preview?.setAttribute('d', '');
+      const p = this.clientToWorld(ev.clientX, ev.clientY, false);
+      const target = p ? this.nodeAt(p) : undefined;
+      if (target && target.id !== d.from && ev.type === 'pointerup') this.connectInternal(d.from, target.id);
+      return;
+    }
+    if (d.kind === 'node' || d.kind === 'note') {
+      this.nodeEls.get(d.id)?.classList.remove('is-dragging');
+      if (d.moved) {
+        this.mutate('move', [d.id], () => undefined, false);
+        this.renderOverlay();
+      }
+    }
+  };
+
+  private panToMinimap(ev: PointerEvent): void {
+    const d = this.drag;
+    const mm = this.el.minimap;
+    const vp = this.el.viewport;
+    if (!d || d.kind !== 'minimap' || !mm || !vp) return;
+    const r = mm.getBoundingClientRect();
+    const wx = (ev.clientX - r.left - 1 - d.ox) / d.scale;
+    const wy = (ev.clientY - r.top - 1 - d.oy) / d.scale;
+    this.view.x = vp.clientWidth / 2 - wx * this.view.zoom;
+    this.view.y = vp.clientHeight / 2 - wy * this.view.zoom;
+    this.applyView();
+  }
+
+  private onPointerOver = (ev: PointerEvent): void => {
+    if (this.drag || this.mode !== 'edit' || this.opts.readOnly) return;
+    const target = ev.target as Element;
+    const inOverlay = target.closest('.ewf-insert, .ewf-port');
+    if (inOverlay) {
+      if (this.hoverTimer) clearTimeout(this.hoverTimer);
+      this.hoverTimer = null;
+      return;
+    }
+    const node = target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId ?? null;
+    const edge = target.closest('[data-edge-id]')?.getAttribute('data-edge-id') ?? null;
+    if (node || edge) {
+      if (this.hoverTimer) clearTimeout(this.hoverTimer);
+      this.hoverTimer = null;
+      const nextNode = node ?? (edge ? null : this.hoverNode);
+      const nextEdge = edge ?? (node ? null : this.hoverEdge);
+      if (nextNode !== this.hoverNode || nextEdge !== this.hoverEdge) {
+        this.hoverNode = nextNode;
+        this.hoverEdge = nextEdge;
+        this.renderOverlay();
+      }
+      return;
+    }
+    if ((this.hoverNode || this.hoverEdge) && !this.hoverTimer) {
+      this.hoverTimer = setTimeout(() => {
+        this.hoverTimer = null;
+        this.hoverNode = null;
+        this.hoverEdge = null;
+        this.renderOverlay();
+      }, 160);
+    }
+  };
+
+  private onWheel = (ev: WheelEvent): void => {
+    if ((ev.target as Element).closest('.ewf-note textarea')) return;
+    ev.preventDefault();
+    const r = this.el.viewport!.getBoundingClientRect();
+    if (ev.ctrlKey || ev.metaKey) {
+      this.zoomAt({ x: ev.clientX - r.left, y: ev.clientY - r.top }, this.view.zoom * Math.exp(-Math.max(-60, Math.min(60, ev.deltaY)) * 0.005));
+    } else {
+      this.view.x -= ev.deltaX;
+      this.view.y -= ev.deltaY;
+      this.applyView();
+    }
+  };
+
+  private onFocusIn = (ev: FocusEvent): void => {
+    const nodeEl = (ev.target as Element).closest<HTMLElement>('[data-node-id]');
+    if (!nodeEl || this.drag) return;
+    const id = nodeEl.dataset.nodeId!;
+    if (this.mode === 'run') {
+      if (this.runSelection !== id) this.selectRunStep(id);
+    } else if (this.selection?.id !== id) this.setSelection({ kind: 'node', id });
+    this.scrollIntoView(id);
+  };
+
+  private onDoubleClick = (ev: MouseEvent): void => {
+    if (this.mode !== 'edit' || !(ev.target as Element).closest('[data-node-id]')) return;
+    const name = this.el.inspector?.querySelector<HTMLInputElement>('.ewf-insp-title');
+    name?.focus();
+    name?.select();
+  };
+
+  /** Pans just enough to show a step that keyboard focus moved to. */
+  private scrollIntoView(id: string): void {
+    const node = findNode(this.graph, id);
+    const vp = this.el.viewport;
+    if (!node || !vp) return;
+    const r = this.rectOf(node);
+    const z = this.view.zoom;
+    const left = r.x * z + this.view.x;
+    const top = r.y * z + this.view.y;
+    const right = left + r.width * z;
+    const bottom = top + r.height * z;
+    const m = 24;
+    let dx = 0;
+    let dy = 0;
+    if (left < m) dx = m - left;
+    else if (right > vp.clientWidth - m) dx = vp.clientWidth - m - right;
+    if (top < m) dy = m - top;
+    else if (bottom > vp.clientHeight - m) dy = vp.clientHeight - m - bottom;
+    if (dx || dy) {
+      this.view.x += dx;
+      this.view.y += dy;
+      this.applyView();
+    }
+  }
+
+  private onKeyDown = (ev: KeyboardEvent): void => {
+    this.handleKey(ev);
+    // A shortcut that re-rendered or removed the focused element (undo,
+    // delete) would drop focus to the page and end keyboard use: put it back
+    // on the selected step, or on the canvas.
+    if (!this.destroyed && !this.shadowRoot.activeElement) this.refocus();
+  };
+
+  private refocus(): void {
+    const id = this.selection?.kind === 'node' ? this.selection.id : null;
+    const node = id ? [...(this.el.nodes?.querySelectorAll<HTMLElement>('[data-node-id]') ?? [])].find((el) => el.dataset.nodeId === id) : null;
+    const target = node ?? this.el.viewport;
+    target?.focus({ preventScroll: true });
+  }
+
+  private handleKey(ev: KeyboardEvent): void {
+    const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement;
+    const typing = !!target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
+    if (ev.key === 'Escape') {
+      if (this.menu) {
+        const anchor = this.menu.anchor;
+        this.closeMenu();
+        anchor?.focus();
+        ev.preventDefault();
+      } else if (this.drag?.kind === 'connect') {
+        this.drag = null;
+        this.el.preview?.setAttribute('d', '');
+      } else if (this.tool === 'note') this.setTool('select');
+      else if (!typing && this.mode === 'edit' && this.selection) this.setSelection(null);
+      return;
+    }
+    if (typing) return;
+    const mod = ev.metaKey || ev.ctrlKey;
+    const key = ev.key.toLowerCase();
+    if (mod && key === 'z') {
+      ev.preventDefault();
+      if (ev.shiftKey) this.redo();
+      else this.undo();
+      return;
+    }
+    if (mod && key === 'y') {
+      ev.preventDefault();
+      this.redo();
+      return;
+    }
+    const nodeId = target.closest?.<HTMLElement>('[data-node-id]')?.dataset.nodeId;
+    const inCanvas = !!target.closest?.('.ewf-viewport');
+    if (inCanvas && !mod && (ev.key === '+' || ev.key === '=')) {
+      this.zoomIn();
+      ev.preventDefault();
+      return;
+    }
+    if (inCanvas && !mod && ev.key === '-') {
+      this.zoomOut();
+      ev.preventDefault();
+      return;
+    }
+    if (this.mode === 'run') {
+      if (nodeId && /^Arrow/.test(ev.key)) {
+        this.focusNeighbour(nodeId, ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : -1);
+        ev.preventDefault();
+      }
+      return;
+    }
+    if (ev.key === '/' && this.el.search) {
+      ev.preventDefault();
+      this.el.search.focus();
+      return;
+    }
+    if (this.opts.readOnly) return;
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && this.selection && (nodeId || inCanvas || target === this.el.root)) {
+      ev.preventDefault();
+      if (this.selection.kind === 'node') this.removeNodeInternal(this.selection.id, true);
+      else this.disconnect(this.selection.id);
+      return;
+    }
+    if (mod && key === 'd' && this.selection?.kind === 'node') {
+      ev.preventDefault();
+      this.duplicate(this.selection.id);
+      return;
+    }
+    if (nodeId && /^Arrow/.test(ev.key)) {
+      ev.preventDefault();
+      if (ev.altKey) {
+        this.focusNeighbour(nodeId, ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
+      const node = findNode(this.graph, nodeId)!;
+      const step = ev.shiftKey ? 16 : Math.max(this.opts.snap ?? 4, 1);
+      if (ev.key === 'ArrowLeft') node.x -= step;
+      if (ev.key === 'ArrowRight') node.x += step;
+      if (ev.key === 'ArrowUp') node.y -= step;
+      if (ev.key === 'ArrowDown') node.y += step;
+      this.renderNodes();
+      this.renderEdges();
+      this.renderOverlay();
+      this.renderMinimap();
+      this.scrollIntoView(nodeId);
+      this.edit('move', [nodeId]);
+      return;
+    }
+    if (nodeId && ev.key === 'Enter') {
+      ev.preventDefault();
+      this.el.inspector?.querySelector<HTMLElement>('.ewf-insp-title')?.focus();
+    }
+  }
+
+  private focusNeighbour(id: string, dir: 1 | -1): void {
+    const list = this.mode === 'run' ? this.runOrder() : this.graph.nodes;
+    const i = list.findIndex((n) => n.id === id);
+    const next = list[i + dir];
+    if (next) this.nodeEls.get(next.id)?.focus();
+  }
+
+  // ---------------------------------------------------------------- changes
+
+  private initialConfig(type: WorkflowStepType | undefined): Record<string, unknown> | undefined {
+    if (!type?.fields?.length) return undefined;
+    const config: Record<string, unknown> = {};
+    for (const f of type.fields) {
+      if (f.kind === 'switches') for (const item of f.items) config[item.key] = item.default ?? false;
+      else if (f.default !== undefined) config[f.key] = f.default;
+      else if (f.kind === 'select' && f.options.length) config[f.key] = optionValue(f.options[0]);
+      else if (f.kind === 'switch') config[f.key] = false;
+    }
+    return config;
+  }
+
+  private newNode(typeName: string, x: number, y: number): WorkflowNode {
+    const type = this.types.get(typeName);
+    const node: WorkflowNode = {
+      id: uid('step', this.graph.nodes.map((n) => n.id)),
+      type: typeName,
+      x: this.snap(x),
+      y: this.snap(y),
+    };
+    if (this.opts.nodeSize) {
+      node.width = this.opts.nodeSize.width;
+      node.height = this.opts.nodeSize.height;
+    }
+    const config = this.initialConfig(type);
+    if (config) node.config = config;
+    return node;
+  }
+
+  private overlaps(x: number, y: number, w: number, hgt: number, ignore?: string): boolean {
+    return this.graph.nodes.some((n) => {
+      if (n.id === ignore) return false;
+      const r = this.rectOf(n);
+      return x < r.x + r.width + 16 && x + w + 16 > r.x && y < r.y + r.height + 16 && y + hgt + 16 > r.y;
+    });
+  }
+
+  private edgeDefaults(from: WorkflowNode): Partial<WorkflowEdge> {
+    if (!this.isCondition(from)) return {};
+    const count = outgoing(this.graph, from.id).length;
+    if (count === 0) return { label: this.labels.yes };
+    if (count === 1) return { label: this.labels.no };
+    return {};
+  }
+
+  private addAfter(typeName: string, afterId?: string): string {
+    if (this.opts.readOnly) return '';
+    const after = findNode(this.graph, afterId ?? (this.selection?.kind === 'node' ? this.selection.id : null));
+    // After a step with one way out, the new step goes into that line, as
+    // if dropped on it; branches and dead ends get a new line instead.
+    const out = after && !this.isCondition(after) ? outgoing(this.graph, after.id) : [];
+    if (after && out.length === 1) {
+      const id = this.insertOnEdge(out[0].id, typeName);
+      if (id) this.scrollIntoView(id);
+      return id;
+    }
+    const size = this.opts.nodeSize ?? DEFAULT_NODE_SIZE;
+    let x: number;
+    let y: number;
+    if (after) {
+      const r = this.rectOf(after);
+      x = r.x + (r.width - size.width) / 2;
+      y = r.y + r.height + 48;
+      for (let i = 0; i < 20 && this.overlaps(x, y, size.width, size.height); i++) x += size.width + 88;
+    } else {
+      const vp = this.el.viewport;
+      x = ((vp?.clientWidth ?? 720) / 2 - this.view.x) / this.view.zoom - size.width / 2;
+      y = ((vp?.clientHeight ?? 480) / 2 - this.view.y) / this.view.zoom - size.height / 2;
+      for (let i = 0; i < 20 && this.overlaps(x, y, size.width, size.height); i++) y += size.height + 48;
+    }
+    const node = this.newNode(typeName, x, y);
+    this.mutate('add', [node.id], () => {
+      this.graph.nodes.push(node);
+      if (after) {
+        this.graph.edges.push({
+          id: uid('line', this.graph.edges.map((e) => e.id)),
+          from: after.id,
+          to: node.id,
+          ...this.edgeDefaults(after),
+        });
+      }
+    });
+    this.setSelection({ kind: 'node', id: node.id }, true);
+    this.scrollIntoView(node.id);
+    this.announce(this.titleOf(node));
+    return node.id;
+  }
+
+  private addAt(typeName: string, p: Point, centred: boolean): string {
+    if (this.opts.readOnly) return '';
+    const size = this.opts.nodeSize ?? DEFAULT_NODE_SIZE;
+    const node = this.newNode(typeName, centred ? p.x - size.width / 2 : p.x, centred ? p.y - size.height / 2 : p.y);
+    this.mutate('add', [node.id], () => {
+      this.graph.nodes.push(node);
+    });
+    this.setSelection({ kind: 'node', id: node.id }, true);
+    this.announce(this.titleOf(node));
+    return node.id;
+  }
+
+  private insertOnEdge(edgeId: string, typeName: string): string {
+    const edge = findEdge(this.graph, edgeId);
+    if (!edge || this.opts.readOnly) return '';
+    const a = findNode(this.graph, edge.from)!;
+    const b = findNode(this.graph, edge.to)!;
+    const ra = this.rectOf(a);
+    const rb = this.rectOf(b);
+    const size = this.opts.nodeSize ?? DEFAULT_NODE_SIZE;
+    let x: number;
+    let y: number;
+    let shift: { dx: number; dy: number } | null = null;
+    if (rb.y >= ra.y + ra.height + 16) {
+      x = ra.x + (ra.width - size.width) / 2;
+      y = ra.y + ra.height + 48;
+      shift = { dx: 0, dy: size.height + 48 };
+    } else if (rb.x >= ra.x + ra.width + 16) {
+      x = ra.x + ra.width + 88;
+      y = ra.y + (ra.height - size.height) / 2;
+      shift = { dx: size.width + 88, dy: 0 };
+    } else {
+      const mid = segmentMiddle(longestSegment(this.routes.get(edgeId) ?? routeEdge(ra, rb)));
+      x = mid.x - size.width / 2;
+      y = mid.y - size.height / 2;
+    }
+    const node = this.newNode(typeName, x, y);
+    this.mutate('add', [node.id], () => {
+      if (shift) {
+        const moving = new Set([b.id, ...descendants(this.graph, b.id)]);
+        moving.delete(a.id);
+        for (const n of this.graph.nodes) {
+          if (!moving.has(n.id)) continue;
+          if (shift.dy && n.y >= node.y - 1) n.y += shift.dy;
+          if (shift.dx && n.x >= node.x - 1) n.x += shift.dx;
+        }
+      }
+      this.graph.nodes.push(node);
+      const current = findEdge(this.graph, edgeId)!;
+      current.to = node.id;
+      this.graph.edges.push({ id: uid('line', this.graph.edges.map((e) => e.id)), from: node.id, to: b.id });
+    });
+    this.setSelection({ kind: 'node', id: node.id }, true);
+    this.announce(this.titleOf(node));
+    return node.id;
+  }
+
+  private connectInternal(from: string, to: string, extra: Partial<WorkflowEdge> = {}): string | null {
+    if (this.opts.readOnly || !canConnect(this.graph, from, to)) return null;
+    const source = findNode(this.graph, from)!;
+    const id = uid('line', this.graph.edges.map((e) => e.id));
+    this.mutate('connect', [id], () => {
+      this.graph.edges.push({ ...this.edgeDefaults(source), ...extra, id, from, to });
+    });
+    const target = findNode(this.graph, to);
+    this.announce(`${this.titleOf(source)} → ${target ? this.titleOf(target) : ''}`);
+    return id;
+  }
+
+  private removeNodeInternal(id: string, focusNext = false): void {
+    const node = findNode(this.graph, id);
+    if (!node || this.opts.readOnly) return;
+    const index = this.graph.nodes.indexOf(node);
+    const ins = this.graph.edges.filter((e) => e.to === id);
+    const outs = this.graph.edges.filter((e) => e.from === id);
+    this.mutate('remove', [id], () => {
+      removeNodes(this.graph, [id]);
+      // A step taken out of a chain joins its neighbours, so the flow does not break.
+      if (ins.length === 1 && outs.length === 1 && canConnect(this.graph, ins[0].from, outs[0].to)) {
+        const { label, tone, dashed } = ins[0];
+        this.graph.edges.push({
+          id: uid('line', this.graph.edges.map((e) => e.id)),
+          from: ins[0].from,
+          to: outs[0].to,
+          ...(label ? { label } : {}),
+          ...(tone ? { tone } : {}),
+          ...(dashed ? { dashed } : {}),
+        });
+      }
+    });
+    if (this.selection?.id === id) this.setSelection(null);
+    this.announce(`${this.labels.delete}: ${this.titleOf(node)}`);
+    if (focusNext) {
+      const next = this.graph.nodes[Math.min(index, this.graph.nodes.length - 1)];
+      if (next) this.setSelection({ kind: 'node', id: next.id }, true);
+      else this.el.viewport?.focus();
+    }
+  }
+
+  private duplicate(id: string): void {
+    const node = findNode(this.graph, id);
+    if (!node) return;
+    const copy: WorkflowNode = { ...clone(node), id: uid('step', this.graph.nodes.map((n) => n.id)), x: node.x + 24, y: node.y + 24 };
+    this.mutate('add', [copy.id], () => this.graph.nodes.push(copy));
+    this.setSelection({ kind: 'node', id: copy.id }, true);
+  }
+
+  private addNote(p: Point): void {
+    const notes = (this.graph.notes ??= []);
+    const id = uid('note', notes.map((n) => n.id));
+    this.mutate('add', [id], () => notes.push({ id, x: this.snap(p.x), y: this.snap(p.y), width: 200, height: 120, text: '' }));
+    this.noteEls.get(id)?.querySelector('textarea')?.focus();
+  }
+
+  private removeNote(id: string): void {
+    this.mutate('remove', [id], () => {
+      this.graph.notes = (this.graph.notes ?? []).filter((n) => n.id !== id);
+    });
+  }
+
+  // ---------------------------------------------------------------- menus
+
+  private openMenu(anchor: HTMLElement, build: (menu: HTMLElement) => void): void {
+    this.closeMenu();
+    const menu = h('div', { class: 'ewf-menu', role: 'menu' });
+    build(menu);
+    this.el.root.append(menu);
+    this.menu = { el: menu, anchor };
+    const root = this.el.root.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    const mw = menu.offsetWidth;
+    const mh = menu.offsetHeight;
+    let left = a.left - root.left;
+    let top = a.bottom - root.top + 4;
+    if (left + mw > root.width - 8) left = Math.max(8, a.right - root.left - mw);
+    if (top + mh > root.height - 8) top = Math.max(8, a.top - root.top - mh - 4);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.addEventListener('keydown', (ev) => {
+      const items = [...menu.querySelectorAll<HTMLElement>('.ewf-menu-item')];
+      const i = items.indexOf(this.shadowRoot.activeElement as HTMLElement);
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        const next = items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+        next?.focus();
+      } else if (ev.key === 'Home' || ev.key === 'End') {
+        ev.preventDefault();
+        (ev.key === 'Home' ? items[0] : items[items.length - 1])?.focus();
+      } else if (ev.key === 'Tab') this.closeMenu();
+    });
+    menu.querySelector<HTMLElement>('.ewf-menu-item')?.focus();
+  }
+
+  private closeMenu(): void {
+    this.menu?.el.remove();
+    this.menu = null;
+  }
+
+  private menuItem(content: Child[], fn: () => void, danger = false): HTMLButtonElement {
+    return h(
+      'button',
+      {
+        type: 'button',
+        role: 'menuitem',
+        tabindex: '-1',
+        class: `ewf-menu-item${danger ? ' is-danger' : ''}`,
+        onclick: () => {
+          const anchor = this.menu?.anchor;
+          this.closeMenu();
+          fn();
+          if (anchor?.isConnected && this.shadowRoot.activeElement === null) anchor.focus();
+        },
+      },
+      ...content,
+    );
+  }
+
+  private openStepPicker(anchor: HTMLElement, pick: (type: string) => void): void {
+    this.openMenu(anchor, (menu) => {
+      for (const [group, types] of this.grouped([...this.types.values()].filter((t) => !t.hidden))) {
+        if (group) menu.append(h('div', { class: 'ewf-menu-title', role: 'presentation', text: group }));
+        for (const t of types) {
+          menu.append(
+            this.menuItem(
+              [h('span', { class: 'ewf-item-icon', 'data-tone': t.tone ?? 'gray' }, icon(t.icon ?? 'bolt')), t.label],
+              () => pick(t.type),
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- inspector
+
+  private renderInspector(): void {
+    this.updatePaletteCurrent();
+    const box = this.el.inspector;
+    if (!box) return;
+    box.replaceChildren();
+    const sel = this.selection;
+    box.classList.toggle('is-empty', !sel);
+    const node = sel?.kind === 'node' ? findNode(this.graph, sel.id) : undefined;
+    const edge = sel?.kind === 'edge' ? findEdge(this.graph, sel.id) : undefined;
+    if (node) this.buildNodeInspector(box, node);
+    else if (edge) this.buildEdgeInspector(box, edge);
+    else {
+      box.append(
+        h(
+          'div',
+          { class: 'ewf-insp-empty' },
+          h('span', { class: 'ewf-tile' }, icon('cursor')),
+          h('span', { text: this.labels.emptyInspector }),
+        ),
+      );
+    }
+    if (this.focusAfterRender) {
+      box.querySelector<HTMLElement>(this.focusAfterRender)?.focus();
+      this.focusAfterRender = null;
+    }
+  }
+
+  private inspectorHead(lead: Node, nameEl: HTMLElement, sub: string): HTMLElement {
+    return h(
+      'div',
+      { class: 'ewf-insp-head' },
+      lead,
+      h('div', { class: 'ewf-insp-names' }, nameEl, h('span', { class: 'ewf-insp-sub', text: sub })),
+      h(
+        'button',
+        { type: 'button', class: 'ewf-icon-btn', 'aria-label': this.labels.closeInspector, title: this.labels.closeInspector, onclick: () => this.setSelection(null) },
+        icon('close'),
+      ),
+    );
+  }
+
+  private buildNodeInspector(box: HTMLElement, node: WorkflowNode): void {
+    const type = this.typeOf(node);
+    const index = this.graph.nodes.indexOf(node) + 1;
+    const ro = !!this.opts.readOnly;
+    const name = h('input', { class: 'ewf-insp-title', value: this.titleOf(node), 'aria-label': this.labels.stepName, readonly: ro });
+    name.addEventListener('input', () => {
+      const value = name.value;
+      node.label = value === (type?.label ?? node.type) ? undefined : value;
+      if (node.label === undefined) delete node.label;
+      this.renderNodes();
+      this.edit('update', [node.id]);
+    });
+    name.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') this.nodeEls.get(node.id)?.focus();
+    });
+    box.append(
+      this.inspectorHead(
+        h('span', { class: 'ewf-tile', 'data-tone': this.toneOf(node) }, icon(this.iconOf(node))),
+        name,
+        `${this.labels.step} ${index}${type?.group ? ` · ${type.group}` : ''}`,
+      ),
+    );
+
+    const tabs: Array<['settings' | 'input' | 'output', string]> = [
+      ['settings', this.labels.settings],
+      ['input', this.labels.input],
+      ['output', this.labels.output],
+    ];
+    const panelId = `${this.prefix}-panel`;
+    const tablist = h('div', { class: 'ewf-tabs', role: 'tablist' });
+    for (const [key, label] of tabs) {
+      const selected = this.inspectorTab === key;
+      const tab = h('button', {
+        type: 'button',
+        class: 'ewf-tab',
+        role: 'tab',
+        id: `${this.prefix}-tab-${key}`,
+        'aria-selected': String(selected),
+        'aria-controls': panelId,
+        tabindex: selected ? '0' : '-1',
+        text: label,
+        onclick: () => {
+          this.inspectorTab = key;
+          this.focusAfterRender = `#${this.prefix}-tab-${key}`;
+          this.renderInspector();
+        },
+      });
+      tab.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+        const i = tabs.findIndex(([k]) => k === key);
+        const next = tabs[(i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length][0];
+        this.inspectorTab = next;
+        this.focusAfterRender = `#${this.prefix}-tab-${next}`;
+        this.renderInspector();
+      });
+      tablist.append(tab);
+    }
+    box.append(tablist);
+    const body = h('div', { class: 'ewf-insp-body', role: 'tabpanel', id: panelId, 'aria-labelledby': `${this.prefix}-tab-${this.inspectorTab}` });
+    box.append(body);
+    if (this.inspectorTab === 'settings') {
+      for (const field of type?.fields ?? []) body.append(this.buildField(node, field));
+      if (type?.outputs?.length) body.append(this.outputsList(type.outputs));
+      if (!type?.fields?.length && !type?.outputs?.length) body.append(h('p', { class: 'ewf-muted-text', text: type?.description ?? '' }));
+    } else if (this.inspectorTab === 'input') {
+      body.append(h('p', { class: 'ewf-muted-text', text: this.labels.inputHint }));
+      const sources = ancestors(this.graph, node.id).filter((n) => this.typeOf(n)?.outputs?.length);
+      if (!sources.length) body.append(h('p', { class: 'ewf-muted-text', text: this.labels.noUpstream }));
+      for (const src of sources) {
+        body.append(
+          h(
+            'div',
+            { class: 'ewf-outputs' },
+            h('span', { class: 'ewf-section-title', text: this.titleOf(src) }),
+            ...this.typeOf(src)!.outputs!.map((o) => h('span', { class: 'ewf-output-row' }, h('span', { text: o.name }), h('span', { text: o.type }))),
+          ),
+        );
+      }
+    } else {
+      if (type?.outputs?.length) body.append(this.outputsList(type.outputs));
+      body.append(this.connectionsSection(node));
+    }
+
+    const foot = h(
+      'div',
+      { class: 'ewf-insp-foot' },
+      h(
+        'button',
+        { type: 'button', class: 'ewf-btn ewf-btn--outline ewf-test', onclick: () => this.action('test-step', { nodeId: node.id }) },
+        icon('play'),
+        this.labels.testStep,
+      ),
+    );
+    if (!ro) {
+      const more: HTMLButtonElement = h(
+        'button',
+        {
+          type: 'button',
+          class: 'ewf-btn ewf-btn--outline ewf-more',
+          'aria-label': this.labels.moreActions,
+          title: this.labels.moreActions,
+          'aria-haspopup': 'menu',
+          onclick: () =>
+            this.openMenu(more, (menu) => {
+              menu.append(
+                this.menuItem([this.labels.duplicate], () => this.duplicate(node.id)),
+                this.menuItem([this.labels.delete], () => this.removeNodeInternal(node.id, true), true),
+              );
+            }),
+        },
+        icon('more'),
+      );
+      foot.append(more);
+    }
+    box.append(foot);
+  }
+
+  private outputsList(outputs: Array<{ name: string; type: string }>): HTMLElement {
+    return h(
+      'div',
+      { class: 'ewf-outputs' },
+      h('span', { class: 'ewf-section-title', text: this.labels.outputs }),
+      ...outputs.map((o) => h('span', { class: 'ewf-output-row' }, h('span', { text: o.name }), h('span', { text: o.type }))),
+    );
+  }
+
+  private connectionsSection(node: WorkflowNode): HTMLElement {
+    const ro = !!this.opts.readOnly;
+    const box = h('div', { class: 'ewf-outputs' }, h('span', { class: 'ewf-section-title', text: this.labels.goesTo }));
+    for (const edge of outgoing(this.graph, node.id)) {
+      const target = findNode(this.graph, edge.to);
+      if (!target) continue;
+      box.append(
+        h(
+          'div',
+          { class: 'ewf-conn-row' },
+          h('span', { text: this.titleOf(target) }),
+          edge.label ? h('span', { class: 'ewf-conn-tag', text: edge.label }) : null,
+          ro
+            ? null
+            : h(
+              'button',
+              {
+                type: 'button',
+                class: 'ewf-icon-btn',
+                'aria-label': `${this.labels.removeConnection}: ${this.titleOf(target)}`,
+                onclick: () => {
+                  this.focusAfterRender = '.ewf-conn-add';
+                  this.disconnect(edge.id);
+                },
+              },
+              icon('close'),
+            ),
+        ),
+      );
+    }
+    if (!ro) {
+      const candidates = this.graph.nodes.filter((n) => canConnect(this.graph, node.id, n.id));
+      if (candidates.length) {
+        const select = h(
+          'select',
+          { class: 'ewf-control ewf-conn-add', 'aria-label': this.labels.addConnection },
+          h('option', { value: '', text: this.labels.addConnection }),
+          ...candidates.map((n) => h('option', { value: n.id, text: this.titleOf(n) })),
+        );
+        select.addEventListener('change', () => {
+          if (!select.value) return;
+          this.focusAfterRender = '.ewf-conn-add';
+          this.connectInternal(node.id, select.value);
+        });
+        box.append(h('span', { class: 'ewf-select' }, select, icon('chevron')));
+      }
+    }
+    return box;
+  }
+
+  private configValue(node: WorkflowNode, key: string, fallback: unknown): unknown {
+    const v = node.config?.[key];
+    return v === undefined ? fallback : v;
+  }
+
+  private setConfig(node: WorkflowNode, key: string, value: unknown): void {
+    node.config = { ...(node.config ?? {}), [key]: value };
+    this.edit('update', [node.id]);
+  }
+
+  private buildField(node: WorkflowNode, field: WorkflowField): HTMLElement {
+    const ro = !!this.opts.readOnly;
+    if (field.kind === 'switches') {
+      return h(
+        'div',
+        { class: 'ewf-switches', role: 'group', 'aria-label': field.label },
+        h('span', { class: 'ewf-section-title', 'aria-hidden': 'true', text: field.label }),
+        ...field.items.map((item) => this.switchRow(node, item.key, item.label, !!this.configValue(node, item.key, item.default ?? false), ro)),
+      );
+    }
+    if (field.kind === 'switch') {
+      return this.switchRow(node, field.key, field.label, !!this.configValue(node, field.key, field.default ?? false), ro);
+    }
+    if (field.kind === 'select') {
+      const value = String(this.configValue(node, field.key, field.default ?? optionValue(field.options[0] ?? '')));
+      const select = h(
+        'select',
+        { class: 'ewf-control', disabled: ro },
+        ...field.options.map((o) => h('option', { value: optionValue(o), text: optionLabel(o) })),
+      );
+      select.value = value;
+      select.addEventListener('change', () => this.setConfig(node, field.key, select.value));
+      return h('label', { class: 'ewf-field' }, field.label, h('span', { class: 'ewf-select' }, select, icon('chevron')));
+    }
+    if (field.kind === 'reference') {
+      const value = this.configValue(node, field.key, field.default ?? '') as string;
+      const button: HTMLButtonElement = h(
+        'button',
+        {
+          type: 'button',
+          class: 'ewf-control ewf-ref',
+          disabled: ro,
+          'aria-haspopup': 'menu',
+          'data-field': field.key,
+          onclick: () =>
+            this.openMenu(button, (menu) => {
+              const sources = ancestors(this.graph, node.id).filter((n) => this.typeOf(n)?.outputs?.length);
+              if (!sources.length) menu.append(h('div', { class: 'ewf-menu-title', text: this.labels.noUpstream }));
+              for (const src of sources) {
+                menu.append(h('div', { class: 'ewf-menu-title', role: 'presentation', text: this.titleOf(src) }));
+                for (const o of this.typeOf(src)!.outputs!) {
+                  menu.append(
+                    this.menuItem([h('span', { class: 'ewf-mono', text: o.name }), h('span', { class: 'ewf-menu-aside', text: o.type })], () => {
+                      this.setConfig(node, field.key, o.name);
+                      this.focusAfterRender = `[data-field="${field.key}"]`;
+                      this.renderInspector();
+                    }),
+                  );
+                }
+              }
+            }),
+        },
+        value ? h('span', { class: 'ewf-chip', text: value }) : h('span', { class: 'ewf-placeholder', text: field.placeholder ?? '—' }),
+      );
+      return h('label', { class: 'ewf-field' }, field.label, button);
+    }
+    const input =
+      field.kind === 'textarea'
+        ? h('textarea', { class: 'ewf-control', placeholder: field.placeholder, readonly: ro })
+        : h('input', {
+          class: 'ewf-control',
+          type: field.kind === 'number' ? 'number' : 'text',
+          placeholder: field.kind === 'text' ? field.placeholder : undefined,
+          min: field.kind === 'number' ? field.min : undefined,
+          max: field.kind === 'number' ? field.max : undefined,
+          step: field.kind === 'number' ? field.step : undefined,
+          readonly: ro,
+        });
+    input.value = String(this.configValue(node, field.key, field.default ?? '') ?? '');
+    input.addEventListener('input', () => {
+      const v = field.kind === 'number' ? (input.value === '' ? undefined : Number(input.value)) : input.value;
+      this.setConfig(node, field.key, v);
+    });
+    return h('label', { class: 'ewf-field' }, field.label, input);
+  }
+
+  private switchRow(node: WorkflowNode | null, key: string, label: string, on: boolean, ro: boolean, set?: (v: boolean) => void): HTMLElement {
+    const labelId = uid('sw');
+    const sw = h('button', {
+      type: 'button',
+      class: 'ewf-switch',
+      role: 'switch',
+      'aria-checked': String(on),
+      'aria-labelledby': labelId,
+      disabled: ro,
+    });
+    sw.addEventListener('click', () => {
+      const next = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(next));
+      if (set) set(next);
+      else if (node) this.setConfig(node, key, next);
+    });
+    return h('div', { class: 'ewf-switch-row' }, h('span', { id: labelId, text: label }), sw);
+  }
+
+  private buildEdgeInspector(box: HTMLElement, edge: WorkflowEdge): void {
+    const from = findNode(this.graph, edge.from);
+    const to = findNode(this.graph, edge.to);
+    const ro = !!this.opts.readOnly;
+    box.append(
+      this.inspectorHead(
+        h('span', { class: 'ewf-tile', 'data-tone': 'gray' }, icon('link')),
+        h('span', { class: 'ewf-insp-title', text: this.labels.connection }),
+        `${from ? this.titleOf(from) : ''} → ${to ? this.titleOf(to) : ''}`,
+      ),
+    );
+    const label = h('input', { class: 'ewf-control', value: edge.label ?? '', readonly: ro });
+    label.addEventListener('input', () => {
+      edge.label = label.value || undefined;
+      if (!edge.label) delete edge.label;
+      this.renderEdges();
+      this.edit('update', [edge.id]);
+    });
+    const tones: Array<[WorkflowEdgeTone, string]> = [
+      ['neutral', this.labels.styleDefault],
+      ['success', this.labels.styleSuccess],
+      ['danger', this.labels.styleDanger],
+    ];
+    const tone = h('select', { class: 'ewf-control', disabled: ro }, ...tones.map(([v, l]) => h('option', { value: v, text: l })));
+    tone.value = edge.tone ?? 'neutral';
+    tone.addEventListener('change', () => {
+      edge.tone = tone.value as WorkflowEdgeTone;
+      if (edge.tone === 'neutral') delete edge.tone;
+      this.renderEdges();
+      this.edit('update', [edge.id]);
+    });
+    box.append(
+      h(
+        'div',
+        { class: 'ewf-insp-body' },
+        h('label', { class: 'ewf-field' }, this.labels.label, label),
+        h('label', { class: 'ewf-field' }, this.labels.style, h('span', { class: 'ewf-select' }, tone, icon('chevron'))),
+        this.switchRow(null, 'dashed', this.labels.dashed, !!edge.dashed, ro, (v) => {
+          edge.dashed = v || undefined;
+          if (!v) delete edge.dashed;
+          this.renderEdges();
+          this.edit('update', [edge.id]);
+        }),
+      ),
+    );
+    if (!ro) {
+      const add: HTMLButtonElement = h(
+        'button',
+        { type: 'button', class: 'ewf-btn ewf-btn--outline ewf-test', 'aria-haspopup': 'menu', onclick: () => this.openStepPicker(add, (t) => this.insertOnEdge(edge.id, t)) },
+        icon('plus'),
+        this.labels.addStep,
+      );
+      box.append(
+        h(
+          'div',
+          { class: 'ewf-insp-foot' },
+          add,
+          h('button', { type: 'button', class: 'ewf-btn ewf-btn--outline ewf-btn--danger', text: this.labels.removeConnection, onclick: () => this.disconnect(edge.id) }),
+        ),
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------- run panel
+
+  private selectRunStep(id: string | null): void {
+    if (this.runSelection === id) return;
+    this.runSelection = id;
+    this.renderNodes();
+    this.renderRunPanel();
+    if (this.el.runFrom) this.el.runFrom.disabled = !id;
+    this.emit('select', { id, kind: id ? 'node' : null });
+  }
+
+  private renderRunPanel(): void {
+    const panel = this.el.run;
+    if (!panel) return;
+    panel.replaceChildren();
+    const run = this.opts.run;
+    if (!run) {
+      panel.append(h('div', { class: 'ewf-run-empty', text: this.labels.noRun }));
+      return;
+    }
+    const total = this.runTotal();
+    const tabs: Array<['steps' | 'data' | 'logs', string]> = [
+      ['steps', this.labels.steps],
+      ['data', this.labels.data],
+      ['logs', this.labels.logs],
+    ];
+    const tablist = h('div', { class: 'ewf-run-tabs', role: 'tablist' });
+    for (const [key, label] of tabs) {
+      const selected = this.runTab === key;
+      tablist.append(
+        h('button', {
+          type: 'button',
+          role: 'tab',
+          class: 'ewf-run-tab',
+          'aria-selected': String(selected),
+          tabindex: selected ? '0' : '-1',
+          text: label,
+          onclick: () => {
+            this.runTab = key;
+            this.renderRunPanel();
+            panel.querySelector<HTMLElement>('.ewf-run-tab[aria-selected="true"]')?.focus();
+          },
+        }),
+      );
+    }
+    tablist.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      const i = tabs.findIndex(([k]) => k === this.runTab);
+      this.runTab = tabs[(i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length][0];
+      this.renderRunPanel();
+      panel.querySelector<HTMLElement>('.ewf-run-tab[aria-selected="true"]')?.focus();
+    });
+    const steps = h(
+      'div',
+      { class: 'ewf-run-steps' },
+      h(
+        'div',
+        { class: 'ewf-run-head' },
+        tablist,
+        h('div', { class: 'ewf-spacer' }),
+        h('span', { class: 'ewf-run-scale', text: `0 s ··· ${(total / 1000).toFixed(1)} s` }),
+      ),
+    );
+    const selectedNode = findNode(this.graph, this.runSelection);
+    const selectedStep = this.runSelection ? this.stepOf(this.runSelection) : undefined;
+    if (this.runTab === 'steps') steps.append(this.buildRunTable(run, total));
+    else if (this.runTab === 'data') {
+      const data = selectedStep?.output?.data;
+      steps.append(
+        data === undefined
+          ? h('div', { class: 'ewf-run-empty', text: this.labels.noOutput })
+          : h('pre', { class: 'ewf-run-pre', text: JSON.stringify(data, null, 2) }),
+      );
+    } else {
+      const lines: string[] = [];
+      for (const n of this.runOrder()) for (const line of this.stepOf(n.id)?.logs ?? []) lines.push(`${this.titleOf(n)}: ${line}`);
+      steps.append(lines.length ? h('pre', { class: 'ewf-run-pre', text: lines.join('\n') }) : h('div', { class: 'ewf-run-empty', text: this.labels.noLogs }));
+    }
+
+    const out = h('div', { class: 'ewf-run-output', 'aria-live': 'polite' });
+    if (selectedNode) {
+      const head = h('div', { class: 'ewf-run-output-head' }, h('span', { text: `${this.titleOf(selectedNode)} · ${this.labels.output.toLowerCase()}` }));
+      if (selectedStep?.output?.action) {
+        head.append(
+          h('button', {
+            type: 'button',
+            class: 'ewf-btn ewf-btn--outline',
+            text: selectedStep.output.action,
+            onclick: () => this.action('output-action', { nodeId: selectedNode.id }),
+          }),
+        );
+      }
+      out.append(head);
+      const items = selectedStep?.output?.items ?? [];
+      if (items.length) {
+        out.append(
+          h(
+            'div',
+            { class: 'ewf-issues' },
+            ...items.map((item) =>
+              h(
+                'div',
+                { class: 'ewf-issue' },
+                h('span', { class: 'ewf-issue-title', text: item.title }),
+                item.detail ? h('span', { class: 'ewf-issue-detail', text: item.detail }) : null,
+              ),
+            ),
+          ),
+        );
+      }
+      if (selectedStep?.output?.note) out.append(h('span', { class: 'ewf-run-note', text: selectedStep.output.note }));
+      if (!items.length && !selectedStep?.output?.note) out.append(h('span', { class: 'ewf-run-note', text: this.labels.noOutput }));
+    }
+    panel.append(steps, out);
+  }
+
+  private buildRunTable(run: WorkflowRun, total: number): HTMLElement {
+    const table = h('div', { class: 'ewf-table', role: 'table', 'aria-label': `${this.labels.steps}${run.label ? `: ${run.label}` : ''}` });
+    table.append(
+      h(
+        'div',
+        { class: 'ewf-tr ewf-tr--head', role: 'row' },
+        h('span', { class: 'ewf-td-step', role: 'columnheader', text: this.labels.stepColumn }),
+        h('span', { class: 'ewf-td-status', role: 'columnheader', text: this.labels.statusColumn }),
+        h('span', { class: 'ewf-td-time', role: 'columnheader', text: this.labels.timeColumn }),
+        h('span', { class: 'ewf-td-bar', role: 'columnheader', text: this.labels.timelineColumn }),
+      ),
+    );
+    for (const node of this.runOrder()) {
+      const step = this.stepOf(node.id);
+      const status = step?.status ?? 'skipped';
+      const selected = this.runSelection === node.id;
+      const bar = h('span', { class: 'ewf-td-bar', role: 'cell' });
+      if (step?.startedAt !== undefined && step.duration !== undefined && total > 0) {
+        const b = h('span', { class: `ewf-bar is-${status}` });
+        b.style.left = `${(step.startedAt / total) * 100}%`;
+        b.style.width = `${(step.duration / total) * 100}%`;
+        bar.append(b);
+      }
+      table.append(
+        h(
+          'div',
+          { class: `ewf-tr is-${status}${selected ? ' is-selected' : ''}`, role: 'row', 'aria-selected': String(selected) },
+          h(
+            'span',
+            { class: 'ewf-td-step', role: 'cell' },
+            h('button', { type: 'button', class: 'ewf-row-btn', text: this.titleOf(node), onclick: () => this.selectRunStep(node.id) }),
+          ),
+          h('span', { class: `ewf-td-status is-${status}`, role: 'cell', text: this.statusText(step) }),
+          h('span', { class: 'ewf-td-time', role: 'cell', text: step?.duration !== undefined ? formatDuration(step.duration) : '—' }),
+          bar,
+        ),
+      );
+    }
+    return table;
+  }
+}
+
+/** Options often arrive as fresh objects on every render (React): compare what they hold. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+function optionValue(o: string | { value: string }): string {
+  return typeof o === 'string' ? o : o.value;
+}
+
+function optionLabel(o: string | { label: string }): string {
+  return typeof o === 'string' ? o : o.label;
+}
+
+function distToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = dx * dx + dy * dy;
+  const t = len ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len, 0, 1) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** An 8px-long, 8px-wide head whose tip is the route's last point. */
+export function arrowHead(points: Point[]): string {
+  const tip = points[points.length - 1];
+  const prev = points[points.length - 2] ?? tip;
+  const len = Math.hypot(tip.x - prev.x, tip.y - prev.y) || 1;
+  const ux = (tip.x - prev.x) / len;
+  const uy = (tip.y - prev.y) / len;
+  const bx = tip.x - ux * 8;
+  const by = tip.y - uy * 8;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return `M ${r(tip.x)} ${r(tip.y)} L ${r(bx - uy * 4)} ${r(by + ux * 4)} L ${r(bx + uy * 4)} ${r(by - ux * 4)} Z`;
+}

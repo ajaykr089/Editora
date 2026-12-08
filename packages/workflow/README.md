@@ -1,0 +1,268 @@
+<h1 align="center">@editora/workflow</h1>
+
+<p align="center">
+  A workflow builder for any framework: a step palette, a canvas with branching lines you can pan and zoom, a settings
+  panel for the selected step, and a run view that shows which path a run took and how long each step took. No
+  dependencies, light and dark, keyboard access.
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@editora/workflow"><img src="https://img.shields.io/npm/v/@editora/workflow.svg" alt="npm version"></a>
+  <a href="https://github.com/ajaykr089/Editora/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/@editora/workflow.svg" alt="license"></a>
+  <a href="https://www.npmjs.com/package/@editora/workflow"><img src="https://img.shields.io/npm/types/@editora/workflow.svg" alt="TypeScript types included"></a>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/workflow/docs/images/editor.png" alt="The workflow editor: a palette of steps grouped into Triggers, Checks, Logic and Actions on the left; a dotted canvas in the middle with a Publish article flow (Document submitted, AI review, Accessibility check, an Any issues? decision with Yes and No branches, Editor approval, Publish to CMS, Send newsletter and a dashed Resubmit loop); and the settings of the selected AI review step on the right" width="880">
+</p>
+
+## Features
+
+- **Build by clicking, dragging or dropping on a line.** Click a step in the palette to add it after the selected one
+  (into its line, when it has one), drag it anywhere on the canvas, or drop it on a line to insert it there. Steps
+  below move down to make room.
+- **Branches and loops.** Lines route themselves at right angles, around the cards. A decision step gets Yes and No
+  lines; a line back up is drawn as a loop. Lines take a label, a colour (neutral, success, danger) and a dashed style.
+- **A settings panel for each step.** Step types describe their fields (select, text, number, switch, a group of
+  switches, or a value an earlier step produces), their outputs and where they go next.
+- **A run view.** The same graph, with each step's status and time on its card, the path the run took drawn solid and
+  the rest dashed, a waterfall of step timings, and the selected step's output, data and logs.
+- **Canvas tools**: pan, zoom (Ctrl or ⌘ and the wheel, or the zoom bar), fit to screen, a minimap, notes, tidy layout,
+  undo and redo.
+- **Keyboard access.** Every step is a button; arrows move it, Alt and an arrow move between steps, Delete removes it,
+  ⌘/Ctrl+D duplicates, ⌘/Ctrl+Z undoes, `/` searches the palette.
+- **No dependencies, any framework.** A class, a `<editora-workflow>` element, and a React component. It renders in a
+  shadow root, so its styles and yours stay apart; theme it with CSS variables.
+
+## Install
+
+```bash
+npm install @editora/workflow
+```
+
+## Use it
+
+Give the builder a host with a height, the step types people can add, and a graph:
+
+```html
+<div id="flow" style="height: 640px"></div>
+```
+
+```js
+import { WorkflowBuilder, editorialStepTypes } from '@editora/workflow';
+
+const builder = new WorkflowBuilder(document.getElementById('flow'), {
+  stepTypes: editorialStepTypes,
+  header: { breadcrumb: [{ label: 'Workflows', href: '/workflows' }], title: 'Publish article' },
+  value: {
+    nodes: [
+      { id: 'submitted', type: 'document-submitted', x: 148, y: 48 },
+      { id: 'review', type: 'ai-review', x: 148, y: 160 },
+      { id: 'publish', type: 'publish-cms', x: 148, y: 272 },
+    ],
+    edges: [
+      { id: 'e1', from: 'submitted', to: 'review' },
+      { id: 'e2', from: 'review', to: 'publish' },
+    ],
+  },
+  onChange: (graph, change) => save(graph),
+});
+```
+
+`editorialStepTypes` is a ready set for a publishing flow (document submitted, AI review, accessibility check,
+condition, approval, publish, email and more). Bring your own types for anything else; see
+[Step types](#step-types).
+
+### As an element
+
+Importing the package registers `<editora-workflow>`. Set the data as properties:
+
+```html
+<editora-workflow id="flow" theme="dark" style="height: 640px"></editora-workflow>
+
+<script type="module">
+  import { editorialStepTypes } from '@editora/workflow';
+
+  const flow = document.getElementById('flow');
+  flow.stepTypes = editorialStepTypes;
+  flow.value = { nodes: [{ id: 'start', type: 'document-submitted', x: 148, y: 48 }], edges: [] };
+  flow.addEventListener('change', (event) => console.log(event.detail.graph));
+</script>
+```
+
+Attributes: `theme` (`light`, `dark`), `mode` (`edit`, `run`), `readonly`, `no-palette`, `no-inspector`,
+`no-minimap`. Properties: `value`, `stepTypes`, `run`, `header`, `labels`, `nodeSize`, `mode`, `theme`, and `builder`
+(the `WorkflowBuilder` behind it). Events: `change`, `select` and `action`, with the same `detail` as the builder's
+events below.
+
+### In React
+
+```jsx
+import { useRef, useState } from 'react';
+import { WorkflowBuilder } from '@editora/workflow/react';
+import { editorialStepTypes } from '@editora/workflow';
+
+export function Editor({ initial }) {
+  const [graph, setGraph] = useState(initial);
+  const builder = useRef(null);
+  return (
+    <div style={{ height: 640 }}>
+      <WorkflowBuilder
+        ref={builder}
+        value={graph}
+        onChange={setGraph}
+        stepTypes={editorialStepTypes}
+        theme="light"
+      />
+      <button onClick={() => builder.current.tidy()}>Tidy</button>
+    </div>
+  );
+}
+```
+
+The component takes every option below as a prop, plus `defaultValue` (uncontrolled), `className`, `style` and `id`.
+Its ref is the `WorkflowBuilder`. It fills its parent's height, so give the parent one.
+
+## The run view
+
+Show a run with `mode: 'run'` and a `run`, keyed by step id:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/workflow/docs/images/run.png" alt="The run view in the dark theme: a left-to-right flow where each card shows a status icon and a time (Document submitted 12 ms, AI review Score 72 2.31 s, Accessibility check 3 issues 0.64 s highlighted in amber, Any issues? Took path A), the No branch to a skipped Editor approval dashed, and below a table of steps with status, time and a timeline bar, next to the accessibility check's output: three issues" width="880">
+</p>
+
+```js
+builder.setOptions({
+  mode: 'run',
+  run: {
+    id: '482',
+    label: 'Run #482',
+    status: { label: 'Changes requested', tone: 'warning' },
+    meta: 'Today 14:02 · 4.8 s · by Priya N.',
+    steps: {
+      submitted: { status: 'success', startedAt: 0, duration: 12, summary: 'Trigger' },
+      review: { status: 'success', startedAt: 12, duration: 2310, summary: 'Score 72', statusLabel: 'Ran · score 72' },
+      a11y: {
+        status: 'warning',
+        startedAt: 2322,
+        duration: 640,
+        summary: '3 issues',
+        output: {
+          action: 'Open in editor',
+          items: [{ title: 'Image has no alt text', detail: 'img.hero · paragraph 2' }],
+          note: '2 of 3 can be fixed automatically.',
+        },
+        logs: ['Checked 14 rules'],
+      },
+      approval: { status: 'skipped' },
+    },
+  },
+});
+```
+
+A step's status is `success`, `warning`, `error`, `running`, `skipped` or `pending`; a step with no entry counts as
+skipped. A line is drawn as taken when both of its ends ran. The view opens on the first step that needs attention.
+**Edit workflow** sends the `edit` action (the element switches back to edit mode itself); **Test run**, **Re-run** and
+**Run from this step** send `test-run`, `rerun` and `run-from`: run the workflow, then call `setRun()`.
+
+## Step types
+
+```js
+const stepTypes = [
+  { type: 'form-submitted', label: 'Form submitted', group: 'Triggers', kind: 'trigger', icon: 'bolt', tone: 'amber',
+    description: 'Trigger · on submit',
+    outputs: [{ name: 'form.email', type: 'text' }] },
+  { type: 'check-score', label: 'Score above?', group: 'Logic', kind: 'condition', icon: 'branch', tone: 'purple',
+    fields: [{ kind: 'number', key: 'min', label: 'Minimum score', default: 80 }] },
+  { type: 'send-mail', label: 'Send email', group: 'Actions', icon: 'mail', tone: 'green',
+    fields: [
+      { kind: 'reference', key: 'to', label: 'To', default: 'form.email' },
+      { kind: 'select', key: 'template', label: 'Template', options: ['Welcome', 'Reminder'] },
+      { kind: 'switches', label: 'Options', items: [{ key: 'track', label: 'Track opens', default: true }] },
+    ] },
+];
+```
+
+- `group` places it in the palette; `kind: 'condition'` draws the rounded decision card and labels its first two lines
+  Yes and No.
+- `icon` is a built-in name (`WORKFLOW_ICON_NAMES`) or `{ svg: '<path d="…"/>' }`, the inner markup of a 24×24 stroke
+  icon. Only shapes are kept from it; still, never build it from text a user typed.
+- `tone` is `amber`, `blue`, `purple`, `green`, `red` or `gray`.
+- Field kinds: `select`, `text`, `textarea`, `number`, `switch`, `reference` (a value from an earlier step's
+  `outputs`, shown as a chip) and `switches` (a titled group). Values are stored in the step's `config`.
+- `hidden: true` keeps a type out of the palette and still draws steps that use it.
+
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `value` | empty | `{ nodes, edges, notes? }` |
+| `stepTypes` | `[]` | What the palette offers |
+| `mode` | `'edit'` | `'edit'` or `'run'` |
+| `run` | `null` | The run to show in run mode |
+| `theme` | `'light'` | `'light'` or `'dark'` |
+| `header` | shown | `{ breadcrumb, title, status, actions, logo }`, or `false` to leave the bar out |
+| `palette`, `inspector`, `minimap` | `true` | Show or hide each part |
+| `readOnly` | `false` | Nothing can be added, moved or removed |
+| `snap` | `4` | Grid cards snap to when dragged, in px |
+| `nodeSize` | `224 × 64` | Size of new cards |
+| `selected` | none | Step selected at start |
+| `labels` | English | Every word it shows, for translation |
+| `nonce` | none | For the fallback `<style>` under a strict CSP |
+| `onChange(graph, change)` | | After each edit; `change.kind` is `add`, `remove`, `move`, `connect`, `disconnect`, `update`, `layout`, `undo`, `redo` |
+| `onSelect(id)` | | When the selection changes |
+| `onAction({ action, nodeId })` | | Header and panel buttons: `versions`, `test-run`, `activate`, `test-step`, `rerun`, `run-from`, `edit`, `output-action`, `breadcrumb` |
+
+## Methods
+
+```js
+builder.getValue();                       // a copy of the graph
+builder.setValue(graph);                  // replace it (no change event, clears undo)
+builder.setOptions({ theme: 'dark' });    // any options
+builder.setMode('run'); builder.setRun(run); builder.setTheme('dark'); builder.setStepTypes(types);
+
+builder.addStep('send-email', { after: 'review' }); // or { x, y }; returns the new id
+builder.removeStep('review');             // joins the line around it
+builder.connect('changes', 'submitted', { label: 'Resubmit', dashed: true });
+builder.disconnect(edgeId);
+builder.select('review'); builder.getSelection();
+builder.undo(); builder.redo(); builder.canUndo; builder.canRedo;
+builder.zoomIn(); builder.zoomOut(); builder.setZoom(1.5); builder.fitView(); builder.tidy();
+
+const off = builder.on('change', ({ graph, change }) => {}); // also 'select' and 'action'; returns an unsubscribe
+builder.destroy();
+```
+
+## Theming
+
+The builder sets `data-ewf-theme` on its host and reads CSS variables from it, so page CSS can change any of them:
+
+```css
+editora-workflow,
+#flow {
+  --ewf-font: 'Inter', system-ui, sans-serif;
+  --ewf-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ewf-accent: #3e63dd;         /* selection, ports, the Activate button */
+  --ewf-accent-text: #3451b2;
+  --ewf-accent-contrast: #fff;
+  --ewf-canvas: #f7f8fa;
+}
+
+#flow[data-ewf-theme='dark'] {
+  --ewf-canvas: #0e0f12;
+}
+```
+
+Other variables include `--ewf-bg`, `--ewf-text`, `--ewf-muted`, `--ewf-border`, `--ewf-panel`, `--ewf-edge`,
+`--ewf-node-bg`, `--ewf-node-border`, `--ewf-taken`, `--ewf-not-taken` and `--ewf-run-panel-height`.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/workflow/docs/images/editor-dark.png" alt="The same editor in the dark theme" width="640">
+</p>
+
+Under 900 px wide the palette folds into an **Add step** button on the canvas; under 640 px the settings panel opens
+over the canvas.
+
+## License
+
+MIT
