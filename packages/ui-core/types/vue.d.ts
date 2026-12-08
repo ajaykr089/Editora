@@ -172,6 +172,8 @@ declare module 'vue' {
     }>;
     'ui-announcer': DefineComponent<{
       politeness?: 'assertive' | 'off' | 'polite';
+      /** Do not announce the text present when it mounts. */
+      quiet?: boolean | '' | 'true' | 'false';
     }>;
     'ui-app-header': DefineComponent<{
       bordered?: boolean | '' | 'true' | 'false';
@@ -517,12 +519,20 @@ declare module 'vue' {
     }>;
     'ui-checkbox': DefineComponent<{
       checked?: boolean | '' | 'true' | 'false';
+      density?: 'comfortable' | 'compact' | 'default';
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
       indeterminate?: boolean | '' | 'true' | 'false';
       invalid?: boolean | '' | 'true' | 'false';
       loading?: boolean | '' | 'true' | 'false';
+      /** Form field name: the checkbox takes part in <form> and ui-form submissions. */
+      name?: string | true;
+      preset?: 'admin' | 'default';
+      required?: boolean | '' | 'true' | 'false';
       tabindex?: string | true;
+      /** Submitted value when checked (default "on"). */
+      value?: string | true;
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
     }>;
@@ -757,6 +767,7 @@ declare module 'vue' {
       dataError?: string | true;
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       label?: string | true;
       locale?: string | true;
       max?: string | true;
@@ -831,6 +842,7 @@ declare module 'vue' {
       nameEnd?: string | true;
       nameStart?: string | true;
       open?: boolean | '' | 'true' | 'false';
+      outsideClick?: string | true;
       rangeVariant?: 'single-field' | 'two-fields';
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
@@ -1055,6 +1067,7 @@ declare module 'vue' {
       onUiRequestClose?: (event: CustomEvent) => void;
     }>;
     'ui-dropzone': DefineComponent<{
+      surface?: string | true;
     }>;
     'ui-empty-state': DefineComponent<{
       actionLabel?: string | true;
@@ -1224,6 +1237,8 @@ declare module 'vue' {
       headless?: boolean | '' | 'true' | 'false';
       /** Dates that are not working days: `'YYYY-MM-DD'` strings, `Date`s, or `{ date, label }`. Shaded apart from `nonWorkingDays`, and the label names them in the day header. */
       holidays?: string | true;
+      /** Where the chart opens: on `'today'` (the default, when today is not on the first screen) or at the `'start'`. */
+      initialScroll?: 'start' | 'today';
       /** Translations: any subset of the labels. */
       labels?: string | true;
       /** Show a dot beside each bar that you can drag onto another bar to ask for a dependency (`onLinkCreate`). Off in a `readonly` chart. */
@@ -1245,6 +1260,7 @@ declare module 'vue' {
       sort?: 'end' | 'label' | 'none' | 'progress' | 'start';
       tasks?: string | true;
       variant?: 'contrast' | 'default';
+      virtualized?: boolean | '' | 'true' | 'false';
       /** First day of the week in the time header, as `Date#getDay` numbers it (0 is Sunday). Defaults to the locale's. */
       weekStart?: 0 | '0' | 1 | '1' | 2 | '2' | 3 | '3' | 4 | '4' | 5 | '5' | 6 | '6';
       zoom?: 'day' | 'fit' | 'month' | 'quarter' | 'week' | 'year';
@@ -1295,6 +1311,7 @@ declare module 'vue' {
       density?: 'comfortable' | 'compact' | 'default';
       elevation?: 'default' | 'high' | 'low' | 'none';
       headless?: boolean | '' | 'true' | 'false';
+      label?: string | true;
       offset?: number | `${number}`;
       open?: boolean | '' | 'true' | 'false';
       placement?: 'bottom' | 'left' | 'right' | 'top';
@@ -1356,10 +1373,12 @@ declare module 'vue' {
     'ui-inline-edit': DefineComponent<{
       disabled?: boolean | '' | 'true' | 'false';
       editing?: boolean | '' | 'true' | 'false';
+      label?: string | true;
       multiline?: boolean | '' | 'true' | 'false';
       name?: string | true;
       placeholder?: string | true;
       readonly?: string | true;
+      required?: boolean | '' | 'true' | 'false';
       value?: string | true;
       onCancel?: (event: CustomEvent) => void;
       onChange?: (event: CustomEvent) => void;
@@ -1381,6 +1400,7 @@ declare module 'vue' {
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
       floatingLabel?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
       inputmode?: string | true;
       label?: string | true;
@@ -1459,6 +1479,8 @@ declare module 'vue' {
       /** Narrow screens: `drawer` turns the sidebar into an off-canvas drawer with a backdrop, opened by AppHeader's menu button or `sidebarOpen`; `stack` puts it above the content. Defaults to `drawer` for variant="shell" and `stack` otherwise. */
       mobileSidebar?: 'drawer' | 'stack';
       mode?: 'dashboard' | 'split' | 'stack';
+      /** Accessible name of the drawer. Default "Navigation". */
+      sidebarLabel?: string | true;
       /** The drawer is open. With onSidebarOpenChange it is controlled. */
       sidebarOpen?: boolean | '' | 'true' | 'false';
       sidebarSide?: 'end' | 'start';
@@ -1560,8 +1582,12 @@ declare module 'vue' {
       time?: string | true;
     }>;
     'ui-message-scroller': DefineComponent<{
+      /** Pixels of the previous message kept visible above a new turn. */
+      anchorPeek?: number | `${number}`;
       /** Hold screen-reader announcements while a reply streams. */
       busy?: boolean | '' | 'true' | 'false';
+      initialScroll?: 'end' | 'last-anchor' | 'start';
+      jumpLabel?: string | true;
       /** Names the scrollable region (default "Messages"). */
       label?: string | true;
       noAutoScroll?: string | true;
@@ -1596,6 +1622,7 @@ declare module 'vue' {
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
       elevation?: 'high' | 'low' | 'none';
+      form?: string | true;
       label?: string | true;
       loading?: boolean | '' | 'true' | 'false';
       loadingText?: string | true;
@@ -1646,6 +1673,7 @@ declare module 'vue' {
       dataError?: string | true;
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       format?: 'grouped' | 'plain';
       inputmode?: string | true;
       invalid?: boolean | '' | 'true' | 'false';
@@ -1809,6 +1837,7 @@ declare module 'vue' {
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
       floatingLabel?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       label?: string | true;
       maxlength?: number | `${number}`;
       minlength?: number | `${number}`;
@@ -2026,6 +2055,7 @@ declare module 'vue' {
     }>;
     'ui-radio': DefineComponent<{
       checked?: boolean | '' | 'true' | 'false';
+      density?: 'comfortable' | 'compact' | 'default';
       disabled?: boolean | '' | 'true' | 'false';
       headless?: boolean | '' | 'true' | 'false';
       invalid?: boolean | '' | 'true' | 'false';
@@ -2033,12 +2063,14 @@ declare module 'vue' {
       name?: string | true;
       required?: boolean | '' | 'true' | 'false';
       tabindex?: string | true;
+      tone?: 'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning';
       value?: string | true;
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
     }>;
     'ui-radio-group': DefineComponent<{
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       headless?: string | true;
       name?: string | true;
       options?: string | true;
@@ -2134,6 +2166,7 @@ declare module 'vue' {
       disabled?: boolean | '' | 'true' | 'false';
       elevation?: 'high' | 'low' | 'none';
       error?: string | true;
+      form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
       invalid?: boolean | '' | 'true' | 'false';
       label?: string | true;
@@ -2248,6 +2281,7 @@ declare module 'vue' {
     'ui-slider': DefineComponent<{
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       format?: 'percent' | 'range' | 'value';
       headless?: boolean | '' | 'true' | 'false';
       label?: string | true;
@@ -2259,6 +2293,7 @@ declare module 'vue' {
       nameStart?: string | true;
       orientation?: 'horizontal' | 'vertical';
       range?: boolean | '' | 'true' | 'false';
+      required?: boolean | '' | 'true' | 'false';
       showValue?: boolean | '' | 'true' | 'false';
       size?: 'lg' | 'md' | 'sm';
       step?: number | `${number}`;
@@ -2403,6 +2438,7 @@ declare module 'vue' {
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
       elevation?: 'high' | 'low' | 'none';
+      form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
       label?: string | true;
       loading?: boolean | '' | 'true' | 'false';
@@ -2448,6 +2484,8 @@ declare module 'vue' {
       onSelect?: (event: CustomEvent) => void;
     }>;
     'ui-tags-input': DefineComponent<{
+      addOnBlur?: boolean | '' | 'true' | 'false';
+      allowDuplicates?: boolean | '' | 'true' | 'false';
       ariaDescribedby?: string | true;
       ariaDescription?: string | true;
       ariaLabel?: string | true;
@@ -2455,6 +2493,7 @@ declare module 'vue' {
       dataError?: string | true;
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      invalid?: boolean | '' | 'true' | 'false';
       label?: string | true;
       maxTags?: number | `${number}`;
       name?: string | true;
@@ -2486,6 +2525,7 @@ declare module 'vue' {
       density?: 'comfortable' | 'compact' | 'default';
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
       label?: string | true;
       maxRows?: number | `${number}`;
@@ -2516,6 +2556,7 @@ declare module 'vue' {
       dataError?: string | true;
       description?: string | true;
       disabled?: string | true;
+      form?: string | true;
       format?: string | true;
       label?: string | true;
       locale?: string | true;
@@ -2611,6 +2652,7 @@ declare module 'vue' {
       density?: 'comfortable' | 'compact' | 'default';
       headless?: boolean | '' | 'true' | 'false';
       loop?: boolean | '' | 'true' | 'false';
+      noLoop?: boolean | '' | 'true' | 'false';
       orientation?: 'horizontal' | 'vertical';
       size?: 'lg' | 'md' | 'sm';
       variant?: 'contrast' | 'default' | 'minimal' | 'soft';
@@ -2666,6 +2708,7 @@ declare module 'vue' {
       options?: string | true;
       radius?: number | `${number}` | string | true;
       removeActionLabel?: string | true;
+      required?: boolean | '' | 'true' | 'false';
       selectedEmptyLabel?: string | true;
       selectedLabel?: string | true;
       selectionIndicator?: 'checkbox' | 'none' | 'tick';
@@ -2690,7 +2733,9 @@ declare module 'vue' {
       disabled?: string | true;
       expanded?: string | true;
       hidden?: string | true;
+      label?: string | true;
       selected?: string | true;
+      value?: string | true;
     }>;
     'ui-visually-hidden': DefineComponent<{
       headless?: string | true;

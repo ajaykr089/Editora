@@ -1200,6 +1200,11 @@
               "name": "polite"
             }
           ]
+        },
+        {
+          "name": "quiet",
+          "description": "Do not announce the text present when it mounts.",
+          "valueSet": "v"
         }
       ],
       "references": [
@@ -3287,8 +3292,25 @@
           "valueSet": "v"
         },
         {
+          "name": "density",
+          "values": [
+            {
+              "name": "comfortable"
+            },
+            {
+              "name": "compact"
+            },
+            {
+              "name": "default"
+            }
+          ]
+        },
+        {
           "name": "disabled",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "headless",
@@ -3307,7 +3329,30 @@
           "valueSet": "v"
         },
         {
+          "name": "name",
+          "description": "Form field name: the checkbox takes part in <form> and ui-form submissions."
+        },
+        {
+          "name": "preset",
+          "values": [
+            {
+              "name": "admin"
+            },
+            {
+              "name": "default"
+            }
+          ]
+        },
+        {
+          "name": "required",
+          "valueSet": "v"
+        },
+        {
           "name": "tabindex"
+        },
+        {
+          "name": "value",
+          "description": "Submitted value when checked (default \"on\")."
         }
       ],
       "references": [
@@ -4418,6 +4463,9 @@
           "valueSet": "v"
         },
         {
+          "name": "form"
+        },
+        {
           "name": "label"
         },
         {
@@ -4749,6 +4797,9 @@
         {
           "name": "open",
           "valueSet": "v"
+        },
+        {
+          "name": "outside-click"
         },
         {
           "name": "range-variant",
@@ -5945,7 +5996,11 @@
     {
       "name": "ui-dropzone",
       "description": "Editora <ui-dropzone> element.",
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "surface"
+        }
+      ],
       "references": [
         {
           "name": "Editora docs",
@@ -6783,6 +6838,18 @@
           "description": "Dates that are not working days: `'YYYY-MM-DD'` strings, `Date`s, or `{ date, label }`. Shaded apart from `nonWorkingDays`, and the label names them in the day header."
         },
         {
+          "name": "initial-scroll",
+          "description": "Where the chart opens: on `'today'` (the default, when today is not on the first screen) or at the `'start'`.",
+          "values": [
+            {
+              "name": "start"
+            },
+            {
+              "name": "today"
+            }
+          ]
+        },
+        {
           "name": "labels",
           "description": "Translations: any subset of the labels."
         },
@@ -6881,6 +6948,10 @@
               "name": "default"
             }
           ]
+        },
+        {
+          "name": "virtualized",
+          "valueSet": "v"
         },
         {
           "name": "week-start",
@@ -7071,6 +7142,9 @@
         {
           "name": "headless",
           "valueSet": "v"
+        },
+        {
+          "name": "label"
         },
         {
           "name": "offset"
@@ -7521,6 +7595,9 @@
           "valueSet": "v"
         },
         {
+          "name": "label"
+        },
+        {
           "name": "multiline",
           "valueSet": "v"
         },
@@ -7532,6 +7609,10 @@
         },
         {
           "name": "readonly"
+        },
+        {
+          "name": "required",
+          "valueSet": "v"
         },
         {
           "name": "value"
@@ -7605,6 +7686,9 @@
         {
           "name": "floating-label",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "headless",
@@ -8061,6 +8145,10 @@
               "name": "stack"
             }
           ]
+        },
+        {
+          "name": "sidebar-label",
+          "description": "Accessible name of the drawer. Default \"Navigation\"."
         },
         {
           "name": "sidebar-open",
@@ -8756,9 +8844,30 @@
       "description": "Editora <ui-message-scroller> element.",
       "attributes": [
         {
+          "name": "anchor-peek",
+          "description": "Pixels of the previous message kept visible above a new turn."
+        },
+        {
           "name": "busy",
           "description": "Hold screen-reader announcements while a reply streams.",
           "valueSet": "v"
+        },
+        {
+          "name": "initial-scroll",
+          "values": [
+            {
+              "name": "end"
+            },
+            {
+              "name": "last-anchor"
+            },
+            {
+              "name": "start"
+            }
+          ]
+        },
+        {
+          "name": "jump-label"
         },
         {
           "name": "label",
@@ -8965,6 +9074,9 @@
               "name": "none"
             }
           ]
+        },
+        {
+          "name": "form"
         },
         {
           "name": "label"
@@ -9312,6 +9424,9 @@
         {
           "name": "disabled",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "format",
@@ -10284,6 +10399,9 @@
         {
           "name": "floating-label",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "label"
@@ -11470,6 +11588,20 @@
           "valueSet": "v"
         },
         {
+          "name": "density",
+          "values": [
+            {
+              "name": "comfortable"
+            },
+            {
+              "name": "compact"
+            },
+            {
+              "name": "default"
+            }
+          ]
+        },
+        {
           "name": "disabled",
           "valueSet": "v"
         },
@@ -11496,6 +11628,29 @@
           "name": "tabindex"
         },
         {
+          "name": "tone",
+          "values": [
+            {
+              "name": "brand"
+            },
+            {
+              "name": "danger"
+            },
+            {
+              "name": "info"
+            },
+            {
+              "name": "neutral"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "warning"
+            }
+          ]
+        },
+        {
           "name": "value"
         }
       ],
@@ -11513,6 +11668,9 @@
         {
           "name": "disabled",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "headless"
@@ -12109,6 +12267,9 @@
         },
         {
           "name": "error"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "headless",
@@ -12878,6 +13039,9 @@
           "valueSet": "v"
         },
         {
+          "name": "form"
+        },
+        {
           "name": "format",
           "values": [
             {
@@ -12929,6 +13093,10 @@
         },
         {
           "name": "range",
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
           "valueSet": "v"
         },
         {
@@ -13752,6 +13920,9 @@
           ]
         },
         {
+          "name": "form"
+        },
+        {
           "name": "headless",
           "valueSet": "v"
         },
@@ -14066,6 +14237,14 @@
       "description": "Editora <ui-tags-input> element.",
       "attributes": [
         {
+          "name": "add-on-blur",
+          "valueSet": "v"
+        },
+        {
+          "name": "allow-duplicates",
+          "valueSet": "v"
+        },
+        {
           "name": "aria-describedby"
         },
         {
@@ -14086,6 +14265,10 @@
         },
         {
           "name": "disabled",
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
           "valueSet": "v"
         },
         {
@@ -14193,6 +14376,9 @@
         {
           "name": "disabled",
           "valueSet": "v"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "headless",
@@ -14359,6 +14545,9 @@
         },
         {
           "name": "disabled"
+        },
+        {
+          "name": "form"
         },
         {
           "name": "format"
@@ -14871,6 +15060,10 @@
           "valueSet": "v"
         },
         {
+          "name": "no-loop",
+          "valueSet": "v"
+        },
+        {
           "name": "orientation",
           "values": [
             {
@@ -15154,6 +15347,10 @@
           "name": "remove-action-label"
         },
         {
+          "name": "required",
+          "valueSet": "v"
+        },
+        {
           "name": "selected-empty-label"
         },
         {
@@ -15303,7 +15500,13 @@
           "name": "hidden"
         },
         {
+          "name": "label"
+        },
+        {
           "name": "selected"
+        },
+        {
+          "name": "value"
         }
       ],
       "references": [

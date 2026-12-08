@@ -184,8 +184,10 @@ declare module 'svelte/elements' {
       trigger?: 'load' | 'manual' | 'visible' | null;
       variant?: 'contrast' | 'default' | 'gradient' | 'minimal' | 'soft' | 'solid' | null;
     };
-    'ui-announcer': Omit<HTMLAttributes<HTMLElement>, 'politeness'> & {
+    'ui-announcer': Omit<HTMLAttributes<HTMLElement>, 'politeness' | 'quiet'> & {
       politeness?: 'assertive' | 'off' | 'polite' | null;
+      /** Do not announce the text present when it mounts. */
+      quiet?: boolean | '' | 'true' | 'false' | null;
     };
     'ui-app-header': Omit<HTMLAttributes<HTMLElement>, 'bordered' | 'dense' | 'elevation' | 'headless' | 'menu-expanded' | 'radius' | 'show-menu-button' | 'size' | 'sticky' | 'tone' | 'variant'> & {
       bordered?: boolean | '' | 'true' | 'false' | null;
@@ -553,14 +555,22 @@ declare module 'svelte/elements' {
       'on:ui-point-select'?: (event: CustomEvent) => void;
       'onui-point-select'?: (event: CustomEvent) => void;
     };
-    'ui-checkbox': Omit<HTMLAttributes<HTMLElement>, 'checked' | 'disabled' | 'headless' | 'indeterminate' | 'invalid' | 'loading' | 'tabindex' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-checkbox': Omit<HTMLAttributes<HTMLElement>, 'checked' | 'density' | 'disabled' | 'form' | 'headless' | 'indeterminate' | 'invalid' | 'loading' | 'name' | 'preset' | 'required' | 'tabindex' | 'value' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       checked?: boolean | '' | 'true' | 'false' | null;
+      density?: 'comfortable' | 'compact' | 'default' | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       indeterminate?: boolean | '' | 'true' | 'false' | null;
       invalid?: boolean | '' | 'true' | 'false' | null;
       loading?: boolean | '' | 'true' | 'false' | null;
+      /** Form field name: the checkbox takes part in <form> and ui-form submissions. */
+      name?: string | true | null;
+      preset?: 'admin' | 'default' | null;
+      required?: boolean | '' | 'true' | 'false' | null;
       tabindex?: string | true | null;
+      /** Submitted value when checked (default "on"). */
+      value?: string | true | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:input'?: (event: CustomEvent) => void;
@@ -822,13 +832,14 @@ declare module 'svelte/elements' {
       'on:virtual-range-change'?: (event: CustomEvent) => void;
       'onvirtual-range-change'?: (event: CustomEvent) => void;
     };
-    'ui-date-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'value' | 'onchange' | 'on:change'> & {
+    'ui-date-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'value' | 'onchange' | 'on:change'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
       'data-error'?: string | true | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       label?: string | true | null;
       locale?: string | true | null;
       max?: string | true | null;
@@ -884,7 +895,7 @@ declare module 'svelte/elements' {
       'on:invalid'?: (event: CustomEvent) => void;
       oninvalid?: (event: CustomEvent) => void;
     };
-    'ui-date-range-picker': Omit<HTMLAttributes<HTMLElement>, 'allow-partial' | 'allow-same-day' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'bare' | 'clearable' | 'close-on-select' | 'default-open' | 'default-value' | 'disabled' | 'error' | 'hint' | 'label' | 'locale' | 'max' | 'min' | 'mode' | 'name' | 'name-end' | 'name-start' | 'open' | 'range-variant' | 'readonly' | 'required' | 'shape' | 'show-footer' | 'size' | 'state' | 'translations' | 'value' | 'variant' | 'week-start' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
+    'ui-date-range-picker': Omit<HTMLAttributes<HTMLElement>, 'allow-partial' | 'allow-same-day' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'bare' | 'clearable' | 'close-on-select' | 'default-open' | 'default-value' | 'disabled' | 'error' | 'hint' | 'label' | 'locale' | 'max' | 'min' | 'mode' | 'name' | 'name-end' | 'name-start' | 'open' | 'outside-click' | 'range-variant' | 'readonly' | 'required' | 'shape' | 'show-footer' | 'size' | 'state' | 'translations' | 'value' | 'variant' | 'week-start' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
       'allow-partial'?: boolean | '' | 'true' | 'false' | null;
       'allow-same-day'?: boolean | '' | 'true' | 'false' | null;
       'aria-describedby'?: string | true | null;
@@ -907,6 +918,7 @@ declare module 'svelte/elements' {
       'name-end'?: string | true | null;
       'name-start'?: string | true | null;
       open?: boolean | '' | 'true' | 'false' | null;
+      'outside-click'?: string | true | null;
       'range-variant'?: 'single-field' | 'two-fields' | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
@@ -1171,7 +1183,8 @@ declare module 'svelte/elements' {
       'on:ui-request-close'?: (event: CustomEvent) => void;
       'onui-request-close'?: (event: CustomEvent) => void;
     };
-    'ui-dropzone': HTMLAttributes<HTMLElement> & {
+    'ui-dropzone': Omit<HTMLAttributes<HTMLElement>, 'surface'> & {
+      surface?: string | true | null;
     };
     'ui-empty-state': Omit<HTMLAttributes<HTMLElement>, 'action-label' | 'compact' | 'description' | 'headless' | 'title' | 'tone' | 'variant'> & {
       'action-label'?: string | true | null;
@@ -1343,7 +1356,7 @@ declare module 'svelte/elements' {
       'on:validate'?: (event: CustomEvent) => void;
       onvalidate?: (event: CustomEvent) => void;
     };
-    'ui-gantt': Omit<HTMLAttributes<HTMLElement>, 'auto-summary' | 'bar-variant' | 'cascade' | 'columns' | 'creatable' | 'critical-path' | 'fill' | 'filter' | 'grid-width' | 'headless' | 'holidays' | 'labels' | 'linkable' | 'links' | 'locale' | 'max-height' | 'non-working-days' | 'readonly' | 'schedule' | 'show-today' | 'show-toolbar' | 'snap' | 'sort' | 'tasks' | 'variant' | 'week-start' | 'zoom'> & {
+    'ui-gantt': Omit<HTMLAttributes<HTMLElement>, 'auto-summary' | 'bar-variant' | 'cascade' | 'columns' | 'creatable' | 'critical-path' | 'fill' | 'filter' | 'grid-width' | 'headless' | 'holidays' | 'initial-scroll' | 'labels' | 'linkable' | 'links' | 'locale' | 'max-height' | 'non-working-days' | 'readonly' | 'schedule' | 'show-today' | 'show-toolbar' | 'snap' | 'sort' | 'tasks' | 'variant' | 'virtualized' | 'week-start' | 'zoom'> & {
       /** A parent's dates follow its children (the earliest start to the latest end), and so does its progress when it has none of its own. */
       'auto-summary'?: boolean | '' | 'true' | 'false' | null;
       'bar-variant'?: 'glass' | 'outline' | 'soft' | 'solid' | 'striped' | null;
@@ -1363,6 +1376,8 @@ declare module 'svelte/elements' {
       headless?: boolean | '' | 'true' | 'false' | null;
       /** Dates that are not working days: `'YYYY-MM-DD'` strings, `Date`s, or `{ date, label }`. Shaded apart from `nonWorkingDays`, and the label names them in the day header. */
       holidays?: string | true | null;
+      /** Where the chart opens: on `'today'` (the default, when today is not on the first screen) or at the `'start'`. */
+      'initial-scroll'?: 'start' | 'today' | null;
       /** Translations: any subset of the labels. */
       labels?: string | true | null;
       /** Show a dot beside each bar that you can drag onto another bar to ask for a dependency (`onLinkCreate`). Off in a `readonly` chart. */
@@ -1384,6 +1399,7 @@ declare module 'svelte/elements' {
       sort?: 'end' | 'label' | 'none' | 'progress' | 'start' | null;
       tasks?: string | true | null;
       variant?: 'contrast' | 'default' | null;
+      virtualized?: boolean | '' | 'true' | 'false' | null;
       /** First day of the week in the time header, as `Date#getDay` numbers it (0 is Sunday). Defaults to the locale's. */
       'week-start'?: 0 | '0' | 1 | '1' | 2 | '2' | 3 | '3' | 4 | '4' | 5 | '5' | 6 | '6' | null;
       zoom?: 'day' | 'fit' | 'month' | 'quarter' | 'week' | 'year' | null;
@@ -1443,12 +1459,13 @@ declare module 'svelte/elements' {
       /** Visual size, independent of the level. */
       size?: '2xl' | '3xl' | '4xl' | 'lg' | 'md' | 'sm' | 'xl' | 'xs' | null;
     };
-    'ui-hover-card': Omit<HTMLAttributes<HTMLElement>, 'close-delay' | 'delay' | 'density' | 'elevation' | 'headless' | 'offset' | 'open' | 'placement' | 'shape' | 'tone' | 'variant' | 'onchange' | 'on:change' | 'onclose' | 'on:close'> & {
+    'ui-hover-card': Omit<HTMLAttributes<HTMLElement>, 'close-delay' | 'delay' | 'density' | 'elevation' | 'headless' | 'label' | 'offset' | 'open' | 'placement' | 'shape' | 'tone' | 'variant' | 'onchange' | 'on:change' | 'onclose' | 'on:close'> & {
       'close-delay'?: number | `${number}` | null;
       delay?: number | `${number}` | null;
       density?: 'comfortable' | 'compact' | 'default' | null;
       elevation?: 'default' | 'high' | 'low' | 'none' | null;
       headless?: boolean | '' | 'true' | 'false' | null;
+      label?: string | true | null;
       offset?: number | `${number}` | null;
       open?: boolean | '' | 'true' | 'false' | null;
       placement?: 'bottom' | 'left' | 'right' | 'top' | null;
@@ -1513,13 +1530,15 @@ declare module 'svelte/elements' {
       tone?: 'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning' | null;
       variant?: 'contrast' | 'glass' | 'minimal' | 'soft' | 'solid' | 'surface' | null;
     };
-    'ui-inline-edit': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'editing' | 'multiline' | 'name' | 'placeholder' | 'readonly' | 'value' | 'oncancel' | 'on:cancel' | 'onchange' | 'on:change'> & {
+    'ui-inline-edit': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'editing' | 'label' | 'multiline' | 'name' | 'placeholder' | 'readonly' | 'required' | 'value' | 'oncancel' | 'on:cancel' | 'onchange' | 'on:change'> & {
       disabled?: boolean | '' | 'true' | 'false' | null;
       editing?: boolean | '' | 'true' | 'false' | null;
+      label?: string | true | null;
       multiline?: boolean | '' | 'true' | 'false' | null;
       name?: string | true | null;
       placeholder?: string | true | null;
       readonly?: string | true | null;
+      required?: boolean | '' | 'true' | 'false' | null;
       value?: string | true | null;
       'on:cancel'?: (event: CustomEvent) => void;
       oncancel?: (event: CustomEvent) => void;
@@ -1530,7 +1549,7 @@ declare module 'svelte/elements' {
       'on:save'?: (event: CustomEvent) => void;
       onsave?: (event: CustomEvent) => void;
     };
-    'ui-input': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'autofocus' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'floating-label' | 'headless' | 'inputmode' | 'label' | 'max' | 'maxlength' | 'min' | 'minlength' | 'name' | 'pattern' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'shape' | 'size' | 'spellcheck' | 'step' | 'tone' | 'type' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-input': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'autofocus' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'floating-label' | 'form' | 'headless' | 'inputmode' | 'label' | 'max' | 'maxlength' | 'min' | 'minlength' | 'name' | 'pattern' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'shape' | 'size' | 'spellcheck' | 'step' | 'tone' | 'type' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -1545,6 +1564,7 @@ declare module 'svelte/elements' {
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       'floating-label'?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       inputmode?: string | true | null;
       label?: string | true | null;
@@ -1617,7 +1637,7 @@ declare module 'svelte/elements' {
       'on:focus'?: (event: CustomEvent) => void;
       onfocus?: (event: CustomEvent) => void;
     };
-    'ui-layout': Omit<HTMLAttributes<HTMLElement>, 'aside-width' | 'collapsed' | 'density' | 'drawer-breakpoint' | 'headless' | 'inset' | 'max-width' | 'mobile-sidebar' | 'mode' | 'sidebar-open' | 'sidebar-side' | 'sidebar-width' | 'variant'> & {
+    'ui-layout': Omit<HTMLAttributes<HTMLElement>, 'aside-width' | 'collapsed' | 'density' | 'drawer-breakpoint' | 'headless' | 'inset' | 'max-width' | 'mobile-sidebar' | 'mode' | 'sidebar-label' | 'sidebar-open' | 'sidebar-side' | 'sidebar-width' | 'variant'> & {
       'aside-width'?: string | true | null;
       collapsed?: boolean | '' | 'true' | 'false' | null;
       density?: 'comfortable' | 'compact' | 'default' | null;
@@ -1630,6 +1650,8 @@ declare module 'svelte/elements' {
       /** Narrow screens: `drawer` turns the sidebar into an off-canvas drawer with a backdrop, opened by AppHeader's menu button or `sidebarOpen`; `stack` puts it above the content. Defaults to `drawer` for variant="shell" and `stack` otherwise. */
       'mobile-sidebar'?: 'drawer' | 'stack' | null;
       mode?: 'dashboard' | 'split' | 'stack' | null;
+      /** Accessible name of the drawer. Default "Navigation". */
+      'sidebar-label'?: string | true | null;
       /** The drawer is open. With onSidebarOpenChange it is controlled. */
       'sidebar-open'?: boolean | '' | 'true' | 'false' | null;
       'sidebar-side'?: 'end' | 'start' | null;
@@ -1742,9 +1764,13 @@ declare module 'svelte/elements' {
       /** Shown as given. */
       time?: string | true | null;
     };
-    'ui-message-scroller': Omit<HTMLAttributes<HTMLElement>, 'busy' | 'label' | 'no-auto-scroll'> & {
+    'ui-message-scroller': Omit<HTMLAttributes<HTMLElement>, 'anchor-peek' | 'busy' | 'initial-scroll' | 'jump-label' | 'label' | 'no-auto-scroll'> & {
+      /** Pixels of the previous message kept visible above a new turn. */
+      'anchor-peek'?: number | `${number}` | null;
       /** Hold screen-reader announcements while a reply streams. */
       busy?: boolean | '' | 'true' | 'false' | null;
+      'initial-scroll'?: 'end' | 'last-anchor' | 'start' | null;
+      'jump-label'?: string | true | null;
       /** Names the scrollable region (default "Messages"). */
       label?: string | true | null;
       'no-auto-scroll'?: string | true | null;
@@ -1772,7 +1798,7 @@ declare module 'svelte/elements' {
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
     };
-    'ui-multi-select': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'clearable' | 'data-error' | 'density' | 'description' | 'disabled' | 'elevation' | 'label' | 'loading' | 'loading-text' | 'max-selections' | 'name' | 'open' | 'option-border' | 'option-radius' | 'options' | 'placeholder' | 'radius' | 'readonly' | 'render-limit' | 'required' | 'selection-indicator' | 'shape' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
+    'ui-multi-select': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'clearable' | 'data-error' | 'density' | 'description' | 'disabled' | 'elevation' | 'form' | 'label' | 'loading' | 'loading-text' | 'max-selections' | 'name' | 'open' | 'option-border' | 'option-radius' | 'options' | 'placeholder' | 'radius' | 'readonly' | 'render-limit' | 'required' | 'selection-indicator' | 'shape' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -1782,6 +1808,7 @@ declare module 'svelte/elements' {
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       elevation?: 'high' | 'low' | 'none' | null;
+      form?: string | true | null;
       label?: string | true | null;
       loading?: boolean | '' | 'true' | 'false' | null;
       'loading-text'?: string | true | null;
@@ -1825,7 +1852,7 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-number-field': Omit<HTMLAttributes<HTMLElement>, 'allow-wheel' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'clamp-on-blur' | 'data-error' | 'description' | 'disabled' | 'format' | 'inputmode' | 'invalid' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'placeholder' | 'precision' | 'readonly' | 'required' | 'show-steppers' | 'size' | 'step' | 'value' | 'variant' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
+    'ui-number-field': Omit<HTMLAttributes<HTMLElement>, 'allow-wheel' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'clamp-on-blur' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'inputmode' | 'invalid' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'placeholder' | 'precision' | 'readonly' | 'required' | 'show-steppers' | 'size' | 'step' | 'value' | 'variant' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
       'allow-wheel'?: boolean | '' | 'true' | 'false' | null;
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
@@ -1835,6 +1862,7 @@ declare module 'svelte/elements' {
       'data-error'?: string | true | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       format?: 'grouped' | 'plain' | null;
       inputmode?: string | true | null;
       invalid?: boolean | '' | 'true' | 'false' | null;
@@ -1993,7 +2021,7 @@ declare module 'svelte/elements' {
       'on:resize-start'?: (event: CustomEvent) => void;
       'onresize-start'?: (event: CustomEvent) => void;
     };
-    'ui-password-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'autofocus' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'floating-label' | 'label' | 'maxlength' | 'minlength' | 'name' | 'pattern' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'revealable' | 'shape' | 'show-strength' | 'size' | 'spellcheck' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-password-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'autofocus' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'floating-label' | 'form' | 'label' | 'maxlength' | 'minlength' | 'name' | 'pattern' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'revealable' | 'shape' | 'show-strength' | 'size' | 'spellcheck' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2008,6 +2036,7 @@ declare module 'svelte/elements' {
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       'floating-label'?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       label?: string | true | null;
       maxlength?: number | `${number}` | null;
       minlength?: number | `${number}` | null;
@@ -2257,8 +2286,9 @@ declare module 'svelte/elements' {
       'on:toggle'?: (event: CustomEvent) => void;
       ontoggle?: (event: CustomEvent) => void;
     };
-    'ui-radio': Omit<HTMLAttributes<HTMLElement>, 'checked' | 'disabled' | 'headless' | 'invalid' | 'loading' | 'name' | 'required' | 'tabindex' | 'value' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-radio': Omit<HTMLAttributes<HTMLElement>, 'checked' | 'density' | 'disabled' | 'headless' | 'invalid' | 'loading' | 'name' | 'required' | 'tabindex' | 'tone' | 'value' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       checked?: boolean | '' | 'true' | 'false' | null;
+      density?: 'comfortable' | 'compact' | 'default' | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       invalid?: boolean | '' | 'true' | 'false' | null;
@@ -2266,14 +2296,16 @@ declare module 'svelte/elements' {
       name?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
       tabindex?: string | true | null;
+      tone?: 'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning' | null;
       value?: string | true | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:input'?: (event: CustomEvent) => void;
       oninput?: (event: CustomEvent) => void;
     };
-    'ui-radio-group': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'headless' | 'name' | 'options' | 'orientation' | 'required' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-radio-group': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'form' | 'headless' | 'name' | 'options' | 'orientation' | 'required' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       headless?: string | true | null;
       name?: string | true | null;
       options?: string | true | null;
@@ -2367,7 +2399,7 @@ declare module 'svelte/elements' {
       tone?: 'brand' | 'danger' | 'info' | 'neutral' | 'success' | 'warning' | null;
       variant?: 'contrast' | 'default' | 'elevated' | 'gradient' | 'muted' | 'outline' | 'surface' | null;
     };
-    'ui-select': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'check-placement' | 'close-on-scroll' | 'data-invalid' | 'data-valid' | 'density' | 'description' | 'disabled' | 'elevation' | 'error' | 'headless' | 'invalid' | 'label' | 'loading' | 'name' | 'option-border' | 'placeholder' | 'radius' | 'required' | 'shape' | 'show-check' | 'size' | 'tabindex' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-select': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'check-placement' | 'close-on-scroll' | 'data-invalid' | 'data-valid' | 'density' | 'description' | 'disabled' | 'elevation' | 'error' | 'form' | 'headless' | 'invalid' | 'label' | 'loading' | 'name' | 'option-border' | 'placeholder' | 'radius' | 'required' | 'shape' | 'show-check' | 'size' | 'tabindex' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2380,6 +2412,7 @@ declare module 'svelte/elements' {
       disabled?: boolean | '' | 'true' | 'false' | null;
       elevation?: 'high' | 'low' | 'none' | null;
       error?: string | true | null;
+      form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       invalid?: boolean | '' | 'true' | 'false' | null;
       label?: string | true | null;
@@ -2503,9 +2536,10 @@ declare module 'svelte/elements' {
       variant?: 'avatar' | 'badge' | 'button' | 'circle' | 'pill' | 'rect' | 'text' | null;
       width?: string | true | null;
     };
-    'ui-slider': Omit<HTMLAttributes<HTMLElement>, 'description' | 'disabled' | 'format' | 'headless' | 'label' | 'marks' | 'max' | 'min' | 'name' | 'name-end' | 'name-start' | 'orientation' | 'range' | 'show-value' | 'size' | 'step' | 'tone' | 'value' | 'value-end' | 'value-start' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-slider': Omit<HTMLAttributes<HTMLElement>, 'description' | 'disabled' | 'form' | 'format' | 'headless' | 'label' | 'marks' | 'max' | 'min' | 'name' | 'name-end' | 'name-start' | 'orientation' | 'range' | 'required' | 'show-value' | 'size' | 'step' | 'tone' | 'value' | 'value-end' | 'value-start' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       format?: 'percent' | 'range' | 'value' | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       label?: string | true | null;
@@ -2517,6 +2551,7 @@ declare module 'svelte/elements' {
       'name-start'?: string | true | null;
       orientation?: 'horizontal' | 'vertical' | null;
       range?: boolean | '' | 'true' | 'false' | null;
+      required?: boolean | '' | 'true' | 'false' | null;
       'show-value'?: boolean | '' | 'true' | 'false' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       step?: number | `${number}` | null;
@@ -2671,12 +2706,13 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-switch': Omit<HTMLAttributes<HTMLElement>, 'aria-label' | 'checked' | 'description' | 'disabled' | 'elevation' | 'headless' | 'label' | 'loading' | 'name' | 'required' | 'shape' | 'size' | 'tabindex' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-switch': Omit<HTMLAttributes<HTMLElement>, 'aria-label' | 'checked' | 'description' | 'disabled' | 'elevation' | 'form' | 'headless' | 'label' | 'loading' | 'name' | 'required' | 'shape' | 'size' | 'tabindex' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-label'?: string | true | null;
       checked?: boolean | '' | 'true' | 'false' | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
       elevation?: 'high' | 'low' | 'none' | null;
+      form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       label?: string | true | null;
       loading?: boolean | '' | 'true' | 'false' | null;
@@ -2728,7 +2764,9 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-tags-input': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'counter' | 'data-error' | 'description' | 'disabled' | 'label' | 'max-tags' | 'name' | 'placeholder' | 'readonly' | 'required' | 'value' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-tags-input': Omit<HTMLAttributes<HTMLElement>, 'add-on-blur' | 'allow-duplicates' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'counter' | 'data-error' | 'description' | 'disabled' | 'invalid' | 'label' | 'max-tags' | 'name' | 'placeholder' | 'readonly' | 'required' | 'value' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+      'add-on-blur'?: boolean | '' | 'true' | 'false' | null;
+      'allow-duplicates'?: boolean | '' | 'true' | 'false' | null;
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2736,6 +2774,7 @@ declare module 'svelte/elements' {
       'data-error'?: string | true | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      invalid?: boolean | '' | 'true' | 'false' | null;
       label?: string | true | null;
       'max-tags'?: number | `${number}` | null;
       name?: string | true | null;
@@ -2756,7 +2795,7 @@ declare module 'svelte/elements' {
       /** Clamp to this many lines. */
       lines?: number | `${number}` | null;
     };
-    'ui-textarea': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'autosize' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'headless' | 'label' | 'max-rows' | 'maxlength' | 'minlength' | 'name' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'resize' | 'rows' | 'show-count' | 'size' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-textarea': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'autosize' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'form' | 'headless' | 'label' | 'max-rows' | 'maxlength' | 'minlength' | 'name' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'resize' | 'rows' | 'show-count' | 'size' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2771,6 +2810,7 @@ declare module 'svelte/elements' {
       density?: 'comfortable' | 'compact' | 'default' | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       label?: string | true | null;
       'max-rows'?: number | `${number}` | null;
@@ -2798,13 +2838,14 @@ declare module 'svelte/elements' {
       'on:input'?: (event: CustomEvent) => void;
       oninput?: (event: CustomEvent) => void;
     };
-    'ui-time-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'format' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'seconds' | 'value' | 'onchange' | 'on:change'> & {
+    'ui-time-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'seconds' | 'value' | 'onchange' | 'on:change'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
       'data-error'?: string | true | null;
       description?: string | true | null;
       disabled?: string | true | null;
+      form?: string | true | null;
       format?: string | true | null;
       label?: string | true | null;
       locale?: string | true | null;
@@ -2905,11 +2946,12 @@ declare module 'svelte/elements' {
       'on:input'?: (event: CustomEvent) => void;
       oninput?: (event: CustomEvent) => void;
     };
-    'ui-toolbar': Omit<HTMLAttributes<HTMLElement>, 'aria-label' | 'density' | 'headless' | 'loop' | 'orientation' | 'size' | 'variant' | 'wrap'> & {
+    'ui-toolbar': Omit<HTMLAttributes<HTMLElement>, 'aria-label' | 'density' | 'headless' | 'loop' | 'no-loop' | 'orientation' | 'size' | 'variant' | 'wrap'> & {
       'aria-label'?: string | true | null;
       density?: 'comfortable' | 'compact' | 'default' | null;
       headless?: boolean | '' | 'true' | 'false' | null;
       loop?: boolean | '' | 'true' | 'false' | null;
+      'no-loop'?: boolean | '' | 'true' | 'false' | null;
       orientation?: 'horizontal' | 'vertical' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       variant?: 'contrast' | 'default' | 'minimal' | 'soft' | null;
@@ -2956,7 +2998,7 @@ declare module 'svelte/elements' {
       'on:toggle'?: (event: CustomEvent) => void;
       ontoggle?: (event: CustomEvent) => void;
     };
-    'ui-transfer-list': Omit<HTMLAttributes<HTMLElement>, 'add-action-label' | 'available-empty-label' | 'available-label' | 'description' | 'disabled' | 'elevation' | 'error' | 'label' | 'name' | 'options' | 'radius' | 'remove-action-label' | 'selected-empty-label' | 'selected-label' | 'selection-indicator' | 'show-action-counts' | 'show-action-labels' | 'show-panel-counts' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
+    'ui-transfer-list': Omit<HTMLAttributes<HTMLElement>, 'add-action-label' | 'available-empty-label' | 'available-label' | 'description' | 'disabled' | 'elevation' | 'error' | 'label' | 'name' | 'options' | 'radius' | 'remove-action-label' | 'required' | 'selected-empty-label' | 'selected-label' | 'selection-indicator' | 'show-action-counts' | 'show-action-labels' | 'show-panel-counts' | 'size' | 'tone' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
       'add-action-label'?: string | true | null;
       'available-empty-label'?: string | true | null;
       'available-label'?: string | true | null;
@@ -2969,6 +3011,7 @@ declare module 'svelte/elements' {
       options?: string | true | null;
       radius?: number | `${number}` | string | true | null;
       'remove-action-label'?: string | true | null;
+      required?: boolean | '' | 'true' | 'false' | null;
       'selected-empty-label'?: string | true | null;
       'selected-label'?: string | true | null;
       'selection-indicator'?: 'checkbox' | 'none' | 'tick' | null;
@@ -2992,11 +3035,13 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-tree-item': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'expanded' | 'hidden' | 'selected'> & {
+    'ui-tree-item': Omit<HTMLAttributes<HTMLElement>, 'disabled' | 'expanded' | 'hidden' | 'label' | 'selected' | 'value'> & {
       disabled?: string | true | null;
       expanded?: string | true | null;
       hidden?: string | true | null;
+      label?: string | true | null;
       selected?: string | true | null;
+      value?: string | true | null;
     };
     'ui-visually-hidden': Omit<HTMLAttributes<HTMLElement>, 'headless'> & {
       headless?: string | true | null;
