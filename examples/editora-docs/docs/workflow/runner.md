@@ -79,10 +79,12 @@ run starts at.
 
 - It starts at the trigger: the step whose step type has `kind: "trigger"`. Pass `start` when several triggers could
   start the workflow, or without `stepTypes`, when the first step is not clear.
-- Steps run one at a time. After a step, its lines are followed: all of them, or the ones its `branch` names. A
-  condition must answer `branch`; its Yes line is the line labelled Yes (or the first line, if the labels were
-  renamed).
+- After a step, its lines are followed: all of them, or the ones its `branch` names. A condition must answer
+  `branch`; its Yes line is the line labelled Yes (or the first line, if the labels were renamed).
+- Steps on different branches run at the same time, and each branch runs in order. `concurrency` limits how many
+  steps run at once; `concurrency: 1` runs one at a time.
 - A step that two branches lead into runs once, after every line into it has either been taken or ruled out.
+- When a step stops the run, steps already running on other branches finish, and no new one starts.
 - A line back to an earlier step is a loop: the steps after it run again. `maxSteps` (default 500) stops a workflow
   that would loop forever. A line back into the trigger is never followed: a new submission starts a new run.
 - A turned-off step (`disabled: true`) is passed over: its handler is not called and its lines are followed. A
@@ -133,7 +135,7 @@ Resume with the same workflow the run started with.
 
 ## Cancelling and watching a run
 
-Pass an `AbortSignal` as `signal` to cancel. The step running gets it too, and the run ends with outcome `cancelled`.
+Pass an `AbortSignal` as `signal` to cancel. Every step running gets it too, and the run ends with outcome `cancelled`.
 
 `onUpdate(run)` is called as each step starts and ends. In a page, pass it to the builder to watch the run as it goes:
 
@@ -151,6 +153,7 @@ await runWorkflow(workflow, { steps, stepTypes, onUpdate: (run) => builder.setOp
 | `start` | The step to start at |
 | `signal` | Cancels the run |
 | `onUpdate(run)` | The run so far, as each step starts and ends |
+| `concurrency` | How many steps may run at the same time. Default: no limit |
 | `maxSteps` | Stops a loop that never ends. Default 500 |
 | `runId`, `label` | The run's id, and the text after the workflow title ("Run #12") |
 | `labels` | The runner's text: Yes and No line labels, run statuses, log lines |

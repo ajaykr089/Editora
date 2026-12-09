@@ -221,8 +221,8 @@ builder.setOptions({ mode: 'run', run: result.run });
 A step that waits for someone, such as an approval, returns `{ wait: true }`: the run returns with outcome `waiting`
 and a `state` that is plain JSON. Keep it, and finish the step when the answer comes with
 `resumeWorkflow(workflow, state, stepId, { branch: 'Approved' }, options)`. `signal` cancels a run, and `onUpdate(run)`
-reports each step as it starts and ends, for a live run view. Steps run one at a time; a step that two branches lead
-into runs once; `maxSteps` (default 500) stops a loop that never ends. See
+reports each step as it starts and ends, for a live run view. Steps on different branches run at the same time
+(`concurrency` limits how many); a step that two branches lead into runs once; `maxSteps` (default 500) stops a loop that never ends. See
 [Running workflows](https://editora-ecosystem.netlify.app/docs/workflow/runner).
 
 ## Step types

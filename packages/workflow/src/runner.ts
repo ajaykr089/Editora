@@ -108,6 +108,11 @@ export interface WorkflowRunOptions {
   onUpdate?: (run: WorkflowRun) => void;
   /** Stops a workflow that would loop forever. Default 500 steps. */
   maxSteps?: number;
+  /**
+   * How many steps may run at the same time. Steps on different branches run together (each branch still runs in
+   * order); `1` runs one step at a time. Default: no limit.
+   */
+  concurrency?: number;
   runId?: string;
   /** Shown after the workflow title, such as "Run #12". */
   label?: string;
@@ -268,6 +273,8 @@ class Runner {
   private readonly now: () => number;
   private error?: { nodeId?: string; message: string };
   private stopped = false;
+  /** Goes up each time a loop starts a step again: a result from an earlier time round is dropped. */
+  private readonly generation = new Map<string, number>();
 
   constructor(
     private readonly graph: WorkflowGraph,
@@ -386,6 +393,7 @@ class Runner {
       }
     }
     for (const id of region) {
+      this.generation.set(id, (this.generation.get(id) ?? 0) + 1);
       delete this.state.nodes[id];
       if (id !== target) delete this.state.steps[id];
       for (const e of this.into.get(id) ?? []) if (region.has(e.from)) delete this.state.edges[e.id];
@@ -436,24 +444,42 @@ class Runner {
     return result;
   }
 
+  /**
+   * Starts queued steps, up to `concurrency` at once, until nothing is left. When the run stops (a failure, the step
+   * limit, cancelling), steps already running finish, and no new one starts.
+   */
   async drain(): Promise<void> {
     const max = this.opts.maxSteps ?? 500;
-    while (this.state.queue.length && !this.stopped) {
-      if (this.signal.aborted) {
-        this.error = { message: this.labels.cancelled };
-        break;
+    const limit = Math.max(1, Math.floor(Number(this.opts.concurrency ?? Infinity)) || 1);
+    const running = new Set<Promise<void>>();
+    for (;;) {
+      while (!this.stopped && this.state.queue.length && running.size < limit) {
+        if (this.signal.aborted) {
+          this.fail({ message: this.labels.cancelled });
+          break;
+        }
+        const id = this.state.queue.shift()!;
+        if (this.state.count >= max) {
+          this.fail({ nodeId: id, message: fill(this.labels.tooManySteps, { count: max }) });
+          break;
+        }
+        this.state.count += 1;
+        const task: Promise<void> = this.runStep(this.nodes.get(id)!).finally(() => running.delete(task));
+        running.add(task);
       }
-      const id = this.state.queue.shift()!;
-      if (this.state.count >= max) {
-        this.error = { nodeId: id, message: fill(this.labels.tooManySteps, { count: max }) };
-        break;
-      }
-      this.state.count += 1;
-      await this.runStep(this.nodes.get(id)!);
+      if (!running.size) break;
+      await Promise.race(running);
     }
   }
 
+  /** Ends the run with its first problem. */
+  private fail(error: { nodeId?: string; message: string }): void {
+    this.error ??= error;
+    this.stopped = true;
+  }
+
   private async runStep(node: WorkflowNode): Promise<void> {
+    const generation = this.generation.get(node.id) ?? 0;
     const at = this.now() - this.state.startedAt;
     const again = this.state.steps[node.id];
     if (node.disabled) {
@@ -517,6 +543,8 @@ class Runner {
         }
       }
     }
+    // A loop started this step again while it ran: this result is from the time before.
+    if ((this.generation.get(node.id) ?? 0) !== generation) return;
     const step = this.state.steps[node.id];
     step.duration = Math.max(0, this.now() - this.state.startedAt - at);
     if (failure !== null) this.failed(node, step, failure);
@@ -591,8 +619,7 @@ class Runner {
     this.state.nodes[node.id] = 'done';
     if (this.signal.aborted) {
       step.statusLabel = this.labels.cancelled;
-      this.error = { nodeId: node.id, message: this.labels.cancelled };
-      this.stopped = true;
+      this.fail({ nodeId: node.id, message: this.labels.cancelled });
       return;
     }
     const then = node.onError?.then ?? 'stop';
@@ -603,8 +630,7 @@ class Runner {
     } else if (then === 'branch' && errorLines.length) {
       this.follow(node, errorLines);
     } else {
-      this.error = { nodeId: node.id, message };
-      this.stopped = true;
+      this.fail({ nodeId: node.id, message });
     }
   }
 
@@ -654,7 +680,7 @@ function startOf(graph: WorkflowGraph, opts: WorkflowRunOptions): string {
 let runCounter = 0;
 
 /**
- * Runs a workflow: from its trigger (or `start`), one step at a time, through the lines each step leads to. Resolves
+ * Runs a workflow: from its trigger (or `start`), through the lines each step leads to, branches side by side. Resolves
  * when the run succeeds, fails, is cancelled or waits; it does not reject because a step failed.
  */
 export async function runWorkflow(graph: WorkflowGraph, options: WorkflowRunOptions): Promise<WorkflowRunResult> {

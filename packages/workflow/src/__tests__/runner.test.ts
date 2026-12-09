@@ -339,6 +339,162 @@ describe('waiting, cancelling and updates', () => {
   });
 });
 
+describe('branches side by side', () => {
+  /** A promise you settle from outside, to hold a step open. */
+  function gate() {
+    let open!: () => void;
+    const done = new Promise<void>((r) => (open = r));
+    return { open, done };
+  }
+  const fan: WorkflowGraph = {
+    nodes: [n('t', 'trigger'), n('a'), n('b'), n('c'), n('join', 'last')],
+    edges: [e('t', 'a'), e('t', 'b'), e('t', 'c'), e('a', 'join'), e('b', 'join'), e('c', 'join')],
+  };
+
+  it('runs steps on different branches at the same time, then the step they join once', async () => {
+    const gates = { a: gate(), b: gate(), c: gate() } as Record<string, ReturnType<typeof gate>>;
+    const started: string[] = [];
+    const finished: string[] = [];
+    const last = vi.fn();
+    const run = runWorkflow(fan, {
+      steps: {
+        task: async ({ node }) => {
+          started.push(node.id);
+          await gates[node.id].done;
+          finished.push(node.id);
+        },
+        last,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    // All three are under way before any has finished.
+    expect(started).toEqual(['a', 'b', 'c']);
+    expect(finished).toEqual([]);
+    gates.c.open();
+    gates.a.open();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(last).not.toHaveBeenCalled();
+    gates.b.open();
+    const result = await run;
+    expect(finished).toEqual(['c', 'a', 'b']);
+    expect(last).toHaveBeenCalledTimes(1);
+    expect(result.outcome).toBe('succeeded');
+  });
+
+  it('keeps to concurrency', async () => {
+    let now = 0;
+    let most = 0;
+    const steps = {
+      task: async ({ sleep }: { sleep: (ms: number) => Promise<void> }) => {
+        now++;
+        most = Math.max(most, now);
+        await sleep(5);
+        now--;
+      },
+      last: () => {},
+    };
+    await runWorkflow(fan, { steps, concurrency: 2 });
+    expect(most).toBe(2);
+    most = 0;
+    await runWorkflow(fan, { steps, concurrency: 1 });
+    expect(most).toBe(1);
+    most = 0;
+    await runWorkflow(fan, { steps });
+    expect(most).toBe(3);
+  });
+
+  it('a failure stops the run: steps already running finish, no new one starts', async () => {
+    const hold = gate();
+    const after = vi.fn();
+    const graph: WorkflowGraph = {
+      nodes: [n('t', 'trigger'), n('bad', 'boom'), n('slow', 'slow'), n('next', 'after')],
+      edges: [e('t', 'bad'), e('t', 'slow'), e('slow', 'next')],
+    };
+    const run = runWorkflow(graph, {
+      steps: {
+        boom: () => Promise.reject(new Error('first')),
+        slow: async () => {
+          await hold.done;
+          return { summary: 'finished anyway' };
+        },
+        after,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    hold.open();
+    const result = await run;
+    expect(result.outcome).toBe('failed');
+    expect(result.error).toEqual({ nodeId: 'bad', message: 'first' });
+    expect(result.run.steps.slow).toMatchObject({ status: 'success', summary: 'finished anyway' });
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it('cancelling reaches every step that is running', async () => {
+    const controller = new AbortController();
+    const signals: AbortSignal[] = [];
+    const run = runWorkflow(fan, {
+      signal: controller.signal,
+      steps: {
+        task: ({ signal, sleep }) => {
+          signals.push(signal);
+          return sleep(60_000);
+        },
+        last: () => {},
+      },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    const result = await run;
+    expect(signals).toHaveLength(3);
+    expect(signals.every((x) => x.aborted)).toBe(true);
+    expect(result.outcome).toBe('cancelled');
+    expect(Object.values(result.run.steps).filter((x) => x.statusLabel === 'Cancelled')).toHaveLength(3);
+  });
+
+  it('a loop that starts again drops the result of a step still running from the time before', async () => {
+    // t -> top; top -> fast -> check; top -> slow; check -(Yes)-> top (loop); check -(No)-> end; slow -> end
+    const graph: WorkflowGraph = {
+      nodes: [n('t', 'trigger'), n('top'), n('fast'), n('slow', 'slow'), n('check', 'check'), n('end', 'last')],
+      edges: [
+        e('t', 'top'),
+        e('top', 'fast'),
+        e('top', 'slow'),
+        e('fast', 'check'),
+        e('check', 'top', { label: 'Yes', dashed: true }),
+        e('check', 'end', { label: 'No' }),
+        e('slow', 'end'),
+      ],
+    };
+    const holds = [gate(), gate()];
+    let slowCalls = 0;
+    let checks = 0;
+    const end = vi.fn();
+    const run = runWorkflow(graph, {
+      steps: {
+        task: () => {},
+        slow: async () => {
+          const mine = slowCalls++;
+          await holds[mine].done;
+          return { summary: `slow ${mine + 1}` };
+        },
+        check: () => ({ branch: checks++ === 0 }),
+        last: end,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    // The loop has gone round once: slow started twice; let the first (stale) one finish, then the second.
+    expect(slowCalls).toBe(2);
+    holds[0].open();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(end).not.toHaveBeenCalled();
+    holds[1].open();
+    const result = await run;
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(result.run.steps.slow.summary).toBe('slow 2');
+    expect(result.outcome).toBe('succeeded');
+  });
+});
+
 describe('helpers', () => {
   it('lookupValue reads exact names first, then into nested objects', () => {
     const values = { 'review.score': 72, review: { score: 1, notes: ['a'] }, secrets: { cms: { token: 'x' } } };
