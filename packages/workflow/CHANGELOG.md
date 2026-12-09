@@ -1,5 +1,18 @@
 # @editora/workflow
 
+## 0.2.0
+
+### Minor Changes
+
+- 9f1ef8b: Steps can be turned off (from the right-click menu, the panel's More menu or `setStepsDisabled`): they are drawn faded, their settings are not checked, and `node.disabled` tells your runner to pass over them. With `errorHandling` (on the builder, the `error-handling` attribute, or per step type) a step gets a "When this step fails" section: retries, the wait between them, and then stop, carry on, or follow an error line drawn from the step's red port. These are stored as `node.onError` and `edge.onError`.
+- 03b78d2: Text fields can take `{{ values }}` from earlier steps: with `expressions: true` on a field (or the builder's `expressions` option), typing `{{` lists the outputs of the steps before it, nearest first, to pick with the arrow keys and Enter, and a name no earlier step makes is flagged. The list shows the first 8 matches; typing narrows it. The `values` option adds names your runner provides everywhere, such as `{ name: 'workflow.id' }`, and a name ending in `.*` (`secrets.*`) accepts anything under it. The built-in Send email, Request changes and HTTP request fields take values. `expressionNames(text)` and `WORKFLOW_EXPRESSION` help a runner fill them in.
+- 11d70cc: Work on several steps at once. Shift- or ⌘-click adds a step to the selection, Shift-drag on the canvas draws a selection box and ⌘A selects every step. Dragging, the arrow keys, Delete and ⌘D act on all of them, and the panel lists them. ⌘C, ⌘X and ⌘V copy, cut and paste steps with the lines between them, also into another builder. A right-click menu (or Shift+F10) offers the same commands on a step, a line or the canvas. New methods: `getSelectedSteps`, `selectSteps`, `removeSteps`, `copySteps` and `pasteSteps`; the `select` event lists every selected step in `ids`.
+- 4275e02: Press `?` on the canvas (or pick Keyboard shortcuts in its right-click menu) for a list of every keyboard shortcut.
+
+### Patch Changes
+
+- 658c74d: Large workflows stay fast: with 500 steps, typing in a setting went from about 260 ms to one frame per key, and moving a step from about 370 ms to one frame. The checks no longer copy the workflow once per step, cards and lines are only redrawn when they change, and the minimap no longer forces a layout on each move.
+
 ## 0.1.0
 
 ### Minor Changes

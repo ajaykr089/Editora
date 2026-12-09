@@ -1,6 +1,6 @@
 {
   "name": "@editora/workflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A workflow builder for any framework: a step palette, a canvas with branching lines you can pan and zoom, a settings panel, and a run view that shows the path a run took and how long each step took. No dependencies; light and dark; keyboard access.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
