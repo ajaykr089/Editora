@@ -160,28 +160,48 @@ describe('copy and paste', () => {
   it('uses the clipboard events for ⌘C, ⌘X and ⌘V, and leaves text fields alone', () => {
     const { builder, card, $ } = mount();
     builder.selectSteps(['review', 'publish']);
+    // As in a browser: focus is on a step inside the shadow root, the event goes to the page.
+    card('review').focus();
     const copy = clipboardEvent('copy');
-    card('review').dispatchEvent(copy.ev);
+    document.body.dispatchEvent(copy.ev);
     expect(copy.ev.defaultPrevented).toBe(true);
     expect(JSON.parse(copy.store['text/plain']).nodes).toHaveLength(2);
     expect(copy.store['application/x-editora-workflow+json']).toBe(copy.store['text/plain']);
 
     const paste = clipboardEvent('paste', { 'text/plain': copy.store['text/plain'] });
-    card('review').dispatchEvent(paste.ev);
+    card('review').focus();
+    document.body.dispatchEvent(paste.ev);
     expect(paste.ev.defaultPrevented).toBe(true);
     expect(builder.getValue().nodes).toHaveLength(6);
 
     builder.selectSteps(['mail']);
+    card('mail').focus();
     const cut = clipboardEvent('cut');
-    card('mail').dispatchEvent(cut.ev);
+    document.body.dispatchEvent(cut.ev);
     expect(builder.getValue().nodes.some((n) => n.id === 'mail')).toBe(false);
 
     builder.select('review');
     const input = $<HTMLInputElement>('.ewf-insp-title')!;
+    input.focus();
     const inField = clipboardEvent('paste', { 'text/plain': copy.store['text/plain'] });
-    input.dispatchEvent(inField.ev);
+    document.body.dispatchEvent(inField.ev);
     expect(inField.ev.defaultPrevented).toBe(false);
     expect(builder.getValue().nodes).toHaveLength(5);
+    // Nor does a paste anywhere else on the page reach the builder.
+    input.blur();
+    const elsewhere = clipboardEvent('paste', { 'text/plain': copy.store['text/plain'] });
+    document.body.dispatchEvent(elsewhere.ev);
+    expect(builder.getValue().nodes).toHaveLength(5);
+  });
+
+  it('stops listening to the page once destroyed', () => {
+    const { builder, card } = mount();
+    builder.select('review');
+    card('review').focus();
+    builder.destroy();
+    const copy = clipboardEvent('copy');
+    document.body.dispatchEvent(copy.ev);
+    expect(copy.ev.defaultPrevented).toBe(false);
   });
 
   it('duplicates the selected steps with ⌘D, lines included', () => {

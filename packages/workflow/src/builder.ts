@@ -365,9 +365,11 @@ export class WorkflowBuilder {
     this.el = { root };
     this.shadowRoot.append(root);
     root.addEventListener('keydown', this.onKeyDown);
-    root.addEventListener('copy', this.onCopy as EventListener);
-    root.addEventListener('cut', this.onCut as EventListener);
-    root.addEventListener('paste', this.onPaste as EventListener);
+    // Browsers send copy, cut and paste to the page, not to a focused element in a shadow root: listen there.
+    const doc = host.ownerDocument;
+    doc.addEventListener('copy', this.onCopy);
+    doc.addEventListener('cut', this.onCut);
+    doc.addEventListener('paste', this.onPaste);
     root.addEventListener('pointerdown', this.onRootPointerDown, true);
     this.ensureRunSelection();
     this.refreshIssues(false);
@@ -625,6 +627,10 @@ export class WorkflowBuilder {
     this.closeMenu();
     this.resizeObserver?.disconnect();
     this.miniObserver?.disconnect();
+    const doc = this.host.ownerDocument;
+    doc.removeEventListener('copy', this.onCopy);
+    doc.removeEventListener('cut', this.onCut);
+    doc.removeEventListener('paste', this.onPaste);
     if (this.hoverTimer) clearTimeout(this.hoverTimer);
     this.el.root.remove();
     this.styleEl?.remove();
@@ -2043,6 +2049,9 @@ export class WorkflowBuilder {
     const id = nodeEl.dataset.nodeId!;
     if (this.mode === 'run') {
       if (this.runSelection !== id) this.selectRunStep(id);
+    } else if (this.picked.has(id)) {
+      // Moving focus within a multi-selection keeps it: the focused step leads.
+      this.selection = { kind: 'node', id };
     } else if (this.selection?.id !== id) this.setSelection({ kind: 'node', id });
     this.scrollIntoView(id);
   };
@@ -2801,10 +2810,11 @@ export class WorkflowBuilder {
   private onPaste = (ev: ClipboardEvent): void => this.clipboardEvent(ev, 'paste');
 
   private clipboardEvent(ev: ClipboardEvent, kind: 'copy' | 'cut' | 'paste'): void {
-    const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement;
-    // Text fields and notes keep their own copy and paste.
-    if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
-    if (!target?.closest?.('.ewf-viewport, [data-node-id]') && target !== this.el.root) return;
+    if (ev.defaultPrevented || this.destroyed) return;
+    // Only while focus is on this builder's canvas or a step; text fields and notes keep their own copy and paste.
+    const target = this.shadowRoot.activeElement as HTMLElement | null;
+    if (!target || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable) return;
+    if (!target.closest('.ewf-viewport, [data-node-id]') && target !== this.el.root) return;
     if (this.mode === 'run') return;
     if (kind === 'paste') {
       const text = ev.clipboardData?.getData(CLIP_MIME) || ev.clipboardData?.getData('text/plain') || '';
