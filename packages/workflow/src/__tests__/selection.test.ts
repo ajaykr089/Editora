@@ -258,3 +258,33 @@ describe('select events', () => {
     ]);
   });
 });
+
+describe('keyboard shortcuts sheet', () => {
+  it('opens with ? on the canvas, keeps focus inside, and returns it on Escape', () => {
+    const { card, key, $, $$, root } = mount();
+    card('review').focus();
+    key(card('review'), '?');
+    const dialog = $('.ewf-keys')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(root.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Keyboard shortcuts');
+    expect($$('.ewf-keys-list dt').length).toBeGreaterThan(10);
+    expect(root.activeElement?.getAttribute('aria-label')).toBe('Close');
+    key(root.activeElement!, 'Tab');
+    expect(root.activeElement?.getAttribute('aria-label')).toBe('Close');
+    key(root.activeElement!, 'Escape');
+    expect($('.ewf-keys')).toBeNull();
+    expect(root.activeElement).toBe(card('review'));
+  });
+
+  it('is in the canvas menu, and ? in a text field just types', () => {
+    const { builder, pointer, key, $, $$ } = mount();
+    pointer($('.ewf-viewport')!, 'contextmenu', { clientX: 10, clientY: 10 });
+    $$('.ewf-menu-item').find((i) => i.textContent?.startsWith('Keyboard shortcuts'))!.click();
+    expect($('.ewf-keys')).not.toBeNull();
+    $<HTMLButtonElement>('.ewf-keys [aria-label="Close"]')!.click();
+    builder.select('review');
+    key($('.ewf-insp-title')!, '?');
+    expect($('.ewf-keys')).toBeNull();
+  });
+});

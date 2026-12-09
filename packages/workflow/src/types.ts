@@ -405,6 +405,14 @@ export interface WorkflowLabels {
   valueSuggestions: string;
   /** "{count} values" (announced when the list opens) */
   suggestionCount: string;
+  shortcuts: string;
+  close: string;
+  moveStep: string;
+  nextStep: string;
+  selectSeveral: string;
+  zoomInOut: string;
+  openMenu: string;
+  copyPaste: string;
 }
 
 export interface WorkflowBuilderOptions {

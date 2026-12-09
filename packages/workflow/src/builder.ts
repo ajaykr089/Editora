@@ -164,6 +164,14 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   unknownValue: '{name} is not a value an earlier step makes',
   valueSuggestions: 'Values from earlier steps',
   suggestionCount: '{count} values',
+  shortcuts: 'Keyboard shortcuts',
+  close: 'Close',
+  moveStep: 'Move the step (Shift: further)',
+  nextStep: 'Go to the next or previous step',
+  selectSeveral: 'Select several steps',
+  zoomInOut: 'Zoom in or out',
+  openMenu: 'Open the menu',
+  copyPaste: 'Copy, cut and paste',
 };
 
 type Selection = { kind: 'node' | 'edge'; id: string } | null;
@@ -333,6 +341,7 @@ export class WorkflowBuilder {
     overlay?: HTMLElement;
     minimap?: HTMLElement;
     marquee?: HTMLElement;
+    shortcuts?: HTMLElement;
     zoomValue?: HTMLElement;
     undo?: HTMLButtonElement;
     toolSelect?: HTMLButtonElement;
@@ -2146,6 +2155,11 @@ export class WorkflowBuilder {
       this.openContextMenu(target, { nodeId, edgeId });
       return;
     }
+    if (ev.key === '?' && (nodeId || inCanvas || target === this.el.root)) {
+      ev.preventDefault();
+      this.openShortcuts(target);
+      return;
+    }
     if (mod && key === 'a' && (nodeId || inCanvas || target === this.el.root)) {
       ev.preventDefault();
       this.pickSteps(this.graph.nodes.map((n) => n.id), this.selection?.kind === 'node' ? this.selection.id : undefined);
@@ -2898,8 +2912,68 @@ export class WorkflowBuilder {
         item(this.labels.selectAll, 'Mod+A', () => this.pickSteps(this.graph.nodes.map((n) => n.id)), { disabled: !this.graph.nodes.length }),
         item(this.labels.tidy, null, () => this.tidy(), { disabled: ro }),
         item(this.labels.fit, null, () => this.fitView()),
+        item(this.labels.shortcuts, '?', () => this.openShortcuts(anchor)),
       );
     });
+  }
+
+  /** A dialog listing the keyboard shortcuts; Escape or Close returns focus to where it was. */
+  private openShortcuts(returnTo: HTMLElement): void {
+    this.closeMenu();
+    this.el.shortcuts?.remove();
+    const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
+    const mod = mac ? '⌘' : 'Ctrl';
+    const alt = mac ? '⌥' : 'Alt';
+    const rows: Array<[string, string[]]> = [
+      [this.labels.moveStep, ['←', '↑', '→', '↓']],
+      [this.labels.nextStep, [`${alt} ↓`, `${alt} ↑`]],
+      [this.labels.openSettings, ['Enter']],
+      [this.labels.selectSeveral, ['Shift click', 'Shift drag']],
+      [this.labels.selectAll, [`${mod} A`]],
+      [this.labels.copyPaste, [`${mod} C`, `${mod} X`, `${mod} V`]],
+      [this.labels.duplicate, [`${mod} D`]],
+      [this.labels.delete, ['Del']],
+      [this.labels.undo, [`${mod} Z`]],
+      [this.labels.redo, [`${mod} Shift Z`]],
+      [this.labels.zoomInOut, ['+', '−']],
+      [this.labels.searchSteps, ['/']],
+      [this.labels.openMenu, ['Shift F10']],
+      [this.labels.shortcuts, ['?']],
+    ];
+    const titleId = `${this.prefix}-keys-title`;
+    const done = () => {
+      dialog.remove();
+      this.el.shortcuts = undefined;
+      if (returnTo.isConnected) returnTo.focus();
+    };
+    const closeBtn = h('button', { type: 'button', class: 'ewf-icon-btn', 'aria-label': this.labels.close, title: this.labels.close, onclick: done }, icon('close'));
+    const dialog = h(
+      'div',
+      { class: 'ewf-keys', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+      h('div', { class: 'ewf-keys-head' }, h('h2', { id: titleId, class: 'ewf-keys-title', text: this.labels.shortcuts }), closeBtn),
+      h(
+        'dl',
+        { class: 'ewf-keys-list' },
+        ...rows.flatMap(([label, keys]) => [
+          h('dt', { text: label }),
+          h('dd', {}, ...keys.flatMap((k, i) => [i ? document.createTextNode(' ') : null, h('kbd', { text: k })])),
+        ]),
+      ),
+    );
+    dialog.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        done();
+      } else if (ev.key === 'Tab') {
+        // The close button is the only stop: keep focus in the dialog.
+        ev.preventDefault();
+        closeBtn.focus();
+      }
+    });
+    this.el.root.append(dialog);
+    this.el.shortcuts = dialog;
+    closeBtn.focus();
   }
 
   private viewCenter(): Point {

@@ -348,6 +348,13 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-suggest-item .ewf-mono { font-family: var(--ewf-mono); font-size: 12px; }
 .ewf-suggest-item .ewf-menu-aside { margin-left: auto; color: var(--ewf-muted); font-size: 12px; white-space: nowrap; }
 .ewf-suggest-item.is-active, .ewf-suggest-item:hover { background: var(--ewf-fill); }
+.ewf-keys { position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; padding: 16px 20px 20px; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 12px; box-shadow: var(--ewf-menu-shadow); }
+.ewf-keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ewf-keys-title { margin: 0; font-size: 15px; font-weight: 600; }
+.ewf-keys-list { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 13px; }
+.ewf-keys-list dt { color: var(--ewf-text); }
+.ewf-keys-list dd { margin: 0; text-align: right; white-space: nowrap; }
+.ewf-keys-list kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--ewf-control); border-bottom-width: 2px; border-radius: 5px; font-family: var(--ewf-font); font-size: 12px; text-align: center; color: var(--ewf-muted); background: var(--ewf-bg); }
 .ewf-marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--ewf-accent); background: color-mix(in srgb, var(--ewf-accent) 8%, transparent); border-radius: 2px; }
 .ewf-menu-item.is-disabled { color: var(--ewf-muted); opacity: 0.6; cursor: default; }
 .ewf-menu-item.is-disabled:hover { background: transparent; }
