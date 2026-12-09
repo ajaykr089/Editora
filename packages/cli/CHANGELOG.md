@@ -1,5 +1,11 @@
 # Change Log
 
+## 1.4.6
+
+### Patch Changes
+
+- 21b2691: `editora add workflow` installs `@editora/workflow`, the workflow builder.
+
 ## 1.4.5
 
 ### Patch Changes
