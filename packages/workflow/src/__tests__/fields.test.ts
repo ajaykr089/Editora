@@ -274,6 +274,44 @@ describe('custom fields', () => {
   });
 });
 
+describe('redrawing while a field has focus', () => {
+  it('keeps focus and the caret in the field when labels or the header actions change', () => {
+    const { builder } = mount({
+      value: {
+        nodes: [
+          { id: 'start', type: 'document-submitted', x: 0, y: 0 },
+          { id: 'mail', type: 'send-email', x: 0, y: 112, config: { subject: 'Hello there' } },
+        ],
+        edges: [{ id: 'e', from: 'start', to: 'mail' }],
+      },
+      selected: 'mail',
+    });
+    const root = builder.shadowRoot;
+    const subject = root.querySelector<HTMLInputElement>('[data-field-wrap="subject"] input')!;
+    subject.focus();
+    subject.setSelectionRange(5, 5);
+    builder.setOptions({ labels: { activate: 'Publish changes' } });
+    const again = root.querySelector<HTMLInputElement>('[data-field-wrap="subject"] input')!;
+    expect(again).not.toBe(subject); // it was redrawn
+    expect(root.activeElement).toBe(again);
+    expect([again.selectionStart, again.selectionEnd]).toEqual([5, 5]);
+    // A focused step stays focused too.
+    root.querySelector<HTMLElement>('[data-node-id="start"]')!.focus();
+    builder.setOptions({ labels: { activate: 'Activate' } });
+    expect((root.activeElement as HTMLElement).dataset.nodeId).toBe('start');
+  });
+
+  it('does not pull focus back when nothing in the builder had it', () => {
+    const outside = document.createElement('input');
+    document.body.append(outside);
+    outside.focus();
+    const { builder } = mount();
+    builder.setOptions({ labels: { activate: 'Go' } });
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+});
+
 describe('HTTP request step', () => {
   it('needs a web address, well-formed headers and no body on GET', () => {
     const { builder } = mount({
