@@ -158,7 +158,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
       {
         name: "@editora/workflow",
-        body: "A workflow builder: step palette, branching canvas, step settings and a run view.",
+        body: "A workflow builder with a branching canvas, multi-select and copy/paste, retries with error lines, {{ values }} from earlier steps, and a run view.",
         docs: docs("workflow"),
       },
     ],
