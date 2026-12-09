@@ -115,6 +115,8 @@ export interface WorkflowStepType {
   outputs?: WorkflowOutput[];
   /** Kept out of the palette (still drawn when a workflow uses it). */
   hidden?: boolean;
+  /** Show "When this step fails" (retries, then stop, carry on or follow an error line). Defaults to the builder's `errorHandling`. */
+  errorHandling?: boolean;
   /** Checks the whole step, beyond single fields: return one message or several, or nothing when it is fine. */
   validate?: (
     context: WorkflowFieldContext,
@@ -137,6 +139,19 @@ export interface WorkflowNode {
   tone?: WorkflowTone;
   icon?: WorkflowIcon;
   config?: Record<string, unknown>;
+  /** A turned-off step: drawn faded, its settings are not checked, and your runner should pass over it. */
+  disabled?: boolean;
+  /** What happens when the step fails (shown when the step type or the builder has `errorHandling`). */
+  onError?: WorkflowErrorHandling;
+}
+
+export interface WorkflowErrorHandling {
+  /** Tries again this many times before giving up. */
+  retries?: number;
+  /** Seconds between tries. */
+  retryDelay?: number;
+  /** After the last try: stop the workflow (default), carry on with the next step, or follow the step's error line. */
+  then?: 'stop' | 'continue' | 'branch';
 }
 
 export type WorkflowEdgeTone = 'neutral' | 'success' | 'danger';
@@ -149,6 +164,8 @@ export interface WorkflowEdge {
   tone?: WorkflowEdgeTone;
   /** Drawn dashed, as for a loop back. */
   dashed?: boolean;
+  /** Taken when the step it leaves fails (its error line). */
+  onError?: boolean;
 }
 
 export interface WorkflowNote {
@@ -361,6 +378,24 @@ export interface WorkflowLabels {
   paste: string;
   selectAll: string;
   openSettings: string;
+  turnOff: string;
+  turnOn: string;
+  turnedOff: string;
+  /** Shown in the panel of a turned-off step. */
+  turnedOffHint: string;
+  whenFails: string;
+  retries: string;
+  retryDelay: string;
+  thenLabel: string;
+  thenStop: string;
+  thenContinue: string;
+  thenBranch: string;
+  onErrorLine: string;
+  needsErrorLine: string;
+  /** "Tries {count} more times" */
+  retryCount: string;
+  /** "Drag to add the line {step} takes when it fails" */
+  connectError: string;
 }
 
 export interface WorkflowBuilderOptions {
@@ -390,6 +425,8 @@ export interface WorkflowBuilderOptions {
    * every step can be reached, conditions have a Yes and a No line, required and numeric fields, and your `validate`s.
    */
   validation?: boolean;
+  /** Give steps a "When this step fails" section: retries and what happens after. Step types can set their own. Default false. */
+  errorHandling?: boolean;
   /** Problems you found yourself, such as your server's answer. Shown with the builder's own. */
   issues?: WorkflowIssue[];
   /** Nonce for the fallback <style> element, where the browser cannot adopt a stylesheet (strict CSP). */

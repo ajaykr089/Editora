@@ -334,6 +334,14 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-group-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ewf-danger-btn { color: var(--ewf-danger); }
 .ewf-insp-foot .ewf-danger-btn { flex: 1; }
+.ewf-node.is-disabled { opacity: 0.55; }
+.ewf-node.is-disabled .ewf-node-title { text-decoration: line-through; text-decoration-color: var(--ewf-muted); }
+.ewf-node-retry { position: absolute; right: 8px; top: 6px; display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--ewf-muted); }
+.ewf-port[data-port="error"] { cursor: crosshair !important; touch-action: none; border-color: var(--ewf-danger); }
+.ewf-port[data-port="error"]:hover { background: var(--ewf-danger); }
+.ewf-off-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--ewf-fill); font-size: 12px; line-height: 16px; color: var(--ewf-muted); }
+.ewf-error-section { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+.ewf-error-section [hidden] { display: none; }
 .ewf-marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--ewf-accent); background: color-mix(in srgb, var(--ewf-accent) 8%, transparent); border-radius: 2px; }
 .ewf-menu-item.is-disabled { color: var(--ewf-muted); opacity: 0.6; cursor: default; }
 .ewf-menu-item.is-disabled:hover { background: transparent; }

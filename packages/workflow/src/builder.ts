@@ -33,6 +33,7 @@ import type {
   WorkflowChange,
   WorkflowChangeKind,
   WorkflowEdge,
+  WorkflowErrorHandling,
   WorkflowEdgeTone,
   WorkflowField,
   WorkflowFieldContext,
@@ -143,6 +144,21 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   paste: 'Paste',
   selectAll: 'Select all',
   openSettings: 'Open settings',
+  turnOff: 'Turn off',
+  turnOn: 'Turn on',
+  turnedOff: 'Turned off',
+  turnedOffHint: 'This step is turned off: runs pass over it and its settings are not checked.',
+  whenFails: 'When this step fails',
+  retries: 'Retries',
+  retryDelay: 'Seconds between tries',
+  thenLabel: 'Then',
+  thenStop: 'Stop the workflow',
+  thenContinue: 'Carry on with the next step',
+  thenBranch: 'Follow the error line',
+  onErrorLine: 'On error',
+  needsErrorLine: 'Add a line for when this step fails',
+  retryCount: 'Tries {count} more times',
+  connectError: 'Drag to add the line {step} takes when it fails',
 };
 
 type Selection = { kind: 'node' | 'edge'; id: string } | null;
@@ -163,7 +179,7 @@ type Drag =
   | { kind: 'pan'; startX: number; startY: number; viewX: number; viewY: number; moved: boolean }
   | { kind: 'node' | 'note'; id: string; startX: number; startY: number; nodeX: number; nodeY: number; moved: boolean; group?: Array<{ id: string; x: number; y: number }> }
   | { kind: 'marquee'; start: Point; base: string[]; moved: boolean }
-  | { kind: 'connect'; from: string; start: Point }
+  | { kind: 'connect'; from: string; start: Point; error?: boolean }
   | { kind: 'minimap'; scale: number; ox: number; oy: number };
 
 interface PaletteDrag {
@@ -433,6 +449,11 @@ export class WorkflowBuilder {
     else this.setSelection(null);
   }
 
+  /** Turns steps off (or on again) in one undo step. */
+  setStepsDisabled(ids: string[], disabled: boolean): void {
+    this.setDisabledInternal(ids.filter((id) => findNode(this.graph, id)), disabled);
+  }
+
   /** The ids of the selected steps: several after Shift-click or a selection box, one, or none. */
   getSelectedSteps(): string[] {
     return this.selectedSteps();
@@ -667,6 +688,28 @@ export class WorkflowBuilder {
 
   private get readOnly(): boolean {
     return !!this.opts.readOnly || this.mode === 'run';
+  }
+
+  private hasErrorHandling(node: WorkflowNode): boolean {
+    const type = this.typeOf(node);
+    if (type?.kind === 'trigger') return false;
+    return type?.errorHandling ?? !!this.opts.errorHandling;
+  }
+
+  private branchesOnError(node: WorkflowNode): boolean {
+    return this.hasErrorHandling(node) && node.onError?.then === 'branch' && !this.isCondition(node);
+  }
+
+  private setDisabledInternal(ids: string[], disabled: boolean): void {
+    if (this.opts.readOnly || !ids.length) return;
+    this.mutate('update', ids, () => {
+      for (const id of ids) {
+        const n = findNode(this.graph, id)!;
+        if (disabled) n.disabled = true;
+        else delete n.disabled;
+      }
+    });
+    this.announce(`${disabled ? this.labels.turnOff : this.labels.turnOn}: ${ids.map((id) => this.titleOf(findNode(this.graph, id)!)).join(', ')}`);
   }
 
   private snap(n: number): number {
@@ -1392,10 +1435,16 @@ export class WorkflowBuilder {
     const problems = run ? [] : this.issuesOf(node.id);
     const hasError = problems.some((i) => i.severity !== 'warning');
     if (problems.length) classes.push(hasError ? 'has-error' : 'has-warning');
+    if (node.disabled) {
+      classes.push('is-disabled');
+      if (!run) sub = this.labels.turnedOff;
+    }
+    const retries = !run && this.hasErrorHandling(node) ? Math.max(0, Math.floor(node.onError?.retries ?? 0)) : 0;
     el.className = classes.join(' ');
-    const srText = `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}${problems.length ? `. ${problems.map((i) => i.message).join('. ')}` : ''}`;
+    const retryText = retries ? this.format(this.labels.retryCount, { count: retries }) : '';
+    const srText = `. ${this.labels.step} ${index + 1}${type?.group ? `, ${type.group}` : ''}${retryText ? `. ${retryText}` : ''}${problems.length ? `. ${problems.map((i) => i.message).join('. ')}` : ''}`;
     // Rebuilding every card's icon and text on each nudge made moving a step O(steps) in DOM work: skip unchanged cards.
-    const key = JSON.stringify([leadKey, title, sub, srText, problems.length, hasError]);
+    const key = JSON.stringify([leadKey, title, sub, srText, problems.length, hasError, retries]);
     const painted = el as HTMLButtonElement & { _ewfKey?: string };
     if (painted._ewfKey === key) return;
     painted._ewfKey = key;
@@ -1412,6 +1461,7 @@ export class WorkflowBuilder {
       h('span', { class: 'ewf-sr', text: srText }),
     );
     if (problems.length) el.append(h('span', { class: 'ewf-node-issue', 'aria-hidden': 'true', text: hasError ? '!' : String(problems.length) }));
+    else if (retries) el.append(h('span', { class: 'ewf-node-retry', 'aria-hidden': 'true', title: retryText }, icon('rerun', 12), String(retries)));
   }
 
   private renderNotes(): void {
@@ -1530,7 +1580,7 @@ export class WorkflowBuilder {
       if (!node) continue;
       const r = this.rectOf(node);
       const selected = id === selectedId;
-      const port = (kind: 'in' | 'out' | 'side', x: number, y: number) => {
+      const port = (kind: 'in' | 'out' | 'side' | 'error', x: number, y: number) => {
         const el =
           kind === 'in'
             ? h('span', { class: 'ewf-port', 'data-port': kind, 'aria-hidden': 'true' })
@@ -1540,7 +1590,7 @@ export class WorkflowBuilder {
               'data-port': kind,
               'data-port-for': id,
               tabindex: '-1',
-              'aria-label': this.format(this.labels.connectFrom, { step: this.titleOf(node) }),
+              'aria-label': this.format(kind === 'error' ? this.labels.connectError : this.labels.connectFrom, { step: this.titleOf(node) }),
             });
         if (!selected) el.classList.add('is-idle');
         el.style.left = `${x - 5}px`;
@@ -1550,6 +1600,7 @@ export class WorkflowBuilder {
       if (selected) port('in', r.x + r.width / 2, r.y);
       port('out', r.x + r.width / 2, r.y + r.height);
       if (this.isCondition(node)) port('side', r.x + r.width, r.y + r.height / 2);
+      else if (this.branchesOnError(node)) port('error', r.x + r.width, r.y + r.height / 2);
     }
     if (this.drag) return;
     // The hovered line and every line leaving the selected step get an
@@ -1710,8 +1761,9 @@ export class WorkflowBuilder {
       const from = findNode(this.graph, port.dataset.portFor!);
       if (!from) return;
       const r = this.rectOf(from);
-      const start = port.dataset.port === 'side' ? { x: r.x + r.width, y: r.y + r.height / 2 } : { x: r.x + r.width / 2, y: r.y + r.height };
-      this.drag = { kind: 'connect', from: from.id, start };
+      const side = port.dataset.port === 'side' || port.dataset.port === 'error';
+      const start = side ? { x: r.x + r.width, y: r.y + r.height / 2 } : { x: r.x + r.width / 2, y: r.y + r.height };
+      this.drag = { kind: 'connect', from: from.id, start, error: port.dataset.port === 'error' };
       this.capture(vp, ev);
       ev.preventDefault();
       return;
@@ -1894,7 +1946,9 @@ export class WorkflowBuilder {
       this.el.preview?.setAttribute('d', '');
       const p = this.clientToWorld(ev.clientX, ev.clientY, false);
       const target = p ? this.nodeAt(p) : undefined;
-      if (target && target.id !== d.from && ev.type === 'pointerup') this.connectInternal(d.from, target.id);
+      if (target && target.id !== d.from && ev.type === 'pointerup') {
+        this.connectInternal(d.from, target.id, d.error ? { onError: true, tone: 'danger', label: this.labels.onErrorLine } : {});
+      }
       return;
     }
     if (d.kind === 'node' || d.kind === 'note') {
@@ -2183,9 +2237,14 @@ export class WorkflowBuilder {
       }
       const shared: { graph?: WorkflowGraph } = {};
       for (const n of nodes) {
-        if (this.isCondition(n) && outgoing(this.graph, n.id).length < 2) {
+        if (this.isCondition(n) && outgoing(this.graph, n.id).filter((e) => !e.onError).length < 2) {
           out.push({ nodeId: n.id, message: this.labels.conditionLines, severity: 'warning' });
         }
+        if (this.branchesOnError(n) && !outgoing(this.graph, n.id).some((e) => e.onError)) {
+          out.push({ nodeId: n.id, key: 'onError.then', message: this.labels.needsErrorLine, severity: 'warning' });
+        }
+        // A turned-off step's settings need not be complete.
+        if (n.disabled) continue;
         const type = this.typeOf(n);
         if (!type) continue;
         const context = this.fieldContext(n, shared);
@@ -2353,7 +2412,7 @@ export class WorkflowBuilder {
 
   private edgeDefaults(from: WorkflowNode): Partial<WorkflowEdge> {
     if (!this.isCondition(from)) return {};
-    const count = outgoing(this.graph, from.id).length;
+    const count = outgoing(this.graph, from.id).filter((e) => !e.onError).length;
     if (count === 0) return { label: this.labels.yes };
     if (count === 1) return { label: this.labels.no };
     return {};
@@ -2672,8 +2731,10 @@ export class WorkflowBuilder {
             this.setSelection({ kind: 'node', id: ids[0] });
             this.el.inspector?.querySelector<HTMLElement>('.ewf-insp-title')?.focus();
           }));
+        const allOff = ids.every((id) => findNode(this.graph, id)?.disabled);
         menu.append(
           item(this.labels.duplicate, 'Mod+D', () => this.duplicateSteps(ids), { disabled: ro }),
+          item(allOff ? this.labels.turnOn : this.labels.turnOff, null, () => this.setDisabledInternal(ids, !allOff), { disabled: ro }),
           item(this.labels.copy, 'Mod+C', () => this.copyToClipboard(ids)),
           item(this.labels.cut, 'Mod+X', () => {
             this.copyToClipboard(ids);
@@ -2928,8 +2989,19 @@ export class WorkflowBuilder {
       this.stepIssueBox = h('ul', { class: 'ewf-step-issues' });
       this.stepIssueBox.hidden = true;
       body.append(this.stepIssueBox);
+      if (node.disabled) {
+        body.append(
+          h(
+            'div',
+            { class: 'ewf-off-note' },
+            h('span', { text: this.labels.turnedOffHint }),
+            ro ? null : h('button', { type: 'button', class: 'ewf-link', onclick: () => this.setDisabledInternal([node.id], false) }, this.labels.turnOn),
+          ),
+        );
+      }
       for (const field of type?.fields ?? []) body.append(this.buildField(node, field));
       if (type?.outputs?.length) body.append(this.outputsList(type.outputs));
+      if (this.hasErrorHandling(node)) body.append(this.errorSection(node, ro));
       if (!type?.fields?.length && !type?.outputs?.length) body.append(h('p', { class: 'ewf-muted-text', text: type?.description ?? '' }));
     } else if (this.inspectorTab === 'input') {
       body.append(h('p', { class: 'ewf-muted-text', text: this.labels.inputHint }));
@@ -2973,6 +3045,7 @@ export class WorkflowBuilder {
             this.openMenu(more, (menu) => {
               menu.append(
                 this.menuItem([this.labels.duplicate], () => this.duplicate(node.id)),
+                this.menuItem([node.disabled ? this.labels.turnOn : this.labels.turnOff], () => this.setDisabledInternal([node.id], !node.disabled)),
                 this.menuItem([this.labels.delete], () => this.removeNodeInternal(node.id, true), true),
               );
             }),
@@ -2982,6 +3055,67 @@ export class WorkflowBuilder {
       foot.append(more);
     }
     box.append(foot);
+  }
+
+  /** "When this step fails": retries, the wait between them, and what happens after the last one. */
+  private errorSection(node: WorkflowNode, ro: boolean): HTMLElement {
+    const conf = node.onError ?? {};
+    const set = (patch: Partial<WorkflowErrorHandling>) => {
+      const next: WorkflowErrorHandling = { ...(node.onError ?? {}), ...patch };
+      for (const k of Object.keys(next) as Array<keyof WorkflowErrorHandling>) if (next[k] === undefined) delete next[k];
+      if (!next.retries) delete next.retries;
+      if (!next.retries) delete next.retryDelay;
+      if (next.then === 'stop') delete next.then;
+      if (Object.keys(next).length) node.onError = next;
+      else delete node.onError;
+    };
+    const fieldId = (k: string) => `${this.prefix}-err-${k}`;
+    const wrap = (key: string, label: string, control: HTMLElement) => {
+      control.id = fieldId(key);
+      const msg = h('span', { class: 'ewf-field-msg', id: `${this.prefix}-msg-onError.${key}` });
+      msg.hidden = true;
+      control.setAttribute('aria-describedby', msg.id);
+      const inner = control.tagName === 'SELECT' ? h('span', { class: 'ewf-select' }, control, icon('chevron')) : control;
+      const w = h('div', { class: 'ewf-field-wrap', 'data-field-wrap': `onError.${key}` }, h('label', { class: 'ewf-field' }, label, inner), msg);
+      this.fieldEls.set(`onError.${key}`, { wrap: w, msg, control, field: { kind: 'text', key: `onError.${key}`, label } as WorkflowField, nodeId: node.id });
+      return w;
+    };
+    const retries = h('input', { class: 'ewf-control', type: 'number', min: '0', max: '10', step: '1', value: String(conf.retries ?? 0), readonly: ro });
+    const delay = h('input', { class: 'ewf-control', type: 'number', min: '0', max: '3600', step: '1', value: String(conf.retryDelay ?? 5), readonly: ro });
+    const delayWrap = wrap('retryDelay', this.labels.retryDelay, delay);
+    delayWrap.hidden = !conf.retries;
+    const then = h('select', { class: 'ewf-control', disabled: ro });
+    const choices: Array<[NonNullable<WorkflowErrorHandling['then']>, string]> = [
+      ['stop', this.labels.thenStop],
+      ['continue', this.labels.thenContinue],
+      ...(this.isCondition(node) ? [] : ([['branch', this.labels.thenBranch]] as Array<[NonNullable<WorkflowErrorHandling['then']>, string]>)),
+    ];
+    for (const [value, label] of choices) then.append(h('option', { value, text: label }));
+    then.value = conf.then && choices.some(([v]) => v === conf.then) ? conf.then : 'stop';
+    retries.addEventListener('input', () => {
+      const n = Math.min(10, Math.max(0, Math.floor(Number(retries.value) || 0)));
+      set({ retries: n, retryDelay: n ? Math.max(0, Number(delay.value) || 0) : undefined });
+      delayWrap.hidden = !n;
+      this.renderNodes();
+      this.edit('update', [node.id]);
+    });
+    delay.addEventListener('input', () => {
+      set({ retryDelay: Math.max(0, Number(delay.value) || 0) });
+      this.edit('update', [node.id]);
+    });
+    then.addEventListener('change', () => {
+      // The error port comes and goes with "Follow the error line", so the canvas is redrawn.
+      this.mutate('update', [node.id], () => set({ then: then.value as WorkflowErrorHandling['then'] }), false);
+      this.renderOverlay();
+    });
+    return h(
+      'div',
+      { class: 'ewf-error-section' },
+      h('span', { class: 'ewf-section-title', text: this.labels.whenFails }),
+      wrap('retries', this.labels.retries, retries),
+      delayWrap,
+      wrap('then', this.labels.thenLabel, then),
+    );
   }
 
   private outputsList(outputs: Array<{ name: string; type: string }>): HTMLElement {

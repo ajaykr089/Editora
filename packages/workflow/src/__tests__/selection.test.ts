@@ -202,7 +202,7 @@ describe('right-click menu', () => {
     pointer(card('publish'), 'contextmenu');
     expect(builder.getSelectedSteps()).toEqual(['publish']);
     const labels = $$('.ewf-menu-item').map((i) => i.firstChild?.textContent);
-    expect(labels).toEqual(['Open settings', 'Duplicate', 'Copy', 'Cut', 'Delete']);
+    expect(labels).toEqual(['Open settings', 'Duplicate', 'Turn off', 'Copy', 'Cut', 'Delete']);
     $$('.ewf-menu-item').find((i) => i.textContent?.startsWith('Delete'))!.click();
     expect(builder.getValue().nodes.some((n) => n.id === 'publish')).toBe(false);
   });
