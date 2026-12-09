@@ -138,4 +138,5 @@ and `id`. Its ref is the `WorkflowBuilder`. It fills its parent's height, so giv
 - [Editing](./editing.md): several steps at once, copy and paste, turning steps off, retries and error lines,
   `{{ values }}` from earlier steps, keyboard shortcuts.
 - [Run view](./run-view.md): show how a run went.
+- [Runner](./runner.md): run a workflow on your server, with one handler per step type.
 - [API](./api.md): every option, method and theme variable.

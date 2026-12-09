@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New: @editora/workflow 0.2, a workflow builder with multi-select, copy and paste, retries and error lines, and values from earlier steps. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New: @editora/workflow 0.3, a workflow builder with multi-select, copy and paste, retries and error lines, values from earlier steps, and a runner for your server. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, workflow builder, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -105,8 +105,13 @@ routes branches and loops, a settings panel for each step, checks as you edit, a
 `errorHandling` and `expressions` as properties. A redraw, such as a new button label while someone types, keeps
 focus and the caret in the field.
 
+**0.3** runs the workflows it builds. [`@editora/workflow/runner`](./workflow/runner.md) takes one handler per step
+type and follows the lines from the trigger, with `{{ values }}` filled in, retries, error lines, turned-off steps and
+loops. A step can wait for an approval and resume later from saved state. The run it returns goes straight into the
+run view. No DOM, no dependencies, 5 KB gzipped.
+
 ```bash
-npm install @editora/workflow@^0.2.1
+npm install @editora/workflow@^0.3.0
 ```
 
 ## In the UI kit
