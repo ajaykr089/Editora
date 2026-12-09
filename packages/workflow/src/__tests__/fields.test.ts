@@ -293,6 +293,9 @@ describe('HTTP request step', () => {
       ],
       edges: [{ id: 'e', from: 'start', to: 'call' }],
     });
+    // Secrets come from the runner, not from an earlier step: flagged until the builder knows about them.
+    expect(builder.getIssues().map((i) => i.message)).toEqual(['{{ secrets.t }} is not a value an earlier step makes']);
+    builder.setOptions({ values: [{ name: 'secrets.*', description: 'Your server' }] });
     expect(builder.getIssues()).toEqual([]);
   });
 
@@ -318,5 +321,34 @@ describe('<editora-workflow> problems', () => {
     el.setAttribute('no-validation', '');
     expect(el.builder!.getIssues()).toEqual([{ message: 'Server says no' }]);
     el.remove();
+  });
+});
+
+describe('large workflows', () => {
+  it('copies the graph once per check, not once per step', () => {
+    const seen: WorkflowGraph[] = [];
+    const counted: WorkflowStepType = { type: 'counted', label: 'Counted', validate: ({ graph }) => void seen.push(graph) };
+    const nodes = [{ id: 'start', type: 'document-submitted', x: 0, y: 0 }];
+    const edges = [];
+    for (let i = 1; i <= 60; i++) {
+      nodes.push({ id: `s${i}`, type: 'counted', x: 0, y: i * 112 });
+      edges.push({ id: `e${i}`, from: i === 1 ? 'start' : `s${i - 1}`, to: `s${i}` });
+    }
+    const { builder } = mount({ stepTypes: [...types, counted], value: { nodes, edges } });
+    expect(seen).toHaveLength(60);
+    // Every step's check saw the same copy, and it holds the whole workflow.
+    expect(new Set(seen).size).toBe(1);
+    expect(seen[0].nodes).toHaveLength(61);
+    expect(builder.getIssues()).toEqual([]);
+  });
+
+  it('still repaints a card whose title or problems change', () => {
+    const { builder, $ } = mount();
+    const card = () => $('[data-node-id="post"]')!;
+    expect(card().classList.contains('has-error')).toBe(false);
+    builder.setValue(graph({ nodes: [graph().nodes[0], { id: 'post', type: 'slack', label: 'Ping the desk', x: 0, y: 112, config: { text: '' } }] }));
+    expect(card().querySelector('.ewf-node-title')?.textContent).toBe('Ping the desk');
+    expect(card().classList.contains('has-error')).toBe(true);
+    expect(card().querySelector('.ewf-node-issue')?.textContent).toBe('!');
   });
 });

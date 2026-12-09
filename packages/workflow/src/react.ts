@@ -14,7 +14,7 @@ export interface WorkflowBuilderProps extends Omit<WorkflowBuilderOptions, 'valu
 
 const OPTION_KEYS = [
   'stepTypes', 'mode', 'run', 'theme', 'header', 'palette', 'inspector', 'minimap', 'readOnly', 'snap', 'nodeSize', 'labels',
-  'validation', 'issues',
+  'validation', 'issues', 'errorHandling', 'expressions', 'values',
 ] as const;
 
 /**

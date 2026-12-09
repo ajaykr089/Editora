@@ -1,7 +1,7 @@
 ---
 title: Workflow run view
 sidebar_label: Run view
-sidebar_position: 4
+sidebar_position: 5
 description: "Show how a workflow run went with @editora/workflow: each step's status and time on its card, the path the run took, a timing waterfall, and the selected step's output, data and logs."
 keywords: [editora, workflow builder, workflow run, execution view, run history, step logs, timing waterfall]
 ---

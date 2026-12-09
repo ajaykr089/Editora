@@ -326,6 +326,42 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-insp-names { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .ewf-insp-title { font-weight: 600; font-size: 15px; border: 0; padding: 0; background: transparent; color: var(--ewf-text); min-width: 0; width: 100%; outline: none; border-radius: 4px; text-overflow: ellipsis; line-height: 18px; }
 .ewf-insp-title:hover { box-shadow: 0 0 0 4px var(--ewf-fill); background: var(--ewf-fill); }
+.ewf-insp-title--static { margin: 0; }
+.ewf-insp-title--static:hover { box-shadow: none; background: transparent; }
+.ewf-group-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ewf-group-item { width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; gap: 10px; text-align: left; font-size: 13px; color: var(--ewf-text); }
+.ewf-group-item:hover, .ewf-group-item:focus-visible { background: var(--ewf-fill); outline: none; }
+.ewf-group-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ewf-danger-btn { color: var(--ewf-danger); }
+.ewf-insp-foot .ewf-danger-btn { flex: 1; }
+.ewf-node.is-disabled { border-style: dashed; }
+/* Only the icon fades: the words stay readable (a turned-off step can still be focused and edited). */
+.ewf-node.is-disabled .ewf-tile { opacity: 0.5; filter: grayscale(1); }
+.ewf-node.is-disabled .ewf-node-title, .ewf-node.is-disabled .ewf-node-sub { color: var(--ewf-muted); }
+.ewf-node.is-disabled .ewf-node-title { text-decoration: line-through; }
+.ewf-node-retry { position: absolute; right: 8px; top: 6px; display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--ewf-muted); }
+.ewf-port[data-port="error"] { cursor: crosshair !important; touch-action: none; border-color: var(--ewf-danger); }
+.ewf-port[data-port="error"]:hover { background: var(--ewf-danger); }
+.ewf-off-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--ewf-fill); font-size: 12px; line-height: 16px; color: var(--ewf-muted); }
+.ewf-error-section { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+.ewf-error-section [hidden] { display: none; }
+.ewf-suggest { position: absolute; overflow-x: hidden; z-index: 21; margin: 0; padding: 6px; list-style: none; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 10px; box-shadow: var(--ewf-menu-shadow); display: flex; flex-direction: column; gap: 1px; }
+.ewf-suggest[hidden] { display: none; }
+.ewf-suggest-item { min-height: 30px; padding: 4px 8px; border-radius: 6px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ewf-text); cursor: pointer; }
+.ewf-suggest-more { padding: 6px 8px 4px; color: var(--ewf-muted); font-size: 12px; }
+.ewf-suggest-item .ewf-mono { font-family: var(--ewf-mono); font-size: 12px; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ewf-suggest-item .ewf-menu-aside { margin-left: auto; min-width: 0; color: var(--ewf-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ewf-suggest-item.is-active, .ewf-suggest-item:hover { background: var(--ewf-fill); }
+.ewf-keys { position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; padding: 16px 20px 20px; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 12px; box-shadow: var(--ewf-menu-shadow); }
+.ewf-keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ewf-keys-title { margin: 0; font-size: 15px; font-weight: 600; }
+.ewf-keys-list { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 13px; }
+.ewf-keys-list dt { color: var(--ewf-text); }
+.ewf-keys-list dd { margin: 0; text-align: right; white-space: nowrap; }
+.ewf-keys-list kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--ewf-control); border-bottom-width: 2px; border-radius: 5px; font-family: var(--ewf-font); font-size: 12px; text-align: center; color: var(--ewf-muted); background: var(--ewf-bg); }
+.ewf-marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--ewf-accent); background: color-mix(in srgb, var(--ewf-accent) 8%, transparent); border-radius: 2px; }
+.ewf-menu-item.is-disabled { color: var(--ewf-muted); opacity: 0.6; cursor: default; }
+.ewf-menu-item.is-disabled:hover { background: transparent; }
 .ewf-insp-title:focus { box-shadow: 0 0 0 4px var(--ewf-bg), 0 0 0 5px var(--ewf-accent); }
 .ewf-insp-sub { font-size: 12px; color: var(--ewf-muted); }
 .ewf-icon-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ewf-muted); display: flex; align-items: center; justify-content: center; flex: none; }

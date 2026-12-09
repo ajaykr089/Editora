@@ -7,6 +7,7 @@ export type { WorkflowEventMap } from './builder';
 export { EditoraWorkflowElement, defineWorkflowElement } from './element';
 export { editorialStepTypes, httpRequestStepType } from './presets';
 export { routeEdge, tidyLayout } from './geometry';
+export { expressionNames, WORKFLOW_EXPRESSION } from './model';
 export { WORKFLOW_ICON_NAMES } from './icons';
 export type * from './types';
 

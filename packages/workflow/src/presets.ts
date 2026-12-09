@@ -155,8 +155,8 @@ export const editorialStepTypes: WorkflowStepType[] = [
     tone: 'green',
     description: 'Email HTML template',
     fields: [
-      { kind: 'text', key: 'to', label: 'To', placeholder: 'newsletter@example.com' },
-      { kind: 'text', key: 'subject', label: 'Subject' },
+      { kind: 'text', key: 'to', label: 'To', placeholder: 'newsletter@example.com', expressions: true },
+      { kind: 'text', key: 'subject', label: 'Subject', expressions: true },
       { kind: 'reference', key: 'body', label: 'Body', default: 'trigger.document.html' },
     ],
   },
@@ -178,7 +178,7 @@ export const editorialStepTypes: WorkflowStepType[] = [
     tone: 'red',
     description: 'Assign back to author',
     hidden: true,
-    fields: [{ kind: 'textarea', key: 'message', label: 'Message to the author', placeholder: 'What needs to change' }],
+    fields: [{ kind: 'textarea', key: 'message', label: 'Message to the author', placeholder: 'What needs to change', expressions: true }],
   },
 ];
 
@@ -214,6 +214,7 @@ export const httpRequestStepType: WorkflowStepType = {
       label: 'URL',
       placeholder: 'https://api.example.com/hooks/publish',
       required: true,
+      expressions: true,
       validate: (value) => (isUrl(value) ? null : 'Enter an address that starts with https://'),
     },
     {
@@ -222,12 +223,13 @@ export const httpRequestStepType: WorkflowStepType = {
       label: 'Headers',
       placeholder: 'Authorization: Bearer {{secrets.api_token}}',
       help: 'One per line. Keep tokens in your server’s secrets, not here.',
+      expressions: true,
       validate: (value) =>
         typeof value === 'string' && value.split('\n').some((line) => line.trim() && !/^[\w-]+\s*:/.test(line.trim()))
           ? 'Write each header as Name: value'
           : null,
     },
-    { kind: 'textarea', key: 'body', label: 'Body', placeholder: '{ "title": "{{trigger.document.title}}" }' },
+    { kind: 'textarea', key: 'body', label: 'Body', placeholder: '{ "title": "{{trigger.document.title}}" }', expressions: true },
     { kind: 'number', key: 'timeout', label: 'Timeout (seconds)', min: 1, max: 120, default: 30 },
     { kind: 'switch', key: 'failOnError', label: 'Fail the step on a 4xx or 5xx answer', default: true },
   ],

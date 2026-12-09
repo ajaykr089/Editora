@@ -81,8 +81,9 @@ export type WorkflowField =
     dependsOn?: string[];
     default?: string;
   })
-  | (FieldBase & { kind: 'text'; placeholder?: string; default?: string })
-  | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string })
+  /** `expressions`: typing `{{` suggests values earlier steps make, and unknown `{{ names }}` are flagged. */
+  | (FieldBase & { kind: 'text'; placeholder?: string; default?: string; expressions?: boolean })
+  | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string; expressions?: boolean })
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number; default?: number })
   | (FieldBase & { kind: 'switch'; default?: boolean })
   /** A value an earlier step produces, picked from their `outputs` (shown as a chip). */
@@ -115,6 +116,8 @@ export interface WorkflowStepType {
   outputs?: WorkflowOutput[];
   /** Kept out of the palette (still drawn when a workflow uses it). */
   hidden?: boolean;
+  /** Show "When this step fails" (retries, then stop, carry on or follow an error line). Defaults to the builder's `errorHandling`. */
+  errorHandling?: boolean;
   /** Checks the whole step, beyond single fields: return one message or several, or nothing when it is fine. */
   validate?: (
     context: WorkflowFieldContext,
@@ -137,6 +140,27 @@ export interface WorkflowNode {
   tone?: WorkflowTone;
   icon?: WorkflowIcon;
   config?: Record<string, unknown>;
+  /** A turned-off step: drawn faded, its settings are not checked, and your runner should pass over it. */
+  disabled?: boolean;
+  /** What happens when the step fails (shown when the step type or the builder has `errorHandling`). */
+  onError?: WorkflowErrorHandling;
+}
+
+/** A value `{{ }}` can use everywhere: see the `values` option. */
+export interface WorkflowValue {
+  name: string;
+  type?: string;
+  /** Shown next to it in the suggestions, instead of the step it comes from. */
+  description?: string;
+}
+
+export interface WorkflowErrorHandling {
+  /** Tries again this many times before giving up. */
+  retries?: number;
+  /** Seconds between tries. */
+  retryDelay?: number;
+  /** After the last try: stop the workflow (default), carry on with the next step, or follow the step's error line. */
+  then?: 'stop' | 'continue' | 'branch';
 }
 
 export type WorkflowEdgeTone = 'neutral' | 'success' | 'danger';
@@ -149,6 +173,8 @@ export interface WorkflowEdge {
   tone?: WorkflowEdgeTone;
   /** Drawn dashed, as for a loop back. */
   dashed?: boolean;
+  /** Taken when the step it leaves fails (its error line). */
+  onError?: boolean;
 }
 
 export interface WorkflowNote {
@@ -351,6 +377,51 @@ export interface WorkflowLabels {
   notAnOption: string;
   issueCount: string;
   workflowIssue: string;
+  /** "{count} steps selected" */
+  stepsSelected: string;
+  /** "{count} steps pasted" */
+  stepsPasted: string;
+  groupHint: string;
+  copy: string;
+  cut: string;
+  paste: string;
+  selectAll: string;
+  openSettings: string;
+  turnOff: string;
+  turnOn: string;
+  turnedOff: string;
+  /** Shown in the panel of a turned-off step. */
+  turnedOffHint: string;
+  whenFails: string;
+  retries: string;
+  retryDelay: string;
+  thenLabel: string;
+  thenStop: string;
+  thenContinue: string;
+  thenBranch: string;
+  onErrorLine: string;
+  needsErrorLine: string;
+  /** "Tries {count} more times" */
+  retryCount: string;
+  /** "Drag to add the line {step} takes when it fails" */
+  connectError: string;
+  /** Help under a field that takes `{{ values }}`. */
+  expressionHint: string;
+  /** "{name} is not a value an earlier step makes" */
+  unknownValue: string;
+  /** Name of the suggestion list. */
+  valueSuggestions: string;
+  /** "{count} values" (announced when the list opens) */
+  suggestionCount: string;
+  moreSuggestions: string;
+  shortcuts: string;
+  close: string;
+  moveStep: string;
+  nextStep: string;
+  selectSeveral: string;
+  zoomInOut: string;
+  openMenu: string;
+  copyPaste: string;
 }
 
 export interface WorkflowBuilderOptions {
@@ -380,6 +451,15 @@ export interface WorkflowBuilderOptions {
    * every step can be reached, conditions have a Yes and a No line, required and numeric fields, and your `validate`s.
    */
   validation?: boolean;
+  /** Turn on `{{ value }}` suggestions and checks in every text field (a field's own `expressions` wins). Default false. */
+  expressions?: boolean;
+  /**
+   * Values every step can use in `{{ }}`, besides what earlier steps make: your runner's own, such as
+   * `{ name: 'workflow.id' }` or `{ name: 'secrets.*' }` (a name ending in `.*` accepts anything under it).
+   */
+  values?: WorkflowValue[];
+  /** Give steps a "When this step fails" section: retries and what happens after. Step types can set their own. Default false. */
+  errorHandling?: boolean;
   /** Problems you found yourself, such as your server's answer. Shown with the builder's own. */
   issues?: WorkflowIssue[];
   /** Nonce for the fallback <style> element, where the browser cannot adopt a stylesheet (strict CSP). */

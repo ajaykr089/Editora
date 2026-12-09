@@ -169,3 +169,12 @@ export class History {
     this.future = [];
   }
 }
+
+/** Matches `{{ name }}` in a setting, capturing the name. */
+export const WORKFLOW_EXPRESSION = /\{\{\s*([^{}\s]+)\s*\}\}/g;
+
+/** The names used as `{{ name }}` in a setting, in order, each once: for a runner filling them in. */
+export function expressionNames(text: unknown): string[] {
+  if (typeof text !== 'string' || !text.includes('{{')) return [];
+  return [...new Set([...text.matchAll(WORKFLOW_EXPRESSION)].map((m) => m[1]))];
+}

@@ -1,7 +1,7 @@
 ---
 title: Workflow builder API
 sidebar_label: API
-sidebar_position: 5
+sidebar_position: 6
 description: "Every option, method, event and theme variable of the @editora/workflow builder, for the class, the editora-workflow element and the React component."
 keywords: [editora, workflow builder, api reference, workflow options, workflow methods, css variables]
 ---
@@ -26,9 +26,12 @@ keywords: [editora, workflow builder, api reference, workflow options, workflow 
 | `labels` | English | Every word it shows, for translation |
 | `validation` | `true` | Run the built-in [checks](./checks.md) and mark steps with problems |
 | `issues` | `[]` | Problems you found yourself (your server's checks), shown with the builder's own |
+| `errorHandling` | `false` | Give each step a **When this step fails** section, see [Editing](./editing.md#when-a-step-fails) |
+| `expressions` | `false` | Offer `{{ values }}` in every text field, see [Editing](./editing.md#values-from-earlier-steps) |
+| `values` | `[]` | `{ name, type?, description? }` your runner provides to every step; `secrets.*` accepts anything under it |
 | `nonce` | none | For the fallback `<style>` under a strict CSP |
 | `onChange(graph, change)` | | After each edit; `change.kind` is `add`, `remove`, `move`, `connect`, `disconnect`, `update`, `layout`, `undo`, `redo` |
-| `onSelect(id)` | | When the selection changes |
+| `onSelect(id)` | | When the selection changes (the `select` event also gives every selected id in `ids`) |
 | `onAction({ action, nodeId, issues })` | | Header and panel buttons: `versions`, `test-run`, `activate`, `test-step`, `rerun`, `run-from`, `edit`, `output-action`, `breadcrumb`; `issues` comes with `activate` and `test-run` |
 | `onIssues(issues)` | | When the problems change, and once at the start |
 
@@ -36,8 +39,12 @@ keywords: [editora, workflow builder, api reference, workflow options, workflow 
 
 ```ts
 interface WorkflowGraph {
-  nodes: Array<{ id: string; type: string; x: number; y: number; label?: string; description?: string; config?: Record<string, unknown> }>;
-  edges: Array<{ id: string; from: string; to: string; label?: string; tone?: "neutral" | "success" | "danger"; dashed?: boolean }>;
+  nodes: Array<{
+    id: string; type: string; x: number; y: number; label?: string; description?: string; config?: Record<string, unknown>;
+    disabled?: boolean; // turned off: runs pass over it
+    onError?: { retries?: number; retryDelay?: number; then?: "stop" | "continue" | "branch" };
+  }>;
+  edges: Array<{ id: string; from: string; to: string; label?: string; tone?: "neutral" | "success" | "danger"; dashed?: boolean; onError?: boolean }>;
   notes?: Array<{ id: string; x: number; y: number; width?: number; height?: number; text: string }>;
 }
 ```
@@ -57,6 +64,10 @@ builder.removeStep("review");             // joins the line around it
 builder.connect("changes", "submitted", { label: "Resubmit", dashed: true });
 builder.disconnect(edgeId);
 builder.select("review"); builder.getSelection();
+builder.selectSteps(["review", "publish"]); builder.getSelectedSteps();
+builder.removeSteps(ids); builder.setStepsDisabled(ids, true);
+const json = builder.copySteps();         // the selected steps as clipboard JSON, or pass ids
+builder.pasteSteps(json, { x, y });      // returns the new ids
 builder.undo(); builder.redo(); builder.canUndo; builder.canRedo;
 builder.zoomIn(); builder.zoomOut(); builder.setZoom(1.5); builder.fitView(); builder.tidy();
 builder.getIssues();                      // the problems found now
