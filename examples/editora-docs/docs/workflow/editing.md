@@ -37,8 +37,8 @@ The `select` event gives every selected id in `ids`, with `id` as the step the p
 
 **Turn off** in the step menu keeps a step in the workflow while runs pass over it, which helps while you test or for
 a step that is only needed some of the time. The step is drawn dashed and struck through, its settings are not checked,
-and the panel says so with a **Turn on** link. In the graph this is `disabled: true` on the step. Your runner should
-pass over a step marked this way.
+and the panel says so with a **Turn on** link. In the graph this is `disabled: true` on the step, and [the runner](./runner.md)
+passes over it.
 
 ```js
 builder.setStepsDisabled(["a11y"], true);
@@ -65,7 +65,8 @@ step's ordinary line. The checks warn about a step set to follow an error line t
 }
 ```
 
-Running it is up to your runner: the builder only stores what to do.
+The builder only stores what to do. [The runner](./runner.md#when-a-step-fails) does it: it retries, then stops,
+carries on or follows the error line.
 
 ## Values from earlier steps
 

@@ -35,7 +35,7 @@ Primary packages:
 - @editora/toast (notifications; styles built in; @editora/toast/react for JSX and <Toaster />, @editora/toast/lite without styles)
 - @editora/ui-sortable (drag-and-drop lists; @editora/ui-sortable/headless createSortable and /headless/react useSortable for your own markup)
 - @editora/markdown-editor (markdown editor for React)
-- @editora/workflow (workflow builder: palette, branching canvas, step settings, checks, run view; multi-select, copy/paste, retries and On error lines, {{ values }} from earlier steps; <editora-workflow> element and @editora/workflow/react)
+- @editora/workflow (workflow builder: palette, branching canvas, step settings, checks, run view; multi-select, copy/paste, retries and On error lines, {{ values }} from earlier steps; <editora-workflow> element and @editora/workflow/react; @editora/workflow/runner runs workflows on a server)
 
 Content tools (work with any editor; docs: https://editora-ecosystem.netlify.app/docs/content-tools/overview):
 - @editora/paste-cleaner (clean pastes from Word, Google Docs, Sheets, Excel and the web)

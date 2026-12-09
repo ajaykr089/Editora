@@ -1,7 +1,7 @@
 ---
 title: Workflow builder API
 sidebar_label: API
-sidebar_position: 6
+sidebar_position: 7
 description: "Every option, method, event and theme variable of the @editora/workflow builder, for the class, the editora-workflow element and the React component."
 keywords: [editora, workflow builder, api reference, workflow options, workflow methods, css variables]
 ---
