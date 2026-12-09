@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 
 // Two entries share one copy of the builder (a chunk): the vanilla API with
-// <editora-workflow>, and the React component.
+// <editora-workflow>, and the React component. The runner is built apart:
+// vite.runner.config.ts.
 export default defineConfig({
   build: {
     lib: {

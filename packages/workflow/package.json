@@ -18,12 +18,21 @@
       "require": "./dist/react.cjs.js",
       "default": "./dist/react.esm.js"
     },
+    "./runner": {
+      "types": "./types/runner.d.ts",
+      "import": "./dist/runner.mjs",
+      "require": "./dist/runner.cjs",
+      "default": "./dist/runner.mjs"
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
     "*": {
       "react": [
         "types/react.d.ts"
+      ],
+      "runner": [
+        "types/runner.d.ts"
       ]
     }
   },
@@ -38,10 +47,10 @@
     "./src/index.ts"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.runner.config.ts && tsc -p tsconfig.build.json",
     "dev": "vite build --watch",
     "demo": "vite demo",
-    "showcase": "npm run build && rm -rf demo/showcase/lib && mkdir -p demo/showcase/lib/chunks && cp dist/index.esm.js demo/showcase/lib/ && cp dist/chunks/*.es.js demo/showcase/lib/chunks/ && vite demo",
+    "showcase": "npm run build && rm -rf demo/showcase/lib && mkdir -p demo/showcase/lib/chunks && cp dist/index.esm.js demo/showcase/lib/ && cp dist/chunks/*.es.js demo/showcase/lib/chunks/ && cp dist/runner.mjs demo/showcase/lib/ && vite demo",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist types"
@@ -79,7 +88,9 @@
     "react",
     "framework-agnostic",
     "accessibility",
-    "typescript"
+    "typescript",
+    "workflow-engine",
+    "workflow-runner"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

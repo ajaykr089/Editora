@@ -190,6 +190,41 @@ skipped. A line is drawn as taken when both of its ends ran. The view opens on t
 **Edit workflow** sends the `edit` action (the element switches back to edit mode itself); **Test run**, **Re-run** and
 **Run from this step** send `test-run`, `rerun` and `run-from`: run the workflow, then call `setRun()`.
 
+## Run a workflow
+
+`@editora/workflow/runner` runs the workflows the builder makes: on your server, in a worker or in the page. It has no
+DOM and no dependencies (5 KB gzipped). Write one handler per step type; the runner follows the lines from the
+trigger, fills in `{{ values }}`, retries, follows error lines, passes over turned-off steps, and returns a run the
+run view shows as it is.
+
+```js
+import { runWorkflow } from '@editora/workflow/runner';
+
+const result = await runWorkflow(workflow, {
+  stepTypes: editorialStepTypes,
+  values: { 'trigger.document.html': html, secrets: { cms: process.env.CMS_TOKEN } },
+  steps: {
+    'document-submitted': () => {},
+    'ai-review': async ({ value }) => ({ values: { 'review.score': await score(value('trigger.document.html')) } }),
+    condition: ({ value }) => ({ branch: value('review.score') < 80 }), // true: the Yes line
+    'publish-cms': async ({ config, signal }) => {
+      const res = await fetch(config.url, { method: 'POST', body: config.body, signal });
+      if (!res.ok) throw new Error(`The CMS answered ${res.status}`); // retried, then onError decides
+    },
+  },
+});
+
+result.outcome; // 'succeeded' | 'failed' | 'waiting' | 'cancelled'
+builder.setOptions({ mode: 'run', run: result.run });
+```
+
+A step that waits for someone, such as an approval, returns `{ wait: true }`: the run returns with outcome `waiting`
+and a `state` that is plain JSON. Keep it, and finish the step when the answer comes with
+`resumeWorkflow(workflow, state, stepId, { branch: 'Approved' }, options)`. `signal` cancels a run, and `onUpdate(run)`
+reports each step as it starts and ends, for a live run view. Steps run one at a time; a step that two branches lead
+into runs once; `maxSteps` (default 500) stops a loop that never ends. See
+[Running workflows](https://editora-ecosystem.netlify.app/docs/workflow/runner).
+
 ## Step types
 
 ```js
@@ -295,8 +330,8 @@ it only describes the call; your server makes it when the workflow runs.
 With `errorHandling: true` (on the builder or a step type), each step's settings end with **When this step fails**:
 retries, seconds between tries, then stop, carry on or follow the error line. It is stored on the step as
 `onError: { retries, retryDelay, then: 'stop' | 'continue' | 'branch' }`. Follow the error line, and the card grows a
-red port: drag from it to make an `{ onError: true }` line. A step with `disabled: true` is turned off. Running
-any of this is up to your runner.
+red port: drag from it to make an `{ onError: true }` line. A step with `disabled: true` is turned off. [The runner](#run-a-workflow) does all of
+this when the workflow runs.
 
 ### Values from earlier steps
 
