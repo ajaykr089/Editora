@@ -29,12 +29,20 @@
 - **Checks as you edit.** A missing trigger, steps nothing leads to, conditions without both answers, empty required
   fields and your own rules mark the step and say what is wrong; your server's findings show the same way.
 - **An HTTP request step** ready to add, for calling an API from a workflow.
+- **Several steps at once.** Shift-click or Shift-drag a box to select steps, then move, duplicate, delete, copy or
+  cut them together. Copy and paste go through the system clipboard, so steps move between tabs and builders. A
+  right-click menu (or Shift F10) has the same actions.
+- **Turning steps off, retries and error lines.** A turned-off step stays in the workflow but runs pass over it. With
+  `errorHandling`, each step sets its retries and what happens after the last one: stop, carry on, or follow its
+  red **On error** line.
+- **`{{ values }}` from earlier steps.** Typing `{{` in a text field lists what the steps before it make, and a name
+  no earlier step makes is flagged.
 - **A run view.** The same graph, with each step's status and time on its card, the path the run took drawn solid and
   the rest dashed, a waterfall of step timings, and the selected step's output, data and logs.
 - **Canvas tools**: pan, zoom (Ctrl or ⌘ and the wheel, or the zoom bar), fit to screen, a minimap, notes, tidy layout,
   undo and redo.
 - **Keyboard access.** Every step is a button; arrows move it, Alt and an arrow move between steps, Delete removes it,
-  ⌘/Ctrl+D duplicates, ⌘/Ctrl+Z undoes, `/` searches the palette.
+  ⌘/Ctrl+D duplicates, ⌘/Ctrl+Z undoes, `/` searches the palette, and `?` lists every shortcut.
 - **No dependencies, any framework.** A class, a `<editora-workflow>` element, and a React component. It renders in a
   shadow root, so its styles and yours stay apart; theme it with CSS variables.
 
@@ -281,6 +289,30 @@ line), body, timeout and whether a 4xx or 5xx answer fails the step, with `http.
 `http.headers` as outputs. Add it to your list: `stepTypes: [...myStepTypes, httpRequestStepType]`. Like every step,
 it only describes the call; your server makes it when the workflow runs.
 
+### Error handling
+
+With `errorHandling: true` (on the builder or a step type), each step's settings end with **When this step fails**:
+retries, seconds between tries, then stop, carry on or follow the error line. It is stored on the step as
+`onError: { retries, retryDelay, then: 'stop' | 'continue' | 'branch' }`. Follow the error line, and the card grows a
+red port: drag from it to make an `{ onError: true }` line. A step with `disabled: true` is turned off. Running
+any of this is up to your runner.
+
+### Values from earlier steps
+
+Give a text field `expressions: true`, or the builder `expressions: true` for all of them. Typing `{{` then lists
+the outputs of the steps before it. The built-in Send email, Request changes and HTTP request fields take values.
+Add what your runner provides everywhere with `values`:
+
+```js
+createWorkflowBuilder(el, {
+  stepTypes: editorialStepTypes,
+  values: [{ name: 'workflow.id', description: 'This workflow' }, { name: 'secrets.*', description: 'Your server' }],
+});
+```
+
+A name ending in `.*` accepts anything under it. When the workflow runs, `expressionNames(text)` lists the names a
+text uses, and `text.replace(WORKFLOW_EXPRESSION, (_, name) => data[name])` fills them in.
+
 ## Options
 
 | Option | Default | |
@@ -299,9 +331,12 @@ it only describes the call; your server makes it when the workflow runs.
 | `labels` | English | Every word it shows, for translation |
 | `validation` | `true` | Run the built-in checks and mark steps with problems |
 | `issues` | `[]` | Problems you found yourself (your server's checks), shown with the builder's own |
+| `errorHandling` | `false` | Give each step a **When this step fails** section |
+| `expressions` | `false` | Offer `{{ values }}` in every text field |
+| `values` | `[]` | `{ name, type?, description? }` your runner provides to every step; `secrets.*` accepts anything under it |
 | `nonce` | none | For the fallback `<style>` under a strict CSP |
 | `onChange(graph, change)` | | After each edit; `change.kind` is `add`, `remove`, `move`, `connect`, `disconnect`, `update`, `layout`, `undo`, `redo` |
-| `onSelect(id)` | | When the selection changes |
+| `onSelect(id)` | | When the selection changes (the `select` event also gives every selected id in `ids`) |
 | `onAction({ action, nodeId, issues })` | | Header and panel buttons: `versions`, `test-run`, `activate`, `test-step`, `rerun`, `run-from`, `edit`, `output-action`, `breadcrumb`; `issues` comes with `activate` and `test-run` |
 | `onIssues(issues)` | | When the problems change, and once at the start |
 
@@ -318,6 +353,10 @@ builder.removeStep('review');             // joins the line around it
 builder.connect('changes', 'submitted', { label: 'Resubmit', dashed: true });
 builder.disconnect(edgeId);
 builder.select('review'); builder.getSelection();
+builder.selectSteps(['review', 'publish']); builder.getSelectedSteps();
+builder.removeSteps(ids); builder.setStepsDisabled(ids, true);
+const json = builder.copySteps();         // the selected steps as clipboard JSON, or pass ids
+builder.pasteSteps(json, { x, y });      // returns the new ids
 builder.undo(); builder.redo(); builder.canUndo; builder.canRedo;
 builder.zoomIn(); builder.zoomOut(); builder.setZoom(1.5); builder.fitView(); builder.tidy();
 builder.getIssues();                      // the problems found now

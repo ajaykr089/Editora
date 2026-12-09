@@ -135,5 +135,7 @@ and `id`. Its ref is the `WorkflowBuilder`. It fills its parent's height, so giv
 
 - [Step types](./step-types.md): fields, options from your server, your own controls, the HTTP request step.
 - [Checks](./checks.md): built-in checks, your own rules, problems from your server.
+- [Editing](./editing.md): several steps at once, copy and paste, turning steps off, retries and error lines,
+  `{{ values }}` from earlier steps, keyboard shortcuts.
 - [Run view](./run-view.md): show how a run went.
 - [API](./api.md): every option, method and theme variable.
