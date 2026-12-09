@@ -2,21 +2,21 @@
   "name": "@editora/workflow",
   "version": "0.2.1",
   "description": "A workflow builder for any framework: a step palette, a canvas with branching lines you can pan and zoom, a settings panel, and a run view that shows the path a run took and how long each step took. No dependencies; light and dark; keyboard access.",
-  "main": "dist/index.cjs.js",
-  "module": "dist/index.esm.js",
+  "main": "dist/index.cjs",
+  "module": "dist/index.mjs",
   "types": "types/index.d.ts",
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
-      "import": "./dist/index.esm.js",
-      "require": "./dist/index.cjs.js",
-      "default": "./dist/index.esm.js"
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.mjs"
     },
     "./react": {
       "types": "./types/react.d.ts",
-      "import": "./dist/react.esm.js",
-      "require": "./dist/react.cjs.js",
-      "default": "./dist/react.esm.js"
+      "import": "./dist/react.mjs",
+      "require": "./dist/react.cjs",
+      "default": "./dist/react.mjs"
     },
     "./runner": {
       "types": "./types/runner.d.ts",
@@ -50,7 +50,7 @@
     "build": "vite build && vite build -c vite.runner.config.ts && tsc -p tsconfig.build.json",
     "dev": "vite build --watch",
     "demo": "vite demo",
-    "showcase": "npm run build && rm -rf demo/showcase/lib && mkdir -p demo/showcase/lib/chunks && cp dist/index.esm.js demo/showcase/lib/ && cp dist/chunks/*.es.js demo/showcase/lib/chunks/ && cp dist/runner.mjs demo/showcase/lib/ && vite demo",
+    "showcase": "npm run build && rm -rf demo/showcase/lib && mkdir -p demo/showcase/lib/chunks && cp dist/index.mjs demo/showcase/lib/ && cp dist/chunks/*.mjs demo/showcase/lib/chunks/ && cp dist/runner.mjs demo/showcase/lib/ && vite demo",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist types"
