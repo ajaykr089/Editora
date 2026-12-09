@@ -50,7 +50,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Puts every sample back: the orders, the posts and the accounts. */
+/** Puts every sample back: the orders, the posts, the workflow and the accounts. */
 export function resetSampleData(): void {
-  for (const key of ["orders", "posts", "users", "session"]) remove(key);
+  for (const key of ["orders", "posts", "workflow", "users", "session"]) remove(key);
 }

@@ -21,6 +21,7 @@ export const router = createRouter({
         { path: "posts", component: () => import("./pages/app/Posts.vue"), meta: { title: "Posts" } },
         { path: "posts/new", component: () => import("./pages/app/PostEditor.vue"), meta: { title: "New post" } },
         { path: "posts/:id", component: () => import("./pages/app/PostEditor.vue"), props: true, meta: { title: "Edit post" } },
+        { path: "workflow", component: () => import("./pages/app/Workflow.vue"), meta: { title: "Workflow" } },
         { path: "settings", component: () => import("./pages/app/Settings.vue"), meta: { title: "Settings" } },
       ],
     },

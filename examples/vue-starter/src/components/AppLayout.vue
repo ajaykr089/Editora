@@ -12,6 +12,7 @@ const NAV = [
   { value: "dashboard", label: "Dashboard", href: "/app", icon: "dashboard", section: "Overview" },
   { value: "orders", label: "Orders", href: "/app/orders", icon: "cart", section: "Store" },
   { value: "posts", label: "Posts", href: "/app/posts", icon: "file-text", section: "Store" },
+  { value: "workflow", label: "Workflow", href: "/app/workflow", icon: "workflow", section: "Store" },
   { value: "settings", label: "Settings", href: "/app/settings", icon: "settings", section: "Account" },
 ];
 const items = JSON.stringify(NAV);

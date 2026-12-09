@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: "posts", title: "Posts", loadComponent: () => import("./pages/app/posts") },
       { path: "posts/new", title: "New post", loadComponent: () => import("./pages/app/post-editor") },
       { path: "posts/:id", title: "Edit post", loadComponent: () => import("./pages/app/post-editor") },
+      { path: "workflow", title: "Workflow", loadComponent: () => import("./pages/app/workflow") },
       { path: "settings", title: "Settings", loadComponent: () => import("./pages/app/settings") },
     ],
   },

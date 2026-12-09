@@ -8,7 +8,7 @@ export default defineConfig({
         compilerOptions: {
           // Editora's components are custom elements: Vue renders them as they are instead of looking for
           // Vue components with these names.
-          isCustomElement: (tag) => tag.startsWith("ui-") || tag === "editora-editor",
+          isCustomElement: (tag) => tag.startsWith("ui-") || tag === "editora-editor" || tag === "editora-workflow",
         },
       },
     }),

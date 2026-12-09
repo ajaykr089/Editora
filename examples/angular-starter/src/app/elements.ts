@@ -16,13 +16,13 @@ import "@editora/ui-core/skeleton";
 import { addIcons } from "@editora/ui-core/add-icons";
 import {
   arrowLeftIcon, arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, externalLinkIcon, fileTextIcon, inboxIcon,
-  lockIcon, logoutIcon, menuIcon, moonIcon, plusIcon, receiptIcon, searchIcon, sparklesIcon, sunIcon, trashIcon,
-  settingsIcon, usersIcon, walletIcon, xIcon,
+  lockIcon, logoutIcon, menuIcon, moonIcon, pencilIcon, playIcon, plusIcon, receiptIcon, searchIcon, sparklesIcon, sunIcon, trashIcon,
+  settingsIcon, usersIcon, walletIcon, workflowIcon, xIcon,
 } from "@editora/icons/glyphs";
 
 // Only these icons are bundled; add the ones your pages use.
 addIcons(
   arrowLeftIcon, arrowRightIcon, cartIcon, chartLineIcon, checkIcon, dashboardIcon, externalLinkIcon, fileTextIcon, inboxIcon,
-  lockIcon, logoutIcon, menuIcon, moonIcon, plusIcon, receiptIcon, searchIcon, sparklesIcon, sunIcon, trashIcon,
-  settingsIcon, usersIcon, walletIcon, xIcon,
+  lockIcon, logoutIcon, menuIcon, moonIcon, pencilIcon, playIcon, plusIcon, receiptIcon, searchIcon, sparklesIcon, sunIcon, trashIcon,
+  settingsIcon, usersIcon, walletIcon, workflowIcon, xIcon,
 );
