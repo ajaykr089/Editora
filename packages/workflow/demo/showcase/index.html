@@ -326,16 +326,14 @@ function persist() {
 
 const flow = $('flow');
 flow.stepTypes = stepTypes;
-flow.setAttribute('error-handling', '');
-flow.setAttribute('expressions', '');
+flow.errorHandling = true;
+flow.expressions = true;
 // What the newsroom's runner gives every step, besides what earlier steps make.
-const runnerValues = [
+flow.values = [
   { name: 'workflow.name', type: 'text', description: 'This workflow' },
   { name: 'run.url', type: 'url', description: 'This run' },
   { name: 'secrets.*', description: 'Newsroom server' },
 ];
-// The element has no values property yet: set it on the builder behind it.
-flow.builder.setOptions({ values: runnerValues });
 let current = workflows[0], openRun = null, live = 0;
 
 const themeNow = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; };
@@ -349,17 +347,8 @@ function header() {
   const w = current;
   const status = w.dirty && w.state !== 'draft' ? `${stateLabel(w)} · v${w.version} · unpublished changes` : w.state === 'draft' ? `Draft · saved ${w.edited}` : `${stateLabel(w)} · v${w.version}`;
   flow.header = { breadcrumb: [{ label: 'Workflows', href: '#' }], title: w.name, status };
-  setActivateLabel(w.state === 'active' && !w.dirty ? 'Pause' : w.state === 'active' ? 'Publish changes' : 'Activate');
+  flow.labels = { activate: w.state === 'active' && !w.dirty ? 'Pause' : w.state === 'active' ? 'Publish changes' : 'Activate' };
 }
-let pendingLabel = null;
-function setActivateLabel(label) {
-  if (flow.labels?.activate === label) { pendingLabel = null; return; }
-  const field = flow.shadowRoot?.activeElement;
-  if (field && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) { pendingLabel = label; return; }
-  pendingLabel = null;
-  flow.labels = { activate: label };
-}
-flow.addEventListener('focusout', () => setTimeout(() => { if (pendingLabel) setActivateLabel(pendingLabel); }));
 
 function renderList() {
   const q = $('find').value.trim().toLowerCase();
