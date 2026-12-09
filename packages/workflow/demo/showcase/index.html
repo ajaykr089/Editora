@@ -136,6 +136,7 @@ dialog::backdrop{background:rgb(0 0 0 / .35)}
 </dialog>
 <script type="module">
 import { editorialStepTypes, httpRequestStepType } from './lib/index.esm.js';
+import { runWorkflow } from './lib/runner.mjs';
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -148,6 +149,7 @@ const docs = [
   { id: 'birds', title: 'A field guide to winter birds', author: 'Sam K.', words: 2310, score: 91, issues: [], embargo: true, approved: true },
   { id: 'keeper', title: 'Interview: the last lighthouse keeper', author: 'Ines R.', words: 3120, score: 86, issues: ['alt'], embargo: false, approved: false },
   { id: 'trails', title: 'Ten trails within an hour of the city', author: 'Marco D.', words: 1460, score: 94, issues: [], embargo: false, approved: true },
+  { id: 'storm', title: 'Storm warning for the coast', author: 'Lena O.', words: 640, score: 88, issues: [], embargo: false, approved: true, cmsDown: true },
 ];
 const issueText = {
   alt: { title: 'Image has no alt text', detail: 'img.hero · paragraph 2' },
@@ -270,7 +272,7 @@ function stepFor(node, doc, ctx) {
     case 'condition': { const rule = node.config?.rule; const yes = rule === 'embargo' ? doc.embargo : rule === 'approved' ? doc.approved : ctx.score < 80 || ctx.issues > 0; return { d, status: 'success', summary: yes ? 'Yes' : 'No', statusLabel: `Took “${yes ? 'Yes' : 'No'}”`, branch: yes ? 'Yes' : 'No' }; }
     case 'wait-approval': return { d, status: 'success', summary: `By ${who}`, statusLabel: doc.approved ? 'Approved' : 'Answered', logs: [`${who} answered`] };
     case 'delay': return { d, status: 'success', summary: 'Until 09:00', logs: ['Embargo lifts at 09:00'] };
-    case 'publish-cms': return { d, status: 'success', summary: 'Live', output: { action: 'View post', items: [{ title: `fieldnotes.example/${doc.id}`, detail: 'Published' }] }, logs: ['Published to the site'] };
+    case 'publish-cms': if (doc.cmsDown) return { d, fail: 'The CMS answered 503 Service Unavailable' }; return { d, status: 'success', summary: 'Live', output: { action: 'View post', items: [{ title: `fieldnotes.example/${doc.id}`, detail: 'Published' }] }, logs: ['Published to the site'] };
     case 'send-email': return { d, status: 'success', summary: 'Sent', logs: ['Queued for 18,420 subscribers'] };
     case 'export-pdf': return { d, status: 'success', summary: 'PDF · 1.2 MB', output: { items: [{ title: `fieldnotes-${doc.id}.pdf`, detail: '12 pages' }] }, logs: ['Saved to the archive'] };
     case 'http-request': return { d: Math.round(320 * (0.75 + rand() * 0.5)), status: 'success', summary: '200 OK', statusLabel: 'Ran · 200', output: { data: { status: 200, body: { received: true } } }, logs: [`${node.config?.method ?? 'POST'} ${node.config?.url || '(no URL)'}`, '200 OK'] };
@@ -280,31 +282,39 @@ function stepFor(node, doc, ctx) {
   }
 }
 
-// Walks the graph from its trigger, taking the Yes or No line at each condition.
-function simulate(graph, doc, no, when) {
-  const kinds = new Map(stepTypes.map((t) => [t.type, t.kind]));
-  const triggers = graph.nodes.filter((x) => kinds.get(x.type) === 'trigger');
-  const ctx = { score: 100, issues: 0 }, steps = {}, order = [], seen = new Set();
-  let at = 0, cur = triggers[0];
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    if (cur.disabled) {
-      // A turned-off step: the run passes over it to the next one.
-      const pass = graph.edges.find((y) => y.from === cur.id && !y.dashed && !y.onError);
-      cur = pass && graph.nodes.find((x) => x.id === pass.to);
-      continue;
-    }
-    const { d, branch, ...s } = stepFor(cur, doc, ctx);
-    steps[cur.id] = { ...s, startedAt: at, duration: d };
-    order.push(cur.id);
-    at += d + 8;
-    const out = graph.edges.filter((y) => y.from === cur.id && !y.dashed && !y.onError);
-    const next = branch ? out.find((y) => (y.label ?? '').toLowerCase() === branch.toLowerCase()) ?? out[0] : out[0];
-    cur = next && graph.nodes.find((x) => x.id === next.to);
-  }
-  const types = order.map((id) => graph.nodes.find((x) => x.id === id).type);
-  const status = types.includes('request-changes') ? { label: 'Changes requested', tone: 'warning' } : types.includes('publish-cms') ? { label: 'Published', tone: 'success' } : { label: 'Completed', tone: 'success' };
-  return { id: `${no}`, label: `Run #${no}`, status, meta: `${when} · ${(at / 1000).toFixed(1)} s · ${doc.author}`, duration: at, steps, doc: doc.title, when, order };
+// Runs the workflow with @editora/workflow/runner. The handlers stand in for the real services, and a made-up clock
+// gives each step a believable time; `pace` slows a live run down so it can be watched.
+async function simulate(graph, doc, no, when, { name = '', onUpdate, pace, signal } = {}) {
+  const clock = { t: 0 };
+  const ctx = { score: 100, issues: 0 };
+  const handler = async ({ node, log }) => {
+    const r = stepFor(node, doc, ctx);
+    clock.t += r.d;
+    if (pace) await pace(r.d);
+    for (const line of r.logs ?? []) log(line);
+    if (r.fail) throw new Error(r.fail);
+    return { summary: r.summary, statusLabel: r.statusLabel, status: r.status, output: r.output, branch: r.branch === undefined ? undefined : r.branch === 'Yes' };
+  };
+  const result = await runWorkflow(graph, {
+    stepTypes,
+    // Every step type has a handler here, custom ones included.
+    steps: new Proxy({}, { get: () => handler }),
+    values: { 'workflow.name': name, 'run.url': `https://fieldnotes.example/runs/${no}`, 'trigger.document.title': doc.title },
+    runId: `${no}`,
+    label: `Run #${no}`,
+    now: () => clock.t,
+    sleep: async (ms) => { clock.t += ms; if (pace) await pace(Math.min(ms, 1200)); },
+    onUpdate,
+    signal,
+  });
+  const ran = graph.nodes.filter((x) => result.run.steps[x.id] && result.run.steps[x.id].status !== 'skipped');
+  const ok = (type) => ran.some((x) => x.type === type && result.run.steps[x.id].status !== 'error');
+  const status = result.outcome !== 'succeeded' ? { label: result.run.status.label, tone: result.run.status.tone }
+    : ran.some((x) => x.type === 'publish-cms' && result.run.steps[x.id].status === 'error') ? { label: 'Publish failed', tone: 'danger' }
+    : ok('request-changes') ? { label: 'Changes requested', tone: 'warning' }
+    : ok('publish-cms') ? { label: 'Published', tone: 'success' }
+    : { label: 'Completed', tone: 'success' };
+  return { ...result.run, status, meta: `${when} · ${(result.run.duration / 1000).toFixed(1)} s · ${doc.author}`, doc: doc.title, when };
 }
 
 const KEY = 'ewf-showcase-v3';
@@ -316,7 +326,7 @@ const histories = {};
 const times = ['Today 14:02', 'Today 11:37', 'Yesterday 16:20', 'Yesterday 09:12', 'Dec 6 15:48'];
 for (const w of workflows) {
   w.versions ??= w.version ? [{ v: w.version, when: w.edited, by: 'Priya N.', graph: clone(w.graph) }, { v: w.version - 1, when: 'Last week', by: 'Sam K.', graph: clone(w.graph) }].filter((x) => x.v > 0) : [];
-  histories[w.id] = w.state === 'draft' ? [] : times.map((t, i) => simulate(w.graph, docs[i % docs.length], w.runNo - i, t));
+  histories[w.id] = w.state === 'draft' ? [] : await Promise.all(times.map((t, i) => simulate(w.graph, docs[i % docs.length], w.runNo - i, t, { name: w.name })));
 }
 function persist() {
   const out = {};
@@ -396,21 +406,24 @@ async function testRun() {
   const doc = docs.find((d) => d.id === $('doc').value) ?? docs[0];
   const w = current;
   w.runNo += 1;
-  const final = simulate(flow.value, doc, w.runNo, 'Just now');
-  const steps = {};
-  const frame = (status) => ({ ...final, status, meta: `Just now · ${doc.title}`, steps: { ...steps } });
-  showRun(frame({ label: 'Running', tone: 'info' }));
+  const frame = (run) => ({ ...run, label: `Run #${w.runNo}`, status: { label: 'Running', tone: 'info' }, meta: `Just now · ${doc.title}`, doc: doc.title, when: 'Just now' });
+  showRun(frame({ id: `${w.runNo}`, steps: {} }));
   histories[w.id].unshift(openRun);
   renderList();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const id of final.order) {
-    steps[id] = { status: 'running', startedAt: final.steps[id].startedAt };
-    flow.run = frame({ label: 'Running', tone: 'info' });
-    await new Promise((r) => setTimeout(r, reduce ? 60 : Math.min(900, Math.max(260, final.steps[id].duration * 0.35))));
-    if (token !== live) return;
-    steps[id] = final.steps[id];
-  }
-  const done = { ...final, meta: `Just now · ${(final.duration / 1000).toFixed(1)} s · ${doc.author}` };
+  // Leaving the run (Edit, another workflow) cancels it: the runner stops at once.
+  const stop = new AbortController();
+  const pace = (ms) => {
+    if (token !== live) stop.abort();
+    return new Promise((r) => setTimeout(r, reduce ? 60 : Math.min(900, Math.max(260, ms * 0.35))));
+  };
+  const done = await simulate(flow.value, doc, w.runNo, 'Just now', {
+    name: w.name,
+    pace,
+    signal: stop.signal,
+    onUpdate: (run) => { if (token === live) flow.run = frame(run); },
+  });
+  if (token !== live) { histories[w.id].shift(); renderList(); return; }
   histories[w.id][0] = done;
   showRun(done);
   persist();
