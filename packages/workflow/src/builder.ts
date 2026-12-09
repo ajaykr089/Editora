@@ -3,7 +3,7 @@ import { icon, type UiIconName } from './icons';
 import {
   labelPlacement,
   longestSegment,
-  routeEdge,
+  routeEdge, routeErrorEdge,
   routePath,
   segmentMiddle,
   tidyLayout,
@@ -1544,7 +1544,7 @@ export class WorkflowBuilder {
       const from = byId.get(edge.from);
       const to = byId.get(edge.to);
       if (!from || !to) continue;
-      const points = routeEdge(this.rectOf(from), this.rectOf(to));
+      const points = (edge.onError ? routeErrorEdge : routeEdge)(this.rectOf(from), this.rectOf(to));
       this.routes.set(edge.id, points);
       const classes = ['ewf-edge'];
       const taken = run && this.edgeTaken(edge);
@@ -1559,7 +1559,7 @@ export class WorkflowBuilder {
       const head = arrowHead(points);
       let label: { text: string; cls: string; tone: string; x: number; y: number; align: string } | null = null;
       if (edge.label) {
-        const at = labelPlacement(points);
+        const at = labelPlacement(points, !!edge.onError);
         const state = run ? (taken ? ' is-taken' : ' is-muted') : '';
         label = { text: edge.label, cls: `ewf-edge-label${edge.dashed ? ' is-dashed' : ''}${state}`, tone: !run && edge.tone && edge.tone !== 'neutral' ? edge.tone : '', x: at.x, y: at.y, align: at.align };
       }
