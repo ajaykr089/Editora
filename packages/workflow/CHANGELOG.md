@@ -1,5 +1,13 @@
 # @editora/workflow
 
+## 0.2.1
+
+### Patch Changes
+
+- 1771789: `<editora-workflow>` takes `values`, `errorHandling` and `expressions` as properties (the last two set their attribute). An attribute change now sets only its own option, so a theme change no longer turns off error handling or `{{ values }}` set on the builder.
+- ccf2b44: Error lines leave from the step's red port on the right, run down beside the cards, and enter the step they lead to from above, instead of leaving from the bottom like the step's ordinary line. Their label sits on a level stretch of the line, so it stays on the canvas.
+- 73a5e4b: A redraw (new `labels`, header buttons or options) keeps focus and the caret in the field being typed in, or on the focused step, instead of dropping focus to the page.
+
 ## 0.2.0
 
 ### Minor Changes
