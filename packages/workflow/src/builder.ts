@@ -3299,7 +3299,7 @@ export class WorkflowBuilder {
       control.setAttribute('aria-describedby', msg.id);
       const inner = control.tagName === 'SELECT' ? h('span', { class: 'ewf-select' }, control, icon('chevron')) : control;
       const w = h('div', { class: 'ewf-field-wrap', 'data-field-wrap': `onError.${key}` }, h('label', { class: 'ewf-field' }, label, inner), msg);
-      this.fieldEls.set(`onError.${key}`, { wrap: w, msg, control, field: { kind: 'text', key: `onError.${key}`, label } as WorkflowField, nodeId: node.id });
+      this.fieldEls.set(`onError.${key}`, { wrap: w, msg, control, field: { kind: 'number', key: `onError.${key}`, label } as WorkflowField, nodeId: node.id });
       return w;
     };
     const retries = h('input', { class: 'ewf-control', type: 'number', min: '0', max: '10', step: '1', value: String(conf.retries ?? 0), readonly: ro });

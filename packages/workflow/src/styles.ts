@@ -334,8 +334,11 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-group-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ewf-danger-btn { color: var(--ewf-danger); }
 .ewf-insp-foot .ewf-danger-btn { flex: 1; }
-.ewf-node.is-disabled { opacity: 0.55; }
-.ewf-node.is-disabled .ewf-node-title { text-decoration: line-through; text-decoration-color: var(--ewf-muted); }
+.ewf-node.is-disabled { border-style: dashed; }
+/* Only the icon fades: the words stay readable (a turned-off step can still be focused and edited). */
+.ewf-node.is-disabled .ewf-tile { opacity: 0.5; filter: grayscale(1); }
+.ewf-node.is-disabled .ewf-node-title, .ewf-node.is-disabled .ewf-node-sub { color: var(--ewf-muted); }
+.ewf-node.is-disabled .ewf-node-title { text-decoration: line-through; }
 .ewf-node-retry { position: absolute; right: 8px; top: 6px; display: flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--ewf-muted); }
 .ewf-port[data-port="error"] { cursor: crosshair !important; touch-action: none; border-color: var(--ewf-danger); }
 .ewf-port[data-port="error"]:hover { background: var(--ewf-danger); }
