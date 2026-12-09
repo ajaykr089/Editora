@@ -9,21 +9,34 @@ import type {
   WorkflowRun,
   WorkflowStepType,
   WorkflowTheme,
+  WorkflowValue,
 } from './types';
 
 // Importing this module on a server must not fail: there is no HTMLElement there.
 const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
-const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'selected', 'issues'] as const;
+const ATTRIBUTE_OPTION: Record<string, keyof WorkflowBuilderOptions> = {
+  theme: 'theme',
+  mode: 'mode',
+  readonly: 'readOnly',
+  'no-palette': 'palette',
+  'no-inspector': 'inspector',
+  'no-minimap': 'minimap',
+  'no-validation': 'validation',
+  'error-handling': 'errorHandling',
+  expressions: 'expressions',
+};
+
+const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'selected', 'issues', 'values', 'errorHandling', 'expressions'] as const;
 
 /**
- * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels`, `selected`
- * and `issues` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector`, `no-minimap`, `no-validation`, `error-handling` and `expressions` as
+ * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels`, `selected`,
+ * `issues` and `values` as properties (`errorHandling` and `expressions` too: they reflect to their attributes); `theme`, `mode`, `readonly`, `no-palette`, `no-inspector`, `no-minimap`, `no-validation`, `error-handling` and `expressions` as
  * attributes. It sends `change`, `select`, `action` and `issues` events, each with the builder's detail.
  */
 export class EditoraWorkflowElement extends Base {
   static get observedAttributes(): string[] {
-    return ['theme', 'mode', 'readonly', 'no-palette', 'no-inspector', 'no-minimap', 'no-validation', 'error-handling', 'expressions'];
+    return Object.keys(ATTRIBUTE_OPTION);
   }
 
   private _builder: WorkflowBuilder | null = null;
@@ -52,8 +65,11 @@ export class EditoraWorkflowElement extends Base {
     });
   }
 
-  attributeChangedCallback(): void {
-    this._builder?.setOptions(this.attributeOptions());
+  attributeChangedCallback(name: string, before: string | null, after: string | null): void {
+    if (!this._builder || before === after) return;
+    // Only the option this attribute sets: the others may have been set on the builder directly.
+    const key = ATTRIBUTE_OPTION[name];
+    if (key) this._builder.setOptions({ [key]: this.attributeOptions()[key] } as Partial<WorkflowBuilderOptions>);
   }
 
   private attributeOptions(): WorkflowBuilderOptions {
@@ -133,6 +149,30 @@ export class EditoraWorkflowElement extends Base {
   }
   set issues(value: WorkflowIssue[] | undefined) {
     this.set('issues', value);
+  }
+
+  /** Values your runner gives every step, for `{{ }}`: see the builder's `values` option. */
+  get values(): WorkflowValue[] | undefined {
+    return this._options.values;
+  }
+  set values(value: WorkflowValue[] | undefined) {
+    this.set('values', value);
+  }
+
+  /** Give steps a "When this step fails" section. Reflects the `error-handling` attribute. */
+  get errorHandling(): boolean {
+    return this.hasAttribute('error-handling');
+  }
+  set errorHandling(on: boolean) {
+    this.toggleAttribute('error-handling', !!on);
+  }
+
+  /** Offer `{{ values }}` in every text field. Reflects the `expressions` attribute. */
+  get expressions(): boolean {
+    return this.hasAttribute('expressions');
+  }
+  set expressions(on: boolean) {
+    this.toggleAttribute('expressions', !!on);
   }
 
   /** The selected step: set it to open on a step, read it to see what the user picked. */

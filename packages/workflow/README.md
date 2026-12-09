@@ -114,8 +114,9 @@ Importing the package registers `<editora-workflow>`. Set the data as properties
 ```
 
 Attributes: `theme` (`light`, `dark`), `mode` (`edit`, `run`), `readonly`, `no-palette`, `no-inspector`,
-`no-minimap`, `no-validation`. Properties: `value`, `stepTypes`, `run`, `header`, `labels`, `nodeSize`, `selected`,
-`issues`, `mode`, `theme`, and `builder` (the `WorkflowBuilder` behind it). Events: `change`, `select`, `action` and
+`no-minimap`, `no-validation`, `error-handling`, `expressions`. Properties: `value`, `stepTypes`, `run`, `header`,
+`labels`, `nodeSize`, `selected`, `issues`, `values`, `mode`, `theme`, `errorHandling` and `expressions` (these two
+set their attribute), and `builder` (the `WorkflowBuilder` behind it). Events: `change`, `select`, `action` and
 `issues`, with the same `detail` as the builder's events below. Giving `value` back the graph a `change` event reported keeps undo history, so a framework
 can bind it both ways. The element fills the height you give it.
 

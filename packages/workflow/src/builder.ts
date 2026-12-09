@@ -432,8 +432,10 @@ export class WorkflowBuilder {
     const panelChanged = panel.some((k) => k in partial && !same(partial[k], before[k]));
     if (['issues', 'validation', 'stepTypes', 'labels', ...panel].some((k) => k in partial)) this.refreshIssues(true);
     if (panelChanged && !changed.length) {
+      const restore = this.keepFocus();
       this.renderCanvas();
       this.renderInspector();
+      restore();
     }
   }
 
@@ -945,6 +947,7 @@ export class WorkflowBuilder {
   // ---------------------------------------------------------------- rendering
 
   private renderAll(): void {
+    const restore = this.keepFocus();
     const root = this.el.root;
     this.closeMenu();
     this.resizeObserver?.disconnect();
@@ -989,6 +992,51 @@ export class WorkflowBuilder {
       });
       this.resizeObserver.observe(this.el.viewport);
     }
+    restore();
+  }
+
+  /**
+   * Notes where focus is (a settings field, by its key, with the caret; or a step) and returns a function that puts
+   * it back after a redraw, so new labels or options never take focus from a field being typed in.
+   */
+  private keepFocus(): () => void {
+    const active = this.shadowRoot.activeElement as HTMLElement | null;
+    if (!active) return () => {};
+    const selection = this.selection ? `${this.selection.kind}:${this.selection.id}` : '';
+    const scroll = this.el.inspector?.scrollTop ?? 0;
+    const wrap = active.closest<HTMLElement>('[data-field-wrap]');
+    const focusables = (el: Element) => [...el.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex]')];
+    const key = wrap?.dataset.fieldWrap;
+    const index = wrap ? focusables(wrap).indexOf(active) : -1;
+    const nodeId = active.matches('[data-node-id]') ? active.dataset.nodeId : undefined;
+    const field = active as HTMLInputElement;
+    let range: [number, number, 'forward' | 'backward' | 'none'] | null = null;
+    try {
+      if (typeof field.selectionStart === 'number') range = [field.selectionStart, field.selectionEnd ?? field.selectionStart, field.selectionDirection ?? 'none'];
+    } catch {
+      range = null; // inputs such as number fields have no caret to read
+    }
+    return () => {
+      if (this.destroyed || this.shadowRoot.activeElement && this.shadowRoot.activeElement !== active && this.shadowRoot.activeElement.isConnected) return;
+      const now = this.selection ? `${this.selection.kind}:${this.selection.id}` : '';
+      let target: HTMLElement | null | undefined = null;
+      if (key && now === selection) {
+        const again = [...(this.el.inspector?.querySelectorAll<HTMLElement>('[data-field-wrap]') ?? [])].find((w) => w.dataset.fieldWrap === key);
+        target = again ? focusables(again)[Math.max(index, 0)] : null;
+      } else if (nodeId) {
+        target = this.nodeEls.get(nodeId);
+      }
+      if (!target) return;
+      if (this.el.inspector) this.el.inspector.scrollTop = scroll;
+      target.focus({ preventScroll: true });
+      if (range && 'setSelectionRange' in target) {
+        try {
+          (target as HTMLInputElement).setSelectionRange(...range);
+        } catch {
+          /* not a text field after the redraw */
+        }
+      }
+    };
   }
 
   private refreshRun(): void {

@@ -87,6 +87,40 @@ describe('<editora-workflow>', () => {
     el.remove();
   });
 
+  it('takes values, errorHandling and expressions as properties, and attributes change only their own option', () => {
+    const el = document.createElement('editora-workflow') as EditoraWorkflowElement;
+    el.stepTypes = editorialStepTypes;
+    el.value = {
+      nodes: [
+        { id: 'a', type: 'document-submitted', x: 0, y: 0 },
+        { id: 'mail', type: 'send-email', x: 0, y: 112, config: { to: 'desk@example.com', subject: '{{ secrets.list }} {{ trigger.document.title }}' } },
+      ],
+      edges: [{ id: 'e', from: 'a', to: 'mail' }],
+    };
+    // Set before the element is connected: kept, and given to the builder.
+    el.values = [{ name: 'secrets.*' }];
+    el.errorHandling = true;
+    document.body.append(el);
+    expect(el.getAttribute('error-handling')).toBe('');
+    el.expressions = true;
+    el.builder!.select('mail');
+    const root = el.shadowRoot!;
+    expect(root.querySelector('.ewf-error-section')).not.toBeNull();
+    expect(root.querySelector('[data-field-wrap="subject"] input')!.getAttribute('aria-autocomplete')).toBe('list');
+    expect(el.builder!.getIssues().filter((i) => i.nodeId === 'mail')).toEqual([]);
+    el.values = [];
+    expect(el.builder!.getIssues().filter((i) => i.nodeId === 'mail').map((i) => i.key)).toEqual(['subject']);
+    // An option set on the builder survives an unrelated attribute change.
+    el.expressions = false;
+    el.builder!.setOptions({ expressions: true });
+    el.setAttribute('theme', 'dark');
+    expect(root.querySelector('[data-field-wrap="subject"] input')!.getAttribute('aria-autocomplete')).toBe('list');
+    el.errorHandling = false;
+    expect(el.hasAttribute('error-handling')).toBe(false);
+    expect(root.querySelector('.ewf-error-section')).toBeNull();
+    el.remove();
+  });
+
   it('switches to the editor on the run view Edit action', () => {
     const el = make({ mode: 'run' });
     el.run = { id: '1', steps: { a: { status: 'success' } } };
