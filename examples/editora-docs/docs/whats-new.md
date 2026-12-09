@@ -1,8 +1,8 @@
 ---
 title: "What's new"
-description: "New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New: @editora/workflow 0.2, a workflow builder with multi-select, copy and paste, retries and error lines, and values from earlier steps. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
-keywords: [release notes, new components, headless, blocks, shadcn, radix, changelog]
+keywords: [release notes, workflow builder, new components, headless, blocks, shadcn, radix, changelog]
 ---
 
 # What's new
@@ -83,6 +83,30 @@ Word, Google Docs and print stylesheets into Markdown, HTML, Word and PDF.
 
 ```bash
 npm install @editora/pdf @editora/rich-text-convert
+```
+
+## Workflow builder
+
+[`@editora/workflow`](./workflow/index.md) is a workflow builder for any framework: a step palette, a canvas that
+routes branches and loops, a settings panel for each step, checks as you edit, and a run view. It has no dependencies.
+
+**0.2** is built for everyday use on large workflows (see [Editing](./workflow/editing.md)):
+
+- Select several steps with Shift-click or a Shift-drag box. Move, duplicate, delete, copy or cut them together, or use
+  the right-click menu. Copy and paste go through the system clipboard, so steps move between tabs and builders.
+- Turn a step off: it stays in the workflow and runs pass over it.
+- With `errorHandling`, each step sets retries, then stops, carries on, or follows a red **On error** line.
+- With `expressions`, typing `{{` in a text field lists the values earlier steps make. A name no step makes is flagged,
+  and `values` adds the names your runner provides.
+- `?` shows every keyboard shortcut. With 500 steps, typing, moving, adding and undoing each take a few dozen
+  milliseconds or less.
+
+**0.2.1**: error lines leave from their red port and run beside the cards. `<editora-workflow>` takes `values`,
+`errorHandling` and `expressions` as properties. A redraw, such as a new button label while someone types, keeps
+focus and the caret in the field.
+
+```bash
+npm install @editora/workflow@^0.2.1
 ```
 
 ## In the UI kit

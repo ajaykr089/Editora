@@ -51,9 +51,12 @@ With `errorHandling: true` (on the builder, or on a step type), each step's sett
 - **Retries**, and the **seconds between tries**
 - **Then**: stop the workflow, carry on with the next step, or follow the step's error line
 
-A step with retries shows a small badge with the count. Following the error line adds a red port to the card. Drag
-from it to the step that should run on failure. The line is labelled **On error** and is stored with `onError: true`.
-The checks warn about a step set to follow an error line that has none.
+A step with retries shows a small badge with the count. Following the error line adds a red port to the right of the
+card. Drag from it to the step that should run on failure. The line is labelled **On error** and is stored with
+`onError: true`. It leaves from the red port and runs down beside the cards into the step below, so it never shares the
+step's ordinary line. The checks warn about a step set to follow an error line that has none.
+
+![Publish to CMS retries twice, with a badge showing 2, then follows its error line: a line leaves the red port on the right of the card, runs down beside Send newsletter and, labelled On error, enters Tell the desk it failed from above. The settings panel shows Retries 2, Seconds between tries 30, Then: Follow the error line.](/img/workflow/errors.png)
 
 ```json
 {
@@ -85,6 +88,16 @@ createWorkflowBuilder(el, {
     { name: "secrets.*", description: "Your server" },
   ],
 });
+```
+
+On `<editora-workflow>`, set the same as properties. `errorHandling` and `expressions` also work as the
+`error-handling` and `expressions` attributes:
+
+```js
+const flow = document.querySelector("editora-workflow");
+flow.errorHandling = true;
+flow.expressions = true;
+flow.values = [{ name: "secrets.*", description: "Your server" }];
 ```
 
 To fill the values in when the workflow runs, `expressionNames(text)` lists the names a text uses, and

@@ -13,6 +13,7 @@ Headless hooks (useHeadless*, create* controllers): https://editora-ecosystem.ne
 Blocks (copyable page sections): https://editora-ecosystem.netlify.app/docs/ui-react/blocks
 Vue, Svelte, Angular and plain HTML: https://editora-ecosystem.netlify.app/docs/ui-core/frameworks
 Theme builder: https://editora-ecosystem.netlify.app/docs/theming/theme-builder
+Workflow builder: https://editora-ecosystem.netlify.app/docs/workflow/
 Editor AI Usage: https://editora-ecosystem.netlify.app/docs/editor/ai-usage
 Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/editor/editora-prompts
 Toast AI Usage: https://editora-ecosystem.netlify.app/docs/toast/ai-usage
@@ -34,6 +35,7 @@ Primary packages:
 - @editora/toast (notifications; styles built in; @editora/toast/react for JSX and <Toaster />, @editora/toast/lite without styles)
 - @editora/ui-sortable (drag-and-drop lists; @editora/ui-sortable/headless createSortable and /headless/react useSortable for your own markup)
 - @editora/markdown-editor (markdown editor for React)
+- @editora/workflow (workflow builder: palette, branching canvas, step settings, checks, run view; multi-select, copy/paste, retries and On error lines, {{ values }} from earlier steps; <editora-workflow> element and @editora/workflow/react)
 
 Content tools (work with any editor; docs: https://editora-ecosystem.netlify.app/docs/content-tools/overview):
 - @editora/paste-cleaner (clean pastes from Word, Google Docs, Sheets, Excel and the web)
@@ -62,6 +64,7 @@ CLI quick-add commands:
 - npx @editora/cli add datatable
 - npx @editora/cli add editor
 - npx @editora/cli add toast
+- npx @editora/cli add workflow
 - npx @editora/cli list [search] [--json] (every name it can add, or a search)
 - Supports all exported @editora/ui-react component names (for example: accordion, avatar, select, ui-date-picker).
 - npx @editora/cli add <name> --copy (copy the source into the project, shadcn style; --js for JavaScript; --registry <url> for another registry)
