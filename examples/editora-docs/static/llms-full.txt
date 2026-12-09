@@ -1,6 +1,6 @@
 # Editora LLM Full Guide
 
-Last updated: 2026-11-21
+Last updated: 2026-12-09
 
 ## Canonical endpoints
 - Website: https://editora-ecosystem.netlify.app/
@@ -30,6 +30,7 @@ Last updated: 2026-11-21
 - @editora/toast: notification APIs and primitives. The stylesheet is injected with the first toast, so no CSS import is needed; configure({ nonce }) or <meta property="csp-nonce"> for a CSP. @editora/toast/react: the same toast taking JSX, toast.custom(render), <Toaster />. @editora/toast/lite: no built-in styles (import @editora/toast/toast.css yourself).
 - @editora/ui-sortable: drag-and-drop lists and boards. @editora/ui-sortable/headless: createSortable(element, options) for your own markup, plus moveItem / moveBetween / applySortEvent helpers. @editora/ui-sortable/headless/react: useSortable({ items, onChange }) returns { ref }. Keyboard, touch and screen-reader announcements included.
 - @editora/markdown-editor: markdown editor for React with live preview.
+- @editora/workflow: createWorkflowBuilder(element, { value, stepTypes, errorHandling, expressions, values, onChange }) -> WorkflowBuilder; <editora-workflow> (properties value, stepTypes, run, values, errorHandling, expressions; change/select/action/issues events); WorkflowBuilder from @editora/workflow/react. The graph is plain JSON { nodes, edges, notes }; nodes may carry disabled and onError { retries, retryDelay, then: 'stop' | 'continue' | 'branch' }, edges onError: true. expressionNames(text) and WORKFLOW_EXPRESSION fill {{ name }} values at run time; the builder only describes the workflow, your server runs it. Docs: https://editora-ecosystem.netlify.app/docs/workflow/
 - @editora/paste-cleaner: cleanPaste({ html, text }) -> { html, source, warnings }; PasteCleanerPlugin from @editora/paste-cleaner/editora.
 - @editora/content-a11y: checkContent(html) / fixContent(html); ContentA11yPlugin from @editora/content-a11y/editora; CLI `content-a11y`.
 - @editora/ai-review: attachAIReview(element) or AIReviewPlugin from @editora/ai-review/editora; server proxy from @editora/ai-review/server.
