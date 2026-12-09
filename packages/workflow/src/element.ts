@@ -18,12 +18,12 @@ const PROPS = ['value', 'stepTypes', 'run', 'header', 'labels', 'nodeSize', 'sel
 
 /**
  * `<editora-workflow>`: the builder as an element. Set `value`, `stepTypes`, `run`, `header`, `labels`, `selected`
- * and `issues` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector`, `no-minimap`, `no-validation` and `error-handling` as
+ * and `issues` as properties; `theme`, `mode`, `readonly`, `no-palette`, `no-inspector`, `no-minimap`, `no-validation`, `error-handling` and `expressions` as
  * attributes. It sends `change`, `select`, `action` and `issues` events, each with the builder's detail.
  */
 export class EditoraWorkflowElement extends Base {
   static get observedAttributes(): string[] {
-    return ['theme', 'mode', 'readonly', 'no-palette', 'no-inspector', 'no-minimap', 'no-validation', 'error-handling'];
+    return ['theme', 'mode', 'readonly', 'no-palette', 'no-inspector', 'no-minimap', 'no-validation', 'error-handling', 'expressions'];
   }
 
   private _builder: WorkflowBuilder | null = null;
@@ -68,6 +68,7 @@ export class EditoraWorkflowElement extends Base {
       minimap: !this.hasAttribute('no-minimap'),
       validation: !this.hasAttribute('no-validation'),
       errorHandling: this.hasAttribute('error-handling'),
+      expressions: this.hasAttribute('expressions'),
     };
   }
 

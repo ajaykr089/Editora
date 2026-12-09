@@ -81,8 +81,9 @@ export type WorkflowField =
     dependsOn?: string[];
     default?: string;
   })
-  | (FieldBase & { kind: 'text'; placeholder?: string; default?: string })
-  | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string })
+  /** `expressions`: typing `{{` suggests values earlier steps make, and unknown `{{ names }}` are flagged. */
+  | (FieldBase & { kind: 'text'; placeholder?: string; default?: string; expressions?: boolean })
+  | (FieldBase & { kind: 'textarea'; placeholder?: string; default?: string; expressions?: boolean })
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number; default?: number })
   | (FieldBase & { kind: 'switch'; default?: boolean })
   /** A value an earlier step produces, picked from their `outputs` (shown as a chip). */
@@ -396,6 +397,14 @@ export interface WorkflowLabels {
   retryCount: string;
   /** "Drag to add the line {step} takes when it fails" */
   connectError: string;
+  /** Help under a field that takes `{{ values }}`. */
+  expressionHint: string;
+  /** "{name} is not a value an earlier step makes" */
+  unknownValue: string;
+  /** Name of the suggestion list. */
+  valueSuggestions: string;
+  /** "{count} values" (announced when the list opens) */
+  suggestionCount: string;
 }
 
 export interface WorkflowBuilderOptions {
@@ -425,6 +434,8 @@ export interface WorkflowBuilderOptions {
    * every step can be reached, conditions have a Yes and a No line, required and numeric fields, and your `validate`s.
    */
   validation?: boolean;
+  /** Turn on `{{ value }}` suggestions and checks in every text field (a field's own `expressions` wins). Default false. */
+  expressions?: boolean;
   /** Give steps a "When this step fails" section: retries and what happens after. Step types can set their own. Default false. */
   errorHandling?: boolean;
   /** Problems you found yourself, such as your server's answer. Shown with the builder's own. */

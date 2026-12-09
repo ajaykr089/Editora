@@ -24,6 +24,7 @@ import {
   normalizeGraph,
   outgoing,
   removeNodes,
+  expressionNames,
   uid,
 } from './model';
 import type {
@@ -159,6 +160,10 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   needsErrorLine: 'Add a line for when this step fails',
   retryCount: 'Tries {count} more times',
   connectError: 'Drag to add the line {step} takes when it fails',
+  expressionHint: 'Type {{ to use a value from an earlier step',
+  unknownValue: '{name} is not a value an earlier step makes',
+  valueSuggestions: 'Values from earlier steps',
+  suggestionCount: '{count} values',
 };
 
 type Selection = { kind: 'node' | 'edge'; id: string } | null;
@@ -2302,6 +2307,14 @@ export class WorkflowBuilder {
         return this.format(this.labels.notAnOption, { value: String(value), field: f.label });
       }
     }
+    if ((f.kind === 'text' || f.kind === 'textarea') && this.takesExpressions(f)) {
+      const names = expressionNames(value);
+      if (names.length) {
+        const known = new Set(this.upstreamOutputs(node).map((o) => o.name));
+        const unknown = names.find((n) => !known.has(n));
+        if (unknown) return this.format(this.labels.unknownValue, { name: `{{ ${unknown} }}` });
+      }
+    }
     if (f.kind === 'number' && typeof value === 'number') {
       if (f.min !== undefined && value < f.min) return this.format(this.labels.belowMin, { field: f.label, min: String(f.min) });
       if (f.max !== undefined && value > f.max) return this.format(this.labels.aboveMax, { field: f.label, max: String(f.max) });
@@ -2314,6 +2327,129 @@ export class WorkflowBuilder {
       }
     }
     return null;
+  }
+
+  private takesExpressions(f: { expressions?: boolean }): boolean {
+    return f.expressions ?? !!this.opts.expressions;
+  }
+
+  /** What earlier steps make, nearest first: the names `{{ }}` can use here. */
+  private upstreamOutputs(node: WorkflowNode): Array<{ name: string; type: string; from: string }> {
+    const out: Array<{ name: string; type: string; from: string }> = [];
+    const seen = new Set<string>();
+    for (const src of ancestors(this.graph, node.id)) {
+      for (const o of this.typeOf(src)?.outputs ?? []) {
+        if (seen.has(o.name)) continue;
+        seen.add(o.name);
+        out.push({ name: o.name, type: o.type, from: this.titleOf(src) });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * `{{` suggestions for a text field: a list under it that follows the caret's `{{ query`. The field keeps its
+   * textbox role and points at the active option with aria-activedescendant, as a list autocomplete.
+   */
+  private attachExpressions(input: HTMLInputElement | HTMLTextAreaElement, node: WorkflowNode): void {
+    const listId = `${this.prefix}-values-${uid('l')}`;
+    const list = h('ul', { class: 'ewf-suggest', role: 'listbox', id: listId, 'aria-label': this.labels.valueSuggestions });
+    list.hidden = true;
+    this.el.root.append(list);
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', listId);
+    let items: Array<{ name: string; type: string; from: string }> = [];
+    let active = 0;
+    let token: { start: number; end: number } | null = null;
+    const close = () => {
+      list.hidden = true;
+      token = null;
+      input.removeAttribute('aria-activedescendant');
+    };
+    const paint = () => {
+      list.replaceChildren(
+        ...items.map((o, i) =>
+          h(
+            'li',
+            {
+              id: `${listId}-${i}`,
+              role: 'option',
+              class: `ewf-suggest-item${i === active ? ' is-active' : ''}`,
+              'aria-selected': String(i === active),
+              onpointerdown: (ev: Event) => {
+                ev.preventDefault();
+                active = i;
+                pick();
+              },
+            },
+            h('span', { class: 'ewf-mono', text: o.name }),
+            h('span', { class: 'ewf-menu-aside', text: `${o.from} · ${o.type}` }),
+          ),
+        ),
+      );
+      input.setAttribute('aria-activedescendant', `${listId}-${active}`);
+      list.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
+    };
+    const place = () => {
+      const root = this.el.root.getBoundingClientRect();
+      const r = input.getBoundingClientRect();
+      list.style.left = `${r.left - root.left}px`;
+      list.style.top = `${r.bottom - root.top + 4}px`;
+      list.style.width = `${Math.max(220, r.width)}px`;
+    };
+    const update = () => {
+      const caret = input.selectionStart ?? input.value.length;
+      const before = input.value.slice(0, caret);
+      const m = /\{\{\s*([^{}\s]*)$/.exec(before);
+      if (!m) return close();
+      const query = m[1].toLowerCase();
+      items = this.upstreamOutputs(node).filter((o) => o.name.toLowerCase().includes(query));
+      if (!items.length) return close();
+      const opening = list.hidden;
+      token = { start: m.index, end: caret };
+      active = Math.min(active, items.length - 1);
+      if (opening) active = 0;
+      paint();
+      place();
+      list.hidden = false;
+      if (opening) this.announce(this.format(this.labels.suggestionCount, { count: items.length }));
+    };
+    const pick = () => {
+      const o = items[active];
+      if (!o || !token) return;
+      const after = input.value.slice(token.end);
+      // A closing }} the person already typed is used, not doubled.
+      const rest = after.replace(/^\s*\}\}/, '');
+      const text = `{{ ${o.name} }}`;
+      input.value = input.value.slice(0, token.start) + text + rest;
+      const caret = token.start + text.length;
+      input.setSelectionRange(caret, caret);
+      close();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    input.addEventListener('input', update);
+    input.addEventListener('click', update);
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', (ev) => {
+      const e = ev as KeyboardEvent;
+      if (list.hidden) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') queueMicrotask(update);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        paint();
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        pick();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    });
+    this.fieldCleanups.push(() => list.remove());
   }
 
   private optionKey(node: WorkflowNode, field: { key: string; dependsOn?: string[] }): string {
@@ -2329,7 +2465,9 @@ export class WorkflowBuilder {
   private updateFieldMessages(): void {
     for (const [key, entry] of this.fieldEls) {
       const problem = this.issues.find((i) => i.nodeId === entry.nodeId && i.key === key)?.message;
-      const help = 'help' in entry.field ? entry.field.help : undefined;
+      const own = 'help' in entry.field ? entry.field.help : undefined;
+      const f = entry.field;
+      const help = own ?? ((f.kind === 'text' || f.kind === 'textarea') && this.takesExpressions(f) && !this.opts.readOnly ? this.labels.expressionHint : undefined);
       entry.msg.textContent = problem ?? help ?? '';
       entry.msg.classList.toggle('is-error', !!problem);
       entry.msg.hidden = !entry.msg.textContent;
@@ -3361,6 +3499,7 @@ export class WorkflowBuilder {
       const v = field.kind === 'number' ? (input.value === '' ? undefined : Number(input.value)) : input.value;
       this.setConfig(node, field.key, v);
     });
+    if ((field.kind === 'text' || field.kind === 'textarea') && this.takesExpressions(field) && !ro) this.attachExpressions(input, node);
     wrap.append(h('label', { class: 'ewf-field' }, field.label, described(input)), msg);
     return wrap;
   }

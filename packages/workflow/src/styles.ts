@@ -342,6 +342,12 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-off-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--ewf-fill); font-size: 12px; line-height: 16px; color: var(--ewf-muted); }
 .ewf-error-section { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
 .ewf-error-section [hidden] { display: none; }
+.ewf-suggest { position: absolute; z-index: 21; margin: 0; padding: 6px; list-style: none; max-height: 240px; overflow-y: auto; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 10px; box-shadow: var(--ewf-menu-shadow); display: flex; flex-direction: column; gap: 1px; }
+.ewf-suggest[hidden] { display: none; }
+.ewf-suggest-item { min-height: 30px; padding: 4px 8px; border-radius: 6px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ewf-text); cursor: pointer; }
+.ewf-suggest-item .ewf-mono { font-family: var(--ewf-mono); font-size: 12px; }
+.ewf-suggest-item .ewf-menu-aside { margin-left: auto; color: var(--ewf-muted); font-size: 12px; white-space: nowrap; }
+.ewf-suggest-item.is-active, .ewf-suggest-item:hover { background: var(--ewf-fill); }
 .ewf-marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--ewf-accent); background: color-mix(in srgb, var(--ewf-accent) 8%, transparent); border-radius: 2px; }
 .ewf-menu-item.is-disabled { color: var(--ewf-muted); opacity: 0.6; cursor: default; }
 .ewf-menu-item.is-disabled:hover { background: transparent; }
