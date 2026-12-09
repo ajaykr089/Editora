@@ -49,9 +49,10 @@ button{cursor:pointer}
 .wf b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wf small{grid-column:1/-1;color:var(--muted);font-size:12px}
 .st{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;align-self:center;white-space:nowrap}
-.st.active{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+/* Darker than --green and --amber: the tinted badges need it for 4.5:1. */
+.st.active{color:light-dark(#1a6b47,#3dd68c);background:color-mix(in srgb,var(--green) 13%,transparent)}
 .st.draft{color:var(--muted);background:var(--chip)}
-.st.paused{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.st.paused{color:light-dark(#8a5100,#ffca16);background:color-mix(in srgb,var(--amber) 14%,transparent)}
 .field{display:grid;gap:5px;padding:0 4px 10px}
 .field label{font-size:12px;color:var(--muted)}
 .field select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
@@ -64,6 +65,10 @@ button{cursor:pointer}
 .run span{color:var(--muted);font-size:12px;white-space:nowrap}
 .run em{grid-column:2/-1;font-style:normal;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--muted);font-size:13px;padding:6px 8px}
+.tips{margin:0;padding:0 8px;list-style:none;display:grid;gap:6px;color:var(--muted);font-size:12.5px;line-height:1.45}
+.tips b{color:var(--ink);font-weight:550}
+.tips kbd{font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 4px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;color:var(--ink);white-space:nowrap}
+
 .foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .link{border:0;background:none;color:var(--blue);padding:0;font-size:12px}
 .stage{min-height:0;display:grid}
@@ -109,6 +114,16 @@ dialog::backdrop{background:rgb(0 0 0 / .35)}
       <div class="field"><label for="doc">Test runs use</label><select id="doc"></select></div>
       <div class="sechead"><h2 id="runHead">Recent runs</h2></div>
       <div id="runList" aria-labelledby="runHead"></div>
+    </div>
+    <div class="sec">
+      <div class="sechead"><h2 id="tryHead">Try</h2></div>
+      <ul class="tips" aria-labelledby="tryHead">
+        <li><b>Shift-click or Shift-drag</b> to select several steps, then move, copy or paste them together</li>
+        <li><b>Right-click a step</b> to duplicate it, turn it off or delete it</li>
+        <li><b>Type <kbd>{{</kbd></b> in the newsletter’s subject to use a value from an earlier step</li>
+        <li><b>When this step fails</b>, at the end of each step’s settings: Publish to CMS retries twice, then takes its red line</li>
+        <li>Press <kbd>?</kbd> on the canvas for every shortcut</li>
+      </ul>
     </div>
     <div class="foot"><span>Sample data, kept in this browser</span><button class="link" id="reset" type="button">Reset</button></div>
   </nav>
@@ -195,11 +210,14 @@ const seedWorkflows = () => [
       n('submitted', 'document-submitted', 40, 48), n('review', 'ai-review', 40, 160), n('a11y', 'accessibility-check', 40, 272),
       n('issues', 'condition', 40, 384, { label: 'Any issues?', description: 'Score < 80 or errors', config: { rule: 'issues' } }),
       n('changes', 'request-changes', 352, 384), n('approval', 'wait-approval', 40, 496, { label: 'Editor approval' }),
-      n('publish', 'publish-cms', 352, 496), n('newsletter', 'send-email', 352, 608, { label: 'Send newsletter' }),
+      n('publish', 'publish-cms', 352, 496, { onError: { retries: 2, retryDelay: 30, then: 'branch' } }),
+      n('newsletter', 'send-email', 352, 608, { label: 'Send newsletter', config: { subject: 'New on Fieldnotes: {{ trigger.document.title }}' } }),
+      n('alert', 'post-slack', 352, 720, { label: 'Tell the desk it failed', config: { workspace: 'newsroom', channel: '#desk', message: 'Publishing “{{ trigger.document.title }}” failed after 3 tries', priority: 'urgent' } }),
     ], edges: [
       e('e1', 'submitted', 'review'), e('e2', 'review', 'a11y'), e('e3', 'a11y', 'issues'),
       e('e4', 'issues', 'changes', { label: 'Yes', tone: 'danger' }), e('e5', 'issues', 'approval', { label: 'No' }),
       e('e6', 'approval', 'publish', { label: 'Approved', tone: 'success' }), e('e7', 'publish', 'newsletter'),
+      e('e9', 'publish', 'alert', { onError: true, tone: 'danger', label: 'On error' }),
       e('e8', 'changes', 'submitted', { label: 'Resubmit', dashed: true }),
     ] } },
   { id: 'newsletter', name: 'Weekly newsletter', state: 'active', version: 7, edited: 'Dec 4', runNo: 49, selected: 'proof',
@@ -208,7 +226,7 @@ const seedWorkflows = () => [
       n('proof', 'ai-review', 40, 160, { label: 'Proofread the digest', description: 'Grammar and tone' }),
       n('signoff', 'wait-approval', 40, 272, { label: 'Editor sign-off' }),
       n('send', 'send-email', 40, 384, { label: 'Send to subscribers', description: '18,420 readers' }),
-      n('archive', 'export-pdf', 352, 384, { label: 'Archive as PDF' }),
+      n('archive', 'export-pdf', 352, 384, { label: 'Archive as PDF', disabled: true }),
     ], edges: [e('n1', 'monday', 'proof'), e('n2', 'proof', 'signoff'), e('n3', 'signoff', 'send', { label: 'Approved', tone: 'success' }), e('n4', 'send', 'archive')] } },
   { id: 'breaking', name: 'Breaking news', state: 'draft', version: 0, edited: 'just now', runNo: 3, selected: 'wiredesk',
     graph: { nodes: [
@@ -270,11 +288,17 @@ function simulate(graph, doc, no, when) {
   let at = 0, cur = triggers[0];
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
+    if (cur.disabled) {
+      // A turned-off step: the run passes over it to the next one.
+      const pass = graph.edges.find((y) => y.from === cur.id && !y.dashed && !y.onError);
+      cur = pass && graph.nodes.find((x) => x.id === pass.to);
+      continue;
+    }
     const { d, branch, ...s } = stepFor(cur, doc, ctx);
     steps[cur.id] = { ...s, startedAt: at, duration: d };
     order.push(cur.id);
     at += d + 8;
-    const out = graph.edges.filter((y) => y.from === cur.id && !y.dashed);
+    const out = graph.edges.filter((y) => y.from === cur.id && !y.dashed && !y.onError);
     const next = branch ? out.find((y) => (y.label ?? '').toLowerCase() === branch.toLowerCase()) ?? out[0] : out[0];
     cur = next && graph.nodes.find((x) => x.id === next.to);
   }
@@ -283,7 +307,7 @@ function simulate(graph, doc, no, when) {
   return { id: `${no}`, label: `Run #${no}`, status, meta: `${when} · ${(at / 1000).toFixed(1)} s · ${doc.author}`, duration: at, steps, doc: doc.title, when, order };
 }
 
-const KEY = 'ewf-showcase-v2';
+const KEY = 'ewf-showcase-v3';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { saved = {}; }
 let workflows = seedWorkflows().map((w) => ({ ...w, ...(saved[w.id] ?? {}) }));
@@ -302,6 +326,16 @@ function persist() {
 
 const flow = $('flow');
 flow.stepTypes = stepTypes;
+flow.setAttribute('error-handling', '');
+flow.setAttribute('expressions', '');
+// What the newsroom's runner gives every step, besides what earlier steps make.
+const runnerValues = [
+  { name: 'workflow.name', type: 'text', description: 'This workflow' },
+  { name: 'run.url', type: 'url', description: 'This run' },
+  { name: 'secrets.*', description: 'Newsroom server' },
+];
+// The element has no values property yet: set it on the builder behind it.
+flow.builder.setOptions({ values: runnerValues });
 let current = workflows[0], openRun = null, live = 0;
 
 const themeNow = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; };
@@ -315,8 +349,17 @@ function header() {
   const w = current;
   const status = w.dirty && w.state !== 'draft' ? `${stateLabel(w)} · v${w.version} · unpublished changes` : w.state === 'draft' ? `Draft · saved ${w.edited}` : `${stateLabel(w)} · v${w.version}`;
   flow.header = { breadcrumb: [{ label: 'Workflows', href: '#' }], title: w.name, status };
-  flow.labels = { activate: w.state === 'active' && !w.dirty ? 'Pause' : w.state === 'active' ? 'Publish changes' : 'Activate' };
+  setActivateLabel(w.state === 'active' && !w.dirty ? 'Pause' : w.state === 'active' ? 'Publish changes' : 'Activate');
 }
+let pendingLabel = null;
+function setActivateLabel(label) {
+  if (flow.labels?.activate === label) { pendingLabel = null; return; }
+  const field = flow.shadowRoot?.activeElement;
+  if (field && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) { pendingLabel = label; return; }
+  pendingLabel = null;
+  flow.labels = { activate: label };
+}
+flow.addEventListener('focusout', () => setTimeout(() => { if (pendingLabel) setActivateLabel(pendingLabel); }));
 
 function renderList() {
   const q = $('find').value.trim().toLowerCase();

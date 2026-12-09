@@ -70,6 +70,34 @@ export function routeEdge(s: Rect, t: Rect): Point[] {
   ];
 }
 
+/**
+ * The corners of an error line: it always leaves the middle of the source's right edge, where its red port is.
+ *
+ * - target to the right: across, as any line;
+ * - target below: out to the right, down beside the cards, and into the target's top edge from just above it;
+ * - otherwise: out to the right, past both cards, and into the target's right edge.
+ */
+export function routeErrorEdge(s: Rect, t: Rect): Point[] {
+  const sRight = s.x + s.width;
+  const sCy = s.y + s.height / 2;
+  const tCx = t.x + t.width / 2;
+  const tCy = t.y + t.height / 2;
+  const tRight = t.x + t.width;
+  const start = { x: sRight, y: sCy };
+  const below = t.y >= s.y + s.height + GAP;
+  if (t.x >= sRight + GAP) {
+    // To the right and level: the ordinary line already leaves the right edge. Below as well: across, then down.
+    return below ? [start, { x: tCx, y: sCy }, { x: tCx, y: t.y - 1 }] : routeEdge(s, t);
+  }
+  const out = sRight + GAP + 8;
+  if (below) {
+    const above = t.y - GAP;
+    return [start, { x: out, y: sCy }, { x: out, y: above }, { x: tCx, y: above }, { x: tCx, y: t.y - 1 }];
+  }
+  const x = Math.max(out, tRight + DETOUR);
+  return [start, { x, y: sCy }, { x, y: tCy }, { x: tRight + 1, y: tCy }];
+}
+
 /** SVG path data for a route, its last segment cut short by `inset` so the arrow head ends on the last point. */
 export function routePath(points: Point[], inset = 4, split = false): string {
   if (points.length < 2) return '';
@@ -107,13 +135,15 @@ export interface Segment {
 }
 
 /** The route's longest segment: where its label and its insert button go. */
-export function longestSegment(points: Point[]): Segment {
+export function longestSegment(points: Point[], horizontalOnly = false): Segment {
   let best: Segment = { a: points[0], b: points[1] ?? points[0], horizontal: true, length: -1 };
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
     const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length > best.length) best = { a, b, horizontal: Math.abs(b.y - a.y) < Math.abs(b.x - a.x), length };
+    const horizontal = Math.abs(b.y - a.y) < Math.abs(b.x - a.x);
+    if (horizontalOnly && !horizontal) continue;
+    if (length > best.length) best = { a, b, horizontal, length };
   }
   return best;
 }
@@ -126,8 +156,10 @@ export function segmentMiddle(seg: Segment): Point {
  * Where a line's label sits: centred 12px above a horizontal segment (its top at y − 28 for a 16px line), or 12px to
  * the right of a vertical one, its middle on the segment's middle.
  */
-export function labelPlacement(points: Point[]): { x: number; y: number; align: 'center' | 'start' } {
-  const seg = longestSegment(points);
+export function labelPlacement(points: Point[], preferHorizontal = false): { x: number; y: number; align: 'center' | 'start' } {
+  // An error line runs down beside the cards, often at the canvas edge: its label reads better on a level stretch.
+  const level = preferHorizontal ? longestSegment(points, true) : null;
+  const seg = level && level.length >= 72 ? level : longestSegment(points);
   const mid = segmentMiddle(seg);
   if (seg.horizontal) return { x: Math.round(mid.x), y: Math.round(mid.y - 28), align: 'center' };
   return { x: Math.round(mid.x + 12), y: Math.round(mid.y - 8), align: 'start' };

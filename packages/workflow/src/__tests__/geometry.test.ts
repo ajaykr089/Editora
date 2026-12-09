@@ -1,7 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import { labelPlacement, longestSegment, routeEdge, routePath, segmentMiddle, tidyLayout, unionRect } from '../geometry';
+import { labelPlacement, longestSegment, routeEdge, routeErrorEdge, routePath, segmentMiddle, tidyLayout, unionRect } from '../geometry';
 
 const card = (x: number, y: number, width = 224, height = 64) => ({ x, y, width, height });
+
+describe('routeErrorEdge', () => {
+  it('leaves from the right edge, where the red port is, for a step below', () => {
+    // Publish to CMS at (352, 496); the alert under the newsletter at (352, 720).
+    expect(routeErrorEdge(card(352, 496), card(352, 720))).toEqual([
+      { x: 576, y: 528 },
+      { x: 600, y: 528 },
+      { x: 600, y: 704 },
+      { x: 464, y: 704 },
+      { x: 464, y: 719 },
+    ]);
+  });
+
+  it('runs straight across to a step on the right', () => {
+    expect(routeErrorEdge(card(148, 384), card(460, 384))).toEqual(routeEdge(card(148, 384), card(460, 384)));
+  });
+
+  it('goes across, then down, to a step below and to the right', () => {
+    expect(routeErrorEdge(card(0, 0), card(400, 200))).toEqual([
+      { x: 224, y: 32 },
+      { x: 512, y: 32 },
+      { x: 512, y: 199 },
+    ]);
+  });
+
+  it('puts its label on a level stretch rather than beside the long drop', () => {
+    const points = routeErrorEdge(card(352, 496), card(352, 720));
+    expect(labelPlacement(points)).toEqual({ x: 612, y: 608, align: 'start' });
+    expect(labelPlacement(points, true)).toEqual({ x: 532, y: 676, align: 'center' });
+  });
+
+  it('goes around into the right edge of a step above or to the left', () => {
+    expect(routeErrorEdge(card(352, 496), card(40, 48))).toEqual([
+      { x: 576, y: 528 },
+      { x: 600, y: 528 },
+      { x: 600, y: 80 },
+      { x: 265, y: 80 },
+    ]);
+  });
+});
 
 describe('routeEdge', () => {
   it('runs straight down to a step below', () => {
