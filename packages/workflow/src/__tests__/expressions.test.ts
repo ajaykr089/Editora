@@ -107,6 +107,24 @@ describe('{{ }} in text fields', () => {
     expect($('[data-field-wrap="plain"] input')!.getAttribute('aria-autocomplete')).toBe('list');
   });
 
+  it('shows the first 8 matches and says how many more there are, plus the builder\'s own values', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ name: `secret.key${i}`, type: 'text' }));
+    const { builder, $, $$, type } = mount({ values: [...many, { name: 'env.*', description: 'Your server' }] });
+    builder.select('mail');
+    const subject = $<HTMLInputElement>('[data-field-wrap="subject"] input')!;
+    type(subject, '{{');
+    expect($$('.ewf-suggest:not([hidden]) [role="option"]')).toHaveLength(8);
+    expect($('.ewf-suggest:not([hidden]) .ewf-suggest-more')!.textContent).toBe('6 more: keep typing to narrow the list');
+    type(subject, 'env');
+    expect($$('.ewf-suggest:not([hidden]) [role="option"]').map((o) => o.textContent)).toEqual(['env.Your server']);
+    expect($('.ewf-suggest:not([hidden]) .ewf-suggest-more')).toBeNull();
+    // Anything under a name ending in .* passes the check; a made-up name does not.
+    builder.setValue(graph({ subject: '{{ env.region }} {{ secret.key9 }}' }));
+    expect(builder.getIssues().filter((i) => i.nodeId === 'mail')).toEqual([]);
+    builder.setValue(graph({ subject: '{{ envy }}' }));
+    expect(builder.getIssues().filter((i) => i.nodeId === 'mail').map((i) => i.key)).toEqual(['subject']);
+  });
+
   it('removes its list when the panel changes', () => {
     const { builder, $$ } = mount();
     builder.select('mail');

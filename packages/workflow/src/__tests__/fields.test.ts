@@ -293,6 +293,9 @@ describe('HTTP request step', () => {
       ],
       edges: [{ id: 'e', from: 'start', to: 'call' }],
     });
+    // Secrets come from the runner, not from an earlier step: flagged until the builder knows about them.
+    expect(builder.getIssues().map((i) => i.message)).toEqual(['{{ secrets.t }} is not a value an earlier step makes']);
+    builder.setOptions({ values: [{ name: 'secrets.*', description: 'Your server' }] });
     expect(builder.getIssues()).toEqual([]);
   });
 

@@ -345,11 +345,12 @@ export const WORKFLOW_CSS = String.raw`
 .ewf-off-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--ewf-fill); font-size: 12px; line-height: 16px; color: var(--ewf-muted); }
 .ewf-error-section { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
 .ewf-error-section [hidden] { display: none; }
-.ewf-suggest { position: absolute; z-index: 21; margin: 0; padding: 6px; list-style: none; max-height: 240px; overflow-y: auto; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 10px; box-shadow: var(--ewf-menu-shadow); display: flex; flex-direction: column; gap: 1px; }
+.ewf-suggest { position: absolute; overflow-x: hidden; z-index: 21; margin: 0; padding: 6px; list-style: none; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 10px; box-shadow: var(--ewf-menu-shadow); display: flex; flex-direction: column; gap: 1px; }
 .ewf-suggest[hidden] { display: none; }
 .ewf-suggest-item { min-height: 30px; padding: 4px 8px; border-radius: 6px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ewf-text); cursor: pointer; }
-.ewf-suggest-item .ewf-mono { font-family: var(--ewf-mono); font-size: 12px; }
-.ewf-suggest-item .ewf-menu-aside { margin-left: auto; color: var(--ewf-muted); font-size: 12px; white-space: nowrap; }
+.ewf-suggest-more { padding: 6px 8px 4px; color: var(--ewf-muted); font-size: 12px; }
+.ewf-suggest-item .ewf-mono { font-family: var(--ewf-mono); font-size: 12px; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ewf-suggest-item .ewf-menu-aside { margin-left: auto; min-width: 0; color: var(--ewf-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ewf-suggest-item.is-active, .ewf-suggest-item:hover { background: var(--ewf-fill); }
 .ewf-keys { position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; padding: 16px 20px 20px; background: var(--ewf-bg); border: 1px solid var(--ewf-float-border); border-radius: 12px; box-shadow: var(--ewf-menu-shadow); }
 .ewf-keys-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }

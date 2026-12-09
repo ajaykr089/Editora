@@ -146,6 +146,14 @@ export interface WorkflowNode {
   onError?: WorkflowErrorHandling;
 }
 
+/** A value `{{ }}` can use everywhere: see the `values` option. */
+export interface WorkflowValue {
+  name: string;
+  type?: string;
+  /** Shown next to it in the suggestions, instead of the step it comes from. */
+  description?: string;
+}
+
 export interface WorkflowErrorHandling {
   /** Tries again this many times before giving up. */
   retries?: number;
@@ -405,6 +413,7 @@ export interface WorkflowLabels {
   valueSuggestions: string;
   /** "{count} values" (announced when the list opens) */
   suggestionCount: string;
+  moreSuggestions: string;
   shortcuts: string;
   close: string;
   moveStep: string;
@@ -444,6 +453,11 @@ export interface WorkflowBuilderOptions {
   validation?: boolean;
   /** Turn on `{{ value }}` suggestions and checks in every text field (a field's own `expressions` wins). Default false. */
   expressions?: boolean;
+  /**
+   * Values every step can use in `{{ }}`, besides what earlier steps make: your runner's own, such as
+   * `{ name: 'workflow.id' }` or `{ name: 'secrets.*' }` (a name ending in `.*` accepts anything under it).
+   */
+  values?: WorkflowValue[];
   /** Give steps a "When this step fails" section: retries and what happens after. Step types can set their own. Default false. */
   errorHandling?: boolean;
   /** Problems you found yourself, such as your server's answer. Shown with the builder's own. */

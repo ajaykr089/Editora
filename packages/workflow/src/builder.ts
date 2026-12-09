@@ -164,6 +164,7 @@ export const DEFAULT_LABELS: WorkflowLabels = {
   unknownValue: '{name} is not a value an earlier step makes',
   valueSuggestions: 'Values from earlier steps',
   suggestionCount: '{count} values',
+  moreSuggestions: '{count} more: keep typing to narrow the list',
   shortcuts: 'Keyboard shortcuts',
   close: 'Close',
   moveStep: 'Move the step (Shift: further)',
@@ -426,7 +427,14 @@ export class WorkflowBuilder {
       this.refreshRun();
     }
     if (modeChanged || runChanged) this.revealRunSelection();
-    if (['issues', 'validation', 'stepTypes', 'labels'].some((k) => k in partial)) this.refreshIssues(true);
+    // These change the settings panel and the ports, not the layout.
+    const panel: Array<keyof WorkflowBuilderOptions> = ['errorHandling', 'expressions', 'values'];
+    const panelChanged = panel.some((k) => k in partial && !same(partial[k], before[k]));
+    if (['issues', 'validation', 'stepTypes', 'labels', ...panel].some((k) => k in partial)) this.refreshIssues(true);
+    if (panelChanged && !changed.length) {
+      this.renderCanvas();
+      this.renderInspector();
+    }
   }
 
   setMode(mode: WorkflowMode): void {
@@ -2334,7 +2342,8 @@ export class WorkflowBuilder {
       const names = expressionNames(value);
       if (names.length) {
         const known = new Set(this.upstreamOutputs(node).map((o) => o.name));
-        const unknown = names.find((n) => !known.has(n));
+        const prefixes = (this.opts.values ?? []).filter((v) => v.name.endsWith('.*')).map((v) => v.name.slice(0, -1));
+        const unknown = names.find((n) => !known.has(n) && !prefixes.some((pre) => n.startsWith(pre)));
         if (unknown) return this.format(this.labels.unknownValue, { name: `{{ ${unknown} }}` });
       }
     }
@@ -2356,10 +2365,11 @@ export class WorkflowBuilder {
     return f.expressions ?? !!this.opts.expressions;
   }
 
-  /** What earlier steps make, nearest first: the names `{{ }}` can use here. */
+  /** What earlier steps make, nearest first, then the builder's own `values`: the names `{{ }}` can use here. */
   private upstreamOutputs(node: WorkflowNode): Array<{ name: string; type: string; from: string }> {
     const out: Array<{ name: string; type: string; from: string }> = [];
     const seen = new Set<string>();
+    const tail = (this.opts.values ?? []).map((v) => ({ name: v.name.endsWith('.*') ? v.name.slice(0, -1) : v.name, type: v.type ?? '', from: v.description ?? '' }));
     for (const src of ancestors(this.graph, node.id)) {
       for (const o of this.typeOf(src)?.outputs ?? []) {
         if (seen.has(o.name)) continue;
@@ -2367,6 +2377,7 @@ export class WorkflowBuilder {
         out.push({ name: o.name, type: o.type, from: this.titleOf(src) });
       }
     }
+    for (const v of tail) if (!seen.has(v.name)) out.push(v);
     return out;
   }
 
@@ -2376,7 +2387,10 @@ export class WorkflowBuilder {
    */
   private attachExpressions(input: HTMLInputElement | HTMLTextAreaElement, node: WorkflowNode): void {
     const listId = `${this.prefix}-values-${uid('l')}`;
+    // The list never scrolls: it shows the first matches and typing narrows them.
     const list = h('ul', { class: 'ewf-suggest', role: 'listbox', id: listId, 'aria-label': this.labels.valueSuggestions });
+    const SHOWN = 8;
+    let more = 0;
     list.hidden = true;
     this.el.root.append(list);
     input.setAttribute('aria-autocomplete', 'list');
@@ -2406,12 +2420,12 @@ export class WorkflowBuilder {
               },
             },
             h('span', { class: 'ewf-mono', text: o.name }),
-            h('span', { class: 'ewf-menu-aside', text: `${o.from} · ${o.type}` }),
+            h('span', { class: 'ewf-menu-aside', text: [o.from, o.type].filter(Boolean).join(' · ') }),
           ),
         ),
+        ...(more ? [h('li', { class: 'ewf-suggest-more', role: 'presentation', text: this.format(this.labels.moreSuggestions, { count: more }) })] : []),
       );
       input.setAttribute('aria-activedescendant', `${listId}-${active}`);
-      list.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
     };
     const place = () => {
       const root = this.el.root.getBoundingClientRect();
@@ -2426,8 +2440,10 @@ export class WorkflowBuilder {
       const m = /\{\{\s*([^{}\s]*)$/.exec(before);
       if (!m) return close();
       const query = m[1].toLowerCase();
-      items = this.upstreamOutputs(node).filter((o) => o.name.toLowerCase().includes(query));
-      if (!items.length) return close();
+      const all = this.upstreamOutputs(node).filter((o) => o.name.toLowerCase().includes(query));
+      if (!all.length) return close();
+      items = all.slice(0, SHOWN);
+      more = all.length - items.length;
       const opening = list.hidden;
       token = { start: m.index, end: caret };
       active = Math.min(active, items.length - 1);
@@ -2435,7 +2451,7 @@ export class WorkflowBuilder {
       paint();
       place();
       list.hidden = false;
-      if (opening) this.announce(this.format(this.labels.suggestionCount, { count: items.length }));
+      if (opening) this.announce(this.format(this.labels.suggestionCount, { count: all.length }));
     };
     const pick = () => {
       const o = items[active];
