@@ -68,6 +68,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // lib0's browser build reads the global `crypto` on load, which Node 16/18 lack: see the shim.
+      'lib0/webcrypto': path.resolve(__dirname, '../plugins/src/shims/lib0-webcrypto.js'),
       '@editora/plugins': path.resolve(__dirname, '../plugins/src'),
       '@editora/toast': path.resolve(__dirname, '../editora-toast/src'),
       '@editora/themes': path.resolve(__dirname, '../themes/src'),
