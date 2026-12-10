@@ -170,7 +170,7 @@ export function Showcase() {
           yours to edit:
         </p>
         <CopyCommand command={`npx @editora/cli add ${tab.block} --copy`} />
-        <a className="text-link" href="/blocks">
+        <a className="text-link" href="/blocks/">
           All blocks <ArrowRight />
         </a>
       </div>

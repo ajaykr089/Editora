@@ -25,20 +25,20 @@ export type NavItem = {
 export const mainNav: NavItem[] = [
   {
     label: "Components",
-    href: "/components",
+    href: "/components/",
     hint: "Every ui-react component, live",
   },
   {
     label: "Blocks",
-    href: "/blocks",
+    href: "/blocks/",
     hint: "Ready-made sections and admin templates",
   },
   {
     label: "Editor",
-    href: "/editor",
+    href: "/editor/",
     hint: "Try the editor and its plugin presets",
   },
-  { label: "Themes", href: "/themes", hint: "Build a theme and copy the CSS" },
+  { label: "Themes", href: "/themes/", hint: "Build a theme and copy the CSS" },
   {
     label: "Docs",
     href: docs("intro"),
@@ -59,10 +59,10 @@ export const footerColumns: FooterColumn[] = [
   {
     title: "Product",
     links: [
-      { label: "Components", href: "/components" },
-      { label: "Blocks", href: "/blocks" },
-      { label: "Editor", href: "/editor" },
-      { label: "Themes", href: "/themes" },
+      { label: "Components", href: "/components/" },
+      { label: "Blocks", href: "/blocks/" },
+      { label: "Editor", href: "/editor/" },
+      { label: "Themes", href: "/themes/" },
     ],
   },
   {

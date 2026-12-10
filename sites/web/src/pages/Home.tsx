@@ -30,7 +30,7 @@ export default function Home() {
             >
               Get started <ArrowRight />
             </a>
-            <a className="btn" href="/components">
+            <a className="btn" href="/components/">
               Browse components
             </a>
           </div>

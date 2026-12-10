@@ -261,10 +261,10 @@ const config: Config = {
       },
       // The shared Editora nav, the same on editora-free and Storybook.
       items: [
-        { href: `${editoraUrl}/components`, label: "Components", position: "left", target: "_self", className: "editora-site-link" },
-        { href: `${editoraUrl}/blocks`, label: "Blocks", position: "left", target: "_self", className: "editora-site-link" },
-        { href: `${editoraUrl}/editor`, label: "Editor", position: "left", target: "_self", className: "editora-site-link" },
-        { href: `${editoraUrl}/themes`, label: "Themes", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/components/`, label: "Components", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/blocks/`, label: "Blocks", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/editor/`, label: "Editor", position: "left", target: "_self", className: "editora-site-link" },
+        { href: `${editoraUrl}/themes/`, label: "Themes", position: "left", target: "_self", className: "editora-site-link" },
         { to: "/docs/intro", label: "Docs", position: "left", activeBaseRegex: "^/docs/" },
         { href: storybookUrl, label: "Playground", position: "left" },
         { type: "search", position: "right" },
@@ -284,10 +284,10 @@ const config: Config = {
           title: "Product",
           items: [
             { label: "Home", href: editoraUrl, target: "_self", className: "editora-site-link" },
-            { label: "Components", href: `${editoraUrl}/components`, target: "_self", className: "editora-site-link" },
-            { label: "Blocks", href: `${editoraUrl}/blocks`, target: "_self", className: "editora-site-link" },
-            { label: "Editor", href: `${editoraUrl}/editor`, target: "_self", className: "editora-site-link" },
-            { label: "Themes", href: `${editoraUrl}/themes`, target: "_self", className: "editora-site-link" },
+            { label: "Components", href: `${editoraUrl}/components/`, target: "_self", className: "editora-site-link" },
+            { label: "Blocks", href: `${editoraUrl}/blocks/`, target: "_self", className: "editora-site-link" },
+            { label: "Editor", href: `${editoraUrl}/editor/`, target: "_self", className: "editora-site-link" },
+            { label: "Themes", href: `${editoraUrl}/themes/`, target: "_self", className: "editora-site-link" },
           ],
         },
         {

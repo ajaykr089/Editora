@@ -137,7 +137,9 @@ const editorKb = measureKb("src/home/LiveEditor.tsx", ["src/pages/Home.tsx"]);
 
 const description = routes.find((r) => r.path === "/").description;
 const GITHUB = "https://github.com/ajaykr089/Editora";
-const abs = (path) => (path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`);
+// Pages live at <route>/index.html and Netlify redirects /editor to /editor/, so the public address
+// ends in a slash: canonicals, og:url, JSON-LD and the sitemap must not name a redirect.
+const abs = (path) => (path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}/`);
 
 // Structured data per page (schema.org JSON-LD), built from the same data the pages render.
 function structuredDataFor(route, meta) {
@@ -244,7 +246,7 @@ function structuredDataFor(route, meta) {
 }
 
 function head(route, isNotFound) {
-  const url = route.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${route.path}`;
+  const url = abs(route.path);
   const page = chunkAssets(pageKey(route.source));
   const lines = [
     `<title>${esc(route.title)}</title>`,
@@ -379,7 +381,7 @@ writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${routes
     .map(
       (r) =>
-        `  <url><loc>${SITE_URL}${r.path === "/" ? "/" : r.path}</loc><lastmod>${today}</lastmod></url>`,
+        `  <url><loc>${abs(r.path)}</loc><lastmod>${today}</lastmod></url>`,
     )
     .join("\n")}\n</urlset>\n`,
 );

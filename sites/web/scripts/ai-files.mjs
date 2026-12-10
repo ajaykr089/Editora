@@ -95,10 +95,10 @@ ${install}
 
 ## What is here
 
-- [Components](${SITE_URL}/components): every UI component, with live examples. ([Markdown](${mdUrl("/components")}))
-- [Blocks](${SITE_URL}/blocks): page sections and admin templates to copy. ([Markdown](${mdUrl("/blocks")}))
-- [Editor playground](${SITE_URL}/editor): the editor with three plugin presets and their sizes. ([Markdown](${mdUrl("/editor")}))
-- [Theme builder](${SITE_URL}/themes): light and dark themes with contrast checks. ([Markdown](${mdUrl("/themes")}))
+- [Components](${SITE_URL}/components/): every UI component, with live examples. ([Markdown](${mdUrl("/components")}))
+- [Blocks](${SITE_URL}/blocks/): page sections and admin templates to copy. ([Markdown](${mdUrl("/blocks")}))
+- [Editor playground](${SITE_URL}/editor/): the editor with three plugin presets and their sizes. ([Markdown](${mdUrl("/editor")}))
+- [Theme builder](${SITE_URL}/themes/): light and dark themes with contrast checks. ([Markdown](${mdUrl("/themes")}))
 - [Documentation](${docs("intro")}), [Storybook](${STORYBOOK_URL}), [GitHub](${GITHUB_URL}).
 
 ## Questions
