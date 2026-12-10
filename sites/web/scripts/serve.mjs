@@ -1,5 +1,5 @@
 // Serves dist/client the way Netlify does, to check the built site locally:
-// /components -> components/index.html, /x -> x.html, anything else -> 404.html with status 404.
+// /components/ -> components/index.html (/components redirects there, as on Netlify), /x -> x.html, anything else -> 404.html with status 404.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -60,6 +60,16 @@ createServer(async (req, res) => {
     /^(\.\.[/\\])+/,
     "",
   );
+  // Netlify answers /editor with a 301 to /editor/ when editor/index.html exists, so do the same:
+  // a link or canonical without the slash then shows up as a redirect in local checks too.
+  if (
+    !url.pathname.endsWith("/") &&
+    (await isFile(join(root, rel, "index.html")))
+  ) {
+    res.writeHead(301, { location: `${url.pathname}/${url.search}` });
+    res.end();
+    return;
+  }
   const candidates = [
     join(root, rel),
     join(root, rel, "index.html"),

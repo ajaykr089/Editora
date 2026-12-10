@@ -96,7 +96,7 @@ export function Presets() {
           </li>
         ))}
       </ul>
-      <a className="text-link" href="/editor">
+      <a className="text-link" href="/editor/">
         Compare presets in the editor playground <ArrowRight />
       </a>
     </section>

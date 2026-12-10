@@ -16,8 +16,13 @@ type Props = {
   stars: number | null;
 };
 
-const isCurrent = (path: string, href: string) =>
-  href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+// path comes normalized (no trailing slash); nav hrefs end in a slash.
+const isCurrent = (path: string, href: string) => {
+  const target = href.replace(/\/+$/, "") || "/";
+  return target === "/"
+    ? path === "/"
+    : path === target || path.startsWith(`${target}/`);
+};
 
 // A small count reads as a warning, not proof, so the header shows it only from this many stars.
 const MIN_STARS_SHOWN = 50;

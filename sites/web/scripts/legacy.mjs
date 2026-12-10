@@ -29,11 +29,11 @@ const testPages = [...oldRobots.matchAll(/^Disallow: \/(.+\.html)$/gm)].map(
   (m) => m[1],
 );
 const devOnly = {
-  "basic-example.html": "/editor",
+  "basic-example.html": "/editor/",
   "vanilla-html-local.html": "/vanilla-html-cdn.html",
 };
 const retired = new Map([
-  ...testPages.map((p) => [p, "/editor"]),
+  ...testPages.map((p) => [p, "/editor/"]),
   ...Object.entries(devOnly),
 ]);
 
