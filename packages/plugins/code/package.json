@@ -1,6 +1,6 @@
 {
   "name": "@editora/code",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Source Code Editor plugin for Rich Text Editor",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -17,12 +17,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@editora/light-code-editor": "^1.2.1",
+    "@editora/light-code-editor": "^1.2.2",
     "codejar": "^3.6.1",
     "highlight.js": "^11.9.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",

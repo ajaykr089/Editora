@@ -1,6 +1,6 @@
 {
   "name": "@editora/markdown-shortcuts",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Markdown typing shortcuts for the Editora rich text editor: ## for headings, - for lists, **bold**, `code` and more as you type, with one-step undo",
   "keywords": [
     "editora",
@@ -44,7 +44,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.4.0"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "@editora/paste-cleaner": "^0.2.0",

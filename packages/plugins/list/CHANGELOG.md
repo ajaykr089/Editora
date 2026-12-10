@@ -1,5 +1,22 @@
 # @editora/plugin-list
 
+## 1.0.10
+
+### Patch Changes
+
+- f292fdb: Plain Node can now import every package, on any Node version from 16 to the newest release. Until now the ES build
+  was published only as `.js` in packages that also ship CommonJS, so Node read it as CommonJS: `import` failed on
+  Node 16, 18 and 20.0-20.18, and newer Nodes only managed by guessing from the syntax. Each ES file now also ships as
+  an `.mjs` copy, and the `import` condition points Node at it.
+
+  Nothing changes for apps that use a bundler: a new `module` condition, ahead of `import`, keeps webpack (4 and 5),
+  Vite, esbuild, Rollup and Next.js on exactly the `.js` files they used before. The `module` and `main` fields,
+  `require`, and every existing file path (CDN links and import maps included) are unchanged.
+
+- Updated dependencies [17f7c54]
+- Updated dependencies [f292fdb]
+  - @editora/core@1.5.2
+
 ## 1.0.9
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@editora/performance",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "Performance optimization utilities for Editora Rich Text Editor",
   "homepage": "https://editora-free.netlify.app/",
   "bugs": {
@@ -38,7 +38,7 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "keywords": [
     "editora",
@@ -60,7 +60,7 @@
     "directory": "packages/performance"
   },
   "devDependencies": {
-    "@editora/core": "^1.2.1",
+    "@editora/core": "^1.5.2",
     "typescript": "^5.0.0",
     "vite": "^7.3.1"
   },

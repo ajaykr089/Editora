@@ -1,6 +1,6 @@
 {
   "name": "@editora/embed-iframe",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Embed iframe plugin for Editora",
   "keywords": [
     "editora",
@@ -45,7 +45,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/format-painter",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Format painter plugin for Editora",
   "keywords": [
     "editora",
@@ -44,7 +44,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

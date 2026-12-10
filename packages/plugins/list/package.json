@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-list",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "List plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -29,7 +29,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-blockquote",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Blockquote plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -38,7 +38,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.2.1"
+    "@editora/core": "^1.5.2"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
