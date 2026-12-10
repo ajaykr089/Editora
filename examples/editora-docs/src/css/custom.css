@@ -846,11 +846,15 @@ editora-editor.editora-theme-light {
 .markdown h3 {
   letter-spacing: -0.02em;
 }
-.navbar__link--active {
+/* As on editora-free: a highlighter-yellow underline below the text, not a band through it.
+   Infima sets the active link's colour and text-decoration: none on
+   .navbar__link--active:not(#\#):not(#\#) (and :hover), so match that specificity. */
+.navbar__link--active:not(#\#):not(#\#),
+.navbar__link--active:hover:not(#\#):not(#\#) {
   color: var(--ifm-font-color-base);
-  background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 90%, transparent 90%) no-repeat;
-  background-size: calc(100% - 1.5rem) 100%;
-  background-position: center;
+  text-decoration: underline 3px var(--mark);
+  text-underline-offset: 6px;
+  text-decoration-skip-ink: none;
 }
 
 mark {

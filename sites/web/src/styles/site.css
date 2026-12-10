@@ -186,17 +186,13 @@ body::before {
   color: var(--ink);
   background: var(--sunk);
 }
+/* The current page gets a highlighter-yellow underline below the text. A band behind the
+   letters would cut through them, and in dark mode light text on yellow is unreadable. */
 .nav-main a[aria-current="page"] {
   color: var(--ink);
-  background: linear-gradient(
-    transparent 62%,
-    var(--mark) 62%,
-    var(--mark) 90%,
-    transparent 90%
-  );
-  background-size: calc(100% - 20px) 100%;
-  background-position: center;
-  background-repeat: no-repeat;
+  text-decoration: underline 3px var(--mark);
+  text-underline-offset: 6px;
+  text-decoration-skip-ink: none;
 }
 .ext {
   width: 11px;
@@ -331,12 +327,9 @@ body::before {
   letter-spacing: -0.01em;
 }
 .mobile-menu a[aria-current="page"] span {
-  background: linear-gradient(
-    transparent 55%,
-    var(--mark) 55%,
-    var(--mark) 92%,
-    transparent 92%
-  );
+  text-decoration: underline 4px var(--mark);
+  text-underline-offset: 7px;
+  text-decoration-skip-ink: none;
 }
 
 @media (max-width: 1080px) {
