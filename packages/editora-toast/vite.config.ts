@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import path from 'path';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 // Three entries share one copy of the toast code (a chunk), so importing two of them still gives one toast manager:
 //   index  the API with its stylesheet built in
 //   lite   the API without it, for apps that load toast.css themselves
 //   react  React content, toast.custom() and <Toaster />
 export default defineConfig({
+  plugins: [nodeEsmCopies()],
   build: {
     lib: {
       entry: {

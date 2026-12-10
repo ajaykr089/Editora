@@ -10,19 +10,22 @@
     "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./sortable": {
       "types": "./dist/sortable.d.ts",
-      "import": "./dist/sortable.esm.js",
+      "module": "./dist/sortable.esm.js",
+      "import": "./dist/sortable.esm.mjs",
       "require": "./dist/sortable.cjs.js",
       "default": "./dist/sortable.esm.js"
     },
     "./runtime": {
       "types": "./dist/runtime.d.ts",
-      "import": "./dist/runtime.esm.js",
+      "module": "./dist/runtime.esm.js",
+      "import": "./dist/runtime.esm.mjs",
       "require": "./dist/runtime.cjs.js",
       "default": "./dist/runtime.esm.js"
     },
@@ -38,7 +41,8 @@
     },
     "./*": {
       "types": "./dist/standalone/*.d.ts",
-      "import": "./dist/*.esm.js",
+      "module": "./dist/*.esm.js",
+      "import": "./dist/*.esm.mjs",
       "require": "./dist/*.cjs.js",
       "default": "./dist/*.esm.js"
     }

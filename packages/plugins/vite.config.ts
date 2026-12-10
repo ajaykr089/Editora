@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 const pluginEntryNames = [
   'a11y-checker',
@@ -67,6 +68,13 @@ const pluginEntries = Object.fromEntries(
 );
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // lib0's browser build reads the global `crypto` on load, which Node 16/18 lack: see the shim.
+      'lib0/webcrypto': resolve(__dirname, 'src/shims/lib0-webcrypto.js'),
+    },
+  },
+  plugins: [nodeEsmCopies()],
   build: {
     lib: {
       entry: {

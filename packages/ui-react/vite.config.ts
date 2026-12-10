@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const componentsDir = path.resolve(__dirname, 'src/components');
@@ -65,7 +66,7 @@ function markClientEntries() {
 }
 
 export default defineConfig({
-  plugins: [markClientEntries()],
+  plugins: [markClientEntries(), nodeEsmCopies()],
   resolve: {
     // Inlined from source (it is a self-contained string): see the external list below.
     alias: [{ find: /^@editora\/ui-core\/preload$/, replacement: path.resolve(__dirname, '../ui-core/src/preload.ts') }],

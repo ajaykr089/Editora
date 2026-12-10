@@ -32,7 +32,7 @@ An option that no longer does anything is still accepted, so existing code does 
 
 - **React**: `peerDependencies` allow React 16.8 to 20. Every change is tested with React 18, and the UI kit with React 18 and 19.
 - **Browsers**: current Chrome, Edge, Firefox and Safari. Browser tests run in Chromium, Firefox and WebKit on every change.
-- **Node**: the packages import in Node 20.19 or later, or 22.12 or later (for server rendering and scripts); CI runs Node 20 and 22.
+- **Node**: the packages import in plain Node 16 and every later release (for server rendering, scripts and test runners). Every change imports each package on Node 16, 18, 20, 22, 24 and the newest release; the full test suite runs on Node 20 and 22.
 - **Security fixes** go into the latest release of each package. See the [security policy](https://github.com/ajaykr089/Editora/blob/main/SECURITY.md) to report a vulnerability.
 
 ## How a release is made

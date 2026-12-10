@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import path from 'path';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 export default defineConfig({
+  plugins: [nodeEsmCopies()],
   resolve: {
     alias: [
       { find: '@editora/ui-core/runtime', replacement: path.resolve(__dirname, '../ui-core/src/runtime.ts') },

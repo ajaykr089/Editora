@@ -13,13 +13,19 @@
  * npm 10 runs each workspace's `prepare` script during `pack` even with --ignore-scripts, which rebuilt
  * packages mid-check and failed CI.
  *
+ * It also refuses a typeless package whose "import" entry is a `.js` file: Node reads that as CommonJS, so
+ * the ES module inside fails to load on Node 12-18 and 20.0-20.18 (see typelessImportTargets, and
+ * verify-esm-imports.js, which actually imports every package on real Node binaries).
+ *
  * Run it after `npm run build` and `npm run build:types`.
  */
 const packlist = require('npm-packlist');
-const { publishableWorkspaces, entryPoints } = require('./lib/packages');
+const { publishableWorkspaces, entryPoints, typelessImportTargets, bundlerConditionProblems } = require('./lib/packages');
 
 async function main() {
   const problems = [];
+  const esmProblems = [];
+  const bundlerProblems = [];
   let checked = 0;
 
   for (const { dir, pkg } of publishableWorkspaces()) {
@@ -31,6 +37,24 @@ async function main() {
     if (missing.length) problems.push({ name: `${pkg.name}@${pkg.version}`, missing, kind: 'runtime' });
     const missingTypes = [...new Set(types.filter((p) => !files.has(p)))];
     if (missingTypes.length) problems.push({ name: `${pkg.name}@${pkg.version}`, missing: missingTypes, kind: 'typings' });
+    const wrongExtension = typelessImportTargets(pkg);
+    if (wrongExtension.length) esmProblems.push({ name: `${pkg.name}@${pkg.version}`, targets: wrongExtension });
+    const bundlerMoves = bundlerConditionProblems(pkg);
+    if (bundlerMoves.length) bundlerProblems.push({ name: `${pkg.name}@${pkg.version}`, targets: bundlerMoves });
+  }
+
+  if (esmProblems.length) {
+    console.error(`\n${esmProblems.length} of ${checked} publishable packages point an "import" condition at a .js file without declaring "type": "module":\n`);
+    for (const p of esmProblems) console.error(`  ${p.name}\n      ${p.targets.map((t) => `${t.where} -> ${t.target}`).join('\n      ')}`);
+    console.error('\nNode treats that .js as CommonJS, so the ES module in it will not load on most Node versions. Emit it as .mjs (scripts/vite-plugin-node-esm.mjs does this for a Vite library build).\n');
+    process.exit(1);
+  }
+
+  if (bundlerProblems.length) {
+    console.error(`\n${bundlerProblems.length} of ${checked} publishable packages would move bundlers onto their .mjs copies:\n`);
+    for (const p of bundlerProblems) console.error(`  ${p.name}\n      ${p.targets.map((t) => `${t.where}: ${t.problem}`).join('\n      ')}`);
+    console.error('\nThe .mjs copies are for Node. Keep a "module" condition, ahead of "import", on the .js file bundlers already use.\n');
+    process.exit(1);
   }
 
   if (problems.length) {
@@ -39,7 +63,7 @@ async function main() {
     console.error('\nBuild every workspace first (npm run build), then generate plugin typings (npm run build:types), or fix the package "files" list.\n');
     process.exit(1);
   }
-  console.log(`✓ ${checked} publishable packages contain every runtime entry point and typings file their package.json names.`);
+  console.log(`✓ ${checked} publishable packages contain every runtime entry point and typings file their package.json names, and none points "import" at a .js file.`);
 }
 
 main().catch((error) => {

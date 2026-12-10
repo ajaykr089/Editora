@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
+import { nodeEsmCopies } from '../../../scripts/vite-plugin-node-esm.mjs';
 
 export default defineConfig({
+  plugins: [nodeEsmCopies()],
   build: {
     lib: {
       entry: 'src/index.ts',

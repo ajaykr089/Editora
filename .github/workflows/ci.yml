@@ -71,6 +71,63 @@ jobs:
 
       - name: Verify package contents
         run: npm run verify:packages
+
+      # Packages ship their ES build twice: the .js files bundlers have always used, and .mjs copies for
+      # Node, which reads a typeless package's .js as CommonJS (Node 12-18 and 20.0-20.18 then throw on
+      # `import '@editora/core'`). Nothing else here imports a package outside a bundler, so this imports
+      # every exported subpath on the oldest Node we support, on each LTS line, and on the newest release,
+      # with module-syntax detection off where it exists so a newer Node's sniffing cannot hide a .js ES file.
+      - name: Install Node 16.x for the import check
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: '16.x'
+      - name: Remember Node 16.x
+        if: matrix.node-version == '22.x'
+        run: echo "$(command -v node)" >> "$RUNNER_TEMP/esm-check-nodes"
+      - name: Install Node 18.x for the import check
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18.x'
+      - name: Remember Node 18.x
+        if: matrix.node-version == '22.x'
+        run: echo "$(command -v node)" >> "$RUNNER_TEMP/esm-check-nodes"
+      - name: Install Node 20.5.x for the import check
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20.5.x'
+      - name: Remember Node 20.5.x
+        if: matrix.node-version == '22.x'
+        run: echo "$(command -v node)" >> "$RUNNER_TEMP/esm-check-nodes"
+      - name: Install Node 24.x for the import check
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: '24.x'
+      - name: Remember Node 24.x
+        if: matrix.node-version == '22.x'
+        run: echo "$(command -v node)" >> "$RUNNER_TEMP/esm-check-nodes"
+      - name: Install Node latest for the import check
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: 'latest'
+      - name: Remember Node latest
+        if: matrix.node-version == '22.x'
+        run: echo "$(command -v node)" >> "$RUNNER_TEMP/esm-check-nodes"
+      - name: Restore Node ${{ matrix.node-version }}
+        if: matrix.node-version == '22.x'
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Verify every package imports in plain Node
+        run: |
+          nodes="$(command -v node)"
+          if [ -f "$RUNNER_TEMP/esm-check-nodes" ]; then nodes="$(paste -sd: "$RUNNER_TEMP/esm-check-nodes"):$nodes"; fi
+          EDITORA_ESM_CHECK_NODES="$nodes" npm run verify:esm
       
       - name: Run tests
         run: npm test

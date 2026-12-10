@@ -384,9 +384,7 @@ button.innerHTML = renderIconDefinition(checkIcon, { size: 16, variant: 'solid' 
 per-icon exports leave out `tags` and `categories`, which only matter for searching the whole catalog.
 
 Nothing in the package touches the DOM, so it also runs in Node and on the server, and the `<svg>` strings are the same
-everywhere. `require('@editora/icons')` works from Node 14. A bare `import` in a Node ES module needs Node 22.12 or
-later, because older versions cannot load the package's ES module build: use `require` there, or a bundler, which is
-how a Next.js or Vite server build imports it.
+everywhere. `require('@editora/icons')` works from Node 14, and `import` from Node 16.
 
 ## License
 
