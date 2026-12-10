@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import path from 'path';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 const coreJsCompatResolvePlugin = {
   name: 'core-js-compat-resolve',
@@ -28,7 +29,7 @@ const coreJsCompatResolvePlugin = {
 };
 
 export default defineConfig({
-  plugins: [coreJsCompatResolvePlugin],
+  plugins: [coreJsCompatResolvePlugin, nodeEsmCopies()],
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     'process.env': '{}',

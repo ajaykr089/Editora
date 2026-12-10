@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { PRELOAD_CSS } from './src/preload';
 import { TAILWIND_V4_CSS } from './src/tailwind';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 // Emits dist/preload.css (`@editora/ui-core/preload.css`) from the same string the JS entry exports.
 const preloadCss = (): Plugin => ({
@@ -22,7 +23,7 @@ const standaloneEntries = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [preloadCss()],
+  plugins: [preloadCss(), nodeEsmCopies()],
   build: {
     lib: {
       entry: {

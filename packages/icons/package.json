@@ -18,25 +18,29 @@
     "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./glyphs": {
       "types": "./dist/glyphs.d.ts",
-      "import": "./dist/glyphs.esm.js",
+      "module": "./dist/glyphs.esm.js",
+      "import": "./dist/glyphs.esm.mjs",
       "require": "./dist/glyphs.cjs.js",
       "default": "./dist/glyphs.esm.js"
     },
     "./renderer": {
       "types": "./dist/renderer.d.ts",
-      "import": "./dist/renderer.esm.js",
+      "module": "./dist/renderer.esm.js",
+      "import": "./dist/renderer.esm.mjs",
       "require": "./dist/renderer.cjs.js",
       "default": "./dist/renderer.esm.js"
     }
   },
   "files": [
     "dist/**/*.js",
+    "dist/**/*.mjs",
     "dist/**/*.d.ts",
     "glyphs/package.json",
     "renderer/package.json",

@@ -54,373 +54,435 @@
     "./package.json": "./package.json",
     ".": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./lite": {
       "types": "./index.d.ts",
-      "import": "./dist/lite.esm.js",
+      "module": "./dist/lite.esm.js",
+      "import": "./dist/lite.esm.mjs",
       "require": "./dist/lite.cjs.js",
       "default": "./dist/lite.esm.js"
     },
     "./enterprise": {
       "types": "./index.d.ts",
-      "import": "./dist/enterprise.esm.js",
+      "module": "./dist/enterprise.esm.js",
+      "import": "./dist/enterprise.esm.mjs",
       "require": "./dist/enterprise.cjs.js",
       "default": "./dist/enterprise.esm.js"
     },
     "./shared-config": {
       "types": "./index.d.ts",
-      "import": "./dist/shared-config.esm.js",
+      "module": "./dist/shared-config.esm.js",
+      "import": "./dist/shared-config.esm.mjs",
       "require": "./dist/shared-config.cjs.js",
       "default": "./dist/shared-config.esm.js"
     },
     "./a11y-checker": {
       "types": "./index.d.ts",
-      "import": "./dist/a11y-checker.esm.js",
+      "module": "./dist/a11y-checker.esm.js",
+      "import": "./dist/a11y-checker.esm.mjs",
       "require": "./dist/a11y-checker.cjs.js",
       "default": "./dist/a11y-checker.esm.js"
     },
     "./anchor": {
       "types": "./index.d.ts",
-      "import": "./dist/anchor.esm.js",
+      "module": "./dist/anchor.esm.js",
+      "import": "./dist/anchor.esm.mjs",
       "require": "./dist/anchor.cjs.js",
       "default": "./dist/anchor.esm.js"
     },
     "./approval-workflow": {
       "types": "./index.d.ts",
-      "import": "./dist/approval-workflow.esm.js",
+      "module": "./dist/approval-workflow.esm.js",
+      "import": "./dist/approval-workflow.esm.mjs",
       "require": "./dist/approval-workflow.cjs.js",
       "default": "./dist/approval-workflow.esm.js"
     },
     "./pii-redaction": {
       "types": "./index.d.ts",
-      "import": "./dist/pii-redaction.esm.js",
+      "module": "./dist/pii-redaction.esm.js",
+      "import": "./dist/pii-redaction.esm.mjs",
       "require": "./dist/pii-redaction.cjs.js",
       "default": "./dist/pii-redaction.esm.js"
     },
     "./smart-paste": {
       "types": "./index.d.ts",
-      "import": "./dist/smart-paste.esm.js",
+      "module": "./dist/smart-paste.esm.js",
+      "import": "./dist/smart-paste.esm.mjs",
       "require": "./dist/smart-paste.cjs.js",
       "default": "./dist/smart-paste.esm.js"
     },
     "./background-color": {
       "types": "./index.d.ts",
-      "import": "./dist/background-color.esm.js",
+      "module": "./dist/background-color.esm.js",
+      "import": "./dist/background-color.esm.mjs",
       "require": "./dist/background-color.cjs.js",
       "default": "./dist/background-color.esm.js"
     },
     "./blockquote": {
       "types": "./index.d.ts",
-      "import": "./dist/blockquote.esm.js",
+      "module": "./dist/blockquote.esm.js",
+      "import": "./dist/blockquote.esm.mjs",
       "require": "./dist/blockquote.cjs.js",
       "default": "./dist/blockquote.esm.js"
     },
     "./blocks-library": {
       "types": "./index.d.ts",
-      "import": "./dist/blocks-library.esm.js",
+      "module": "./dist/blocks-library.esm.js",
+      "import": "./dist/blocks-library.esm.mjs",
       "require": "./dist/blocks-library.cjs.js",
       "default": "./dist/blocks-library.esm.js"
     },
     "./bold": {
       "types": "./index.d.ts",
-      "import": "./dist/bold.esm.js",
+      "module": "./dist/bold.esm.js",
+      "import": "./dist/bold.esm.mjs",
       "require": "./dist/bold.cjs.js",
       "default": "./dist/bold.esm.js"
     },
     "./capitalization": {
       "types": "./index.d.ts",
-      "import": "./dist/capitalization.esm.js",
+      "module": "./dist/capitalization.esm.js",
+      "import": "./dist/capitalization.esm.mjs",
       "require": "./dist/capitalization.cjs.js",
       "default": "./dist/capitalization.esm.js"
     },
     "./conditional-content": {
       "types": "./index.d.ts",
-      "import": "./dist/conditional-content.esm.js",
+      "module": "./dist/conditional-content.esm.js",
+      "import": "./dist/conditional-content.esm.mjs",
       "require": "./dist/conditional-content.cjs.js",
       "default": "./dist/conditional-content.esm.js"
     },
     "./content-rules": {
       "types": "./index.d.ts",
-      "import": "./dist/content-rules.esm.js",
+      "module": "./dist/content-rules.esm.js",
+      "import": "./dist/content-rules.esm.mjs",
       "require": "./dist/content-rules.cjs.js",
       "default": "./dist/content-rules.esm.js"
     },
     "./citations": {
       "types": "./index.d.ts",
-      "import": "./dist/citations.esm.js",
+      "module": "./dist/citations.esm.js",
+      "import": "./dist/citations.esm.mjs",
       "require": "./dist/citations.cjs.js",
       "default": "./dist/citations.esm.js"
     },
     "./data-binding": {
       "types": "./index.d.ts",
-      "import": "./dist/data-binding.esm.js",
+      "module": "./dist/data-binding.esm.js",
+      "import": "./dist/data-binding.esm.mjs",
       "require": "./dist/data-binding.cjs.js",
       "default": "./dist/data-binding.esm.js"
     },
     "./doc-schema": {
       "types": "./index.d.ts",
-      "import": "./dist/doc-schema.esm.js",
+      "module": "./dist/doc-schema.esm.js",
+      "import": "./dist/doc-schema.esm.mjs",
       "require": "./dist/doc-schema.cjs.js",
       "default": "./dist/doc-schema.esm.js"
     },
     "./translation-workflow": {
       "types": "./index.d.ts",
-      "import": "./dist/translation-workflow.esm.js",
+      "module": "./dist/translation-workflow.esm.js",
+      "import": "./dist/translation-workflow.esm.mjs",
       "require": "./dist/translation-workflow.cjs.js",
       "default": "./dist/translation-workflow.esm.js"
     },
     "./checklist": {
       "types": "./index.d.ts",
-      "import": "./dist/checklist.esm.js",
+      "module": "./dist/checklist.esm.js",
+      "import": "./dist/checklist.esm.mjs",
       "require": "./dist/checklist.cjs.js",
       "default": "./dist/checklist.esm.js"
     },
     "./clear-formatting": {
       "types": "./index.d.ts",
-      "import": "./dist/clear-formatting.esm.js",
+      "module": "./dist/clear-formatting.esm.js",
+      "import": "./dist/clear-formatting.esm.mjs",
       "require": "./dist/clear-formatting.cjs.js",
       "default": "./dist/clear-formatting.esm.js"
     },
     "./code": {
       "types": "./index.d.ts",
-      "import": "./dist/code.esm.js",
+      "module": "./dist/code.esm.js",
+      "import": "./dist/code.esm.mjs",
       "require": "./dist/code.cjs.js",
       "default": "./dist/code.esm.js"
     },
     "./code-sample": {
       "types": "./index.d.ts",
-      "import": "./dist/code-sample.esm.js",
+      "module": "./dist/code-sample.esm.js",
+      "import": "./dist/code-sample.esm.mjs",
       "require": "./dist/code-sample.cjs.js",
       "default": "./dist/code-sample.esm.js"
     },
     "./collaboration": {
       "types": "./index.d.ts",
-      "import": "./dist/collaboration.esm.js",
+      "module": "./dist/collaboration.esm.js",
+      "import": "./dist/collaboration.esm.mjs",
       "require": "./dist/collaboration.cjs.js",
       "default": "./dist/collaboration.esm.js"
     },
     "./comments": {
       "types": "./index.d.ts",
-      "import": "./dist/comments.esm.js",
+      "module": "./dist/comments.esm.js",
+      "import": "./dist/comments.esm.mjs",
       "require": "./dist/comments.cjs.js",
       "default": "./dist/comments.esm.js"
     },
     "./direction": {
       "types": "./index.d.ts",
-      "import": "./dist/direction.esm.js",
+      "module": "./dist/direction.esm.js",
+      "import": "./dist/direction.esm.mjs",
       "require": "./dist/direction.cjs.js",
       "default": "./dist/direction.esm.js"
     },
     "./document-manager": {
       "types": "./index.d.ts",
-      "import": "./dist/document-manager.esm.js",
+      "module": "./dist/document-manager.esm.js",
+      "import": "./dist/document-manager.esm.mjs",
       "require": "./dist/document-manager.cjs.js",
       "default": "./dist/document-manager.esm.js"
     },
     "./embed-iframe": {
       "types": "./index.d.ts",
-      "import": "./dist/embed-iframe.esm.js",
+      "module": "./dist/embed-iframe.esm.js",
+      "import": "./dist/embed-iframe.esm.mjs",
       "require": "./dist/embed-iframe.cjs.js",
       "default": "./dist/embed-iframe.esm.js"
     },
     "./emojis": {
       "types": "./index.d.ts",
-      "import": "./dist/emojis.esm.js",
+      "module": "./dist/emojis.esm.js",
+      "import": "./dist/emojis.esm.mjs",
       "require": "./dist/emojis.cjs.js",
       "default": "./dist/emojis.esm.js"
     },
     "./font-family": {
       "types": "./index.d.ts",
-      "import": "./dist/font-family.esm.js",
+      "module": "./dist/font-family.esm.js",
+      "import": "./dist/font-family.esm.mjs",
       "require": "./dist/font-family.cjs.js",
       "default": "./dist/font-family.esm.js"
     },
     "./font-size": {
       "types": "./index.d.ts",
-      "import": "./dist/font-size.esm.js",
+      "module": "./dist/font-size.esm.js",
+      "import": "./dist/font-size.esm.mjs",
       "require": "./dist/font-size.cjs.js",
       "default": "./dist/font-size.esm.js"
     },
     "./format-painter": {
       "types": "./index.d.ts",
-      "import": "./dist/format-painter.esm.js",
+      "module": "./dist/format-painter.esm.js",
+      "import": "./dist/format-painter.esm.mjs",
       "require": "./dist/format-painter.cjs.js",
       "default": "./dist/format-painter.esm.js"
     },
     "./find-replace": {
       "types": "./index.d.ts",
-      "import": "./dist/find-replace.esm.js",
+      "module": "./dist/find-replace.esm.js",
+      "import": "./dist/find-replace.esm.mjs",
       "require": "./dist/find-replace.cjs.js",
       "default": "./dist/find-replace.esm.js"
     },
     "./footnote": {
       "types": "./index.d.ts",
-      "import": "./dist/footnote.esm.js",
+      "module": "./dist/footnote.esm.js",
+      "import": "./dist/footnote.esm.mjs",
       "require": "./dist/footnote.cjs.js",
       "default": "./dist/footnote.esm.js"
     },
     "./fullscreen": {
       "types": "./index.d.ts",
-      "import": "./dist/fullscreen.esm.js",
+      "module": "./dist/fullscreen.esm.js",
+      "import": "./dist/fullscreen.esm.mjs",
       "require": "./dist/fullscreen.cjs.js",
       "default": "./dist/fullscreen.esm.js"
     },
     "./heading": {
       "types": "./index.d.ts",
-      "import": "./dist/heading.esm.js",
+      "module": "./dist/heading.esm.js",
+      "import": "./dist/heading.esm.mjs",
       "require": "./dist/heading.cjs.js",
       "default": "./dist/heading.esm.js"
     },
     "./history": {
       "types": "./index.d.ts",
-      "import": "./dist/history.esm.js",
+      "module": "./dist/history.esm.js",
+      "import": "./dist/history.esm.mjs",
       "require": "./dist/history.cjs.js",
       "default": "./dist/history.esm.js"
     },
     "./indent": {
       "types": "./index.d.ts",
-      "import": "./dist/indent.esm.js",
+      "module": "./dist/indent.esm.js",
+      "import": "./dist/indent.esm.mjs",
       "require": "./dist/indent.cjs.js",
       "default": "./dist/indent.esm.js"
     },
     "./italic": {
       "types": "./index.d.ts",
-      "import": "./dist/italic.esm.js",
+      "module": "./dist/italic.esm.js",
+      "import": "./dist/italic.esm.mjs",
       "require": "./dist/italic.cjs.js",
       "default": "./dist/italic.esm.js"
     },
     "./line-height": {
       "types": "./index.d.ts",
-      "import": "./dist/line-height.esm.js",
+      "module": "./dist/line-height.esm.js",
+      "import": "./dist/line-height.esm.mjs",
       "require": "./dist/line-height.cjs.js",
       "default": "./dist/line-height.esm.js"
     },
     "./link": {
       "types": "./index.d.ts",
-      "import": "./dist/link.esm.js",
+      "module": "./dist/link.esm.js",
+      "import": "./dist/link.esm.mjs",
       "require": "./dist/link.cjs.js",
       "default": "./dist/link.esm.js"
     },
     "./list": {
       "types": "./index.d.ts",
-      "import": "./dist/list.esm.js",
+      "module": "./dist/list.esm.js",
+      "import": "./dist/list.esm.mjs",
       "require": "./dist/list.cjs.js",
       "default": "./dist/list.esm.js"
     },
     "./markdown-shortcuts": {
       "types": "./index.d.ts",
-      "import": "./dist/markdown-shortcuts.esm.js",
+      "module": "./dist/markdown-shortcuts.esm.js",
+      "import": "./dist/markdown-shortcuts.esm.mjs",
       "require": "./dist/markdown-shortcuts.cjs.js",
       "default": "./dist/markdown-shortcuts.esm.js"
     },
     "./math": {
       "types": "./index.d.ts",
-      "import": "./dist/math.esm.js",
+      "module": "./dist/math.esm.js",
+      "import": "./dist/math.esm.mjs",
       "require": "./dist/math.cjs.js",
       "default": "./dist/math.esm.js"
     },
     "./media-manager": {
       "types": "./index.d.ts",
-      "import": "./dist/media-manager.esm.js",
+      "module": "./dist/media-manager.esm.js",
+      "import": "./dist/media-manager.esm.mjs",
       "require": "./dist/media-manager.cjs.js",
       "default": "./dist/media-manager.esm.js"
     },
     "./mentions": {
       "types": "./index.d.ts",
-      "import": "./dist/mentions.esm.js",
+      "module": "./dist/mentions.esm.js",
+      "import": "./dist/mentions.esm.mjs",
       "require": "./dist/mentions.cjs.js",
       "default": "./dist/mentions.esm.js"
     },
     "./merge-tag": {
       "types": "./index.d.ts",
-      "import": "./dist/merge-tag.esm.js",
+      "module": "./dist/merge-tag.esm.js",
+      "import": "./dist/merge-tag.esm.mjs",
       "require": "./dist/merge-tag.cjs.js",
       "default": "./dist/merge-tag.esm.js"
     },
     "./page-break": {
       "types": "./index.d.ts",
-      "import": "./dist/page-break.esm.js",
+      "module": "./dist/page-break.esm.js",
+      "import": "./dist/page-break.esm.mjs",
       "require": "./dist/page-break.cjs.js",
       "default": "./dist/page-break.esm.js"
     },
     "./preview": {
       "types": "./index.d.ts",
-      "import": "./dist/preview.esm.js",
+      "module": "./dist/preview.esm.js",
+      "import": "./dist/preview.esm.mjs",
       "require": "./dist/preview.cjs.js",
       "default": "./dist/preview.esm.js"
     },
     "./print": {
       "types": "./index.d.ts",
-      "import": "./dist/print.esm.js",
+      "module": "./dist/print.esm.js",
+      "import": "./dist/print.esm.mjs",
       "require": "./dist/print.cjs.js",
       "default": "./dist/print.esm.js"
     },
     "./special-characters": {
       "types": "./index.d.ts",
-      "import": "./dist/special-characters.esm.js",
+      "module": "./dist/special-characters.esm.js",
+      "import": "./dist/special-characters.esm.mjs",
       "require": "./dist/special-characters.cjs.js",
       "default": "./dist/special-characters.esm.js"
     },
     "./spell-check": {
       "types": "./index.d.ts",
-      "import": "./dist/spell-check.esm.js",
+      "module": "./dist/spell-check.esm.js",
+      "import": "./dist/spell-check.esm.mjs",
       "require": "./dist/spell-check.cjs.js",
       "default": "./dist/spell-check.esm.js"
     },
     "./slash-commands": {
       "types": "./index.d.ts",
-      "import": "./dist/slash-commands.esm.js",
+      "module": "./dist/slash-commands.esm.js",
+      "import": "./dist/slash-commands.esm.mjs",
       "require": "./dist/slash-commands.cjs.js",
       "default": "./dist/slash-commands.esm.js"
     },
     "./strikethrough": {
       "types": "./index.d.ts",
-      "import": "./dist/strikethrough.esm.js",
+      "module": "./dist/strikethrough.esm.js",
+      "import": "./dist/strikethrough.esm.mjs",
       "require": "./dist/strikethrough.cjs.js",
       "default": "./dist/strikethrough.esm.js"
     },
     "./table": {
       "types": "./index.d.ts",
-      "import": "./dist/table.esm.js",
+      "module": "./dist/table.esm.js",
+      "import": "./dist/table.esm.mjs",
       "require": "./dist/table.cjs.js",
       "default": "./dist/table.esm.js"
     },
     "./track-changes": {
       "types": "./index.d.ts",
-      "import": "./dist/track-changes.esm.js",
+      "module": "./dist/track-changes.esm.js",
+      "import": "./dist/track-changes.esm.mjs",
       "require": "./dist/track-changes.cjs.js",
       "default": "./dist/track-changes.esm.js"
     },
     "./version-diff": {
       "types": "./index.d.ts",
-      "import": "./dist/version-diff.esm.js",
+      "module": "./dist/version-diff.esm.js",
+      "import": "./dist/version-diff.esm.mjs",
       "require": "./dist/version-diff.cjs.js",
       "default": "./dist/version-diff.esm.js"
     },
     "./template": {
       "types": "./index.d.ts",
-      "import": "./dist/template.esm.js",
+      "module": "./dist/template.esm.js",
+      "import": "./dist/template.esm.mjs",
       "require": "./dist/template.cjs.js",
       "default": "./dist/template.esm.js"
     },
     "./text-alignment": {
       "types": "./index.d.ts",
-      "import": "./dist/text-alignment.esm.js",
+      "module": "./dist/text-alignment.esm.js",
+      "import": "./dist/text-alignment.esm.mjs",
       "require": "./dist/text-alignment.cjs.js",
       "default": "./dist/text-alignment.esm.js"
     },
     "./text-color": {
       "types": "./index.d.ts",
-      "import": "./dist/text-color.esm.js",
+      "module": "./dist/text-color.esm.js",
+      "import": "./dist/text-color.esm.mjs",
       "require": "./dist/text-color.cjs.js",
       "default": "./dist/text-color.esm.js"
     },
     "./underline": {
       "types": "./index.d.ts",
-      "import": "./dist/underline.esm.js",
+      "module": "./dist/underline.esm.js",
+      "import": "./dist/underline.esm.mjs",
       "require": "./dist/underline.cjs.js",
       "default": "./dist/underline.esm.js"
     },

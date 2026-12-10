@@ -29,967 +29,1128 @@
     "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",
-      "import": "./dist/client.esm.js",
+      "module": "./dist/client.esm.js",
+      "import": "./dist/client.esm.mjs",
       "require": "./dist/client.cjs.js",
       "default": "./dist/client.esm.js"
     },
     "./server": {
       "types": "./dist/server.d.ts",
-      "import": "./dist/server.esm.js",
+      "module": "./dist/server.esm.js",
+      "import": "./dist/server.esm.mjs",
       "require": "./dist/server.cjs.js",
       "default": "./dist/server.esm.js"
     },
     "./components/*": {
       "types": "./dist/components/*.d.ts",
-      "import": "./dist/components/*.esm.js",
+      "module": "./dist/components/*.esm.js",
+      "import": "./dist/components/*.esm.mjs",
       "require": "./dist/components/*.cjs.js",
       "default": "./dist/components/*.esm.js"
     },
     "./Accordion": {
       "types": "./dist/components/Accordion.d.ts",
-      "import": "./dist/Accordion.esm.js",
+      "module": "./dist/Accordion.esm.js",
+      "import": "./dist/Accordion.esm.mjs",
       "require": "./dist/Accordion.cjs.js",
       "default": "./dist/Accordion.esm.js"
     },
     "./Alert": {
       "types": "./dist/components/Alert.d.ts",
-      "import": "./dist/Alert.esm.js",
+      "module": "./dist/Alert.esm.js",
+      "import": "./dist/Alert.esm.mjs",
       "require": "./dist/Alert.cjs.js",
       "default": "./dist/Alert.esm.js"
     },
     "./AlertDialog": {
       "types": "./dist/components/AlertDialog.d.ts",
-      "import": "./dist/AlertDialog.esm.js",
+      "module": "./dist/AlertDialog.esm.js",
+      "import": "./dist/AlertDialog.esm.mjs",
       "require": "./dist/AlertDialog.cjs.js",
       "default": "./dist/AlertDialog.esm.js"
     },
     "./AlertDialogProvider": {
       "types": "./dist/components/AlertDialogProvider.d.ts",
-      "import": "./dist/AlertDialogProvider.esm.js",
+      "module": "./dist/AlertDialogProvider.esm.js",
+      "import": "./dist/AlertDialogProvider.esm.mjs",
       "require": "./dist/AlertDialogProvider.cjs.js",
       "default": "./dist/AlertDialogProvider.esm.js"
     },
     "./AnimatedText": {
       "types": "./dist/components/AnimatedText.d.ts",
-      "import": "./dist/AnimatedText.esm.js",
+      "module": "./dist/AnimatedText.esm.js",
+      "import": "./dist/AnimatedText.esm.mjs",
       "require": "./dist/AnimatedText.cjs.js",
       "default": "./dist/AnimatedText.esm.js"
     },
     "./AnimatedNumber": {
       "types": "./dist/components/AnimatedNumber.d.ts",
-      "import": "./dist/AnimatedNumber.esm.js",
+      "module": "./dist/AnimatedNumber.esm.js",
+      "import": "./dist/AnimatedNumber.esm.mjs",
       "require": "./dist/AnimatedNumber.cjs.js",
       "default": "./dist/AnimatedNumber.esm.js"
     },
     "./SpinningText": {
       "types": "./dist/components/SpinningText.d.ts",
-      "import": "./dist/SpinningText.esm.js",
+      "module": "./dist/SpinningText.esm.js",
+      "import": "./dist/SpinningText.esm.mjs",
       "require": "./dist/SpinningText.cjs.js",
       "default": "./dist/SpinningText.esm.js"
     },
     "./NumberTicker": {
       "types": "./dist/components/NumberTicker.d.ts",
-      "import": "./dist/NumberTicker.esm.js",
+      "module": "./dist/NumberTicker.esm.js",
+      "import": "./dist/NumberTicker.esm.mjs",
       "require": "./dist/NumberTicker.cjs.js",
       "default": "./dist/NumberTicker.esm.js"
     },
     "./AnimatedList": {
       "types": "./dist/components/AnimatedList.d.ts",
-      "import": "./dist/AnimatedList.esm.js",
+      "module": "./dist/AnimatedList.esm.js",
+      "import": "./dist/AnimatedList.esm.mjs",
       "require": "./dist/AnimatedList.cjs.js",
       "default": "./dist/AnimatedList.esm.js"
     },
     "./AnimatedBeam": {
       "types": "./dist/components/AnimatedBeam.d.ts",
-      "import": "./dist/AnimatedBeam.esm.js",
+      "module": "./dist/AnimatedBeam.esm.js",
+      "import": "./dist/AnimatedBeam.esm.mjs",
       "require": "./dist/AnimatedBeam.cjs.js",
       "default": "./dist/AnimatedBeam.esm.js"
     },
     "./IconCloud": {
       "types": "./dist/components/IconCloud.d.ts",
-      "import": "./dist/IconCloud.esm.js",
+      "module": "./dist/IconCloud.esm.js",
+      "import": "./dist/IconCloud.esm.mjs",
       "require": "./dist/IconCloud.cjs.js",
       "default": "./dist/IconCloud.esm.js"
     },
     "./Anchor": {
       "types": "./dist/components/Anchor.d.ts",
-      "import": "./dist/Anchor.esm.js",
+      "module": "./dist/Anchor.esm.js",
+      "import": "./dist/Anchor.esm.mjs",
       "require": "./dist/Anchor.cjs.js",
       "default": "./dist/Anchor.esm.js"
     },
     "./AppHeader": {
       "types": "./dist/components/AppHeader.d.ts",
-      "import": "./dist/AppHeader.esm.js",
+      "module": "./dist/AppHeader.esm.js",
+      "import": "./dist/AppHeader.esm.mjs",
       "require": "./dist/AppHeader.cjs.js",
       "default": "./dist/AppHeader.esm.js"
     },
     "./AspectRatio": {
       "types": "./dist/components/AspectRatio.d.ts",
-      "import": "./dist/AspectRatio.esm.js",
+      "module": "./dist/AspectRatio.esm.js",
+      "import": "./dist/AspectRatio.esm.mjs",
       "require": "./dist/AspectRatio.cjs.js",
       "default": "./dist/AspectRatio.esm.js"
     },
     "./Avatar": {
       "types": "./dist/components/Avatar.d.ts",
-      "import": "./dist/Avatar.esm.js",
+      "module": "./dist/Avatar.esm.js",
+      "import": "./dist/Avatar.esm.mjs",
       "require": "./dist/Avatar.cjs.js",
       "default": "./dist/Avatar.esm.js"
     },
     "./Badge": {
       "types": "./dist/components/Badge.d.ts",
-      "import": "./dist/Badge.esm.js",
+      "module": "./dist/Badge.esm.js",
+      "import": "./dist/Badge.esm.mjs",
       "require": "./dist/Badge.cjs.js",
       "default": "./dist/Badge.esm.js"
     },
     "./BlockControls": {
       "types": "./dist/components/BlockControls.d.ts",
-      "import": "./dist/BlockControls.esm.js",
+      "module": "./dist/BlockControls.esm.js",
+      "import": "./dist/BlockControls.esm.mjs",
       "require": "./dist/BlockControls.cjs.js",
       "default": "./dist/BlockControls.esm.js"
     },
     "./Box": {
       "types": "./dist/components/Box.d.ts",
-      "import": "./dist/Box.esm.js",
+      "module": "./dist/Box.esm.js",
+      "import": "./dist/Box.esm.mjs",
       "require": "./dist/Box.cjs.js",
       "default": "./dist/Box.esm.js"
     },
     "./Card": {
       "types": "./dist/components/Card.d.ts",
-      "import": "./dist/Card.esm.js",
+      "module": "./dist/Card.esm.js",
+      "import": "./dist/Card.esm.mjs",
       "require": "./dist/Card.cjs.js",
       "default": "./dist/Card.esm.js"
     },
     "./Breadcrumb": {
       "types": "./dist/components/Breadcrumb.d.ts",
-      "import": "./dist/Breadcrumb.esm.js",
+      "module": "./dist/Breadcrumb.esm.js",
+      "import": "./dist/Breadcrumb.esm.mjs",
       "require": "./dist/Breadcrumb.cjs.js",
       "default": "./dist/Breadcrumb.esm.js"
     },
     "./Button": {
       "types": "./dist/components/Button.d.ts",
-      "import": "./dist/Button.esm.js",
+      "module": "./dist/Button.esm.js",
+      "import": "./dist/Button.esm.mjs",
       "require": "./dist/Button.cjs.js",
       "default": "./dist/Button.esm.js"
     },
     "./Calendar": {
       "types": "./dist/components/Calendar.d.ts",
-      "import": "./dist/Calendar.esm.js",
+      "module": "./dist/Calendar.esm.js",
+      "import": "./dist/Calendar.esm.mjs",
       "require": "./dist/Calendar.cjs.js",
       "default": "./dist/Calendar.esm.js"
     },
     "./Chart": {
       "types": "./dist/components/Chart.d.ts",
-      "import": "./dist/Chart.esm.js",
+      "module": "./dist/Chart.esm.js",
+      "import": "./dist/Chart.esm.mjs",
       "require": "./dist/Chart.cjs.js",
       "default": "./dist/Chart.esm.js"
     },
     "./Carousel": {
       "types": "./dist/components/Carousel.d.ts",
-      "import": "./dist/Carousel.esm.js",
+      "module": "./dist/Carousel.esm.js",
+      "import": "./dist/Carousel.esm.mjs",
       "require": "./dist/Carousel.cjs.js",
       "default": "./dist/Carousel.esm.js"
     },
     "./Checkbox": {
       "types": "./dist/components/Checkbox.d.ts",
-      "import": "./dist/Checkbox.esm.js",
+      "module": "./dist/Checkbox.esm.js",
+      "import": "./dist/Checkbox.esm.mjs",
       "require": "./dist/Checkbox.cjs.js",
       "default": "./dist/Checkbox.esm.js"
     },
     "./Collapsible": {
       "types": "./dist/components/Collapsible.d.ts",
-      "import": "./dist/Collapsible.esm.js",
+      "module": "./dist/Collapsible.esm.js",
+      "import": "./dist/Collapsible.esm.mjs",
       "require": "./dist/Collapsible.cjs.js",
       "default": "./dist/Collapsible.esm.js"
     },
     "./Collection": {
       "types": "./dist/components/Collection.d.ts",
-      "import": "./dist/Collection.esm.js",
+      "module": "./dist/Collection.esm.js",
+      "import": "./dist/Collection.esm.mjs",
       "require": "./dist/Collection.cjs.js",
       "default": "./dist/Collection.esm.js"
     },
     "./ColorPicker": {
       "types": "./dist/components/ColorPicker.d.ts",
-      "import": "./dist/ColorPicker.esm.js",
+      "module": "./dist/ColorPicker.esm.js",
+      "import": "./dist/ColorPicker.esm.mjs",
       "require": "./dist/ColorPicker.cjs.js",
       "default": "./dist/ColorPicker.esm.js"
     },
     "./CodeBlock": {
       "types": "./dist/components/CodeBlock.d.ts",
-      "import": "./dist/CodeBlock.esm.js",
+      "module": "./dist/CodeBlock.esm.js",
+      "import": "./dist/CodeBlock.esm.mjs",
       "require": "./dist/CodeBlock.cjs.js",
       "default": "./dist/CodeBlock.esm.js"
     },
     "./CodeSnippet": {
       "types": "./dist/components/CodeSnippet.d.ts",
-      "import": "./dist/CodeSnippet.esm.js",
+      "module": "./dist/CodeSnippet.esm.js",
+      "import": "./dist/CodeSnippet.esm.mjs",
       "require": "./dist/CodeSnippet.cjs.js",
       "default": "./dist/CodeSnippet.esm.js"
     },
     "./Combobox": {
       "types": "./dist/components/Combobox.d.ts",
-      "import": "./dist/Combobox.esm.js",
+      "module": "./dist/Combobox.esm.js",
+      "import": "./dist/Combobox.esm.mjs",
       "require": "./dist/Combobox.cjs.js",
       "default": "./dist/Combobox.esm.js"
     },
     "./Command": {
       "types": "./dist/components/Command.d.ts",
-      "import": "./dist/Command.esm.js",
+      "module": "./dist/Command.esm.js",
+      "import": "./dist/Command.esm.mjs",
       "require": "./dist/Command.cjs.js",
       "default": "./dist/Command.esm.js"
     },
     "./CommandPalette": {
       "types": "./dist/components/CommandPalette.d.ts",
-      "import": "./dist/CommandPalette.esm.js",
+      "module": "./dist/CommandPalette.esm.js",
+      "import": "./dist/CommandPalette.esm.mjs",
       "require": "./dist/CommandPalette.cjs.js",
       "default": "./dist/CommandPalette.esm.js"
     },
     "./Container": {
       "types": "./dist/components/Container.d.ts",
-      "import": "./dist/Container.esm.js",
+      "module": "./dist/Container.esm.js",
+      "import": "./dist/Container.esm.mjs",
       "require": "./dist/Container.cjs.js",
       "default": "./dist/Container.esm.js"
     },
     "./ContextMenu": {
       "types": "./dist/components/ContextMenu.d.ts",
-      "import": "./dist/ContextMenu.esm.js",
+      "module": "./dist/ContextMenu.esm.js",
+      "import": "./dist/ContextMenu.esm.mjs",
       "require": "./dist/ContextMenu.cjs.js",
       "default": "./dist/ContextMenu.esm.js"
     },
     "./CopyButton": {
       "types": "./dist/components/CopyButton.d.ts",
-      "import": "./dist/CopyButton.esm.js",
+      "module": "./dist/CopyButton.esm.js",
+      "import": "./dist/CopyButton.esm.mjs",
       "require": "./dist/CopyButton.cjs.js",
       "default": "./dist/CopyButton.esm.js"
     },
     "./DataViewToolbar": {
       "types": "./dist/components/DataViewToolbar.d.ts",
-      "import": "./dist/DataViewToolbar.esm.js",
+      "module": "./dist/DataViewToolbar.esm.js",
+      "import": "./dist/DataViewToolbar.esm.mjs",
       "require": "./dist/DataViewToolbar.cjs.js",
       "default": "./dist/DataViewToolbar.esm.js"
     },
     "./DataTable": {
       "types": "./dist/components/DataTable.d.ts",
-      "import": "./dist/DataTable.esm.js",
+      "module": "./dist/DataTable.esm.js",
+      "import": "./dist/DataTable.esm.mjs",
       "require": "./dist/DataTable.cjs.js",
       "default": "./dist/DataTable.esm.js"
     },
     "./DateField": {
       "types": "./dist/components/DateField.d.ts",
-      "import": "./dist/DateField.esm.js",
+      "module": "./dist/DateField.esm.js",
+      "import": "./dist/DateField.esm.mjs",
       "require": "./dist/DateField.cjs.js",
       "default": "./dist/DateField.esm.js"
     },
     "./DatePicker": {
       "types": "./dist/components/DatePicker.d.ts",
-      "import": "./dist/DatePicker.esm.js",
+      "module": "./dist/DatePicker.esm.js",
+      "import": "./dist/DatePicker.esm.mjs",
       "require": "./dist/DatePicker.cjs.js",
       "default": "./dist/DatePicker.esm.js"
     },
     "./DateRangePicker": {
       "types": "./dist/components/DateRangePicker.d.ts",
-      "import": "./dist/DateRangePicker.esm.js",
+      "module": "./dist/DateRangePicker.esm.js",
+      "import": "./dist/DateRangePicker.esm.mjs",
       "require": "./dist/DateRangePicker.cjs.js",
       "default": "./dist/DateRangePicker.esm.js"
     },
     "./DateRangeTimePicker": {
       "types": "./dist/components/DateRangeTimePicker.d.ts",
-      "import": "./dist/DateRangeTimePicker.esm.js",
+      "module": "./dist/DateRangeTimePicker.esm.js",
+      "import": "./dist/DateRangeTimePicker.esm.mjs",
       "require": "./dist/DateRangeTimePicker.cjs.js",
       "default": "./dist/DateRangeTimePicker.esm.js"
     },
     "./DateTimePicker": {
       "types": "./dist/components/DateTimePicker.d.ts",
-      "import": "./dist/DateTimePicker.esm.js",
+      "module": "./dist/DateTimePicker.esm.js",
+      "import": "./dist/DateTimePicker.esm.mjs",
       "require": "./dist/DateTimePicker.cjs.js",
       "default": "./dist/DateTimePicker.esm.js"
     },
     "./Dialog": {
       "types": "./dist/components/Dialog.d.ts",
-      "import": "./dist/Dialog.esm.js",
+      "module": "./dist/Dialog.esm.js",
+      "import": "./dist/Dialog.esm.mjs",
       "require": "./dist/Dialog.cjs.js",
       "default": "./dist/Dialog.esm.js"
     },
     "./DialogProvider": {
       "types": "./dist/components/DialogProvider.d.ts",
-      "import": "./dist/DialogProvider.esm.js",
+      "module": "./dist/DialogProvider.esm.js",
+      "import": "./dist/DialogProvider.esm.mjs",
       "require": "./dist/DialogProvider.cjs.js",
       "default": "./dist/DialogProvider.esm.js"
     },
     "./Dock": {
       "types": "./dist/components/Dock.d.ts",
-      "import": "./dist/Dock.esm.js",
+      "module": "./dist/Dock.esm.js",
+      "import": "./dist/Dock.esm.mjs",
       "require": "./dist/Dock.cjs.js",
       "default": "./dist/Dock.esm.js"
     },
     "./Orbiter": {
       "types": "./dist/components/Orbiter.d.ts",
-      "import": "./dist/Orbiter.esm.js",
+      "module": "./dist/Orbiter.esm.js",
+      "import": "./dist/Orbiter.esm.mjs",
       "require": "./dist/Orbiter.cjs.js",
       "default": "./dist/Orbiter.esm.js"
     },
     "./DirectionProvider": {
       "types": "./dist/components/DirectionProvider.d.ts",
-      "import": "./dist/DirectionProvider.esm.js",
+      "module": "./dist/DirectionProvider.esm.js",
+      "import": "./dist/DirectionProvider.esm.mjs",
       "require": "./dist/DirectionProvider.cjs.js",
       "default": "./dist/DirectionProvider.esm.js"
     },
     "./DismissableLayer": {
       "types": "./dist/components/DismissableLayer.d.ts",
-      "import": "./dist/DismissableLayer.esm.js",
+      "module": "./dist/DismissableLayer.esm.js",
+      "import": "./dist/DismissableLayer.esm.mjs",
       "require": "./dist/DismissableLayer.cjs.js",
       "default": "./dist/DismissableLayer.esm.js"
     },
     "./Drawer": {
       "types": "./dist/components/Drawer.d.ts",
-      "import": "./dist/Drawer.esm.js",
+      "module": "./dist/Drawer.esm.js",
+      "import": "./dist/Drawer.esm.mjs",
       "require": "./dist/Drawer.cjs.js",
       "default": "./dist/Drawer.esm.js"
     },
     "./Dropdown": {
       "types": "./dist/components/Dropdown.d.ts",
-      "import": "./dist/Dropdown.esm.js",
+      "module": "./dist/Dropdown.esm.js",
+      "import": "./dist/Dropdown.esm.mjs",
       "require": "./dist/Dropdown.cjs.js",
       "default": "./dist/Dropdown.esm.js"
     },
     "./EmptyState": {
       "types": "./dist/components/EmptyState.d.ts",
-      "import": "./dist/EmptyState.esm.js",
+      "module": "./dist/EmptyState.esm.js",
+      "import": "./dist/EmptyState.esm.mjs",
       "require": "./dist/EmptyState.cjs.js",
       "default": "./dist/EmptyState.esm.js"
     },
     "./Field": {
       "types": "./dist/components/Field.d.ts",
-      "import": "./dist/Field.esm.js",
+      "module": "./dist/Field.esm.js",
+      "import": "./dist/Field.esm.mjs",
       "require": "./dist/Field.cjs.js",
       "default": "./dist/Field.esm.js"
     },
     "./FieldSemantics": {
       "types": "./dist/components/FieldSemantics.d.ts",
-      "import": "./dist/FieldSemantics.esm.js",
+      "module": "./dist/FieldSemantics.esm.js",
+      "import": "./dist/FieldSemantics.esm.mjs",
       "require": "./dist/FieldSemantics.cjs.js",
       "default": "./dist/FieldSemantics.esm.js"
     },
     "./FiltersBar": {
       "types": "./dist/components/FiltersBar.d.ts",
-      "import": "./dist/FiltersBar.esm.js",
+      "module": "./dist/FiltersBar.esm.js",
+      "import": "./dist/FiltersBar.esm.mjs",
       "require": "./dist/FiltersBar.cjs.js",
       "default": "./dist/FiltersBar.esm.js"
     },
     "./FileUpload": {
       "types": "./dist/components/FileUpload.d.ts",
-      "import": "./dist/FileUpload.esm.js",
+      "module": "./dist/FileUpload.esm.js",
+      "import": "./dist/FileUpload.esm.mjs",
       "require": "./dist/FileUpload.cjs.js",
       "default": "./dist/FileUpload.esm.js"
     },
     "./Flex": {
       "types": "./dist/components/Flex.d.ts",
-      "import": "./dist/Flex.esm.js",
+      "module": "./dist/Flex.esm.js",
+      "import": "./dist/Flex.esm.mjs",
       "require": "./dist/Flex.cjs.js",
       "default": "./dist/Flex.esm.js"
     },
     "./FloatingToolbar": {
       "types": "./dist/components/FloatingToolbar.d.ts",
-      "import": "./dist/FloatingToolbar.esm.js",
+      "module": "./dist/FloatingToolbar.esm.js",
+      "import": "./dist/FloatingToolbar.esm.mjs",
       "require": "./dist/FloatingToolbar.cjs.js",
       "default": "./dist/FloatingToolbar.esm.js"
     },
     "./FocusScope": {
       "types": "./dist/components/FocusScope.d.ts",
-      "import": "./dist/FocusScope.esm.js",
+      "module": "./dist/FocusScope.esm.js",
+      "import": "./dist/FocusScope.esm.mjs",
       "require": "./dist/FocusScope.cjs.js",
       "default": "./dist/FocusScope.esm.js"
     },
     "./Form": {
       "types": "./dist/components/Form.d.ts",
-      "import": "./dist/Form.esm.js",
+      "module": "./dist/Form.esm.js",
+      "import": "./dist/Form.esm.mjs",
       "require": "./dist/Form.cjs.js",
       "default": "./dist/Form.esm.js"
     },
     "./Gantt": {
       "types": "./dist/components/Gantt.d.ts",
-      "import": "./dist/Gantt.esm.js",
+      "module": "./dist/Gantt.esm.js",
+      "import": "./dist/Gantt.esm.mjs",
       "require": "./dist/Gantt.cjs.js",
       "default": "./dist/Gantt.esm.js"
     },
     "./Grid": {
       "types": "./dist/components/Grid.d.ts",
-      "import": "./dist/Grid.esm.js",
+      "module": "./dist/Grid.esm.js",
+      "import": "./dist/Grid.esm.mjs",
       "require": "./dist/Grid.cjs.js",
       "default": "./dist/Grid.esm.js"
     },
     "./Row": {
       "types": "./dist/components/Row.d.ts",
-      "import": "./dist/Row.esm.js",
+      "module": "./dist/Row.esm.js",
+      "import": "./dist/Row.esm.mjs",
       "require": "./dist/Row.cjs.js",
       "default": "./dist/Row.esm.js"
     },
     "./Col": {
       "types": "./dist/components/Col.d.ts",
-      "import": "./dist/Col.esm.js",
+      "module": "./dist/Col.esm.js",
+      "import": "./dist/Col.esm.mjs",
       "require": "./dist/Col.cjs.js",
       "default": "./dist/Col.esm.js"
     },
     "./PlacementGrid": {
       "types": "./dist/components/PlacementGrid.d.ts",
-      "import": "./dist/PlacementGrid.esm.js",
+      "module": "./dist/PlacementGrid.esm.js",
+      "import": "./dist/PlacementGrid.esm.mjs",
       "require": "./dist/PlacementGrid.cjs.js",
       "default": "./dist/PlacementGrid.esm.js"
     },
     "./MasonryGrid": {
       "types": "./dist/components/MasonryGrid.d.ts",
-      "import": "./dist/MasonryGrid.esm.js",
+      "module": "./dist/MasonryGrid.esm.js",
+      "import": "./dist/MasonryGrid.esm.mjs",
       "require": "./dist/MasonryGrid.cjs.js",
       "default": "./dist/MasonryGrid.esm.js"
     },
     "./HoverCard": {
       "types": "./dist/components/HoverCard.d.ts",
-      "import": "./dist/HoverCard.esm.js",
+      "module": "./dist/HoverCard.esm.js",
+      "import": "./dist/HoverCard.esm.mjs",
       "require": "./dist/HoverCard.cjs.js",
       "default": "./dist/HoverCard.esm.js"
     },
     "./Icon": {
       "types": "./dist/components/Icon.d.ts",
-      "import": "./dist/Icon.esm.js",
+      "module": "./dist/Icon.esm.js",
+      "import": "./dist/Icon.esm.mjs",
       "require": "./dist/Icon.cjs.js",
       "default": "./dist/Icon.esm.js"
     },
     "./Kbd": {
       "types": "./dist/components/Kbd.d.ts",
-      "import": "./dist/Kbd.esm.js",
+      "module": "./dist/Kbd.esm.js",
+      "import": "./dist/Kbd.esm.mjs",
       "require": "./dist/Kbd.cjs.js",
       "default": "./dist/Kbd.esm.js"
     },
     "./InlineEdit": {
       "types": "./dist/components/InlineEdit.d.ts",
-      "import": "./dist/InlineEdit.esm.js",
+      "module": "./dist/InlineEdit.esm.js",
+      "import": "./dist/InlineEdit.esm.mjs",
       "require": "./dist/InlineEdit.cjs.js",
       "default": "./dist/InlineEdit.esm.js"
     },
     "./Input": {
       "types": "./dist/components/Input.d.ts",
-      "import": "./dist/Input.esm.js",
+      "module": "./dist/Input.esm.js",
+      "import": "./dist/Input.esm.mjs",
       "require": "./dist/Input.cjs.js",
       "default": "./dist/Input.esm.js"
     },
     "./Label": {
       "types": "./dist/components/Label.d.ts",
-      "import": "./dist/Label.esm.js",
+      "module": "./dist/Label.esm.js",
+      "import": "./dist/Label.esm.mjs",
       "require": "./dist/Label.cjs.js",
       "default": "./dist/Label.esm.js"
     },
     "./Layout": {
       "types": "./dist/components/Layout.d.ts",
-      "import": "./dist/Layout.esm.js",
+      "module": "./dist/Layout.esm.js",
+      "import": "./dist/Layout.esm.mjs",
       "require": "./dist/Layout.cjs.js",
       "default": "./dist/Layout.esm.js"
     },
     "./Marquee": {
       "types": "./dist/components/Marquee.d.ts",
-      "import": "./dist/Marquee.esm.js",
+      "module": "./dist/Marquee.esm.js",
+      "import": "./dist/Marquee.esm.mjs",
       "require": "./dist/Marquee.cjs.js",
       "default": "./dist/Marquee.esm.js"
     },
     "./Listbox": {
       "types": "./dist/components/Listbox.d.ts",
-      "import": "./dist/Listbox.esm.js",
+      "module": "./dist/Listbox.esm.js",
+      "import": "./dist/Listbox.esm.mjs",
       "require": "./dist/Listbox.cjs.js",
       "default": "./dist/Listbox.esm.js"
     },
     "./Menu": {
       "types": "./dist/components/Menu.d.ts",
-      "import": "./dist/Menu.esm.js",
+      "module": "./dist/Menu.esm.js",
+      "import": "./dist/Menu.esm.mjs",
       "require": "./dist/Menu.cjs.js",
       "default": "./dist/Menu.esm.js"
     },
     "./Menubar": {
       "types": "./dist/components/Menubar.d.ts",
-      "import": "./dist/Menubar.esm.js",
+      "module": "./dist/Menubar.esm.js",
+      "import": "./dist/Menubar.esm.mjs",
       "require": "./dist/Menubar.cjs.js",
       "default": "./dist/Menubar.esm.js"
     },
     "./Meter": {
       "types": "./dist/components/Meter.d.ts",
-      "import": "./dist/Meter.esm.js",
+      "module": "./dist/Meter.esm.js",
+      "import": "./dist/Meter.esm.mjs",
       "require": "./dist/Meter.cjs.js",
       "default": "./dist/Meter.esm.js"
     },
     "./MetricCard": {
       "types": "./dist/components/MetricCard.d.ts",
-      "import": "./dist/MetricCard.esm.js",
+      "module": "./dist/MetricCard.esm.js",
+      "import": "./dist/MetricCard.esm.mjs",
       "require": "./dist/MetricCard.cjs.js",
       "default": "./dist/MetricCard.esm.js"
     },
     "./MultiSelect": {
       "types": "./dist/components/MultiSelect.d.ts",
-      "import": "./dist/MultiSelect.esm.js",
+      "module": "./dist/MultiSelect.esm.js",
+      "import": "./dist/MultiSelect.esm.mjs",
       "require": "./dist/MultiSelect.cjs.js",
       "default": "./dist/MultiSelect.esm.js"
     },
     "./NavigationMenu": {
       "types": "./dist/components/NavigationMenu.d.ts",
-      "import": "./dist/NavigationMenu.esm.js",
+      "module": "./dist/NavigationMenu.esm.js",
+      "import": "./dist/NavigationMenu.esm.mjs",
       "require": "./dist/NavigationMenu.cjs.js",
       "default": "./dist/NavigationMenu.esm.js"
     },
     "./NavigationProvider": {
       "types": "./dist/components/NavigationProvider.d.ts",
-      "import": "./dist/NavigationProvider.esm.js",
+      "module": "./dist/NavigationProvider.esm.js",
+      "import": "./dist/NavigationProvider.esm.mjs",
       "require": "./dist/NavigationProvider.cjs.js",
       "default": "./dist/NavigationProvider.esm.js"
     },
     "./NumberField": {
       "types": "./dist/components/NumberField.d.ts",
-      "import": "./dist/NumberField.esm.js",
+      "module": "./dist/NumberField.esm.js",
+      "import": "./dist/NumberField.esm.mjs",
       "require": "./dist/NumberField.cjs.js",
       "default": "./dist/NumberField.esm.js"
     },
     "./Pagination": {
       "types": "./dist/components/Pagination.d.ts",
-      "import": "./dist/Pagination.esm.js",
+      "module": "./dist/Pagination.esm.js",
+      "import": "./dist/Pagination.esm.mjs",
       "require": "./dist/Pagination.cjs.js",
       "default": "./dist/Pagination.esm.js"
     },
     "./PanelGroup": {
       "types": "./dist/components/PanelGroup.d.ts",
-      "import": "./dist/PanelGroup.esm.js",
+      "module": "./dist/PanelGroup.esm.js",
+      "import": "./dist/PanelGroup.esm.mjs",
       "require": "./dist/PanelGroup.cjs.js",
       "default": "./dist/PanelGroup.esm.js"
     },
     "./PageHeader": {
       "types": "./dist/components/PageHeader.d.ts",
-      "import": "./dist/PageHeader.esm.js",
+      "module": "./dist/PageHeader.esm.js",
+      "import": "./dist/PageHeader.esm.mjs",
       "require": "./dist/PageHeader.cjs.js",
       "default": "./dist/PageHeader.esm.js"
     },
     "./PageToolbar": {
       "types": "./dist/components/PageToolbar.d.ts",
-      "import": "./dist/PageToolbar.esm.js",
+      "module": "./dist/PageToolbar.esm.js",
+      "import": "./dist/PageToolbar.esm.mjs",
       "require": "./dist/PageToolbar.cjs.js",
       "default": "./dist/PageToolbar.esm.js"
     },
     "./PasswordField": {
       "types": "./dist/components/PasswordField.d.ts",
-      "import": "./dist/PasswordField.esm.js",
+      "module": "./dist/PasswordField.esm.js",
+      "import": "./dist/PasswordField.esm.mjs",
       "require": "./dist/PasswordField.cjs.js",
       "default": "./dist/PasswordField.esm.js"
     },
     "./PinInput": {
       "types": "./dist/components/PinInput.d.ts",
-      "import": "./dist/PinInput.esm.js",
+      "module": "./dist/PinInput.esm.js",
+      "import": "./dist/PinInput.esm.mjs",
       "require": "./dist/PinInput.cjs.js",
       "default": "./dist/PinInput.esm.js"
     },
     "./PluginPanel": {
       "types": "./dist/components/PluginPanel.d.ts",
-      "import": "./dist/PluginPanel.esm.js",
+      "module": "./dist/PluginPanel.esm.js",
+      "import": "./dist/PluginPanel.esm.mjs",
       "require": "./dist/PluginPanel.cjs.js",
       "default": "./dist/PluginPanel.esm.js"
     },
     "./Popover": {
       "types": "./dist/components/Popover.d.ts",
-      "import": "./dist/Popover.esm.js",
+      "module": "./dist/Popover.esm.js",
+      "import": "./dist/Popover.esm.mjs",
       "require": "./dist/Popover.cjs.js",
       "default": "./dist/Popover.esm.js"
     },
     "./RecordHeader": {
       "types": "./dist/components/RecordHeader.d.ts",
-      "import": "./dist/RecordHeader.esm.js",
+      "module": "./dist/RecordHeader.esm.js",
+      "import": "./dist/RecordHeader.esm.mjs",
       "require": "./dist/RecordHeader.cjs.js",
       "default": "./dist/RecordHeader.esm.js"
     },
     "./Portal": {
       "types": "./dist/components/Portal.d.ts",
-      "import": "./dist/Portal.esm.js",
+      "module": "./dist/Portal.esm.js",
+      "import": "./dist/Portal.esm.mjs",
       "require": "./dist/Portal.cjs.js",
       "default": "./dist/Portal.esm.js"
     },
     "./EditoraPreloadStyle": {
       "types": "./dist/components/EditoraPreloadStyle.d.ts",
-      "import": "./dist/EditoraPreloadStyle.esm.js",
+      "module": "./dist/EditoraPreloadStyle.esm.js",
+      "import": "./dist/EditoraPreloadStyle.esm.mjs",
       "require": "./dist/EditoraPreloadStyle.cjs.js",
       "default": "./dist/EditoraPreloadStyle.esm.js"
     },
     "./Positioner": {
       "types": "./dist/components/Positioner.d.ts",
-      "import": "./dist/Positioner.esm.js",
+      "module": "./dist/Positioner.esm.js",
+      "import": "./dist/Positioner.esm.mjs",
       "require": "./dist/Positioner.cjs.js",
       "default": "./dist/Positioner.esm.js"
     },
     "./Presence": {
       "types": "./dist/components/Presence.d.ts",
-      "import": "./dist/Presence.esm.js",
+      "module": "./dist/Presence.esm.js",
+      "import": "./dist/Presence.esm.mjs",
       "require": "./dist/Presence.cjs.js",
       "default": "./dist/Presence.esm.js"
     },
     "./Progress": {
       "types": "./dist/components/Progress.d.ts",
-      "import": "./dist/Progress.esm.js",
+      "module": "./dist/Progress.esm.js",
+      "import": "./dist/Progress.esm.mjs",
       "require": "./dist/Progress.cjs.js",
       "default": "./dist/Progress.esm.js"
     },
     "./QuickActions": {
       "types": "./dist/components/QuickActions.d.ts",
-      "import": "./dist/QuickActions.esm.js",
+      "module": "./dist/QuickActions.esm.js",
+      "import": "./dist/QuickActions.esm.mjs",
       "require": "./dist/QuickActions.cjs.js",
       "default": "./dist/QuickActions.esm.js"
     },
     "./Radio": {
       "types": "./dist/components/Radio.d.ts",
-      "import": "./dist/Radio.esm.js",
+      "module": "./dist/Radio.esm.js",
+      "import": "./dist/Radio.esm.mjs",
       "require": "./dist/Radio.cjs.js",
       "default": "./dist/Radio.esm.js"
     },
     "./RadioGroup": {
       "types": "./dist/components/RadioGroup.d.ts",
-      "import": "./dist/RadioGroup.esm.js",
+      "module": "./dist/RadioGroup.esm.js",
+      "import": "./dist/RadioGroup.esm.mjs",
       "require": "./dist/RadioGroup.cjs.js",
       "default": "./dist/RadioGroup.esm.js"
     },
     "./Rating": {
       "types": "./dist/components/Rating.d.ts",
-      "import": "./dist/Rating.esm.js",
+      "module": "./dist/Rating.esm.js",
+      "import": "./dist/Rating.esm.mjs",
       "require": "./dist/Rating.cjs.js",
       "default": "./dist/Rating.esm.js"
     },
     "./RovingFocusGroup": {
       "types": "./dist/components/RovingFocusGroup.d.ts",
-      "import": "./dist/RovingFocusGroup.esm.js",
+      "module": "./dist/RovingFocusGroup.esm.js",
+      "import": "./dist/RovingFocusGroup.esm.mjs",
       "require": "./dist/RovingFocusGroup.cjs.js",
       "default": "./dist/RovingFocusGroup.esm.js"
     },
     "./ScrollArea": {
       "types": "./dist/components/ScrollArea.d.ts",
-      "import": "./dist/ScrollArea.esm.js",
+      "module": "./dist/ScrollArea.esm.js",
+      "import": "./dist/ScrollArea.esm.mjs",
       "require": "./dist/ScrollArea.cjs.js",
       "default": "./dist/ScrollArea.esm.js"
     },
     "./Shortcut": {
       "types": "./dist/components/Shortcut.d.ts",
-      "import": "./dist/Shortcut.esm.js",
+      "module": "./dist/Shortcut.esm.js",
+      "import": "./dist/Shortcut.esm.mjs",
       "require": "./dist/Shortcut.cjs.js",
       "default": "./dist/Shortcut.esm.js"
     },
     "./Section": {
       "types": "./dist/components/Section.d.ts",
-      "import": "./dist/Section.esm.js",
+      "module": "./dist/Section.esm.js",
+      "import": "./dist/Section.esm.mjs",
       "require": "./dist/Section.cjs.js",
       "default": "./dist/Section.esm.js"
     },
     "./Select": {
       "types": "./dist/components/Select.d.ts",
-      "import": "./dist/Select.esm.js",
+      "module": "./dist/Select.esm.js",
+      "import": "./dist/Select.esm.mjs",
       "require": "./dist/Select.cjs.js",
       "default": "./dist/Select.esm.js"
     },
     "./SelectionPopup": {
       "types": "./dist/components/SelectionPopup.d.ts",
-      "import": "./dist/SelectionPopup.esm.js",
+      "module": "./dist/SelectionPopup.esm.js",
+      "import": "./dist/SelectionPopup.esm.mjs",
       "require": "./dist/SelectionPopup.cjs.js",
       "default": "./dist/SelectionPopup.esm.js"
     },
     "./Separator": {
       "types": "./dist/components/Separator.d.ts",
-      "import": "./dist/Separator.esm.js",
+      "module": "./dist/Separator.esm.js",
+      "import": "./dist/Separator.esm.mjs",
       "require": "./dist/Separator.cjs.js",
       "default": "./dist/Separator.esm.js"
     },
     "./Sidebar": {
       "types": "./dist/components/Sidebar.d.ts",
-      "import": "./dist/Sidebar.esm.js",
+      "module": "./dist/Sidebar.esm.js",
+      "import": "./dist/Sidebar.esm.mjs",
       "require": "./dist/Sidebar.cjs.js",
       "default": "./dist/Sidebar.esm.js"
     },
     "./Skeleton": {
       "types": "./dist/components/Skeleton.d.ts",
-      "import": "./dist/Skeleton.esm.js",
+      "module": "./dist/Skeleton.esm.js",
+      "import": "./dist/Skeleton.esm.mjs",
       "require": "./dist/Skeleton.cjs.js",
       "default": "./dist/Skeleton.esm.js"
     },
     "./Slider": {
       "types": "./dist/components/Slider.d.ts",
-      "import": "./dist/Slider.esm.js",
+      "module": "./dist/Slider.esm.js",
+      "import": "./dist/Slider.esm.mjs",
       "require": "./dist/Slider.cjs.js",
       "default": "./dist/Slider.esm.js"
     },
     "./Slot": {
       "types": "./dist/components/Slot.d.ts",
-      "import": "./dist/Slot.esm.js",
+      "module": "./dist/Slot.esm.js",
+      "import": "./dist/Slot.esm.mjs",
       "require": "./dist/Slot.cjs.js",
       "default": "./dist/Slot.esm.js"
     },
     "./SplitButton": {
       "types": "./dist/components/SplitButton.d.ts",
-      "import": "./dist/SplitButton.esm.js",
+      "module": "./dist/SplitButton.esm.js",
+      "import": "./dist/SplitButton.esm.mjs",
       "require": "./dist/SplitButton.cjs.js",
       "default": "./dist/SplitButton.esm.js"
     },
     "./Stepper": {
       "types": "./dist/components/Stepper.d.ts",
-      "import": "./dist/Stepper.esm.js",
+      "module": "./dist/Stepper.esm.js",
+      "import": "./dist/Stepper.esm.mjs",
       "require": "./dist/Stepper.cjs.js",
       "default": "./dist/Stepper.esm.js"
     },
     "./Stat": {
       "types": "./dist/components/Stat.d.ts",
-      "import": "./dist/Stat.esm.js",
+      "module": "./dist/Stat.esm.js",
+      "import": "./dist/Stat.esm.mjs",
       "require": "./dist/Stat.cjs.js",
       "default": "./dist/Stat.esm.js"
     },
     "./Switch": {
       "types": "./dist/components/Switch.d.ts",
-      "import": "./dist/Switch.esm.js",
+      "module": "./dist/Switch.esm.js",
+      "import": "./dist/Switch.esm.mjs",
       "require": "./dist/Switch.cjs.js",
       "default": "./dist/Switch.esm.js"
     },
     "./Table": {
       "types": "./dist/components/Table.d.ts",
-      "import": "./dist/Table.esm.js",
+      "module": "./dist/Table.esm.js",
+      "import": "./dist/Table.esm.mjs",
       "require": "./dist/Table.cjs.js",
       "default": "./dist/Table.esm.js"
     },
     "./Tabs": {
       "types": "./dist/components/Tabs.d.ts",
-      "import": "./dist/Tabs.esm.js",
+      "module": "./dist/Tabs.esm.js",
+      "import": "./dist/Tabs.esm.mjs",
       "require": "./dist/Tabs.cjs.js",
       "default": "./dist/Tabs.esm.js"
     },
     "./TagsInput": {
       "types": "./dist/components/TagsInput.d.ts",
-      "import": "./dist/TagsInput.esm.js",
+      "module": "./dist/TagsInput.esm.js",
+      "import": "./dist/TagsInput.esm.mjs",
       "require": "./dist/TagsInput.cjs.js",
       "default": "./dist/TagsInput.esm.js"
     },
     "./Textarea": {
       "types": "./dist/components/Textarea.d.ts",
-      "import": "./dist/Textarea.esm.js",
+      "module": "./dist/Textarea.esm.js",
+      "import": "./dist/Textarea.esm.mjs",
       "require": "./dist/Textarea.cjs.js",
       "default": "./dist/Textarea.esm.js"
     },
     "./ThemeProvider": {
       "types": "./dist/components/ThemeProvider.d.ts",
-      "import": "./dist/ThemeProvider.esm.js",
+      "module": "./dist/ThemeProvider.esm.js",
+      "import": "./dist/ThemeProvider.esm.mjs",
       "require": "./dist/ThemeProvider.cjs.js",
       "default": "./dist/ThemeProvider.esm.js"
     },
     "./TimePicker": {
       "types": "./dist/components/TimePicker.d.ts",
-      "import": "./dist/TimePicker.esm.js",
+      "module": "./dist/TimePicker.esm.js",
+      "import": "./dist/TimePicker.esm.mjs",
       "require": "./dist/TimePicker.cjs.js",
       "default": "./dist/TimePicker.esm.js"
     },
     "./Timeline": {
       "types": "./dist/components/Timeline.d.ts",
-      "import": "./dist/Timeline.esm.js",
+      "module": "./dist/Timeline.esm.js",
+      "import": "./dist/Timeline.esm.mjs",
       "require": "./dist/Timeline.cjs.js",
       "default": "./dist/Timeline.esm.js"
     },
     "./Toast": {
       "types": "./dist/components/Toast.d.ts",
-      "import": "./dist/Toast.esm.js",
+      "module": "./dist/Toast.esm.js",
+      "import": "./dist/Toast.esm.mjs",
       "require": "./dist/Toast.cjs.js",
       "default": "./dist/Toast.esm.js"
     },
     "./ToastAPI": {
       "types": "./dist/components/ToastAPI.d.ts",
-      "import": "./dist/ToastAPI.esm.js",
+      "module": "./dist/ToastAPI.esm.js",
+      "import": "./dist/ToastAPI.esm.mjs",
       "require": "./dist/ToastAPI.cjs.js",
       "default": "./dist/ToastAPI.esm.js"
     },
     "./Toggle": {
       "types": "./dist/components/Toggle.d.ts",
-      "import": "./dist/Toggle.esm.js",
+      "module": "./dist/Toggle.esm.js",
+      "import": "./dist/Toggle.esm.mjs",
       "require": "./dist/Toggle.cjs.js",
       "default": "./dist/Toggle.esm.js"
     },
     "./ToggleGroup": {
       "types": "./dist/components/ToggleGroup.d.ts",
-      "import": "./dist/ToggleGroup.esm.js",
+      "module": "./dist/ToggleGroup.esm.js",
+      "import": "./dist/ToggleGroup.esm.mjs",
       "require": "./dist/ToggleGroup.cjs.js",
       "default": "./dist/ToggleGroup.esm.js"
     },
     "./Toolbar": {
       "types": "./dist/components/Toolbar.d.ts",
-      "import": "./dist/Toolbar.esm.js",
+      "module": "./dist/Toolbar.esm.js",
+      "import": "./dist/Toolbar.esm.mjs",
       "require": "./dist/Toolbar.cjs.js",
       "default": "./dist/Toolbar.esm.js"
     },
     "./Tooltip": {
       "types": "./dist/components/Tooltip.d.ts",
-      "import": "./dist/Tooltip.esm.js",
+      "module": "./dist/Tooltip.esm.js",
+      "import": "./dist/Tooltip.esm.mjs",
       "require": "./dist/Tooltip.cjs.js",
       "default": "./dist/Tooltip.esm.js"
     },
     "./TransferList": {
       "types": "./dist/components/TransferList.d.ts",
-      "import": "./dist/TransferList.esm.js",
+      "module": "./dist/TransferList.esm.js",
+      "import": "./dist/TransferList.esm.mjs",
       "require": "./dist/TransferList.cjs.js",
       "default": "./dist/TransferList.esm.js"
     },
     "./Tree": {
       "types": "./dist/components/Tree.d.ts",
-      "import": "./dist/Tree.esm.js",
+      "module": "./dist/Tree.esm.js",
+      "import": "./dist/Tree.esm.mjs",
       "require": "./dist/Tree.cjs.js",
       "default": "./dist/Tree.esm.js"
     },
     "./VisuallyHidden": {
       "types": "./dist/components/VisuallyHidden.d.ts",
-      "import": "./dist/VisuallyHidden.esm.js",
+      "module": "./dist/VisuallyHidden.esm.js",
+      "import": "./dist/VisuallyHidden.esm.mjs",
       "require": "./dist/VisuallyHidden.cjs.js",
       "default": "./dist/VisuallyHidden.esm.js"
     },
     "./Wizard": {
       "types": "./dist/components/Wizard.d.ts",
-      "import": "./dist/Wizard.esm.js",
+      "module": "./dist/Wizard.esm.js",
+      "import": "./dist/Wizard.esm.mjs",
       "require": "./dist/Wizard.cjs.js",
       "default": "./dist/Wizard.esm.js"
     },
     "./AccessibleIcon": {
       "types": "./dist/components/AccessibleIcon.d.ts",
-      "import": "./dist/AccessibleIcon.esm.js",
+      "module": "./dist/AccessibleIcon.esm.js",
+      "import": "./dist/AccessibleIcon.esm.mjs",
       "require": "./dist/AccessibleIcon.cjs.js",
       "default": "./dist/AccessibleIcon.esm.js"
     },
     "./Announcer": {
       "types": "./dist/components/Announcer.d.ts",
-      "import": "./dist/Announcer.esm.js",
+      "module": "./dist/Announcer.esm.js",
+      "import": "./dist/Announcer.esm.mjs",
       "require": "./dist/Announcer.cjs.js",
       "default": "./dist/Announcer.esm.js"
     },
     "./Attachment": {
       "types": "./dist/components/Attachment.d.ts",
-      "import": "./dist/Attachment.esm.js",
+      "module": "./dist/Attachment.esm.js",
+      "import": "./dist/Attachment.esm.mjs",
       "require": "./dist/Attachment.cjs.js",
       "default": "./dist/Attachment.esm.js"
     },
     "./AttachmentGroup": {
       "types": "./dist/components/AttachmentGroup.d.ts",
-      "import": "./dist/AttachmentGroup.esm.js",
+      "module": "./dist/AttachmentGroup.esm.js",
+      "import": "./dist/AttachmentGroup.esm.mjs",
       "require": "./dist/AttachmentGroup.cjs.js",
       "default": "./dist/AttachmentGroup.esm.js"
     },
     "./Bubble": {
       "types": "./dist/components/Bubble.d.ts",
-      "import": "./dist/Bubble.esm.js",
+      "module": "./dist/Bubble.esm.js",
+      "import": "./dist/Bubble.esm.mjs",
       "require": "./dist/Bubble.cjs.js",
       "default": "./dist/Bubble.esm.js"
     },
     "./BubbleGroup": {
       "types": "./dist/components/BubbleGroup.d.ts",
-      "import": "./dist/BubbleGroup.esm.js",
+      "module": "./dist/BubbleGroup.esm.js",
+      "import": "./dist/BubbleGroup.esm.mjs",
       "require": "./dist/BubbleGroup.cjs.js",
       "default": "./dist/BubbleGroup.esm.js"
     },
     "./ButtonGroup": {
       "types": "./dist/components/ButtonGroup.d.ts",
-      "import": "./dist/ButtonGroup.esm.js",
+      "module": "./dist/ButtonGroup.esm.js",
+      "import": "./dist/ButtonGroup.esm.mjs",
       "require": "./dist/ButtonGroup.cjs.js",
       "default": "./dist/ButtonGroup.esm.js"
     },
     "./Heading": {
       "types": "./dist/components/Heading.d.ts",
-      "import": "./dist/Heading.esm.js",
+      "module": "./dist/Heading.esm.js",
+      "import": "./dist/Heading.esm.mjs",
       "require": "./dist/Heading.cjs.js",
       "default": "./dist/Heading.esm.js"
     },
     "./InputGroup": {
       "types": "./dist/components/InputGroup.d.ts",
-      "import": "./dist/InputGroup.esm.js",
+      "module": "./dist/InputGroup.esm.js",
+      "import": "./dist/InputGroup.esm.mjs",
       "require": "./dist/InputGroup.cjs.js",
       "default": "./dist/InputGroup.esm.js"
     },
     "./Item": {
       "types": "./dist/components/Item.d.ts",
-      "import": "./dist/Item.esm.js",
+      "module": "./dist/Item.esm.js",
+      "import": "./dist/Item.esm.mjs",
       "require": "./dist/Item.cjs.js",
       "default": "./dist/Item.esm.js"
     },
     "./ItemGroup": {
       "types": "./dist/components/ItemGroup.d.ts",
-      "import": "./dist/ItemGroup.esm.js",
+      "module": "./dist/ItemGroup.esm.js",
+      "import": "./dist/ItemGroup.esm.mjs",
       "require": "./dist/ItemGroup.cjs.js",
       "default": "./dist/ItemGroup.esm.js"
     },
     "./Marker": {
       "types": "./dist/components/Marker.d.ts",
-      "import": "./dist/Marker.esm.js",
+      "module": "./dist/Marker.esm.js",
+      "import": "./dist/Marker.esm.mjs",
       "require": "./dist/Marker.cjs.js",
       "default": "./dist/Marker.esm.js"
     },
     "./Message": {
       "types": "./dist/components/Message.d.ts",
-      "import": "./dist/Message.esm.js",
+      "module": "./dist/Message.esm.js",
+      "import": "./dist/Message.esm.mjs",
       "require": "./dist/Message.cjs.js",
       "default": "./dist/Message.esm.js"
     },
     "./MessageScroller": {
       "types": "./dist/components/MessageScroller.d.ts",
-      "import": "./dist/MessageScroller.esm.js",
+      "module": "./dist/MessageScroller.esm.js",
+      "import": "./dist/MessageScroller.esm.mjs",
       "require": "./dist/MessageScroller.cjs.js",
       "default": "./dist/MessageScroller.esm.js"
     },
     "./NativeSelect": {
       "types": "./dist/components/NativeSelect.d.ts",
-      "import": "./dist/NativeSelect.esm.js",
+      "module": "./dist/NativeSelect.esm.js",
+      "import": "./dist/NativeSelect.esm.mjs",
       "require": "./dist/NativeSelect.cjs.js",
       "default": "./dist/NativeSelect.esm.js"
     },
     "./Prose": {
       "types": "./dist/components/Prose.d.ts",
-      "import": "./dist/Prose.esm.js",
+      "module": "./dist/Prose.esm.js",
+      "import": "./dist/Prose.esm.mjs",
       "require": "./dist/Prose.cjs.js",
       "default": "./dist/Prose.esm.js"
     },
     "./Question": {
       "types": "./dist/components/Question.d.ts",
-      "import": "./dist/Question.esm.js",
+      "module": "./dist/Question.esm.js",
+      "import": "./dist/Question.esm.mjs",
       "require": "./dist/Question.cjs.js",
       "default": "./dist/Question.esm.js"
     },
     "./Questionnaire": {
       "types": "./dist/components/Questionnaire.d.ts",
-      "import": "./dist/Questionnaire.esm.js",
+      "module": "./dist/Questionnaire.esm.js",
+      "import": "./dist/Questionnaire.esm.mjs",
       "require": "./dist/Questionnaire.cjs.js",
       "default": "./dist/Questionnaire.esm.js"
     },
     "./Spinner": {
       "types": "./dist/components/Spinner.d.ts",
-      "import": "./dist/Spinner.esm.js",
+      "module": "./dist/Spinner.esm.js",
+      "import": "./dist/Spinner.esm.mjs",
       "require": "./dist/Spinner.cjs.js",
       "default": "./dist/Spinner.esm.js"
     },
     "./Text": {
       "types": "./dist/components/Text.d.ts",
-      "import": "./dist/Text.esm.js",
+      "module": "./dist/Text.esm.js",
+      "import": "./dist/Text.esm.mjs",
       "require": "./dist/Text.cjs.js",
       "default": "./dist/Text.esm.js"
     },
     "./Trace": {
       "types": "./dist/components/Trace.d.ts",
-      "import": "./dist/Trace.esm.js",
+      "module": "./dist/Trace.esm.js",
+      "import": "./dist/Trace.esm.mjs",
       "require": "./dist/Trace.cjs.js",
       "default": "./dist/Trace.esm.js"
     },
     "./TraceItem": {
       "types": "./dist/components/TraceItem.d.ts",
-      "import": "./dist/TraceItem.esm.js",
+      "module": "./dist/TraceItem.esm.js",
+      "import": "./dist/TraceItem.esm.mjs",
       "require": "./dist/TraceItem.cjs.js",
       "default": "./dist/TraceItem.esm.js"
     },
     "./DataList": {
       "types": "./dist/components/DataList.d.ts",
-      "import": "./dist/DataList.esm.js",
+      "module": "./dist/DataList.esm.js",
+      "import": "./dist/DataList.esm.mjs",
       "require": "./dist/DataList.cjs.js",
       "default": "./dist/DataList.esm.js"
     },
     "./Headless": {
       "types": "./dist/components/Headless.d.ts",
-      "import": "./dist/Headless.esm.js",
+      "module": "./dist/Headless.esm.js",
+      "import": "./dist/Headless.esm.mjs",
       "require": "./dist/Headless.cjs.js",
       "default": "./dist/Headless.esm.js"
     }

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 export default defineConfig({
+  plugins: [nodeEsmCopies()],
   build: {
     lib: {
       // glyphs (one export per icon) and renderer (no registry) are separate entries so an app that

@@ -17,25 +17,29 @@
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./react": {
       "types": "./types/react.d.ts",
-      "import": "./dist/react.esm.js",
+      "module": "./dist/react.esm.js",
+      "import": "./dist/react.esm.mjs",
       "require": "./dist/react.cjs.js",
       "default": "./dist/react.esm.js"
     },
     "./headless": {
       "types": "./types/headless.d.ts",
-      "import": "./dist/headless.esm.js",
+      "module": "./dist/headless.esm.js",
+      "import": "./dist/headless.esm.mjs",
       "require": "./dist/headless.cjs.js",
       "default": "./dist/headless.esm.js"
     },
     "./headless/react": {
       "types": "./types/headless-react.d.ts",
-      "import": "./dist/headless-react.esm.js",
+      "module": "./dist/headless-react.esm.js",
+      "import": "./dist/headless-react.esm.mjs",
       "require": "./dist/headless-react.cjs.js",
       "default": "./dist/headless-react.esm.js"
     },

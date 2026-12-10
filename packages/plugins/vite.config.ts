@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import { nodeEsmCopies } from '../../scripts/vite-plugin-node-esm.mjs';
 
 const pluginEntryNames = [
   'a11y-checker',
@@ -67,6 +68,7 @@ const pluginEntries = Object.fromEntries(
 );
 
 export default defineConfig({
+  plugins: [nodeEsmCopies()],
   build: {
     lib: {
       entry: {

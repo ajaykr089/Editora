@@ -12,7 +12,8 @@
     "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.es.js",
+      "module": "./dist/index.es.js",
+      "import": "./dist/index.es.mjs",
       "require": "./dist/index.umd.js",
       "default": "./dist/index.es.js"
     },
@@ -21,6 +22,7 @@
   },
   "files": [
     "dist/**/*.js",
+    "dist/**/*.mjs",
     "dist/**/*.css",
     "dist/**/*.d.ts",
     "README.md",

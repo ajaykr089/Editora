@@ -10,19 +10,22 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./lite": {
       "types": "./dist/lite.d.ts",
-      "import": "./dist/lite.esm.js",
+      "module": "./dist/lite.esm.js",
+      "import": "./dist/lite.esm.mjs",
       "require": "./dist/lite.cjs.js",
       "default": "./dist/lite.esm.js"
     },
     "./react": {
       "types": "./dist/react.d.ts",
-      "import": "./dist/react.esm.js",
+      "module": "./dist/react.esm.js",
+      "import": "./dist/react.esm.mjs",
       "require": "./dist/react.cjs.js",
       "default": "./dist/react.esm.js"
     },
@@ -31,6 +34,7 @@
   },
   "files": [
     "dist/**/*.js",
+    "dist/**/*.mjs",
     "dist/**/*.css",
     "dist/**/*.d.ts",
     "README.md",

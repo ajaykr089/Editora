@@ -42,55 +42,64 @@
     ".": {
       "types": "./index.d.ts",
       "browser": "./dist/index.esm.js",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./webcomponent": {
       "types": "./index.d.ts",
       "browser": "./dist/webcomponent.js",
-      "import": "./dist/webcomponent.js",
+      "module": "./dist/webcomponent.js",
+      "import": "./dist/webcomponent.mjs",
       "default": "./dist/webcomponent.js"
     },
     "./webcomponent-core": {
       "types": "./index.d.ts",
       "browser": "./dist/webcomponent-core.js",
-      "import": "./dist/webcomponent-core.js",
+      "module": "./dist/webcomponent-core.js",
+      "import": "./dist/webcomponent-core.mjs",
       "default": "./dist/webcomponent-core.js"
     },
     "./plugin-loader": {
       "types": "./index.d.ts",
-      "import": "./dist/plugin-loader.js",
+      "module": "./dist/plugin-loader.js",
+      "import": "./dist/plugin-loader.mjs",
       "default": "./dist/plugin-loader.js"
     },
     "./webcomponent.css": "./dist/webcomponent.min.css",
     "./KeyboardShortcuts": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./core": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./ui": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./adapters": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     },
     "./config": {
       "types": "./index.d.ts",
-      "import": "./dist/index.esm.js",
+      "module": "./dist/index.esm.js",
+      "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",
       "default": "./dist/index.esm.js"
     }
