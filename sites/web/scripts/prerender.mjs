@@ -268,8 +268,8 @@ function head(route, isNotFound) {
     `<meta name="twitter:title" content="${esc(route.title)}">`,
     `<meta name="twitter:description" content="${esc(route.description)}">`,
     `<meta name="twitter:image" content="${SITE_URL}/og-image.png">`,
-    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f8fa">',
-    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1015">',
+    // The site starts dark whatever the system setting, so the browser chrome matches it.
+    '<meta name="theme-color" content="#0e1015">',
     // Page chunk and its imports, so the browser fetches them alongside the entry, not after it.
     ...page.js
       .filter((f) => !entryFiles.has(f))
