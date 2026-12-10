@@ -251,9 +251,11 @@
   background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 9%, var(--ui-color-surface, #fff));
 }
 
+/* Mixed from the theme tokens (not a fixed light gray) so the open state stays dark on pages
+   that switch to dark through the --ui-color-* tokens without dark.css's selectors. */
 .rte-toolbar-more-button.active {
-  background: #ddd;
-  border-color: #999;
+  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 15%, var(--ui-color-surface, #fff));
+  border-color: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 40%, var(--ui-color-border, #ccc));
 }
 
 /* Expanded row for hidden items - Slides down inline */
