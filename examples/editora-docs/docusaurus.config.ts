@@ -329,9 +329,10 @@ const config: Config = {
       additionalLanguages: ["bash", "json", "yaml", "tsx", "typescript", "diff"],
     },
     colorMode: {
+      // Dark by default for every visitor, as on editora-free; the switch still stores a choice.
       defaultMode: "dark",
       disableSwitch: false,
-      respectPrefersColorScheme: true,
+      respectPrefersColorScheme: false,
     },
     ...(hasAlgolia
       ? {

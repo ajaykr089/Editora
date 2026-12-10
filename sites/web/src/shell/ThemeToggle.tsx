@@ -18,8 +18,8 @@ function resolvedIsDark() {
 }
 
 /**
- * Switches between light and dark. Until the visitor uses it, the site follows the system setting;
- * after that the choice is stored and applied before first paint by the inline script in index.html.
+ * Switches between light and dark. The site starts dark (data-theme="dark" on <html> in index.html);
+ * once the visitor picks a theme it is stored and applied before first paint by the inline script there.
  */
 export function ThemeToggle() {
   // Unknown until mounted: the server cannot know the visitor's theme.
