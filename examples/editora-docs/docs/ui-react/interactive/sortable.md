@@ -24,7 +24,7 @@ It covers:
 - Multi-selection drag as a group
 - Drag-handle-only initiation
 - Cloning from source lists or source items
-- Keyboard drag/drop with `Space`, arrow keys, `Enter`, and `Escape`
+- Keyboard drag/drop with `Space`, arrow keys, `Enter`, and `Escape`; `Alt` with an arrow key jumps to the next list or board
 - Screen-reader live announcements
 - Filter/sort-aware drag locking
 - Visual drop feedback and drag ghosting
@@ -431,7 +431,7 @@ type SortableItem = {
 | `renderItem` | `(item, context) => ReactNode` | — | Replaces the default item body with custom JSX in the React wrapper |
 | `renderListHeader` | `(list, context) => ReactNode` | — | Replaces the default list header UI in the React wrapper |
 | `renderEmptyState` | `(list, context) => ReactNode` | — | Replaces the default empty-state content when a list has no visible items |
-| `onBeforeChange` | `(detail: SortableBeforeChangeDetail, event: Event) => boolean \| void` | — | Called just before a move is applied, with the result it would have plus `target` and `clone`. Return `false` (or call `event.preventDefault()`) to cancel it |
+| `onBeforeChange` | `(detail: SortableBeforeChangeDetail, event: Event) => boolean \| void \| Promise<boolean \| void>` | — | Called just before a move is applied, with the result it would have plus `target` and `clone`. Return `false` (or call `event.preventDefault()`) to cancel it, or a promise to make the move wait for it |
 | `onChange` | `(detail: SortableChangeDetail) => void` | — | Full change event with operation and persistence snapshot |
 | `onItemsChange` | `(items: SortableItem[]) => void` | — | Controlled item updates |
 | `onSelectionChange` | `(detail: SortableSelectionChangeDetail) => void` | — | Selection changes for multi-select workflows |
@@ -484,6 +484,26 @@ export default function GuardedBoard() {
 - `before-change` fires once, before anything is applied: cancelling it leaves the items, the saved positions and the attributes untouched, puts a dragged card back, and fires no `change`
 - `moveSelection()` on the element returns `false` when a move did not happen
 
+### Waiting for a save
+
+Return a promise from `onBeforeChange` (without React: call `event.detail.waitUntil(promise)` while handling `before-change`). The cards show at their new place, faded, and nothing else can be dragged until it settles. The move is made, and `onChange` fires, when it resolves; it is undone when it rejects or resolves to `false`.
+
+```tsx
+<Sortable
+  lists={lists}
+  items={items}
+  // Save first: the card shows at its new place, faded, until the server answers.
+  onBeforeChange={async (detail) => {
+    const response = await fetch('/api/board', { method: 'PUT', body: JSON.stringify(detail.persistence) });
+    return response.ok; // false puts the card back
+  }}
+  onItemsChange={setItems}
+/>
+```
+
+- A move between two boards waits in both, and is made in both or in neither
+- Replacing `items` or `lists` while a move waits drops that move
+
 ## Two Boards
 
 ```tsx
@@ -519,7 +539,7 @@ export default function TwoBoards() {
 - `onBeforeChange` on either can cancel the move (nothing then changes anywhere), and the receiving sortable's `canDrop` (`info.from` is the sender), `maxItems`, `accepts` and `allowNesting` apply
 - A card goes with all its children; a copy (clone lists) leaves the first board as it was and gets a fresh id in the second
 - Ids must be unique across the group: a drop onto a board that already has one of the ids is refused
-- Dragging between boards is pointer-only. For the keyboard and for code the element has `moveSelectionTo(otherSortable, { targetListId, beforeId?, parentId?, clone? })`
+- From the keyboard, `Alt` with an arrow key carries a lifted card to the next list, then to the next board of the group (in page order), skipping lists that refuse it. For code the element has `moveSelectionTo(otherSortable, { targetListId, beforeId?, parentId?, clone? })`
 
 ## Nesting, Touch And Translation
 
@@ -566,6 +586,7 @@ This is designed for storage in a database as explicit ordering metadata.
 | `Enter` | Select the focused item |
 | `Space` | Lift the focused selection for keyboard drag |
 | Arrow keys during keyboard drag | Move the active drop target |
+| `Alt` + arrow key during keyboard drag | Jump to the next or previous list, including the lists of other sortables in the same `group` |
 | `Enter` / `Space` during keyboard drag | Drop at the current target |
 | `Escape` | Cancel keyboard or pointer drag |
 

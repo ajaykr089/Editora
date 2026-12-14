@@ -253,6 +253,35 @@ describe('Sortable wrapper', () => {
     expect(el.moveSelection({ targetListId: 'done' })).toBe(false);
   });
 
+  it('waits for a promise returned by onBeforeChange: made when it resolves, undone when it resolves to false', async () => {
+    const changes: string[] = [];
+    let settle: (value: boolean | void) => void = () => {};
+    const { container } = render(
+      <Sortable
+        lists={lists}
+        items={items}
+        selection={['alpha']}
+        onBeforeChange={() => new Promise<boolean | void>((resolve) => (settle = resolve))}
+        onChange={(detail) => changes.push(detail.operation)}
+      />
+    );
+    const el = container.querySelector('ui-sortable') as HTMLElement & { moveSelection(options: { targetListId: string }): boolean; items: Array<{ id: string; listId: string }> };
+    await waitFor(() => expect(el.shadowRoot?.querySelector('.handle[data-id="alpha"]')).toBeTruthy());
+
+    expect(el.moveSelection({ targetListId: 'done' })).toBe(true);
+    await waitFor(() => expect(el.shadowRoot?.querySelector('.item[data-id="alpha"]')?.getAttribute('data-pending')).toBe('true'));
+    expect(changes).toEqual([]);
+    settle(false);
+    await waitFor(() => expect(el.shadowRoot?.querySelector('[data-pending]')).toBeNull());
+    expect(changes).toEqual([]);
+    expect(el.items.find((item) => item.id === 'alpha')?.listId).toBe('todo');
+
+    expect(el.moveSelection({ targetListId: 'done' })).toBe(true);
+    settle(undefined);
+    await waitFor(() => expect(changes).toEqual(['transfer']));
+    expect(el.items.find((item) => item.id === 'alpha')?.listId).toBe('done');
+  });
+
   it('forwards listMaxHeight (a number is px) and a list maxHeight', async () => {
     const { container, rerender } = render(
       <Sortable lists={[{ id: 'todo', label: 'To do', maxHeight: '12rem' }, { id: 'done', label: 'Done' }]} items={items} listMaxHeight={200} />

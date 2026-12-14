@@ -135,6 +135,13 @@ export type UISortableDropInfo = {
 export type UISortableBeforeChangeDetail = UISortableChangeDetail & {
   target: { listId: string; parentId: string | null; beforeId: string | null; mode: UISortableDropMode };
   clone: boolean;
+  /**
+   * Makes the move wait for `promise` (a save, a permission check). Call it while the event is being handled.
+   * Meanwhile the cards show at their new place, marked as pending, and nothing else can be dragged. The move
+   * is made (and `change` fires) when every promise passed here has resolved; it is undone when one rejects or
+   * resolves to `false`.
+   */
+  waitUntil: (promise: PromiseLike<unknown>) => void;
 };
 
 export type UISortableMoveOptions = {
@@ -254,6 +261,12 @@ type MovePlan = {
   destination?: string;
 };
 
+// The answer to `before-change`: refused, or allowed, perhaps only once some promises have settled.
+type BeforeChangeAnswer = { allowed: boolean; waits: Promise<unknown>[] };
+
+// A move that `before-change` asked to wait for: what this element shows meanwhile.
+type PendingMove = { plan: MovePlan; token: number };
+
 type ProjectedMoveResult = {
   items: NormalizedItem[];
   insertedRootIds: string[];
@@ -267,6 +280,7 @@ const DEFAULT_LABELS = {
   hintItem: 'Drag from anywhere on an item, or press Space on a focused item to start keyboard reordering.',
   hintCustom: 'Use your custom drag handle element, or press Space on a focused item to start keyboard reordering.',
   hintKeyboard: 'Keyboard drag active. Use arrow keys to choose a drop target, Space or Enter to drop, and Escape to cancel.',
+  hintKeyboardLists: 'Keyboard drag active. Use arrow keys to choose a drop target, Alt with an arrow key to jump to another list, Space or Enter to drop, and Escape to cancel.',
   hintNestGutter: 'To nest an item, hold Alt or drop it on the far side of another.',
   hintNestModifier: 'To nest an item, hold Alt while you drop it on another.',
   hintNestArea: 'To nest an item, drop it on the middle of another.',
@@ -305,6 +319,8 @@ const DEFAULT_LABELS = {
   announceLifted: 'Lifted {label}.',
   announceLiftedMany: 'Lifted {count} items.',
   announceLiftedHelp: 'Use arrow keys to choose a destination.',
+  announceLiftedHelpLists: 'Use arrow keys to choose a destination, or Alt with an arrow key to jump to another list.',
+  announcePending: 'Saving the move.',
   announceCopiedOne: 'Item copied into {list}.',
   announceCopiedMany: '{count} items copied into {list}.',
   announceNestedOne: 'Item nested in {list}.',
@@ -316,6 +332,7 @@ const DEFAULT_LABELS = {
   targetBefore: 'Before {label}',
   targetInside: 'Nest inside {label}',
   targetEnd: 'End of {list}',
+  targetInList: '{target}, in {list}',
   targetAfterChildren: 'After children',
 };
 const DROP_TARGET_SETTLE_MS = 44;
@@ -704,6 +721,12 @@ const style = `
 
   .item[data-dragging="true"] > * {
     visibility: hidden;
+  }
+
+  /* A move that waits for before-change's waitUntil: the cards are at their new place, not yet for good. */
+  .item[data-pending="true"] {
+    opacity: 0.6;
+    cursor: progress;
   }
 
   /* The keyboard drag shows the card at its destination as a quiet dashed card. */
@@ -1697,6 +1720,8 @@ export class UISortable extends ElementBase {
   private _revealPending = false;
   // The place in this element that a card held over it from another element (same group) would land.
   private _externalTarget: DropTarget | null = null;
+  private _pending: PendingMove | null = null;
+  private static _pendingSeed = 0;
   private static _instances = new Set<UISortable>();
   // Alt held during a pointer drag: it is what asks to nest instead of reorder (see UISortableNestTrigger).
   private _nestModifier = false;
@@ -1992,7 +2017,7 @@ export class UISortable extends ElementBase {
     const selection = new Set(this._selection);
     const useProjectedPreview = !!this._dragState?.keyboard;
     const projectedMove = useProjectedPreview ? this._projectedMoveResult() : null;
-    const renderItems = projectedMove?.items || this._items;
+    const renderItems = projectedMove?.items || this._pending?.plan.items || this._items;
     const placeholderIds = new Set(projectedMove?.insertedRootIds || []);
     const pointerPreviewActive = !!this._dragState && !this._dragState.keyboard && !!this._dragState.dropTarget;
     const recordsByList = buildRenderRecords(renderItems, selection, draggingIds, this.filterQuery, this.sort);
@@ -2013,7 +2038,7 @@ export class UISortable extends ElementBase {
           ? this._t('hintPausedFilter')
           : this._t('hintDisabled')
       : this._dragState?.keyboard
-        ? this._t('hintKeyboard')
+        ? this._t(this._listsVariant('hintKeyboard', 'hintKeyboardLists'))
         : dragHandleMode === 'item'
           ? this._t('hintItem')
           : usesCustomHandleSelector
@@ -2030,6 +2055,7 @@ export class UISortable extends ElementBase {
         class="root"
         part="root"
         data-drag-locked="${dragLocked}"
+        ${this._pending ? 'aria-busy="true" data-pending="true"' : ''}
         data-drag-preview="${placeholderIds.size || pointerPreviewActive ? 'true' : 'false'}"
         data-drop-indicator-visibility="${dropIndicatorVisibility}"
         data-dropzone-style="${dropzoneStyle}"
@@ -2119,6 +2145,8 @@ export class UISortable extends ElementBase {
 
   private _syncStateFromAttributes(): void {
     const listsAttr = this.getAttribute('lists');
+    // New items or lists from the host while a move waits: that move no longer describes them.
+    if (this._pending && (listsAttr !== this._lastListsAttr || this.getAttribute('items') !== this._lastItemsAttr)) this._pending = null;
     if (listsAttr !== this._lastListsAttr) {
       this._lastListsAttr = listsAttr;
       this._lists = canonicalizeLists(parseJsonArray<UISortableList>(listsAttr));
@@ -2818,6 +2846,7 @@ export class UISortable extends ElementBase {
           data-selected="${selected}"
           data-focused="${placeholder ? 'false' : focusedId === item.id}"
           data-dragging="${dragging}"
+          ${!placeholder && this._pending?.plan.movedIds.includes(item.id) ? 'data-pending="true"' : ''}
           data-disabled="${disabled}"
           data-drop-inside-active="${dropInsideActive ? 'true' : 'false'}"
           ${this._renderItemFn && !placeholder ? `data-rev="${dataRevision(item.data)}"` : ''}
@@ -3010,6 +3039,10 @@ export class UISortable extends ElementBase {
       }
       if (event.key === ' ' || event.code === 'Space') {
         event.preventDefault();
+        if (this._pending) {
+          this._announce(this._t('announcePending'));
+          return;
+        }
         if (this._isDragLocked()) {
           this._announce(this._t('announceDragDisabled'));
           return;
@@ -3029,7 +3062,7 @@ export class UISortable extends ElementBase {
         const label = movedRootIds.length === 1
           ? this._t('announceLifted', { label: currentItem?.label || 'item' })
           : this._t('announceLiftedMany', { count: movedRootIds.length });
-        this._announce(`${label} ${this._t('announceLiftedHelp')}`);
+        this._announce(`${label} ${this._t(this._listsVariant('announceLiftedHelp', 'announceLiftedHelpLists'))}`);
         this.requestRender();
         return;
       }
@@ -3048,6 +3081,11 @@ export class UISortable extends ElementBase {
 
     if (event.key === 'Enter' || event.key === ' ' || event.code === 'Space') {
       event.preventDefault();
+      const external = this._dragState.external;
+      if (external) {
+        this._transferTo(external.peer, external.target, this._dragState.movedRootIds, this._dragState.clone, 'keyboard');
+        return;
+      }
       const target = this._dragState.dropTarget;
       if (!target) return;
       this._commitMove(target, this._dragState.movedRootIds, this._dragState.clone, 'keyboard');
@@ -3058,7 +3096,10 @@ export class UISortable extends ElementBase {
       event.preventDefault();
       const forwardArrow = rtl ? 'ArrowLeft' : 'ArrowRight';
       const direction = event.key === 'ArrowDown' || event.key === forwardArrow ? 1 : -1;
-      this._moveKeyboardDropTarget(direction);
+      // Alt jumps to the next or previous list, in this element or in another one of its group.
+      if (event.altKey) this._jumpKeyboardList(direction);
+      else if (this._dragState.external) this._moveExternalKeyboardTarget(direction);
+      else this._moveKeyboardDropTarget(direction);
     }
   }
 
@@ -3290,21 +3331,23 @@ export class UISortable extends ElementBase {
       };
     }
 
-    if (!peer._askBeforeChange(peerPlan)) return reject();
-    if (ownPlan && !this._askBeforeChange(ownPlan)) return reject();
+    const peerAnswer = peer._askBeforeChange(peerPlan);
+    if (!peerAnswer.allowed) return reject();
+    const ownAnswer = ownPlan ? this._askBeforeChange(ownPlan) : null;
+    if (ownAnswer && !ownAnswer.allowed) return reject();
 
     this._setExternal(null);
     peer._showExternalTarget(null);
+    const waits = [...peerAnswer.waits, ...(ownAnswer?.waits ?? [])];
+    if (waits.length) {
+      if (!ownPlan) this._letGo();
+      UISortable._holdUntil([...(ownPlan ? [{ el: this as UISortable, plan: ownPlan }] : []), { el: peer, plan: peerPlan }], waits, this);
+      return true;
+    }
     if (ownPlan) {
       this._applyPlan(ownPlan);
     } else {
-      // A copy leaves this element as it was: the held card just lets go.
-      if (this._dragState) this._dragState.committed = true;
-      this._stopAutoScroll();
-      this._clearPointerDragPreview();
-      this._dragState = null;
-      this._removeDragImage();
-      this.requestRender();
+      this._letGo();
     }
     peer._applyPlan(peerPlan);
     return true;
@@ -3448,6 +3491,11 @@ export class UISortable extends ElementBase {
     const activator = this._dragActivatorFromPath(event.composedPath());
     const id = activator?.id;
     if (!activator || !id) return;
+    if (this._pending) {
+      event.preventDefault();
+      this._announce(this._t('announcePending'));
+      return;
+    }
     if (this._isDragLocked()) {
       event.preventDefault();
       this._announce(this._t('announceDragDisabled'));
@@ -3913,19 +3961,78 @@ export class UISortable extends ElementBase {
       clone,
       source,
     };
-    if (!this._askBeforeChange(plan)) {
+    const answer = this._askBeforeChange(plan);
+    if (!answer.allowed) {
       // Put the card back where it came from and say so.
       if (this._dragState) this._cancelDrag(false);
       this._announce(this._t('announceRejected'));
       return false;
     }
-    this._applyPlan(plan);
+    if (answer.waits.length) UISortable._holdUntil([{ el: this, plan }], answer.waits, this);
+    else this._applyPlan(plan);
     return true;
   }
 
+  // `before-change` asked to wait: every element the move changes shows it, marked pending, until the promises
+  // settle. Then the move is made in all of them, or in none.
+  private static _holdUntil(parts: Array<{ el: UISortable; plan: MovePlan }>, waits: Promise<unknown>[], announcer: UISortable): void {
+    const token = ++UISortable._pendingSeed;
+    parts.forEach(({ el, plan }) => el._beginPending(plan, token));
+    const current = () => parts.every(({ el }) => el._pending?.token === token);
+    const succeed = () => {
+      if (!current()) return; // the host replaced the items meanwhile
+      parts.forEach(({ el }) => (el._pending = null));
+      parts.forEach(({ el, plan }) => el._applyPlan(plan));
+    };
+    const fail = () => {
+      const hadFocus = parts.some(({ el }) => el === el.ownerDocument?.activeElement || el.contains(el.ownerDocument?.activeElement ?? null));
+      let stale = true;
+      parts.forEach(({ el, plan }) => {
+        if (el._pending?.token !== token) return;
+        stale = false;
+        el._pending = null;
+        // The cards go back; the focus goes with the one it was on.
+        const back = hadFocus ? plan.movedIds.find((id) => el._items.some((item) => item.id === id)) : undefined;
+        if (back) {
+          el._focusedId = back;
+          el._pendingFocusId = back;
+        }
+        el.requestRender();
+      });
+      if (!stale) announcer._announce(announcer._t('announceRejected'));
+    };
+    Promise.all(waits).then((results) => (results.some((result) => result === false) ? fail() : succeed()), fail);
+  }
+
+  private _beginPending(plan: MovePlan, token: number): void {
+    if (this._dragState) {
+      this._setDraggingVisualState(this._draggingIds(), false);
+      this._dragState.committed = true;
+    }
+    this._stopAutoScroll();
+    this._clearPointerDragPreview();
+    this._dragState = null;
+    this._removeDragImage();
+    this._pending = { plan, token };
+    // The focus follows the card to its new place, as it will when the move is made.
+    const moved = plan.nextSelection.find((id) => plan.items.some((item) => item.id === id));
+    if (moved) {
+      this._focusedId = moved;
+      this._pendingFocusId = moved;
+    }
+    this._announce(this._t('announcePending'));
+    this.requestRender();
+  }
+
   // The last word before anything changes: a listener of `before-change` can cancel the move.
-  private _askBeforeChange(plan: MovePlan): boolean {
-    return this.dispatchEvent(new CustomEvent<UISortableBeforeChangeDetail>('before-change', {
+  private _askBeforeChange(plan: MovePlan): BeforeChangeAnswer {
+    const waits: Promise<unknown>[] = [];
+    let open = true;
+    const waitUntil = (promise: PromiseLike<unknown>) => {
+      if (!open) throw new Error('ui-sortable: call waitUntil while before-change is being handled, not later.');
+      waits.push(Promise.resolve(promise));
+    };
+    const allowed = this.dispatchEvent(new CustomEvent<UISortableBeforeChangeDetail>('before-change', {
       detail: {
         items: plan.items.map(publicItem),
         lists: this.lists,
@@ -3937,12 +4044,15 @@ export class UISortable extends ElementBase {
         persistence: getPersistenceSnapshot(plan.items),
         target: { listId: plan.target.listId, parentId: plan.target.parentId, beforeId: plan.target.beforeId, mode: plan.target.mode },
         clone: plan.clone,
+        waitUntil,
         ...(plan.external ? { external: plan.external } : {}),
       },
       bubbles: true,
       composed: true,
       cancelable: true,
     }));
+    open = false;
+    return { allowed, waits };
   }
 
   // Makes a move that was accepted real: the items, the selection, the attributes, the saved positions, the
@@ -4157,7 +4267,7 @@ export class UISortable extends ElementBase {
     image.style.transform = `translate(${Math.round(clientX - this._dragImageOffset.x)}px, ${Math.round(clientY - this._dragImageOffset.y)}px)`;
   }
 
-  private _keyboardDropTargets(): KeyboardDropTarget[] {
+  private _keyboardDropTargets(canDrop?: (target: DropTarget) => boolean): KeyboardDropTarget[] {
     const itemMap = buildItemMap(this._items);
     const groups = buildChildrenMap(this._items);
     const targets: KeyboardDropTarget[] = [];
@@ -4210,7 +4320,7 @@ export class UISortable extends ElementBase {
     };
 
     this._lists.forEach((list) => walk(list.id, null));
-    return targets.filter((target) => this._canDrop(target, this._dragState?.movedRootIds || []));
+    return targets.filter((target) => (canDrop ? canDrop(target) : this._canDrop(target, this._dragState?.movedRootIds || [])));
   }
 
   private _initialKeyboardDropTarget(originId: string): DropTarget | null {
@@ -4236,6 +4346,106 @@ export class UISortable extends ElementBase {
     ));
     const nextIndex = Math.max(0, Math.min(targets.length - 1, currentIndex + direction));
     this._setDropTarget(targets[nextIndex], { announceLabel: targets[nextIndex].label });
+  }
+
+  // The elements a held card can reach from the keyboard, in document order: this one and the others of its group.
+  private _keyboardOwners(): UISortable[] {
+    const group = this._group();
+    const owners: UISortable[] = [this];
+    if (!group) return owners;
+    UISortable._instances.forEach((peer) => {
+      if (peer !== this && peer._group() === group && peer.isConnected && peer.ownerDocument === this.ownerDocument) owners.push(peer);
+    });
+    return owners.sort((a, b) => (a === b ? 0 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  }
+
+  // The text that also mentions Alt with an arrow key, when that has somewhere to go. A host that translated the
+  // plain text but not this one keeps its own translation.
+  private _listsVariant(plain: keyof UISortableLabels, lists: keyof UISortableLabels): keyof UISortableLabels {
+    if (!this._reachesOtherLists()) return plain;
+    return this._labels[plain] !== undefined && this._labels[lists] === undefined ? plain : lists;
+  }
+
+  // True when Alt with an arrow key has somewhere to go: another list here, or another element of the group.
+  private _reachesOtherLists(): boolean {
+    return this._lists.length > 1 || this._keyboardOwners().length > 1;
+  }
+
+  // The places the held items can go in `owner` (this element or another of the group), in one list or in all.
+  private _keyboardTargetsIn(owner: UISortable, listId?: string): KeyboardDropTarget[] {
+    const drag = this._dragState;
+    if (!drag) return [];
+    let targets: KeyboardDropTarget[];
+    if (owner === this) {
+      targets = this._keyboardDropTargets();
+    } else {
+      const session = this._sessionFor(drag.movedRootIds, drag.clone);
+      targets = owner._keyboardDropTargets((target) => owner._canDrop(target, session.rootIds, session.clone, session));
+    }
+    return listId === undefined ? targets : targets.filter((target) => target.listId === listId);
+  }
+
+  // Alt with an arrow key: the held card goes to the top of the next (or previous) list that takes it, in this
+  // element or in the next one of the group. A list that is full, read-only or refuses the card is skipped.
+  private _jumpKeyboardList(direction: 1 | -1): void {
+    const drag = this._dragState;
+    if (!drag) return;
+    const slots: Array<{ owner: UISortable; listId: string; label: string }> = [];
+    this._keyboardOwners().forEach((owner) => owner._lists.forEach((list) => slots.push({ owner, listId: list.id, label: list.label || list.id })));
+    const owner = drag.external?.peer ?? this;
+    const listId = drag.external?.target.listId
+      ?? drag.dropTarget?.listId
+      ?? this._items.find((item) => item.id === drag.originId)?.listId;
+    const index = slots.findIndex((slot) => slot.owner === owner && slot.listId === listId);
+    for (let next = index + direction; next >= 0 && next < slots.length; next += direction) {
+      const slot = slots[next];
+      const target = this._keyboardTargetsIn(slot.owner, slot.listId)[0];
+      if (!target) continue;
+      const label = this._t('targetInList', { target: target.label, list: slot.label });
+      if (slot.owner === this) {
+        this._setExternal(null);
+        this._setDropTarget(target);
+        this._announce(label);
+      } else {
+        // Over another element this one has no place of its own.
+        if (drag.dropTarget) this._setDropTarget(null);
+        this._setExternal({ peer: slot.owner, target });
+        slot.owner._revealDropTarget(target);
+        this._announce(label);
+      }
+      return;
+    }
+  }
+
+  // The arrows, while the held card is over another element of the group: its places, in order.
+  private _moveExternalKeyboardTarget(direction: 1 | -1): void {
+    const external = this._dragState?.external;
+    if (!external) return;
+    const targets = this._keyboardTargetsIn(external.peer);
+    if (!targets.length) return;
+    const currentIndex = Math.max(0, targets.findIndex((target) => sameDropTarget(target, external.target)));
+    const target = targets[Math.max(0, Math.min(targets.length - 1, currentIndex + direction))];
+    if (sameDropTarget(target, external.target)) return;
+    this._setExternal({ peer: external.peer, target });
+    external.peer._revealDropTarget(target);
+    const list = external.peer._lists.find((entry) => entry.id === target.listId);
+    this._announce(target.listId === external.target.listId ? target.label : this._t('targetInList', { target: target.label, list: list?.label || target.listId }));
+  }
+
+  // Brings the marked place into view: the held card's destination, when the keyboard put it in this element.
+  private _revealDropTarget(target: DropTarget): void {
+    const element = target.mode === 'inside' && target.parentId ? this._findItemElement(target.parentId) : this._findDropzone(target);
+    element?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // A copy dropped elsewhere leaves this element as it was: the held card just lets go.
+  private _letGo(): void {
+    if (this._dragState) this._dragState.committed = true;
+    this._stopAutoScroll();
+    this._clearPointerDragPreview();
+    this._dragState = null;
+    this._removeDragImage();
+    this.requestRender();
   }
 }
 

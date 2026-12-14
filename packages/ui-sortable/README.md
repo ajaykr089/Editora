@@ -35,8 +35,8 @@
   so a plain drag never nests by accident. On touch a card is lifted by holding it, so the page still scrolls.
 - **Guard rails**: `maxItems` per list, a `canDrop` function, and a cancelable `before-change` event, so your app has
   the last word on a move.
-- **Keyboard and screen readers.** Space lifts the focused item, the arrow keys choose the place, Space drops it, and
-  the move is announced.
+- **Keyboard and screen readers.** Space lifts the focused item, the arrow keys choose the place, Alt with an arrow key
+  jumps to the next list or board, Space drops it, and the move is announced.
 - **Persistence built in**: a `persist-request` event with the new positions, and a `persistKey` that keeps the positions across reloads.
 - **Small.** The component is 17 KB gzipped (19 KB with the React wrapper), against about 490 KB for the whole
   [`@editora/ui-core`](https://www.npmjs.com/package/@editora/ui-core) catalog it comes from.
@@ -323,6 +323,27 @@ export default function GuardedBoard() {
 `event.preventDefault()` cancels the move, puts a dragged card back, and fires no `change`. `moveSelection()` returns
 `false` when a move did not happen.
 
+To make a move wait for your server, return a promise from `onBeforeChange` (or, without React, call
+`event.detail.waitUntil(promise)` while handling `before-change`). Meanwhile the cards show at their new place, faded,
+and nothing else can be dragged. The move is made, and `change` fires, when the promise resolves; it is undone when the
+promise rejects or resolves to `false`:
+
+```tsx
+<Sortable
+  lists={lists}
+  items={items}
+  // Save first: the card shows at its new place, faded, until the server answers.
+  onBeforeChange={async (detail) => {
+    const response = await fetch('/api/board', { method: 'PUT', body: JSON.stringify(detail.persistence) });
+    return response.ok; // false puts the card back
+  }}
+  onItemsChange={setItems}
+/>
+```
+
+A move between two boards waits in both, and is made in both or in neither. If you replace `items` or `lists` while a
+move waits, that move is dropped.
+
 ### Without React
 
 `renderItem`, `renderListHeader` and `renderEmptyState` are properties of the element too. Each returns a new DOM node, a
@@ -423,8 +444,10 @@ export default function TwoBoards() {
 </p>
 
 Ids must be unique across the group (a drop onto a board that already has one of the ids is refused; a copy gets a fresh
-id there). Dragging between boards is for the pointer: for the keyboard and for code there is
-`moveSelectionTo(otherSortable, { targetListId, beforeId?, parentId?, clone? })`.
+id there). From the keyboard, lift a card with Space and press **Alt** with an arrow key: it jumps to the
+next (or previous) list, in this board and then in the next board of the group, in page order. Lists that are full or
+refuse the card are skipped. The arrow keys then choose the place in that list, and Space or Enter drops the card there.
+For code there is `moveSelectionTo(otherSortable, { targetListId, beforeId?, parentId?, clone? })`.
 
 ## Headless: your own markup
 
@@ -657,7 +680,7 @@ A list can scroll by itself instead: `maxHeight` on a list, or `listMaxHeight` f
 
 | Event | React prop | `detail` |
 | --- | --- | --- |
-| `before-change` | `onBeforeChange` | Cancelable. The same as `change`, before it is applied, plus `target` and `clone`. In React return `false` to cancel. |
+| `before-change` | `onBeforeChange` | Cancelable. The same as `change`, before it is applied, plus `target`, `clone` and `waitUntil(promise)`. In React return `false` to cancel, or a promise to wait for it. |
 | `change` | `onChange` | `{ items, lists, selection, previousSelection, movedIds, source, operation, persistence, external? }`. `external` (`{ direction, peer }`, where `direction` is `'in'` or `'out'`) is only there when the items crossed between two sortables. `source` is `pointer`, `keyboard`, `api` or `restore`; `operation` is `reorder`, `transfer`, `nest` or `clone`. |
 | | `onItemsChange` | The new `items` array. |
 | `selection-change` | `onSelectionChange` | `{ selection, previousSelection }` |

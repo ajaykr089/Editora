@@ -37,7 +37,7 @@ import { Sortable } from '@editora/ui-react';
 | `listMaxHeight` | `number \| string` | The tallest the cards of a list can be before the list scrolls on its own: a number of px or a CSS length such as "20rem". A list's own `maxHeight` overrides it. |
 | `lists` (required) | `SortableList[]` |   |
 | `nestTrigger` | `SortableNestTrigger` |   |
-| `onBeforeChange` | `(detail: SortableBeforeChangeDetail, event: Event) => boolean \| void` | Called just before a move is applied, with the result it would have. Return `false` (or call `event.preventDefault()`) to cancel it: nothing changes and `onChange` does not fire. |
+| `onBeforeChange` | `(detail: SortableBeforeChangeDetail, event: Event) => boolean \| void \| PromiseLike<boolean \| void>` | Called just before a move is applied, with the result it would have. Return `false` (or call `event.preventDefault()`) to cancel it: nothing changes and `onChange` does not fire. Return a promise (an `async` function, a save) to make the move wait for it: it is made when the promise resolves, and undone when it rejects or resolves to `false`. |
 | `onChange` | `(detail: SortableChangeDetail) => void` |   |
 | `onItemsChange` | `(items: SortableItem[]) => void` |   |
 | `onPersistRequest` | `(detail: SortableChangeDetail) => void` |   |
