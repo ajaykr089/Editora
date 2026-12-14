@@ -3,6 +3,7 @@ import { releaseFormField, syncFormField } from '../primitives/ui-form-field';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
 import { createPickerLayer, type PickerLayer } from '../primitives/picker-layer';
 import { resolveDateTimeTranslations } from './date-time-i18n';
+import { syncControlName } from '../primitives/control-name';
 import {
   compareTimes,
   computePopoverPosition,
@@ -332,6 +333,8 @@ function formatCanonical(hours: number, minutes: number, seconds: number, withSe
   return `${hh}:${mm}:${pad2(seconds)}`;
 }
 
+let timePickerUid = 0;
+
 export class UITimePicker extends ElementBase {
   static get observedAttributes() {
     return [
@@ -361,6 +364,9 @@ export class UITimePicker extends ElementBase {
     ];
   }
 
+  private readonly _uid = `ui-tp-${++timePickerUid}`;
+  private readonly _inputId = `${this._uid}-input`;
+  private readonly _labelId = `${this._uid}-label`;
   private _value: string | null = null;
   private _pending: string | null = null;
   private _draft = '';
@@ -767,11 +773,11 @@ export class UITimePicker extends ElementBase {
 
     const pickerContent = `
       <div class="pickers" data-seconds="${withSeconds ? 'true' : 'false'}" data-ampm="${format12 ? 'true' : 'false'}">
-        <div class="picker"><label>${escapeHtml(t.hour)}</label><select data-segment="hours">${hourOptions}</select></div>
-        <div class="picker"><label>${escapeHtml(t.minute)}</label><select data-segment="minutes">${minuteOptions}</select></div>
-        ${withSeconds ? `<div class="picker"><label>${escapeHtml(t.second)}</label><select data-segment="seconds">${secondOptions}</select></div>` : ''}
+        <div class="picker"><label>${escapeHtml(t.hour)}</label><select data-segment="hours" aria-label="${escapeHtml(t.hour)}">${hourOptions}</select></div>
+        <div class="picker"><label>${escapeHtml(t.minute)}</label><select data-segment="minutes" aria-label="${escapeHtml(t.minute)}">${minuteOptions}</select></div>
+        ${withSeconds ? `<div class="picker"><label>${escapeHtml(t.second)}</label><select data-segment="seconds" aria-label="${escapeHtml(t.second)}">${secondOptions}</select></div>` : ''}
         ${format12
-          ? `<div class="picker"><label>${escapeHtml(t.meridiem)}</label><select data-segment="meridiem"><option value="am" ${parts.meridiem === 'am' ? 'selected' : ''}>${escapeHtml(t.am)}</option><option value="pm" ${parts.meridiem === 'pm' ? 'selected' : ''}>${escapeHtml(t.pm)}</option></select></div>`
+          ? `<div class="picker"><label>${escapeHtml(t.meridiem)}</label><select data-segment="meridiem" aria-label="${escapeHtml(t.meridiem)}"><option value="am" ${parts.meridiem === 'am' ? 'selected' : ''}>${escapeHtml(t.am)}</option><option value="pm" ${parts.meridiem === 'pm' ? 'selected' : ''}>${escapeHtml(t.pm)}</option></select></div>`
           : ''}
       </div>
     `;
@@ -798,7 +804,8 @@ export class UITimePicker extends ElementBase {
       this._withSeconds() ? 'sec' : 'nosec',
       this._minuteStep(),
       this._secondStep(),
-      this.getAttribute('translations') || ''
+      this.getAttribute('translations') || '',
+      this.getAttribute('label') || ''
     ].join(':');
   }
 
@@ -807,9 +814,11 @@ export class UITimePicker extends ElementBase {
     const signature = this._overlaySignature(sheet);
     if (this._overlayKey === signature) return;
     this._overlayKey = signature;
+    const label = this.getAttribute('label') || '';
+    const named = label ? ` aria-label="${escapeHtml(label)}"` : '';
     this._overlay.innerHTML = sheet
-      ? `<div class="sheet-wrap">${this._buildOverlayContent(true)}</div>`
-      : `<div class="overlay">${this._buildOverlayContent(false)}</div>`;
+      ? `<div class="sheet-wrap" role="dialog"${named}>${this._buildOverlayContent(true)}</div>`
+      : `<div class="overlay" role="dialog"${named}>${this._buildOverlayContent(false)}</div>`;
   }
 
   private _setClosestOptionValue(select: HTMLSelectElement, desired: number): void {
@@ -1075,6 +1084,11 @@ export class UITimePicker extends ElementBase {
       this._inputEl.readOnly = !this._allowInput() || this._isReadonly();
       this._inputEl.disabled = disabled;
       this._inputEl.required = this.hasAttribute('required');
+      this._inputEl.autocomplete = 'off';
+      this._inputEl.setAttribute('role', 'combobox');
+      this._inputEl.setAttribute('aria-haspopup', 'dialog');
+      this._inputEl.setAttribute('aria-expanded', isInline ? 'false' : String(this._open));
+      syncControlName(this._inputEl, this, label ? this._labelId : null, this._inputEl.placeholder);
     }
     if (this._clearBtn) {
       this._clearBtn.hidden = !(this._clearable() && hasValue);
@@ -1084,7 +1098,9 @@ export class UITimePicker extends ElementBase {
     if (this._toggleBtn) {
       this._toggleBtn.hidden = isInline;
       this._toggleBtn.disabled = disabled || this._isReadonly();
-      this._toggleBtn.setAttribute('aria-label', t.toggleCalendar);
+      this._toggleBtn.setAttribute('aria-expanded', isInline ? 'false' : String(this._open));
+      this._toggleBtn.setAttribute('aria-haspopup', 'dialog');
+      this._toggleBtn.setAttribute('aria-label', t.toggleTimePicker);
     }
     if (this._hintEl) {
       this._hintEl.hidden = !hint;
@@ -1108,13 +1124,13 @@ export class UITimePicker extends ElementBase {
       this.setContent(`
         <style>${style}</style>
         <div class="root">
-          <label class="label" part="label">
+          <label class="label" part="label" id="${this._labelId}" for="${this._inputId}">
             <span class="label-text"></span>
             <span class="required" aria-hidden="true">*</span>
           </label>
           <div class="field" part="field input">
             <span class="icon" part="icon">${CLOCK_ICON}</span>
-            <input class="input" part="input" />
+            <input class="input" id="${this._inputId}" part="input" />
             <button type="button" class="btn" part="clear" data-action="clear">${CLEAR_ICON}</button>
             <button type="button" class="btn" part="toggle" data-action="toggle">${CHEVRON_ICON}</button>
           </div>
