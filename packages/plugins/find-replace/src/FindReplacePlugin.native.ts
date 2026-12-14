@@ -19,6 +19,8 @@ export interface FindReplaceLabels {
   matchCase: string;
   wholeWord: string;
   regex: string;
+  /** The replace field's toggle: the replacement takes the case of each match. */
+  preserveCase: string;
   replaceOne: string;
   replaceAll: string;
   noResults: string;
@@ -63,6 +65,7 @@ const DEFAULT_LABELS: FindReplaceLabels = {
   matchCase: 'Match case',
   wholeWord: 'Whole words only',
   regex: 'Regular expression',
+  preserveCase: 'Preserve case',
   replaceOne: 'Replace',
   replaceAll: 'Replace all',
   noResults: 'No results',
@@ -283,16 +286,17 @@ class FindSession {
   private status!: HTMLElement;
   private announcer!: HTMLElement;
   private replaceRow!: HTMLElement;
-  private toggles!: Record<'matchCase' | 'wholeWord' | 'regex', HTMLButtonElement>;
+  private toggles!: Record<'matchCase' | 'wholeWord' | 'regex' | 'preserveCase', HTMLButtonElement>;
   private prevButton!: HTMLButtonElement;
   private nextButton!: HTMLButtonElement;
   private replaceButton!: HTMLButtonElement;
   private replaceAllButton!: HTMLButtonElement;
 
-  private options: Required<Pick<FindOptions, 'matchCase' | 'wholeWord' | 'regex'>> = {
+  private options: Required<Pick<FindOptions, 'matchCase' | 'wholeWord' | 'regex' | 'preserveCase'>> = {
     matchCase: false,
     wholeWord: false,
     regex: false,
+    preserveCase: false,
   };
   private matches: TextMatch[] = [];
   private current = -1;
@@ -347,21 +351,22 @@ class FindSession {
     findInput.setAttribute('enterkeyhint', 'search');
     findField.append(findInput);
 
-    const toggle = (key: 'matchCase' | 'wholeWord' | 'regex', text: string, label: string) => {
+    const toggle = (key: 'matchCase' | 'wholeWord' | 'regex' | 'preserveCase', text: string, label: string, field: HTMLElement) => {
       const element = button(doc, 'rte-find-replace__toggle', label, text);
       element.setAttribute('aria-pressed', 'false');
       element.addEventListener('click', () => {
         this.options[key] = !this.options[key];
         element.setAttribute('aria-pressed', String(this.options[key]));
-        this.search({ scroll: true });
+        // Preserve case changes only what a replacement writes, not what is found.
+        if (key !== 'preserveCase') this.search({ scroll: true });
       });
-      findField.append(element);
+      field.append(element);
       return element;
     };
-    this.toggles = {
-      matchCase: toggle('matchCase', 'Aa', labels.matchCase),
-      wholeWord: toggle('wholeWord', '<u>ab</u>', labels.wholeWord),
-      regex: toggle('regex', '.*', labels.regex),
+    const findToggles = {
+      matchCase: toggle('matchCase', 'Aa', labels.matchCase, findField),
+      wholeWord: toggle('wholeWord', '<u>ab</u>', labels.wholeWord, findField),
+      regex: toggle('regex', '.*', labels.regex, findField),
     };
 
     const status = doc.createElement('span');
@@ -389,6 +394,7 @@ class FindSession {
     replaceInput.spellcheck = false;
     replaceInput.autocomplete = 'off';
     replaceField.append(replaceInput);
+    this.toggles = { ...findToggles, preserveCase: toggle('preserveCase', 'AB', labels.preserveCase, replaceField) };
     this.replaceButton = button(doc, 'rte-find-replace__button', `${labels.replaceOne} (Enter)`, '');
     this.replaceButton.textContent = labels.replaceOne;
     this.replaceAllButton = button(doc, 'rte-find-replace__button', `${labels.replaceAll} (${IS_MAC ? '⌘' : 'Ctrl+'}Enter)`, '');
@@ -477,7 +483,7 @@ class FindSession {
   private applyParams(params: FindReplaceParams): void {
     if (typeof params.find === 'string') this.findInput.value = params.find;
     if (typeof params.replace === 'string') this.replaceInput.value = params.replace;
-    for (const key of ['matchCase', 'wholeWord', 'regex'] as const) {
+    for (const key of ['matchCase', 'wholeWord', 'regex', 'preserveCase'] as const) {
       if (typeof params[key] === 'boolean') {
         this.options[key] = params[key] as boolean;
         this.toggles[key].setAttribute('aria-pressed', String(this.options[key]));
