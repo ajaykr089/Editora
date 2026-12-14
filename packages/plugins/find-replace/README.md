@@ -5,6 +5,8 @@ Find and replace for the [Editora](https://editora-ecosystem.netlify.app/) rich 
 Cmd+F (Ctrl+F on Windows and Linux) opens a search panel at the top right of the editor. Every match is highlighted as you type, and you can replace one match or all of them; each is one undo step.
 
 - Match case, whole words (letters outside English included) and regular expressions, with `$1` and `$<name>` in the replacement
+- Preserve case: replacing "cat" with "dog" turns "Cat" into "Dog" and "CAT" into "DOG"
+- Works with track changes: while changes are tracked, each replacement is a deletion and an insertion to accept or reject
 - Matches can cross formatting (`he<b>llo</b>` finds "hello") but never touch mentions, math or embeds
 - Highlights use the CSS Custom Highlight API, so searching never changes the HTML, the undo history or what collaborators see
 - Labelled controls and a live count for screen readers; labels for other languages
@@ -48,7 +50,7 @@ With the web component, a `findReplace` toolbar item loads it:
 
 ## Commands
 
-`toggleFindReplace`, `openFindReplace({ find, replace, matchCase, wholeWord, regex })`, `closeFindReplace`, `findNext`, `findPrevious`, `replaceCurrentMatch`, and `replaceAllMatches({ find, replace })`, which replaces without the panel as one undo step.
+`toggleFindReplace`, `openFindReplace({ find, replace, matchCase, wholeWord, regex, preserveCase })`, `closeFindReplace`, `findNext`, `findPrevious`, `replaceCurrentMatch`, and `replaceAllMatches({ find, replace })`, which replaces without the panel as one undo step.
 
 ## From your own code
 

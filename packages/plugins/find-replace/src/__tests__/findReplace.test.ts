@@ -214,6 +214,18 @@ describe('FindReplacePlugin', () => {
     expect(onInput).toHaveBeenCalledTimes(1);
   });
 
+  it('replaces a match of what was just typed, even before the search has run', () => {
+    const { plugin, context, inputs, type, key } = setup();
+    plugin.commands!.openFindReplace(context);
+    type('one');
+    const [findInput, replaceInput] = Array.from(inputs());
+    findInput.value = 'two';
+    findInput.dispatchEvent(new Event('input', { bubbles: true }));
+    replaceInput.value = '2';
+    key(replaceInput, { key: 'Enter' });
+    expect(editable.textContent).toBe('one 2 oneOne more');
+  });
+
   it('replaces all with Mod+Enter and says how many', () => {
     const { plugin, context, inputs, status, type, key } = setup();
     plugin.commands!.openFindReplace(context);

@@ -4,8 +4,15 @@
  * The content is read as runs of text, one per block (paragraph, list item, table cell, ...), so a match can cross
  * formatting (`he<b>llo</b>` matches "hello") but never runs from one paragraph into the next. Elements that are not
  * editable (`contenteditable="false"`: mentions, math, embeds, merge tags) are skipped and end the run, so a
- * replacement never writes into them.
+ * replacement never writes into them. The one exception is text a tracked change inserted: it is part of the
+ * document as it will read, so it is searched; text a tracked change deleted is not.
+ *
+ * While the track-changes plugin is tracking (`data-track-changes="true"` on the content), a replacement is recorded
+ * as a tracked deletion of the match and a tracked insertion of the new text, so it can be accepted or rejected.
  */
+
+import { TRACK_INSERT_SELECTOR, createTrackDeleteMarker, createTrackInsertMarker, trackedChangeMeta } from '../../shared/trackChangesMarkup';
+import type { TrackChangeMeta } from '../../shared/trackChangesMarkup';
 
 export interface FindOptions {
   /** Match upper and lower case exactly. Default false. */
@@ -14,6 +21,11 @@ export interface FindOptions {
   wholeWord?: boolean;
   /** Read the query as a JavaScript regular expression; the replacement can use `$1`, `$<name>` and `$&`. */
   regex?: boolean;
+  /**
+   * Give the replacement the case of the text it replaces: "cat" -> "dog" turns "Cat" into "Dog" and "CAT" into
+   * "DOG". Default false.
+   */
+  preserveCase?: boolean;
   /** Stop after this many matches. Default 5000. */
   maxMatches?: number;
 }
@@ -109,7 +121,13 @@ export function collectTextRuns(root: Element): TextRun[] {
       if (child.nodeType !== 1) continue;
       const element = child as Element;
       const tag = element.tagName.toUpperCase();
-      if (tag === 'BR' || SKIPPED_TAGS.has(tag) || element.getAttribute('contenteditable') === 'false' || element.hasAttribute('data-find-replace-skip')) {
+      const trackedInsert = element.matches(TRACK_INSERT_SELECTOR);
+      if (
+        tag === 'BR' ||
+        SKIPPED_TAGS.has(tag) ||
+        (element.getAttribute('contenteditable') === 'false' && !trackedInsert) ||
+        element.hasAttribute('data-find-replace-skip')
+      ) {
         flush();
         continue;
       }
@@ -205,6 +223,31 @@ export function findInElement(root: Element, query: string, options: FindOptions
  * lookbehinds and `^` see the text around it).
  */
 export function expandReplacement(match: TextMatch, replacement: string, query: string, options: FindOptions = {}): string {
+  const expanded = expandPattern(match, replacement, query, options);
+  return options.preserveCase ? withCaseOf(match.text, expanded) : expanded;
+}
+
+/**
+ * `replacement` in the case of `matched`: all capitals, all small letters, or a capital first letter. Anything else
+ * (`camelCase`, `McDonald`) leaves the replacement as written.
+ */
+export function withCaseOf(matched: string, replacement: string): string {
+  const letters = matched.replace(/[^\p{L}]/gu, '');
+  if (!letters || !replacement) return replacement;
+  const upper = letters.toLocaleUpperCase();
+  const lower = letters.toLocaleLowerCase();
+  if (upper === lower) return replacement; // scripts without case
+  if (letters === upper && letters.length > 1) return replacement.toLocaleUpperCase();
+  if (letters === lower) return replacement.toLocaleLowerCase();
+  const first = letters[0];
+  if (first === first.toLocaleUpperCase() && letters.slice(1) === letters.slice(1).toLocaleLowerCase()) {
+    const [head, ...rest] = Array.from(replacement);
+    return head.toLocaleUpperCase() + rest.join('');
+  }
+  return replacement;
+}
+
+function expandPattern(match: TextMatch, replacement: string, query: string, options: FindOptions): string {
   if (!options.regex) return replacement;
   const regExp = buildSearchRegExp(query, options);
   if (!(regExp instanceof RegExp)) return replacement;
@@ -248,6 +291,9 @@ export function replaceMatch(root: Element, match: TextMatch, replacementText: s
   const current = match.range.toString().replace(/\u00A0/g, ' ').replace(new RegExp(INVISIBLE.source, 'g'), '');
   if (current !== match.text) return null;
 
+  const meta = trackedChangeMeta(root);
+  if (meta && !insideOnePendingInsertion(match.range, root)) return replaceTracked(root, match.range, replacementText, meta);
+
   const { run, start, end } = match;
   const touched = run.segments.filter(
     (segment) => segment.textStart < end && segment.textStart + segment.length > start,
@@ -277,6 +323,43 @@ export function replaceMatch(root: Element, match: TextMatch, replacementText: s
       removeEmptyInlineAncestors(parent, root);
     }
   }
+  return caret;
+}
+
+/** True when the range lies in a single tracked insertion: that text was never accepted, so it is edited in place. */
+function insideOnePendingInsertion(range: Range, root: Element): boolean {
+  const elementOf = (node: Node) => (node.nodeType === 1 ? (node as Element) : node.parentElement);
+  const startMarker = elementOf(range.startContainer)?.closest(TRACK_INSERT_SELECTOR);
+  return !!startMarker && root.contains(startMarker) && startMarker === elementOf(range.endContainer)?.closest(TRACK_INSERT_SELECTOR);
+}
+
+/**
+ * Records a replacement as tracked changes: the matched content goes into a deletion marker (keeping its formatting,
+ * on show until the change is accepted), the new text into an insertion marker right after it. Parts of the match
+ * that were themselves pending insertions are simply removed, as deleting them by typing would.
+ */
+function replaceTracked(root: Element, matchRange: Range, replacementText: string, meta: TrackChangeMeta): Range {
+  const doc = root.ownerDocument;
+  const range = matchRange.cloneRange();
+  // Extracting a match that ends inside formatting (`he<b>llo</b>`) leaves that wrapper empty behind it.
+  const endParent = range.endContainer.nodeType === 3 ? range.endContainer.parentNode : range.endContainer;
+  const removed = range.extractContents();
+  removed.querySelectorAll(TRACK_INSERT_SELECTOR).forEach((element) => element.remove());
+
+  const placed: Node[] = [];
+  if ((removed.textContent ?? '') !== '' || removed.querySelector('img,br,video,audio,iframe,svg,hr')) {
+    placed.push(createTrackDeleteMarker(doc, removed, meta));
+  }
+  if (replacementText) placed.push(createTrackInsertMarker(doc, replacementText, meta));
+
+  // Insert in reverse at the same point, so they end up in order.
+  for (let i = placed.length - 1; i >= 0; i -= 1) range.insertNode(placed[i]);
+  const caret = doc.createRange();
+  const last = placed[placed.length - 1];
+  if (last) caret.setStartAfter(last);
+  else caret.setStart(range.startContainer, range.startOffset);
+  caret.collapse(true);
+  if (endParent && root.contains(endParent)) removeEmptyInlineAncestors(endParent, root);
   return caret;
 }
 

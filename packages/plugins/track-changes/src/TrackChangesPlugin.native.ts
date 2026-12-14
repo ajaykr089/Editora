@@ -1,8 +1,12 @@
+import {
+  TRACK_DELETE_SELECTOR,
+  TRACK_INSERT_SELECTOR,
+  createTrackDeleteMarker,
+  createTrackInsertMarker,
+} from '../../shared/trackChangesMarkup';
 import type { Plugin } from '@editora/core';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
-const TRACK_INSERT_SELECTOR = '.rte-track-insert[data-track-change="insert"]';
-const TRACK_DELETE_SELECTOR = '.rte-track-delete[data-track-change="delete"]';
 const TRACK_CHANGE_SELECTOR = `${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}`;
 const COMMAND_EDITOR_CONTEXT_KEY = '__editoraCommandEditorRoot';
 
@@ -146,10 +150,19 @@ function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): E
 
 function updateEditorTrackingClass(editor: HTMLElement, enabled: boolean): void {
   editor.classList.toggle('rte-track-changes-enabled', enabled);
+  // Other plugins that change text in code (find and replace) read these to record their changes the same way.
+  const state = editorStates.get(editor);
   if (enabled) {
     editor.setAttribute('data-track-changes', 'true');
+    if (state) {
+      editor.setAttribute('data-track-author', state.author);
+      if (state.includeTimestamp) editor.removeAttribute('data-track-timestamps');
+      else editor.setAttribute('data-track-timestamps', 'false');
+    }
   } else {
     editor.removeAttribute('data-track-changes');
+    editor.removeAttribute('data-track-author');
+    editor.removeAttribute('data-track-timestamps');
   }
 }
 
@@ -212,19 +225,7 @@ function createChangeMeta(state: EditorTrackState): { author: string; timestamp:
 }
 
 function createInsertMarker(text: string, state: EditorTrackState): HTMLSpanElement {
-  const span = document.createElement('span');
-  span.className = 'rte-track-insert';
-  span.setAttribute('data-track-change', 'insert');
-  span.setAttribute('contenteditable', 'false');
-
-  const meta = createChangeMeta(state);
-  span.setAttribute('data-track-author', meta.author);
-  if (meta.timestamp) {
-    span.setAttribute('data-track-time', meta.timestamp);
-  }
-
-  span.appendChild(document.createTextNode(text));
-  return span;
+  return createTrackInsertMarker(document, text, createChangeMeta(state));
 }
 
 function normalizeInsertMarkers(editor: HTMLElement): void {
@@ -278,19 +279,7 @@ function appendTextToInsertMarker(editor: HTMLElement, marker: HTMLElement, text
 }
 
 function createDeleteMarker(fragment: DocumentFragment, state: EditorTrackState): HTMLSpanElement {
-  const span = document.createElement('span');
-  span.className = 'rte-track-delete';
-  span.setAttribute('data-track-change', 'delete');
-  span.setAttribute('contenteditable', 'false');
-
-  const meta = createChangeMeta(state);
-  span.setAttribute('data-track-author', meta.author);
-  if (meta.timestamp) {
-    span.setAttribute('data-track-time', meta.timestamp);
-  }
-
-  span.appendChild(fragment);
-  return span;
+  return createTrackDeleteMarker(document, fragment, createChangeMeta(state));
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
