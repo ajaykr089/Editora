@@ -128,7 +128,7 @@ const count = replaceAllInElement(content, "draft", "final", { preserveCase: tru
 
 ## Behavior
 
-- Matches are painted with the CSS Custom Highlight API, so searching never changes the HTML, the undo history or what collaborators see. Browsers without it (Firefox before 140) show the current match as the selection instead.
+- Matches are painted with the CSS Custom Highlight API, so searching never changes the HTML, the undo history or what collaborators see. Browsers without it (Firefox before 140) get the matches drawn as boxes in a layer over the editor, which does not touch the content either.
 - The panel follows edits made while it is open, including a collaborator's.
 - When the current match is under the panel and the editor cannot scroll it free, the panel moves to the bottom of the editor.
 - Screen readers hear the count and the result of Replace all; the inputs and buttons are labelled, and the options are toggle buttons.

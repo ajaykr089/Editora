@@ -164,6 +164,9 @@ const STYLES = `
 .rte-find-replace__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 ::highlight(${MATCH_HIGHLIGHT}) { background-color: rgba(250, 204, 21, 0.45); }
 ::highlight(${CURRENT_HIGHLIGHT}) { background-color: #f59e0b; color: #111827; }
+.rte-find-replace__marks { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 999; pointer-events: none; }
+.rte-find-replace__mark { position: absolute; border-radius: 2px; background: rgba(250, 204, 21, 0.4); }
+.rte-find-replace__mark[data-current="true"] { background: rgba(245, 158, 11, 0.45); box-shadow: 0 0 0 2px #f59e0b; }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-menu, #1f2430); color: var(--editora-page-text, #e6edf3); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__field { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-content, #161b22); }
 :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-find-replace__button { border-color: var(--editora-page-border, #3f4652); background: var(--editora-page-menu, #2a303c); }
@@ -175,6 +178,8 @@ const STYLES = `
 @media (forced-colors: active) {
   ::highlight(${MATCH_HIGHLIGHT}) { background-color: Mark; color: MarkText; }
   ::highlight(${CURRENT_HIGHLIGHT}) { background-color: Highlight; color: HighlightText; }
+  .rte-find-replace__mark { background: transparent; outline: 2px solid Mark; }
+  .rte-find-replace__mark[data-current="true"] { box-shadow: none; outline: 3px solid Highlight; }
   .rte-find-replace__toggle[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
 `;
@@ -191,8 +196,8 @@ function ensureStyles(doc: Document): void {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Highlights. The CSS Custom Highlight API paints the matches without touching the content, so a search never
-// changes the HTML, the undo history or what collaborators see. Browsers without it (Firefox before 140) get the
-// current match selected instead.
+// changes the HTML, the undo history or what collaborators see. Browsers without it (Firefox before 140) get boxes
+// drawn over the matches in a layer of their own, which does not touch the content either.
 
 type HighlightLike = { add(range: Range): unknown; delete(range: Range): unknown; priority?: number };
 
@@ -304,6 +309,8 @@ class FindSession {
   private error: string | undefined;
   private paintedRanges: Range[] = [];
   private paintedCurrent: Range | null = null;
+  // Without the highlight API: the layer the boxes over the matches are drawn in.
+  private marks: HTMLElement | null = null;
   private savedSelection: Range | null = null;
   private observer: MutationObserver | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -478,6 +485,7 @@ class FindSession {
   destroy(): void {
     this.close(false);
     this.panel.remove();
+    this.marks?.remove();
   }
 
   private applyParams(params: FindReplaceParams): void {
@@ -515,6 +523,7 @@ class FindSession {
       return;
     }
     this.position();
+    if (!getHighlights()) this.drawMarks();
   };
 
   private readonly onContentKey = (event: KeyboardEvent) => {
@@ -724,6 +733,7 @@ class FindSession {
     }
     this.paintedRanges = [];
     this.paintedCurrent = null;
+    this.marks?.replaceChildren();
   }
 
   private paint(): void {
@@ -739,12 +749,48 @@ class FindSession {
       }
       return;
     }
-    // No highlight API: show the current match as the selection (focus stays in the panel).
-    if (currentRange) {
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(currentRange.cloneRange());
+    // No highlight API: boxes over the matches. Not the selection: Firefox moves the focus into the text when its
+    // selection is set, and the next Enter typed in Find would then replace the match.
+    this.drawMarks();
+  }
+
+  /** Draws the matches in view as boxes in a layer over the editor, the current one stronger. */
+  private drawMarks(): void {
+    if (!this.isOpen || !this.matches.length) {
+      this.marks?.replaceChildren();
+      return;
     }
+    if (!this.marks) {
+      this.marks = document.createElement('div');
+      this.marks.className = 'rte-find-replace__marks';
+      this.marks.setAttribute('aria-hidden', 'true');
+    }
+    if (!this.marks.isConnected) this.root.appendChild(this.marks);
+    // `fixed` is relative to an ancestor with a transform: measure where the layer really is.
+    const layer = this.marks.getBoundingClientRect();
+    const view = this.content.getBoundingClientRect();
+    const top = Math.max(view.top, 0);
+    const bottom = Math.min(view.bottom, window.innerHeight || view.bottom);
+    const boxes: HTMLElement[] = [];
+    this.matches.forEach((match, index) => {
+      if (boxes.length >= 400 || !match.range.startContainer.isConnected) return;
+      Array.from(match.range.getClientRects?.() ?? []).forEach((rect) => {
+        const left = Math.max(rect.left, view.left);
+        const right = Math.min(rect.right, view.right);
+        const boxTop = Math.max(rect.top, top);
+        const boxBottom = Math.min(rect.bottom, bottom);
+        if (right <= left || boxBottom <= boxTop) return; // scrolled out of the editor
+        const box = document.createElement('div');
+        box.className = 'rte-find-replace__mark';
+        if (index === this.current) box.setAttribute('data-current', 'true');
+        box.style.left = `${left - layer.left}px`;
+        box.style.top = `${boxTop - layer.top}px`;
+        box.style.width = `${right - left}px`;
+        box.style.height = `${boxBottom - boxTop}px`;
+        boxes.push(box);
+      });
+    });
+    this.marks.replaceChildren(...boxes);
   }
 
   private scrollToCurrent(): void {
