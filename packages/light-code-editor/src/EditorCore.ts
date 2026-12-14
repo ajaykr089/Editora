@@ -1903,15 +1903,18 @@ export class EditorCore implements EditorAPI {
     endOffset: number,
     text: string,
   ): TextChange {
-    this.ensureEditableSurfaceIsUnfolded();
     const normalizedText = text.replace(/\r\n?/g, '\n');
     const currentText = this.textModel.getText();
-    const previousSnapshot =
-      this.pendingInputSnapshot ?? this.captureHistorySnapshot(currentText);
     const boundedStart = Math.max(0, Math.min(startOffset, currentText.length));
     const boundedEnd = Math.max(0, Math.min(endOffset, currentText.length));
     const fromOffset = Math.min(boundedStart, boundedEnd);
     const toOffset = Math.max(boundedStart, boundedEnd);
+    // Folds the edit does not touch stay folded (the folding extension draws them again), and those below it move
+    // with the text. A fold the edit reaches into opens.
+    const keptFolds = this.foldsOutsideEdit(fromOffset, toOffset);
+    this.ensureEditableSurfaceIsUnfolded();
+    const previousSnapshot =
+      this.pendingInputSnapshot ?? this.captureHistorySnapshot(currentText);
 
     const change = this.textModel.replaceRange(
       {
@@ -1922,6 +1925,7 @@ export class EditorCore implements EditorAPI {
     );
 
     this.pendingInputSnapshot = undefined;
+    this.folds = this.moveFoldsPastEdit(keptFolds, toOffset, normalizedText.length - (toOffset - fromOffset));
 
     if (!this.suppressHistory) {
       this.recordUndoStep(previousSnapshot, toOffset - fromOffset, normalizedText, this.textModel.getText());
@@ -1936,6 +1940,34 @@ export class EditorCore implements EditorAPI {
     }, 20);
     this.emit('change', [change]);
     return change;
+  }
+
+  /** The folds wholly before or after the text between two offsets (with their offsets), ahead of an edit there. */
+  private foldsOutsideEdit(fromOffset: number, toOffset: number): Array<{ fold: FoldRange; start: number; end: number }> {
+    const kept: Array<{ fold: FoldRange; start: number; end: number }> = [];
+    for (const fold of this.folds) {
+      const start = this.textModel.positionToOffset(fold.start);
+      const end = this.textModel.positionToOffset(fold.end);
+      // An edit right at a fold's edge is outside it: the edge is on a line that is shown.
+      if (end <= fromOffset || start >= toOffset) kept.push({ fold, start, end });
+    }
+    return kept;
+  }
+
+  /** Places kept folds in the edited text: those after the edit move by the length it added (or removed). */
+  private moveFoldsPastEdit(
+    kept: Array<{ fold: FoldRange; start: number; end: number }>,
+    editEnd: number,
+    delta: number,
+  ): FoldRange[] {
+    return kept.map(({ fold, start, end }) => {
+      if (start < editEnd || delta === 0) return fold;
+      return {
+        ...fold,
+        start: this.textModel.offsetToPosition(start + delta),
+        end: this.textModel.offsetToPosition(end + delta),
+      };
+    });
   }
 
   private ensureEditableSurfaceIsUnfolded(): void {
