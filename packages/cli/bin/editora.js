@@ -27,6 +27,7 @@ Usage:
   editora list [search]          Show every name you can add
   editora mcp                    Run an MCP server so AI coding tools can find, read and copy components
   editora diff [name...]         Compare copied components with their source: your edits and upstream changes
+  editora doctor                 Check the project's Editora setup: versions, duplicate copies, styles, React, SSR
   editora registry build <dir>   Make a copy index of your own components, for: add <name> --copy --registry <url>
 
 Examples:
@@ -59,7 +60,7 @@ Blocks (page sections, always copied): editora add block-login block-dashboard
   block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat,
   block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found
   --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
-  --json                 With list: print the names as JSON
+  --json                 With list or doctor: print JSON
   -h, --help             Show this help text
   --version              Print the CLI version
 `;
@@ -776,6 +777,60 @@ function init(out, args, options) {
   });
 }
 
+// The commands a doctor fix names, for this project's package manager.
+function fixCommand(fix, pm) {
+  if (fix.kind === "install") return pm === "yarn" ? "yarn install" : `${pm} install`;
+  if (fix.kind === "add") {
+    const [cmd, cmdArgs] = installCommand(pm, fix.spec.split(" "));
+    return [cmd, ...cmdArgs].join(" ");
+  }
+  if (fix.kind === "dedupe") return pm === "bun" ? null : `${pm} dedupe`;
+  if (fix.kind === "cli") return `npx @editora/cli ${fix.args.join(" ")}`;
+  return null;
+}
+
+function doctor(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it, so there is no project to check.`);
+    return 1;
+  }
+  const { runDoctor } = require("../lib/doctor");
+  const pm = args.packageManager || findPackageManager({ cwd, env: options.env }).name;
+  const report = runDoctor({ project, framework: detectFramework(project) });
+  for (const check of report.checks) {
+    check.commands = check.fix.map((fix) => fixCommand(fix, pm)).filter(Boolean);
+    check.notes = check.fix.filter((fix) => fix.kind === "text").map((fix) => fix.text);
+  }
+
+  if (args.json) {
+    out.log(JSON.stringify({ ...report, packageManager: pm, checks: report.checks.map(({ fix, ...check }) => check) }, null, 2));
+    return report.failed > 0 ? 1 : 0;
+  }
+
+  const marks = { ok: out.green("✔"), warn: out.yellow("!"), fail: out.red("✖"), skip: out.dim("-") };
+  const width = Math.max(...report.checks.map((check) => check.title.length)) + 3;
+  out.log("");
+  out.log(`${out.bold("Editora doctor")}  ${report.project}${report.framework ? out.dim(` (${report.framework})`) : ""}`);
+  out.log("");
+  for (const check of report.checks) {
+    const summary = check.status === "skip" ? out.dim(check.summary) : check.summary;
+    out.log(`  ${marks[check.status]} ${pad(check.title, width)}${summary}`);
+    const indent = " ".repeat(width + 4);
+    for (const line of check.details) out.log(`${indent}${out.dim(line)}`);
+    for (const command of check.commands) out.log(`${indent}Fix: ${out.cyan(command)}`);
+    for (const note of check.notes) out.log(`${indent}Fix: ${note}`);
+  }
+  out.log("");
+  if (report.failed === 0 && report.warned === 0) out.log(out.green("Everything looks right."));
+  else {
+    const parts = [report.failed && `${report.failed} problem${report.failed === 1 ? "" : "s"}`, report.warned && `${report.warned} warning${report.warned === 1 ? "" : "s"}`].filter(Boolean);
+    out.log(`${parts.join(" and ")}.`);
+  }
+  return report.failed > 0 ? 1 : 0;
+}
+
 /* Runs a command line and returns its exit status. `editora init` with no names in a terminal asks what to set up, and
  * then returns a Promise of the status; everything else returns the status itself. */
 function run(argv, options = {}) {
@@ -820,6 +875,8 @@ function run(argv, options = {}) {
   if (args.command === "registry") return registryCommand(out, args);
 
   if (args.command === "diff") return diff(out, args, options);
+
+  if (args.command === "doctor") return doctor(out, args, options);
 
   if (args.command !== "add") {
     out.error(`Unknown command: ${args.command || "<missing>"}`);
