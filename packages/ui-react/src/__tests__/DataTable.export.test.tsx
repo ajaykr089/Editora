@@ -86,7 +86,7 @@ describe('DataTable export through a ref', () => {
           <thead><tr><th data-export="false"></th><th data-key="name">Name</th></tr></thead>
           <tbody>
             <tr data-id="k"><td><button data-row-toggle aria-label="Details for Kim">+</button></td><td>Kim</td></tr>
-            <tr data-detail-row><td>Kim's notes</td></tr>
+            <tr data-detail-row><td>Notes on Kim</td></tr>
           </tbody>
         </table>
       </DataTable>
