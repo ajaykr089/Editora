@@ -63,7 +63,7 @@ export const CodeBlock = React.forwardRef<HTMLElement, CodeBlockProps>(function 
       style: {
         background: '#0f172a',
         border: '1px solid rgba(148, 163, 184, 0.22)',
-        borderRadius: 20,
+        borderRadius: 'var(--base-card-radius, calc(var(--ui-radius, 6px) + 2px))',
         color: '#e2e8f0',
         display: 'grid',
         gap: 0,

@@ -555,9 +555,10 @@ const CarouselRoot = React.forwardRef<HTMLDivElement, CarouselProps>(function Ca
     >
       <div
         style={{
-          background: 'linear-gradient(180deg, rgba(248, 250, 252, 0.98) 0%, rgba(241, 245, 249, 0.94) 100%)',
-          border: '1px solid rgba(148, 163, 184, 0.28)',
-          borderRadius: 20,
+          // Theme surface, not a fixed light gradient: under a dark theme the slide text is light.
+          background: 'var(--ui-color-surface-alt, var(--ui-color-surface, #f8fafc))',
+          border: '1px solid var(--ui-color-border, rgba(148, 163, 184, 0.28))',
+          borderRadius: 'var(--base-card-radius, calc(var(--ui-radius, 6px) + 2px))',
           gridColumn: direction === 'vertical' ? '1 / 2' : undefined,
           minWidth: 0,
           overflow: 'hidden',
@@ -665,7 +666,10 @@ const CarouselRoot = React.forwardRef<HTMLDivElement, CarouselProps>(function Ca
                 aria-label={`Go to ${slideLabel}`}
                 disabled={controlsDisabled}
                 style={{
-                  background: slideIndex === activeIndex ? 'var(--ui-color-info, #2563eb)' : 'rgba(148, 163, 184, 0.4)',
+                  background:
+                    slideIndex === activeIndex
+                      ? 'var(--ui-color-text-strong, var(--ui-color-text, #0f172a))'
+                      : 'color-mix(in srgb, var(--ui-color-text, #0f172a) 24%, transparent)',
                   backgroundClip: 'content-box',
                   border: 'none',
                   borderRadius: indicatorMetrics.borderRadius,

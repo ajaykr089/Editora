@@ -99,9 +99,10 @@ export const DataViewToolbar = React.forwardRef<HTMLDivElement, DataViewToolbarP
       ref={forwardedRef}
       className={className}
       style={{
-        background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%)',
-        border: '1px solid rgba(148, 163, 184, 0.28)',
-        borderRadius: 18,
+        // Theme tokens, so the toolbar follows a dark theme; radius matches ui-card.
+        background: 'var(--ui-color-surface, #ffffff)',
+        border: '1px solid var(--ui-color-border, rgba(148, 163, 184, 0.28))',
+        borderRadius: 'var(--base-card-radius, calc(var(--ui-radius, 6px) + 2px))',
         display: 'grid',
         gap: 12,
         minWidth: 0,

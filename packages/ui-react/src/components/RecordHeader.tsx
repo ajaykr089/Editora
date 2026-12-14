@@ -41,9 +41,9 @@ export const RecordHeader = React.forwardRef<HTMLElement, RecordHeaderProps>(fun
         <div
           key={detail.key ?? index}
           style={{
-            background: 'rgba(248, 250, 252, 0.92)',
-            border: '1px solid rgba(203, 213, 225, 0.85)',
-            borderRadius: 14,
+            background: 'var(--ui-color-surface-alt, #f8fafc)',
+            border: '1px solid var(--ui-color-border, rgba(203, 213, 225, 0.85))',
+            borderRadius: 'var(--ui-radius, 6px)',
             display: 'grid',
             gap: 4,
             minWidth: 0,
@@ -82,9 +82,10 @@ export const RecordHeader = React.forwardRef<HTMLElement, RecordHeaderProps>(fun
     <section
       className={className}
       style={{
-        background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%)',
-        border: '1px solid rgba(148, 163, 184, 0.28)',
-        borderRadius: 20,
+        // Theme tokens, so the header follows a dark theme; radius matches ui-card.
+        background: 'var(--ui-color-surface, #ffffff)',
+        border: '1px solid var(--ui-color-border, rgba(148, 163, 184, 0.28))',
+        borderRadius: 'var(--base-card-radius, calc(var(--ui-radius, 6px) + 2px))',
         display: 'grid',
         gap: 14,
         minWidth: 0,
