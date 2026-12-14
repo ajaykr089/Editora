@@ -48,6 +48,18 @@ describe('LightweightFormatter: HTML inline content', () => {
     );
   });
 
+  it('adds no space around a select or a textarea, and keeps the textarea text as it is', () => {
+    expect(formatLightweightCode('<form><label>Name <input name="n"></label><select><option>a</option><option>b</option></select></form>')).toBe(
+      '<form>\n  <label>Name <input name="n"></label><select>\n    <option>a</option>\n    <option>b</option>\n  </select>\n</form>'
+    );
+    expect(formatLightweightCode('<p>Pick <select name="s"><option>a</option></select> then <b>go</b></p>')).toBe(
+      '<p>\n  Pick <select name="s">\n    <option>a</option>\n  </select> then <b>go</b>\n</p>'
+    );
+    expect(formatLightweightCode('<div><label>Bio</label><textarea>  keep\n    this</textarea><button>Save</button></div>')).toBe(
+      '<div>\n  <label>Bio</label><textarea>  keep\n    this</textarea><button>Save</button>\n</div>'
+    );
+  });
+
   it('never changes the text a reader sees in inline content', () => {
     const samples = [
       'Hello <b>there</b>!',
