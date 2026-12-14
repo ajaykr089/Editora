@@ -172,6 +172,15 @@ test("list shows every group, searches, and prints JSON", () => {
   assert.ok(items.some((item) => item.name === "color-picker"));
 });
 
+test("list gives each block the packages its file imports", (t) => {
+  const items = JSON.parse(capture(["list", "block-", "--json"]).output || "[]");
+  if (!items.some((item) => item.name === "block-login")) return t.skip("no dist/copy-index.json (run npm run build)");
+  assert.deepEqual(items.find((item) => item.name === "block-login").packages, ["@editora/ui-react"]);
+  const docx = items.find((item) => item.name === "block-docx").packages;
+  for (const pkg of ["@editora/docx", "@editora/react", "@editora/rich-text-convert", "@editora/themes", "@editora/ui-react"]) assert.ok(docx.includes(pkg), pkg);
+  assert.ok(!docx.includes("react"), "react is the app's, not an install");
+});
+
 test("dev packages get their own install command", (t) => {
   const dir = project(t, { "package.json": REACT_APP, "pnpm-lock.yaml": "" });
   const calls = [];
