@@ -102,6 +102,26 @@ describe('ui-data-table footer totals', () => {
     expect(el.getExportData().rows).toHaveLength(3);
   });
 
+  it('follows a header whose alignment changes after the first render, and settles', async () => {
+    const el = await mount('<th>Name</th><th data-key="qty" data-aggregate="sum">Qty</th>', '<tr><td>a</td><td>2</td></tr>', { lang: 'en-US' });
+    const total = () => el.querySelector('tfoot tr[data-aggregate-row] > :nth-child(2)')!;
+    expect(total().hasAttribute('data-align')).toBe(false);
+
+    let passes = 0;
+    const original = (el as any)._syncStructure.bind(el);
+    (el as any)._syncStructure = () => { passes += 1; original(); };
+    el.querySelector('th[data-key="qty"]')!.setAttribute('data-align', 'end');
+    await frame();
+    await frame();
+    await frame();
+    expect(total().getAttribute('data-align')).toBe('end');
+    expect(passes).toBeLessThanOrEqual(2); // its own write to the totals cell does not keep it busy
+
+    el.querySelector('th[data-key="qty"]')!.removeAttribute('data-align');
+    await frame();
+    expect(total().hasAttribute('data-align')).toBe(false);
+  });
+
   it('follows a header that gains a total, and settles after one pass', async () => {
     const el = await mount('<th>Name</th><th data-key="qty">Qty</th>', '<tr><td>a</td><td>2</td></tr><tr><td>b</td><td>5</td></tr>', { lang: 'en-US' });
     expect(el.querySelector('tfoot')).toBeNull();
