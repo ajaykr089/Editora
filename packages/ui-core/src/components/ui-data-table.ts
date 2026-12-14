@@ -713,6 +713,10 @@ const lightDomStyle = `
   }
 
   /* Detail rows (tr[data-detail-row] after a row, opened by its [data-row-toggle]). */
+  /* The totals row's label lines up with its column's text, not centred as a th would be. */
+  ui-data-table > table tfoot th[data-aggregate-label]:not([data-align]) {
+    text-align: start;
+  }
   ui-data-table:not([headless]) > table tbody tr[data-detail-row] > td {
     background: var(--ui-data-table-header-bg);
   }
@@ -3306,7 +3310,11 @@ export class UIDataTable extends ElementBase {
     const labelIndex = columns.findIndex(
       ({ header, type }) => !type && !header.querySelector('[data-select-all]') && header.getAttribute('data-export') !== 'false'
     );
-    const layout = columns.map(({ header, type }, index) => `${columnKey(header, index)}:${type || (index === labelIndex ? 'label' : '')}`);
+    // Totals line up as their column does (data-align="end" on a numbers column).
+    const layout = columns.map(
+      ({ header, type }, index) =>
+        `${columnKey(header, index)}:${type || (index === labelIndex ? 'label' : '')}:${header.getAttribute('data-align') || ''}`
+    );
     if (row.getAttribute('data-layout') !== layout.join('|') || row.cells.length !== columns.length) {
       const cells = columns.map(({ header, type }, index) => {
         const cell = document.createElement(index === labelIndex ? 'th' : 'td');
@@ -3316,6 +3324,8 @@ export class UIDataTable extends ElementBase {
           cell.setAttribute('data-aggregate-label', '');
         }
         if (type) cell.setAttribute('data-aggregate', type);
+        const align = header.getAttribute('data-align');
+        if (align) cell.setAttribute('data-align', align);
         return cell;
       });
       row.replaceChildren(...cells);

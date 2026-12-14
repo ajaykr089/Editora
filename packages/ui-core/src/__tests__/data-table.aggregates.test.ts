@@ -38,6 +38,17 @@ describe('ui-data-table footer totals', () => {
     });
   });
 
+  it('lines totals up as their columns: data-align is copied from the header', async () => {
+    const el = await mount(
+      '<th>Item</th><th data-align="end" data-aggregate="sum">Qty</th><th data-aggregate="max">Score</th>',
+      '<tr><td>x</td><td data-align="end">2</td><td>3</td></tr>'
+    );
+    const [label, qty, score] = Array.from(el.querySelectorAll('tfoot tr[data-aggregate-row] > *'));
+    expect(label.hasAttribute('data-align')).toBe(false);
+    expect(qty.getAttribute('data-align')).toBe('end');
+    expect(score.hasAttribute('data-align')).toBe(false);
+  });
+
   it('reads negatives in brackets, comma decimals and data-value', async () => {
     const el = await mount(
       '<th>Item</th><th data-aggregate="sum">A</th><th data-aggregate="min">B</th>',
