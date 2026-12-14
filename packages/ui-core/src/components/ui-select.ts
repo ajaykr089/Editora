@@ -585,9 +585,9 @@ const style = `
 
   :host([variant="solid"]) {
     --ui-select-bg: var(--ui-select-accent);
+    /* Only the trigger is filled: the label and description stay on the page's
+       surface, so they keep the page text colours (white there was invisible). */
     --ui-select-text: var(--ui-color-primary-foreground, var(--ui-color-foreground-on-primary, #ffffff));
-    --ui-select-label: var(--ui-color-primary-foreground, var(--ui-color-foreground-on-primary, #ffffff));
-    --ui-select-description: color-mix(in srgb, var(--ui-color-primary-foreground, var(--ui-color-foreground-on-primary, #ffffff)) 72%, transparent);
     --ui-select-border-color: color-mix(in srgb, var(--ui-select-accent) 76%, #0f172a 24%);
     --ui-select-focus: color-mix(in srgb, #ffffff 72%, var(--ui-select-accent));
     --ui-select-indicator-color: color-mix(in srgb, #ffffff 88%, transparent);

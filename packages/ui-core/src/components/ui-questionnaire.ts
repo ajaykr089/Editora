@@ -49,7 +49,7 @@ const style = `
   .root { display: grid; gap: 14px; }
 
   .progress { display: grid; gap: 6px; color: var(--ui-color-muted, #526175); font-size: 0.75rem; }
-  .track { block-size: 4px; border-radius: 999px; background: color-mix(in srgb, var(--ui-questionnaire-accent) 14%, transparent); overflow: hidden; }
+  .track { block-size: 4px; border-radius: 999px; background: var(--ui-color-fill, color-mix(in srgb, var(--ui-color-text, #0f172a) 10%, transparent)); overflow: hidden; }
   .fill { block-size: 100%; inline-size: var(--ui-questionnaire-progress, 0%); background: var(--ui-questionnaire-accent); border-radius: inherit; transition: inline-size 200ms ease; }
 
   fieldset {
@@ -96,6 +96,51 @@ const style = `
     outline-offset: 1px;
   }
   .choice input { margin: 3px 0 0; accent-color: var(--ui-questionnaire-accent); flex: none; }
+  /* Drawn to match ui-radio / ui-checkbox rather than the browser's own controls. */
+  .choice .choice-input {
+    appearance: none;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+    inline-size: 16px;
+    block-size: 16px;
+    margin: 2px 0 0;
+    display: inline-grid;
+    place-content: center;
+    border: 1px solid var(--ui-color-field-border, color-mix(in srgb, var(--ui-color-text, #0f172a) 40%, var(--ui-color-surface, #ffffff)));
+    border-radius: 999px;
+    background: var(--ui-color-surface, #ffffff);
+    cursor: inherit;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .choice .choice-input[type="checkbox"] { border-radius: 4px; }
+  .choice .choice-input::before {
+    content: "";
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 999px;
+    background: var(--ui-color-foreground-on-primary, #ffffff);
+    transform: scale(0);
+    transition: transform 120ms ease;
+  }
+  .choice .choice-input[type="checkbox"]::before {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 0;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  }
+  .choice .choice-input:checked {
+    border-color: var(--ui-questionnaire-accent);
+    background: var(--ui-questionnaire-accent);
+  }
+  .choice .choice-input:checked::before { transform: scale(1); }
+  .choice .choice-input:focus-visible { outline: none; }
+  @media (forced-colors: active) {
+    .choice .choice-input { appearance: auto; -webkit-appearance: auto; }
+    .choice .choice-input::before { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .choice .choice-input, .choice .choice-input::before { transition: none; }
+  }
   .choice-text { display: grid; gap: 1px; flex: 1 1 auto; min-inline-size: 0; }
   .choice-description { color: var(--ui-color-muted, #526175); font-size: 0.75rem; }
   .key {

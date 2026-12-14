@@ -29385,6 +29385,9 @@
               "name": "--ui-transfer-check-accent"
             },
             {
+              "name": "--ui-transfer-check-on"
+            },
+            {
               "name": "--ui-transfer-description-line-height"
             },
             {

@@ -1,10 +1,11 @@
 import React from 'react';
 import { toneColors } from './_tones';
 
+// Keycaps match the ui-kbd element: a compact cap with a 1px edge and a pressed-in bottom line.
 const SIZE_STYLES = {
-  sm: { fontSize: 11, gap: 4, inset: '2px 6px' },
-  md: { fontSize: 12, gap: 5, inset: '3px 8px' },
-  lg: { fontSize: 13, gap: 6, inset: '4px 10px' },
+  sm: { fontSize: 11, gap: 3, height: 18, padX: 4 },
+  md: { fontSize: 12, gap: 4, height: 20, padX: 5 },
+  lg: { fontSize: 13, gap: 5, height: 24, padX: 6 },
 } as const;
 
 const TONE_STYLES = {
@@ -86,9 +87,9 @@ export const Kbd = React.forwardRef<HTMLElement, KbdProps>(function Kbd(
           style={{
             background: colors.background,
             border: `1px solid ${colors.border}`,
-            borderBottomWidth: 2,
-            borderRadius: 8,
-            boxShadow: '0 1px 0 rgba(15, 23, 42, 0.06)',
+            borderRadius: 'var(--ui-control-radius-1, 4px)',
+            boxShadow: `inset 0 -1px 0 ${colors.border}`,
+            boxSizing: 'border-box',
             color: colors.color,
             justifyContent: 'center',
             alignItems: 'center',
@@ -96,13 +97,12 @@ export const Kbd = React.forwardRef<HTMLElement, KbdProps>(function Kbd(
             display: 'inline-flex',
             fontFamily: "var(--ui-font-family-mono, var(--font-mono, ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace))",
             fontSize: sizing.fontSize,
-            fontWeight: 600,
+            fontWeight: 500,
+            height: sizing.height,
             lineHeight: 1,
-            minHeight: 24,
-            minWidth: 24,
-            padding: sizing.inset,
+            minWidth: sizing.height,
+            padding: `0 ${sizing.padX}px`,
             textAlign: 'center',
-            textTransform: 'uppercase',
             verticalAlign: 'middle',
             whiteSpace: 'nowrap',
           }}

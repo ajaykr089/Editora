@@ -262,8 +262,9 @@ const style = `
     white-space: nowrap;
   }
 
+  /* Tick + gap + label */
   .shell[data-has-marks="true"] .control {
-    padding-bottom: 22px;
+    padding-bottom: 30px;
   }
 
   :host([disabled]) .shell {
@@ -301,8 +302,17 @@ const style = `
   :host([variant="glass"]) {
     --ui-slider-bg: color-mix(in srgb, var(--ui-color-surface, #ffffff) 74%, transparent);
     --ui-slider-shadow:
-      0 8px 20px rgba(2, 6, 23, 0.14),
-      0 24px 48px rgba(2, 6, 23, 0.16);
+      0 0 0 1px color-mix(in srgb, var(--ui-color-border, #cbd5e1) 70%, transparent),
+      0 1px 2px rgba(2, 6, 23, 0.06),
+      0 12px 32px rgba(2, 6, 23, 0.1);
+  }
+
+  /* Surfaced variants need inset; sm/lg set their own. */
+  :host([variant="soft"]:not([size="sm"]):not([size="lg"])),
+  :host([variant="glass"]:not([size="sm"]):not([size="lg"])),
+  :host([variant="contrast"]:not([size="sm"]):not([size="lg"])) {
+    --ui-slider-padding: 12px 14px;
+    --ui-slider-radius: 12px;
   }
 
   :host([variant="contrast"]) {

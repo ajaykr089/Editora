@@ -24,9 +24,10 @@ export const PageToolbar = React.forwardRef<HTMLElement, PageToolbarProps>(funct
     <section
       className={className}
       style={{
-        background: surface === 'card' ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%)' : 'transparent',
-        border: surface === 'card' ? '1px solid rgba(148, 163, 184, 0.28)' : 'none',
-        borderRadius: surface === 'card' ? 20 : 0,
+        // Theme tokens, so the card follows a dark theme; radius matches ui-card.
+        background: surface === 'card' ? 'var(--ui-color-surface, #ffffff)' : 'transparent',
+        border: surface === 'card' ? '1px solid var(--ui-color-border, rgba(148, 163, 184, 0.28))' : 'none',
+        borderRadius: surface === 'card' ? 'var(--base-card-radius, calc(var(--ui-radius, 6px) + 2px))' : 0,
         display: 'grid',
         gap: 12,
         minWidth: 0,
