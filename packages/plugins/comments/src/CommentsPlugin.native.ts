@@ -716,6 +716,7 @@ function setPanelVisibility(state: CommentsEditorState, visible: boolean): void 
   dismissUndo(state);
   state.hoverId = null;
   setActiveThread(state, null);
+  syncPendingHighlight(state);
   if (state.panelElement) {
     // The panel goes with the focus that is in it: hand that back to the text instead of dropping it on the page.
     const hadFocus = panelHasFocus(state.panelElement);
@@ -723,6 +724,31 @@ function setPanelVisibility(state: CommentsEditorState, visible: boolean): void 
     state.panelElement = null;
     if (hadFocus) focusEditorText(state);
   }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * The text a new comment will be on, painted while the form is open
+ * ---------------------------------------------------------------------------------------------- */
+
+// Once the comment field has the focus the selection is gone, and with it any sign of which text the comment is
+// for. The CSS Custom Highlight API paints the composer's range without touching the document, its undo history
+// or what collaborators see. Browsers without it (Firefox before 140) show the quote in the form only.
+const PENDING_HIGHLIGHT = 'editora-comment-pending';
+const pendingRanges = new Map<CommentsEditorState, Range>();
+
+function syncPendingHighlight(state: CommentsEditorState): void {
+  const range = state.panelVisible && state.root.isConnected ? state.composer?.range : null;
+  if (range && !range.collapsed) pendingRanges.set(state, range);
+  else pendingRanges.delete(state);
+  pendingRanges.forEach((_range, item) => {
+    if (!item.root.isConnected) pendingRanges.delete(item);
+  });
+
+  const registry = typeof window === 'undefined' ? undefined : (globalThis as any).CSS?.highlights;
+  const HighlightCtor = typeof window === 'undefined' ? undefined : (window as any).Highlight;
+  if (!registry || typeof HighlightCtor !== 'function') return;
+  if (pendingRanges.size === 0) registry.delete(PENDING_HIGHLIGHT);
+  else registry.set(PENDING_HIGHLIGHT, new HighlightCtor(...pendingRanges.values()));
 }
 
 function closePanelAndRestoreFocus(state: CommentsEditorState): void {
@@ -1609,6 +1635,7 @@ function renderPanel(state?: CommentsEditorState): void {
   });
   body.scrollTop = scrollTop;
   body.querySelectorAll('textarea').forEach((textarea) => autosize(textarea));
+  syncPendingHighlight(targetState);
 }
 
 /* ------------------------------------------------------------------------------------------------

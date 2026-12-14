@@ -157,6 +157,7 @@ Whatever you pass in is checked: entries that cannot be shown are dropped, autho
 ## Behavior
 
 - Select text and a **Comment** bubble appears under it; the shortcut and the toolbar button do the same. With nothing selected, a comment is a note for the whole document.
+- While you write a new comment, the text it is on stays marked, even though the selection is gone once the comment field has the focus. The mark is painted with the CSS Custom Highlight API, so nothing is added to the document; browsers without it (Firefox before 140) show the quote in the form only.
 - Threads are listed in the order of the document, with the notes last, under **Open / Resolved / All** tabs.
 - Clicking highlighted text opens its thread; clicking a thread scrolls to its text.
 - Comments and replies can be edited; deleting one offers Undo for a few seconds.

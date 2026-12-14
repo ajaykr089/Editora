@@ -725,6 +725,21 @@ export const COMMENTS_CSS = `
     border-bottom-color: rgba(100, 116, 139, 0.6);
   }
 
+  /* The text a new comment is being written on, while the form is open (the selection itself is gone once the
+     comment field has the focus). Painted with the CSS Custom Highlight API: nothing is added to the document. */
+  ::highlight(editora-comment-pending) {
+    background-color: rgba(250, 204, 21, 0.34);
+    text-decoration: underline 2px rgba(217, 119, 6, 0.75);
+    text-underline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    ::highlight(editora-comment-pending) {
+      background-color: Mark;
+      color: MarkText;
+    }
+  }
+
   :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark) .rte-comments-panel {
     box-shadow: -10px 0 28px rgba(0, 0, 0, 0.4);
   }
