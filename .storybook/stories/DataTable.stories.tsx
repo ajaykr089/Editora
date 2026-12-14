@@ -871,3 +871,86 @@ export const PinnedFilterBuilderBulkActions = () => {
     </Grid>
   );
 };
+
+type InvoiceRow = { id: string; client: string; status: string; hours: string; amount: string; notes: string };
+
+const INVOICES: InvoiceRow[] = [
+  { id: 'inv-101', client: 'Northwind', status: 'Paid', hours: '12', amount: '1840.00', notes: 'Design review, two rounds.' },
+  { id: 'inv-102', client: 'Contoso', status: 'Due', hours: '7.5', amount: '960.50', notes: 'Waiting for the purchase order.' },
+  { id: 'inv-103', client: 'Fabrikam', status: 'Overdue', hours: '20', amount: '3120.00', notes: 'Second reminder sent.' },
+  { id: 'inv-104', client: 'Tailspin', status: 'Paid', hours: '4', amount: '480.00', notes: 'Paid by card.' }
+];
+
+/** Export to CSV, footer totals, editing cells in place, and detail rows: all in the markup, no extra packages. */
+export const ExportTotalsEditingDetails = () => {
+  const ref = React.useRef<any>(null);
+  const [rows, setRows] = React.useState(INVOICES);
+  const [query, setQuery] = React.useState('');
+  const [log, setLog] = React.useState('Double-click Hours, Status or Notes (or focus one and press Enter) to edit.');
+  const money = (value: string) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value));
+
+  return (
+    <Grid gap="12px" style={{ maxWidth: 960 }}>
+      <Flex gap="8px" align="center" wrap="wrap">
+        <Input aria-label="Filter invoices" placeholder="Filter…" value={query} onChange={setQuery} />
+        <Button onClick={() => ref.current?.exportCsv('invoices.csv')}>Export CSV</Button>
+        <Button variant="secondary" onClick={() => ref.current?.expandAllRows()}>Expand all</Button>
+        <Button variant="secondary" onClick={() => ref.current?.collapseAllRows()}>Collapse all</Button>
+      </Flex>
+      <DataTable
+        ref={ref}
+        sortable
+        filterQuery={query}
+        aggregateLabel="Total"
+        onCellEdit={(detail) => {
+          setRows((current) => current.map((row) => (row.id === detail.rowId ? { ...row, [detail.key]: detail.value } : row)));
+          setLog(`Changed ${detail.key} of ${detail.rowId} from "${detail.previousValue}" to "${detail.value}".`);
+        }}
+        onRowToggle={(detail) => setLog(`${detail.expanded ? 'Opened' : 'Closed'} the details of ${detail.rowId}.`)}
+      >
+        <table>
+          <caption>Invoices</caption>
+          <thead>
+            <tr>
+              <th data-key="details" data-export="false"><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Details</span></th>
+              <th data-key="client">Client</th>
+              <th data-key="status" data-editable data-editor="select" data-options="Paid, Due, Overdue" data-aggregate="count">Status</th>
+              <th data-key="hours" data-editable data-editor="number" data-aggregate="sum">Hours</th>
+              <th data-key="amount" data-aggregate="sum" data-aggregate-format="currency:USD">Amount</th>
+              <th data-key="notes" data-editable>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <React.Fragment key={row.id}>
+                <tr data-id={row.id}>
+                  <td>
+                    <button
+                      type="button"
+                      data-row-toggle
+                      aria-label={`Details for ${row.client}`}
+                      style={{ font: 'inherit', background: 'none', border: '1px solid var(--ui-color-border, #cbd5e1)', borderRadius: 4, padding: '0 6px', color: 'inherit' }}
+                    >
+                      ▸
+                    </button>
+                  </td>
+                  <td>{row.client}</td>
+                  <td>{row.status}</td>
+                  <td>{row.hours}</td>
+                  <td data-value={row.amount} data-export-value={row.amount}>{money(row.amount)}</td>
+                  <td>{row.notes}</td>
+                </tr>
+                <tr data-detail-row>
+                  <td>
+                    <strong>{row.client}</strong>: {row.hours} hours, {money(row.amount)}. {row.notes}
+                  </td>
+                </tr>
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </DataTable>
+      <Box role="status" style={{ color: 'var(--ui-color-muted, #526175)', fontSize: 'var(--ui-font-size-md, 14px)' }}>{log}</Box>
+    </Grid>
+  );
+};
