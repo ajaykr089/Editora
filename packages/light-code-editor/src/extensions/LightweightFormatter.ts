@@ -113,11 +113,13 @@ const htmlInlineTags = new Set([
   'ruby',
   's',
   'samp',
+  'select',
   'small',
   'span',
   'strong',
   'sub',
   'sup',
+  'textarea',
   'time',
   'tt',
   'u',
@@ -929,8 +931,9 @@ function formatHtml(input: string, options: { inlineAnyTextTag?: boolean } = {})
       continue;
     }
 
-    // The text of <pre> and <textarea> is shown (or submitted) with its whitespace: it is kept exactly.
-    if (/^<(pre|textarea)\b/i.test(line)) {
+    // The text of <pre> and <textarea> is shown (or submitted) with its whitespace: it is kept exactly. In HTML a
+    // <textarea> is inline, so it joins the run of text around it instead (written as is there too).
+    if (/^<pre\b/i.test(line) || (options.inlineAnyTextTag && /^<textarea\b/i.test(line))) {
       output.push(`${'  '.repeat(stack.length)}${line}`);
       continue;
     }
@@ -969,10 +972,15 @@ function formatHtml(input: string, options: { inlineAnyTextTag?: boolean } = {})
 
     // HTML: text and inline elements form one run, laid out with the whitespace they had (see collectInlineRun).
     if (!options.inlineAnyTextTag && isInlineRunToken(token)) {
+      // A run can start with the </select> of a select that an earlier run opened: back out of its options.
+      if (/^<\/select\b/i.test(line)) closeHtmlStackToTag(stack, 'select');
       const run = collectInlineRun(tokens, index);
       if (run.lines.length) {
         run.lines.forEach((runLine) => output.push(`${'  '.repeat(stack.length)}${runLine}`));
       }
+      // A run that ends with <select> leaves its options to the lines below, indented: whitespace between options
+      // is not shown, only the whitespace around the select is.
+      if (run.opensSelect) stack.push('select');
       index = run.end - 1;
       continue;
     }
@@ -1056,12 +1064,18 @@ function isInlineRunToken(token: string): boolean {
  * values may hold line breaks). Whitespace at the two ends of the run is dropped: it is not shown at the edge of a
  * block. `end` is the index of the first token after the run.
  */
-function collectInlineRun(tokens: string[], start: number): { lines: string[]; end: number } {
+function collectInlineRun(tokens: string[], start: number): { lines: string[]; end: number; opensSelect: boolean } {
   let end = start;
+  let opensSelect = false;
   while (end < tokens.length) {
     const token = tokens[end];
     if (isInlineRunToken(token)) {
       end++;
+      // The options of a select are not inline content: the run stops after its start tag.
+      if (/^\s*<select\b/i.test(token)) {
+        opensSelect = true;
+        break;
+      }
       continue;
     }
     // A comment between pieces of the run stays in it: on a line of its own it would add a space.
@@ -1100,7 +1114,7 @@ function collectInlineRun(tokens: string[], start: number): { lines: string[]; e
   });
   trimmed[0] = trimmed[0].replace(/^\s+/, '');
   trimmed[trimmed.length - 1] = trimmed[trimmed.length - 1].replace(/\s+$/, '');
-  return { lines: trimmed.filter((runLine) => runLine !== ''), end };
+  return { lines: trimmed.filter((runLine) => runLine !== ''), end, opensSelect };
 }
 
 function getHtmlTagName(line: string): string | null {
