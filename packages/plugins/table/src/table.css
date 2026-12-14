@@ -36,7 +36,7 @@
 
 .rte-table th,
 :where(.rte-content, .editora-content) table th {
-  background-color: #f8f9fa;
+  background-color: var(--rte-color-bg-secondary, #f8f9fa);
   font-weight: 600;
   text-align: left;
 }
@@ -65,7 +65,7 @@
 /* Table hover effects */
 .rte-table tr:hover,
 :where(.rte-content, .editora-content) table tr:hover {
-  background-color: #f8f9fa;
+  background-color: var(--rte-color-bg-secondary, #f8f9fa);
 }
 
 /* Table selection styles */

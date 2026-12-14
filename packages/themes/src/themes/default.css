@@ -358,9 +358,10 @@ html[data-ui-mode="dark"],
   vertical-align: top;
 }
 
+/* The token, not #f8f9fa itself: on a dark page the header row was white under light text. */
 .rte-content .rte-table th,
 .rte-content table th {
-  background-color: #f8f9fa;
+  background-color: var(--rte-color-bg-secondary, #f8f9fa);
   font-weight: 600;
 }
 
@@ -412,8 +413,10 @@ html[data-ui-mode="dark"],
   border-color: #d0d0d0;
 }
 
-.rte-content code {
-  background: #f4f4f4;
+/* Mixed from the page's colours (the light result is the old #f4f4f4), so inline code is not a white chip
+   with light text on a dark page. Code blocks keep their own background. */
+.rte-content :not(pre) > code {
+  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 5%, var(--ui-color-surface, #fff));
   padding: 2px 6px;
   border-radius: 3px;
   font-family: 'Courier New', monospace;
