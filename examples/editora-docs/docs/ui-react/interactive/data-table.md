@@ -90,6 +90,8 @@ function UsersTable() {
 | `onVirtualRangeChange` | `start`, `end`, `visible`, `total` |
 | `onColumnOrderChange` | `sourceIndex`, `targetIndex`, `order`, `keys` |
 | `onBulkClear` | `count`, `page` |
+| `onCellEdit` | `rowIndex`, `rowId`, `columnIndex`, `key`, `value`, `previousValue`, `row`: an edit was kept (see [Editing cells](#editing-cells)) |
+| `onRowToggle` | `rowIndex`, `rowId`, `expanded`: a detail row was opened or closed |
 | `onNavigate` | `href`, `rowId`, `row`, `preventDefault()`: a row link is being followed |
 
 ## Paginated + Selectable
@@ -151,6 +153,78 @@ Give a row `data-href` and clicking anywhere on it (except on a button or link i
 ## Column visibility
 
 `hiddenColumns={['email', 3]}` hides those columns (by `data-key`, header text or index) in the header, body and footer; pair it with a menu of checkboxes to let people choose.
+
+## Export to CSV
+
+Export what the table shows: the column order, sort and filter as on screen, every page, without hidden columns. The ref is the element, with these methods:
+
+```tsx
+import { DataTable, type DataTableElement } from '@editora/ui-react';
+
+const table = useRef<DataTableElement>(null);
+
+<Button onClick={() => table.current?.exportCsv('orders.csv')}>Export CSV</Button>
+<DataTable ref={table} sortable>…</DataTable>
+```
+
+- `exportCsv(filename, options)` downloads a file that Excel opens as UTF-8 (accents and non-Latin text intact).
+- `toCsv(options)` returns the text; `getExportData(options)` returns `{ keys, headers, rows }` for an Excel library such as SheetJS, or your own format.
+- `rows`: `'filtered'` (default), `'all'`, `'selected'` or `'page'`. `columns`: `'visible'` (default) or `'all'`. CSV also takes `delimiter` (`';'` for Excel in locales with decimal commas) and `header: false`.
+- A cell's `data-export-value` is exported instead of its text (a raw number next to a formatted price); a header's `data-export-label` renames its column. Columns with `data-export="false"` (actions) and the row-checkbox column are left out.
+- Cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet does not run them as formulas (CSV injection). Plain numbers like `-12.5` are left alone; `escapeFormulas: false` turns this off.
+
+## Footer totals
+
+`data-aggregate` on a column's header adds a totals row to the footer, computed over the rows that pass the filter, on every page:
+
+```html
+<th data-key="qty" data-aggregate="sum">Qty</th>
+<th data-key="price" data-aggregate="avg" data-aggregate-format="currency:EUR">Price</th>
+```
+
+- `sum`, `avg`, `min`, `max` or `count` (non-empty cells).
+- Numbers come from a cell's `data-value`, else its text (`€1,200.50`, `(12)`, `1.234,5` and `45%` all read as numbers).
+- `data-aggregate-format`: `number` (default), `integer`, `percent` or `currency:XXX`, formatted for the page's `lang`; `data-aggregate-decimals="2"` fixes the decimals.
+- The label cell says "Total" (`aggregateLabel` to change it). Your own footer rows stay; `stickyFooter` keeps the totals in view.
+- A total lines up as its column does: `data-align="end"` on the header right-aligns it too.
+- `ref.current.getAggregates()` returns the totals by column key. With `serverSide`, the totals cover the rows the table holds; show totals from your server in your own footer row instead.
+
+## Editing cells
+
+`data-editable` on a column's header makes its cells editable:
+
+```html
+<th data-key="qty" data-editable data-editor="number">Qty</th>
+<th data-key="status" data-editable data-editor="select" data-options="Open, Done">Status</th>
+<th data-key="note" data-editable>Note</th>
+```
+
+- Double-click a cell, or reach it with Tab (editable cells share one Tab stop; arrow keys move between them) and press Enter or F2.
+- Enter keeps the edit, Escape drops it, Tab keeps it and moves to the next editable cell, and clicking elsewhere keeps it.
+- `data-editor`: `text` (default), `number` or `select` with `data-options`. `data-editable="false"` on a cell keeps that one read-only.
+- Clicking an editable cell does not select its row or follow the row's link.
+- In React, handle `onCellEdit`: update your data and the new value renders (the table leaves the cell to React). Without the handler, and in plain HTML, the table writes the value into the cell; listen for the cancelable `cell-edit` event and call `preventDefault()` to reject a value.
+- `ref.current.editCell(rowIndex, column)` starts an edit from code.
+
+## Detail rows
+
+A `<tr data-detail-row>` right after a row holds more about it, shown when the row is opened by a `data-row-toggle` button in the row:
+
+```tsx
+<tr data-id={order.id}>
+  <td><button type="button" data-row-toggle aria-label={`Details for ${order.number}`}>▸</button></td>
+  <td>{order.number}</td>
+  <td>{order.total}</td>
+</tr>
+<tr data-detail-row>
+  <td>{order.lines.map((line) => <div key={line.id}>{line.name}</div>)}</td>
+</tr>
+```
+
+- The table sets the toggle's `aria-expanded` and `aria-controls`, spans the detail cell across the visible columns, and keeps the detail row under its row when sorting, filtering and paging.
+- `data-expanded="true"` on a row starts it open. `ref.current.toggleRow(index, open?)`, `expandAllRows()` and `collapseAllRows()` work from code; `onRowToggle` reports each change.
+- A detail row is not a row of data: it is not selected, exported, totalled or edited, and clicks inside it do not select or follow its row.
+- Detail rows are not supported with `virtualize` (row heights must be equal there).
 
 ## Notes
 

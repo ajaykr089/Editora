@@ -7855,6 +7855,13 @@
           },
           "attributes": [
             {
+              "name": "aggregate-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`."
+            },
+            {
               "name": "bordered",
               "type": {
                 "text": "boolean"
@@ -8082,6 +8089,12 @@
               }
             },
             {
+              "name": "cell-edit",
+              "type": {
+                "text": "CustomEvent"
+              }
+            },
+            {
               "name": "column-order-change",
               "type": {
                 "text": "CustomEvent"
@@ -8107,6 +8120,12 @@
             },
             {
               "name": "row-select",
+              "type": {
+                "text": "CustomEvent"
+              }
+            },
+            {
+              "name": "row-toggle",
               "type": {
                 "text": "CustomEvent"
               }

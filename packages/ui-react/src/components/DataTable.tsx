@@ -97,6 +97,80 @@ export type DataTableBulkClearDetail = {
 /** A row link (`<tr data-href>`) being followed. `row` maps column keys to cell text. */
 export type DataTableRowNavigateDetail = ComponentNavigateDetail<{ rowId?: string; row: Record<string, string> }>;
 
+/** Which rows an export takes: those passing the filter (default), all, the selected ones, or the current page. */
+export type DataTableExportRows = 'filtered' | 'all' | 'selected' | 'page';
+
+export type DataTableExportOptions = {
+  rows?: DataTableExportRows;
+  /** `'visible'` (default) leaves out hidden columns; `'all'` includes them. */
+  columns?: 'visible' | 'all';
+};
+
+export type DataTableCsvOptions = DataTableExportOptions & {
+  /** Include the header row. Default true. */
+  header?: boolean;
+  /** Field separator. Default `','`. */
+  delimiter?: string;
+  /** Prefix cells that would run as spreadsheet formulas with `'` (CSV injection). Default true. */
+  escapeFormulas?: boolean;
+};
+
+export type DataTableExportData = {
+  keys: string[];
+  headers: string[];
+  rows: string[][];
+};
+
+/** An edit kept in a cell of a column with `data-editable` on its header. */
+export type DataTableCellEditDetail = {
+  rowIndex: number;
+  /** The row's `data-id` (or `data-row-id`, or `id`). */
+  rowId?: string;
+  columnIndex: number;
+  /** The column's key (`data-key`, else from the header text). */
+  key: string;
+  value: string;
+  previousValue: string;
+  /** The row's values before the edit, by column key. */
+  row: Record<string, string>;
+};
+
+/** A row's detail row (`<tr data-detail-row>` after it) was opened or closed. */
+export type DataTableRowToggleDetail = {
+  rowIndex: number;
+  rowId?: string;
+  expanded: boolean;
+};
+
+/** A footer total: set with `data-aggregate` on a column's header. */
+export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
+
+export type DataTableAggregateValue = {
+  type: DataTableAggregate;
+  /** The total, or null when no row has a number in the column. */
+  value: number | null;
+  /** The total as shown in the footer. */
+  text: string;
+};
+
+/** What `ref` gives you: the element, with methods to export what the table shows. Use `useRef<DataTableElement>(null)`. */
+export interface DataTableElement extends HTMLElement {
+  /** The table as data (column order, sort and filter as shown), for an Excel library or your own exporter. */
+  getExportData(options?: DataTableExportOptions): DataTableExportData;
+  /** The table as CSV text. */
+  toCsv(options?: DataTableCsvOptions): string;
+  /** Downloads the table as a CSV file that Excel opens as UTF-8. False where there is no browser. */
+  exportCsv(filename?: string, options?: DataTableCsvOptions): boolean;
+  /** The footer totals by column key, for the rows that pass the filter. */
+  getAggregates(): Record<string, DataTableAggregateValue>;
+  /** Starts editing a cell from code. False when that cell is not editable. */
+  editCell(rowIndex: number, column: string | number): boolean;
+  /** Opens or closes a row's detail row (toggles when `open` is left out). False when the row has none. */
+  toggleRow(rowIndex: number, open?: boolean): boolean;
+  expandAllRows(): void;
+  collapseAllRows(): void;
+}
+
 export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   children?: React.ReactNode;
   sortable?: boolean;
@@ -133,6 +207,8 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   draggableColumns?: boolean;
   resizableColumns?: boolean;
   bulkActionsLabel?: string;
+  /** Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. */
+  aggregateLabel?: string;
   bulkClearLabel?: string;
   virtualize?: boolean;
   rowHeight?: number;
@@ -159,6 +235,13 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   onColumnResize?: (detail: DataTableColumnResizeDetail) => void;
   onVirtualRangeChange?: (detail: DataTableVirtualRangeChangeDetail) => void;
   onColumnOrderChange?: (detail: DataTableColumnOrderChangeDetail) => void;
+  /**
+   * An edit was kept in a cell of a column with `data-editable`. With this handler the table leaves the cell to
+   * React: update your data and the new value renders. Without it, the table writes the value into the cell.
+   */
+  onCellEdit?: (detail: DataTableCellEditDetail) => void;
+  /** A row's detail row was opened or closed (its `[data-row-toggle]`, or `toggleRow()`). */
+  onRowToggle?: (detail: DataTableRowToggleDetail) => void;
   onBulkClear?: (detail: DataTableBulkClearDetail) => void;
 };
 
@@ -194,6 +277,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     draggableColumns,
     resizableColumns,
     bulkActionsLabel,
+    aggregateLabel,
     bulkClearLabel,
     virtualize,
     rowHeight,
@@ -209,6 +293,8 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onColumnResize,
     onVirtualRangeChange,
     onColumnOrderChange,
+    onCellEdit,
+    onRowToggle,
     onBulkClear,
     children,
     ...rest
@@ -256,6 +342,19 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       if (detail) onColumnOrderChange?.(detail);
     };
 
+    const onCellEditHandler = (event: Event) => {
+      const detail = (event as CustomEvent<DataTableCellEditDetail>).detail;
+      if (!detail || !onCellEdit) return;
+      // React owns the cells: the app's data decides what they show.
+      event.preventDefault();
+      onCellEdit(detail);
+    };
+
+    const onRowToggleHandler = (event: Event) => {
+      const detail = (event as CustomEvent<DataTableRowToggleDetail>).detail;
+      if (detail) onRowToggle?.(detail);
+    };
+
     const onBulkClearHandler = (event: Event) => {
       const detail = (event as CustomEvent<DataTableBulkClearDetail>).detail;
       if (detail) onBulkClear?.(detail);
@@ -269,7 +368,11 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     el.addEventListener('virtual-range-change', onVirtualRangeHandler as EventListener);
     el.addEventListener('column-order-change', onColumnOrderHandler as EventListener);
     el.addEventListener('bulk-clear', onBulkClearHandler as EventListener);
+    el.addEventListener('cell-edit', onCellEditHandler as EventListener);
+    el.addEventListener('row-toggle', onRowToggleHandler as EventListener);
     return () => {
+      el.removeEventListener('row-toggle', onRowToggleHandler as EventListener);
+      el.removeEventListener('cell-edit', onCellEditHandler as EventListener);
       el.removeEventListener('sort-change', onSortHandler as EventListener);
       el.removeEventListener('row-select', onRowHandler as EventListener);
       el.removeEventListener('page-change', onPageHandler as EventListener);
@@ -287,7 +390,9 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     onColumnResize,
     onVirtualRangeChange,
     onColumnOrderChange,
-    onBulkClear
+    onBulkClear,
+    onCellEdit,
+    onRowToggle
   ]);
 
   const filtersAttr =
@@ -353,6 +458,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       ...(draggableColumns ? { 'draggable-columns': '' } : {}),
       ...(resizableColumns ? { 'resizable-columns': '' } : {}),
       ...(bulkActionsLabel ? { 'bulk-actions-label': bulkActionsLabel } : {}),
+      ...(aggregateLabel !== undefined ? { 'aggregate-label': aggregateLabel } : {}),
       ...(bulkClearLabel ? { 'bulk-clear-label': bulkClearLabel } : {}),
       ...(virtualize ? { virtualize: '' } : {}),
       ...(typeof rowHeight === 'number' && Number.isFinite(rowHeight) ? { 'row-height': String(rowHeight) } : {}),

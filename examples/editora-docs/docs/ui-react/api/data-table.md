@@ -16,6 +16,7 @@ import { DataTable } from '@editora/ui-react';
 
 | Prop | Type | Description |
 | --- | --- | --- |
+| `aggregateLabel` | `string` | Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. |
 | `bordered` | `boolean` |   |
 | `bulkActionsLabel` | `string` |   |
 | `bulkClearLabel` | `string` |   |
@@ -36,12 +37,14 @@ import { DataTable } from '@editora/ui-react';
 | `loading` | `boolean` |   |
 | `multiSelect` | `boolean` |   |
 | `onBulkClear` | `(detail: DataTableBulkClearDetail) => void` |   |
+| `onCellEdit` | `(detail: DataTableCellEditDetail) => void` | An edit was kept in a cell of a column with `data-editable`. With this handler the table leaves the cell to React: update your data and the new value renders. Without it, the table writes the value into the cell. |
 | `onColumnOrderChange` | `(detail: DataTableColumnOrderChangeDetail) => void` |   |
 | `onColumnResize` | `(detail: DataTableColumnResizeDetail) => void` |   |
 | `onFilterChange` | `(detail: DataTableFilterChangeDetail) => void` |   |
 | `onNavigate` | `(detail: DataTableRowNavigateDetail) => void` | Runs before a row link (`<tr data-href>`) is followed. Call `detail.preventDefault()` to route it yourself; a surrounding NavigationProvider does this for every component at once. |
 | `onPageChange` | `(detail: DataTablePageChangeDetail) => void` |   |
 | `onRowSelect` | `(detail: DataTableRowSelectDetail) => void` |   |
+| `onRowToggle` | `(detail: DataTableRowToggleDetail) => void` | A row's detail row was opened or closed (its `[data-row-toggle]`, or `toggleRow()`). |
 | `onSortChange` | `(detail: DataTableSortChangeDetail) => void` |   |
 | `onVirtualRangeChange` | `(detail: DataTableVirtualRangeChangeDetail) => void` |   |
 | `overscan` | `number` |   |
@@ -70,6 +73,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 DataTable renders the `ui-data-table` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `bordered`, `bulk-actions-label`, `bulk-clear-label`, `column-order`, `compact`, `draggable-columns`, `elevation`, `empty-text`, `filter-column`, `filter-query`, `filters`, `headless`, `hidden-columns`, `hide-summary`, `hover`, `loading`, `multi-select`, `overscan`, `page`, `page-size`, `pagination-id`, `pin-columns`, `resizable-columns`, `row-height`, `selectable`, `server-side`, `shape`, `sortable`, `state`, `state-text`, `sticky-footer`, `sticky-header`, `striped`, `total-rows`, `variant`, `virtualize`
+**Attributes:** `aggregate-label`, `bordered`, `bulk-actions-label`, `bulk-clear-label`, `column-order`, `compact`, `draggable-columns`, `elevation`, `empty-text`, `filter-column`, `filter-query`, `filters`, `headless`, `hidden-columns`, `hide-summary`, `hover`, `loading`, `multi-select`, `overscan`, `page`, `page-size`, `pagination-id`, `pin-columns`, `resizable-columns`, `row-height`, `selectable`, `server-side`, `shape`, `sortable`, `state`, `state-text`, `sticky-footer`, `sticky-header`, `striped`, `total-rows`, `variant`, `virtualize`
 
-**Events:** `bulk-clear`, `column-order-change`, `column-resize`, `filter-change`, `page-change`, `row-select`, `sort-change`, `virtual-range-change`
+**Events:** `bulk-clear`, `cell-edit`, `column-order-change`, `column-resize`, `filter-change`, `page-change`, `row-select`, `row-toggle`, `sort-change`, `virtual-range-change`

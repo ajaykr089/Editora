@@ -775,7 +775,9 @@ declare module 'svelte/elements' {
       /** Width of the label column (a CSS length; a number is px). Default 10rem. */
       'label-width'?: number | `${number}` | string | true | null;
     };
-    'ui-data-table': Omit<HTMLAttributes<HTMLElement>, 'bordered' | 'bulk-actions-label' | 'bulk-clear-label' | 'column-order' | 'compact' | 'draggable-columns' | 'elevation' | 'empty-text' | 'filter-column' | 'filter-query' | 'filters' | 'headless' | 'hidden-columns' | 'hide-summary' | 'hover' | 'loading' | 'multi-select' | 'overscan' | 'page' | 'page-size' | 'pagination-id' | 'pin-columns' | 'resizable-columns' | 'row-height' | 'selectable' | 'server-side' | 'shape' | 'sortable' | 'state' | 'state-text' | 'sticky-footer' | 'sticky-header' | 'striped' | 'total-rows' | 'variant' | 'virtualize'> & {
+    'ui-data-table': Omit<HTMLAttributes<HTMLElement>, 'aggregate-label' | 'bordered' | 'bulk-actions-label' | 'bulk-clear-label' | 'column-order' | 'compact' | 'draggable-columns' | 'elevation' | 'empty-text' | 'filter-column' | 'filter-query' | 'filters' | 'headless' | 'hidden-columns' | 'hide-summary' | 'hover' | 'loading' | 'multi-select' | 'overscan' | 'page' | 'page-size' | 'pagination-id' | 'pin-columns' | 'resizable-columns' | 'row-height' | 'selectable' | 'server-side' | 'shape' | 'sortable' | 'state' | 'state-text' | 'sticky-footer' | 'sticky-header' | 'striped' | 'total-rows' | 'variant' | 'virtualize'> & {
+      /** Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. */
+      'aggregate-label'?: string | true | null;
       bordered?: boolean | '' | 'true' | 'false' | null;
       'bulk-actions-label'?: string | true | null;
       'bulk-clear-label'?: string | true | null;
@@ -817,6 +819,8 @@ declare module 'svelte/elements' {
       virtualize?: boolean | '' | 'true' | 'false' | null;
       'on:bulk-clear'?: (event: CustomEvent) => void;
       'onbulk-clear'?: (event: CustomEvent) => void;
+      'on:cell-edit'?: (event: CustomEvent) => void;
+      'oncell-edit'?: (event: CustomEvent) => void;
       'on:column-order-change'?: (event: CustomEvent) => void;
       'oncolumn-order-change'?: (event: CustomEvent) => void;
       'on:column-resize'?: (event: CustomEvent) => void;
@@ -827,6 +831,8 @@ declare module 'svelte/elements' {
       'onpage-change'?: (event: CustomEvent) => void;
       'on:row-select'?: (event: CustomEvent) => void;
       'onrow-select'?: (event: CustomEvent) => void;
+      'on:row-toggle'?: (event: CustomEvent) => void;
+      'onrow-toggle'?: (event: CustomEvent) => void;
       'on:sort-change'?: (event: CustomEvent) => void;
       'onsort-change'?: (event: CustomEvent) => void;
       'on:virtual-range-change'?: (event: CustomEvent) => void;

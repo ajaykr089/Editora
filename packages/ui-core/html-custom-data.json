@@ -4255,6 +4255,10 @@
       "description": "Editora <ui-data-table> element.",
       "attributes": [
         {
+          "name": "aggregate-label",
+          "description": "Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`."
+        },
+        {
           "name": "bordered",
           "valueSet": "v"
         },

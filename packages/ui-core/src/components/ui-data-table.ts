@@ -711,6 +711,46 @@ const lightDomStyle = `
       color: HighlightText;
     }
   }
+
+  /* Detail rows (tr[data-detail-row] after a row, opened by its [data-row-toggle]). */
+  /* The totals row's label lines up with its column's text, not centred as a th would be. */
+  ui-data-table > table tfoot th[data-aggregate-label]:not([data-align]) {
+    text-align: start;
+  }
+  ui-data-table:not([headless]) > table tbody tr[data-detail-row] > td {
+    background: var(--ui-data-table-header-bg);
+  }
+  ui-data-table > table [data-row-toggle] {
+    cursor: pointer;
+  }
+
+  /* Editable cells (data-editable on the column header): double-click, or Enter / F2, edits. */
+  ui-data-table > table tbody td[data-editable-cell] {
+    cursor: text;
+  }
+  ui-data-table > table tbody td[data-editable-cell]:focus-visible {
+    outline: var(--ui-ring-width, 2px) solid var(--ui-ring-color, var(--ui-data-table-focus-ring, #2563eb));
+    outline-offset: -2px;
+  }
+  ui-data-table > table tbody td[data-editing] {
+    padding-block: 2px;
+  }
+  ui-data-table > table .ui-data-table-editor {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 6ch;
+    margin: 0;
+    padding: 3px 6px;
+    border: 1px solid var(--ui-data-table-focus-ring, #2563eb);
+    border-radius: 4px;
+    background: var(--ui-color-surface, #ffffff);
+    color: inherit;
+    font: inherit;
+  }
+  ui-data-table > table .ui-data-table-editor:focus {
+    outline: var(--ui-ring-width, 2px) solid var(--ui-ring-color, var(--ui-data-table-focus-ring, #2563eb));
+    outline-offset: 1px;
+  }
 `;
 
 function ensureDataTableLightDomStyle() {
@@ -748,6 +788,133 @@ function normalizeSortValue(value: string): string | number {
 
 type SortDirection = 'asc' | 'desc';
 type DataTableState = 'idle' | 'loading' | 'error' | 'success';
+
+/** Which rows an export takes. */
+export type DataTableExportRows = 'filtered' | 'all' | 'selected' | 'page';
+
+export interface DataTableExportOptions {
+  /**
+   * `'filtered'` (default): every row that passes the filter, on every page, in the current sort order.
+   * `'all'`: every row, filtered or not. `'selected'`: the selected rows. `'page'`: the rows on the current page.
+   */
+  rows?: DataTableExportRows;
+  /** `'visible'` (default) leaves out hidden columns; `'all'` includes them. */
+  columns?: 'visible' | 'all';
+}
+
+export interface DataTableCsvOptions extends DataTableExportOptions {
+  /** Include the header row. Default true. */
+  header?: boolean;
+  /** Field separator. Default `','`; `';'` suits Excel in locales that write decimals with a comma. */
+  delimiter?: string;
+  /**
+   * Prefix cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return with `'`, so a spreadsheet does not
+   * run them as formulas (CSV injection). Plain numbers such as `-12.5` are left alone. Default true.
+   */
+  escapeFormulas?: boolean;
+}
+
+export interface DataTableExportData {
+  /** Column keys (`data-key`, else from the header text). */
+  keys: string[];
+  /** Column headings as shown (`data-export-label` overrides). */
+  headers: string[];
+  /** One array of cell values per row, in column order. */
+  rows: string[][];
+}
+
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^[-+]?(\d[\d,]*(\.\d+)?|\.\d+)(e[-+]?\d+)?%?$/i;
+
+function columnKey(header: HTMLTableCellElement | undefined, index: number): string {
+  const key = (header?.getAttribute('data-key') || getCellText(header || undefined) || `col_${index + 1}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return key || `col_${index + 1}`;
+}
+
+/** A footer total: one of these on a header's `data-aggregate`. */
+export type DataTableAggregate = 'sum' | 'avg' | 'min' | 'max' | 'count';
+const AGGREGATES = new Set<string>(['sum', 'avg', 'min', 'max', 'count']);
+let detailIds = 0;
+
+export interface DataTableAggregateValue {
+  type: DataTableAggregate;
+  /** The total, or null when no row has a number in the column (`count` is never null). */
+  value: number | null;
+  /** The total as shown in the footer. */
+  text: string;
+}
+
+/**
+ * A cell's number: its `data-value`, else its text read as a number ("€1,200.50", "(12)", "45%", "1.234,5").
+ * NaN when there is none.
+ */
+function cellNumber(cell: HTMLTableCellElement | undefined): number {
+  if (!cell) return NaN;
+  const explicit = cell.getAttribute('data-value');
+  if (explicit !== null && explicit.trim() !== '') return Number(explicit);
+  let text = getCellText(cell).replace(/[\s\u00A0\u202F]/g, '');
+  if (!text) return NaN;
+  const negative = /^\(.*\)$/.test(text) || /^[^\d]*-/.test(text);
+  text = text.replace(/[^\d.,]/g, '');
+  if (!text) return NaN;
+  // "1.234,5" and "1234,5" write decimals with a comma; "1,234.5" and "1,234" group with it.
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text) || /^\d+,\d{1,2}$/.test(text)) text = text.replace(/\./g, '').replace(',', '.');
+  else text = text.replace(/,/g, '');
+  const value = Number(text);
+  return Number.isNaN(value) ? NaN : negative ? -value : value;
+}
+
+/**
+ * Puts an edited value in a cell. A cell with one piece of text keeps its markup and only that text changes (so a
+ * framework that rendered it still holds the same node); `data-value` follows when the cell has one.
+ */
+function setCellValue(cell: HTMLTableCellElement, value: string) {
+  if (cell.hasAttribute('data-value')) cell.setAttribute('data-value', value);
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (node.data.trim() !== '') texts.push(node);
+  }
+  if (texts.length === 1) texts[0].data = value;
+  else cell.textContent = value;
+}
+
+function formatAggregate(value: number | null, format: string, decimals: string | null, locale: string | undefined): string {
+  if (value === null) return '';
+  const options: Intl.NumberFormatOptions = {};
+  const digits = decimals !== null && /^\d+$/.test(decimals) ? Number(decimals) : null;
+  const [kind, currency] = format.split(':');
+  if (kind === 'currency' && currency) {
+    options.style = 'currency';
+    options.currency = currency.toUpperCase();
+  } else if (kind === 'percent') {
+    options.style = 'unit';
+    options.unit = 'percent';
+  } else if (kind === 'integer') {
+    options.maximumFractionDigits = 0;
+  } else if (digits === null) {
+    options.maximumFractionDigits = 2;
+  }
+  if (digits !== null) {
+    options.minimumFractionDigits = digits;
+    options.maximumFractionDigits = digits;
+  }
+  try {
+    return new Intl.NumberFormat(locale, options).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function csvField(value: string, delimiter: string, escapeFormulas: boolean): string {
+  let text = value;
+  if (escapeFormulas && FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
+  if (text.includes('"') || text.includes(delimiter) || /[\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
 
 const DATA_TABLE_VISUAL_ONLY_ATTRS = new Set([
   'sticky-header',
@@ -809,7 +976,8 @@ export class UIDataTable extends ElementBase {
       'hide-summary',
       'server-side',
       'total-rows',
-      'hidden-columns'
+      'hidden-columns',
+      'aggregate-label'
     ];
   }
 
@@ -818,6 +986,19 @@ export class UIDataTable extends ElementBase {
   private _sortColumnIndex = -1;
   private _sortDirection: SortDirection = 'asc';
   private _selectedRows = new Set<HTMLTableRowElement>();
+  /** The cell being edited, its editor, and what it held before. */
+  private _editing: {
+    cell: HTMLTableCellElement;
+    row: HTMLTableRowElement;
+    header: HTMLTableCellElement;
+    columnIndex: number;
+    editor: HTMLInputElement | HTMLSelectElement;
+    original: Node[];
+    previous: string;
+  } | null = null;
+  /** The editable cell that holds the table's one Tab stop among editable cells. */
+  private _activeEditableCell: HTMLTableCellElement | null = null;
+  private _syncAfterEdit = false;
   private _isSyncing = false;
   private _isSettingPage = false;
   private _isSettingColumnOrder = false;
@@ -855,6 +1036,7 @@ export class UIDataTable extends ElementBase {
     this._onClick = this._onClick.bind(this);
     this._onAuxClick = this._onAuxClick.bind(this);
     this._onKeyDown = this._onKeyDown.bind(this);
+    this._onDblClick = this._onDblClick.bind(this);
     this._onPaginationChange = this._onPaginationChange.bind(this);
     this._onPointerDown = this._onPointerDown.bind(this);
     this._onPointerMove = this._onPointerMove.bind(this);
@@ -873,20 +1055,28 @@ export class UIDataTable extends ElementBase {
     this.addEventListener('click', this._onClick as EventListener);
     this.addEventListener('auxclick', this._onAuxClick as EventListener);
     this.addEventListener('keydown', this._onKeyDown as EventListener);
+    this.addEventListener('dblclick', this._onDblClick as EventListener);
     this.addEventListener('pointerdown', this._onPointerDown as EventListener);
     this.addEventListener('dragstart', this._onDragStart as EventListener);
     this.addEventListener('dragover', this._onDragOver as EventListener);
     this.addEventListener('drop', this._onDrop as EventListener);
     this.addEventListener('dragend', this._onDragEnd as EventListener);
 
-    this._observer = new MutationObserver(() => {
+    this._observer = new MutationObserver((records) => {
       if (this._isSyncing) return;
+      // Putting the editor in a cell and taking it out again are the table's own changes.
+      const editing = this._editing;
+      if (editing && records.every((record) => editing.cell === record.target || editing.cell.contains(record.target))) return;
       this._queueSyncStructure();
     });
     this._observer.observe(this, {
       childList: true,
       subtree: true,
-      characterData: true
+      characterData: true,
+      // Footer totals follow the headers' settings and the cells' data-value. The table writes these only when they
+      // change, so its own updates settle after one pass.
+      attributes: true,
+      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-value', 'data-editable', 'data-expanded']
     });
 
     this._syncPaginationBinding();
@@ -896,6 +1086,7 @@ export class UIDataTable extends ElementBase {
     this.removeEventListener('click', this._onClick as EventListener);
     this.removeEventListener('auxclick', this._onAuxClick as EventListener);
     this.removeEventListener('keydown', this._onKeyDown as EventListener);
+    this.removeEventListener('dblclick', this._onDblClick as EventListener);
     this.removeEventListener('pointerdown', this._onPointerDown as EventListener);
     this.removeEventListener('dragstart', this._onDragStart as EventListener);
     this.removeEventListener('dragover', this._onDragOver as EventListener);
@@ -1026,11 +1217,21 @@ export class UIDataTable extends ElementBase {
 
   private _queueSyncStructure() {
     if (!this.isConnected) return;
+    // Filtering reads the cells' text, and the edited cell holds an editor: wait until the edit ends.
+    if (this._editing) {
+      this._syncAfterEdit = true;
+      return;
+    }
     if (this._syncRaf) return;
     this._syncRaf = requestAnimationFrame(() => {
       this._syncRaf = 0;
       this._syncStructure();
     });
+  }
+
+  /** A row's detail row (`data-detail-row`): shown under it, not a row of data. */
+  private _isDetailRow(row: HTMLTableRowElement): boolean {
+    return row.hasAttribute('data-detail-row');
   }
 
   private _isVirtualSpacerRow(row: HTMLTableRowElement): boolean {
@@ -1079,7 +1280,9 @@ export class UIDataTable extends ElementBase {
   private _hasDataRows(): boolean {
     const body = this._table?.tBodies?.[0];
     if (!body) return false;
-    return Array.from(body.rows).some((row) => row !== this._virtualTopSpacer && row !== this._virtualBottomSpacer && row.cells.length > 0);
+    return Array.from(body.rows).some(
+      (row) => row !== this._virtualTopSpacer && row !== this._virtualBottomSpacer && !this._isDetailRow(row) && row.cells.length > 0
+    );
   }
 
   private _syncStateBar() {
@@ -1279,7 +1482,7 @@ export class UIDataTable extends ElementBase {
     if (!this._table) return [];
     const tbody = this._table.tBodies[0];
     if (!tbody) return [];
-    return Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row));
+    return Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row));
   }
 
   private _headerCells(): HTMLTableCellElement[] {
@@ -1335,7 +1538,9 @@ export class UIDataTable extends ElementBase {
     const { left, right } = this._parsePinColumns(headers);
     if (!left.length && !right.length) return;
 
-    const allRows = Array.from(this._table.rows).filter((row) => !this._isVirtualSpacerRow(row as HTMLTableRowElement));
+    const allRows = Array.from(this._table.rows).filter(
+      (row) => !this._isVirtualSpacerRow(row as HTMLTableRowElement) && !this._isDetailRow(row as HTMLTableRowElement)
+    );
 
     let leftOffset = 0;
     left.forEach((columnIndex, idx) => {
@@ -1408,7 +1613,7 @@ export class UIDataTable extends ElementBase {
     const orderedHeaders = indices.map((index) => headers[index]);
     orderedHeaders.forEach((cell) => theadRow.appendChild(cell));
 
-    Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row)).forEach((row) => {
+    Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row)).forEach((row) => {
       const cells = Array.from(row.cells);
       const orderedCells = indices.map((index) => cells[index]).filter(Boolean);
       orderedCells.forEach((cell) => row.appendChild(cell));
@@ -1438,7 +1643,7 @@ export class UIDataTable extends ElementBase {
     orderedHeaders.forEach((cell) => theadRow.appendChild(cell));
 
     Array.from(tbody.rows)
-      .filter((row) => !this._isVirtualSpacerRow(row))
+      .filter((row) => !this._isVirtualSpacerRow(row) && !this._isDetailRow(row))
       .forEach((row) => {
         const cells = Array.from(row.cells);
         const orderedCells = order.map((index) => cells[index]).filter(Boolean);
@@ -1601,6 +1806,7 @@ export class UIDataTable extends ElementBase {
       }
 
       this._applyColumnOrder();
+      this._ensureAggregateRow();
       this._applyHiddenColumns();
       this._syncFitWidth();
       this._syncHeaderState();
@@ -1617,6 +1823,7 @@ export class UIDataTable extends ElementBase {
       }
       this._applyVirtualization(false);
       this._syncRowSelectionState();
+      this._syncEditableCells();
       this._updateBulkActions();
       this._updateSummary();
       this._syncPaginationElement();
@@ -1715,6 +1922,9 @@ export class UIDataTable extends ElementBase {
     this._filteredRows = this._totalRows;
     this._serverRowCount = rows.length;
     this._table?.setAttribute('aria-rowcount', String(this._totalRows));
+    // The server holds the other pages: totals cover the rows the table has.
+    this._updateAggregates(rows);
+    queueMicrotask(() => this._syncDetailRows());
     this._pageCount = known ? Math.max(1, Math.ceil(total / this._pageSize)) : Math.max(1, desiredPage);
     this._page = Math.min(this._pageCount, Math.max(1, desiredPage));
     if (this._page !== desiredPage) this._setPageAttribute(this._page);
@@ -1756,6 +1966,7 @@ export class UIDataTable extends ElementBase {
       if (index >= 0) hidden.add(index);
     });
     Array.from(this._table.rows).forEach((row) => {
+      if (this._isDetailRow(row as HTMLTableRowElement)) return;
       Array.from(row.cells).forEach((cell, index) => {
         if (hidden.has(index)) {
           cell.hidden = true;
@@ -1795,6 +2006,7 @@ export class UIDataTable extends ElementBase {
 
     const start = (this._page - 1) * this._pageSize;
     const end = start + this._pageSize;
+    this._updateAggregates(filteredRows);
     const filteredSet = new Set(filteredRows);
     rows.forEach((row) => {
       const matched = filteredSet.has(row);
@@ -1815,6 +2027,7 @@ export class UIDataTable extends ElementBase {
       else row.removeAttribute('data-hidden-by-page');
       row.setAttribute('aria-rowindex', String(index + 1));
     });
+    this._syncDetailRows();
 
     if (emitChange) {
       const total = filteredRows.length;
@@ -2112,7 +2325,7 @@ export class UIDataTable extends ElementBase {
     const nextWidth = Math.max(72, Math.round(width));
     this._columnWidths.set(columnIndex, nextWidth);
 
-    const rows = Array.from(this._table.rows);
+    const rows = Array.from(this._table.rows).filter((row) => !this._isDetailRow(row as HTMLTableRowElement));
     rows.forEach((row) => {
       const cell = row.cells[columnIndex] as HTMLTableCellElement | undefined;
       if (!cell) return;
@@ -2279,11 +2492,7 @@ export class UIDataTable extends ElementBase {
     const result: Record<string, string> = {};
     cells.forEach((cell, index) => {
       const header = headers[index];
-      const key = (header?.getAttribute('data-key') || getCellText(header || undefined) || `col_${index + 1}`)
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '_')
-        .replace(/^_+|_+$/g, '');
-      result[key || `col_${index + 1}`] = getCellText(cell);
+      result[columnKey(header, index)] = getCellText(cell);
     });
     return result;
   }
@@ -2411,7 +2620,8 @@ export class UIDataTable extends ElementBase {
     }
 
     // Server-side, the server sorts: report the change and leave the rows as they are.
-    const rows = this._isServerSide() ? [] : Array.from(tbody.rows).filter((row) => !this._isVirtualSpacerRow(row));
+    const details = this._detailRowsByParent();
+    const rows = this._isServerSide() ? [] : this._bodyRows();
     const sorted = rows
       .map((row, rowIndex) => ({
         row,
@@ -2429,7 +2639,11 @@ export class UIDataTable extends ElementBase {
       })
       .map((x) => x.row);
 
-    sorted.forEach((row) => tbody.appendChild(row));
+    sorted.forEach((row) => {
+      tbody.appendChild(row);
+      const detail = details.get(row);
+      if (detail) tbody.appendChild(detail);
+    });
 
     this._syncHeaderState();
     this._applyPagination(false);
@@ -2540,6 +2754,27 @@ export class UIDataTable extends ElementBase {
     if (target.closest('th') && Date.now() < this._ignoreHeaderClickUntil) return;
     if (this._isInteractionBlocked()) return;
 
+    // A row's [data-row-toggle] opens or closes its detail row; clicks inside a detail row belong to its content.
+    const toggle = target.closest('[data-row-toggle]') as HTMLElement | null;
+    if (toggle && this._table.contains(toggle)) {
+      const row = toggle.closest('tbody tr') as HTMLTableRowElement | null;
+      if (row && !this._isDetailRow(row)) {
+        event.preventDefault();
+        this._setRowExpanded(row, row.getAttribute('data-expanded') !== 'true', true);
+        return;
+      }
+    }
+    const inDetail = target.closest('tbody tr[data-detail-row]');
+    if (inDetail && this._table.contains(inDetail)) return;
+
+    // An editable cell takes the click: it is focused (ready for Enter or a double-click), and the row is neither
+    // selected nor followed as a link, so editing never navigates away by accident.
+    const editableCell = target.closest('td[data-editable-cell]') as HTMLTableCellElement | null;
+    if (editableCell && this._table.contains(editableCell)) {
+      if (!this._editing || this._editing.cell !== editableCell) this._focusEditableCell(editableCell);
+      return;
+    }
+
     // Checkboxes the app puts in its table: data-row-select in a row toggles that row (adding to
     // the selection), data-select-all in the header selects or clears the rows on the page.
     if (this.hasAttribute('selectable')) {
@@ -2637,6 +2872,29 @@ export class UIDataTable extends ElementBase {
     }
 
     if (this._isInteractionBlocked()) return;
+
+    const editableCell = target.matches?.('td[data-editable-cell]') ? (target as HTMLTableCellElement) : null;
+    if (editableCell && this._table.contains(editableCell) && !this._editing) {
+      if (key === 'Enter' || key === 'F2') {
+        event.preventDefault();
+        event.stopPropagation();
+        this._startEdit(editableCell);
+        return;
+      }
+      const rtl = this._isRtl();
+      const moves: Record<string, 'left' | 'right' | 'up' | 'down'> = {
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: rtl ? 'right' : 'left',
+        ArrowRight: rtl ? 'left' : 'right',
+      };
+      if (moves[key]) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._moveEditableFocus(editableCell, moves[key]);
+        return;
+      }
+    }
 
     const th = target.closest('th') as HTMLTableCellElement | null;
     if (th && this._table.contains(th)) {
@@ -2741,6 +2999,457 @@ export class UIDataTable extends ElementBase {
 
     const clearButton = bulk.querySelector('.bulk-clear') as HTMLButtonElement | null;
     if (clearButton) clearButton.textContent = clearLabel;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Detail rows: a `<tr data-detail-row>` right after a row holds more about it, shown when the row is expanded (a
+  // `[data-row-toggle]` button in the row, `data-expanded="true"` on it, or toggleRow()). It follows its row through
+  // sorting, filtering and paging, and is not a row of data (not selected, exported, totalled or edited).
+
+  private _detailRowsByParent(): Map<HTMLTableRowElement, HTMLTableRowElement> {
+    const map = new Map<HTMLTableRowElement, HTMLTableRowElement>();
+    const tbody = this._table?.tBodies[0];
+    if (!tbody) return map;
+    let parent: HTMLTableRowElement | null = null;
+    for (const row of Array.from(tbody.rows)) {
+      if (this._isVirtualSpacerRow(row)) continue;
+      if (this._isDetailRow(row)) {
+        if (parent && !map.has(parent)) map.set(parent, row);
+      } else {
+        parent = row;
+      }
+    }
+    return map;
+  }
+
+  private _syncDetailRows() {
+    const details = this._detailRowsByParent();
+    if (!details.size) return;
+    const span = Math.max(1, this._headerCells().filter((header) => !header.hidden).length);
+    details.forEach((detail, parent) => {
+      const expanded = parent.getAttribute('data-expanded') === 'true';
+      const show = expanded && !parent.hidden;
+      if (detail.hidden === show) detail.hidden = !show;
+      if (!detail.id) detail.id = `ui-data-table-detail-${++detailIds}`;
+      const cell = detail.cells[0];
+      if (cell && detail.cells.length === 1 && cell.colSpan !== span) cell.colSpan = span;
+      parent.querySelectorAll('[data-row-toggle]').forEach((toggle) => {
+        if (toggle.getAttribute('aria-expanded') !== String(expanded)) toggle.setAttribute('aria-expanded', String(expanded));
+        if (toggle.getAttribute('aria-controls') !== detail.id) toggle.setAttribute('aria-controls', detail.id);
+      });
+    });
+  }
+
+  private _setRowExpanded(row: HTMLTableRowElement, expanded: boolean, emit: boolean) {
+    if ((row.getAttribute('data-expanded') === 'true') === expanded) return;
+    if (expanded) row.setAttribute('data-expanded', 'true');
+    else row.removeAttribute('data-expanded');
+    this._syncDetailRows();
+    if (emit) {
+      this.dispatchEvent(
+        new CustomEvent('row-toggle', {
+          bubbles: true,
+          detail: {
+            rowIndex: this._bodyRows().indexOf(row),
+            rowId: row.getAttribute('data-id') ?? row.getAttribute('data-row-id') ?? (row.id || undefined),
+            expanded,
+          },
+        })
+      );
+    }
+  }
+
+  /** Opens or closes a row's detail row (toggles when `open` is left out). Rows are counted as in the markup. */
+  toggleRow(rowIndex: number, open?: boolean): boolean {
+    const row = this._bodyRows()[rowIndex];
+    if (!row || !this._detailRowsByParent().has(row)) return false;
+    this._setRowExpanded(row, open ?? row.getAttribute('data-expanded') !== 'true', true);
+    return true;
+  }
+
+  expandAllRows(): void {
+    this._detailRowsByParent().forEach((_detail, row) => this._setRowExpanded(row, true, true));
+  }
+
+  collapseAllRows(): void {
+    this._detailRowsByParent().forEach((_detail, row) => this._setRowExpanded(row, false, true));
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Editing: `data-editable` on a column's header makes its cells editable. Double-click a cell, or focus it and
+  // press Enter or F2; Enter keeps the edit, Escape drops it, Tab keeps it and moves on. A cancelable `cell-edit`
+  // event comes first: prevent it to reject the value, or to update the cell yourself (React does).
+
+  private _editableColumns(): boolean[] {
+    return this._headerCells().map((header) => {
+      const value = header.getAttribute('data-editable');
+      return value !== null && value !== 'false';
+    });
+  }
+
+  private _syncEditableCells() {
+    const columns = this._editableColumns();
+    const any = columns.some(Boolean);
+    let first: HTMLTableCellElement | null = null;
+    let activeStillThere = false;
+    const editable: HTMLTableCellElement[] = [];
+    for (const row of this._bodyRows()) {
+      Array.from(row.cells).forEach((cell, index) => {
+        const isEditable = any && columns[index] && cell.getAttribute('data-editable') !== 'false' && !cell.hidden;
+        if (isEditable) {
+          if (!cell.hasAttribute('data-editable-cell')) cell.setAttribute('data-editable-cell', '');
+          editable.push(cell);
+          if (!row.hidden) {
+            if (!first) first = cell;
+            if (cell === this._activeEditableCell) activeStillThere = true;
+          }
+        } else if (cell.hasAttribute('data-editable-cell')) {
+          cell.removeAttribute('data-editable-cell');
+          cell.removeAttribute('tabindex');
+        }
+      });
+    }
+    // One Tab stop for all editable cells (the last one used, else the first on screen); arrow keys move between them.
+    const active = activeStillThere ? this._activeEditableCell : first;
+    this._activeEditableCell = active;
+    for (const cell of editable) {
+      const tabIndex = cell === active ? '0' : '-1';
+      if (cell.getAttribute('tabindex') !== tabIndex) cell.setAttribute('tabindex', tabIndex);
+    }
+  }
+
+  private _focusEditableCell(cell: HTMLTableCellElement) {
+    if (this._activeEditableCell && this._activeEditableCell !== cell) this._activeEditableCell.setAttribute('tabindex', '-1');
+    this._activeEditableCell = cell;
+    cell.setAttribute('tabindex', '0');
+    cell.focus();
+  }
+
+  private _visibleEditableGrid(): HTMLTableCellElement[][] {
+    return this._bodyRows()
+      .filter((row) => !row.hidden)
+      .map((row) => Array.from(row.cells).filter((cell) => cell.hasAttribute('data-editable-cell')) as HTMLTableCellElement[])
+      .filter((cells) => cells.length > 0);
+  }
+
+  /** Moves focus to the nearest editable cell in a direction ('next' and 'previous' wrap to the next row). */
+  private _moveEditableFocus(from: HTMLTableCellElement, direction: 'left' | 'right' | 'up' | 'down' | 'next' | 'previous'): boolean {
+    const grid = this._visibleEditableGrid();
+    const rowIndex = grid.findIndex((cells) => cells.includes(from));
+    if (rowIndex < 0) return false;
+    const cells = grid[rowIndex];
+    const index = cells.indexOf(from);
+    let target: HTMLTableCellElement | undefined;
+    if (direction === 'left') target = cells[index - 1];
+    else if (direction === 'right') target = cells[index + 1];
+    else if (direction === 'next') target = cells[index + 1] ?? grid[rowIndex + 1]?.[0];
+    else if (direction === 'previous') target = cells[index - 1] ?? grid[rowIndex - 1]?.at(-1);
+    else {
+      const next = grid[rowIndex + (direction === 'down' ? 1 : -1)];
+      // The same column, by its position among the cells of the row.
+      target = next?.find((cell) => cell.cellIndex === from.cellIndex) ?? next?.[Math.min(index, (next?.length ?? 1) - 1)];
+    }
+    if (!target) return false;
+    this._focusEditableCell(target);
+    return true;
+  }
+
+  private _onDblClick(event: MouseEvent) {
+    const target = event.target as HTMLElement | null;
+    const cell = target?.closest?.('td[data-editable-cell]') as HTMLTableCellElement | null;
+    if (!cell || !this._table?.contains(cell) || this._isInteractionBlocked()) return;
+    if (this._editing?.cell === cell) return;
+    event.preventDefault();
+    this._startEdit(cell);
+  }
+
+  /** Starts editing a cell (for code: the cell must be in an editable column). */
+  editCell(rowIndex: number, column: string | number): boolean {
+    const row = this._bodyRows()[rowIndex];
+    const index = this._resolveColumnIndex(this._headerCells(), column);
+    const cell = row?.cells[index] as HTMLTableCellElement | undefined;
+    if (!cell || !cell.hasAttribute('data-editable-cell')) return false;
+    this._startEdit(cell);
+    return true;
+  }
+
+  private _startEdit(cell: HTMLTableCellElement) {
+    if (this._editing) this._finishEdit(true, false);
+    const row = cell.parentElement as HTMLTableRowElement;
+    const columnIndex = cell.cellIndex;
+    const header = this._headerCells()[columnIndex];
+    if (!header) return;
+    const previous = cell.getAttribute('data-value') ?? getCellText(cell);
+    const kind = (header.getAttribute('data-editor') || 'text').toLowerCase();
+    let editor: HTMLInputElement | HTMLSelectElement;
+    if (kind === 'select') {
+      const select = document.createElement('select');
+      const options = (header.getAttribute('data-options') || '').split(',').map((option) => option.trim()).filter(Boolean);
+      if (!options.includes(previous)) options.unshift(previous);
+      for (const value of options) select.add(new Option(value, value));
+      select.value = previous;
+      editor = select;
+    } else {
+      const input = document.createElement('input');
+      input.type = kind === 'number' ? 'number' : 'text';
+      if (kind === 'number') input.step = 'any';
+      input.value = previous;
+      input.autocomplete = 'off';
+      editor = input;
+    }
+    editor.className = 'ui-data-table-editor';
+    editor.setAttribute('aria-label', header.getAttribute('data-export-label') ?? getCellText(header));
+
+    const original = Array.from(cell.childNodes);
+    this._editing = { cell, row, header, columnIndex, editor, original, previous };
+    cell.setAttribute('data-editing', '');
+    cell.replaceChildren(editor);
+
+    editor.addEventListener('keydown', (event) => {
+      const keyEvent = event as KeyboardEvent;
+      if (keyEvent.isComposing) return;
+      if (keyEvent.key === 'Enter' && !(editor instanceof HTMLSelectElement && keyEvent.altKey)) {
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        this._finishEdit(true, true);
+      } else if (keyEvent.key === 'Escape') {
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        this._finishEdit(false, true);
+      } else if (keyEvent.key === 'Tab') {
+        keyEvent.preventDefault();
+        keyEvent.stopPropagation();
+        this._finishEdit(true, false);
+        if (!this._moveEditableFocus(cell, keyEvent.shiftKey ? 'previous' : 'next')) this._focusEditableCell(cell);
+      }
+    });
+    // Clicking elsewhere keeps the edit, as in a spreadsheet.
+    editor.addEventListener('blur', () => {
+      if (this._editing?.editor === editor) this._finishEdit(true, false);
+    });
+    editor.focus();
+    if (editor instanceof HTMLInputElement) editor.select();
+  }
+
+  /** Ends the edit. With `commit`, a changed value goes through `cell-edit` and, unless that is prevented, into the cell. */
+  private _finishEdit(commit: boolean, refocus: boolean): boolean {
+    const editing = this._editing;
+    if (!editing) return false;
+    const { cell, row, header, columnIndex, editor, original, previous } = editing;
+    const value = editor.value;
+    // Clear the edit first: taking the editor out can fire its blur, which must not end the edit twice.
+    this._editing = null;
+    cell.replaceChildren(...original);
+    cell.removeAttribute('data-editing');
+    let changed = false;
+    if (commit && value !== previous) {
+      const accepted = this.dispatchEvent(
+        new CustomEvent('cell-edit', {
+          bubbles: true,
+          cancelable: true,
+          detail: {
+            rowIndex: this._bodyRows().indexOf(row),
+            rowId: row.getAttribute('data-id') ?? row.getAttribute('data-row-id') ?? (row.id || undefined),
+            columnIndex,
+            key: columnKey(header, columnIndex),
+            value,
+            previousValue: previous,
+            row: this._rowValues(row),
+          },
+        })
+      );
+      if (accepted && cell.isConnected) {
+        setCellValue(cell, value);
+        changed = true;
+      }
+    }
+    if (refocus && cell.isConnected) this._focusEditableCell(cell);
+    if (this._syncAfterEdit || changed) {
+      this._syncAfterEdit = false;
+      this._queueSyncStructure();
+    }
+    return changed;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Footer totals: `data-aggregate="sum"` (or avg, min, max, count) on a column's header adds a totals row in the
+  // footer, computed over the rows that pass the filter, on every page.
+
+  private _aggregateHeaders(): Array<{ header: HTMLTableCellElement; type: DataTableAggregate | null }> {
+    return this._headerCells().map((header) => {
+      const type = (header.getAttribute('data-aggregate') || '').trim().toLowerCase();
+      return { header, type: AGGREGATES.has(type) ? (type as DataTableAggregate) : null };
+    });
+  }
+
+  /** Builds (or removes) the totals row so its cells line up with the columns, before hiding and pinning apply. */
+  private _ensureAggregateRow() {
+    const table = this._table;
+    if (!table) return;
+    const columns = this._aggregateHeaders();
+    let row = table.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!columns.some((column) => column.type)) {
+      if (row) {
+        const foot = row.parentElement as HTMLTableSectionElement | null;
+        row.remove();
+        if (foot?.hasAttribute('data-ui-generated') && foot.rows.length === 0) foot.remove();
+      }
+      return;
+    }
+    let foot = table.tFoot;
+    if (!foot) {
+      foot = table.createTFoot();
+      foot.setAttribute('data-ui-generated', '');
+    }
+    if (!row) {
+      row = document.createElement('tr');
+      row.setAttribute('data-aggregate-row', '');
+      foot.appendChild(row);
+    }
+    // The label goes in the first column without a total that holds data (not the checkbox or actions column).
+    const labelIndex = columns.findIndex(
+      ({ header, type }) => !type && !header.querySelector('[data-select-all]') && header.getAttribute('data-export') !== 'false'
+    );
+    // Totals line up as their column does (data-align="end" on a numbers column).
+    const layout = columns.map(
+      ({ header, type }, index) =>
+        `${columnKey(header, index)}:${type || (index === labelIndex ? 'label' : '')}:${header.getAttribute('data-align') || ''}`
+    );
+    if (row.getAttribute('data-layout') !== layout.join('|') || row.cells.length !== columns.length) {
+      const cells = columns.map(({ header, type }, index) => {
+        const cell = document.createElement(index === labelIndex ? 'th' : 'td');
+        cell.setAttribute('data-key', columnKey(header, index));
+        if (index === labelIndex) {
+          cell.setAttribute('scope', 'row');
+          cell.setAttribute('data-aggregate-label', '');
+        }
+        if (type) cell.setAttribute('data-aggregate', type);
+        const align = header.getAttribute('data-align');
+        if (align) cell.setAttribute('data-align', align);
+        return cell;
+      });
+      row.replaceChildren(...cells);
+      row.setAttribute('data-layout', layout.join('|'));
+    }
+    const label = row.querySelector('[data-aggregate-label]');
+    const labelText = this.getAttribute('aggregate-label') ?? 'Total';
+    if (label && label.textContent !== labelText) label.textContent = labelText;
+  }
+
+  private _updateAggregates(rows: HTMLTableRowElement[]) {
+    const footRow = this._table?.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!footRow) return;
+    const locale = (this.closest('[lang]') as HTMLElement | null)?.lang || undefined;
+    this._aggregateHeaders().forEach(({ header, type }, index) => {
+      const cell = footRow.cells[index];
+      if (!type || !cell) return;
+      const values = rows.map((row) => cellNumber(row.cells[index])).filter((value) => !Number.isNaN(value));
+      let value: number | null;
+      if (type === 'count') value = rows.filter((row) => getCellText(row.cells[index]) !== '').length;
+      else if (!values.length) value = null;
+      else if (type === 'sum') value = values.reduce((total, next) => total + next, 0);
+      else if (type === 'avg') value = values.reduce((total, next) => total + next, 0) / values.length;
+      else if (type === 'min') value = Math.min(...values);
+      else value = Math.max(...values);
+      // Sums of decimals (0.1 + 0.2): round off the floating-point noise.
+      if (value !== null) value = Math.round(value * 1e10) / 1e10;
+      const format = type === 'count' ? 'integer' : header.getAttribute('data-aggregate-format') || 'number';
+      const text = formatAggregate(value, format, header.getAttribute('data-aggregate-decimals'), locale);
+      // Write only what changed: the table watches these, and an unchanged write would start another pass.
+      if (cell.textContent !== text) cell.textContent = text;
+      if (value === null) {
+        if (cell.hasAttribute('data-value')) cell.removeAttribute('data-value');
+      } else if (cell.getAttribute('data-value') !== String(value)) {
+        cell.setAttribute('data-value', String(value));
+      }
+    });
+  }
+
+  /** The footer totals by column key, as computed for the rows that pass the filter. */
+  getAggregates(): Record<string, DataTableAggregateValue> {
+    const result: Record<string, DataTableAggregateValue> = {};
+    const footRow = this._table?.querySelector('tfoot > tr[data-aggregate-row]') as HTMLTableRowElement | null;
+    if (!footRow) return result;
+    this._aggregateHeaders().forEach(({ header, type }, index) => {
+      if (!type) return;
+      const cell = footRow.cells[index];
+      const raw = cell?.getAttribute('data-value');
+      result[columnKey(header, index)] = { type, value: raw === null || raw === undefined ? null : Number(raw), text: cell?.textContent ?? '' };
+    });
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Export
+
+  /**
+   * The table as data, for a CSV, an Excel library or your own exporter: what you see (column order, sort, filter),
+   * not the markup. Cells give `data-export-value` if they have one, else their text. Columns with
+   * `data-export="false"` on their header (actions, row checkboxes) are left out, and so is the selection column.
+   */
+  getExportData(options: DataTableExportOptions = {}): DataTableExportData {
+    const headers = this._headerCells();
+    const columns = headers
+      .map((header, index) => ({ header, index }))
+      .filter(({ header }) => {
+        if (header.getAttribute('data-export') === 'false') return false;
+        if (header.querySelector('[data-select-all]')) return false;
+        if (options.columns !== 'all' && (header.hidden || header.hasAttribute('data-column-hidden'))) return false;
+        return true;
+      });
+    const rows = this._exportRows(options.rows ?? 'filtered');
+    const cellValue = (cell: HTMLTableCellElement | undefined) => {
+      if (!cell) return '';
+      const explicit = cell.getAttribute('data-export-value');
+      return explicit !== null ? explicit : getCellText(cell);
+    };
+    return {
+      keys: columns.map(({ header, index }) => columnKey(header, index)),
+      headers: columns.map(({ header }) => header.getAttribute('data-export-label') ?? getCellText(header)),
+      rows: rows.map((row) => columns.map(({ index }) => cellValue(row.cells[index]))),
+    };
+  }
+
+  /** The table as CSV text (RFC 4180: quoted where needed, CRLF line ends). */
+  toCsv(options: DataTableCsvOptions = {}): string {
+    const delimiter = options.delimiter ?? ',';
+    const escapeFormulas = options.escapeFormulas !== false;
+    const data = this.getExportData(options);
+    const lines = options.header === false ? data.rows : [data.headers, ...data.rows];
+    return lines.map((line) => line.map((value) => csvField(value, delimiter, escapeFormulas)).join(delimiter)).join('\r\n');
+  }
+
+  /**
+   * Downloads the table as a CSV file. The file starts with a byte order mark, so Excel reads accented and non-Latin
+   * text correctly. Returns false where there is no browser to download in.
+   */
+  exportCsv(filename = 'table.csv', options: DataTableCsvOptions = {}): boolean {
+    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;
+    const blob = new Blob(['\uFEFF', this.toCsv(options)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
+  }
+
+  private _exportRows(scope: DataTableExportRows): HTMLTableRowElement[] {
+    const rows = this._bodyRows();
+    switch (scope) {
+      case 'all':
+        return rows;
+      case 'selected':
+        return rows.filter((row) => this._selectedRows.has(row));
+      case 'page':
+        return rows.filter((row) => !row.hasAttribute('data-hidden-by-filter') && !row.hasAttribute('data-hidden-by-page'));
+      default:
+        return rows.filter((row) => !row.hasAttribute('data-hidden-by-filter'));
+    }
   }
 
   protected override shouldRenderOnAttributeChange(
