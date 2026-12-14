@@ -291,6 +291,11 @@ describe('ui-sortable: before-change waitUntil', () => {
       expect(a.shadowRoot.querySelector('.item[data-id="one"]')).toBeNull();
       expect(b.shadowRoot.querySelector('.item[data-id="one"]').getAttribute('data-pending')).toBe('true');
       expect(aLog).toEqual([]);
+      // The counts show the selection the move will leave: none here, the arriving card there.
+      const count = (el: any) => el.shadowRoot.querySelector('.selection-pill').textContent;
+      expect(count(a)).toBe('0');
+      expect(count(b)).toBe('1');
+      expect(b.shadowRoot.querySelector('.item[data-id="one"]').getAttribute('data-selected')).toBe('true');
 
       if (outcome === 'resolve') wait.resolve();
       else wait.reject();
@@ -306,6 +311,8 @@ describe('ui-sortable: before-change waitUntil', () => {
         expect(a.shadowRoot.querySelector('.item[data-id="one"]')).not.toBeNull();
         expect(b.shadowRoot.querySelector('.item[data-id="one"]')).toBeNull();
         expect([aLog.length, bLog.length]).toEqual([0, 0]);
+        expect(count(a)).toBe('1'); // the card is back, still selected
+        expect(count(b)).toBe('0');
       }
       a.remove();
       b.remove();

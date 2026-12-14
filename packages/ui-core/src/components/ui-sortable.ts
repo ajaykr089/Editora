@@ -2014,7 +2014,7 @@ export class UISortable extends ElementBase {
     const previousRects = this._measureItemShellRects();
 
     const draggingIds = new Set(this._draggingIds());
-    const selection = new Set(this._selection);
+    const selection = new Set(this._shownSelection());
     const useProjectedPreview = !!this._dragState?.keyboard;
     const projectedMove = useProjectedPreview ? this._projectedMoveResult() : null;
     const renderItems = projectedMove?.items || this._pending?.plan.items || this._items;
@@ -2023,7 +2023,7 @@ export class UISortable extends ElementBase {
     const recordsByList = buildRenderRecords(renderItems, selection, draggingIds, this.filterQuery, this.sort);
     const focusedId = this._resolvedFocusedId(recordsByList);
     const dragLocked = this._isDragLocked();
-    const selectionCount = this._selection.length;
+    const selectionCount = this._shownSelection().length;
     const allowNesting = this.getAttribute('allow-nesting') !== 'false';
     const dropIndicatorVisibility = this.getAttribute('drop-indicator-visibility') === 'always' ? 'always' : 'active';
     const dropzoneStyle = this._dropzoneStyle();
@@ -2472,7 +2472,8 @@ export class UISortable extends ElementBase {
   }
 
   private _syncSelectionVisualState(): void {
-    const selectedIds = new Set(this._selection);
+    const shown = this._shownSelection();
+    const selectedIds = new Set(shown);
     const showSelectionBadge = this.getAttribute('show-selection-badge') !== 'false';
     const reselected = new Set<string>();
     this.root.querySelectorAll<HTMLElement>('.item[data-id]').forEach((itemEl) => {
@@ -2497,13 +2498,13 @@ export class UISortable extends ElementBase {
     // A card drawn by a render function is told whether it is selected, so it is drawn again when that changes.
     if (reselected.size && this._renderItemFn) this._fillCustomTargets({ itemIds: reselected });
 
-    this.root.querySelector<HTMLElement>('.selection-summary')?.setAttribute('data-count', String(this._selection.length));
+    this.root.querySelector<HTMLElement>('.selection-summary')?.setAttribute('data-count', String(shown.length));
     const selectionPill = this.root.querySelector<HTMLElement>('.selection-pill');
-    if (selectionPill) selectionPill.textContent = String(this._selection.length);
+    if (selectionPill) selectionPill.textContent = String(shown.length);
 
     const selectionText = this.root.querySelector<HTMLElement>('.selection-text');
     if (selectionText) {
-      selectionText.textContent = this._selection.length === 1 ? this._t('selectedOne') : this._t('selectedMany');
+      selectionText.textContent = shown.length === 1 ? this._t('selectedOne') : this._t('selectedMany');
     }
   }
 
@@ -2817,7 +2818,7 @@ export class UISortable extends ElementBase {
     const placeholder = placeholderIds.has(item.id);
     const childrenHtml = placeholder ? '' : renderChildren(item.id);
     const hasVisibleChildren = hasItemMarkup(childrenHtml);
-    const selected = placeholder ? false : this._selection.includes(item.id);
+    const selected = placeholder ? false : this._shownSelection().includes(item.id);
     const dragging = placeholder ? false : draggingIds.has(item.id);
     const disabled = item.disabled;
     const handleDisabled = disabled || item.dragDisabled || this._isDragLocked();
@@ -4002,6 +4003,12 @@ export class UISortable extends ElementBase {
       if (!stale) announcer._announce(announcer._t('announceRejected'));
     };
     Promise.all(waits).then((results) => (results.some((result) => result === false) ? fail() : succeed()), fail);
+  }
+
+  // What the cards and the count show as selected: while a move waits, the selection it will leave, so a board the
+  // cards are leaving does not count cards it no longer shows.
+  private _shownSelection(): string[] {
+    return this._pending ? this._pending.plan.nextSelection : this._selection;
   }
 
   private _beginPending(plan: MovePlan, token: number): void {
