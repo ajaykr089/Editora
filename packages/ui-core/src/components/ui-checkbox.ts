@@ -209,6 +209,11 @@ const style = `
     transform: scale(1);
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control {
     box-shadow: var(--ui-checkbox-focus);
   }
@@ -315,6 +320,12 @@ const style = `
   }
 
   @media (forced-colors: active) {
+    /* Box-shadow rings are dropped in forced colours: keep a system outline. */
+    :host(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
     :host {
       --ui-checkbox-background: Canvas;
       --ui-checkbox-border: 1px solid CanvasText;

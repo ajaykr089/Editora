@@ -76,6 +76,11 @@ const style = `
     background: var(--ui-color-fill, color-mix(in srgb, var(--ui-toggle-active-bg) 8%, var(--ui-toggle-bg)));
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control {
     outline: var(--ui-ring-width, 2px) solid var(--ui-ring-color, var(--ui-toggle-focus));
     outline-offset: var(--ui-ring-offset, 2px);

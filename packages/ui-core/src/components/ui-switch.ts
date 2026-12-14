@@ -192,6 +192,11 @@ const style = `
     transform: scale(0.98);
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control,
   .control:focus-visible {
     outline: var(--ui-ring-width, 2px) solid var(--ui-ring-color, var(--ui-switch-focus));
