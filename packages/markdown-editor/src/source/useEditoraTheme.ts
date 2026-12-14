@@ -2,8 +2,9 @@ import { useEffect, useState, type RefObject } from 'react';
 
 export type EditoraTheme = 'light' | 'dark';
 
-/** The selectors `@editora/themes` recognises for its dark theme. */
-export const DARK_THEME_SELECTOR = '.dark, [data-theme="dark"], .editora-theme-dark';
+/** The selectors `@editora/themes` recognises for its dark theme, and the mark an Editora UI page in dark
+ *  mode carries (applySystemTheme sets data-ui-mode); without it the source pane stayed white there. */
+export const DARK_THEME_SELECTOR = '.dark, [data-theme="dark"], .editora-theme-dark, [data-ui-mode="dark"]';
 
 export const readEditoraTheme = (element: Element | null): EditoraTheme =>
   element?.closest(DARK_THEME_SELECTOR) ? 'dark' : 'light';
@@ -26,7 +27,7 @@ export function useEditoraTheme(ref: RefObject<HTMLElement>): EditoraTheme {
     if (typeof MutationObserver === 'undefined') return undefined;
     const observer = new MutationObserver(update);
     for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-      observer.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+      observer.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-ui-mode'] });
     }
     return () => observer.disconnect();
   }, [ref]);
