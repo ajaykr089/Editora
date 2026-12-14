@@ -68,8 +68,10 @@ const CLOCK_ICON = `
 const TIME_GRID_CSS = `
   .time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .time-grid[data-meridiem="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .time-grid > div { display: grid; gap: 4px; min-inline-size: 0; }
   .time-grid label { font-size: 11px; color: var(--ui-dp-muted, #526175); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
   .time-grid select {
+    inline-size: 100%;
     min-block-size: 34px;
     border: 1px solid color-mix(in srgb, var(--ui-dtp-border, #cbd5e1) 84%, transparent);
     border-radius: 8px;
