@@ -41,6 +41,7 @@ const style = `
     --ui-transfer-action-disabled-bg: color-mix(in srgb, var(--ui-transfer-panel-bg) 96%, transparent);
     --ui-transfer-action-disabled-color: color-mix(in srgb, var(--ui-transfer-muted) 72%, transparent);
     --ui-transfer-check-accent: var(--ui-transfer-accent);
+    --ui-transfer-check-on: var(--ui-color-foreground-on-primary, #ffffff);
     --ui-transfer-indicator-size: 18px;
     --ui-transfer-gap: 16px;
     --ui-transfer-shell-padding: 0px;
@@ -196,6 +197,7 @@ const style = `
 
   :host([tone="neutral"]) {
     --ui-transfer-accent: #334155;
+    --ui-transfer-check-on: #ffffff;
   }
 
   :host([tone="brand"]),
@@ -205,14 +207,17 @@ const style = `
 
   :host([tone="success"]) {
     --ui-transfer-accent: var(--ui-color-success, #15803d);
+    --ui-transfer-check-on: var(--ui-color-foreground-on-success, #ffffff);
   }
 
   :host([tone="warning"]) {
     --ui-transfer-accent: var(--ui-color-warning, #b45309);
+    --ui-transfer-check-on: #ffffff;
   }
 
   :host([tone="danger"]) {
     --ui-transfer-accent: var(--ui-color-danger, #dc2626);
+    --ui-transfer-check-on: var(--ui-color-foreground-on-danger, #ffffff);
   }
 
   :host([variant="soft"]) {
@@ -490,9 +495,11 @@ const style = `
     place-items: center;
     inline-size: 100%;
     block-size: 100%;
-    border-radius: 6px;
-    border: 1.5px solid color-mix(in srgb, var(--ui-transfer-check-accent) 24%, var(--ui-color-border, #cbd5e1));
-    background: color-mix(in srgb, var(--ui-transfer-panel-bg) 96%, transparent);
+    box-sizing: border-box;
+    border-radius: 4px;
+    /* Same 3:1 field border as ui-checkbox, so the box reads as a control. */
+    border: 1px solid var(--ui-color-field-border, color-mix(in srgb, var(--ui-transfer-text) 40%, var(--ui-transfer-panel-bg)));
+    background: var(--ui-color-surface, var(--ui-transfer-panel-bg));
     transition:
       background 160ms ease,
       border-color 160ms ease,
@@ -500,10 +507,10 @@ const style = `
   }
 
   .indicator-mark {
-    font-size: 12px;
-    line-height: 1;
-    font-weight: 800;
-    color: color-mix(in srgb, var(--ui-transfer-check-accent) 45%, var(--ui-transfer-text));
+    display: block;
+    inline-size: 12px;
+    block-size: 12px;
+    color: var(--ui-transfer-check-on);
     opacity: 0;
     transform: scale(0.85);
     transition:
@@ -511,10 +518,15 @@ const style = `
       transform 140ms ease;
   }
 
+  .indicator-mark svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
   .item[data-selected="true"] .indicator-box {
-    background: color-mix(in srgb, var(--ui-transfer-check-accent) 16%, var(--ui-transfer-panel-bg));
-    border-color: color-mix(in srgb, var(--ui-transfer-check-accent) 42%, var(--ui-color-border, #cbd5e1));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-transfer-check-accent) 10%, transparent);
+    background: var(--ui-transfer-check-accent);
+    border-color: var(--ui-transfer-check-accent);
   }
 
   .item[data-selected="true"] .indicator-mark {
@@ -529,7 +541,8 @@ const style = `
   }
 
   :host([selection-indicator="tick"]) .indicator-mark {
-    font-size: 15px;
+    inline-size: 15px;
+    block-size: 15px;
     color: color-mix(in srgb, var(--ui-transfer-check-accent) 45%, var(--ui-transfer-text));
   }
 
@@ -832,7 +845,7 @@ export class UITransferList extends ElementBase {
 
     const renderIndicator = () => {
       if (selectionIndicator === 'none') return '';
-      return `<span class="indicator" part="indicator" aria-hidden="true"><span class="indicator-box"><span class="indicator-mark">✓</span></span></span>`;
+      return `<span class="indicator" part="indicator" aria-hidden="true"><span class="indicator-box"><span class="indicator-mark"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></span>`;
     };
     const renderActionLabel = (label: string) => (showActionLabels ? `<span class="move-btn-text">${escapeHtml(label)}</span>` : '');
     const renderActionCount = (count: number) => (showActionCounts ? `<span class="move-btn-count">${count}</span>` : '');
