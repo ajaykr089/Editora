@@ -22,7 +22,7 @@ const itemGlyphStyle: React.CSSProperties = {
   justifyContent: 'center'
 };
 
-const panelStyle: React.CSSProperties = { color: '#1f2937',
+const panelStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   display: 'grid',
   gap: 16,
   padding: 28,
@@ -30,7 +30,7 @@ const panelStyle: React.CSSProperties = { color: '#1f2937',
   minBlockSize: 520,
   alignContent: 'space-between',
   background:
-    'radial-gradient(circle at top left, rgba(14, 165, 233, 0.16), transparent 36%), radial-gradient(circle at bottom right, rgba(37, 99, 235, 0.14), transparent 34%), linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%)',
+    'radial-gradient(circle at top left, rgba(14, 165, 233, 0.16), transparent 36%), radial-gradient(circle at bottom right, rgba(37, 99, 235, 0.14), transparent 34%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, var(--ui-color-surface-alt, #eef4ff) 100%)',
   border: '1px solid rgba(148, 163, 184, 0.24)',
   boxShadow: '0 24px 68px rgba(15, 23, 42, 0.12)'
 };
@@ -370,13 +370,13 @@ export const LogoOrbit = () => (
     >
       <Flex justify="center">
         <div
-          style={{ color: '#1f2937',
+          style={{ color: 'var(--ui-color-text, #1f2937)',
             padding: 24,
             minBlockSize: 620,
             inlineSize: '100%',
             display: 'grid',
             placeItems: 'center',
-            background: 'linear-gradient(180deg, #ffffff 0%, #fafafa 100%)'
+            background: 'linear-gradient(180deg, var(--ui-color-surface, #ffffff) 0%, var(--ui-color-surface, #fafafa) 100%)'
           }}
         >
           <Orbiter

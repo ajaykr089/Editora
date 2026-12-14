@@ -97,13 +97,13 @@ export const ThemeSwitcherEditorOnly: Story = {
         </Box>
 
         <Grid style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          <div data-theme={themeA} style={{ padding: '10px', borderRadius: '8px', background: themeA === 'dark' ? '#0b1220' : themeA === 'acme' ? '#eef4fb' : '#ffffff' }}>
-            <h4 style={{ margin: '0 0 8px 0', color: themeA === 'dark' ? '#f8fafc' : themeA === 'acme' ? '#0f4f4a' : '#111827' }}>Editor A</h4>
+          <div data-theme={themeA} style={{ padding: '10px', borderRadius: '8px', background: themeA === 'dark' ? '#0b1220' : themeA === 'acme' ? '#eef4fb' : 'var(--ui-color-surface, #ffffff)' }}>
+            <h4 style={{ margin: '0 0 8px 0', color: themeA === 'dark' ? '#f8fafc' : themeA === 'acme' ? '#0f4f4a' : 'var(--ui-color-text, #111827)' }}>Editor A</h4>
             <EditoraEditor plugins={allNativePlugins} toolbar={{ showMoreOptions: false }} statusbar={{ enabled: true }} floatingToolbar={true} defaultValue="<p>Editor A theme is controlled independently.</p>" />
           </div>
 
-          <div data-theme={themeB} style={{ padding: '10px', borderRadius: '8px', background: themeB === 'dark' ? '#0b1220' : themeB === 'acme' ? '#eef4fb' : '#ffffff' }}>
-            <h4 style={{ margin: '0 0 8px 0', color: themeB === 'dark' ? '#f8fafc' : themeB === 'acme' ? '#0f4f4a' : '#111827' }}>Editor B</h4>
+          <div data-theme={themeB} style={{ padding: '10px', borderRadius: '8px', background: themeB === 'dark' ? '#0b1220' : themeB === 'acme' ? '#eef4fb' : 'var(--ui-color-surface, #ffffff)' }}>
+            <h4 style={{ margin: '0 0 8px 0', color: themeB === 'dark' ? '#f8fafc' : themeB === 'acme' ? '#0f4f4a' : 'var(--ui-color-text, #111827)' }}>Editor B</h4>
             <EditoraEditor plugins={allNativePlugins} toolbar={{ showMoreOptions: false }} statusbar={{ enabled: true }} floatingToolbar={true} defaultValue="<p>Editor B can use a different theme from Editor A.</p>" />
           </div>
         </Grid>

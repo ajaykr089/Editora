@@ -6,11 +6,11 @@ export default {
   component: Checkbox,
 };
 
-const shellStyle: React.CSSProperties = { color: '#1f2937',
+const shellStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   border: '1px solid #e2e8f0',
   borderRadius: 14,
   padding: 14,
-  background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+  background: 'linear-gradient(180deg, var(--ui-color-surface, #ffffff) 0%, var(--ui-color-surface, #f8fafc) 100%)',
 };
 
 export const Default = () => (
