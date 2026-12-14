@@ -35,4 +35,15 @@ describe('diagnostics status box', () => {
     expect(box().style.display).toBe('none');
     editor.destroy();
   });
+
+  it('sits outside the scrolling area, so it stays in the corner when the code scrolls', () => {
+    const editor = createEditor(container, { value: 'let a = 1;', extensions: [new DiagnosticsExtension()] });
+    const box = container.querySelector('[data-lce-diagnostics-status]') as HTMLElement;
+    const scroller = editor.getView().getScrollElement();
+    expect(scroller.contains(box)).toBe(false);
+    expect(box.parentElement).toBe(container);
+    expect(container.style.position).toBe('relative');
+    editor.destroy();
+    expect(container.querySelector('[data-lce-diagnostics-status]')).toBeNull();
+  });
 });

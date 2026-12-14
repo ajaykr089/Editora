@@ -3,6 +3,7 @@
  * Author: Ajay Kumar <ajaykr089@gmail.com>
  */
 
+import { overlayHost } from './overlayHost';
 import {
   Cursor,
   EditorAPI,
@@ -497,10 +498,7 @@ export class FormattingExtension implements EditorExtension {
       return;
     }
 
-    const container = this.editor
-      .getView()
-      .getContentElement()
-      .closest('[data-lce-editor-container="true"]') as HTMLElement | null;
+    const container = overlayHost(this.editor.getView().getContentElement());
     if (!container) {
       return;
     }

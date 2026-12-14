@@ -3,6 +3,7 @@
  * Author: Ajay Kumar <ajaykr089@gmail.com>
  */
 
+import { overlayHost } from './overlayHost';
 import {
   Cursor,
   DiagnosticSeverity,
@@ -373,10 +374,7 @@ export class DiagnosticsExtension implements EditorExtension {
       return;
     }
 
-    const contentElement = this.editor.getView().getContentElement();
-    const container = contentElement.closest(
-      '[data-lce-editor-container="true"]',
-    ) as HTMLElement | null;
+    const container = overlayHost(this.editor.getView().getContentElement());
     if (!container) {
       return;
     }
