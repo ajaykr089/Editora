@@ -59,6 +59,16 @@ const style = `
     transition: transform 140ms ease, background-color 140ms ease;
   }
 
+  .twist svg {
+    inline-size: 14px;
+    block-size: 14px;
+    display: block;
+  }
+
+  .twist[data-has-children="true"]:hover {
+    background: var(--ui-color-fill-hover, color-mix(in srgb, currentColor 10%, transparent));
+  }
+
   .twist[data-has-children="false"] {
     visibility: hidden;
   }
@@ -155,7 +165,7 @@ export class UITreeItem extends ElementBase {
     this.setContent(`
       <style>${style}</style>
       <div class="row" part="row" role="treeitem" tabindex="-1">
-        <span class="twist" part="twist" data-action="toggle">▸</span>
+        <span class="twist" part="twist" data-action="toggle"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span class="prefix" part="prefix"><slot name="prefix"></slot></span>
         <span class="label" part="label"><slot name="label">${this.label}</slot></span>
         <span class="suffix" part="suffix"><slot name="suffix"></slot></span>
