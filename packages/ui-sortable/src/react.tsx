@@ -119,9 +119,10 @@ export type SortableProps = Omit<React.HTMLAttributes<SortableElement>, 'onChang
   renderEmptyState?: (list: SortableList, context: SortableRenderEmptyStateContext) => React.ReactNode;
   /**
    * Called just before a move is applied, with the result it would have. Return `false` (or call
-   * `event.preventDefault()`) to cancel it: nothing changes and `onChange` does not fire.
+   * `event.preventDefault()`) to cancel it: nothing changes and `onChange` does not fire. Return a promise to make
+   * the move wait for it: it is made when the promise resolves, and undone when it rejects or resolves to `false`.
    */
-  onBeforeChange?: (detail: SortableBeforeChangeDetail, event: Event) => boolean | void;
+  onBeforeChange?: (detail: SortableBeforeChangeDetail, event: Event) => boolean | void | PromiseLike<boolean | void>;
   onChange?: (detail: SortableChangeDetail) => void;
   onItemsChange?: (items: SortableItem[]) => void;
   onSelectionChange?: (detail: SortableSelectionChangeDetail) => void;
@@ -236,7 +237,10 @@ export const Sortable = React.forwardRef<SortableElement, SortableProps>(functio
         listener: onBeforeChange
           ? ((event: Event) => {
             const detail = getCustomEventDetail<SortableBeforeChangeDetail>(event);
-            if (detail && onBeforeChange(detail, event) === false) event.preventDefault();
+            if (!detail) return;
+            const answer = onBeforeChange(detail, event);
+            if (answer === false) event.preventDefault();
+            else if (answer && typeof (answer as PromiseLike<unknown>).then === 'function') detail.waitUntil(answer as PromiseLike<unknown>);
           }) as EventListener
           : undefined,
       },
