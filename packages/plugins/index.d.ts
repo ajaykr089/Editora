@@ -1270,6 +1270,26 @@ export function upsertCommentThread(target: Element, thread: CommentThread): boo
 export function removeCommentThread(target: Element, threadId: string): boolean;
 /** Give an editor the options `CommentsPlugin(options)` takes, when the plugin cannot know which editor is its own. */
 export function configureComments(target: Element, options: CommentsOptions): void;
+/** The part of a `Y.Map` that `shareCommentThreads` uses. */
+export interface SharedCommentsMap {
+  get(key: string): unknown;
+  set(key: string, value: unknown): unknown;
+  delete(key: string): void;
+  keys(): IterableIterator<string>;
+  observe(handler: (event: { keysChanged: Set<string>; transaction: { origin: unknown } }) => void): void;
+  unobserve(handler: (event: { keysChanged: Set<string>; transaction: { origin: unknown } }) => void): void;
+}
+/** The part of a `Y.Doc` that `shareCommentThreads` uses: pass the `Y.Doc` you give the collaboration plugin. */
+export interface SharedCommentsDoc {
+  getMap(name?: string): SharedCommentsMap | any;
+  transact(change: () => void, origin?: unknown): void;
+}
+export interface ShareCommentThreadsOptions {
+  /** Name of the `Y.Map` in the document. Default `editora-comments`. */
+  mapName?: string;
+}
+/** Shares an editor's comment threads (replies, resolved state) through a Yjs document, both ways, until the returned function is called. A thread leaves the document only when someone deletes it. */
+export function shareCommentThreads(editor: Element, doc: SharedCommentsDoc, options?: ShareCommentThreadsOptions): () => void;
 export function SpellCheckPlugin(): Plugin;
 export function A11yCheckerPlugin(): Plugin;
 

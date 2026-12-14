@@ -6,6 +6,8 @@ export {
   removeCommentThread,
   configureComments,
 } from './CommentsPlugin.native';
+export { shareCommentThreads } from './sharedThreads';
+export type { ShareCommentThreadsOptions, SharedCommentsDoc, SharedCommentsMap } from './sharedThreads';
 export type {
   CommentReplyData,
   CommentThread,
