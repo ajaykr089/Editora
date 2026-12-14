@@ -712,6 +712,8 @@ declare module 'vue' {
       labelWidth?: number | `${number}` | string | true;
     }>;
     'ui-data-table': DefineComponent<{
+      /** Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. */
+      aggregateLabel?: string | true;
       bordered?: boolean | '' | 'true' | 'false';
       bulkActionsLabel?: string | true;
       bulkClearLabel?: string | true;
@@ -752,11 +754,13 @@ declare module 'vue' {
       variant?: 'contrast' | 'default' | 'flat';
       virtualize?: boolean | '' | 'true' | 'false';
       onBulkClear?: (event: CustomEvent) => void;
+      onCellEdit?: (event: CustomEvent) => void;
       onColumnOrderChange?: (event: CustomEvent) => void;
       onColumnResize?: (event: CustomEvent) => void;
       onFilterChange?: (event: CustomEvent) => void;
       onPageChange?: (event: CustomEvent) => void;
       onRowSelect?: (event: CustomEvent) => void;
+      onRowToggle?: (event: CustomEvent) => void;
       onSortChange?: (event: CustomEvent) => void;
       onVirtualRangeChange?: (event: CustomEvent) => void;
     }>;
