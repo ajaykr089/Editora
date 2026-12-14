@@ -1073,10 +1073,10 @@ export class UIDataTable extends ElementBase {
       childList: true,
       subtree: true,
       characterData: true,
-      // Footer totals follow the headers' settings and the cells' data-value. The table writes these only when they
-      // change, so its own updates settle after one pass.
+      // Footer totals follow the headers' settings (alignment included) and the cells' data-value. The table writes
+      // these only when they change, so its own updates settle after one pass.
       attributes: true,
-      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-value', 'data-editable', 'data-expanded']
+      attributeFilter: ['data-aggregate', 'data-aggregate-format', 'data-aggregate-decimals', 'data-align', 'data-value', 'data-editable', 'data-expanded']
     });
 
     this._syncPaginationBinding();
