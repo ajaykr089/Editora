@@ -625,6 +625,8 @@ class FindSession {
 
   replaceCurrent(): boolean {
     if (!this.isOpen || !isEditable(this.content)) return false;
+    // Enter right after typing in the Find field: replace a match of what was typed, not of the previous search.
+    if (this.searchTimer) this.search({ scroll: false, fromSelection: true });
     const match = this.matches[this.current];
     if (!match) return false;
     const query = this.findInput.value;
