@@ -1,0 +1,11 @@
+<!--
+  Stories are rendered in a bare page. Without a font here, any story text that a component does not
+  style itself fell back to the browser default (Times), which no real app ships with. Use the theme's
+  font when a theme is applied, the system UI font otherwise.
+-->
+<style>
+  body {
+    font-family: var(--ui-font-family, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    -webkit-font-smoothing: antialiased;
+  }
+</style>
