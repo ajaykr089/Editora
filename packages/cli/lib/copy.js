@@ -13,6 +13,7 @@
 const fs = require("fs");
 const https = require("https");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const { buildIndex, sha256, SCHEMA } = require("./copy-index");
 
 const CONFIG_FILE = "editora.json";
@@ -40,6 +41,16 @@ function isUrl(value) {
   return /^https?:\/\//i.test(String(value || ""));
 }
 
+/* The commit a checkout's copyable sources are at, so editora.json can record it (editora update rebuilds the copied
+ * files from it). None when it is not a git checkout or the sources have uncommitted changes. */
+function checkoutCommit(source) {
+  const git = (args) => spawnSync("git", ["-C", path.resolve(source), ...args], { encoding: "utf8" });
+  const head = git(["rev-parse", "HEAD"]);
+  if (head.status !== 0) return null;
+  const dirty = git(["status", "--porcelain", "--", "packages/ui-core/src", "packages/ui-react/src", "packages/ui-react/blocks"]);
+  return dirty.status === 0 && dirty.stdout.trim() === "" ? head.stdout.trim() : null;
+}
+
 async function loadIndex(options = {}) {
   if (options.registry) {
     // Someone else's registry: an index in the same format, from a URL or a file, whose files are
@@ -61,7 +72,7 @@ async function loadIndex(options = {}) {
     if (!fs.existsSync(path.join(packagesDir, "ui-core", "src"))) {
       throw new Error(`--source ${options.source} is not a checkout of the Editora repository (no packages/ui-core/src).`);
     }
-    return { index: buildIndex(packagesDir), packagesDir };
+    return { index: buildIndex(packagesDir, { commit: checkoutCommit(options.source) }), packagesDir };
   }
   const file = options.indexFile || path.join(__dirname, "..", "dist", "copy-index.json");
   if (!fs.existsSync(file)) throw new Error("This build of the CLI has no copy index (dist/copy-index.json). Use --source <checkout>.");
@@ -261,11 +272,10 @@ async function copyComponents(names, options) {
   // release that numbers these sources, so a range from it could exclude them).
   const ranges = index.dependencyRanges || {};
   const report = { dir, prefix, labels, files: [], packages: [...packages].sort().map((pkg) => (ranges[pkg] && !/^@editora\/ui-(core|react)$/.test(pkg) ? `${pkg}@${ranges[pkg]}` : pkg)), tags, external: external || null, js: !!ts };
-  for (const file of files) {
-    let destination = destinationOf(file, absDir);
-    if (ts) destination = destination.replace(/\.tsx$/, ".jsx").replace(/\.ts$/, ".js");
-    const relDest = path.relative(projectDir, destination).split(path.sep).join("/");
-    let content = transform(file, sources[file], { dir: absDir, destination: destinationOf(file, absDir), tags, prefix, index });
+  // A source file as it is written into the project. `editora update` uses it on older sources to rebuild what was
+  // copied then, the base of its three-way merge.
+  const render = (file, text) => {
+    let content = transform(file, text, { dir: absDir, destination: destinationOf(file, absDir), tags, prefix, index });
     if (ts) {
       // JSX stays JSX (.jsx), types go; the relative imports have no extension, so they still resolve.
       content = ts.transpileModule(content, {
@@ -273,6 +283,18 @@ async function copyComponents(names, options) {
         compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve, verbatimModuleSyntax: false, removeComments: false },
       }).outputText;
     }
+    return content;
+  };
+  if (options.collect) {
+    Object.defineProperty(report, "rebuild", { value: render, enumerable: false });
+    report.commit = index.commit || null;
+    report.repo = index.repo || null;
+  }
+  for (const file of files) {
+    let destination = destinationOf(file, absDir);
+    if (ts) destination = destination.replace(/\.tsx$/, ".jsx").replace(/\.ts$/, ".js");
+    const relDest = path.relative(projectDir, destination).split(path.sep).join("/");
+    const content = render(file, sources[file]);
     const hash = sha256(content);
     let status = "create";
     if (fs.existsSync(destination)) {
@@ -283,7 +305,7 @@ async function copyComponents(names, options) {
       else if (recorded[relDest] && recorded[relDest] === currentHash) status = "update";
       else status = "skip";
     }
-    report.files.push(options.collect ? { file: relDest, status, content, hash } : { file: relDest, status });
+    report.files.push(options.collect ? { file: relDest, status, content, hash, source: file } : { file: relDest, status });
     if (options.dryRun || status === "unchanged" || status === "skip") {
       if (status === "unchanged") recorded[relDest] = hash;
       continue;

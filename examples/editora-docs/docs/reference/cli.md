@@ -22,6 +22,7 @@ npx @editora/cli add editor --write          # also add the stylesheet imports t
 npx @editora/cli add button --copy           # copy the source into your project to own it
 npx @editora/cli doctor                      # check versions, duplicate copies, styles, React and SSR setup
 npx @editora/cli upgrade                     # every @editora package to its latest release, in one install
+npx @editora/cli@latest update               # bring copied components up to date, keeping your edits
 npx @editora/cli mcp                         # MCP server for AI coding tools (see AI Usage)
 ```
 
@@ -122,6 +123,14 @@ For each copied file, `diff` compares three versions: the one written when it wa
 | `+` | new | Upstream now needs a file you do not have. |
 
 For every file that differs, a unified diff from yours to upstream follows. `--json` prints the report as JSON. `diff` uses the same source as the copy: the registry recorded in `editora.json`, or `--source <checkout>`.
+
+## Bring copied components up to date (`update`)
+
+`npx @editora/cli@latest update` copies your components again from the latest source and keeps your edits. A file
+only upstream changed is replaced, a file only you changed is left alone, and a file you both changed is merged line
+by line: the CLI rebuilds the file as it was first copied from the commit `editora.json` records, so it knows which
+lines are yours. Lines you both changed get git-style conflict markers, and the run exits with status 1. `--dry-run`
+shows what it would do; `update badge` limits it to some components.
 
 ## Upgrade every package together (`upgrade`)
 
