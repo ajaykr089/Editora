@@ -31,7 +31,7 @@ const splitButtonStyles = `
     display: inline-flex;
     position: relative;
     min-width: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .ed-split-button--neutral {
@@ -86,7 +86,7 @@ const splitButtonStyles = `
     margin: 0;
     background: transparent;
     color: inherit;
-    font: 600 14px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 14px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition: background-color 130ms ease, color 130ms ease;
   }
@@ -193,31 +193,19 @@ const splitButtonStyles = `
     animation: ed-split-button-menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
 
+  /* Neutral and flat are quieter, not light-only: they keep the theme surface and accent. */
   .ed-split-button__menu--neutral {
-    --ed-split-bg: #2563eb;
-    --ed-split-menu-bg: #ffffff;
-    --ed-split-menu-text: #0f172a;
-    --ed-split-menu-danger-text: #b91c1c;
-    --ed-split-menu-muted: color-mix(in srgb, var(--ed-split-menu-text) 74%, transparent);
-    --ed-split-menu-border: 1px solid color-mix(in srgb, #0f172a 12%, transparent);
+    --ed-split-menu-border: 1px solid color-mix(in srgb, var(--ui-color-text, #0f172a) 12%, transparent);
     --ed-split-menu-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
   }
 
   .ed-split-button__menu--flat {
-    --ed-split-bg: #2563eb;
-    --ed-split-menu-bg: #ffffff;
-    --ed-split-menu-text: #0f172a;
-    --ed-split-menu-danger-text: #b91c1c;
-    --ed-split-menu-muted: color-mix(in srgb, var(--ed-split-menu-text) 74%, transparent);
-    --ed-split-menu-border: 1px solid #dbe4f0;
+    --ed-split-menu-border: 1px solid var(--ui-color-border, #dbe4f0);
     --ed-split-menu-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
-    --ed-split-menu-accent: #eef4ff;
-    --ed-split-menu-accent-strong: #e0ecff;
-    --ed-split-menu-accent-border: color-mix(in srgb, #2563eb 20%, transparent);
   }
 
   .ed-split-button__menu--contrast {
-    --ed-split-bg: #2563eb;
+    --ed-split-bg: var(--ui-color-primary, #2563eb);
     --ed-split-menu-bg: #111827;
     --ed-split-menu-text: #f8fafc;
     --ed-split-menu-danger-text: #fca5a5;
@@ -242,14 +230,14 @@ const splitButtonStyles = `
 
   .ed-split-button__menuHeading {
     margin: 0;
-    font: 700 13px/1.25 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 13px/1.25 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.015em;
     color: var(--ed-split-menu-text);
   }
 
   .ed-split-button__menuDescription {
     margin: 0;
-    font: 500 12px/1.5 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 12px/1.5 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ed-split-menu-muted);
   }
 
@@ -302,7 +290,7 @@ const splitButtonStyles = `
     background: transparent;
     color: inherit;
     text-align: left;
-    font: 500 13px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition:
       background-color 130ms ease,
