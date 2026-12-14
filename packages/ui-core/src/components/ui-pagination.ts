@@ -170,6 +170,15 @@ const style = `
 
   :host([headless]) .pagination { display: none; }
 
+  /* Phones: « and » go (the first and last page numbers are always shown), so the row fits
+     instead of wrapping » onto a line of its own. */
+  @media (max-width: 480px) {
+    [data-page][aria-label="First"],
+    [data-page][aria-label="Last"] {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :is(button, a.page-link) {
       transition: none !important;
