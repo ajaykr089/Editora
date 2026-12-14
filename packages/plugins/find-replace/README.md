@@ -8,7 +8,7 @@ Cmd+F (Ctrl+F on Windows and Linux) opens a search panel at the top right of the
 - Preserve case: replacing "cat" with "dog" turns "Cat" into "Dog" and "CAT" into "DOG"
 - Works with track changes: while changes are tracked, each replacement is a deletion and an insertion to accept or reject
 - Matches can cross formatting (`he<b>llo</b>` finds "hello") but never touch mentions, math or embeds
-- Highlights use the CSS Custom Highlight API, so searching never changes the HTML, the undo history or what collaborators see
+- Highlights use the CSS Custom Highlight API, so searching never changes the HTML, the undo history or what collaborators see (browsers without it, such as Firefox before 140, get boxes drawn over the matches instead)
 - Labelled controls and a live count for screen readers; labels for other languages
 - `Ctrl+H` opens it at Replace on Windows and Linux; `Esc` closes it and selects the current match
 

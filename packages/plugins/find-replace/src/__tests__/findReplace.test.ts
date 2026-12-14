@@ -188,6 +188,54 @@ describe('FindReplacePlugin', () => {
     expect(status()).toBe('3 of 3');
   });
 
+  it('without the highlight API (Firefox before 140), draws the matches in a layer and leaves the focus and the selection alone', () => {
+    // jsdom has no CSS highlights, so this is the fallback. Firefox moves the focus into the text when its
+    // selection is set: the fallback used to select the current match, and the next Enter in Find replaced it.
+    const addRange = Selection.prototype.addRange;
+    const selectionSpy = vi.spyOn(Selection.prototype, 'addRange').mockImplementation(function (this: Selection, range: Range) {
+      addRange.call(this, range);
+      if (editable.contains(range.startContainer)) editable.focus();
+    });
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+    const contentSpy = vi.spyOn(editable, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 400, 300));
+    const proto = Range.prototype as any;
+    const hadRects = 'getClientRects' in proto;
+    const original = proto.getClientRects;
+    proto.getClientRects = function (this: Range) {
+      return [rect(10 + this.startOffset * 8, 10, 24, 16)];
+    };
+    try {
+      const { plugin, context, inputs, status, type, key } = setup();
+      plugin.commands!.openFindReplace(context);
+      const find = inputs()[0];
+      type('one');
+      expect(status()).toBe('1 of 3');
+      const marks = () => Array.from(editable.parentElement!.querySelectorAll<HTMLElement>('.rte-find-replace__marks .rte-find-replace__mark'));
+      expect(marks()).toHaveLength(3);
+      expect(marks().filter((mark) => mark.getAttribute('data-current') === 'true')).toHaveLength(1);
+      expect(marks()[0].style.left).toBe('10px');
+      expect(editable.parentElement!.querySelector('.rte-find-replace__marks')!.getAttribute('aria-hidden')).toBe('true');
+      expect(selectionSpy).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(find);
+
+      key(find, { key: 'Enter' });
+      expect(status()).toBe('2 of 3');
+      expect(marks()[1].getAttribute('data-current')).toBe('true');
+      expect(document.activeElement).toBe(find);
+      expect(editable.innerHTML).toBe('<p>one two one</p><p>One more</p>');
+
+      key(find, { key: 'Escape' });
+      expect(marks()).toHaveLength(0);
+      expect(window.getSelection()!.toString()).toBe('one'); // closing still selects the current match
+    } finally {
+      selectionSpy.mockRestore();
+      contentSpy.mockRestore();
+      if (hadRects) proto.getClientRects = original;
+      else delete proto.getClientRects;
+    }
+  });
+
   it('moves on when Enter comes before the search has run', () => {
     const { plugin, context, inputs, status, key } = setup();
     plugin.commands!.openFindReplace(context);
