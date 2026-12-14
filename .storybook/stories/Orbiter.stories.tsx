@@ -17,8 +17,6 @@ import { Badge, Box, Card, Flex, Grid, Orbiter, type OrbiterElement } from '@edi
 import { ShowcasePage, ShowcaseSection } from './storybook-showcase';
 
 const itemGlyphStyle: React.CSSProperties = {
-  inlineSize: '100%',
-  blockSize: '100%',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center'

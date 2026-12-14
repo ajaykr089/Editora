@@ -402,8 +402,10 @@ const style = `
     position: absolute !important;
     inset-inline-start: 50%;
     inset-block-start: 50%;
-    inline-size: var(--ui-orbiter-item-size);
-    block-size: var(--ui-orbiter-item-size);
+    /* The orbit geometry depends on this size, so a size on the item itself
+       (style="width:100%") must not stretch it across the stage. */
+    inline-size: var(--ui-orbiter-item-size) !important;
+    block-size: var(--ui-orbiter-item-size) !important;
     border-radius: 999px;
     border: var(--ui-orbiter-item-border);
     background: var(--ui-orbiter-item-bg);
