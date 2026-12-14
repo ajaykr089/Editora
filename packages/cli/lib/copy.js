@@ -73,9 +73,11 @@ async function loadIndex(options = {}) {
 /** The root files for a name: the React component (when React is wanted) and/or the custom element. */
 function rootsFor(index, name, { react }) {
   const blockName = String(name).toLowerCase();
-  if (/^block-/.test(blockName)) {
-    const block = (index.blocks || {})[blockName];
-    return { roots: block ? [block.file] : [], label: blockName, block: true };
+  const block = (index.blocks || {})[blockName];
+  // A page block (block-login). A component whose name starts with block- (BlockControls) is not one.
+  if (block) return { roots: [block.file], label: blockName, block: true };
+  if (/^block-/.test(blockName) && !index.react[toPascal(name)] && !index.elements[`ui-${toKebab(name)}`]) {
+    return { roots: [], label: blockName, block: true };
   }
   const pascal = toPascal(name);
   const kebab = toKebab(name);
