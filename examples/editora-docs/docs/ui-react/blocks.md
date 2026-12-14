@@ -35,4 +35,22 @@ Use it: import { LoginBlock } from './src/components/editora/blocks/block-login'
 | `block-empty-state` | What a list shows before it has content: an illustration, what is missing, and the first actions. `title`, `description`, `actionLabel`, `onAction`. | `EmptyStateBlock` |
 | `block-not-found` | A 404 page: what happened, a site search, and links back to safe places. `homeHref`, `links`, `onSearch`. | `NotFoundBlock` |
 
-Each block is one file with no dependencies besides `react` and `@editora/ui-react`, works in light and dark themes, and is axe-clean. Add `--js` for a `.jsx` file instead of TypeScript, and `--dir` to put it somewhere else. Running the command again updates a block you have not changed and keeps one you have (see [CLI](../reference/cli)).
+## Writing apps
+
+These blocks put the rich text editor to work: a document page, a notes app, a CMS post editor, an email composer,
+and Word import and export. Each one imports the editor's stylesheets itself, and the CLI installs what it needs
+(`@editora/react`, `@editora/plugins`, `@editora/themes`, and `@editora/email-html` or `@editora/docx` where used).
+
+```bash
+npx @editora/cli add block-post-editor
+```
+
+| Block | What it is | Component |
+| --- | --- | --- |
+| `block-document-editor` | A document page: an editable title, the editor with a full toolbar and Markdown shortcuts, a word count with reading time, and autosave (Ctrl/Cmd+S saves now). `defaultValue`, `onSave`, `autosaveDelay`. | `DocumentEditorBlock` |
+| `block-notes` | A notes app: notes listed newest first with a search, the open note in the editor, saved as you type to `localStorage` (or only to `onChange`). `storageKey`, `defaultNotes`, `onChange`. | `NotesBlock` |
+| `block-post-editor` | A CMS post editor: title, an address that follows the title until you edit it, excerpt and body, with status (draft, scheduled, published), publish time and tags beside them, checked before saving. `defaultValue`, `onSave`. | `PostEditorBlock` |
+| `block-email-composer` | An email composer: recipients, subject, preview text and the message, a preview of the email-safe HTML (from `@editora/email-html`) with what email clients will not show, and the HTML and text parts handed to `onSend`. `onSend`, `defaultTo`, `defaultSubject`, `defaultBody`. | `EmailComposerBlock` |
+| `block-docx` | Word in and out: open or drop a `.docx` file onto the editor, edit it, download it as `.docx` (with `@editora/docx`), with a short report when something did not come through. Files never leave the browser. `defaultValue`, `defaultFileName`, `onChange`. | `DocxBlock` |
+
+The page sections above have no dependencies besides `react` and `@editora/ui-react`. Every block works in light and dark themes, and the page sections are axe-clean. Add `--js` for a `.jsx` file instead of TypeScript, and `--dir` to put it somewhere else. Running the command again updates a block you have not changed and keeps one you have (see [CLI](../reference/cli)).

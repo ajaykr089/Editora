@@ -8,6 +8,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
     "baseUrl": ".",
     "paths": {
       "@editora/ui-react": ["../src/index.tsx"],
@@ -16,7 +17,16 @@
       "@editora/toast": ["../../editora-toast/src/index.ts"],
       "@editora/toast/*": ["../../editora-toast/src/*"],
       "@editora/icons": ["../../icons/src/index.ts"],
-      "@editora/icons/*": ["../../icons/src/*"]
+      "@editora/icons/*": ["../../icons/src/*"],
+      "@editora/react": ["../../react/src/index.ts"],
+      "@editora/core": ["../../core/src/index.ts"],
+      "@editora/core/*": ["../../core/src/*"],
+      "@editora/plugins": ["../../plugins/src/index.ts"],
+      "@editora/plugins/lite": ["../../plugins/src/lite.ts"],
+      "@editora/email-html": ["../../email-html/src/index.ts"],
+      "@editora/docx": ["../../docx/src/index.ts"],
+      "@editora/docx/ui": ["../../docx/src/ui.ts"],
+      "@editora/rich-text-convert": ["../../rich-text-convert/src/index.ts"]
     }
   },
   "include": ["*.tsx", "../src/custom-elements.d.ts"]
