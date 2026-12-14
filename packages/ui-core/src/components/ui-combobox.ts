@@ -395,7 +395,6 @@ const style = `
   :host([disabled]) .control {
     opacity: 0.62;
     pointer-events: none;
-    background: color-mix(in srgb, var(--ui-combobox-muted) 20%, transparent);
   }
 
   :host([readonly]) .control {

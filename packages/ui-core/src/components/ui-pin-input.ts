@@ -127,7 +127,8 @@ const style = `
 
   :host([invalid]) .slot,
   :host([data-invalid]) .slot {
-    border-color: color-mix(in srgb, var(--ui-pin-error) 44%, transparent);
+    /* Full strength, as on ui-input: at 44% the error border was barely visible. */
+    border-color: var(--ui-pin-error);
   }
 
   :host([size="sm"]),

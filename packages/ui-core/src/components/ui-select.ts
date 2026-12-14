@@ -650,12 +650,21 @@ const style = `
     --ui-select-label: var(--ui-select-error);
   }
 
+  /* .control's border is the --ui-select-border shorthand, so these set the colour on it directly.
+     The ring was "0 0 0 1px red, none" with the default elevation: invalid, so no error border showed. */
+  :host([validation="success"]) .control {
+    border-color: var(--ui-select-success);
+  }
+
+  :host([validation="warning"]) .control {
+    border-color: var(--ui-select-warning);
+  }
+
   :host([validation="error"]) .control,
   :host([invalid]) .control,
   :host([data-invalid="true"]) .control {
-    box-shadow:
-      0 0 0 1px var(--ui-select-error),
-      var(--ui-select-elevation);
+    border-color: var(--ui-select-error);
+    box-shadow: 0 0 0 1px var(--ui-select-error);
   }
 
   :host([headless]) .root {

@@ -135,7 +135,6 @@ const style = `
 
   textarea[disabled] {
     cursor: not-allowed;
-    opacity: 0.66;
   }
 
   .clear-btn {
@@ -290,7 +289,11 @@ const style = `
     --ui-textarea-radius: 24px;
   }
 
-  :host([disabled]) .field,
+  /* Disabled fades like ui-input; the grey fill now marks read-only only. */
+  :host([disabled]) .field {
+    opacity: 0.64;
+  }
+
   :host([readonly]) .field {
     background: color-mix(in srgb, var(--ui-textarea-bg) 78%, #94a3b8 22%);
   }
