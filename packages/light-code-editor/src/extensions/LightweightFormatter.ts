@@ -50,8 +50,12 @@ const htmlVoidTags = new Set([
 const htmlTextContainerTags = new Set([
   'a',
   'button',
+  'caption',
   'code',
+  'dd',
+  'dt',
   'em',
+  'figcaption',
   'h1',
   'h2',
   'h3',
@@ -59,14 +63,66 @@ const htmlTextContainerTags = new Set([
   'h5',
   'h6',
   'label',
+  'legend',
   'li',
+  'option',
   'p',
   'small',
   'span',
   'strong',
+  'summary',
   'td',
   'th',
   'title',
+]);
+
+/**
+ * Elements laid out inline (or inline-block). The whitespace between them and the text around them is shown, so the
+ * HTML formatter keeps a run of them with its text on one line and never adds a space where there was none:
+ * `Price:<b>$5</b>` must not become "Price: $5".
+ */
+const htmlInlineTags = new Set([
+  'a',
+  'abbr',
+  'b',
+  'bdi',
+  'bdo',
+  'big',
+  'br',
+  'button',
+  'cite',
+  'code',
+  'data',
+  'del',
+  'dfn',
+  'em',
+  'font',
+  'i',
+  'img',
+  'input',
+  'ins',
+  'kbd',
+  'label',
+  'mark',
+  'meter',
+  'output',
+  'progress',
+  'q',
+  'rp',
+  'rt',
+  'ruby',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'time',
+  'tt',
+  'u',
+  'var',
+  'wbr',
 ]);
 
 const htmlStructuralBoundaryTags = new Set([
@@ -911,6 +967,16 @@ function formatHtml(input: string, options: { inlineAnyTextTag?: boolean } = {})
       continue;
     }
 
+    // HTML: text and inline elements form one run, laid out with the whitespace they had (see collectInlineRun).
+    if (!options.inlineAnyTextTag && isInlineRunToken(token)) {
+      const run = collectInlineRun(tokens, index);
+      if (run.lines.length) {
+        run.lines.forEach((runLine) => output.push(`${'  '.repeat(stack.length)}${runLine}`));
+      }
+      index = run.end - 1;
+      continue;
+    }
+
     if (!/^</.test(line)) {
       const depth = stack.length;
       line
@@ -943,14 +1009,25 @@ function formatHtml(input: string, options: { inlineAnyTextTag?: boolean } = {})
     const tagName = getHtmlTagName(line);
     closeHtmlStackForBoundary(stack, tagName);
 
-    const inlineText = getFollowingHtmlText(tokens, index);
-    const inlineClose = getFollowingHtmlClosingToken(tokens, index + 2, tagName);
-    const keepInline = tagName && inlineText && (options.inlineAnyTextTag || htmlTextContainerTags.has(tagName));
-    if (keepInline) {
-      const suffix = inlineClose || '';
-      output.push(`${'  '.repeat(stack.length)}${line}${inlineText}${suffix}`);
-      index += inlineClose ? 2 : 1;
-      continue;
+    // <p>, <li>, <td>... holding one line of text and inline elements stay on one line: <p>Hello <b>you</b>!</p>.
+    if (!options.inlineAnyTextTag && tagName && htmlTextContainerTags.has(tagName) && index + 1 < tokens.length && isInlineRunToken(tokens[index + 1])) {
+      const run = collectInlineRun(tokens, index + 1);
+      const close = getFollowingHtmlClosingToken(tokens, run.end, tagName);
+      if (close && run.lines.length === 1) {
+        output.push(`${'  '.repeat(stack.length)}${line}${run.lines[0]}${close}`);
+        index = run.end;
+        continue;
+      }
+    }
+
+    if (options.inlineAnyTextTag) {
+      const inlineText = getFollowingHtmlText(tokens, index);
+      const inlineClose = getFollowingHtmlClosingToken(tokens, index + 2, tagName);
+      if (tagName && inlineText) {
+        output.push(`${'  '.repeat(stack.length)}${line}${inlineText}${inlineClose || ''}`);
+        index += inlineClose ? 2 : 1;
+        continue;
+      }
     }
 
     output.push(`${'  '.repeat(stack.length)}${line}`);
@@ -961,6 +1038,69 @@ function formatHtml(input: string, options: { inlineAnyTextTag?: boolean } = {})
   }
 
   return output.join('\n');
+}
+
+/** Text, or the opening / closing tag of an inline element. */
+function isInlineRunToken(token: string): boolean {
+  if (!/^\s*</.test(token)) return true;
+  const trimmed = token.trim();
+  if (!/^<\/?[A-Za-z]/.test(trimmed)) return false;
+  const tagName = getHtmlTagName(trimmed);
+  return !!tagName && htmlInlineTags.has(tagName);
+}
+
+/**
+ * Collects the run of text, inline tags and comments that starts at `start`, as lines to print. Whitespace is moved,
+ * never added: a whitespace run with a line break stays a line break (the author's wrapping is kept), any other
+ * whitespace run becomes one space, and pieces that touched still touch. Tags are kept as written (their attribute
+ * values may hold line breaks). Whitespace at the two ends of the run is dropped: it is not shown at the edge of a
+ * block. `end` is the index of the first token after the run.
+ */
+function collectInlineRun(tokens: string[], start: number): { lines: string[]; end: number } {
+  let end = start;
+  while (end < tokens.length) {
+    const token = tokens[end];
+    if (isInlineRunToken(token)) {
+      end++;
+      continue;
+    }
+    // A comment between pieces of the run stays in it: on a line of its own it would add a space.
+    if (/^<!--/.test(token) && end > start && end + 1 < tokens.length && isInlineRunToken(tokens[end + 1])) {
+      end++;
+      continue;
+    }
+    break;
+  }
+
+  const lines: string[] = [];
+  let current = '';
+  for (let index = start; index < end; index++) {
+    const token = tokens[index];
+    if (/^</.test(token)) {
+      current += token;
+      continue;
+    }
+    const parts = token.split(/[ \t\f]*\n\s*/);
+    parts.forEach((part, partIndex) => {
+      if (partIndex > 0) {
+        lines.push(current);
+        current = '';
+      }
+      current += part.replace(/\s+/g, ' ');
+    });
+  }
+  lines.push(current);
+
+  const trimmed = lines.map((runLine, lineIndex) => {
+    let text = runLine;
+    // Spaces next to a line break are not shown either: the line break already separates the words.
+    if (lineIndex > 0) text = text.replace(/^ +/, '');
+    if (lineIndex < lines.length - 1) text = text.replace(/ +$/, '');
+    return text;
+  });
+  trimmed[0] = trimmed[0].replace(/^\s+/, '');
+  trimmed[trimmed.length - 1] = trimmed[trimmed.length - 1].replace(/\s+$/, '');
+  return { lines: trimmed.filter((runLine) => runLine !== ''), end };
 }
 
 function getHtmlTagName(line: string): string | null {

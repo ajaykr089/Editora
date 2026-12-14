@@ -100,11 +100,18 @@ describe('one block per line', () => {
     editor.executeCommand('fold');
     expect(surface().querySelector('[data-lce-fold-placeholder]')).not.toBeNull();
     expect(editor.getValue()).toBe('function f() {\n  return 1;\n}\nx');
+    // An edit below the fold keeps it.
     editor.setCursor({ line: 3, column: 1 });
     type('y');
     expect(editor.getValue()).toBe('function f() {\n  return 1;\n}\nxy');
+    expect(editor.getFolds()).toHaveLength(1);
+    // An edit across it (here: the whole body replaced) opens it, and the lines are blocks again.
+    editor.setSelection({ start: { line: 0, column: 13 }, end: { line: 2, column: 1 } });
+    type('{');
+    expect(editor.getValue()).toBe('function f() {\nxy');
+    expect(editor.getFolds()).toHaveLength(0);
     expect(surface().querySelector('[data-lce-fold-placeholder]')).toBeNull();
-    expect(blocks().map((b) => b.textContent)).toEqual(['function f() {', '  return 1;', '}', 'xy']);
+    expect(blocks().map((b) => b.textContent)).toEqual(['function f() {', 'xy']);
   });
 });
 
