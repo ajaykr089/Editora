@@ -1,13 +1,18 @@
+/** Blocks that can only hold text, so a list the browser puts in one has to come out. */
+const TEXT_ONLY_BLOCK = /^(P|H[1-6]|PRE)$/;
+const KEEPS_ITS_BLOCK = /^(H[1-6]|PRE)$/;
+
 /**
- * Some browsers answer `insertUnorderedList` / `insertOrderedList` on a paragraph with the list *inside* the
- * paragraph (`<p><ul>...</ul></p>`). That is not valid HTML: the next time the content is parsed the paragraph
- * closes in front of the list, leaving an empty `<p></p>` before it and another after it. This lifts every list out
- * of the paragraph it was put in (text that sat beside it keeps a paragraph of its own) and leaves the caret
- * where it was.
+ * Some browsers answer `insertUnorderedList` / `insertOrderedList` on a paragraph, a heading or preformatted text
+ * with the list *inside* it (`<p><ul>...</ul></p>`, `<h2><ul>...</ul></h2>`). That is not valid HTML: the next
+ * time the content is parsed the block closes in front of the list, leaving an empty block before it and another
+ * after it (and the heading's look is lost). This lifts every list out of the block it was put in (text that sat
+ * beside it keeps a block of its own) and leaves the caret where it was. A heading or `<pre>` goes into each item
+ * (`<ul><li><h2>...</h2></li></ul>`), so the items keep its look and switching the list off gives the block back.
  */
 export function liftListsOutOfParagraphs(root: HTMLElement): void {
   const lists = Array.from(root.querySelectorAll('ul, ol')).filter(
-    (list) => list.parentElement?.tagName === 'P' && root.contains(list.parentElement),
+    (list) => TEXT_ONLY_BLOCK.test(list.parentElement?.tagName ?? '') && root.contains(list.parentElement),
   );
   if (lists.length === 0) return;
 
@@ -26,8 +31,9 @@ export function liftListsOutOfParagraphs(root: HTMLElement): void {
 
   lists.forEach((list) => {
     const paragraph = list.parentElement as HTMLElement | null;
-    // An earlier list of the same paragraph may already have replaced it.
-    if (!paragraph || paragraph.tagName !== 'P' || !paragraph.parentNode) return;
+    // An earlier list of the same block may already have replaced it.
+    if (!paragraph || !TEXT_ONLY_BLOCK.test(paragraph.tagName) || !paragraph.parentNode) return;
+    if (KEEPS_ITS_BLOCK.test(paragraph.tagName)) wrapItemsIn(list, paragraph);
 
     const parent = paragraph.parentNode;
     const before: Node[] = [];
@@ -47,9 +53,12 @@ export function liftListsOutOfParagraphs(root: HTMLElement): void {
     const hasContent = (nodes: Node[]) =>
       nodes.some((node) => (node.nodeType === Node.TEXT_NODE ? (node.textContent ?? '').trim() !== '' : true));
 
+    const made: HTMLElement[] = [];
     const makeParagraph = (nodes: Node[]) => {
       const copy = paragraph.cloneNode(false) as HTMLElement;
+      copy.removeAttribute('id');
       nodes.forEach((node) => copy.appendChild(node));
+      made.push(copy);
       return copy;
     };
 
@@ -57,6 +66,14 @@ export function liftListsOutOfParagraphs(root: HTMLElement): void {
     parent.insertBefore(list, paragraph);
     if (hasContent(after)) parent.insertBefore(makeParagraph(after), paragraph);
     parent.removeChild(paragraph);
+
+    // The block's id (a heading a table of contents links to) stays on the first block that came from it.
+    const id = paragraph.getAttribute('id');
+    if (id) {
+      const first = [made[0], list.querySelector(paragraph.tagName)].filter((node): node is HTMLElement => !!node)
+        .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0];
+      first?.setAttribute('id', id);
+    }
   });
 
   // Moving nodes collapses a selection that was inside them; put it back.
@@ -67,6 +84,28 @@ export function liftListsOutOfParagraphs(root: HTMLElement): void {
     selection.removeAllRanges();
     selection.addRange(range);
   }
+}
+
+/** Puts the text of each item of `list` into a copy of `block` (nested lists stay beside it, in the item). */
+function wrapItemsIn(list: Element, block: HTMLElement): void {
+  Array.from(list.children).forEach((item) => {
+    if (item.tagName !== 'LI') return;
+    let wrapper: HTMLElement | null = null;
+    Array.from(item.childNodes).forEach((child) => {
+      const isList = child instanceof HTMLElement && /^(UL|OL)$/.test(child.tagName);
+      if (isList) {
+        wrapper = null;
+        return;
+      }
+      if (!wrapper) {
+        wrapper = block.cloneNode(false) as HTMLElement;
+        wrapper.removeAttribute('id'); // an id names one element: the caller gives it to the first copy
+        item.insertBefore(wrapper, child);
+      }
+      wrapper.appendChild(child);
+    });
+    if (!item.firstChild) item.appendChild(block.cloneNode(false)).appendChild(item.ownerDocument.createElement('br'));
+  });
 }
 
 /** A paragraph with nothing in it at all: no text, no placeholder `<br>`, no element. */
