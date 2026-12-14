@@ -30,6 +30,7 @@ Usage:
   editora doctor                 Check the project's Editora setup: versions, duplicate copies, styles, React, SSR
   editora upgrade [name...]      Move every @editora package to its latest release, together, in one install
   editora update [name...]       Bring copied components up to date with the source, merging in your own edits
+  editora theme --brand <color>  Make a UI theme from your brand colour, with its contrast checked
   editora registry build <dir>   Make a copy index of your own components, for: add <name> --copy --registry <url>
 
 Examples:
@@ -53,8 +54,11 @@ Options:
   --no-install           With --copy: only print the install command for the packages the files need
   --js                   With --copy: write JavaScript (.js/.jsx), compiled with the project's TypeScript
   --registry <url|file>  With --copy: copy from another registry's index (same format) instead of Editora's
-  --check                With diff: exit 1 when anything differs (for CI)
-  --out <file>           With registry build: where the index goes (default <dir>/registry.json)
+  --check                With diff: exit 1 when anything differs (for CI). With theme: exit 1 when contrast falls short
+  --brand <color>        With theme: the brand colour, as hex (6d28d9, quoted if it starts with #), rgb() or oklch()
+  --format <css|tokens>  With theme: a CSS file, or a tokens module for ThemeProvider (the default with ui-react)
+  --dark-selector <sel>  With theme --format css: where the dark theme applies (default [data-theme="dark"])
+  --out <file>           With registry build: where the index goes (default <dir>/registry.json). With theme: the file
   --base-url <url>       With registry build: where the files are served from (default: next to the index)
   --name <name>          With registry build: the registry's name, shown to people who copy from it
 
@@ -309,9 +313,9 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
-    const valueOption = ["--dir", "--prefix", "--source", "--registry", "--out", "--base-url", "--name"].find((name) => arg === name || arg.startsWith(`${name}=`));
+    const valueOption = ["--dir", "--prefix", "--source", "--registry", "--out", "--base-url", "--name", "--brand", "--format", "--dark-selector"].find((name) => arg === name || arg.startsWith(`${name}=`));
     if (valueOption) {
-      const key = valueOption === "--base-url" ? "baseUrl" : valueOption.slice(2);
+      const key = valueOption === "--base-url" ? "baseUrl" : valueOption === "--dark-selector" ? "darkSelector" : valueOption.slice(2);
       const inline = arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : undefined;
       const next = argv[index + 1];
       if (inline) {
@@ -885,6 +889,8 @@ function run(argv, options = {}) {
 
   if (args.command === "update") return update(out, args, options);
 
+  if (args.command === "theme") return theme(out, args, options);
+
   if (args.command !== "add") {
     out.error(`Unknown command: ${args.command || "<missing>"}`);
     out.log(formatHelpText());
@@ -1138,6 +1144,124 @@ async function upgrade(out, args, options) {
     out.log(`Copied components keep their own copy of the source: ${out.cyan("npx @editora/cli update")} brings them up to date.`);
   }
   return plan.failed.length > 0 ? 1 : 0;
+}
+
+function theme(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const fs = require("fs");
+  const { buildTheme, themeCss, themeModule } = require("../lib/theme");
+  if (!args.brand) {
+    out.error("Name the brand colour: editora theme --brand 6d28d9 (or \"#6d28d9\", rgb(...), oklch(...)).");
+    return 1;
+  }
+  let built;
+  try {
+    built = buildTheme(args.brand);
+  } catch (error) {
+    out.error(error.message);
+    return 1;
+  }
+  const command = `npx @editora/cli theme --brand ${built.brand.slice(1)}`;
+  const failing = [];
+  const report = () => {
+    out.log("");
+    out.log(`${out.bold("Theme")} for ${built.brand}`);
+    for (const mode of ["light", "dark"]) {
+      out.log("");
+      out.log(`  ${out.bold(mode === "light" ? "Light" : "Dark")}  ${out.dim(Object.values(built[mode].palette.accent).join(" "))}`);
+      for (const check of built[mode].checks) {
+        const ok = check.ratio >= check.needs;
+        // The brand against the page is fixed by moving the focus ring, so it is a note, not a failure.
+        if (!ok && check.id !== "brand-on-page") failing.push(`${mode}: ${check.label}`);
+        const mark = ok ? out.green("✔") : check.note ? out.yellow("!") : out.red("✖");
+        out.log(`    ${mark} ${pad(check.label, 58)}${check.ratio.toFixed(2)}:1 ${out.dim(`(needs ${check.needs}:1)`)}`);
+        if (check.note) out.log(`      ${out.dim(check.note)}`);
+      }
+    }
+    if (built.suggestion) {
+      out.log("");
+      out.log(`${out.yellow("Note:")} no text colour reads on ${built.brand} at 4.5:1. ${built.suggestion} is the nearest that does: ${command.replace(built.brand.slice(1), built.suggestion.slice(1))}`);
+    }
+  };
+
+  if (args.json) {
+    out.log(JSON.stringify(built, null, 2));
+    const fails = ["light", "dark"].some((mode) => built[mode].checks.some((check) => check.id !== "brand-on-page" && check.ratio < check.needs));
+    return args.check && fails ? 1 : 0;
+  }
+
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it.`);
+    return 1;
+  }
+  let runtime;
+  let version = null;
+  try {
+    runtime = require(require.resolve("@editora/ui-core/runtime", { paths: [project.dir] }));
+    const pkg = require("../lib/doctor").installed("@editora/ui-core", project.dir);
+    version = pkg ? pkg.version : null;
+  } catch {
+    report();
+    out.log("");
+    out.error("Writing the theme needs @editora/ui-core in the project (it comes with @editora/ui-react): npx @editora/cli add ui-core");
+    out.error("It builds the theme with the same code your app runs. Add --json to get the palette without it.");
+    return 1;
+  }
+  if (typeof runtime.createThemeTokens !== "function" || typeof runtime.themeToCss !== "function") {
+    out.error("This @editora/ui-core is too old for editora theme (no createThemeTokens / themeToCss in @editora/ui-core/runtime). Run npx @editora/cli upgrade.");
+    return 1;
+  }
+
+  const format = args.format || (project.dependencies["@editora/ui-react"] ? "tokens" : "css");
+  if (!["css", "tokens"].includes(format)) {
+    out.error(`--format is css or tokens, not ${format}.`);
+    return 1;
+  }
+  const typescript = fs.existsSync(path.join(project.dir, "tsconfig.json"));
+  const base = fs.existsSync(path.join(project.dir, "src")) ? "src/" : "";
+  const file = args.out || `${base}editora-theme.${format === "css" ? "css" : typescript ? "ts" : "js"}`;
+  const abs = path.resolve(project.dir, file);
+  const text = format === "css"
+    ? themeCss(built, runtime, { command, version, darkSelector: args.darkSelector })
+    : themeModule(built, runtime, { command, version, typescript: /\.tsx?$/.test(file) });
+
+  report();
+  out.log("");
+  if (fs.existsSync(abs) && !/Generated by `npx @editora\/cli theme/.test(fs.readFileSync(abs, "utf8").slice(0, 300)) && !args.overwrite) {
+    out.error(`${file} exists and was not made by editora theme: choose another --out, or add --overwrite.`);
+    return 1;
+  }
+  if (args.dryRun) {
+    out.log(`${out.bold("Would write")} ${file}:`);
+    out.log("");
+    out.log(text);
+  } else {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text);
+    out.log(`${out.bold("Wrote")} ${file}`);
+  }
+  out.log("");
+  const rel = `./${path.relative(path.join(project.dir, base), abs).split(path.sep).join("/")}`;
+  if (format === "tokens") {
+    out.log("Use it:");
+    out.log("");
+    out.log(`  import { lightTheme, darkTheme } from '${rel.replace(/\.(ts|js)$/, "")}';`);
+    out.log("");
+    out.log("  <ThemeProvider tokens={dark ? darkTheme : lightTheme}>");
+  } else {
+    out.log(`Import it once, after the Editora styles, in ${out.cyan(detectFramework(project).entry || "your app's entry file")}:`);
+    out.log("");
+    out.log(`  import '${rel}';`);
+    out.log("");
+    out.log(out.dim(`  Apps that use ThemeProvider set the theme from JavaScript, which wins over this file: use --format tokens there.`));
+  }
+  if (failing.length > 0) {
+    out.log("");
+    out.log(`${out.red("Contrast falls short")} for: ${failing.join("; ")}.`);
+    return args.check ? 1 : 0;
+  }
+  return 0;
 }
 
 async function update(out, args, options) {

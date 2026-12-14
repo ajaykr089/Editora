@@ -33,6 +33,7 @@
   upstream, **`editora update`** brings them up to date and keeps your edits, and **`editora registry build`** makes a
   registry of your own components.
 - **`editora upgrade`** moves every `@editora` package to its latest release together, in one install.
+- **`editora theme --brand <color>`** makes a UI theme from your brand colour, light and dark, with its contrast checked.
 - **`editora doctor`** checks a project's setup: mismatched versions, a package installed twice, stylesheets nobody
   imports, React, and `'use client'` in Next.js. Each problem comes with the command that fixes it.
 - **`editora mcp`** lets AI coding tools list, read and copy components.
@@ -289,6 +290,49 @@ so `upgrade` moves all of them at once. It asks the registry npm uses for each p
 style of each range (`^`, `~` or an exact version), and leaves `workspace:`, `file:` and git ranges alone. Name packages
 to upgrade only those (`upgrade core react`), add `--dry-run` to see the plan, or `--json` for scripts. Then run
 `editora doctor`.
+
+## A theme from your brand colour: `editora theme`
+
+```text
+$ npx @editora/cli theme --brand 0d9488
+
+Theme for #0d9488
+
+  Light  #fafefd #f1fcfa #ddf8f3 #c6f3ec #a8eee3 #98e1d7 #84d0c5 #60baaf #0d9488 #0b8a7f #018176 #113d38
+    ✔ Text on the brand colour (buttons, badges)                4.71:1 (needs 4.5:1)
+    ✔ Accent text on the page                                   4.78:1 (needs 4.5:1)
+    ✔ Brand colour against the page (focus rings, checkboxes)   3.74:1 (needs 3:1)
+
+  Dark  #0f1514 #111a19 #0e2b28 #073833 #0b4540 #16534d #23655e #2d7d74 #0d9488 #00a093 #00d1c0 #a6f1e6
+    ✔ Text on the brand colour (buttons, badges)                4.71:1 (needs 4.5:1)
+    ✔ Accent text on the page                                   9.80:1 (needs 4.5:1)
+    ✔ Brand colour against the page (focus rings, checkboxes)   5.04:1 (needs 3:1)
+
+Wrote src/editora-theme.ts
+
+Use it:
+
+  import { lightTheme, darkTheme } from './editora-theme';
+
+  <ThemeProvider tokens={dark ? darkTheme : lightTheme}>
+```
+
+It builds the 12-step accent scale Editora UI themes use, for light and dark: your colour is step 9 (buttons, checked
+boxes), and the other steps (backgrounds, fills, borders, text) follow the lightness and saturation of Editora's own
+palettes at your colour's hue. Then it checks the contrast your colour decides:
+
+- **Text on the brand colour** needs 4.5:1. It picks white or a dark tint, whichever reads; when neither does, it says
+  so and suggests the nearest brand colour that works.
+- **Accent text** (links, selected items) is made to read on the page at 4.5:1.
+- **The brand colour against the page** needs 3:1 for focus rings and checkbox fills. A light brand (yellow, say) falls
+  short on white, so focus rings use the accent text colour instead, and the report says so.
+
+The tokens come from your project's own `@editora/ui-core` (`createThemeTokens`), so they match the version you run.
+With `@editora/ui-react` it writes a module for `ThemeProvider` (`.ts` when the project has a `tsconfig.json`); without
+it, or with `--format css`, a stylesheet: light on `:root`, dark under `[data-theme="dark"]` (`--dark-selector` changes
+it). Write the colour without `#` or quote it, since shells read `#` as a comment. `--out <file>` picks the file,
+`--dry-run` prints it, `--json` prints the palette and the checks, and `--check` exits with status 1 when contrast falls
+short. Running it again replaces the file it wrote; it never replaces a file it did not.
 
 ## Check a project: `editora doctor`
 
