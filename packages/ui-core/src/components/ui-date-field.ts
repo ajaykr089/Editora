@@ -22,7 +22,7 @@ const style = `
     inline-size: 100%;
     min-inline-size: 0;
     color: var(--ui-date-field-text);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color-scheme: light dark;
   }
 
@@ -43,7 +43,7 @@ const style = `
     align-items: center;
     gap: 6px;
     color: var(--ui-date-field-muted);
-    font: 600 13px/1.35 "IBM Plex Sans", "Inter", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", sans-serif);
   }
 
   .required {
@@ -99,7 +99,7 @@ const style = `
     min-inline-size: 0;
     padding: 6px 4px;
     border-radius: 8px;
-    font: 600 15px/1.2 "Inter", "IBM Plex Sans", sans-serif;
+    font: 600 15px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
   }
@@ -119,7 +119,7 @@ const style = `
 
   .literal {
     color: color-mix(in srgb, var(--ui-date-field-text) 42%, transparent);
-    font: 600 14px/1 "Inter", "IBM Plex Sans", sans-serif;
+    font: 600 14px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
   }
 
   .label[hidden],

@@ -54,12 +54,12 @@ const style = `
     display: inline-grid;
     inline-size: min(100%, var(--ui-width, 240px));
     min-inline-size: min(200px, 100%);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-dp-text);
   }
 
   .root { display: grid; gap: 6px; }
-  .label { font: 600 13px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ui-dp-text); }
+  .label { font: 600 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); color: var(--ui-dp-text); }
   .label[hidden] { display: none; }
   .required { color: var(--ui-dp-field-error); font-size: 11px; }
 
@@ -92,7 +92,7 @@ const style = `
     inline-size: 100%;
     min-inline-size: 0;
     padding: 0;
-    font: 500 14px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 14px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .icon {
@@ -247,7 +247,7 @@ const overlayStyle = `
     padding: 0 8px;
     background: color-mix(in srgb, var(--ui-dp-bg, #fff) 95%, transparent);
     color: var(--ui-dp-text, #0f172a);
-    font: 600 13px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 13px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
   .footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .action {
@@ -257,7 +257,7 @@ const overlayStyle = `
     min-block-size: 30px;
     border-radius: 8px;
     padding: 0 10px;
-    font: 600 12px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 12px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
   }
   .action[data-tone="primary"] { border-color: color-mix(in srgb, var(--ui-dp-accent, #2563eb) 60%, transparent); background: color-mix(in srgb, var(--ui-dp-accent, #2563eb) 18%, transparent); }

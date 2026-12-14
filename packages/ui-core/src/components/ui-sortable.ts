@@ -375,7 +375,7 @@ const style = `
     min-inline-size: 0;
     color: var(--ui-sortable-text);
     color-scheme: light dark;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     box-sizing: border-box;
   }
 

@@ -85,7 +85,7 @@ const style = `
     max-inline-size: var(--ui-animated-text-max-inline-size);
     color-scheme: light dark;
     color: var(--ui-animated-text-color);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     box-sizing: border-box;
   }
 

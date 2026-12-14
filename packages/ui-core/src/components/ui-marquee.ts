@@ -48,7 +48,7 @@ const style = `
     box-sizing: border-box;
     color-scheme: light dark;
     color: var(--ui-marquee-color);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .root {

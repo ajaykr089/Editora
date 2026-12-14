@@ -30,7 +30,7 @@ const style = `
     display: inline-flex;
     min-inline-size: 0;
     vertical-align: middle;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   :host(:dir(rtl)) {

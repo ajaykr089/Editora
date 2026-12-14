@@ -111,7 +111,7 @@ const style = `
     display: inline-grid;
     min-inline-size: 0;
     color: var(--ui-number-ticker-color);
-    font-family: "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     font-variant-numeric: tabular-nums lining-nums;
     box-sizing: border-box;
   }

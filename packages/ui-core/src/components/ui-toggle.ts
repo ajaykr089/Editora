@@ -23,7 +23,7 @@ const style = `
     color-scheme: light dark;
     display: inline-flex;
     min-inline-size: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .control {
@@ -44,7 +44,7 @@ const style = `
     user-select: none;
     outline: none;
     text-decoration: none;
-    font: 600 var(--ui-toggle-font-size)/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 var(--ui-toggle-font-size)/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     transition:
       background-color 150ms ease,

@@ -81,7 +81,7 @@ const style = `
     box-sizing: border-box;
     color: var(--ui-transfer-text);
     color-scheme: light dark;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     contain: layout style paint;
     content-visibility: auto;
     contain-intrinsic-size: 760px;

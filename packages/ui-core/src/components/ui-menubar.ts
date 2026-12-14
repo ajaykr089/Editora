@@ -512,7 +512,7 @@ const panelStyle = `
 
   .ui-menubar-portal .empty-state {
     padding: 10px 12px;
-    font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 500 12px/1.4 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     letter-spacing: 0.01em;
     opacity: 0.72;
   }

@@ -22,7 +22,7 @@ const style = `
     display: none;
     pointer-events: none;
     z-index: var(--ui-selection-popup-z);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   :host([open]) {

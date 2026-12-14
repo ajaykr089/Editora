@@ -135,7 +135,7 @@ const style = `
     display: inline-block;
     min-inline-size: min(260px, 100%);
     inline-size: min(100%, var(--ui-width, 312px));
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-cp-text);
   }
 
@@ -250,7 +250,7 @@ const style = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 600 12px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 12px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .trigger-chevron {
@@ -318,7 +318,7 @@ const style = `
   }
 
   .label {
-    font: 700 13px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 13px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-cp-text);
     white-space: nowrap;
     overflow: hidden;
@@ -326,7 +326,7 @@ const style = `
   }
 
   .value {
-    font: 500 11px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 11px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-cp-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -359,7 +359,7 @@ const style = `
     border: 1px solid color-mix(in srgb, var(--ui-cp-accent) 36%, var(--ui-cp-border));
     background: color-mix(in srgb, var(--ui-cp-accent) 12%, transparent);
     color: color-mix(in srgb, var(--ui-cp-accent) 45%, var(--ui-cp-text));
-    font: 650 10px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 650 10px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
@@ -528,7 +528,7 @@ const style = `
     background: transparent;
     color: var(--ui-cp-muted);
     min-block-size: 30px;
-    font: 650 11px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 650 11px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition:
       background-color var(--ui-cp-duration) var(--ui-cp-ease),
@@ -577,7 +577,7 @@ const style = `
   }
 
   .field > span {
-    font: 600 10px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 10px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-cp-muted);
     letter-spacing: 0.02em;
     text-transform: uppercase;
@@ -608,7 +608,7 @@ const style = `
   }
 
   .swatches-title {
-    font: 600 10px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 10px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-cp-muted);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -652,7 +652,7 @@ const style = `
   .error {
     min-block-size: 16px;
     color: var(--ui-color-danger-text, var(--ui-color-danger, #dc2626));
-    font: 500 11px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 11px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .error[hidden] {
@@ -671,7 +671,7 @@ const style = `
     border: 1px solid color-mix(in srgb, var(--ui-cp-border) 84%, transparent);
     background: color-mix(in srgb, var(--ui-cp-bg) 95%, transparent);
     color: var(--ui-cp-text);
-    font: 650 12px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 650 12px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: 0 10px;
     cursor: pointer;
     transition:

@@ -57,7 +57,7 @@ const style = `
     position: relative;
     isolation: isolate;
     z-index: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   :host([open]) {
@@ -86,7 +86,7 @@ const style = `
     align-items: center;
     gap: 6px;
     color: var(--ui-select-label);
-    font: 600 13px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
   }
 
@@ -184,7 +184,7 @@ const style = `
     outline: none;
     background: transparent;
     color: var(--ui-select-text);
-    font: 500 var(--ui-select-font-size)/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-select-font-size)/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: 0 calc(var(--ui-select-padding-x) + 24px) 0 var(--ui-select-padding-x);
     margin: 0;
     cursor: pointer;
@@ -318,7 +318,7 @@ const style = `
 
   .menu-group {
     color: var(--ui-select-muted);
-    font: 700 11px/1.3 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 11px/1.3 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     padding: 9px 10px 5px;
@@ -339,7 +339,7 @@ const style = `
     color: inherit;
     padding: 9px 10px;
     text-align: left;
-    font: 500 13px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition:
       background-color 130ms ease,

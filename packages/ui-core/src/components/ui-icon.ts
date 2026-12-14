@@ -60,7 +60,7 @@ const style = `
     inline-size: 100%;
     block-size: 100%;
     border-radius: max(4px, calc(var(--ui-icon-radius) - 3px));
-    font: 700 11px/1 "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 11px/1 var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.02em;
     color: color-mix(in srgb, currentColor 74%, transparent);
     background: color-mix(in srgb, currentColor 10%, transparent);
