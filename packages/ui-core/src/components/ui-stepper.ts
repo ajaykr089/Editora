@@ -62,6 +62,9 @@ const style = `
     flex: 1 1 0;
     min-inline-size: 0;
     display: grid;
+    /* The last step has no connector: without this its row stretches to the
+       others' height and its label sits lower than theirs. */
+    align-content: start;
     gap: 6px;
   }
 
