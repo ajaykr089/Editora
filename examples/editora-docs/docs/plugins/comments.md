@@ -127,6 +127,33 @@ CommentsPlugin({
 
 The highlight is part of the document, so the document has to be shared too (for example with the collaboration plugin). A thread whose highlight has not reached this browser yet is kept and shows as soon as the highlight appears; a thread removed here leaves its highlight in the text, without its colour, until the document itself changes.
 
+### With the collaboration plugin: `shareCommentThreads`
+
+If people already edit together through the collaboration plugin (Yjs), the threads can travel in the same `Y.Doc`, with no server code of your own. Give the plugin the `Y.Doc` and pass the same one to `shareCommentThreads` once the editor is on the page:
+
+```tsx
+import * as Y from "yjs";
+import { CollaborationPlugin, CommentsPlugin, HistoryPlugin, shareCommentThreads } from "@editora/plugins";
+
+const doc = new Y.Doc();
+const plugins = [
+  HistoryPlugin(),
+  CollaborationPlugin({ doc, websocketUrl: "wss://collab.example.com", roomName: "report-42" }),
+  CommentsPlugin({ currentUser: { id: user.id, name: user.name } }),
+];
+
+// After the editor has mounted, with its element:
+const stop = shareCommentThreads(editorElement, doc);
+// ...and when it goes away:
+stop();
+```
+
+- New comments, replies, edits, Resolve and Reopen reach everyone else's panel as they happen.
+- The threads live in a `Y.Map` named `editora-comments`, with one entry per thread and one per reply, so two people replying to the same thread at the same moment both keep their reply. Pass `{ mapName }` to give editors that share one `Y.Doc` a map each.
+- When it starts, threads already in the shared document win over local copies with the same id, and threads only this editor has (from `initialThreads` or `storageKey`) are added.
+- A thread leaves the shared document only when someone deletes it (and comes back if they press Undo). Deleting the text a thread is on does not remove it: its card is hidden until the text comes back, for example with Undo, for everyone.
+- `shareCommentThreads` does not import Yjs itself; it uses the `Y.Doc` you pass. It needs the comments plugin from the same package you import it from: with the standalone `<editora-editor>` bundle, the plugin inside it is a separate copy, and this API (like the other ones on this page) cannot reach it.
+
 ### The thread format
 
 ```ts

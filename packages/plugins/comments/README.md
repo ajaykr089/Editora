@@ -93,6 +93,16 @@ configureComments(editorElement, options); // the options above, given explicitl
 
 `editorElement` is the editor or anything inside it. For shared comments, apply what other people do with `upsertCommentThread` / `removeCommentThread`: unlike `setCommentThreads` they leave what the person here is typing, their open edit and the focus alone, and they do not call `onChange` (so nothing echoes back to your server). Every change is also dispatched as an `editora:comments-change` event on the editor (`detail`: `{ threads, reason, threadId }`). A thread whose highlight is not in the document is kept but not shown; a highlight with no thread loses its colour.
 
+Editing together with the collaboration plugin (Yjs)? Share the threads through the same `Y.Doc`, both ways, with one call:
+
+```ts
+import { shareCommentThreads } from "@editora/comments";
+
+const stop = shareCommentThreads(editorElement, doc); // doc: the Y.Doc you give CollaborationPlugin({ doc })
+```
+
+Each thread and each reply is its own entry in a `Y.Map` (`editora-comments`), so replies made at the same moment by two people are both kept. A thread leaves the shared document only when someone deletes it, not when its text is deleted.
+
 ## Toolbar Commands
 
 - `addComment` (toolbar label: `Add Comment`)
