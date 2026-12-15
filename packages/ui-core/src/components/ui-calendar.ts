@@ -346,6 +346,12 @@ const style = `
     padding: 10px;
     display: grid;
     gap: 8px;
+    /* Its own width, not the title's: as an absolute box in the narrow title area it shrank to
+       129px, and month buttons 32px wide could not hold "May" or "Sept". */
+    inline-size: max-content;
+    min-inline-size: 204px;
+    max-inline-size: calc(100vw - 16px);
+    box-sizing: border-box;
   }
 
   .monthyear-pop[hidden] {
@@ -353,27 +359,32 @@ const style = `
   }
 
   .picker-header {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
   }
 
   .picker-year {
-    font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 13px/1 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-calendar-text);
   }
 
   .picker-months {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Columns never narrower than the longest month name, so every label sits inside its button. */
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
     gap: 6px;
   }
 
   .picker-month {
-    min-block-size: 28px;
-    padding: 0 8px;
-    font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-block-size: 30px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    font: 600 12px/1 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .picker-month[data-active="true"] {
@@ -2218,9 +2229,9 @@ export class UICalendar extends ElementBase {
             </button>
             <section class="monthyear-pop" part="monthyear" ${this._pickerOpen ? '' : 'hidden'}>
               <div class="picker-header">
-                <button type="button" class="picker-year-btn" part="prev" data-action="picker-prev-year" ${interactionDisabled ? 'disabled' : ''} aria-label="${escapeHtml(t.previousYear)}">-</button>
+                <button type="button" class="picker-year-btn" part="prev" data-action="picker-prev-year" ${interactionDisabled ? 'disabled' : ''} aria-label="${escapeHtml(t.previousYear)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M14.7 6.3a1 1 0 0 1 0 1.4L10.41 12l4.29 4.3a1 1 0 1 1-1.42 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.42 0Z" fill="currentColor"/></svg></button>
                 <span class="picker-year">${year}</span>
-                <button type="button" class="picker-year-btn" part="next" data-action="picker-next-year" ${interactionDisabled ? 'disabled' : ''} aria-label="${escapeHtml(t.nextYear)}">+</button>
+                <button type="button" class="picker-year-btn" part="next" data-action="picker-next-year" ${interactionDisabled ? 'disabled' : ''} aria-label="${escapeHtml(t.nextYear)}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M9.3 17.7a1 1 0 0 1 0-1.4L13.59 12 9.3 7.7a1 1 0 0 1 1.4-1.4l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4 0Z" fill="currentColor"/></svg></button>
               </div>
               <div class="picker-months">${monthButtons}</div>
             </section>
