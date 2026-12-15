@@ -5,12 +5,13 @@ import {
   getCustomEventDetail,
   serializeTranslations,
   syncBooleanAttribute,
+  syncDefaultOnAttribute,
   syncJsonAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
-  syncDefaultOnAttribute
 } from './_internals';
 
 export type DatePickerDetail = {
@@ -166,7 +167,7 @@ export const DatePicker = React.forwardRef<HTMLElement, DatePickerProps>(functio
     syncStringAttribute(el, 'placeholder', placeholder ?? null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'hint', hint ?? description ?? null);
-    syncStringAttribute(el, 'error', error ?? null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncDefaultOnAttribute(el, 'clearable', clearable);
     syncDefaultOnAttribute(el, 'allow-input', allowInput);
     syncDefaultOnAttribute(el, 'close-on-select', closeOnSelect);

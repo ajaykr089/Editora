@@ -5,12 +5,13 @@ import {
   getCustomEventDetail,
   serializeTranslations,
   syncBooleanAttribute,
+  syncDefaultOnAttribute,
   syncNumberAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
-  syncDefaultOnAttribute
 } from './_internals';
 
 export type TimePickerDetail = {
@@ -145,7 +146,7 @@ export const TimePicker = React.forwardRef<HTMLElement, TimePickerProps>(functio
     syncStringAttribute(el, 'mode', mode && mode !== 'popover' ? mode : null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'hint', hint ?? description ?? null);
-    syncStringAttribute(el, 'error', error ?? null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'locale', locale ?? null);
     syncStringAttribute(el, 'translations', serializeTranslations(translations));
     syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);

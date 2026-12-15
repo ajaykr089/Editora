@@ -5,11 +5,12 @@ import {
   getCustomEventDetail,
   serializeTranslations,
   syncBooleanAttribute,
+  syncDefaultOnAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
-  syncDefaultOnAttribute
 } from './_internals';
 
 export type DateRangePickerDetail = {
@@ -160,7 +161,7 @@ export const DateRangePicker = React.forwardRef<HTMLElement, DateRangePickerProp
     syncStringAttribute(el, 'range-variant', rangeVariant && rangeVariant !== 'two-fields' ? rangeVariant : null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'hint', hint ?? description ?? null);
-    syncStringAttribute(el, 'error', error ?? null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncDefaultOnAttribute(el, 'allow-same-day', allowSameDay);
     syncDefaultOnAttribute(el, 'allow-partial', allowPartial);
     syncBooleanAttribute(el, 'close-on-select', closeOnSelect);

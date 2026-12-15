@@ -2,16 +2,18 @@ import React from 'react';
 import '@editora/ui-core/number-field';
 import {
   createUIElement,
+  flushElementRender,
   getCustomEventDetail,
   syncBooleanAttribute,
   syncNumberAttribute,
+  syncSharedBooleanAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
+  useControlledAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
   useIsomorphicLayoutEffect,
-  flushElementRender,
-  useControlledAttribute,
   whenHandled,
 } from './_internals';
 
@@ -151,7 +153,7 @@ export const NumberField = React.forwardRef<HTMLElement, NumberFieldProps>(funct
     syncStringAttribute(el, 'placeholder', placeholder ?? null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'description', description ?? null);
-    syncStringAttribute(el, 'data-error', error ?? null);
+    syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'name', name ?? null);
     syncStringAttribute(el, 'autocomplete', autoComplete ?? null);
     syncStringAttribute(el, 'inputmode', inputMode ?? null);
@@ -161,7 +163,7 @@ export const NumberField = React.forwardRef<HTMLElement, NumberFieldProps>(funct
     syncBooleanAttribute(el, 'allow-wheel', allowWheel);
     syncBooleanAttribute(el, 'show-steppers', showSteppers);
     syncBooleanAttribute(el, 'clamp-on-blur', clampOnBlur);
-    syncBooleanAttribute(el, 'invalid', invalid);
+    syncSharedBooleanAttribute(el, 'invalid', invalid);
   }, [
     autoComplete,
     allowWheel,

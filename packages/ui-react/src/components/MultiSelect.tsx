@@ -1,7 +1,13 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import '@editora/ui-core/multi-select';
-import { createUIElement, useElementAttributes, useControlledAttribute, whenHandled } from './_internals';
+import {
+  createUIElement,
+  syncSharedStringAttribute,
+  useControlledAttribute,
+  useElementAttributes,
+  whenHandled,
+} from './_internals';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -121,7 +127,7 @@ export const MultiSelect = React.forwardRef<HTMLElement, MultiSelectProps>(funct
     syncAttr('placeholder', placeholder ?? null);
     syncAttr('label', label ?? null);
     syncAttr('description', description ?? null);
-    syncAttr('data-error', error ?? null);
+    syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
     syncAttr('name', name ?? null);
     syncAttr('max-selections', typeof maxSelections === 'number' ? String(maxSelections) : null);
     syncAttr('render-limit', typeof renderLimit === 'number' ? String(renderLimit) : null);

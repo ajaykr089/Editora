@@ -326,6 +326,24 @@ export function syncSharedStringAttribute(
   }
 }
 
+/**
+ * The boolean counterpart of syncSharedStringAttribute, for flags a Form also sets, such as
+ * `invalid`. `true` sets the flag; `false` and `undefined` hand it back: the flag is removed if this
+ * wrapper set it, and kept if someone else did.
+ */
+export function syncSharedBooleanAttribute(el: HTMLElement, name: string, next: boolean | undefined): void {
+  if (!next) {
+    syncSharedStringAttribute(el, name, undefined);
+    return;
+  }
+  if (!el.hasAttribute(name)) {
+    el.setAttribute(name, '');
+    let writes = wrapperWrites.get(el);
+    if (!writes) wrapperWrites.set(el, (writes = new Map()));
+    writes.set(name, '');
+  }
+}
+
 export function syncBooleanAttribute(el: HTMLElement, name: string, next: boolean | undefined): void {
   if (next) {
     if (!el.hasAttribute(name)) el.setAttribute(name, '');

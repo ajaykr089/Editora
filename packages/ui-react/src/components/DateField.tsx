@@ -5,6 +5,7 @@ import {
   createUIElement,
   getCustomEventDetail,
   syncBooleanAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
@@ -57,7 +58,7 @@ export const DateField = React.forwardRef<HTMLElement, BaseDateFieldProps>(funct
     syncStringAttribute(el, 'locale', locale ?? null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'description', description ?? null);
-    syncStringAttribute(el, 'data-error', error ?? null);
+    syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'name', name ?? null);
     syncBooleanAttribute(el, 'required', required);
     syncBooleanAttribute(el, 'disabled', disabled);
@@ -83,7 +84,7 @@ export const TimeField = React.forwardRef<HTMLElement, BaseDateFieldProps & { fo
       syncStringAttribute(el, 'locale', locale ?? null);
       syncStringAttribute(el, 'label', label ?? null);
       syncStringAttribute(el, 'description', description ?? null);
-      syncStringAttribute(el, 'data-error', error ?? null);
+      syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
       syncStringAttribute(el, 'name', name ?? null);
       syncStringAttribute(el, 'format', format && format !== '24h' ? format : null);
       syncBooleanAttribute(el, 'seconds', seconds);
