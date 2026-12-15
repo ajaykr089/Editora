@@ -78,3 +78,6 @@ examples/admin-templates/playwright-report/
 
 # Local tooling config; never committed
 .claude/
+
+# shadcn registry, written by scripts/build-shadcn-registry.js during the docs build
+examples/editora-docs/static/r/

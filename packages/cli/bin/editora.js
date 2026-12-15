@@ -799,9 +799,10 @@ function run(argv, options = {}) {
     return 1;
   }
 
-  // Blocks are page sections to edit, not packages: they are always copied.
-  if (!args.copy && args.targets.some((target) => /^block-/i.test(target))) {
-    if (args.targets.some((target) => !/^block-/i.test(target))) {
+  // Blocks are page sections to edit, not packages: they are always copied. (BlockControls is a component.)
+  const isBlock = (target) => /^block-/i.test(target) && !uiReactComponents.includes(String(target).toLowerCase());
+  if (!args.copy && args.targets.some(isBlock)) {
+    if (args.targets.some((target) => !isBlock(target))) {
       out.error("Blocks are copied into your project; add them in a separate command, or add --copy for everything.");
       return 1;
     }

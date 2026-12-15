@@ -6,7 +6,7 @@
     "seo:prepare": "node ./scripts/write-seo-files.js",
     "metadata:prepare": "node ../../scripts/generate-components-registry.js",
     "prestart": "npm run seo:prepare",
-    "prebuild": "npm run tokens:check && npm run metadata:prepare && npm run seo:prepare",
+    "prebuild": "npm run tokens:check && npm run metadata:prepare && npm run registry:prepare && npm run seo:prepare",
     "preserve": "npm run seo:prepare",
     "start": "docusaurus start",
     "build": "docusaurus build",
@@ -15,7 +15,8 @@
     "version:cut": "docusaurus docs:version",
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "tokens:check": "node ../../sites/web/scripts/sync-shared-tokens.mjs --check"
+    "tokens:check": "node ../../sites/web/scripts/sync-shared-tokens.mjs --check",
+    "registry:prepare": "node ../../scripts/build-shadcn-registry.js"
   },
   "dependencies": {
     "@docusaurus/core": "latest",

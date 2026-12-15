@@ -197,6 +197,18 @@ test("blocks are listed, copied without --copy, and install @editora/ui-react at
   assert.match(mixed.errors, /separate command/);
 });
 
+test("block-controls is a component, not a page block", async () => {
+  const dir = project();
+  const copied = await runIn(dir, ["add", "block-controls", "--copy", "--dry-run", "--source", repo]);
+  assert.equal(copied.code, 0, copied.errors);
+  assert.match(copied.logs, /Would copy BlockControls into src\/components\/editora/);
+  const installed = await runIn(dir, ["add", "block-controls", "--dry-run"]);
+  assert.equal(installed.code, 0, installed.errors);
+  assert.match(installed.logs, /npm install @editora\/ui-react/);
+  const unknown = await runIn(dir, ["add", "block-nope", "--source", repo]);
+  assert.equal(unknown.code, 1);
+});
+
 test("--js writes JavaScript with the project's TypeScript, and is remembered", async () => {
   const dir = project();
   fs.symlinkSync(path.join(repo, "node_modules"), path.join(dir, "node_modules"));

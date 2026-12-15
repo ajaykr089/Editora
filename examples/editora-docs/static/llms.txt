@@ -70,6 +70,7 @@ CLI quick-add commands:
 - npx @editora/cli list [search] [--json] (every name it can add, or a search)
 - Supports all exported @editora/ui-react component names (for example: accordion, avatar, select, ui-date-picker).
 - npx @editora/cli add <name> --copy (copy the source into the project, shadcn style; --js for JavaScript; --registry <url> for another registry)
+- npx shadcn@latest add https://editora-ecosystem.netlify.app/r/<name>.json (the same copied source through the shadcn CLI; namespace "@editora": "https://editora-ecosystem.netlify.app/r/{name}.json"; index at /r/registry.json)
 - npx @editora/cli add block-pricing (13 blocks, always copied: block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat, block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found)
 - npx @editora/cli diff [--check] (what changed in copied files, yours and upstream)
 - npx @editora/cli registry build <dir> (a registry of your own components)

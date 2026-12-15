@@ -182,6 +182,15 @@ The copied files are TypeScript unless you add `--js`.
 
 **Other registries.** `--registry <url or file>` copies from someone else's index instead of Editora's. It is a JSON file in the same format: `{ "schema": 1, "files": { "<path>": { "sha256": "…", "imports": ["<path>"], "packages": ["react"] } }, "elements": { "ui-x": "<path>" }, "react": { "X": "<path>" }, "blocks": { "block-x": { "file": "<path>", "description": "…" } }, "baseUrl": "https://…/" }`. Files are fetched from `baseUrl` (default: next to the index) and checked against their hash; the CLI says whose code it is copying.
 
+## Or with the shadcn CLI
+
+The same components and blocks are a [shadcn registry](https://editora-ecosystem.netlify.app/docs/reference/shadcn), built from the same copy code:
+
+```bash
+npx shadcn@latest add https://editora-ecosystem.netlify.app/r/button.json
+npx shadcn@latest add @editora/data-table   # with "@editora": "https://editora-ecosystem.netlify.app/r/{name}.json" in components.json registries
+```
+
 ## See what changed: `editora diff`
 
 ```bash
