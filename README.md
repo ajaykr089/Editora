@@ -20,6 +20,7 @@
     <a href="https://editora-free.netlify.app/">Web demo</a> ·
     <a href="https://editora-ecosystem-storybook.netlify.app/">Storybook</a> ·
     <a href="https://github.com/ajaykr089/Editora/releases">Releases</a> ·
+    <a href="https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag">Why try Editora</a> ·
     <a href="https://www.npmjs.com/org/editora">npm</a>
   </p>
 

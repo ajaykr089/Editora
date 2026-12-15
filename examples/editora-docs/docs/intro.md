@@ -55,5 +55,6 @@ See [Content tools](./content-tools/overview).
 
 ## Quick links
 
+- Short overview: [Every web developer should try Editora at least once](https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag) on dev.to
 - Source/code editor package: [`@editora/light-code-editor`](./packages/light-code-editor)
 - Advanced example app: [`Hospital Management Showcase`](./examples/hospital-management-showcase)

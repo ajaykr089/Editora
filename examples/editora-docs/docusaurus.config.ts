@@ -322,6 +322,7 @@ const config: Config = {
           items: [
             { label: "GitHub", href: "https://github.com/ajaykr089/Editora" },
             { label: "Releases", href: "https://github.com/ajaykr089/Editora/releases" },
+            { label: "Why try Editora (dev.to)", href: "https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag" },
             { label: "Contributing", to: "/docs/contributing/overview" },
             { label: "npm", href: "https://www.npmjs.com/org/editora" },
             { label: "Storybook", href: storybookUrl },

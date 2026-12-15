@@ -128,6 +128,11 @@ export const footerColumns: FooterColumn[] = [
     links: [
       { label: "GitHub", href: GITHUB_URL, external: true },
       { label: "Releases", href: `${GITHUB_URL}/releases`, external: true },
+      {
+        label: "Why try Editora (dev.to)",
+        href: "https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag",
+        external: true,
+      },
       { label: "Issues", href: `${GITHUB_URL}/issues`, external: true },
       { label: "npm", href: NPM_URL, external: true },
       { label: "Storybook", href: STORYBOOK_URL, external: true },
