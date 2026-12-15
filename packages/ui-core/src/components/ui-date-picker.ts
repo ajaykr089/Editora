@@ -147,7 +147,8 @@ const style = `
     border: 1px solid var(--ui-dp-field-border);
     border-radius: var(--ui-dp-radius);
     background: var(--ui-dp-surface);
-    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    box-shadow: none;
     transition: border-color var(--ui-dp-duration) var(--ui-dp-ease), box-shadow var(--ui-dp-duration) var(--ui-dp-ease), transform var(--ui-dp-duration) var(--ui-dp-ease);
   }
 

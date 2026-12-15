@@ -148,7 +148,8 @@ const style = `
     border-radius: var(--ui-drtp-radius);
     background: var(--ui-drtp-surface);
     padding: 0 10px;
-    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    box-shadow: none;
     transition: border-color var(--ui-drtp-duration) var(--ui-drtp-ease), box-shadow var(--ui-drtp-duration) var(--ui-drtp-ease), transform var(--ui-drtp-duration) var(--ui-drtp-ease);
   }
 

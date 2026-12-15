@@ -168,7 +168,8 @@ ${TIME_GRID_CSS}
     border-radius: var(--ui-dtp-radius);
     background: var(--ui-dtp-surface);
     padding: 0 10px;
-    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    box-shadow: none;
     transition: border-color var(--ui-dtp-duration) var(--ui-dtp-ease), box-shadow var(--ui-dtp-duration) var(--ui-dtp-ease), transform var(--ui-dtp-duration) var(--ui-dtp-ease);
   }
 
