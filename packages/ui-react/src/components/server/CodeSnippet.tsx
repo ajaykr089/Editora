@@ -18,7 +18,7 @@ const TONE_STYLES = {
 } as const;
 
 export type CodeSnippetProps = React.HTMLAttributes<HTMLElement> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   code?: string;
   tone?: keyof typeof TONE_STYLES;
   size?: keyof typeof SIZE_STYLES;
@@ -40,7 +40,7 @@ export const CodeSnippet = React.forwardRef<HTMLElement, CodeSnippetProps>(funct
   },
   forwardedRef
 ) {
-  const Component = as as keyof JSX.IntrinsicElements;
+  const Component = as as keyof React.JSX.IntrinsicElements;
   const colors = TONE_STYLES[tone];
   const sizing = SIZE_STYLES[size];
   const content = code ?? children;

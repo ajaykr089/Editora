@@ -32,7 +32,7 @@ export type AlertProps = Omit<React.HTMLAttributes<HTMLElement>, 'onClose'> & {
 };
 
 export interface AlertSectionProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -86,7 +86,7 @@ const Alert = React.forwardRef<HTMLElement, AlertProps>(function Alert(props, fo
 Alert.displayName = 'Alert';
 
 function createAlertSection(
-  defaultTag: keyof JSX.IntrinsicElements,
+  defaultTag: keyof React.JSX.IntrinsicElements,
   displayName: string,
   slot?: string,
   dataAttr?: string
@@ -95,7 +95,7 @@ function createAlertSection(
     { as, children, style, ...rest },
     forwardedRef
   ) {
-    const Tag = (as || defaultTag) as keyof JSX.IntrinsicElements;
+    const Tag = (as || defaultTag) as keyof React.JSX.IntrinsicElements;
     const props: Record<string, unknown> = { ref: forwardedRef, ...rest };
     if (slot) props.slot = slot;
     if (dataAttr) props[dataAttr] = '';

@@ -38,7 +38,7 @@ export type IconCloudProps = React.HTMLAttributes<IconCloudElement> & {
 };
 
 export interface IconCloudItemProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   clickable?: boolean;
   href?: string;
   target?: string;
@@ -49,7 +49,7 @@ export interface IconCloudItemProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 export interface IconCloudCenterProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -168,7 +168,7 @@ const IconCloudItem = React.forwardRef<HTMLElement, IconCloudItemProps>(function
   { as, clickable, href, target, rel, disabled, type, tabIndex, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || (clickable ? (href ? 'a' : 'button') : 'div')) as keyof JSX.IntrinsicElements;
+  const Tag = (as || (clickable ? (href ? 'a' : 'button') : 'div')) as keyof React.JSX.IntrinsicElements;
   const interactive = clickable || Tag === 'button' || Tag === 'a';
   const itemProps: Record<string, unknown> = {
     ref: forwardedRef,
@@ -198,7 +198,7 @@ const IconCloudCenter = React.forwardRef<HTMLElement, IconCloudCenterProps>(func
   { as, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(Tag, { ref: forwardedRef, slot: 'center', 'data-ui-icon-cloud-center': '', ...rest }, children);
 });
 

@@ -41,7 +41,7 @@ export type SpinningTextProps = React.HTMLAttributes<SpinningTextElement> & {
 };
 
 export interface SpinningTextCenterProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -176,7 +176,7 @@ const SpinningTextCenter = React.forwardRef<HTMLElement, SpinningTextCenterProps
   { as, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(Tag, { ref: forwardedRef, slot: 'center', 'data-ui-spinning-text-center': '', ...rest }, children);
 });
 

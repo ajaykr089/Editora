@@ -1,7 +1,7 @@
 import React from 'react';
 
 export type CodeBlockProps = React.HTMLAttributes<HTMLElement> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   code?: string;
   language?: React.ReactNode;
   title?: React.ReactNode;
@@ -51,7 +51,7 @@ export const CodeBlock = React.forwardRef<HTMLElement, CodeBlockProps>(function 
   },
   forwardedRef
 ) {
-  const Component = as as keyof JSX.IntrinsicElements;
+  const Component = as as keyof React.JSX.IntrinsicElements;
   const content = code ?? children;
   const renderedCode = typeof content === 'string' && lineNumbers ? withLineNumbers(content) : content;
 

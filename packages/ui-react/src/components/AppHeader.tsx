@@ -20,7 +20,7 @@ export type AppHeaderProps = Omit<React.HTMLAttributes<HTMLElement>, 'onToggle'>
 };
 
 export interface AppHeaderSectionProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -132,7 +132,7 @@ const AppHeader = React.forwardRef<HTMLElement, AppHeaderProps>(function AppHead
 });
 
 function createAppHeaderSection(
-  defaultTag: keyof JSX.IntrinsicElements,
+  defaultTag: keyof React.JSX.IntrinsicElements,
   displayName: string,
   slot: string,
   dataAttr?: string
@@ -141,7 +141,7 @@ function createAppHeaderSection(
     { as, children, ...rest },
     forwardedRef
   ) {
-    const Tag = (as || defaultTag) as keyof JSX.IntrinsicElements;
+    const Tag = (as || defaultTag) as keyof React.JSX.IntrinsicElements;
     const props: Record<string, unknown> = { ref: forwardedRef, slot, ...rest };
     if (dataAttr) props[dataAttr] = '';
     return React.createElement(Tag, props, children);

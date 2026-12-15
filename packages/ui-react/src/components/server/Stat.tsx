@@ -20,7 +20,7 @@ const SIZE_STYLES = {
 } as const;
 
 export type StatProps = Omit<React.HTMLAttributes<HTMLElement>, 'label'> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   label: React.ReactNode;
   value: React.ReactNode;
   /** An Editora icon name ("wallet"), or your own element. */
@@ -52,7 +52,7 @@ export const Stat = React.forwardRef<HTMLElement, StatProps>(function Stat(
   },
   forwardedRef
 ) {
-  const Component = as as keyof JSX.IntrinsicElements;
+  const Component = as as keyof React.JSX.IntrinsicElements;
   const accent = TONE_ACCENTS[tone];
   const sizing = SIZE_STYLES[size];
 

@@ -63,7 +63,7 @@ export type OrbiterProps = React.HTMLAttributes<OrbiterElement> & {
 };
 
 export interface OrbiterItemProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   clickable?: boolean;
   href?: string;
   target?: string;
@@ -74,7 +74,7 @@ export interface OrbiterItemProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 export interface OrbiterCenterProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -204,7 +204,7 @@ const OrbiterItem = React.forwardRef<HTMLElement, OrbiterItemProps>(function Orb
   { as, clickable, href, target, rel, disabled, type, tabIndex, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || (clickable ? (href ? 'a' : 'button') : 'div')) as keyof JSX.IntrinsicElements;
+  const Tag = (as || (clickable ? (href ? 'a' : 'button') : 'div')) as keyof React.JSX.IntrinsicElements;
   const interactive = clickable || Tag === 'button' || Tag === 'a';
   const itemProps: Record<string, unknown> = {
     ref: forwardedRef,
@@ -232,7 +232,7 @@ const OrbiterCenter = React.forwardRef<HTMLElement, OrbiterCenterProps>(function
   { as, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(Tag, { ref: forwardedRef, slot: 'center', 'data-ui-orbiter-center': '', ...rest }, children);
 });
 
