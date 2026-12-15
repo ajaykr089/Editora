@@ -360,7 +360,7 @@ const shadowStyle = `
     border: 1px solid var(--ui-context-menu-status-border);
     background: var(--ui-context-menu-status-bg);
     color: var(--ui-context-menu-status-text);
-    font: 600 11px/24px Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 11px/24px var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     user-select: none;

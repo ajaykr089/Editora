@@ -98,7 +98,7 @@ const style = `
     min-inline-size: 0;
     box-sizing: border-box;
     color-scheme: light dark;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   .frame {

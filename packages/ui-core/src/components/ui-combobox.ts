@@ -72,7 +72,7 @@ const style = `
     display: inline-block;
     width: auto;
     min-inline-size: min(100%, var(--ui-combobox-min-width));
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-combobox-text);
     color-scheme: light dark;
   }

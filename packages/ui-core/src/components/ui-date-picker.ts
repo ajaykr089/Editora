@@ -94,7 +94,7 @@ const style = `
     inline-size: min(100%, var(--ui-width, 320px));
     min-inline-size: min(220px, 100%);
     color: var(--ui-dp-text);
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   :host([shape="square"]) {
@@ -123,7 +123,7 @@ const style = `
   }
 
   .label {
-    font: 600 13px/1.35 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-dp-text);
     display: inline-flex;
     align-items: center;
@@ -203,7 +203,7 @@ const style = `
     color: var(--ui-dp-text);
     padding: 0;
     outline: none;
-    font: 500 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 14px/1.4 var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.005em;
   }
 
@@ -397,7 +397,7 @@ const style = `
     min-block-size: 32px;
     border-radius: 8px;
     padding: 0 12px;
-    font: 600 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 12px/1 var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition: border-color var(--ui-dp-duration) var(--ui-dp-ease), background-color var(--ui-dp-duration) var(--ui-dp-ease), transform var(--ui-dp-duration) var(--ui-dp-ease);
   }
@@ -552,7 +552,7 @@ const overlayStyle = `
 
   .title {
     margin: 0;
-    font: 700 14px/1.3 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 14px/1.3 var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-dp-text, #0f172a);
   }
 
@@ -574,7 +574,7 @@ const overlayStyle = `
     min-block-size: 32px;
     border-radius: 8px;
     padding: 0 12px;
-    font: 600 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 12px/1 var(--ui-font-family, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition: border-color var(--ui-dp-duration, 160ms) var(--ui-dp-ease, cubic-bezier(0.2, 0.9, 0.24, 1)), background-color var(--ui-dp-duration, 160ms) var(--ui-dp-ease, cubic-bezier(0.2, 0.9, 0.24, 1));
   }

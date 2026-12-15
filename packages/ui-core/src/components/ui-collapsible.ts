@@ -34,7 +34,7 @@ const style = `
     display: block;
     min-inline-size: 0;
     color-scheme: light dark;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   :host([size="sm"]) {

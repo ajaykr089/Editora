@@ -63,7 +63,7 @@ export function createSharedMenuItemCss(options: SharedMenuItemStyleOptions): st
     padding: 6px 10px 4px;
     text-align: start;
     color: color-mix(in srgb, var(${prefix}-color, #0f172a) 72%, transparent);
-    font: 600 11px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 11px/1.4 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
@@ -88,7 +88,7 @@ export function createSharedMenuItemCss(options: SharedMenuItemStyleOptions): st
     border-radius: var(${prefix}-item-radius, 8px);
     box-sizing: border-box;
     color: inherit;
-    font: var(${prefix}-item-font-weight, 400) var(${prefix}-item-font-size, 14px)/var(${prefix}-item-line-height, 20px) Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: var(${prefix}-item-font-weight, 400) var(${prefix}-item-font-size, 14px)/var(${prefix}-item-line-height, 20px) var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: var(--ui-default-letter-spacing, 0em);
     outline: none;
     cursor: default;

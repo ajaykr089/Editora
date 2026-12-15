@@ -104,7 +104,7 @@ const style = `
     min-inline-size: var(--ui-calendar-min-width, 280px);
     max-inline-size: 100%;
     color-scheme: light dark;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   /* Focusing the calendar moves focus to a day (see focus()); the host never draws a ring of its own,

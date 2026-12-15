@@ -90,7 +90,7 @@ const style = `
     display: inline-grid;
     inline-size: min(100%, var(--ui-width, 420px));
     min-inline-size: min(260px, 100%);
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
 
@@ -122,7 +122,7 @@ const style = `
   }
 
   .label {
-    font: 600 13px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
     display: inline-flex;
     align-items: center;
@@ -179,7 +179,7 @@ const style = `
     min-inline-size: 0;
     inline-size: 100%;
     padding: 0;
-    font: 500 14px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 500 14px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
   .input::placeholder {
     color: var(--ui-color-placeholder, color-mix(in srgb, var(--ui-dp-text) 62%, transparent));
@@ -309,7 +309,7 @@ const style = `
 
   .panel-title {
     margin: 0;
-    font: 650 13px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 650 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
 
@@ -404,12 +404,12 @@ const overlayStyle = `
   }
   .head-title {
     margin: 0;
-    font: 700 14px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 700 14px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text, #0f172a);
   }
   .head-meta {
     margin: 0;
-    font: 500 12px/1.3 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 500 12px/1.3 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-muted, #526175);
   }
   .presets {
@@ -424,7 +424,7 @@ const overlayStyle = `
     border-radius: 999px;
     padding: 0 10px;
     min-block-size: 28px;
-    font: 600 11px/1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 11px/1 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-muted, #526175);
     background: color-mix(in srgb, var(--ui-drtp-bg, #fff) 96%, transparent);
     cursor: pointer;
@@ -445,7 +445,7 @@ const overlayStyle = `
   }
   .time-title {
     margin: 0;
-    font: 700 12px/1.25 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 700 12px/1.25 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text, #0f172a);
     display: inline-flex;
     align-items: center;
@@ -481,7 +481,7 @@ const overlayStyle = `
   }
   .time-row-label {
     margin: 0;
-    font: 600 12px/1.2 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 12px/1.2 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: color-mix(in srgb, var(--ui-dp-text, #0f172a) 86%, transparent);
     display: inline-flex;
     align-items: center;
@@ -494,7 +494,7 @@ const overlayStyle = `
     padding: 0 8px;
     background: color-mix(in srgb, var(--ui-drtp-bg, #fff) 95%, transparent);
     color: var(--ui-dp-text, #0f172a);
-    font: 600 13px/1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 13px/1 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
   .time-row select:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--ui-drtp-accent, #2563eb) 66%, transparent);
@@ -509,7 +509,7 @@ const overlayStyle = `
     min-block-size: 32px;
     border-radius: 8px;
     padding: 0 12px;
-    font: 650 12px/1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 650 12px/1 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     cursor: pointer;
     transition: border-color var(--ui-drtp-duration, 160ms) var(--ui-drtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1)), background-color var(--ui-drtp-duration, 160ms) var(--ui-drtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1)), transform var(--ui-drtp-duration, 160ms) var(--ui-drtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1));
   }

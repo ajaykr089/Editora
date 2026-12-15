@@ -501,7 +501,7 @@ const style = `
 
   .menu .empty-state {
     padding: 10px 12px;
-    font: 500 12px/1.45 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font: 500 12px/1.45 var(--ui-font-family, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif);
     letter-spacing: 0.01em;
     color: var(--ui-dropdown-muted);
   }
