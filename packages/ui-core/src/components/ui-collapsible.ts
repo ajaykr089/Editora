@@ -34,7 +34,7 @@ const style = `
     display: block;
     min-inline-size: 0;
     color-scheme: light dark;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   :host([size="sm"]) {
@@ -182,6 +182,16 @@ const style = `
     font-size: 12px;
     line-height: 1.25;
     color: var(--ui-collapsible-muted);
+  }
+
+  /* A slotted element (the React Header and Caption render a div) needs its own ellipsis: the
+     parent's does not reach into it, so long text was cut mid-letter. */
+  .title ::slotted(*),
+  .caption ::slotted(*) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .trailing {

@@ -80,7 +80,7 @@ const style = `
     box-sizing: border-box;
     color-scheme: light dark;
     color: var(--ui-animated-list-color);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     contain: layout style;
   }
 

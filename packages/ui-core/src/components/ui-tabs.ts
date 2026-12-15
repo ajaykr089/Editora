@@ -56,7 +56,7 @@ const style = `
     color-scheme: light dark;
     display: block;
     min-inline-size: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   /* Other accents and the dark variant mix their own (before the variants). */
@@ -112,7 +112,7 @@ const style = `
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font: 600 var(--ui-tabs-tab-font-size)/1.25 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 var(--ui-tabs-tab-font-size)/1.25 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.005em;
     cursor: pointer;
     white-space: nowrap;

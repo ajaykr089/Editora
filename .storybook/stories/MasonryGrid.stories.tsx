@@ -147,12 +147,12 @@ type Story = StoryObj<typeof meta>;
 function renderPlayground(args: React.ComponentProps<typeof MasonryGrid>) {
   return (
     <Box
-      style={{ color: '#1f2937',
+      style={{ color: 'var(--ui-color-text, #1f2937)',
         maxInlineSize: 1120,
         padding: 28,
         borderRadius: 28,
         background:
-          'radial-gradient(circle at top left, rgba(14, 165, 233, 0.16), transparent 30%), radial-gradient(circle at bottom right, rgba(244, 114, 182, 0.12), transparent 34%), linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%)',
+          'radial-gradient(circle at top left, rgba(14, 165, 233, 0.16), transparent 30%), radial-gradient(circle at bottom right, rgba(244, 114, 182, 0.12), transparent 34%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, var(--ui-color-surface-alt, #eef5ff) 100%)',
         border: '1px solid rgba(148, 163, 184, 0.18)',
         boxShadow: '0 28px 80px rgba(15, 23, 42, 0.1)'
       }}

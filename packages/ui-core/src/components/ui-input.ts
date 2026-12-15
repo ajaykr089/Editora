@@ -25,7 +25,8 @@ const style = `
     --ui-input-width: 100%;
     --ui-input-bg: var(--base-input-bg, var(--ui-color-surface, var(--ui-surface, #ffffff)));
     --ui-input-color: var(--ui-color-text, var(--ui-text, #0f172a));
-    --ui-label-color: var(--ui-color-muted, var(--ui-muted, #526175));
+    /* The text colour, like the select, textarea and date picker labels (it was the muted grey). */
+    --ui-label-color: var(--ui-color-text, var(--ui-text, #0f172a));
     --ui-description-color: var(--ui-color-muted, var(--ui-muted, #526175));
     --ui-input-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     --ui-input-error: var(--ui-color-danger-text, var(--ui-color-danger, var(--ui-error, #dc2626)));
@@ -66,7 +67,8 @@ const style = `
     align-items: center;
     gap: var(--ui-default-gap, 8px);
     color: var(--ui-label-color);
-    font: 600 var(--ui-default-font-size, var(--font-size-2, 14px))/var(--ui-default-line-height, 20px) var(--ui-font-family, var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
+    /* 13px/1.35 like every other field label (it followed the 14px base size, so Input labels looked bigger). */
+    font: 600 13px/1.35 var(--ui-font-family, var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
     letter-spacing: var(--ui-default-letter-spacing, var(--letter-spacing-2, 0em));
   }
 
@@ -769,8 +771,27 @@ export class UIInput extends ElementBase {
     if (this.hasAttribute('readonly')) input.readOnly = true;
   }
 
+  /** A framework that adds required after the first render (React sets it in an effect) got no
+   *  asterisk: only a full render wrote the marker. This keeps it in step with the attribute. */
+  private _syncRequiredMarker(): void {
+    const label = this.root.querySelector('.label');
+    if (!label) return;
+    const marker = label.querySelector('.required');
+    const required = this.hasAttribute('required');
+    if (required && !marker) {
+      const span = document.createElement('span');
+      span.className = 'required';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = '*';
+      label.appendChild(span);
+    } else if (!required && marker) {
+      marker.remove();
+    }
+  }
+
   private _syncControlAttrs(): void {
     this._syncHostTokens();
+    this._syncRequiredMarker();
     if (!this._input) return;
     if (this._slottedInput) {
       this._syncSlottedInputAttrs(this._slottedInput);

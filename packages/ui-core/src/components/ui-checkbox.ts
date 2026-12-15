@@ -42,7 +42,7 @@ const style = `
   }
 
   :host([density="compact"]) .label {
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.35;
   }
 
@@ -53,7 +53,7 @@ const style = `
   }
 
   :host([density="comfortable"]) .label {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   :host([preset="admin"]) {
@@ -74,7 +74,7 @@ const style = `
   }
 
   :host([preset="admin"][density="compact"]) .label {
-    font-size: 12.5px;
+    font-size: 12px;
     letter-spacing: 0;
   }
 
@@ -209,6 +209,11 @@ const style = `
     transform: scale(1);
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control {
     box-shadow: var(--ui-checkbox-focus);
   }
@@ -255,8 +260,9 @@ const style = `
 
   .label {
     color: var(--ui-checkbox-label-color);
-    font-size: 14px;
-    line-height: 1.4;
+    /* 13px/1.35 like the field labels (it was 14px, a size bigger than the form around it). */
+    font-size: 13px;
+    line-height: 1.35;
     letter-spacing: -0.005em;
   }
 
@@ -315,6 +321,12 @@ const style = `
   }
 
   @media (forced-colors: active) {
+    /* Box-shadow rings are dropped in forced colours: keep a system outline. */
+    :host(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
     :host {
       --ui-checkbox-background: Canvas;
       --ui-checkbox-border: 1px solid CanvasText;

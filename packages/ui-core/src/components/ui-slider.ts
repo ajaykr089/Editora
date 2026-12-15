@@ -34,7 +34,7 @@ const style = `
     inline-size: var(--ui-slider-width);
     min-inline-size: min(220px, 100%);
     box-sizing: border-box;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .shell {

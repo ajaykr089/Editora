@@ -17,14 +17,14 @@ import {
 import { AnimatedBeam, Badge, Box, Button, Card, Flex, Grid, type AnimatedBeamElement } from '@editora/ui-react';
 import { ShowcasePage, ShowcaseSection } from './storybook-showcase';
 
-const panelStyle: React.CSSProperties = { color: '#1f2937',
+const panelStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   display: 'grid',
   gap: 16,
   padding: 28,
   borderRadius: 30,
   minBlockSize: 520,
   background:
-    'radial-gradient(circle at top left, rgba(59, 130, 246, 0.12), transparent 34%), radial-gradient(circle at bottom right, rgba(124, 58, 237, 0.1), transparent 36%), linear-gradient(180deg, #fcfdff 0%, #f4f8ff 100%)',
+    'radial-gradient(circle at top left, rgba(59, 130, 246, 0.12), transparent 34%), radial-gradient(circle at bottom right, rgba(124, 58, 237, 0.1), transparent 36%), linear-gradient(180deg, var(--ui-color-surface, #fcfdff) 0%, var(--ui-color-surface-alt, #f4f8ff) 100%)',
   border: '1px solid rgba(148, 163, 184, 0.22)',
   boxShadow: '0 28px 80px rgba(15, 23, 42, 0.12)'
 };
@@ -65,7 +65,7 @@ function LogoGlyph({
       style={{
         ...iconGlyphStyle,
         borderRadius: '999px',
-        background: 'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.92), rgba(255,255,255,0.74) 58%, rgba(241,245,249,0.8) 100%)',
+        background: 'radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 92%, transparent), color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 74%, transparent) 58%, color-mix(in srgb, var(--ui-color-surface-alt, rgb(241,245,249)) 80%, transparent) 100%)',
         boxShadow: `inset 0 0 0 1px ${ring}`,
       }}
     >

@@ -42,11 +42,11 @@ const enterprisePresets = [
   '#111827',
 ];
 
-const cardStyle: React.CSSProperties = { color: '#1f2937',
+const cardStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   border: '1px solid color-mix(in srgb, var(--ui-color-border, #cbd5e1) 72%, transparent)',
   borderRadius: 16,
   padding: 16,
-  background: 'linear-gradient(168deg, #ffffff 0%, #f8fafc 100%)',
+  background: 'linear-gradient(168deg, var(--ui-color-surface, #ffffff) 0%, var(--ui-color-surface, #f8fafc) 100%)',
   boxShadow: '0 12px 28px rgba(15, 23, 42, 0.08)',
 };
 

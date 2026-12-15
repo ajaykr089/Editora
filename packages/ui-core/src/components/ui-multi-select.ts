@@ -165,7 +165,7 @@ const style = `
     background: color-mix(in srgb, currentColor 8%, transparent);
     color: inherit;
     cursor: pointer;
-    font: 700 11px/1 "Inter", sans-serif;
+    font: 700 11px/1 var(--ui-font-family, "Inter", sans-serif);
   }
 
   .chip-remove:hover {
@@ -350,7 +350,7 @@ const style = `
   .group {
     padding: 8px 10px 6px;
     color: var(--ui-multi-select-muted);
-    font: 700 10px/1.3 "Inter", "IBM Plex Sans", sans-serif;
+    font: 700 10px/1.3 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }

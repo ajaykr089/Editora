@@ -14,7 +14,7 @@ import {
 import { Badge, Box, Card, Dock, Flex, Grid, type DockElement } from '@editora/ui-react';
 import { ShowcasePage, ShowcaseSection } from './storybook-showcase';
 
-const dockSurfaceStyle: React.CSSProperties = { color: '#1f2937',
+const dockSurfaceStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   display: 'grid',
   gap: 20,
   padding: 28,
@@ -22,7 +22,7 @@ const dockSurfaceStyle: React.CSSProperties = { color: '#1f2937',
   minBlockSize: 360,
   alignContent: 'space-between',
   background:
-    'radial-gradient(circle at top left, rgba(59, 130, 246, 0.16), transparent 42%), linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%)',
+    'radial-gradient(circle at top left, rgba(59, 130, 246, 0.16), transparent 42%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, var(--ui-color-surface-alt, #eef4ff) 100%)',
   border: '1px solid rgba(148, 163, 184, 0.24)',
   boxShadow: '0 22px 64px rgba(15, 23, 42, 0.12)'
 };

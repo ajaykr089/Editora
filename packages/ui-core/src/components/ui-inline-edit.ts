@@ -12,7 +12,7 @@ const style = `
     display: block;
     min-width: 0;
     color-scheme: light dark;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .root {
@@ -64,7 +64,7 @@ const style = `
     min-height: var(--ui-control-height-1, 24px);
     padding: 0 10px;
     cursor: pointer;
-    font: 500 13px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 13px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     transition: background-color 120ms ease, border-color 120ms ease;
   }
 
@@ -111,7 +111,7 @@ const style = `
     background: var(--ui-inline-edit-surface);
     color: var(--ui-inline-edit-text);
     padding: 6px 10px;
-    font: 400 14px/1.45 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 400 14px/1.45 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     outline: none;
   }
 

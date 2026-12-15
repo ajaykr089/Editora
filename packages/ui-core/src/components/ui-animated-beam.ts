@@ -272,7 +272,7 @@ const style = `
     min-inline-size: var(--ui-animated-beam-required-width);
     color: var(--ui-animated-beam-color);
     color-scheme: light dark;
-    font-family: "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     box-sizing: border-box;
   }
 

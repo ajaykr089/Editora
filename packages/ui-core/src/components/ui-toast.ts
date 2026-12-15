@@ -98,7 +98,7 @@ const style = `
     min-height: 56px;
     padding: var(--ui-toast-padding-y) var(--ui-toast-padding-x);
     padding-inline-end: calc(var(--ui-toast-padding-x) + 26px);
-    font: 550 13px/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 550 13px/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     opacity: 0;
     transform: translate3d(0, -8px, 0) scale(0.98);

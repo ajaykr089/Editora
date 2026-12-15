@@ -588,7 +588,10 @@ const CarouselRoot = React.forwardRef<HTMLDivElement, CarouselProps>(function Ca
                 : isSlideTransition
                   ? 'transform 320ms ease'
                   : undefined,
-              width: direction === 'horizontal' && !isFadeTransition ? `${Math.max(slideCount, 1) * 100}%` : '100%',
+              // The track is the viewport's width; each slide takes all of it and the track moves by
+              // whole widths. At slideCount × 100% every slide was that many viewports wide, so text
+              // that should wrap ran off the side and was cut.
+              width: '100%',
             }}
           >
             {slides.map((child, slideIndex) => {
@@ -606,6 +609,7 @@ const CarouselRoot = React.forwardRef<HTMLDivElement, CarouselProps>(function Ca
                   }}
                   role="group"
                   style={{
+                    boxSizing: 'border-box',
                     display: 'grid',
                     flex: isFadeTransition ? undefined : direction === 'vertical' ? '0 0 auto' : '0 0 100%',
                     gridArea: isFadeTransition ? '1 / 1' : undefined,

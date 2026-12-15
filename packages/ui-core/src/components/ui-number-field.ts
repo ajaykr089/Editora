@@ -31,7 +31,7 @@ const style = `
     inline-size: var(--ui-number-field-width);
     max-inline-size: 100%;
     min-inline-size: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .root {
@@ -54,8 +54,9 @@ const style = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--ui-number-field-muted);
-    font: 600 13px/1.35 "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    /* The text colour, like the select, textarea and date picker labels (it was the muted grey). */
+    color: var(--ui-number-field-color);
+    font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
   }
 
@@ -148,7 +149,7 @@ const style = `
     border: none;
     background: transparent;
     color: inherit;
-    font: 500 var(--ui-number-field-font-size)/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-number-field-font-size)/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: var(--ui-number-field-padding);
     min-block-size: calc(var(--ui-number-field-min-height) - 2px);
     margin: 0;
@@ -197,7 +198,7 @@ const style = `
     place-items: center;
     cursor: pointer;
     padding: 0;
-    font: 700 10px/1 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 10px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     line-height: 1;
     transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
   }
@@ -708,6 +709,9 @@ export class UINumberField extends ElementBase {
     else this.root.querySelector('.shell')?.removeAttribute('aria-disabled');
     this._input.readOnly = this.hasAttribute('readonly');
     this._input.required = this.hasAttribute('required');
+    // A framework that adds required after the first render (React sets it in an effect) left the
+    // asterisk hidden: only a full render read the attribute.
+    this.root.querySelector('.required')?.toggleAttribute('hidden', !this.hasAttribute('required'));
     this._input.name = this.getAttribute('name') || '';
     this._input.setAttribute('inputmode', this.getAttribute('inputmode') || 'decimal');
 

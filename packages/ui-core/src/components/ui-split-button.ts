@@ -80,7 +80,7 @@ const style = `
     display: inline-flex;
     position: relative;
     color-scheme: light dark;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .group {
@@ -103,7 +103,7 @@ const style = `
     background: transparent;
     color: inherit;
     min-height: 40px;
-    font: 600 14px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 14px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease;
   }
@@ -280,7 +280,7 @@ const menuStyle = `
   .menu-heading {
     margin: 0;
     min-inline-size: 0;
-    font: 700 13px/1.25 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 700 13px/1.25 var(--ui-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.015em;
     color: var(--ui-split-button-menu-color);
   }
@@ -288,7 +288,7 @@ const menuStyle = `
   .menu-description {
     margin: 0;
     min-inline-size: 0;
-    font: 500 12px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 12px/1.5 var(--ui-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     color: var(--ui-split-button-menu-muted);
   }
@@ -313,7 +313,7 @@ const menuStyle = `
     box-shadow: none;
     text-align: start;
     text-decoration: none;
-    font: 600 14px/1.32 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 14px/1.32 var(--ui-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     cursor: pointer;
     outline: none;
@@ -390,7 +390,7 @@ const menuStyle = `
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
-    font: 500 12px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 12px/1.45 var(--ui-font-family, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--ui-split-button-menu-muted);
   }
 

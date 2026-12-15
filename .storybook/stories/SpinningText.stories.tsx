@@ -93,13 +93,13 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: (args) => (
     <Box
-      style={{ color: '#1f2937',
+      style={{ color: 'var(--ui-color-text, #1f2937)',
         display: 'grid',
         gap: 20,
         padding: 28,
         borderRadius: 32,
         background:
-          'radial-gradient(circle at top, rgba(147,197,253,0.28), rgba(255,255,255,0) 42%), linear-gradient(180deg, #f8fbff, #eef4ff 58%, #f8fafc)',
+          'radial-gradient(circle at top, rgba(147,197,253,0.28), color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 0%, transparent) 42%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff), var(--ui-color-surface-alt, #eef4ff) 58%, var(--ui-color-surface, #f8fafc))',
         border: '1px solid rgba(148,163,184,0.22)'
       }}
     >
@@ -227,7 +227,7 @@ export const VariantGallery = () => (
               placeItems: 'center',
               padding: 18,
               borderRadius: 26,
-              background: index === 4 ? '#081426' : 'linear-gradient(180deg, rgba(248,250,252,0.94), rgba(241,245,249,0.86))',
+              background: index === 4 ? '#081426' : 'linear-gradient(180deg, color-mix(in srgb, var(--ui-color-surface-alt, rgb(248,250,252)) 94%, transparent), color-mix(in srgb, var(--ui-color-surface-alt, rgb(241,245,249)) 86%, transparent))',
               border: '1px solid rgba(148,163,184,0.18)'
             }}
           >

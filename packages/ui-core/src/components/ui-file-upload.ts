@@ -40,7 +40,7 @@ const style = `
     inline-size: 100%;
     min-inline-size: 0;
     color: var(--ui-file-upload-text);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color-scheme: light dark;
   }
 
@@ -61,7 +61,7 @@ const style = `
     align-items: center;
     gap: 6px;
     color: var(--ui-file-upload-text);
-    font: 600 13px/1.35 "IBM Plex Sans", "Inter", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", sans-serif);
   }
 
   .required {
@@ -121,7 +121,7 @@ const style = `
   }
 
   .headline {
-    font: 500 14px/1.35 "Inter", "IBM Plex Sans", sans-serif;
+    font: 500 14px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
   }
 
   .subline {
@@ -141,7 +141,7 @@ const style = `
     /* A primary button: the theme's text colour on its fill (the tinted version was unreadable on amber). */
     background: var(--ui-color-primary, #2563eb);
     color: var(--ui-color-foreground-on-primary, #ffffff);
-    font: 500 14px/1 "Inter", "IBM Plex Sans", sans-serif;
+    font: 500 14px/1 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
     cursor: pointer;
     transition: background-color 120ms ease;
   }
@@ -183,7 +183,7 @@ const style = `
   }
 
   .actions-title {
-    font: 600 12px/1.3 "Inter", "IBM Plex Sans", sans-serif;
+    font: 600 12px/1.3 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
   }
 
   .actions-subtitle {
@@ -218,7 +218,7 @@ const style = `
     display: inline-grid;
     place-items: center;
     color: var(--ui-file-upload-muted);
-    font: 700 10px/1 "Inter", sans-serif;
+    font: 700 10px/1 var(--ui-font-family, "Inter", sans-serif);
   }
 
   .preview img {
@@ -262,7 +262,7 @@ const style = `
     border-radius: 999px;
     background: color-mix(in srgb, var(--ui-file-upload-text) 8%, transparent);
     color: var(--ui-file-upload-muted);
-    font: 600 10px/1 "Inter", sans-serif;
+    font: 600 10px/1 var(--ui-font-family, "Inter", sans-serif);
     letter-spacing: 0.02em;
     text-transform: uppercase;
   }
@@ -335,7 +335,7 @@ const style = `
     background: transparent;
     color: inherit;
     cursor: pointer;
-    font: 500 12px/1 "Inter", sans-serif;
+    font: 500 12px/1 var(--ui-font-family, "Inter", sans-serif);
     transition: background-color 120ms ease;
   }
 
