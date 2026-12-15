@@ -35,7 +35,7 @@
     "@editora/themes": "^1.1.6",
     "@editora/toast": "^2.2.0",
     "@editora/ui-core": "^0.13.0",
-    "@editora/ui-react": "^0.12.0",
+    "@editora/ui-react": "^0.12.1",
     "@fontsource-variable/inter": "5.2.8",
     "@fontsource-variable/schibsted-grotesk": "5.2.8",
     "@fontsource/ibm-plex-mono": "5.2.7",
