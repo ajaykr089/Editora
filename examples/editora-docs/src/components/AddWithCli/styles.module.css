@@ -1,0 +1,20 @@
+.box {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem 0.25rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+}
+
+.box :global(.tabs) {
+  margin-bottom: 0.5rem;
+}
+
+.box :global(.theme-code-block) {
+  margin-bottom: 0.5rem;
+}
+
+.note {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ifm-color-emphasis-700);
+}

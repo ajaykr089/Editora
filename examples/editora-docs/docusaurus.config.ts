@@ -3,6 +3,7 @@ import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import { CANONICAL_PATHS } from "./src/seo/docSeo";
 import liveCssPlugin from "./src/live/liveCssPlugin";
+import addWithCli from "./src/remark/addWithCli";
 
 // The stock Prism themes have token colours under 4.5:1 on the site's code background
 // (github on #f4f4f5, dracula comments on #1c1c1e). Swap those for darker or lighter shades of the same hue.
@@ -154,6 +155,8 @@ const config: Config = {
           sidebarPath: "./sidebars.ts",
           routeBasePath: "docs",
           editUrl: "https://github.com/ajaykr089/Editora/tree/main/examples/editora-docs/",
+          // "Add it" (install / copy / shadcn) under the title of every ui-react component page.
+          remarkPlugins: [addWithCli],
           showLastUpdateAuthor: true,
           showLastUpdateTime: true,
           includeCurrentVersion: true,

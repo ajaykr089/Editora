@@ -1,5 +1,6 @@
 import React from "react";
 import MDXComponents from "@theme-original/MDXComponents";
+import AddWithCli from "@site/src/components/AddWithCli";
 
 // Markdown tables that are wider than the page scroll sideways. A plain <table> cannot take focus, so
 // keyboard users could not scroll it; the wrapper is a focusable region. Each region is named after the
@@ -32,4 +33,4 @@ function Table(props: React.ComponentProps<"table">): JSX.Element {
   );
 }
 
-export default { ...MDXComponents, table: Table };
+export default { ...MDXComponents, table: Table, AddWithCli };
