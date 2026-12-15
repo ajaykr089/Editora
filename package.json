@@ -23,6 +23,7 @@
     "typescript"
   ],
   "scripts": {
+    "indexnow": "node scripts/indexnow.mjs",
     "build": "lerna run build",
     "build:types": "node scripts/generate-plugin-typings.js",
     "build:watch": "lerna run dev",
