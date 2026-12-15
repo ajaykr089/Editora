@@ -3,9 +3,9 @@
 // (the React providers do; the package root defines every element).
 import {
   UIDialog,
-  UIDialogCloseDetail,
-  UIDialogSubmitDetail,
-  UIDialogTemplateOptions
+  type UIDialogCloseDetail,
+  type UIDialogSubmitDetail,
+  type UIDialogTemplateOptions
 } from './components/ui-dialog';
 
 export type DialogMode = 'queue' | 'replace' | 'stack';
