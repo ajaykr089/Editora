@@ -7,7 +7,7 @@ import type {
   UIAlertDialogDismissDetail,
   UIAlertDialogOpenDetail,
   UIAlertDialogTemplateOptions
-} from '@editora/ui-core';
+} from '@editora/ui-core/alert-dialog';
 import { createUIElement, hostOnly, flushElementRender } from './_internals';
 
 type BaseProps = React.HTMLAttributes<HTMLElement> & { children?: React.ReactNode };

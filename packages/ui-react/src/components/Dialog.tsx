@@ -8,7 +8,7 @@ import type {
   UIDialogRequestCloseReason,
   UIDialogSubmitDetail,
   UIDialogTemplateOptions
-} from '@editora/ui-core';
+} from '@editora/ui-core/dialog';
 import {
   createUIElement,
   syncBooleanAttribute,
