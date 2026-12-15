@@ -708,6 +708,9 @@ export class UINumberField extends ElementBase {
     else this.root.querySelector('.shell')?.removeAttribute('aria-disabled');
     this._input.readOnly = this.hasAttribute('readonly');
     this._input.required = this.hasAttribute('required');
+    // A framework that adds required after the first render (React sets it in an effect) left the
+    // asterisk hidden: only a full render read the attribute.
+    this.root.querySelector('.required')?.toggleAttribute('hidden', !this.hasAttribute('required'));
     this._input.name = this.getAttribute('name') || '';
     this._input.setAttribute('inputmode', this.getAttribute('inputmode') || 'decimal');
 

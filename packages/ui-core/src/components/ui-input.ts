@@ -769,8 +769,27 @@ export class UIInput extends ElementBase {
     if (this.hasAttribute('readonly')) input.readOnly = true;
   }
 
+  /** A framework that adds required after the first render (React sets it in an effect) got no
+   *  asterisk: only a full render wrote the marker. This keeps it in step with the attribute. */
+  private _syncRequiredMarker(): void {
+    const label = this.root.querySelector('.label');
+    if (!label) return;
+    const marker = label.querySelector('.required');
+    const required = this.hasAttribute('required');
+    if (required && !marker) {
+      const span = document.createElement('span');
+      span.className = 'required';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = '*';
+      label.appendChild(span);
+    } else if (!required && marker) {
+      marker.remove();
+    }
+  }
+
   private _syncControlAttrs(): void {
     this._syncHostTokens();
+    this._syncRequiredMarker();
     if (!this._input) return;
     if (this._slottedInput) {
       this._syncSlottedInputAttrs(this._slottedInput);
