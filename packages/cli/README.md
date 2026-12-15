@@ -476,8 +476,8 @@ npx @editora/cli --version   # the version of the CLI
 
 ## Use it from code
 
-The helpers behind the command are exported, for a script that wants to know what a name installs. They are plain
-JavaScript with no type declarations, for `require` and `import` alike.
+The helpers behind the command are exported, for a script that wants to know what a name installs, for `require` and
+`import` alike. TypeScript types come with the package.
 
 ```js
 const { resolveTarget, installCommand } = require('@editora/cli');
@@ -493,9 +493,11 @@ data-table [ '@editora/ui-react' ]
 ```
 
 `resolveTarget(name)` returns `null` for a name it does not know. The module also exports `run(argv, options?)`, which
-does what the command does and returns the exit status, `listTargets(search?)`, `findPackageManager({ cwd })` (the
-package manager and why), `detectPackageManager`, `parseArgs`, `getVersion`, `formatHelpText`, the list
-`uiReactComponents` and the table `specialRegistry`.
+does what the command does and returns the exit status (a Promise of it for commands that wait on the network, so
+`await` it; `cwd`, `env`, `log`, `error` and `spawn` in the options redirect where it runs, what it prints and how it
+installs), `listTargets(search?)`, `findPackageManager({ cwd })` (the package manager and why), `detectPackageManager`,
+`findProject`, `detectFramework`, `parseArgs`, `getVersion`, `formatHelpText`, the list `uiReactComponents` and the
+table `specialRegistry`.
 
 ## License
 

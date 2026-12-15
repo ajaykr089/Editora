@@ -43,33 +43,41 @@ Examples:
   npx @editora/cli add button message-scroller --copy
 
 Options:
-  --dry-run              Show what would be installed or copied, and change nothing
+  --dry-run              Show what would be installed, copied or written, and change nothing
+  --json                 With list, doctor, diff, upgrade, update or theme: print JSON
+  --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
   --write                Also add the stylesheet imports to your app's entry file (src/main.tsx, app/layout.tsx...)
+  -h, --help             Show this help text
+  --version              Print the CLI version
+
+Copying source (add --copy, diff, update):
   --copy                 Copy the source (and what it imports) instead of installing the package
-  --dir <folder>         With --copy: where the files go (default src/components/editora)
-  --prefix <name>        With --copy: element name prefix, app-button instead of ui-button (default app)
-  --elements             With --copy: copy the custom element only, not the React component
-  --overwrite            With --copy: replace files you changed since they were copied
-  --source <checkout>    With --copy: read from a local Editora checkout instead of downloading
-  --no-install           With --copy: only print the install command for the packages the files need
-  --js                   With --copy: write JavaScript (.js/.jsx), compiled with the project's TypeScript
-  --registry <url|file>  With --copy: copy from another registry's index (same format) instead of Editora's
-  --check                With diff: exit 1 when anything differs (for CI). With theme: exit 1 when contrast falls short
-  --brand <color>        With theme: the brand colour, as hex (6d28d9, quoted if it starts with #), rgb() or oklch()
-  --format <css|tokens>  With theme: a CSS file, or a tokens module for ThemeProvider (the default with ui-react)
-  --dark-selector <sel>  With theme --format css: where the dark theme applies (default [data-theme="dark"])
-  --out <file>           With registry build: where the index goes (default <dir>/registry.json). With theme: the file
-  --base-url <url>       With registry build: where the files are served from (default: next to the index)
-  --name <name>          With registry build: the registry's name, shown to people who copy from it
+  --dir <folder>         Where the files go (default src/components/editora)
+  --prefix <name>        Element name prefix, app-button instead of ui-button (default app)
+  --elements             Copy the custom element only, not the React component
+  --overwrite            Replace files you changed since they were copied (with theme: a file it did not write)
+  --no-install           Only print the install command for the packages the files need
+  --js                   Write JavaScript (.js/.jsx), compiled with the project's TypeScript
+  --source <checkout>    Read from a local Editora checkout instead of downloading
+  --registry <url|file>  Copy from another registry's index (same format) instead of Editora's
+  --check                With diff: exit 1 when anything differs (for CI)
+
+Theme (theme):
+  --brand <color>        The brand colour, as hex (6d28d9, quoted if it starts with #), rgb() or oklch()
+  --format <css|tokens>  A CSS file, or a tokens module for ThemeProvider (the default with ui-react)
+  --dark-selector <sel>  With --format css: where the dark theme applies (default [data-theme="dark"])
+  --out <file>           The file to write (default src/editora-theme.ts, .js or .css)
+  --check                Exit 1 when contrast falls short
+
+Your own registry (registry build):
+  --out <file>           Where the index goes (default <dir>/registry.json)
+  --base-url <url>       Where the files are served from (default: next to the index)
+  --name <name>          The registry's name, shown to people who copy from it
 
 Blocks (page sections, always copied): editora add block-login block-dashboard
   block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat,
   block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found
   Writing apps: block-document-editor, block-notes, block-post-editor, block-email-composer, block-docx
-  --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
-  --json                 With list, doctor or upgrade: print JSON
-  -h, --help             Show this help text
-  --version              Print the CLI version
 `;
 
 // ---------------------------------------------------------------------------------------------------------------------
