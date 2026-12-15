@@ -10,11 +10,22 @@ keywords: [tinymce alternative, ckeditor alternative, tiptap alternative, quill 
 
 Choosing a rich text editor mostly comes down to three questions: what the license lets you ship, how much you must build yourself, and how much risk you take on with a younger project. This page answers all three, including the cases where Editora is the wrong choice.
 
-:::note Facts checked on 2026-10-13
+:::note Facts checked on 15 December 2026
 Competitor licensing changes. The links in the table go to each project's own documentation; check them before you decide.
 :::
 
 Comparing Editora's UI kit with component libraries such as shadcn/ui, MUI or Mantine instead? See [Editora UI vs shadcn/ui, MUI and others](./ui-alternatives.md).
+
+## Head-to-head comparisons
+
+For a closer look at two editors at a time, with setup code and prices checked in December 2026:
+
+- [TinyMCE vs Tiptap](../compare/tinymce-vs-tiptap.md)
+- [TinyMCE vs CKEditor 5](../compare/tinymce-vs-ckeditor.md)
+- [TinyMCE vs Lexical](../compare/tinymce-vs-lexical.md)
+- [Lexical vs Tiptap](../compare/lexical-vs-tiptap.md)
+- [CKEditor vs Quill (and Quill vs TinyMCE)](../compare/ckeditor-vs-quill.md)
+- Alternatives to [TinyMCE](../compare/tinymce-alternatives.md), [Tiptap](../compare/tiptap-alternatives.md) and [CKEditor 5](../compare/ckeditor-alternatives.md)
 
 ## The short version
 
@@ -30,6 +41,8 @@ Editora is also **young and has a small community**. If you need a decade of bat
 | License key needed to self-host | No | [Yes](https://www.tiny.cloud/docs/tinymce/latest/license-key/) (`gpl` or a commercial key) | [Yes](https://ckeditor.com/docs/ckeditor5/latest/getting-started/licensing/license-key-and-activation.html) (`licenseKey: 'GPL'` shows a logo) | No | No | No |
 | Ready-made toolbar and UI | Yes | Yes | Yes | No (headless, you build the UI) | Yes | No (you build the UI) |
 | Comments, track changes, version history | Plugins in the free packages | Premium plugins | Premium features | Paid [platform](https://tiptap.dev) features | Not included | Not included |
+| Paid plans start at (billed yearly) | No paid plans | $79 a month, 5,000 editor loads | $144 a month, 5,000 editor loads | $49 a month | No paid plans | No paid plans |
+| Latest version on npm (December 2026) | 1.5 | 8.11 | 49.3 | 3.35 | 2.0.3 (November 2024) | 0.54 |
 | Framework support | Web components core, React wrapper | Official wrappers for several frameworks | Official wrappers for several frameworks | React, Vue and others | Framework-agnostic | React-first |
 | Maturity and community | New, small | Large, long-established | Large, long-established | Large | Large | Large (backed by Meta) |
 

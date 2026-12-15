@@ -308,6 +308,10 @@ const config: Config = {
           title: "Compare",
           items: [
             { label: "Editor alternatives", to: "/docs/getting-started/alternatives" },
+            { label: "TinyMCE vs Tiptap", to: "/docs/compare/tinymce-vs-tiptap" },
+            { label: "TinyMCE alternatives", to: "/docs/compare/tinymce-alternatives" },
+            { label: "Tiptap alternatives", to: "/docs/compare/tiptap-alternatives" },
+            { label: "CKEditor alternatives", to: "/docs/compare/ckeditor-alternatives" },
             { label: "UI kit alternatives", to: "/docs/getting-started/ui-alternatives" },
             { label: "What's new", to: "/docs/whats-new" },
             { label: "Migration", to: "/docs/migration/versioning-and-releases" },
@@ -318,6 +322,7 @@ const config: Config = {
           items: [
             { label: "GitHub", href: "https://github.com/ajaykr089/Editora" },
             { label: "Releases", href: "https://github.com/ajaykr089/Editora/releases" },
+            { label: "Why try Editora (dev.to)", href: "https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag" },
             { label: "Contributing", to: "/docs/contributing/overview" },
             { label: "npm", href: "https://www.npmjs.com/org/editora" },
             { label: "Storybook", href: storybookUrl },
