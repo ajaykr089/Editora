@@ -5,6 +5,7 @@ import {
   getCustomEventDetail,
   syncBooleanAttribute,
   syncNumberAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
@@ -55,7 +56,10 @@ export type TextareaProps = BaseProps & {
   color?: string;
   radius?: 'none' | 'large' | 'full' | string;
   label?: string;
-  /** An error message to show under the field (marks it invalid). Leave it out to let a surrounding Form manage errors. */
+  /**
+   * An error message to show under the field (marks it invalid). Leave it out to let a surrounding
+   * Form manage errors; going back to `undefined` (as with `error={errors.email}`) clears the message.
+   */
   error?: string;
   description?: string;
   /** Put the description under the field instead of under the label. */
@@ -145,11 +149,22 @@ const TextareaRoot = React.forwardRef<HTMLElement, TextareaProps>(function Texta
     syncBooleanAttribute(el, 'show-count', showCount ?? counter);
     syncBooleanAttribute(el, 'headless', headless);
     syncNumberAttribute(el, 'debounce', typeof debounce === 'number' && Number.isFinite(debounce) ? debounce : undefined);
-    syncStringAttribute(el, 'validation', validation && validation !== 'none' ? validation : null);
-    if (error !== undefined) {
-      syncStringAttribute(el, 'data-error', error || null);
-      if (!validation || validation === 'none') syncStringAttribute(el, 'validation', error ? 'error' : null);
-    }
+    // `error` and `validation` are shared with a surrounding Form: leaving both props out hands them
+    // back, which removes what this wrapper wrote and keeps what the Form wrote.
+    syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
+    syncSharedStringAttribute(
+      el,
+      'validation',
+      validation && validation !== 'none'
+        ? validation
+        : error
+          ? 'error'
+          : validation === 'none' || error === ''
+            ? null
+            : undefined,
+      // a Form's error is still showing: it needs `validation="error"` as much as this wrapper did
+      el.hasAttribute('data-error')
+    );
     syncStringAttribute(el, 'size', size && size !== 'md' && size !== '2' ? String(size) : null);
     syncNumberAttribute(el, 'minlength', minlength);
     syncNumberAttribute(el, 'maxlength', maxlength);

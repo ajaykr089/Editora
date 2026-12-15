@@ -10,7 +10,7 @@ export type SignupBlockProps = {
   onSubmit?: (values: SignupValues) => void | Promise<void>;
   /** A message for the whole form. */
   error?: string;
-  /** Messages for single fields, shown under them: { email: 'There is already an account with this email.' }. */
+  /** Messages for single fields, shown under them until the user edits the field: { email: 'There is already an account with this email.' }. */
   errors?: Partial<Record<'name' | 'email' | 'password' | 'terms', string>>;
   /** The shortest password the form accepts. */
   minLength?: number;
@@ -27,14 +27,34 @@ function strength(password: string, minLength: number): { label: string; tone: '
   return { label: 'Could be stronger: make it longer, or mix in numbers and symbols', tone: 'warning' };
 }
 
+/** The messages in `errors`, each hidden once the user edits its field, until new errors arrive or the form is sent again. */
+function useFieldErrors<F extends string>(errors: Partial<Record<F, string>>) {
+  const key = JSON.stringify(errors);
+  const [edited, setEdited] = React.useState<{ key: string; fields: F[] }>({ key: '', fields: [] });
+  const fields = edited.key === key ? edited.fields : [];
+  return {
+    error: (field: F) => (fields.includes(field) ? undefined : errors[field]),
+    edited: (field: F) => () => {
+      if (!errors[field]) return;
+      setEdited((current) => {
+        const done = current.key === key ? current.fields : [];
+        return done.includes(field) ? current : { key, fields: [...done, field] };
+      });
+    },
+    reset: () => setEdited({ key: '', fields: [] }),
+  };
+}
+
 /** A sign-up card with a live password strength hint and a terms checkbox. */
 export function SignupBlock({ onSubmit, error, errors = {}, minLength = 10, signInHref = '/sign-in', termsHref = '/terms', privacyHref = '/privacy' }: SignupBlockProps) {
   const [pending, setPending] = React.useState(false);
   const [password, setPassword] = React.useState('');
   const hint = password ? strength(password, minLength) : null;
+  const fieldErrors = useFieldErrors(errors);
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    fieldErrors.reset();
     setPending(true);
     try {
       await onSubmit?.({
@@ -47,7 +67,6 @@ export function SignupBlock({ onSubmit, error, errors = {}, minLength = 10, sign
       setPending(false);
     }
   };
-  const invalid = (field: keyof NonNullable<SignupBlockProps['errors']>) => (errors[field] ? 'error' : undefined);
   return (
     <Box style={{ display: 'grid', placeItems: 'center', minHeight: '100%', padding: 16 }}>
       <Card style={{ width: '100%', maxWidth: 420 }}>
@@ -56,8 +75,8 @@ export function SignupBlock({ onSubmit, error, errors = {}, minLength = 10, sign
           <Text variant="muted">Free for 14 days. No card needed.</Text>
         </Card.Header>
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
-          <Input name="name" label="Full name" required autoComplete="name" error={errors.name} validation={invalid('name')} />
-          <Input name="email" type="email" label="Work email" required autoComplete="email" error={errors.email} validation={invalid('email')} />
+          <Input name="name" label="Full name" required autoComplete="name" error={fieldErrors.error('name')} onInput={fieldErrors.edited('name')} />
+          <Input name="email" type="email" label="Work email" required autoComplete="email" error={fieldErrors.error('email')} onInput={fieldErrors.edited('email')} />
           <div style={{ display: 'grid', gap: 4 }}>
             <Input
               name="password"
@@ -66,16 +85,18 @@ export function SignupBlock({ onSubmit, error, errors = {}, minLength = 10, sign
               required
               minlength={minLength}
               autoComplete="new-password"
-              error={errors.password}
-              validation={invalid('password')}
-              onInput={(value: string) => setPassword(value)}
+              error={fieldErrors.error('password')}
+              onInput={(value: string) => {
+                setPassword(value);
+                fieldErrors.edited('password')();
+              }}
             />
             {/* Always in the page, so screen readers announce the hint as it changes. */}
             <div aria-live="polite">{hint ? <Text size="sm" tone={hint.tone}>{hint.label}</Text> : null}</div>
           </div>
           <div style={{ display: 'grid', gap: 4 }}>
-            <Checkbox name="terms" required invalid={Boolean(errors.terms)}>I agree to the terms and privacy policy</Checkbox>
-            {errors.terms ? <Text size="sm" tone="danger">{errors.terms}</Text> : null}
+            <Checkbox name="terms" required invalid={Boolean(fieldErrors.error('terms'))} onCheckedChange={fieldErrors.edited('terms')}>I agree to the terms and privacy policy</Checkbox>
+            {fieldErrors.error('terms') ? <Text size="sm" tone="danger">{fieldErrors.error('terms')}</Text> : null}
             <Text size="sm" variant="muted">Read the <a href={termsHref} style={LINK}>terms</a> and the <a href={privacyHref} style={LINK}>privacy policy</a>.</Text>
           </div>
           <div role="alert">{error ? <Text tone="danger">{error}</Text> : null}</div>

@@ -291,6 +291,41 @@ export function syncStringAttribute(el: HTMLElement, name: string, next: string 
   }
 }
 
+const wrapperWrites = new WeakMap<object, Map<string, string>>();
+
+/**
+ * Syncs an attribute that the wrapper shares with someone else, such as a field's `data-error`,
+ * which a surrounding Form also sets. A string or `null` is the wrapper's to write, as with
+ * syncStringAttribute. `undefined` hands the attribute back: what the wrapper wrote is removed
+ * (so `error={errors.email}` clears once the field is fixed), and a value someone else wrote
+ * stays.
+ */
+export function syncSharedStringAttribute(
+  el: HTMLElement,
+  name: string,
+  next: string | null | undefined,
+  /** With `undefined`: someone else needs the current value too, so hand it back without removing it. */
+  keep = false
+): void {
+  let writes = wrapperWrites.get(el);
+
+  if (next === undefined) {
+    const written = writes?.get(name);
+    if (written === undefined) return;
+    writes!.delete(name);
+    if (!keep && el.getAttribute(name) === written) el.removeAttribute(name);
+    return;
+  }
+
+  syncStringAttribute(el, name, next);
+  if (next) {
+    if (!writes) wrapperWrites.set(el, (writes = new Map()));
+    writes.set(name, next);
+  } else {
+    writes?.delete(name);
+  }
+}
+
 export function syncBooleanAttribute(el: HTMLElement, name: string, next: boolean | undefined): void {
   if (next) {
     if (!el.hasAttribute(name)) el.setAttribute(name, '');
