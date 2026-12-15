@@ -54,7 +54,7 @@ const style = `
   .label {
     font-size: 13px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.35;
     color: var(--ui-textarea-text);
   }
 

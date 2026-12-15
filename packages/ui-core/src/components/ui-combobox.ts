@@ -86,8 +86,8 @@ const style = `
   .label {
     color: var(--ui-combobox-text);
     font-size: 13px;
-    line-height: 1.3;
-    font-weight: 650;
+    line-height: 1.35;
+    font-weight: 600;
     letter-spacing: 0.01em;
   }
 

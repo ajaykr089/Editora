@@ -67,7 +67,8 @@ const style = `
     align-items: center;
     gap: var(--ui-default-gap, 8px);
     color: var(--ui-label-color);
-    font: 600 var(--ui-default-font-size, var(--font-size-2, 14px))/var(--ui-default-line-height, 20px) var(--ui-font-family, var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
+    /* 13px/1.35 like every other field label (it followed the 14px base size, so Input labels looked bigger). */
+    font: 600 13px/1.35 var(--ui-font-family, var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
     letter-spacing: var(--ui-default-letter-spacing, var(--letter-spacing-2, 0em));
   }
 
