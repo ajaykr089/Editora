@@ -19,6 +19,20 @@ html[data-ui-mode="dark"],
   --rte-color-border-focus: var(--ui-color-primary, #58a6ff);
 }
 
+/* Blockquotes and done checklist items are #666 grey below: on a dark page that is 2.6:1, too faint
+   to read. In dark mode they use the muted text colour, and the quote's bar a dark-surface border. */
+html[data-ui-mode="dark"] .rte-content blockquote,
+[data-ui-mode="dark"] .rte-content blockquote,
+html[data-ui-mode="dark"] .rte-content li[data-type="checklist-item"][data-checked="true"] p,
+[data-ui-mode="dark"] .rte-content li[data-type="checklist-item"][data-checked="true"] p {
+  color: var(--rte-color-text-muted);
+}
+
+html[data-ui-mode="dark"] .rte-content blockquote,
+[data-ui-mode="dark"] .rte-content blockquote {
+  border-left-color: var(--rte-color-border);
+}
+
 /* Inside an app themed with Editora UI (ThemeProvider / applyTheme), the editor takes the app's
    font, colours, borders and radius from the --ui-* tokens, dark mode included. Without them the
    fallbacks are the editor's own look. */
