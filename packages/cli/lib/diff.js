@@ -58,11 +58,14 @@ function unifiedDiff(a, b, { from = "a", to = "b", context = 3 } = {}) {
  * @param {string[]} names  components to compare (default: every copied one)
  * @param {{ projectDir: string, source?: string, indexFile?: string, registry?: string, fetch?: Function }} options
  */
-async function diffCopies(names, options) {
+/* What copying the recorded components again would write, on paper: Map file -> { content, hash, source, rebuild },
+ * plus editora.json's `copy` section and what the planning copies report (commit, repo, packages). */
+async function planCopies(names, options) {
   const projectDir = options.projectDir;
   const configFile = path.join(projectDir, CONFIG_FILE);
   if (!fs.existsSync(configFile)) throw new Error(`No ${CONFIG_FILE} here: nothing has been copied with --copy yet.`);
-  const saved = JSON.parse(fs.readFileSync(configFile, "utf8")).copy;
+  const config = JSON.parse(fs.readFileSync(configFile, "utf8"));
+  const saved = config.copy;
   if (!saved || !saved.components || !saved.components.length) throw new Error(`${CONFIG_FILE} lists no copied components.`);
   const wanted = names.length ? names : saved.components;
   const unknown = wanted.filter((name) => !saved.components.some((c) => c.toLowerCase() === String(name).toLowerCase()));
@@ -71,14 +74,23 @@ async function diffCopies(names, options) {
   // Copy again, on paper: React components and blocks by name, elements (ui-*) as elements.
   const base = { projectDir, dryRun: true, collect: true, source: options.source, indexFile: options.indexFile, fetch: options.fetch, registry: options.registry || saved.registry, js: saved.js || undefined };
   const planned = new Map();
+  const reports = [];
   const asElements = wanted.filter((name) => /^ui-/.test(name));
   const asReact = wanted.filter((name) => !/^ui-/.test(name));
   for (const [list, react] of [[asReact, true], [asElements, false]]) {
     if (!list.length) continue;
     const report = await copyComponents(list, { ...base, react });
     if (report.unknown) throw new Error(`The source no longer has: ${report.unknown.join(", ")}.`);
-    for (const entry of report.files) planned.set(entry.file, entry);
+    reports.push(report);
+    for (const entry of report.files) planned.set(entry.file, { ...entry, rebuild: report.rebuild });
   }
+  const first = reports[0] || {};
+  return { config, saved, wanted, planned, commit: first.commit || null, repo: first.repo || null, packages: [...new Set(reports.flatMap((report) => report.packages))] };
+}
+
+async function diffCopies(names, options) {
+  const projectDir = options.projectDir;
+  const { saved, wanted, planned } = await planCopies(names, options);
 
   const recorded = saved.files || {};
   const files = [];
@@ -104,4 +116,4 @@ async function diffCopies(names, options) {
   return { components: wanted, files, counts, commit: saved.commit || null };
 }
 
-module.exports = { diffCopies, unifiedDiff };
+module.exports = { diffCopies, planCopies, unifiedDiff };

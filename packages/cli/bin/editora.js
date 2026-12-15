@@ -29,6 +29,7 @@ Usage:
   editora diff [name...]         Compare copied components with their source: your edits and upstream changes
   editora doctor                 Check the project's Editora setup: versions, duplicate copies, styles, React, SSR
   editora upgrade [name...]      Move every @editora package to its latest release, together, in one install
+  editora update [name...]       Bring copied components up to date with the source, merging in your own edits
   editora registry build <dir>   Make a copy index of your own components, for: add <name> --copy --registry <url>
 
 Examples:
@@ -882,6 +883,8 @@ function run(argv, options = {}) {
 
   if (args.command === "upgrade") return upgrade(out, args, options);
 
+  if (args.command === "update") return update(out, args, options);
+
   if (args.command !== "add") {
     out.error(`Unknown command: ${args.command || "<missing>"}`);
     out.log(formatHelpText());
@@ -1135,6 +1138,67 @@ async function upgrade(out, args, options) {
     out.log(`Copied components keep their own copy of the source: ${out.cyan("npx @editora/cli update")} brings them up to date.`);
   }
   return plan.failed.length > 0 ? 1 : 0;
+}
+
+async function update(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it.`);
+    return 1;
+  }
+  const { updateCopies } = require("../lib/update");
+  let report;
+  try {
+    report = await updateCopies(args.targets, { projectDir: project.dir, source: args.source, registry: args.registry, indexFile: options.copyIndexFile, fetch: options.fetch, dryRun: args.dryRun });
+  } catch (error) {
+    out.error(`${out.red("Could not update:")} ${error.message}`);
+    return 1;
+  }
+  const failed = (report.counts.conflict || 0) + (report.counts.kept || 0);
+  if (args.json) {
+    out.log(JSON.stringify(report, null, 2));
+    return failed > 0 ? 1 : 0;
+  }
+  const marks = { "up-to-date": out.dim("="), local: out.dim("*"), updated: out.cyan("~"), added: out.cyan("+"), merged: out.green("M"), conflict: out.red("!"), kept: out.yellow("?"), missing: out.dim("-") };
+  const verb = (done, would) => (args.dryRun ? would : done);
+  const notes = {
+    local: "only you changed it: kept",
+    updated: verb("updated from upstream", "would be updated from upstream"),
+    added: verb("new upstream file, added", "new upstream file, would be added"),
+    merged: verb("your edits and upstream's, merged", "your edits and upstream's would merge cleanly"),
+    missing: "you deleted it: left deleted",
+  };
+  const changed = report.files.filter((file) => !["up-to-date", "local", "missing"].includes(file.status)).length;
+  out.log("");
+  out.log(`${out.bold(changed === 0 ? "Checked" : args.dryRun ? "Would update" : "Updated")} ${report.components.join(", ")}${report.from && report.to && report.from !== report.to ? out.dim(` (${report.from.slice(0, 8)} -> ${report.to.slice(0, 8)})`) : ""}`);
+  out.log("");
+  for (const file of report.files) {
+    let note = notes[file.status];
+    if (file.status === "conflict") note = verb(`${file.conflicts} conflict${file.conflicts === 1 ? "" : "s"}: resolve the <<<<<<< markers`, `${file.conflicts} conflict${file.conflicts === 1 ? "" : "s"} to resolve by hand`);
+    if (file.status === "kept") note = `you and upstream both changed it, and ${file.reason}: kept yours (see editora diff)`;
+    out.log(`  ${marks[file.status]} ${file.file}${note ? out.dim(`  (${note})`) : ""}`);
+  }
+  out.log("");
+  if (changed === 0) {
+    out.log(out.green("Everything is up to date."));
+    if (report.from && report.to && report.from === report.to) out.log(out.dim("This CLI copies from the same commit as before: run it as npx @editora/cli@latest update for newer sources."));
+  } else if (args.dryRun) {
+    out.log(out.yellow("Dry run: nothing was written."));
+  }
+  const missing = report.packages.filter((pkg) => !project.dependencies[pkg.replace(/(.)@.*$/, "$1")]);
+  if (missing.length > 0 && !args.dryRun) {
+    const pm = args.packageManager || findPackageManager({ cwd, env: options.env }).name;
+    const [cmd, cmdArgs] = installCommand(pm, missing);
+    out.log(`The copied files now import ${missing.length > 1 ? "packages" : "a package"} your project does not list: ${[cmd, ...cmdArgs].join(" ")}`);
+  }
+  if (failed > 0) {
+    const files = `${failed} file${failed === 1 ? "" : "s"}`;
+    if (args.dryRun) out.log(`${out.red(`${files} would need you`)}: both sides changed the same lines.`);
+    else out.log(`${out.red(`${files} need${failed === 1 ? "s" : ""} you.`)} Fix ${failed === 1 ? "it" : "them"}, then run ${out.cyan("npx @editora/cli diff")} to check.`);
+    return 1;
+  }
+  return 0;
 }
 
 async function diff(out, args, options) {

@@ -30,7 +30,8 @@
 - **`editora list`** shows every name, and searches them.
 - **`editora add <name> --copy`** copies a component's source into your project instead, so you own it; blocks
   (`block-pricing`, `block-login`, …) are always copied. **`editora diff`** shows what changed since, yours and
-  upstream, and **`editora registry build`** makes a registry of your own components.
+  upstream, **`editora update`** brings them up to date and keeps your edits, and **`editora registry build`** makes a
+  registry of your own components.
 - **`editora upgrade`** moves every `@editora` package to its latest release together, in one install.
 - **`editora doctor`** checks a project's setup: mismatched versions, a package installed twice, stylesheets nobody
   imports, React, and `'use client'` in Next.js. Each problem comes with the command that fixes it.
@@ -223,6 +224,35 @@ npx @editora/cli diff --check         # exit 1 if anything differs (for CI)
 ```
 
 For each copied file, `diff` compares what was copied (its hash is in `editora.json`), the file now, and what copying again would write. It reports each file as up to date (`=`), updated upstream (`~`), changed by you (`*`), changed on both sides (`!`), missing (`-`) or new upstream (`+`), and prints a unified diff for each change. Copying again (`add <name>`) takes upstream changes to files you have not edited and keeps the ones you have. `--json` prints the report.
+
+## Bring copied components up to date: `editora update`
+
+```bash
+npx @editora/cli@latest update          # every component copied here
+npx @editora/cli@latest update badge    # some of them
+npx @editora/cli@latest update --dry-run
+```
+
+`update` copies the components again from the source the CLI has now (so run the latest CLI) and keeps your edits:
+
+```text
+Updated Badge (b32f7448 -> bb25bb52)
+
+  ! src/components/editora/core/components/ui-badge.ts  (1 conflict: resolve the <<<<<<< markers)
+  ~ src/components/editora/core/domElement.ts  (updated from upstream)
+  * src/components/editora/core/ElementBase.ts  (only you changed it: kept)
+  M src/components/editora/react/components/Badge.tsx  (your edits and upstream's, merged)
+```
+
+- A file only upstream changed is replaced; a file only you changed is left alone; a new upstream file is added; a file
+  you deleted stays deleted.
+- A file you both changed is merged line by line. The file as it was first copied is rebuilt from the commit
+  `editora.json` records (and checked against the hash it recorded), so the merge knows which lines are yours and
+  which are upstream's. Where you both changed the same lines, the file gets git-style conflict markers
+  (`<<<<<<< yours`, `||||||| as copied`, `=======`, `>>>>>>> upstream`) and the run exits with status 1.
+- When the copied version cannot be rebuilt (copies from `--registry`, or a commit that cannot be downloaded), a file
+  you both changed is kept as it is: `editora diff` shows upstream's change, and `add <name> --copy --overwrite`
+  takes it.
 
 ## Your own registry: `editora registry build`
 
