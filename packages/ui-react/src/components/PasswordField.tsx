@@ -5,6 +5,7 @@ import {
   getCustomEventDetail,
   syncBooleanAttribute,
   syncNumberAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
@@ -144,7 +145,7 @@ export const PasswordField = React.forwardRef<HTMLElement, PasswordFieldProps>(f
       syncStringAttribute(el, 'value', value ?? null);
     }
     syncNumberAttribute(el, 'debounce', typeof debounce === 'number' && Number.isFinite(debounce) ? debounce : undefined);
-    syncStringAttribute(el, 'validation', validation && validation !== 'none' ? validation : null);
+    syncSharedStringAttribute(el, 'validation', validation && validation !== 'none' ? validation : validation === 'none' ? null : undefined);
     syncStringAttribute(el, 'size', size && size !== 'md' && size !== '2' ? String(size) : null);
     syncNumberAttribute(el, 'minlength', minlength);
     syncNumberAttribute(el, 'maxlength', maxlength);
@@ -160,7 +161,7 @@ export const PasswordField = React.forwardRef<HTMLElement, PasswordFieldProps>(f
     syncStringAttribute(el, 'radius', radius ? String(radius) : null);
     syncStringAttribute(el, 'label', label ?? null);
     syncStringAttribute(el, 'description', description ?? null);
-    syncStringAttribute(el, 'data-error', error ?? null);
+    syncSharedStringAttribute(el, 'data-error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'name', name ?? null);
     syncBooleanAttribute(el, 'clearable', clearable);
     syncBooleanAttribute(el, 'readonly', readOnly);

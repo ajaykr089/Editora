@@ -4,11 +4,13 @@ import {
   createUIElement,
   getCustomEventDetail,
   syncBooleanAttribute,
+  syncSharedBooleanAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
+  useControlledAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
-  useControlledAttribute,
   whenHandled,
 } from './_internals';
 
@@ -138,11 +140,11 @@ const SelectRoot = React.forwardRef<HTMLElement, SelectProps>(function Select(
     syncBooleanAttribute(el, 'disabled', disabled);
     syncBooleanAttribute(el, 'loading', loading);
     syncBooleanAttribute(el, 'headless', headless);
-    syncBooleanAttribute(el, 'invalid', invalid);
+    syncSharedBooleanAttribute(el, 'invalid', invalid);
     syncStringAttribute(el, 'name', name ? name : null);
     syncStringAttribute(el, 'label', label ? label : null);
     syncStringAttribute(el, 'description', description ? description : null);
-    syncStringAttribute(el, 'error', error ? error : null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'size', size && size !== 'md' && size !== '2' ? size : null);
     syncStringAttribute(el, 'variant', variant && variant !== 'classic' ? variant : null);
     syncStringAttribute(el, 'tone', tone && tone !== 'default' ? tone : null);
@@ -153,7 +155,7 @@ const SelectRoot = React.forwardRef<HTMLElement, SelectProps>(function Select(
     syncBooleanAttribute(el, 'option-border', optionBorder);
     syncBooleanAttribute(el, 'show-check', showCheck);
     syncStringAttribute(el, 'check-placement', showCheck ? checkPlacement || 'end' : null);
-    syncStringAttribute(el, 'validation', validation && validation !== 'none' ? validation : null);
+    syncSharedStringAttribute(el, 'validation', validation && validation !== 'none' ? validation : validation === 'none' ? null : undefined);
   }, [
     value,
     disabled,

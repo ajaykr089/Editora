@@ -1,6 +1,11 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import '@editora/ui-core/transfer-list';
-import { createUIElement, warnIfElementNotRegistered, flushElementRender } from './_internals';
+import {
+  createUIElement,
+  flushElementRender,
+  syncSharedStringAttribute,
+  warnIfElementNotRegistered,
+} from './_internals';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -118,7 +123,7 @@ export const TransferList = React.forwardRef<TransferListElement, TransferListPr
     syncAttr('value', value?.length ? JSON.stringify(value) : null);
     syncAttr('label', label ?? null);
     syncAttr('description', description ?? null);
-    syncAttr('error', error ?? null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncAttr('name', name ?? null);
     syncAttr('variant', variant && variant !== 'surface' ? variant : null);
     syncAttr('tone', tone && tone !== 'brand' ? tone : null);

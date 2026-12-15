@@ -5,6 +5,8 @@ import {
   getCustomEventDetail,
   syncBooleanAttribute,
   syncNumberAttribute,
+  syncSharedBooleanAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
@@ -83,7 +85,7 @@ export const PinInput = React.forwardRef<HTMLElement, PinInputProps>(function Pi
     syncStringAttribute(el, 'name', name || null);
     syncStringAttribute(el, 'label', label || null);
     syncStringAttribute(el, 'description', description || null);
-    syncStringAttribute(el, 'error', error || null);
+    syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     syncStringAttribute(el, 'mode', mode && mode !== 'numeric' ? mode : null);
     syncBooleanAttribute(el, 'mask', mask);
     syncBooleanAttribute(el, 'required', required);
@@ -93,7 +95,7 @@ export const PinInput = React.forwardRef<HTMLElement, PinInputProps>(function Pi
     syncStringAttribute(el, 'size', size && size !== 'md' && size !== '2' ? size : null);
     syncStringAttribute(el, 'density', density && density !== 'default' ? density : null);
     syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
-    syncBooleanAttribute(el, 'invalid', invalid);
+    syncSharedBooleanAttribute(el, 'invalid', invalid);
   }, [value, length, name, label, description, error, mode, mask, required, disabled, readOnly, placeholderChar, size, density, shape, invalid]);
 
   return createUIElement('ui-pin-input', { ref, ...rest }, children);

@@ -5,12 +5,13 @@ import {
   getCustomEventDetail,
   serializeTranslations,
   syncBooleanAttribute,
+  syncDefaultOnAttribute,
   syncNumberAttribute,
+  syncSharedStringAttribute,
   syncStringAttribute,
   useElementAttributes,
   useElementEventListeners,
   useForwardedHostRef,
-  syncDefaultOnAttribute
 } from './_internals';
 
 export type DateRangeTimePickerDetail = {
@@ -160,7 +161,7 @@ export const DateRangeTimePicker = React.forwardRef<HTMLElement, DateRangeTimePi
       syncStringAttribute(el, 'show-footer', typeof showFooter === 'boolean' ? String(showFooter) : null);
       syncStringAttribute(el, 'label', label ?? null);
       syncStringAttribute(el, 'hint', hint ?? description ?? null);
-      syncStringAttribute(el, 'error', error ?? null);
+      syncSharedStringAttribute(el, 'error', error === undefined ? undefined : error || null);
     }, [
       value,
       defaultValue,
