@@ -73,7 +73,7 @@ export function DocumentEditorBlock({
   const [value, setValue] = React.useState(defaultValue);
   const [state, setState] = React.useState<SaveState>('saved');
   const latest = React.useRef(value);
-  const timer = React.useRef<ReturnType<typeof setTimeout>>();
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The editor may keep the first change handler it was given: read the newest onSave through a ref.
   const saveTo = React.useRef(onSave);
   saveTo.current = onSave;
