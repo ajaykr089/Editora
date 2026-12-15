@@ -407,3 +407,21 @@ By contributing, you agree that your contributions will be licensed under the MI
 ## Thank You!
 
 Your contributions make Editora better for everyone. We appreciate your time and effort!
+
+## Maintainers: the MCP Registry entry
+
+`editora mcp` is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.ajaykr089/editora`. The registry checks that the npm package's `mcpName` (in `packages/cli/package.json`)
+equals that name, so an entry can only point at a version that is already on npm. After a release of `@editora/cli`:
+
+```bash
+brew install mcp-publisher                 # once (or the binary from github.com/modelcontextprotocol/registry/releases)
+npm run mcp:server-json -w @editora/cli    # writes packages/cli/server.json for the version in package.json
+cd packages/cli
+mcp-publisher login github                 # as ajaykr089: the io.github.ajaykr089 namespace is that account's
+mcp-publisher publish
+```
+
+`server.json` is generated, not committed, so its version never lags behind npm. Check the entry with
+`curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ajaykr089/editora"`.
+

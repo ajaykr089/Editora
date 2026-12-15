@@ -2,6 +2,7 @@
   "name": "@editora/cli",
   "version": "1.4.6",
   "description": "Official Editora CLI for quickly adding UI components, editor packages, and SaaS-ready building blocks.",
+  "mcpName": "io.github.ajaykr089/editora",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -36,9 +37,10 @@
     "build": "node ./scripts/build.js",
     "dev": "node -e \"console.log('editora cli: no dev server')\"",
     "clean": "node -e \"console.log('editora cli: no artifacts to clean')\"",
-    "lint": "node --check ./bin/editora.js && node --check ./lib/registry.js && node --check ./lib/project.js && node --check ./lib/copy.js && node --check ./lib/copy-index.js && node --check ./lib/mcp.js && node --check ./lib/shadcn.js && node --check ./scripts/build.js",
-    "test": "node --test ./test/cli.test.js ./test/features.test.js ./test/copy.test.js ./test/mcp.test.js ./test/registry-diff.test.js ./test/shadcn.test.js",
-    "prepublishOnly": "npm test"
+    "lint": "node --check ./bin/editora.js && node --check ./lib/registry.js && node --check ./lib/project.js && node --check ./lib/copy.js && node --check ./lib/copy-index.js && node --check ./lib/mcp.js && node --check ./lib/shadcn.js && node --check ./scripts/build.js && node --check ./scripts/mcp-server-json.js",
+    "test": "node --test ./test/cli.test.js ./test/features.test.js ./test/copy.test.js ./test/mcp.test.js ./test/registry-diff.test.js ./test/shadcn.test.js ./test/mcp-server-json.test.js",
+    "prepublishOnly": "npm test",
+    "mcp:server-json": "node ./scripts/mcp-server-json.js"
   },
   "keywords": [
     "editora",

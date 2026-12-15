@@ -81,3 +81,5 @@ examples/admin-templates/playwright-report/
 
 # shadcn registry, written by scripts/build-shadcn-registry.js during the docs build
 examples/editora-docs/static/r/
+# MCP Registry entry, written by npm run mcp:server-json -w @editora/cli
+packages/cli/server.json

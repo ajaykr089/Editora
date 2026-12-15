@@ -74,7 +74,14 @@ const Modal = (props) => <Dialog {...props} />;
 }
 ```
 
-(Claude Code: `claude mcp add editora -- npx -y @editora/cli mcp`.)
+Where that goes in each tool:
+
+| Tool | Setup |
+| --- | --- |
+| Claude Code | `claude mcp add editora -- npx -y @editora/cli mcp` |
+| Cursor | `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json`), with the `mcpServers` block above |
+| VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "stdio", "command": "npx", "args": ["-y", "@editora/cli", "mcp"] } } }` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json`, with the `mcpServers` block above |
 
 | Tool | What it does |
 | --- | --- |
