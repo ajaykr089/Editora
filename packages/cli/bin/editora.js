@@ -5,6 +5,7 @@ const { spawnSync } = require("child_process");
 const path = require("path");
 const packageJson = require("../package.json");
 const { uiReactComponents, uiReactExportName, specialRegistry, groupOrder } = require("../lib/registry");
+const { writeStyleImports } = require("../lib/entry-imports");
 const { copyComponents } = require("../lib/copy");
 const { buildRegistry } = require("../lib/registry-build");
 const { diffCopies } = require("../lib/diff");
@@ -39,6 +40,7 @@ Examples:
 
 Options:
   --dry-run              Show what would be installed or copied, and change nothing
+  --write                Also add the stylesheet imports to your app's entry file (src/main.tsx, app/layout.tsx...)
   --copy                 Copy the source (and what it imports) instead of installing the package
   --dir <folder>         With --copy: where the files go (default src/components/editora)
   --prefix <name>        With --copy: element name prefix, app-button instead of ui-button (default app)
@@ -294,6 +296,11 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
+    if (arg === "--write") {
+      parsed.write = true;
+      index += 1;
+      continue;
+    }
     if (arg === "--copy" || arg === "--elements" || arg === "--overwrite") {
       parsed[arg.slice(2)] = true;
       index += 1;
@@ -469,7 +476,13 @@ function printList(out, args) {
 }
 
 /* What to do after installing: the CSS to import once, then a few lines that use each name. */
-function printNextSteps(out, resolved, framework) {
+function stylesFor(resolved) {
+  const styles = [];
+  for (const item of resolved) for (const style of item.resolved.entry.styles || []) if (!styles.includes(style)) styles.push(style);
+  return styles;
+}
+
+function printNextSteps(out, resolved, framework, written = null) {
   const styles = [];
   const sections = [];
   const components = [];
@@ -492,12 +505,17 @@ function printNextSteps(out, resolved, framework) {
   out.log("");
   out.log(out.bold("Next steps"));
 
-  if (styles.length > 0) {
+  if (styles.length > 0 && written && written.reason === undefined) {
+    out.log("");
+    const state = written.added.length === 0 ? "already imported" : written.dryRun ? "would be imported" : "imported";
+    out.log(`Styles: ${state} in ${out.cyan(written.file)}.`);
+  } else if (styles.length > 0) {
     const where = framework && framework.entry ? framework.entry : "your app's entry file";
     out.log("");
     out.log(`Import the styles once, in ${out.cyan(where)}:`);
     out.log("");
     for (const style of styles) out.log(`  import '${style}';`);
+    if (framework && framework.entry && !written) out.log(out.dim("  Or add --write and the CLI adds these lines for you."));
   }
 
   for (const section of sections) {
@@ -632,7 +650,23 @@ function install(out, args, targets, options, context = {}) {
     out.log(out.green("Installed."));
   }
 
-  printNextSteps(out, resolved, framework);
+  let written = null;
+  const styles = stylesFor(resolved);
+  if (args.write && styles.length > 0) {
+    written = writeStyleImports({ projectDir: project ? project.dir : cwd, entry: framework.entry, styles, dryRun: args.dryRun });
+    written.dryRun = Boolean(args.dryRun);
+    out.log("");
+    if (written.reason !== undefined) {
+      out.log(`${out.yellow("Note:")} --write changed nothing: ${written.reason}. Add the imports below yourself.`);
+    } else if (written.added.length > 0) {
+      out.log(`${args.dryRun ? "Would add to" : "Added to"} ${out.cyan(written.file)}:`);
+      for (const line of written.added) out.log(out.green(`  + ${line}`));
+    } else {
+      out.log(`${out.cyan(written.file)} already imports the styles.`);
+    }
+  }
+
+  printNextSteps(out, resolved, framework, written);
   return 0;
 }
 
@@ -807,6 +841,10 @@ function run(argv, options = {}) {
       return 1;
     }
     args.copy = true;
+  }
+  if (args.copy && args.write) {
+    out.error("--write adds stylesheet imports for installed packages; copied components and blocks need none. Leave out --write.");
+    return 1;
   }
   if (args.copy) return copy(out, args, options);
   if (args.dir || args.prefix || args.source || args.registry || args.elements || args.overwrite || args.js) {

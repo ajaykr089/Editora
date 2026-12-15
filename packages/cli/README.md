@@ -33,9 +33,9 @@
   upstream, and **`editora registry build`** makes a registry of your own components.
 - **`editora mcp`** lets AI coding tools list, read and copy components.
 
-It uses the package manager your project uses, found from its lock file. Without `--copy` it never edits your files: what changes is
-what your package manager changes (`package.json`, the lock file, `node_modules`), and the code to add is printed for you
-to paste. It has no dependencies and needs Node.js 16 or later.
+It uses the package manager your project uses, found from its lock file. Without `--copy` or `--write` it never edits your
+files: what changes is what your package manager changes (`package.json`, the lock file, `node_modules`), and the code to
+add is printed for you to paste. It has no dependencies and needs Node.js 16 or later.
 
 ## Quick start
 
@@ -65,6 +65,7 @@ Import the styles once, in src/main.tsx:
 
   import '@editora/themes/themes/default.css';
   import '@editora/plugins/styles.css';
+  Or add --write and the CLI adds these lines for you.
 
 editor:
 
@@ -84,6 +85,26 @@ To use it as a command, install it once and run `editora`:
 npm install -g @editora/cli
 editora add editor
 ```
+
+
+### Let it add the stylesheet imports (`--write`)
+
+`--write` adds the stylesheet imports to your app's entry file after the install, so there is nothing to paste for
+styles. It shows each line it adds, only ever adds `import '...css';` lines that are not there yet (before your own
+`./index.css`, so your CSS still wins), and leaves the rest of the file alone. Running it again changes nothing.
+
+```text
+$ npx @editora/cli add editor --write
+...
+Added to src/main.tsx:
+  + import '@editora/themes/themes/default.css';
+  + import '@editora/plugins/styles.css';
+```
+
+It finds the entry file the same way the next steps do: `src/main.tsx` and the like for Vite and Create React App,
+`app/layout.tsx` or `pages/_app.tsx` for Next.js, `app/root.tsx` for Remix and React Router, `src/layouts/Layout.astro`
+for Astro. With no such file it changes nothing and prints the lines to paste, as without `--write`. Add `--dry-run` to
+see the lines without writing them. `init` takes `--write` too.
 
 ## Set up a project
 

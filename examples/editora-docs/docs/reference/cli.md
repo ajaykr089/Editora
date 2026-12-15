@@ -18,6 +18,7 @@ npx @editora/cli add button data-table toast # several at once, one install
 npx @editora/cli add @editora/docx           # a package name works too
 npx @editora/cli list date                   # every name, or a search
 npx @editora/cli add editor --dry-run        # show what it would do, install nothing
+npx @editora/cli add editor --write          # also add the stylesheet imports to src/main.tsx (or app/layout.tsx...)
 npx @editora/cli add button --copy           # copy the source into your project to own it
 npx @editora/cli mcp                         # MCP server for AI coding tools (see AI Usage)
 ```
@@ -44,6 +45,28 @@ button, data-table:
 
   import { Button, DataTable } from '@editora/ui-react';
 ```
+
+## Add the stylesheet imports for you (`--write`)
+
+By default the CLI prints the stylesheet imports for you to paste. With `--write` it adds them to your app's entry file
+after the install and shows each line it added:
+
+```text
+$ npx @editora/cli add editor --write
+...
+Added to src/main.tsx:
+  + import '@editora/themes/themes/default.css';
+  + import '@editora/plugins/styles.css';
+```
+
+- It only adds `import '...css';` lines that are not in the file yet, after your last import and before your own
+  stylesheet (`import './index.css'`), so your CSS still comes last. Nothing else in the file changes, and a second run
+  changes nothing.
+- The entry file is the one the next steps name: `src/main.tsx` (Vite, Create React App), `app/layout.tsx` or
+  `pages/_app.tsx` (Next.js), `app/root.tsx` (Remix, React Router), `src/layouts/Layout.astro` (Astro, in the
+  frontmatter). With none of those it changes nothing and prints the lines to paste.
+- `--dry-run --write` shows the lines it would add and writes nothing. If the install fails, nothing is written.
+- `editora init` takes `--write` too. Copied components (`--copy`) need no stylesheet imports, so the two don't combine.
 
 ## Copy the source instead (`--copy`)
 
