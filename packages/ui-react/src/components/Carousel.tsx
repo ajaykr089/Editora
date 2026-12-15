@@ -79,7 +79,7 @@ function flattenSlides(children: React.ReactNode): React.ReactNode[] {
   React.Children.forEach(children, (child) => {
     if (child == null || typeof child === 'boolean') return;
 
-    if (React.isValidElement(child) && child.type === React.Fragment) {
+    if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) {
       slides.push(...flattenSlides(child.props.children));
       return;
     }

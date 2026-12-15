@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import '@editora/ui-core/dialog';
 import type {
   UIDialogCancelDetail,
@@ -8,7 +8,7 @@ import type {
   UIDialogRequestCloseReason,
   UIDialogSubmitDetail,
   UIDialogTemplateOptions
-} from '@editora/ui-core';
+} from '@editora/ui-core/dialog';
 import {
   createUIElement,
   syncBooleanAttribute,

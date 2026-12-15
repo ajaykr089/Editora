@@ -242,7 +242,7 @@ export class UIPresence extends ElementBase {
     super.disconnectedCallback();
   }
 
-  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+  override attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue) return;
     this._syncFromAttributes();
     this._syncStateWithPresence();

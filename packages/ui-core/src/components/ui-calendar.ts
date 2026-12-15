@@ -1024,7 +1024,6 @@ export class UICalendar extends ElementBase {
   }
 
   private _eventsRawCache: string | null = null;
-  private _eventsParsedCache: CalendarEvent[] = [];
   private _eventsByDateCache = new Map<string, CalendarEvent[]>();
   private _valueRawCache: string | null = null;
   private _valueModeCache: SelectionMode | null = null;
@@ -1613,7 +1612,6 @@ export class UICalendar extends ElementBase {
     if (raw === this._eventsRawCache) return;
 
     this._eventsRawCache = raw;
-    this._eventsParsedCache = [];
     this._eventsByDateCache = new Map<string, CalendarEvent[]>();
 
     if (!raw) return;
@@ -1638,7 +1636,6 @@ export class UICalendar extends ElementBase {
         normalized.push({ date: iso, title, tone });
       });
 
-      this._eventsParsedCache = normalized;
       normalized.forEach((event) => {
         if (!this._eventsByDateCache.has(event.date)) {
           this._eventsByDateCache.set(event.date, []);

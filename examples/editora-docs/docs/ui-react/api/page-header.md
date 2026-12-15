@@ -18,7 +18,7 @@ import { PageHeader } from '@editora/ui-react';
 | --- | --- | --- |
 | `actions` | `readonly PageHeaderAction[] \| React.ReactNode` |   |
 | `actionsLabel` | `string` |   |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `eyebrow` | `React.ReactNode` |   |
 | `headingLevel` | `1 \| 2 \| 3 \| 4 \| 5 \| 6` | The title is a heading of this level (default 1: a page header's title is the page's main heading). Use 2 or lower when the page already has its own h1. |

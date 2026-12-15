@@ -1411,7 +1411,6 @@ export class UISidebar extends ElementBase {
   private _handleDocumentPointer = (event: PointerEvent): void => {
     if (this._flyoutFor && !event.composedPath().includes(this)) this._closeFlyout();
   };
-  private _lastExpandedWidth = 0;
   private _handleSearchInput = (event: Event): void => {
     const target = event.target as HTMLInputElement | HTMLTextAreaElement | null;
     if (!target) return;
@@ -1535,7 +1534,6 @@ export class UISidebar extends ElementBase {
     if (!this.hasAttribute('collapsible')) return;
     if (this.hasAttribute('collapsed')) return;
     this._userCollapsePreference = true;
-    this._lastExpandedWidth = this._currentExpandedWidth();
     this.setAttribute('collapsed', '');
     this.dispatchEvent(new CustomEvent('toggle', { detail: { collapsed: true }, bubbles: true }));
     this.dispatchEvent(new CustomEvent('collapse-change', { detail: { collapsed: true }, bubbles: true }));
@@ -2420,7 +2418,6 @@ export class UISidebar extends ElementBase {
     if (isSmall) {
       if (!this.hasAttribute('collapsed') && !this._userCollapsePreference) {
         this._responsiveAutoCollapsed = true;
-        this._lastExpandedWidth = this._currentExpandedWidth();
         this.setAttribute('collapsed', '');
         this.dispatchEvent(new CustomEvent('toggle', { detail: { collapsed: true, source: 'responsive' }, bubbles: true }));
         this.dispatchEvent(new CustomEvent('collapse-change', { detail: { collapsed: true, source: 'responsive' }, bubbles: true }));

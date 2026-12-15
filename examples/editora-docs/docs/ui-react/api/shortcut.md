@@ -16,7 +16,7 @@ import { Shortcut } from '@editora/ui-react';
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `keys` | `readonly React.ReactNode[]` |   |
 | `separator` | `React.ReactNode` |   |
 | `size` | `keyof typeof SIZE_STYLES` |   |

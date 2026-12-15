@@ -1,9 +1,6 @@
 import { ElementBase } from '../ElementBase';
 
-type AnimatedBeamVariant = 'surface' | 'soft' | 'solid' | 'glass' | 'contrast' | 'minimal';
 type AnimatedBeamTone = 'brand' | 'neutral' | 'info' | 'success' | 'warning' | 'danger';
-type AnimatedBeamSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | '0' | '1' | '2' | '3';
-type AnimatedBeamElevation = 'none' | 'low' | 'high';
 type AnimatedBeamAnimation = 'calm' | 'smooth' | 'snappy' | 'surge' | 'pulse' | 'heartbeat';
 type AnimatedBeamCurve = 'auto' | 'straight' | 'soft' | 'arc';
 type AnimatedBeamDirection = 'forward' | 'reverse';
@@ -97,10 +94,7 @@ const DEFAULT_COLOR_END = '#f59e0b';
 const DEFAULT_TRAIL_COLOR = 'rgba(148, 163, 184, 0.34)';
 const NODE_PATH_OVERLAP = 2;
 const SEMANTIC_RADIUS_VALUES = new Set(['none', 'sm', 'md', 'lg', 'full']);
-const VARIANTS = new Set<AnimatedBeamVariant>(['surface', 'soft', 'solid', 'glass', 'contrast', 'minimal']);
 const TONES = new Set<AnimatedBeamTone>(['brand', 'neutral', 'info', 'success', 'warning', 'danger']);
-const SIZES = new Set<AnimatedBeamSize>(['xxs', 'xs', 'sm', 'md', 'lg', '0', '1', '2', '3']);
-const ELEVATIONS = new Set<AnimatedBeamElevation>(['none', 'low', 'high']);
 const ANIMATIONS = new Set<AnimatedBeamAnimation>(['calm', 'smooth', 'snappy', 'surge', 'pulse', 'heartbeat']);
 const CURVES = new Set<AnimatedBeamCurve>(['auto', 'straight', 'soft', 'arc']);
 const DIRECTIONS = new Set<AnimatedBeamDirection>(['forward', 'reverse']);
@@ -772,7 +766,6 @@ export class UIAnimatedBeam extends ElementBase {
   private _nodeSlot: HTMLSlotElement | null = null;
   private _hubSlot: HTMLSlotElement | null = null;
   private _connectionSlot: HTMLSlotElement | null = null;
-  private _surfaceEl: HTMLElement | null = null;
   private _canvasEl: HTMLElement | null = null;
   private _svgEl: SVGSVGElement | null = null;
   private _defsEl: SVGDefsElement | null = null;
@@ -861,7 +854,6 @@ export class UIAnimatedBeam extends ElementBase {
       </div>
     `);
 
-    this._surfaceEl = this.root.querySelector('.surface') as HTMLElement | null;
     this._canvasEl = this.root.querySelector('.canvas') as HTMLElement | null;
     this._svgEl = this.root.querySelector('.svg') as SVGSVGElement | null;
     this._defsEl = this.root.querySelector('defs') as SVGDefsElement | null;

@@ -1340,7 +1340,6 @@ export class UIWizard extends ElementBase {
               .map((step, index) => {
                 const visual = this._visualStatus(step, index, activeIndex);
                 const tabId = this._tabId(index);
-                const panelId = this._panelId(index);
                 const badge =
                   visual === "complete" || visual === "success"
                     ? "✓"

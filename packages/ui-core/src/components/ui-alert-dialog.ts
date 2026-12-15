@@ -543,9 +543,6 @@ const style = `
   }
 `;
 
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 type UIAlertDialogRole = 'alertdialog' | 'dialog';
 type UIAlertDialogSize = 'sm' | 'md' | 'lg' | '1' | '2' | '3';
 type UIAlertDialogState = 'idle' | 'loading' | 'error';

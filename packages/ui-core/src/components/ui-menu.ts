@@ -383,7 +383,6 @@ export class UIMenu extends ElementBase {
   private _positioner: PositionerHandle | null = null;
   private _dismissableLayer: DismissableLayerHandle | null = null;
   private _menuId: string;
-  private _restoreFocusEl: HTMLElement | null = null;
   private _typeaheadBuffer = '';
   private _typeaheadTimer: number | null = null;
   private _globalListenersBound = false;
@@ -527,7 +526,6 @@ export class UIMenu extends ElementBase {
 
     if (nextOpen) {
       this._bindGlobalListeners();
-      this._restoreFocusEl = document.activeElement as HTMLElement | null;
       this._mountPortal();
       this.dispatchEvent(new CustomEvent('open', { bubbles: true }));
       this.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { open: true } }));
@@ -548,7 +546,6 @@ export class UIMenu extends ElementBase {
         trigger.focus();
       }
     }
-    this._restoreFocusEl = null;
   }
 
   private _bindGlobalListeners(): void {

@@ -301,7 +301,7 @@ function normalizeRadius(raw: string | null): string {
   return raw;
 }
 
-function isResponsiveStyleAttr(attr: StyleAttr, value: string | null): boolean {
+function isResponsiveStyleAttr(_attr: StyleAttr, value: string | null): boolean {
   if (!value) return false;
   return parseResponsive(value) !== null;
 }

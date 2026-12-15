@@ -52,7 +52,7 @@ export type AnimatedListProps = React.HTMLAttributes<AnimatedListElement> & {
 };
 
 export interface AnimatedListItemProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
@@ -172,7 +172,7 @@ const AnimatedListItem = React.forwardRef<HTMLElement, AnimatedListItemProps>(fu
   { as, children, ...rest },
   forwardedRef
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(Tag, { ref: forwardedRef, 'data-ui-animated-list-item': '', ...rest }, children);
 });
 

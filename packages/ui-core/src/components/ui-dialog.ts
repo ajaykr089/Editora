@@ -1,7 +1,7 @@
 import { ElementBase } from '../ElementBase';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '../scroll-lock';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
-import { createFocusScope, getFocusable, type FocusScopeHandle } from '../primitives/focus-scope';
+import { createFocusScope, type FocusScopeHandle } from '../primitives/focus-scope';
 import { closeOverlay, liftToTopLayer } from '../primitives/overlay-motion';
 
 const style = `
@@ -395,9 +395,6 @@ const style = `
     }
   }
 `;
-
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type UIDialogRole = 'dialog' | 'alertdialog';
 type UIDialogState = 'idle' | 'loading' | 'error' | 'success';
@@ -887,50 +884,8 @@ export class UIDialog extends ElementBase {
     return style.display !== 'none' && style.visibility !== 'hidden';
   }
 
-  private _collectFocusable(panel: HTMLElement): HTMLElement[] {
-    // Flat-tree order, including the slotted content (so `autofocus` on a field in the dialog works).
-    return getFocusable(panel).filter((node) => {
-      const disabled = (node as HTMLButtonElement).disabled;
-      if (disabled) return false;
-      if (node.getAttribute('aria-hidden') === 'true') return false;
-      const computed = isBrowser() ? window.getComputedStyle(node) : null;
-      if (computed && (computed.display === 'none' || computed.visibility === 'hidden')) return false;
-      return true;
-    });
-  }
-
-  private _focusInitial() {
-    if (!this.open) return;
-    const panel = this._queryPanel();
-    if (!panel) return;
-
-    const selector = this.getAttribute('initial-focus') || this._config.initialFocus || '';
-    if (selector) {
-      const explicit = panel.querySelector<HTMLElement>(selector);
-      if (explicit && typeof explicit.focus === 'function') {
-        explicit.focus();
-        return;
-      }
-    }
-
-    const focusable = this._collectFocusable(panel);
-    const auto = focusable.find((node) => node.hasAttribute('autofocus'));
-    const target = auto || focusable[0] || panel;
-    if (!target.hasAttribute('tabindex') && target === panel) target.setAttribute('tabindex', '-1');
-
-    try {
-      target.focus();
-    } catch {
-      // noop
-    }
-  }
-
-  private _onFocusIn(event: FocusEvent) {
+  private _onFocusIn(_event: FocusEvent) {
     if (!this.open || !this._isTopMost()) return;
-  }
-
-  private _handleTab(event: KeyboardEvent) {
-    if (event.key !== 'Tab') return;
   }
 
   private _destroyRuntimeControllers() {
@@ -1000,7 +955,7 @@ export class UIDialog extends ElementBase {
       closeOnEscape: this.closeOnEsc,
       closeOnPointerOutside: this.closeOnOverlay,
       closeOnFocusOutside: false,
-      onBeforeDismiss: (dismissReason, originalEvent) => {
+      onBeforeDismiss: (dismissReason, _originalEvent) => {
         if (this._isInteractionLocked()) return false;
         if (dismissReason === 'escape-key') {
           this.closeDialog('escape');

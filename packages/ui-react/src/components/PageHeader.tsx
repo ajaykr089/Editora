@@ -25,7 +25,7 @@ export type PageHeaderAction = Pick<
 };
 
 export type PageHeaderProps = Omit<React.HTMLAttributes<HTMLElement>, 'title'> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   title: React.ReactNode;
   /**
    * The title is a heading of this level (default 1: a page header's title is the page's main
@@ -83,7 +83,7 @@ export const PageHeader = React.forwardRef<HTMLElement, PageHeaderProps>(functio
   },
   forwardedRef
 ) {
-  const Component = as as keyof JSX.IntrinsicElements;
+  const Component = as as keyof React.JSX.IntrinsicElements;
   const actionContent = isActionConfigList(actions) ? actions.map(renderAction) : actions;
 
   return React.createElement(

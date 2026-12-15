@@ -19,7 +19,7 @@ const TONE_STYLES = {
 } as const;
 
 export type KbdProps = React.HTMLAttributes<HTMLElement> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   keys?: readonly React.ReactNode[];
   separator?: React.ReactNode;
   size?: keyof typeof SIZE_STYLES;
@@ -45,7 +45,7 @@ export const Kbd = React.forwardRef<HTMLElement, KbdProps>(function Kbd(
   },
   forwardedRef
 ) {
-  const Component = as as keyof JSX.IntrinsicElements;
+  const Component = as as keyof React.JSX.IntrinsicElements;
   const items = resolveItems(keys, children);
   const sizing = SIZE_STYLES[size];
   const colors = TONE_STYLES[tone];

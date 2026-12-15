@@ -748,7 +748,6 @@ export class UISlider extends ElementBase {
   private _syncFromAttributes(): void {
     const min = parseNumber(this.getAttribute('min'), 0);
     const max = Math.max(min, parseNumber(this.getAttribute('max'), 100));
-    const step = Math.max(0.0001, parseNumber(this.getAttribute('step'), 1));
     this._rangeMode = this.hasAttribute('range');
 
     const attrValue = parseNumber(this.getAttribute('value'), this._value || min);
@@ -862,7 +861,6 @@ export class UISlider extends ElementBase {
   private _updateFromInput(target: HTMLInputElement): void {
     const min = parseNumber(this.getAttribute('min'), 0);
     const max = Math.max(min, parseNumber(this.getAttribute('max'), 100));
-    const step = Math.max(0.0001, parseNumber(this.getAttribute('step'), 1));
 
     if (!this._rangeMode) {
       this._value = clamp(parseNumber(target.value, this._value), min, max);

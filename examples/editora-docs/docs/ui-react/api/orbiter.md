@@ -50,7 +50,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `clickable` | `boolean` |   |
 | `disabled` | `boolean` |   |
@@ -65,7 +65,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).

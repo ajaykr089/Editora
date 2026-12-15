@@ -51,6 +51,10 @@ jobs:
         run: npm run typecheck
       - name: Type-check the copyable blocks
         run: npm run check:blocks
+      # `editora add <name> --copy` hands an app the packages' source; compile every copy the way an app
+      # made from Vite's React template does (noUnused*, verbatimModuleSyntax, erasableSyntaxOnly).
+      - name: Type-check what editora add --copy writes
+        run: npm run check:copy
       
       - name: Build packages
         run: npm run build
@@ -189,6 +193,14 @@ jobs:
 
       - name: Test ui-react against React 19
         run: npm test --prefix packages/ui-react
+
+      # The copies again, with React 19's types: they have no global JSX namespace and type an element's
+      # props as unknown, which React 18's types (the main job's) let through.
+      - name: Install React 19 types (override, not persisted)
+        run: npm install @types/react@19 @types/react-dom@19 --no-save --legacy-peer-deps
+
+      - name: Type-check what editora add --copy writes, against React 19's types
+        run: npm run check:copy
 
   # Real-browser tests for ui-core / ui-react (e2e-ui/): a React 19 app built from the packages'
   # source, driven by Playwright in Chromium, Firefox and WebKit. Covers what jsdom cannot:

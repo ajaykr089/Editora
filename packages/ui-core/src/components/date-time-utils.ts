@@ -330,7 +330,6 @@ export function computePopoverPosition(
   gap = 8,
   currentPlacement: OverlayPlacement | null = null
 ): OverlayPosition {
-  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
 
   const belowSpace = viewportHeight - anchorRect.bottom - gap - padding;

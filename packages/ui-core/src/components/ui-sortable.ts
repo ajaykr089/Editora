@@ -1617,8 +1617,8 @@ function matchesFilter(item: NormalizedItem, query: string): boolean {
 
 function buildRenderRecords(
   items: NormalizedItem[],
-  selection: Set<string>,
-  dragging: Set<string>,
+  _selection: Set<string>,
+  _dragging: Set<string>,
   filterQuery: string,
   sortMode: UISortableSortMode
 ): Map<string, RenderRecord[]> {

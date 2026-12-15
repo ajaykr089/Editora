@@ -465,7 +465,7 @@ function ensureLightDomStyle(): void {
 }
 
 function scopeCssRules(css: string, scope: string): string {
-  return css.replace(/(^|})\s*([^@}{][^{}]*)\{/g, (match, boundary: string, selectorGroup: string) => {
+  return css.replace(/(^|})\s*([^@}{][^{}]*)\{/g, (_match, boundary: string, selectorGroup: string) => {
     const scopedSelectors = selectorGroup
       .split(',')
       .map((selector) => selector.trim())
@@ -487,7 +487,7 @@ function toPortalShadowStyle(css: string): string {
 }
 
 function toPortalLightDomStyle(css: string): string {
-  return css.replace(/(^|,)\s*ui-context-menu\b/gm, (match, boundary: string) => `${boundary} .ui-context-menu-portal`);
+  return css.replace(/(^|,)\s*ui-context-menu\b/gm, (_match, boundary: string) => `${boundary} .ui-context-menu-portal`);
 }
 
 const portalStyle = `${toPortalShadowStyle(shadowStyle)}\n${toPortalLightDomStyle(lightDomStyle)}`;
@@ -542,14 +542,6 @@ function normalizeMenuRadius(value: string | null): string {
   return value;
 }
 
-function isVisible(node: HTMLElement): boolean {
-  if (!node.isConnected) return false;
-  if (node.hidden) return false;
-  const style = window.getComputedStyle(node);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
-  return true;
-}
-
 function isElementVisibleInDom(node: HTMLElement): boolean {
   if (!node.isConnected) return false;
   const style = window.getComputedStyle(node);
@@ -566,42 +558,12 @@ function isDisabled(item: MenuLikeItem): boolean {
   return item.hasAttribute('disabled') || ariaDisabled === 'true' || item.disabled === true;
 }
 
-function normalizeText(value: string | null | undefined): string {
-  return (value || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function getItemText(item: MenuLikeItem): string {
-  return normalizeText(item.getAttribute('aria-label') || item.textContent);
-}
-
 function findInPath(path: EventTarget[]): MenuLikeItem | null {
   for (const part of path) {
     if (!(part instanceof HTMLElement)) continue;
     if (part.matches(ITEM_SELECTOR)) return part as MenuLikeItem;
   }
   return null;
-}
-
-function findFirstEnabled(items: MenuLikeItem[]): MenuLikeItem | null {
-  return items.find((item) => !isDisabled(item)) || null;
-}
-
-function findLastEnabled(items: MenuLikeItem[]): MenuLikeItem | null {
-  for (let index = items.length - 1; index >= 0; index -= 1) {
-    if (!isDisabled(items[index])) return items[index];
-  }
-  return null;
-}
-
-function getRectForPoint(point: Point): RectLike {
-  return {
-    top: point.y,
-    left: point.x,
-    right: point.x,
-    bottom: point.y,
-    width: 0,
-    height: 0
-  };
 }
 
 export class UIContextMenu extends ElementBase {
@@ -1380,12 +1342,6 @@ export class UIContextMenu extends ElementBase {
     const menu = this._menuHost();
     if (!menu) return;
     this._listbox()?.syncItemSemantics({ container: menu });
-  }
-
-  private _queryMenuItems(container?: HTMLElement | null): MenuLikeItem[] {
-    const source = container || this._menuHost();
-    if (!source) return [];
-    return (this._listbox()?.queryItems({ container: source }) || []).filter((item) => isVisible(item)) as MenuLikeItem[];
   }
 
   private _submenuFor(item: MenuLikeItem): HTMLElement | null {

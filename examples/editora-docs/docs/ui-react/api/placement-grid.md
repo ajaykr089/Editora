@@ -42,7 +42,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `column` | `number` |   |
 | `columnSpan` | `number` |   |
 | `disabled` | `boolean` |   |

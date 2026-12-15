@@ -429,7 +429,7 @@ export class UIPlacementGrid extends ElementBase {
     });
   }
 
-  private _syncHostSemantics(items: PlacementMeta[]): void {
+  private _syncHostSemantics(_items: PlacementMeta[]): void {
     if (this._isInteractive()) {
       // The items are arbitrary light-DOM content placed on a CSS grid, with no row elements, so
       // role="grid"/"gridcell" is invalid ARIA (a grid must own rows). Expose a list of items

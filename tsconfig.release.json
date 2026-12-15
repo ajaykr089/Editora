@@ -17,7 +17,7 @@
       "@editora/themes": ["packages/themes/src/index.ts"],
       "@editora/themes/*": ["packages/themes/src/*"],
       "@editora/ui-core": ["packages/ui-core/src/index.ts"],
-      "@editora/ui-core/*": ["packages/ui-core/src/*"],
+      "@editora/ui-core/*": ["packages/ui-core/src/*", "packages/ui-core/src/standalone/*"],
       "@editora/ui-react": ["packages/ui-react/src/index.tsx"],
       "@editora/ui-react/*": ["packages/ui-react/src/components/*", "packages/ui-react/src/*"],
       "@editora/ui-editor": ["packages/ui-editor/src/index.ts"],

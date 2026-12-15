@@ -40,11 +40,15 @@ test("items carry the files `editora add --copy` writes, under the components al
   for (const item of index.items) for (const file of item.files) assert.equal(file.content, undefined, "the index lists files without their content");
 });
 
-test("BlockControls is a component item, and dialog is left out like it is from --copy", async () => {
-  const { items, skipped } = await buildShadcnRegistry({ source: repo, names: ["block-controls", "dialog"] });
+test("BlockControls is a component item, and dialog is in the registry like it is in --copy", async () => {
+  const { items, skipped } = await buildShadcnRegistry({ source: repo, names: ["block-controls", "dialog", "alert-dialog"] });
   assert.equal(items["block-controls"].type, "registry:ui");
   assert.equal(items["block-controls"].title, "BlockControls");
-  assert.deepEqual(skipped, ["dialog"]);
+  assert.deepEqual(skipped, []);
+  for (const name of ["dialog", "alert-dialog"]) {
+    assert.ok(items[name].files.length > 0, `${name} has files`);
+    for (const file of items[name].files) assert.doesNotMatch(file.content, /from ["']@editora\/ui-core["']/, `${file.path} does not import the ui-core root`);
+  }
 });
 
 test("writeShadcnRegistry writes registry.json and one file per item", async () => {

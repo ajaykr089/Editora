@@ -437,12 +437,10 @@ export class UIToggle extends ElementBase {
   }
 
   protected override render(): void {
-    const pressed = this.pressed;
     const disabled = this.disabled;
     // No default glyph: a pressed toggle is shown by its fill. Pass icon-on / icon-off for one.
     const iconOn = this.getAttribute('icon-on') || '';
     const iconOff = this.getAttribute('icon-off') || '';
-    const ariaLabel = this.getAttribute('aria-label') || 'Toggle';
 
     this.setContent(`
       <style>${style}</style>

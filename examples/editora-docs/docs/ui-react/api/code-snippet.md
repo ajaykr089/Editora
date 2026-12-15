@@ -16,7 +16,7 @@ import { CodeSnippet } from '@editora/ui-react';
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `block` | `boolean` |   |
 | `children` | `React.ReactNode` |   |
 | `code` | `string` |   |

@@ -45,6 +45,8 @@ type Internals = ElementInternals & {
 
 export class FormControl {
   readonly internals: Internals | null;
+  private readonly host: HTMLElement;
+  private readonly options: FormControlOptions;
   private _default: string | null = null;
   private _dirty = false;
   private _restoring = false;
@@ -52,7 +54,9 @@ export class FormControl {
   private _observer: MutationObserver | null = null;
   private _queued = false;
 
-  constructor(private readonly host: HTMLElement, private readonly options: FormControlOptions) {
+  constructor(host: HTMLElement, options: FormControlOptions) {
+    this.host = host;
+    this.options = options;
     let internals: Internals | null = null;
     try {
       internals = typeof host.attachInternals === 'function' ? (host.attachInternals() as Internals) : null;

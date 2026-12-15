@@ -18,7 +18,7 @@ import { RecordHeader } from '@editora/ui-react';
 | --- | --- | --- |
 | `actions` | `readonly PageHeaderAction[] \| React.ReactNode` |   |
 | `actionsLabel` | `string` |   |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `details` | `readonly RecordHeaderDetail[] \| React.ReactNode` |   |
 | `eyebrow` | `React.ReactNode` |   |

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import '@editora/ui-core/alert-dialog';
 import type {
   UIAlertDialogCancelDetail,
@@ -7,7 +7,7 @@ import type {
   UIAlertDialogDismissDetail,
   UIAlertDialogOpenDetail,
   UIAlertDialogTemplateOptions
-} from '@editora/ui-core';
+} from '@editora/ui-core/alert-dialog';
 import { createUIElement, hostOnly, flushElementRender } from './_internals';
 
 type BaseProps = React.HTMLAttributes<HTMLElement> & { children?: React.ReactNode };
@@ -191,12 +191,12 @@ export const AlertDialog = React.forwardRef<AlertDialogElement, AlertDialogProps
 AlertDialog.displayName = 'AlertDialog';
 
 export interface AlertDialogSectionProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
 function createAlertDialogSection(
-  defaultTag: keyof JSX.IntrinsicElements,
+  defaultTag: keyof React.JSX.IntrinsicElements,
   displayName: string,
   slot?: string,
   dataAttr?: string
@@ -205,7 +205,7 @@ function createAlertDialogSection(
     { as, children, style, ...rest },
     forwardedRef
   ) {
-    const Tag = (as || defaultTag) as keyof JSX.IntrinsicElements;
+    const Tag = (as || defaultTag) as keyof React.JSX.IntrinsicElements;
     const props: Record<string, unknown> = { ref: forwardedRef, ...rest };
     if (slot) props.slot = slot;
     if (dataAttr) props[dataAttr] = '';

@@ -103,12 +103,12 @@ const Card = React.forwardRef<HTMLElement, CardProps>(function Card(
 });
 
 export interface CardSectionProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   children?: React.ReactNode;
 }
 
 function createCardSection(
-  defaultTag: keyof JSX.IntrinsicElements,
+  defaultTag: keyof React.JSX.IntrinsicElements,
   displayName: string,
   slot?: string,
   dataAttr?: string
@@ -117,7 +117,7 @@ function createCardSection(
     { as, children, style, ...rest },
     forwardedRef
   ) {
-    const Tag = (as || defaultTag) as keyof JSX.IntrinsicElements;
+    const Tag = (as || defaultTag) as keyof React.JSX.IntrinsicElements;
     const props: Record<string, unknown> = { ref: forwardedRef, ...rest };
     if (slot) props.slot = slot;
     if (dataAttr) props[dataAttr] = '';

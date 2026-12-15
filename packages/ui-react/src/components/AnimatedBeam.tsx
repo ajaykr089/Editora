@@ -71,7 +71,7 @@ export type AnimatedBeamProps = React.HTMLAttributes<AnimatedBeamElement> & {
 };
 
 export interface AnimatedBeamNodeProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   nodeId?: string;
   column?: number | string;
   row?: number | string;
@@ -80,7 +80,7 @@ export interface AnimatedBeamNodeProps extends React.HTMLAttributes<HTMLElement>
 }
 
 export interface AnimatedBeamHubProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   nodeId?: string;
   column?: number | string;
   row?: number | string;
@@ -89,7 +89,7 @@ export interface AnimatedBeamHubProps extends React.HTMLAttributes<HTMLElement> 
 }
 
 export interface AnimatedBeamConnectionProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   from: string;
   to: string;
   curve?: AnimatedBeamCurve;
@@ -252,7 +252,7 @@ const AnimatedBeamNode = React.forwardRef<HTMLElement, AnimatedBeamNodeProps>(fu
   { as, nodeId, column, row, size, children, ...rest },
   forwardedRef,
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(
     Tag,
     {
@@ -274,7 +274,7 @@ const AnimatedBeamHub = React.forwardRef<HTMLElement, AnimatedBeamHubProps>(func
   { as, nodeId, column, row, size, children, ...rest },
   forwardedRef,
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(
     Tag,
     {
@@ -297,7 +297,7 @@ const AnimatedBeamConnection = React.forwardRef<HTMLElement, AnimatedBeamConnect
   { as, from, to, curve, reverse, direction, duration, delay, tone, colorStart, colorEnd, beamFactor, trailWidth, beamWidth, ...rest },
   forwardedRef,
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
   return React.createElement(Tag, {
     ref: forwardedRef,
     slot: 'connections',

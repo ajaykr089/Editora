@@ -54,7 +54,7 @@ export type DockProps = React.HTMLAttributes<DockElement> & {
 export type DockItemSlotProps = React.HTMLAttributes<HTMLElement>;
 
 export interface DockItemProps extends React.HTMLAttributes<HTMLElement> {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   href?: string;
   target?: string;
   rel?: string;
@@ -177,7 +177,7 @@ const DockItem = React.forwardRef<HTMLElement, DockItemProps>(function DockItem(
   },
   forwardedRef
 ) {
-  const Tag = (as || (href ? 'a' : 'button')) as keyof JSX.IntrinsicElements;
+  const Tag = (as || (href ? 'a' : 'button')) as keyof React.JSX.IntrinsicElements;
   const iconContent = icon ?? children;
   const resolvedLabel =
     typeof label === 'string' || typeof label === 'number' ? String(label) : undefined;

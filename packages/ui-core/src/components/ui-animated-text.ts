@@ -817,11 +817,6 @@ function tokenizeText(value: string, split: AnimatedTextSplit): SegmentToken[] {
   }));
 }
 
-function coerceEffect(value: string | null): AnimatedTextEffect {
-  const normalized = (value || '').trim() as AnimatedTextEffect;
-  return EFFECTS.has(normalized) ? normalized : 'fade-up';
-}
-
 type ResolvedAnimatedTextEffect =
   | { mode: 'builtin'; value: AnimatedTextEffect }
   | { mode: 'custom'; value: string };

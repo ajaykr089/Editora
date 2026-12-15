@@ -16,7 +16,7 @@ import { MetricCard } from '@editora/ui-react';
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `description` | `React.ReactNode` |   |
 | `icon` | `React.ReactNode` | An Editora icon name ("wallet"), or your own element. |
 | `label` (required) | `React.ReactNode` |   |

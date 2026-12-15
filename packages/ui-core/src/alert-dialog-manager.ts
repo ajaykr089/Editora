@@ -3,9 +3,9 @@
 // (the React providers do; the package root defines every element).
 import {
   UIAlertDialog,
-  UIAlertDialogCloseDetail,
-  UIAlertDialogConfirmDetail,
-  UIAlertDialogTemplateOptions
+  type UIAlertDialogCloseDetail,
+  type UIAlertDialogConfirmDetail,
+  type UIAlertDialogTemplateOptions
 } from './components/ui-alert-dialog';
 
 export type AlertDialogMode = 'queue' | 'replace' | 'stack';

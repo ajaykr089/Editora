@@ -56,7 +56,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `column` | `number \| string` |   |
 | `nodeId` | `string` |   |
@@ -69,7 +69,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `column` | `number \| string` |   |
 | `nodeId` | `string` |   |
@@ -82,7 +82,7 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `beamFactor` | `number \| string` |   |
 | `beamWidth` | `number \| string` |   |
 | `colorEnd` | `string` |   |

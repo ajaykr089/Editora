@@ -17,7 +17,7 @@ import { CodeBlock } from '@editora/ui-react';
 | Prop | Type | Description |
 | --- | --- | --- |
 | `actions` | `React.ReactNode` |   |
-| `as` | `keyof JSX.IntrinsicElements` |   |
+| `as` | `keyof React.JSX.IntrinsicElements` |   |
 | `children` | `React.ReactNode` |   |
 | `code` | `string` |   |
 | `description` | `React.ReactNode` |   |

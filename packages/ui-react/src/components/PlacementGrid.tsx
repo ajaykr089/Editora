@@ -35,7 +35,7 @@ type PlacementGridProps = React.HTMLAttributes<PlacementGridElement> & {
 };
 
 export type PlacementGridItemProps = React.HTMLAttributes<HTMLElement> & {
-  as?: keyof JSX.IntrinsicElements;
+  as?: keyof React.JSX.IntrinsicElements;
   row?: number;
   column?: number;
   rowSpan?: number;
@@ -137,7 +137,7 @@ const PlacementGridItem = React.forwardRef<HTMLElement, PlacementGridItemProps>(
   },
   forwardedRef
 ) {
-  const Tag = (as || 'div') as keyof JSX.IntrinsicElements;
+  const Tag = (as || 'div') as keyof React.JSX.IntrinsicElements;
 
   const props: Record<string, unknown> = {
     ref: forwardedRef,

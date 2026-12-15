@@ -387,12 +387,6 @@ function slotHasMeaningfulContent(slot: HTMLSlotElement | null): boolean {
   });
 }
 
-function toBool(raw: string | null, fallback: boolean): boolean {
-  if (raw == null) return fallback;
-  const normalized = raw.trim().toLowerCase();
-  return normalized !== 'false' && normalized !== '0' && normalized !== 'off';
-}
-
 function isNativeControl(node: Element): node is NativeControl {
   const tag = node.tagName.toLowerCase();
   return tag === 'input' || tag === 'textarea' || tag === 'select';

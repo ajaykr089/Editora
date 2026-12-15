@@ -24,7 +24,6 @@ const DEFAULT_PADDING = '20px';
 const DEFAULT_RADIUS = '118px';
 const DEFAULT_ITEM_SIZE = '40px';
 const DEFAULT_CENTER_SIZE = '118px';
-const DEFAULT_SHELL_RADIUS = '30px';
 
 const DIRECTIONS = new Set<IconCloudDirection>(['clockwise', 'counterclockwise']);
 const VARIANTS = new Set<IconCloudVariant>(['surface', 'soft', 'solid', 'glass', 'contrast', 'minimal']);
@@ -649,7 +648,6 @@ export class UIIconCloud extends ElementBase {
   private _slotEl: HTMLSlotElement | null = null;
   private _centerSlotEl: HTMLSlotElement | null = null;
   private _items: HTMLElement[] = [];
-  private _center: HTMLElement | null = null;
   private _points: Point3D[] = [];
   private _frame: number | null = null;
   private _lastTimestamp = 0;
@@ -916,7 +914,6 @@ export class UIIconCloud extends ElementBase {
     ) || null;
 
     this._items = items;
-    this._center = center;
     this._points = fibonacciSphere(items.length);
 
     this.setAttribute('data-count', String(items.length));

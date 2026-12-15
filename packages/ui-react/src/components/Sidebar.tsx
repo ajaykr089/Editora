@@ -204,7 +204,7 @@ function serializeReactNodeToHtml(node: React.ReactNode): string {
   if (node == null || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return escapeHtml(String(node));
   if (Array.isArray(node)) return node.map((child) => serializeReactNodeToHtml(child)).join('');
-  if (!isValidElement(node)) return '';
+  if (!isValidElement<Record<string, unknown> & { children?: React.ReactNode }>(node)) return '';
 
   if (node.type === React.Fragment) {
     return serializeReactNodeToHtml(node.props.children);
