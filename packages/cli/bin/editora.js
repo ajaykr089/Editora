@@ -65,6 +65,7 @@ Options:
 Blocks (page sections, always copied): editora add block-login block-dashboard
   block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat,
   block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found
+  Writing apps: block-document-editor, block-notes, block-post-editor, block-email-composer, block-docx
   --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
   --json                 With list, doctor or upgrade: print JSON
   -h, --help             Show this help text
@@ -178,13 +179,21 @@ function suggestTargets(rawTarget) {
   return [...new Set(scored.map((item) => item.name))].slice(0, 3);
 }
 
-// The blocks the shipped copy index lists (empty for a build without one).
+// The blocks the shipped copy index lists, each with the packages its file imports (empty for a build without one).
 function copyBlocks() {
+  let index;
   try {
-    return JSON.parse(require("fs").readFileSync(path.join(__dirname, "..", "dist", "copy-index.json"), "utf8")).blocks || {};
+    index = JSON.parse(require("fs").readFileSync(path.join(__dirname, "..", "dist", "copy-index.json"), "utf8"));
   } catch {
     return {};
   }
+  const blocks = {};
+  for (const [name, block] of Object.entries(index.blocks || {})) {
+    const file = (index.files || {})[block.file];
+    const packages = ((file && file.packages) || []).filter((pkg) => pkg !== "react" && pkg !== "react-dom");
+    blocks[name] = { ...block, packages: packages.length ? packages : ["@editora/ui-react"] };
+  }
+  return blocks;
 }
 
 // Every name, for `editora list`.
@@ -212,7 +221,7 @@ function listTargets(query) {
       name,
       group: "Blocks (copied into your project)",
       description: block.description,
-      packages: ["@editora/ui-react"],
+      packages: block.packages,
       dev: false,
       requires: ["react", "react-dom"],
       aliasOf: null
