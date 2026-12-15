@@ -157,7 +157,7 @@ const style = `
   }
 
   .label {
-    font: 500 14px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
+    font: 500 13px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     letter-spacing: 0.01em;
     white-space: nowrap;
     overflow: hidden;
