@@ -1,5 +1,39 @@
 # Change Log
 
+## 0.1.23
+
+### Patch Changes
+
+- Updated dependencies [7a2771a]
+- Updated dependencies [1590040]
+- Updated dependencies [afb5dc7]
+- Updated dependencies [ffc0377]
+- Updated dependencies [55af7e1]
+- Updated dependencies [989df27]
+- Updated dependencies [5644a14]
+- Updated dependencies [582cd80]
+- Updated dependencies [f68315a]
+- Updated dependencies [49cf0ab]
+- Updated dependencies [f7f2c7a]
+- Updated dependencies [94288dc]
+- Updated dependencies [dcce455]
+- Updated dependencies [1a7e9ce]
+- Updated dependencies [285cbdb]
+- Updated dependencies [80fd3eb]
+- Updated dependencies [9c1198a]
+- Updated dependencies [16d0aec]
+- Updated dependencies [f120d03]
+- Updated dependencies [33eeda3]
+- Updated dependencies [efa7cc5]
+- Updated dependencies [c3853d5]
+- Updated dependencies [2973ab3]
+- Updated dependencies [f8fb78c]
+- Updated dependencies [e7d36ef]
+- Updated dependencies [8773c46]
+- Updated dependencies [95b310d]
+- Updated dependencies [a2ad9bc]
+  - @editora/ui-core@0.13.0
+
 ## 0.1.22
 
 ### Patch Changes

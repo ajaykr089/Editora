@@ -1,5 +1,56 @@
 # Change Log
 
+## 0.13.0
+
+### Minor Changes
+
+- ffc0377: DataTable: export, footer totals, editing cells and detail rows.
+
+  - **Export:** `exportCsv(filename)` downloads what the table shows (column order, sort, filter, every page, no hidden columns) as a CSV file Excel opens as UTF-8; `toCsv()` returns the text and `getExportData()` the rows for an Excel library. Rows: filtered (default), all, selected or the current page. `data-export-value`, `data-export-label` and `data-export="false"` shape it, and cells that would run as spreadsheet formulas are defused (CSV injection).
+  - **Footer totals:** `data-aggregate="sum"` (or `avg`, `min`, `max`, `count`) on a column header adds a totals row over the rows that pass the filter, with `data-aggregate-format` (`currency:EUR`, `percent`, `integer`) formatted for the page's language and lined up as the column is (`data-align`); `getAggregates()` returns them; React `aggregateLabel`.
+  - **Editing cells:** `data-editable` on a header (`data-editor="number"` or `"select"` with `data-options`): double-click, or Enter / F2 on a focused cell; Enter keeps, Escape drops, Tab keeps and moves on; arrow keys move between editable cells, which share one Tab stop. A cancelable `cell-edit` event comes first; in React, `onCellEdit` leaves the cell to your data.
+  - **Detail rows:** a `<tr data-detail-row>` after a row, opened by a `data-row-toggle` button in it (`aria-expanded` and `aria-controls` are set for you); it follows its row through sorting, filtering and paging and is left out of selection, export, totals and editing. `toggleRow()`, `expandAllRows()`, `collapseAllRows()`, React `onRowToggle`.
+
+  ui-react now exports the DataTable types (`DataTableProps`, the event details, and `DataTableElement` for `useRef`). The DataTable size budget rises from 18.3 to 23.8 KB gzip for these features (22.1 KB measured).
+
+- f120d03: Sortable: moving a card between lists and boards from the keyboard, and moves that wait for your server.
+
+  - **Alt with an arrow key** while a card is held (after Space) jumps it to the top of the next or previous list: the other lists of the same sortable first, then the lists of the other sortables in its `group`, in page order. Lists that are full or refuse the card are skipped. The arrow keys then choose the place there, and Space or Enter drops it; both sortables report the move as they do for a drag. Before, moving between boards needed a pointer or `moveSelectionTo`.
+  - **`before-change` can wait:** call `event.detail.waitUntil(promise)`, or return a promise from `onBeforeChange` in React. The cards show at their new place, marked `data-pending` and faded, the sortable is `aria-busy`, and nothing else can be dragged. The move is made, and `change` fires, when the promise resolves; it is undone when the promise rejects or resolves to `false`. A move between two sortables waits in both and is made in both or in neither. Replacing `items` or `lists` meanwhile drops it.
+  - New labels: `hintKeyboardLists`, `announceLiftedHelpLists`, `announcePending`, `targetInList`. A page that translated `hintKeyboard` or `announceLiftedHelp` but not the new variants keeps its own text.
+
+### Patch Changes
+
+- 7a2771a: Checkbox, radio and radio-group option labels are 13px/1.35 like the field labels (they were 14px, a size bigger than the form around them). Density still steps the size: compact 12.5px, comfortable 14px, and the admin preset's compact checkbox 12px.
+- 1590040: `ui-collapsible`: a long slotted title or caption ends in an ellipsis instead of being cut off mid-letter.
+- afb5dc7: `editora add <name> --copy`: the copied sources compile in an app made from Vite's React TypeScript template (React 19 types, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Copying every component used to give 137 type errors in such an app. Dialog and AlertDialog can now be copied too: they imported their types from the `@editora/ui-core` root, so the CLI refused them.
+
+  ui-react's typings use `React.JSX.IntrinsicElements` for the `as` prop instead of the global `JSX` namespace, which React 19's types no longer have. Nothing changes at runtime.
+
+- 55af7e1: Data table: the totals row follows a column's alignment when `data-align` is set, changed or removed on its header after the first render (for example by a framework re-rendering the header). Before, the totals kept the alignment they were first built with.
+- 989df27: The date, date range, date-time and date range-time pickers' fields have no shadow, like `ui-input` and `ui-select`. A white inset highlight drew a bright line along the top edge in dark mode, so the picker's border looked heavier than the fields beside it.
+- 5644a14: `ui-date-time-picker`: in the time row, each label sits above its select. The hour label was inline beside its select while the others were stacked.
+- 582cd80: `ui-input` and `ui-number-field` labels use the text colour, like the select, textarea, file upload and date picker labels. They were the muted grey, so in a form the Input and NumberField labels looked fainter than the ones beside them. `--ui-label-color` still overrides the input's.
+- f68315a: Field labels share one size: `ui-input` labels are 600 13px/1.35 like the select, number field, date picker, textarea and the other fields (they followed the 14px base size and looked bigger). `ui-combobox` labels drop from weight 650 to 600 and `ui-textarea` labels take the same 1.35 line height.
+- 49cf0ab: Field states read clearly. `ui-select` shows its error, warning and success borders (an invalid box-shadow list dropped the whole rule); `ui-pin-input`'s error border is the full error colour; disabled `ui-textarea` and `ui-combobox` fade like the other fields instead of also turning grey, and only a read-only textarea is filled.
+- f7f2c7a: Orbiter: items keep their `item-size` when the item element carries its own width or height (an inline `width: 100%` stretched every item across the whole orbit).
+- 94288dc: `ui-pagination` fits a phone: under 480px the First and Last buttons are hidden (Previous, Next and the page numbers remain), so the row no longer overflows.
+- dcce455: Questionnaire: choice radios and checkboxes are drawn to match ui-radio and ui-checkbox instead of the browser defaults (forced-colors mode keeps the native ones), and the progress track is visible.
+- 1a7e9ce: `ui-radio-group` renders `ui-radio` children. `<ui-radio-group><ui-radio value="a">A</ui-radio></ui-radio-group>` showed an empty group; `ui-radio` options are now read like the other option elements, and their `disabled` is honoured.
+- 285cbdb: `ui-input` and `ui-number-field` show the required asterisk when `required` is added after the first render, which is how React sets it. The field was required but its label had no asterisk; removing `required` now also removes it.
+- 80fd3eb: Select: with `variant="solid"` the label and description keep the page text colours; only the trigger is filled (they turned white and vanished when the primary colour has a light foreground).
+- 9c1198a: `ui-checkbox`, `ui-radio`, `ui-switch` and `ui-toggle` show one focus ring instead of two (the browser outline on the element was drawn around the component's own ring). In forced-colors mode, where the ring cannot show, checkbox and radio draw a Highlight outline.
+- 16d0aec: Slider: the `soft`, `glass` and `contrast` variants pad their card at the default size (the label sat on the card edge), the tick labels of `marks` stay inside it, and `glass` has a lighter edge and shadow.
+- 33eeda3: Sortable: while a move between two sortables waits for `before-change`'s `waitUntil`, the sortable the cards are leaving no longer says "1 item selected" for cards it no longer shows. Both show the selection the move will leave (none there, the arriving cards here), and the real selection comes back if the move is undone.
+- efa7cc5: Stepper: the last step lines up with the others (it sat a few pixels lower because it has no connector).
+- c3853d5: A horizontal `ui-stepper` fits narrow containers: below 480px only the current step shows its title and the other steps shrink to their numbered markers (their titles stay available to screen readers).
+- 2973ab3: `ui-switch` labels are 13px like checkbox, radio and field labels (they were 14px, so a switch stacked under a checkbox had the bigger label). Sizes still step: `sm` 12.5px, `lg` 14px.
+- f8fb78c: `ui-time-picker` is announced properly: the input is a named combobox (from its label), the toggle is "Toggle time picker" (it said "Toggle calendar") and reports whether the panel is open, the panel is a labelled dialog, and the hour, minute, second and AM/PM selects have names. The toggle's chevron now turns when the panel opens.
+- e7d36ef: TransferList: the selection checkboxes have a visible 3:1 border and fill with the accent and a drawn tick when selected, like ui-checkbox. New `--ui-transfer-check-on` sets the tick colour.
+- 8773c46: Tree: expand/collapse toggles are a drawn chevron (the "▸" text glyph rendered as a small dot in common UI fonts), with a hover fill.
+- 95b310d: The rest of the components use the theme's font: the date, date range, date-time and date range-time pickers, calendar, chart, menus (menu items, menubar, context menu, dropdown, navigation menu), drawer, combobox and collapsible still had an unquoted Inter stack and ignored `typography.family`.
+- a2ad9bc: Components now use the theme's font. About 55 elements (fields, menus, tabs, stepper, toast, tree and others) hard-coded an Inter / IBM Plex Sans stack and ignored `typography.family`; they now read `--ui-font-family` and keep that stack as the fallback.
+
 ## 0.12.3
 
 ### Patch Changes

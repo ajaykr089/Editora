@@ -1,5 +1,26 @@
 # @editora/markdown-editor
 
+## 0.2.5
+
+### Patch Changes
+
+- a657a45: On an Editora UI page in dark mode (`applySystemTheme`, which sets `data-ui-mode="dark"`), the editor's shared `--rte-color-*` tokens follow the page's colours. The default theme's toolbar and content already went dark there, but the markdown editor's frame, preview and source pane, and plugin panels that read those tokens, stayed white. Editors with the dark or acme theme keep their own palette.
+- Updated dependencies [891713e]
+- Updated dependencies [13bda35]
+- Updated dependencies [c53e1b3]
+- Updated dependencies [a657a45]
+- Updated dependencies [d88608c]
+- Updated dependencies [aba2913]
+- Updated dependencies [ed28e3b]
+- Updated dependencies [ee5f3d4]
+- Updated dependencies [4297d26]
+- Updated dependencies [02d5ea7]
+- Updated dependencies [1656308]
+- Updated dependencies [88d89d9]
+  - @editora/plugins@1.5.0
+  - @editora/core@1.5.3
+  - @editora/light-code-editor@1.2.3
+
 ## 0.2.4
 
 ### Patch Changes

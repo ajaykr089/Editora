@@ -1,5 +1,48 @@
 # Change Log
 
+## 0.3.0
+
+### Minor Changes
+
+- f120d03: Sortable: moving a card between lists and boards from the keyboard, and moves that wait for your server.
+
+  - **Alt with an arrow key** while a card is held (after Space) jumps it to the top of the next or previous list: the other lists of the same sortable first, then the lists of the other sortables in its `group`, in page order. Lists that are full or refuse the card are skipped. The arrow keys then choose the place there, and Space or Enter drops it; both sortables report the move as they do for a drag. Before, moving between boards needed a pointer or `moveSelectionTo`.
+  - **`before-change` can wait:** call `event.detail.waitUntil(promise)`, or return a promise from `onBeforeChange` in React. The cards show at their new place, marked `data-pending` and faded, the sortable is `aria-busy`, and nothing else can be dragged. The move is made, and `change` fires, when the promise resolves; it is undone when the promise rejects or resolves to `false`. A move between two sortables waits in both and is made in both or in neither. Replacing `items` or `lists` meanwhile drops it.
+  - New labels: `hintKeyboardLists`, `announceLiftedHelpLists`, `announcePending`, `targetInList`. A page that translated `hintKeyboard` or `announceLiftedHelp` but not the new variants keeps its own text.
+
+### Patch Changes
+
+- 33eeda3: Sortable: while a move between two sortables waits for `before-change`'s `waitUntil`, the sortable the cards are leaving no longer says "1 item selected" for cards it no longer shows. Both show the selection the move will leave (none there, the arriving cards here), and the real selection comes back if the move is undone.
+- Updated dependencies [7a2771a]
+- Updated dependencies [1590040]
+- Updated dependencies [afb5dc7]
+- Updated dependencies [ffc0377]
+- Updated dependencies [55af7e1]
+- Updated dependencies [989df27]
+- Updated dependencies [5644a14]
+- Updated dependencies [582cd80]
+- Updated dependencies [f68315a]
+- Updated dependencies [49cf0ab]
+- Updated dependencies [f7f2c7a]
+- Updated dependencies [94288dc]
+- Updated dependencies [dcce455]
+- Updated dependencies [1a7e9ce]
+- Updated dependencies [285cbdb]
+- Updated dependencies [80fd3eb]
+- Updated dependencies [9c1198a]
+- Updated dependencies [16d0aec]
+- Updated dependencies [f120d03]
+- Updated dependencies [33eeda3]
+- Updated dependencies [efa7cc5]
+- Updated dependencies [c3853d5]
+- Updated dependencies [2973ab3]
+- Updated dependencies [f8fb78c]
+- Updated dependencies [e7d36ef]
+- Updated dependencies [8773c46]
+- Updated dependencies [95b310d]
+- Updated dependencies [a2ad9bc]
+  - @editora/ui-core@0.13.0
+
 ## 0.2.7
 
 ### Patch Changes

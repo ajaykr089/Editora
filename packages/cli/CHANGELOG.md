@@ -1,5 +1,64 @@
 # Change Log
 
+## 1.5.0
+
+### Minor Changes
+
+- 0461297: `editora doctor` checks a project's Editora setup and prints the command that fixes each problem: @editora packages in
+  package.json but not installed, installed versions that miss package.json or a package's peers (@editora/react and
+  @editora/core, for example), a package that defines custom elements loaded in two versions (following what the app
+  really loads, through nested node_modules and pnpm's store), react and react-dom of different versions, stylesheets no
+  source file imports (fixed with `editora add <name> --write`), and Next.js app/ files that import the editor without
+  'use client'. It only reads, exits with status 1 when a check fails, and `--json` prints the report.
+- a310db2: `editora theme --brand <color>` makes an Editora UI theme from a brand colour: the 12-step accent scale (and its alpha
+  scale, contrast, surface and indicator colours) for light and dark, built in OKLCH with the brand as step 9 and the
+  other steps following ui-core's own palettes at the brand's hue. It checks the contrast the brand decides (text on the
+  brand colour, accent text on the page, the brand against the page for focus rings), picks white or a dark tint for text
+  on the brand, moves focus rings to the accent text colour when the brand is too light, and suggests a nearby brand
+  colour when no text colour reads on it. The tokens come from the project's own @editora/ui-core (createThemeTokens):
+  a module for ThemeProvider with @editora/ui-react, or a stylesheet (--format css) with light on :root and dark under
+  [data-theme="dark"]. --dry-run, --json, --check (exit 1 on contrast failures) and --out are supported.
+- 6752d68: `editora update` brings copied components (from `add --copy`) up to date with the source the CLI copies from now and
+  keeps your edits: files only upstream changed are replaced, files only you changed are left alone, new upstream files
+  are added, and files you both changed are merged line by line. The merge base is the file as it was first copied,
+  rebuilt from the commit editora.json records and checked against the recorded hash; lines both sides changed get
+  git-style conflict markers and the run exits with status 1. Copies made with --source now record the checkout's
+  commit when its sources are committed, so they can be updated the same way.
+- 83af574: `editora upgrade` moves every @editora package in package.json to its latest release in one install, so packages that
+  are released together (core, plugins, react, themes...) stay in step. It asks the registry npm is configured with,
+  keeps each range's style (^, ~ or an exact version, with --save-exact or --exact for the package manager), leaves
+  workspace:, file: and git ranges alone, and flags moves to a new major or a new 0.x minor as breaking. `upgrade core
+react` limits it to some packages; --dry-run prints the plan and --json the report.
+- 3b3cea3: `editora add --write` (and `editora init --write`) adds the stylesheet imports to the app's entry file after the
+  install: src/main.tsx for Vite, app/layout.tsx or pages/_app.tsx for Next.js, app/root.tsx for Remix and React Router,
+  the frontmatter of src/layouts/Layout.astro for Astro. It shows each line it adds, only adds lines that are missing
+  (before the app's own stylesheet, so that still comes last), and changes nothing on a second run, a dry run or a failed
+  install. Without --write nothing changes, and the printed next steps now mention it.
+- 8bee901: Five blocks for writing apps, copied with `npx @editora/cli add <name>` like the other blocks: `block-document-editor`
+  (a title, the editor with a full toolbar and Markdown shortcuts, word count and autosave), `block-notes` (a searchable
+  notes list beside the editor, kept in localStorage), `block-post-editor` (a CMS post: title, an address that follows
+  it, excerpt, body, status, publish time and tags, checked before saving), `block-email-composer` (recipients, subject
+  and preview text, a sandboxed preview of the email-safe HTML from @editora/email-html with its warnings, and the HTML
+  and text parts handed to onSend) and `block-docx` (open or drop a Word file onto the editor and download it as .docx,
+  with @editora/docx). They import the editor's stylesheets themselves, and the CLI installs the packages each needs.
+
+### Patch Changes
+
+- 6e2cb6a: `editora add block-controls` works again. Every name starting with `block-` was taken for a page block, so the BlockControls component said "Unknown name: block-controls. Did you mean block-controls?" with `--copy`, and was copied instead of installed without it.
+- eb44fb0: The help text groups its options by what they apply to (copying source, theme, registry build), with `--json`,
+  `--package-manager`, `--help` and `--version` under Options instead of under the block list, and says which commands
+  take `--json` (list, doctor, diff, upgrade, update, theme). The package now ships TypeScript declarations for its
+  programmatic API (`run`, `resolveTarget`, `listTargets`, `findPackageManager`, `installCommand` and the rest), for
+  `require` and `import` under NodeNext as well as bundler resolution.
+- fff2fb4: `package.json` now has `mcpName: "io.github.ajaykr089/editora"`, which the official MCP Registry checks before it lists `editora mcp`, and `npm run mcp:server-json` writes the registry entry for the current version.
+- afb5dc7: `editora add <name> --copy`: the copied sources compile in an app made from Vite's React TypeScript template (React 19 types, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Copying every component used to give 137 type errors in such an app. Dialog and AlertDialog can now be copied too: they imported their types from the `@editora/ui-core` root, so the CLI refused them.
+
+  ui-react's typings use `React.JSX.IntrinsicElements` for the `as` prop instead of the global `JSX` namespace, which React 19's types no longer have. Nothing changes at runtime.
+
+- d98b663: New package `create-editora`: `npm create editora@latest` starts a new project with Editora set up. It asks for a folder and a starter (a page with the rich text editor, or the React, Vue, Angular, Svelte or Express app starter), copies it in, installs it with the package manager that started it, and makes a git repository with a first commit. `npm create editora@latest my-app react` skips the questions.
+
+  `@editora/cli`: with no project to add to, `add` and `init` now suggest `npm create editora@latest`.
+
 ## 1.4.6
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.1.6
+
+### Patch Changes
+
+- c53e1b3: Inline code and table headers are readable on a dark page. Inline `code` was a fixed light-grey chip (light text on it was invisible); it is now mixed from the page's colours, and code blocks keep their own background. Table header cells and the row hover use `--rte-color-bg-secondary` instead of a fixed `#f8f9fa`, which left white header cells under light text. Light pages look the same.
+- a657a45: On an Editora UI page in dark mode (`applySystemTheme`, which sets `data-ui-mode="dark"`), the editor's shared `--rte-color-*` tokens follow the page's colours. The default theme's toolbar and content already went dark there, but the markdown editor's frame, preview and source pane, and plugin panels that read those tokens, stayed white. Editors with the dark or acme theme keep their own palette.
+- efa340c: On a dark Editora UI page, blockquotes and done checklist items in the default theme use the muted text colour instead of `#666`, which was too faint to read (2.6:1) on the dark editor, and the blockquote bar uses the dark border colour. Light mode is unchanged.
+
 ## 1.1.5
 
 ### Patch Changes

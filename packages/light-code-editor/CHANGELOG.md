@@ -1,5 +1,14 @@
 # Change Log
 
+## 1.2.3
+
+### Patch Changes
+
+- ee5f3d4: Typing no longer opens every fold. Folds above and below the edit stay folded (those below move with the text); only a fold the edit reaches into opens.
+- 4297d26: Formatting HTML no longer changes what the page shows. Text and inline elements (`<b>`, `<a>`, `<code>`, `<img>`, `<button>`...) stay together on one line, with exactly the spaces they had: `<p>Hello <b>there</b>!</p>` used to come out over five lines and render as "Hello there !", and `Price:<strong>$5</strong>` as "Price: $5". Line breaks you typed in text are kept and re-indented. Short `<option>`, `<dt>`, `<dd>`, `<caption>`, `<figcaption>`, `<legend>` and `<summary>` elements now stay on one line.
+- 02d5ea7: Formatting HTML no longer adds a space before or after a `<select>` or `<textarea>` that touches the text or elements around it. Options still go on lines of their own, and a textarea's text is kept exactly.
+- 1656308: The diagnostics and formatting status boxes stay in the corner of the editor when the code scrolls, instead of scrolling away with it.
+
 ## 1.2.2
 
 ### Patch Changes

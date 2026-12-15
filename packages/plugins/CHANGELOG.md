@@ -1,5 +1,38 @@
 # Change Log
 
+## 1.5.0
+
+### Minor Changes
+
+- 13bda35: Comments: `shareCommentThreads(editor, doc)` shares the comment threads through a Yjs document, so people editing together with the collaboration plugin see each other's comments, replies, edits and Resolve as they happen. Pass the `Y.Doc` you give `CollaborationPlugin({ doc })`; it returns a function that stops sharing.
+
+  - Each thread and each reply is its own entry in a `Y.Map` (`editora-comments`, or `{ mapName }`), so two people replying to the same thread at the same moment both keep their reply.
+  - On start, threads in the shared document win over local copies with the same id; threads only this editor has are added.
+  - A thread leaves the shared document only when someone deletes it (and comes back on Undo). Deleting the text it is on does not remove it, so an Undo of that text brings it back for everyone.
+  - No runtime dependency on Yjs: it uses the `Y.Doc` it is given. What comes from other browsers is checked like any thread passed in.
+
+- ed28e3b: Find and replace works with track changes, and can preserve case.
+
+  - While track changes is on, Replace and Replace all used to rewrite the text with no trace, so a reviewer could neither see nor reject them. Each replacement is now recorded as a deletion of the match and an insertion of the new text, by the tracking author, and Accept all / Reject all give the new or the old text. Replace all is still one undo step.
+  - Text inserted by a pending tracked change is now searched and edited in place; text a tracked change deleted is not searched.
+  - New **Preserve case** toggle in the Replace field (`preserveCase` option on the commands and on `replaceAllInElement`): replacing "cat" with "dog" turns "Cat" into "Dog" and "CAT" into "DOG". New label `preserveCase`.
+  - The track-changes plugin now writes `data-track-author` (and `data-track-timestamps="false"` when timestamps are off) on the content while tracking, so other plugins can record changes by the same author.
+
+### Patch Changes
+
+- 891713e: Comments: the text a new comment is on stays marked while you write it. Once the comment field had the focus the selection was gone, and nothing in the document showed which passage the comment was for. The composer's range is now painted with the CSS Custom Highlight API (in the comment colour, `Mark` in forced colours) until the comment is posted, cancelled, switched to a note, or the panel is closed. Nothing is added to the document's HTML or undo history; browsers without the API show the quote in the form, as before.
+- c53e1b3: Inline code and table headers are readable on a dark page. Inline `code` was a fixed light-grey chip (light text on it was invisible); it is now mixed from the page's colours, and code blocks keep their own background. Table header cells and the row hover use `--rte-color-bg-secondary` instead of a fixed `#f8f9fa`, which left white header cells under light text. Light pages look the same.
+- d88608c: Find and replace: pressing Enter in the Replace field right after typing in the Find field (within the 60 ms before the search runs) replaced a match of the previous search, so it could change the wrong text. It now runs the typed search first and replaces a match of that, as Enter in the Find field already did.
+- aba2913: Find & replace in browsers without the CSS Custom Highlight API (Firefox before 140): pressing Enter in Find could replace the match. The current match was shown by selecting it, and Firefox moves the focus into the text when its selection is set, so the Enter meant for "next match" went into the document and replaced the selected word. The matches are now drawn as boxes in a layer over the editor (the current one stronger, outlines in forced-colors mode), which follows scrolling and edits, leaves the focus in Find and the document untouched. Closing the panel still selects the current match.
+- 88d89d9: Lists: making a heading (or preformatted text) a list now gives valid HTML that keeps the heading. Chromium put the list inside the heading (`<h2><ul><li>…</li></ul></h2>`), which is not valid: loaded again, it left an empty heading and the items lost the heading's look. The list now comes out of the heading and each item keeps a heading of its own (`<ul><li><h2>…</h2></li></ul>`); two headings made one list become two items. Switching the list off gives the headings back, and a heading's `id` stays on the first block made from it.
+- Updated dependencies [a657a45]
+- Updated dependencies [ee5f3d4]
+- Updated dependencies [4297d26]
+- Updated dependencies [02d5ea7]
+- Updated dependencies [1656308]
+  - @editora/core@1.5.3
+  - @editora/light-code-editor@1.2.3
+
 ## 1.4.3
 
 ### Patch Changes

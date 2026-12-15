@@ -1,5 +1,65 @@
 # Change Log
 
+## 0.12.0
+
+### Minor Changes
+
+- ffc0377: DataTable: export, footer totals, editing cells and detail rows.
+
+  - **Export:** `exportCsv(filename)` downloads what the table shows (column order, sort, filter, every page, no hidden columns) as a CSV file Excel opens as UTF-8; `toCsv()` returns the text and `getExportData()` the rows for an Excel library. Rows: filtered (default), all, selected or the current page. `data-export-value`, `data-export-label` and `data-export="false"` shape it, and cells that would run as spreadsheet formulas are defused (CSV injection).
+  - **Footer totals:** `data-aggregate="sum"` (or `avg`, `min`, `max`, `count`) on a column header adds a totals row over the rows that pass the filter, with `data-aggregate-format` (`currency:EUR`, `percent`, `integer`) formatted for the page's language and lined up as the column is (`data-align`); `getAggregates()` returns them; React `aggregateLabel`.
+  - **Editing cells:** `data-editable` on a header (`data-editor="number"` or `"select"` with `data-options`): double-click, or Enter / F2 on a focused cell; Enter keeps, Escape drops, Tab keeps and moves on; arrow keys move between editable cells, which share one Tab stop. A cancelable `cell-edit` event comes first; in React, `onCellEdit` leaves the cell to your data.
+  - **Detail rows:** a `<tr data-detail-row>` after a row, opened by a `data-row-toggle` button in it (`aria-expanded` and `aria-controls` are set for you); it follows its row through sorting, filtering and paging and is left out of selection, export, totals and editing. `toggleRow()`, `expandAllRows()`, `collapseAllRows()`, React `onRowToggle`.
+
+  ui-react now exports the DataTable types (`DataTableProps`, the event details, and `DataTableElement` for `useRef`). The DataTable size budget rises from 18.3 to 23.8 KB gzip for these features (22.1 KB measured).
+
+- f120d03: Sortable: moving a card between lists and boards from the keyboard, and moves that wait for your server.
+
+  - **Alt with an arrow key** while a card is held (after Space) jumps it to the top of the next or previous list: the other lists of the same sortable first, then the lists of the other sortables in its `group`, in page order. Lists that are full or refuse the card are skipped. The arrow keys then choose the place there, and Space or Enter drops it; both sortables report the move as they do for a drag. Before, moving between boards needed a pointer or `moveSelectionTo`.
+  - **`before-change` can wait:** call `event.detail.waitUntil(promise)`, or return a promise from `onBeforeChange` in React. The cards show at their new place, marked `data-pending` and faded, the sortable is `aria-busy`, and nothing else can be dragged. The move is made, and `change` fires, when the promise resolves; it is undone when the promise rejects or resolves to `false`. A move between two sortables waits in both and is made in both or in neither. Replacing `items` or `lists` meanwhile drops it.
+  - New labels: `hintKeyboardLists`, `announceLiftedHelpLists`, `announcePending`, `targetInList`. A page that translated `hintKeyboard` or `announceLiftedHelp` but not the new variants keeps its own text.
+
+### Patch Changes
+
+- af8d919: `Carousel`: each slide is one viewport wide. Slides were as wide as the whole track (N viewports), so their text ran past the visible area and was cut off; padded slides also overflowed on the right.
+- afb5dc7: `editora add <name> --copy`: the copied sources compile in an app made from Vite's React TypeScript template (React 19 types, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`, `erasableSyntaxOnly`). Copying every component used to give 137 type errors in such an app. Dialog and AlertDialog can now be copied too: they imported their types from the `@editora/ui-core` root, so the CLI refused them.
+
+  ui-react's typings use `React.JSX.IntrinsicElements` for the `as` prop instead of the global `JSX` namespace, which React 19's types no longer have. Nothing changes at runtime.
+
+- b2cc33a: Input and Textarea: an `error` prop that goes back to `undefined` now clears the message it showed, so `error={errors.email}` stops showing the error once the field is fixed. Before, only `error=""` cleared it. A `validation` prop that is left out again is removed the same way. Errors a surrounding Form set are still left alone. The login and signup blocks now clear a field's error as the user edits that field.
+- ed102a3: Carousel, DataViewToolbar, PageToolbar and RecordHeader use the theme surface and border tokens instead of a fixed white gradient, so they follow a dark theme (their text was light on white), and take the card radius; the carousel dots use the text colour. CodeBlock and the Sidebar search field use the same radius scale.
+- 38b0599: Kbd / Shortcut: compact keycaps that match the ui-kbd element (20px tall at `md`, 4px radius, 1px edge with a bottom line). Keys show as written; they were forced to upper case.
+- 4ce4ae5: `SplitButton`'s neutral and flat menus follow the theme (they were always white with dark text, even in dark mode), the contrast menu uses the theme's primary colour, and the button uses the theme font.
+- Updated dependencies [7a2771a]
+- Updated dependencies [1590040]
+- Updated dependencies [afb5dc7]
+- Updated dependencies [ffc0377]
+- Updated dependencies [55af7e1]
+- Updated dependencies [989df27]
+- Updated dependencies [5644a14]
+- Updated dependencies [582cd80]
+- Updated dependencies [f68315a]
+- Updated dependencies [49cf0ab]
+- Updated dependencies [f7f2c7a]
+- Updated dependencies [94288dc]
+- Updated dependencies [dcce455]
+- Updated dependencies [1a7e9ce]
+- Updated dependencies [285cbdb]
+- Updated dependencies [80fd3eb]
+- Updated dependencies [9c1198a]
+- Updated dependencies [16d0aec]
+- Updated dependencies [f120d03]
+- Updated dependencies [33eeda3]
+- Updated dependencies [efa7cc5]
+- Updated dependencies [c3853d5]
+- Updated dependencies [2973ab3]
+- Updated dependencies [f8fb78c]
+- Updated dependencies [e7d36ef]
+- Updated dependencies [8773c46]
+- Updated dependencies [95b310d]
+- Updated dependencies [a2ad9bc]
+  - @editora/ui-core@0.13.0
+
 ## 0.11.1
 
 ### Patch Changes

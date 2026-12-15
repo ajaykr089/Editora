@@ -1,5 +1,13 @@
 # @editora/plugin-table
 
+## 1.0.16
+
+### Patch Changes
+
+- c53e1b3: Inline code and table headers are readable on a dark page. Inline `code` was a fixed light-grey chip (light text on it was invisible); it is now mixed from the page's colours, and code blocks keep their own background. Table header cells and the row hover use `--rte-color-bg-secondary` instead of a fixed `#f8f9fa`, which left white header cells under light text. Light pages look the same.
+- Updated dependencies [a657a45]
+  - @editora/core@1.5.3
+
 ## 1.0.15
 
 ### Patch Changes

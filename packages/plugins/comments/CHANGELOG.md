@@ -1,5 +1,22 @@
 # @editora/comments
 
+## 1.2.0
+
+### Minor Changes
+
+- 13bda35: Comments: `shareCommentThreads(editor, doc)` shares the comment threads through a Yjs document, so people editing together with the collaboration plugin see each other's comments, replies, edits and Resolve as they happen. Pass the `Y.Doc` you give `CollaborationPlugin({ doc })`; it returns a function that stops sharing.
+
+  - Each thread and each reply is its own entry in a `Y.Map` (`editora-comments`, or `{ mapName }`), so two people replying to the same thread at the same moment both keep their reply.
+  - On start, threads in the shared document win over local copies with the same id; threads only this editor has are added.
+  - A thread leaves the shared document only when someone deletes it (and comes back on Undo). Deleting the text it is on does not remove it, so an Undo of that text brings it back for everyone.
+  - No runtime dependency on Yjs: it uses the `Y.Doc` it is given. What comes from other browsers is checked like any thread passed in.
+
+### Patch Changes
+
+- 891713e: Comments: the text a new comment is on stays marked while you write it. Once the comment field had the focus the selection was gone, and nothing in the document showed which passage the comment was for. The composer's range is now painted with the CSS Custom Highlight API (in the comment colour, `Mark` in forced colours) until the comment is posted, cancelled, switched to a note, or the panel is closed. Nothing is added to the document's HTML or undo history; browsers without the API show the quote in the form, as before.
+- Updated dependencies [a657a45]
+  - @editora/core@1.5.3
+
 ## 1.1.3
 
 ### Patch Changes
