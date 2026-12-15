@@ -495,8 +495,8 @@ export class UIRadioGroup extends ElementBase {
     }
 
     const nodes = Array.from(this.children).filter(
-      // <ui-radio> children count too: the group draws them itself, and without this the natural
-      // markup (<ui-radio-group><ui-radio>…) rendered an empty group.
+      // ui-radio children count too: the group draws them itself, and without this the natural
+      // markup (ui-radio elements inside the group) rendered an empty group.
       (node) => node instanceof HTMLElement && (node.hasAttribute('data-radio') || node.localName === 'ui-radio')
     ) as HTMLElement[];
 
