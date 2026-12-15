@@ -311,7 +311,6 @@ export class UIScrollArea extends ElementBase {
   }
 
   private _domReady = false;
-  private _headless = false;
   private _orientation: ScrollOrientation = 'vertical';
   private _autoHide = true;
   private _showShadows = true;
@@ -361,7 +360,7 @@ export class UIScrollArea extends ElementBase {
     super.disconnectedCallback();
   }
 
-  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+  override attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue) return;
     this._syncFromAttributes();
     this._syncDomState();
@@ -404,7 +403,6 @@ export class UIScrollArea extends ElementBase {
   }
 
   private _syncFromAttributes(): void {
-    this._headless = this.hasAttribute('headless');
     this._orientation = normalizeOrientation(this.getAttribute('orientation'));
     this._autoHide = booleanAttr(this.getAttribute('auto-hide'), true);
     this._showShadows = booleanAttr(this.getAttribute('shadows'), true);

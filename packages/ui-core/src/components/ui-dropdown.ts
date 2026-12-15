@@ -1294,12 +1294,6 @@ export class UIDropdown extends ElementBase {
     return true;
   }
 
-  private _querySourceItems(): DropdownItem[] {
-    const source = this._getContentSource();
-    if (!source) return [];
-    return Array.from(source.querySelectorAll<DropdownItem>(ITEM_SELECTOR));
-  }
-
   private _applySelectionBehavior(item: DropdownItem): void {
     const role = item.getAttribute('role');
     const sourceIndex = Number(item.dataset.sourceIndex || '-1');

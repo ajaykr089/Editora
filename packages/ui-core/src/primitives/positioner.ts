@@ -487,11 +487,6 @@ function oppositePlacement(placement: PositionerPlacement): PositionerPlacement 
   return `${nextSide}${align === 'center' ? '' : `-${align}`}` as PositionerPlacement;
 }
 
-function withSide(placement: PositionerPlacement, side: PositionerSide): PositionerPlacement {
-  const { align } = splitPlacement(placement);
-  return `${side}${align === 'center' ? '' : `-${align}`}` as PositionerPlacement;
-}
-
 function placeAlongAxis(
   anchorRect: DOMRect,
   floatingRect: DOMRect,

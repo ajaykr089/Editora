@@ -54,7 +54,7 @@ export class FormController {
     const errors: Record<string, string | undefined> = {};
     let allValid = true;
     const entries = Array.from(this.fields.entries());
-    for (const [name, f] of entries) {
+    for (const [name] of entries) {
       const res = await this.validateField(name);
       if (!res.valid) { allValid = false; errors[name] = res.message || 'invalid'; }
     }

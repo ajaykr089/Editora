@@ -226,7 +226,7 @@ export class UISeparator extends ElementBase {
     return ['orientation', 'headless', 'variant', 'tone', 'size', 'inset', 'label', 'decorative'];
   }
 
-  override attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+  override attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
     if (oldValue === newValue) return;
     if (this.isConnected) this.requestRender();
   }

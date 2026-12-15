@@ -1008,10 +1008,6 @@ export class UITabs extends ElementBase {
     }
   }
 
-  private _enabledIndices(model: TabModel[]): number[] {
-    return model.filter((tab) => !tab.disabled).map((tab) => tab.index);
-  }
-
   private _resolveFocusIndex(model: TabModel[], selectedIndex: number): number {
     const resolved = resolveRovingFocusIndex(model, {
       activeIndex: this._focusIndex,

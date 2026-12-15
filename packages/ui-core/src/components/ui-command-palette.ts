@@ -1,7 +1,7 @@
 import { ElementBase } from '../ElementBase';
 import OverlayManager from '../overlayManager';
 import './ui-command';
-import type { UICommand, UICommandSelectDetail } from './ui-command';
+import type { UICommand } from './ui-command';
 
 const DEFAULT_LABEL = 'Command palette';
 

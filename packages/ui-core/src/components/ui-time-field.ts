@@ -138,7 +138,7 @@ const style = `
   }
 `;
 
-function parseStoredTime(value: string | null, seconds: boolean): TimeParts | null {
+function parseStoredTime(value: string | null, _seconds: boolean): TimeParts | null {
   return parseTimeInput(value || '', true) || null;
 }
 

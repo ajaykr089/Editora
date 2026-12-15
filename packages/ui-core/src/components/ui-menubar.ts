@@ -828,15 +828,6 @@ export class UIMenubar extends ElementBase {
     this._ignoreSelected = false;
   }
 
-  private _moveIndex(current: number, delta: number): number {
-    if (this._items.length === 0) return -1;
-    const loop = this._loopEnabled();
-    let next = current + delta;
-    if (next < 0) next = loop ? this._items.length - 1 : 0;
-    if (next >= this._items.length) next = loop ? 0 : this._items.length - 1;
-    return next;
-  }
-
   private _syncState(): void {
     this._syncStructure();
 
@@ -932,10 +923,6 @@ export class UIMenubar extends ElementBase {
       if (!item.hasAttribute('data-index')) item.setAttribute('data-index', String(index));
       if (!item.classList.contains('item')) item.classList.add('item');
     });
-  }
-
-  private _queryPanelItemsIn(container?: HTMLElement | null): PanelItem[] {
-    return (this._panelListbox()?.queryEnabledItems({ container: container || this._panelListbox() }) || []) as PanelItem[];
   }
 
   private _submenuFor(item: PanelItem): HTMLElement | null {
@@ -1360,10 +1347,6 @@ export class UIMenubar extends ElementBase {
     this._focusIndex = index;
     syncRovingTabStops(this._items, target, { activeAttribute: null });
     focusRovingItem(target);
-  }
-
-  private _queryPanelItems(): PanelItem[] {
-    return this._queryPanelItemsIn(this._panelListbox());
   }
 
   private _focusPanelItem(item: PanelItem | null): void {

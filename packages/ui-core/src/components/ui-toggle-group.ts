@@ -513,7 +513,6 @@ export class UIToggleGroup extends ElementBase {
 
   protected override render(): void {
     const role = this.multiple ? 'group' : 'radiogroup';
-    const orientation = this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal';
     const ariaLabel = this.getAttribute('aria-label') || 'Toggle group';
     const required = this.hasAttribute('required');
     const disabled = this.hasAttribute('disabled');
@@ -539,7 +538,6 @@ export class UIToggleGroup extends ElementBase {
     const group = this.root.querySelector('.group') as HTMLElement | null;
     if (!group) return;
     const role = this.multiple ? 'group' : 'radiogroup';
-    const orientation = this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal';
     const ariaLabel = this.getAttribute('aria-label') || 'Toggle group';
     const required = this.hasAttribute('required');
     const disabled = this.hasAttribute('disabled');

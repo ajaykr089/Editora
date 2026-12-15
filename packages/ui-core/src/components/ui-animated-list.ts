@@ -1,19 +1,5 @@
 import { ElementBase } from '../ElementBase';
 
-type AnimatedListEffect =
-  | 'fade-up'
-  | 'fade-down'
-  | 'slide-left'
-  | 'slide-right'
-  | 'scale-in'
-  | 'blur-in'
-  | 'pop'
-  | 'flip-in'
-  | 'rotate-in'
-  | 'tilt-in'
-  | 'float-up'
-  | 'swing-in';
-
 type AnimatedListTrigger = 'load' | 'visible' | 'manual';
 type AnimatedListAnimation = 'calm' | 'smooth' | 'snappy' | 'bouncy';
 
@@ -23,20 +9,6 @@ const DEFAULT_DELAY = '0ms';
 const DEFAULT_LOOP_DELAY = 1400;
 const DEFAULT_THRESHOLD = 0.24;
 const SEMANTIC_RADIUS_VALUES = new Set(['none', 'sm', 'md', 'lg', 'full']);
-const EFFECTS = new Set<AnimatedListEffect>([
-  'fade-up',
-  'fade-down',
-  'slide-left',
-  'slide-right',
-  'scale-in',
-  'blur-in',
-  'pop',
-  'flip-in',
-  'rotate-in',
-  'tilt-in',
-  'float-up',
-  'swing-in',
-]);
 const TRIGGERS = new Set<AnimatedListTrigger>(['load', 'visible', 'manual']);
 const ANIMATIONS = new Set<AnimatedListAnimation>(['calm', 'smooth', 'snappy', 'bouncy']);
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 
 import '@editora/ui-core/table';
 import { createUIElement, useForwardedHostRef, useIsomorphicLayoutEffect } from './_internals';

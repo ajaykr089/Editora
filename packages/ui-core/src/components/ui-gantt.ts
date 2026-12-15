@@ -2361,8 +2361,7 @@ export class UIGantt extends ElementBase {
       `;
     }).join('');
 
-    const timelineRows = rendered.map((task, offset) => {
-      const rowIndex = firstRow + offset;
+    const timelineRows = rendered.map((task) => {
       const kind = taskKind(task);
       const description = describeTask(task, kind, mediumDate, text);
       descriptions.set(task.id, description);
@@ -3517,7 +3516,6 @@ export class UIGantt extends ElementBase {
     const muted = colour('var(--ui-color-muted, #526175)');
     const line = colour('var(--ui-color-border, #cbd5e1)');
     const panel = colour('var(--ui-color-surface, #ffffff)');
-    const accent = colour('var(--ui-color-primary, #2563eb)');
     const danger = colour('var(--ui-color-danger, #dc2626)');
     const unit = (this.root.querySelector('.scale')?.getAttribute('data-zoom') as GanttUnit | null) || 'week';
     const weekStart = normalizeWeekStart(this.getAttribute('week-start'));

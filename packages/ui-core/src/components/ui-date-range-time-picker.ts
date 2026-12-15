@@ -681,7 +681,6 @@ export class UIDateRangeTimePicker extends ElementBase {
 
   private _value: RangeDateTimeValue = { start: null, end: null };
   private _pending: PendingState = defaultPending({ start: null, end: null });
-  private _display = '';
   private _inlineError = '';
   private _open = false;
   private _syncing = false;
@@ -725,7 +724,6 @@ export class UIDateRangeTimePicker extends ElementBase {
       const initial = parseValue(this.getAttribute('value') || this.getAttribute('default-value'));
       this._value = initial;
       this._pending = defaultPending(initial);
-      this._display = this._formatDisplay();
       this._open = this.hasAttribute('open') || isTruthyAttr(this.getAttribute('default-open'));
       this._isInitialized = true;
     }
@@ -753,7 +751,6 @@ export class UIDateRangeTimePicker extends ElementBase {
     if (name === 'value' && !this._syncing) {
       this._value = parseValue(newValue);
       this._pending = defaultPending(this._value);
-      this._display = this._formatDisplay();
       this._inlineError = '';
     }
     if (name === 'open' && !this._syncing) {
@@ -972,7 +969,6 @@ export class UIDateRangeTimePicker extends ElementBase {
     }
     this._value = value;
     this._pending = normalized;
-    this._display = this._formatDisplay();
     this._inlineError = '';
     this._syncValueAttribute(value);
     this._emitInput(source);
@@ -1549,7 +1545,6 @@ export class UIDateRangeTimePicker extends ElementBase {
     const t = this._translations();
     const state = error ? 'error' : this._state();
     const display = this._formatDisplay();
-    this._display = display;
     if (this._state() === 'loading') this.setAttribute('aria-busy', 'true');
     else this.removeAttribute('aria-busy');
 

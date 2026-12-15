@@ -1,10 +1,6 @@
 import { ElementBase } from '../ElementBase';
 
 type DockOrientation = 'horizontal' | 'vertical';
-type DockVariant = 'surface' | 'soft' | 'solid' | 'glass' | 'contrast' | 'minimal';
-type DockTone = 'brand' | 'neutral' | 'info' | 'success' | 'warning' | 'danger';
-type DockSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '0' | '1' | '2' | '3' | '4';
-type DockElevation = 'none' | 'low' | 'high';
 type DockLabelMode = 'hover' | 'always' | 'none';
 type DockLabelPlacement = 'auto' | 'top' | 'bottom' | 'start' | 'end';
 type DockAnimation = 'calm' | 'smooth' | 'snappy' | 'bouncy';

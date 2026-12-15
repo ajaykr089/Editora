@@ -2,10 +2,6 @@ import { ElementBase } from '../ElementBase';
 
 type OrbiterDirection = 'clockwise' | 'counterclockwise' | 'alternate';
 type OrbiterAnimation = 'calm' | 'smooth' | 'snappy' | 'bouncy';
-type OrbiterVariant = 'surface' | 'soft' | 'solid' | 'glass' | 'contrast' | 'minimal';
-type OrbiterTone = 'brand' | 'neutral' | 'info' | 'success' | 'warning' | 'danger';
-type OrbiterSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '0' | '1' | '2' | '3' | '4';
-type OrbiterElevation = 'none' | 'low' | 'high';
 
 type OrbiterSizePreset = {
   orbitRadius: string;
