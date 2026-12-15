@@ -23,6 +23,7 @@ npx @editora/cli add button --copy           # copy the source into your project
 npx @editora/cli doctor                      # check versions, duplicate copies, styles, React and SSR setup
 npx @editora/cli upgrade                     # every @editora package to its latest release, in one install
 npx @editora/cli@latest update               # bring copied components up to date, keeping your edits
+npx @editora/cli theme --brand 0d9488        # a light and dark UI theme from your brand colour, contrast checked
 npx @editora/cli mcp                         # MCP server for AI coding tools (see AI Usage)
 ```
 
@@ -138,6 +139,26 @@ shows what it would do; `update badge` limits it to some components.
 packages released together (`core`, `plugins`, `react`, `themes`) stay in step. It keeps each range's style (`^`, `~`,
 exact), skips `workspace:` and `file:` ranges, and flags moves to a new major or a new 0.x minor as breaking.
 `--dry-run` prints the plan; `upgrade core react` upgrades only those.
+
+## A theme from your brand colour (`theme`)
+
+`npx @editora/cli theme --brand 0d9488` builds the 12-step accent scale Editora UI uses, for light and dark, with your
+colour as step 9, and checks the contrast it decides: text on the brand colour (4.5:1; white or a dark tint, and a
+suggested nearby colour when neither reads), accent text on the page (4.5:1, made to pass), and the brand colour
+against the page (3:1 for focus rings; a light brand moves the focus ring to the accent text colour).
+
+With `@editora/ui-react` it writes `src/editora-theme.ts` for `ThemeProvider`:
+
+```tsx
+import { lightTheme, darkTheme } from './editora-theme';
+
+<ThemeProvider tokens={dark ? darkTheme : lightTheme}>
+```
+
+Without it, or with `--format css`, it writes a stylesheet: light on `:root`, dark under `[data-theme="dark"]`
+(`--dark-selector` changes it). The tokens come from your project's own `@editora/ui-core`, so they match the version
+you run. Write the colour without `#` or quote it (shells read `#` as a comment). `--dry-run` prints the file, `--json`
+the palette and checks, and `--check` exits with status 1 when contrast falls short.
 
 ## Your own registry (`registry build`)
 
