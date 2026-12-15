@@ -1,0 +1,52 @@
+{
+  "name": "create-editora",
+  "version": "0.0.0",
+  "description": "Start a new app with Editora: npm create editora@latest. A rich text editor starter, or a whole React, Vue, Angular, Svelte or Express app.",
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/create-editora"
+  },
+  "homepage": "https://editora-ecosystem.netlify.app/docs/reference/create-editora",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "bin": {
+    "create-editora": "bin/create-editora.js"
+  },
+  "main": "lib/create.js",
+  "files": [
+    "bin",
+    "lib",
+    "templates",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node ./scripts/build.js",
+    "lint": "node --check ./bin/create-editora.js && node --check ./lib/create.js && node --check ./lib/templates.js && node --check ./scripts/build.js",
+    "test": "node ./scripts/build.js && node --test ./test/create.test.js",
+    "prepack": "node ./scripts/build.js"
+  },
+  "keywords": [
+    "editora",
+    "create-editora",
+    "npm create",
+    "starter",
+    "template",
+    "scaffold",
+    "rich text editor",
+    "react starter",
+    "vue starter",
+    "angular starter",
+    "svelte starter",
+    "express starter"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

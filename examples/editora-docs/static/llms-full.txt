@@ -97,6 +97,8 @@ Web component: without a plugins attribute the editor loads a small default set 
 - `AnimatedNumber` is the React wrapper for `ui-odometer`.
 - `AnimatedNumber` supports `odometer`, `inline`, `digital`, and `analog` variants.
 
+New project with Editora set up: npm create editora@latest [folder] [editor|react|vue|angular|svelte|express] (create-editora; editor = a React + Vite page with the rich text editor). Docs: https://editora-ecosystem.netlify.app/docs/reference/create-editora
+
 ## CLI quick-add commands
 - npx @editora/cli init (detects the project and framework, asks what to set up, installs it)
 - npx @editora/cli add button

@@ -607,7 +607,7 @@ function install(out, args, targets, options, context = {}) {
 
   if (!project && !args.dryRun) {
     out.error(`No package.json in ${cwd} or any folder above it, so there is no project to add packages to.`);
-    out.error("Run this in your project's folder, or create a project first (npm init -y, or npm create vite@latest).");
+    out.error("Run this in your project's folder, or start a new one with Editora set up: npm create editora@latest");
     return 1;
   }
 
@@ -753,7 +753,7 @@ function init(out, args, options) {
   const project = findProject(cwd);
   if (!project) {
     out.error(`No package.json in ${cwd} or any folder above it.`);
-    out.error("Create a project first (for example npm create vite@latest), then run editora init in its folder.");
+    out.error("Start a new project with Editora set up (npm create editora@latest), or run editora init in your project's folder.");
     return 1;
   }
   const framework = detectFramework(project);
