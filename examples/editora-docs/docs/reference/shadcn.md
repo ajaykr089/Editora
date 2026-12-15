@@ -50,6 +50,3 @@ second component skips the files that are already there.
 Both write the same code. The Editora CLI also records what it copied in `editora.json`, so
 [`editora diff`](./cli.md) can show your edits and upstream changes later, and it can rename elements to another prefix
 (`--prefix acme`) or write JavaScript (`--js`). Use shadcn when you want one tool for all your registries.
-
-`dialog` and `alert-dialog` are not in the registry yet, for the same reason `--copy` refuses them: they import the
-whole `@editora/ui-core` catalogue. Install them from `@editora/ui-react` instead (`npx @editora/cli add dialog`).
