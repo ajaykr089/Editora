@@ -1,6 +1,6 @@
 ---
 title: "@editora/core"
-description: Core editing runtime and web component implementation.
+description: "@editora/core is the editor core of Editora: the framework-free rich text editing engine and the <editora-editor> web component that React and plain HTML apps use, with plugins, commands and themes."
 keywords: [core, editor runtime, web component]
 ---
 

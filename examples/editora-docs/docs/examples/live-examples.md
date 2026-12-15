@@ -1,6 +1,7 @@
 ---
-title: Live Examples
-description: Runnable live examples for Editora editor and ecosystem packages using the hosted Storybook.
+title: Live rich text editor and UI examples
+sidebar_label: Live Examples
+description: "Try Editora in your browser: a live rich text editor web component, several editors on one page, a theme switcher, a code editor, toasts, icons, a data table and a full showcase app, running in the hosted Storybook."
 keywords: [live examples, storybook, editor, ui, icons, toast]
 ---
 
