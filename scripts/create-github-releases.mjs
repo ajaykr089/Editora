@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Creates a GitHub Release for each `@editora/<name>@<version>` tag, using that version's section of
-// the package's CHANGELOG.md (written by changesets) as the release notes. Tags that already have a
-// release are skipped, so it is safe to re-run.
+// Creates a GitHub Release for each `<package>@<version>` tag of a workspace package (scoped like
+// `@editora/core@1.5.3` or unscoped like `create-editora@0.1.0`), using that version's section of the
+// package's CHANGELOG.md (written by changesets) as the release notes. Tags that already have a
+// release are skipped, so it is safe to re-run. Any other tag is skipped with a line saying why.
 //
 //   node scripts/create-github-releases.mjs --points-at HEAD     tags on the release commit (publish.yml)
 //   node scripts/create-github-releases.mjs --missing --since 2026-10-29
@@ -15,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseReleaseTag } from './lib/release-tags.mjs';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -29,17 +31,27 @@ const git = (...gitArgs) => execFileSync('git', gitArgs, { encoding: 'utf8' }).t
 const gh = (...ghArgs) => execFileSync('gh', ghArgs, { encoding: 'utf8' }).trim();
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 
-const TAG = /^(@editora\/[^@]+)@(\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
-
+// Package name -> directory, for every workspace in the root package.json (`dir` or `dir/*` entries).
 function packageDirs() {
-  const dirs = new Map();
-  for (const parent of ['packages', 'packages/plugins']) {
-    for (const entry of readdirSync(parent, { withFileTypes: true })) {
-      const manifest = join(parent, entry.name, 'package.json');
-      if (!entry.isDirectory() || !existsSync(manifest)) continue;
-      const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
-      if (name) dirs.set(name, join(parent, entry.name));
+  const { workspaces = [] } = JSON.parse(readFileSync('package.json', 'utf8'));
+  const candidates = [];
+  for (const pattern of workspaces) {
+    if (pattern.endsWith('/*')) {
+      const parent = pattern.slice(0, -2);
+      if (!existsSync(parent)) continue;
+      for (const entry of readdirSync(parent, { withFileTypes: true })) {
+        if (entry.isDirectory()) candidates.push(join(parent, entry.name));
+      }
+    } else {
+      candidates.push(pattern);
     }
+  }
+  const dirs = new Map();
+  for (const dir of candidates) {
+    const manifest = join(dir, 'package.json');
+    if (!existsSync(manifest)) continue;
+    const { name } = JSON.parse(readFileSync(manifest, 'utf8'));
+    if (name) dirs.set(name, dir);
   }
   return dirs;
 }
@@ -84,18 +96,17 @@ let failed = 0;
 
 try {
   for (const tag of tagsToRelease()) {
-    const match = TAG.exec(tag);
-    if (!match) continue;
+    const parsed = parseReleaseTag(tag, dirs);
+    if (parsed.reason) {
+      console.log(`skip ${tag}: ${parsed.reason}`);
+      continue;
+    }
     if (existing.has(tag)) {
       console.log(`skip ${tag}: release exists`);
       continue;
     }
-    const [, name, version] = match;
+    const { name, version } = parsed;
     const dir = dirs.get(name);
-    if (!dir) {
-      console.warn(`skip ${tag}: no package named ${name} in this checkout`);
-      continue;
-    }
 
     let changelog = '';
     try {
