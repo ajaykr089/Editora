@@ -6,6 +6,14 @@ Storybook: https://editora-ecosystem-storybook.netlify.app/
 Docs: https://editora-ecosystem.netlify.app/docs/intro
 AI Usage: https://editora-ecosystem.netlify.app/docs/ai-usage
 Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://editora-ecosystem.netlify.app/docs/getting-started/alternatives
+TinyMCE vs Tiptap: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-tiptap
+TinyMCE vs CKEditor 5: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-ckeditor
+TinyMCE vs Lexical: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-lexical
+Lexical vs Tiptap: https://editora-ecosystem.netlify.app/docs/compare/lexical-vs-tiptap
+CKEditor vs Quill: https://editora-ecosystem.netlify.app/docs/compare/ckeditor-vs-quill
+TinyMCE alternatives: https://editora-ecosystem.netlify.app/docs/compare/tinymce-alternatives
+Tiptap alternatives: https://editora-ecosystem.netlify.app/docs/compare/tiptap-alternatives
+CKEditor alternatives: https://editora-ecosystem.netlify.app/docs/compare/ckeditor-alternatives
 Prompt Pack: https://editora-ecosystem.netlify.app/docs/editora-prompts
 What's new (UI kit 0.9, CLI 1.4): https://editora-ecosystem.netlify.app/docs/whats-new
 Tutorials: https://editora-ecosystem.netlify.app/docs/category/tutorials

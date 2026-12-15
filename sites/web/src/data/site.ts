@@ -96,6 +96,26 @@ export const footerColumns: FooterColumn[] = [
         external: true,
       },
       {
+        label: "TinyMCE vs Tiptap",
+        href: docs("compare/tinymce-vs-tiptap"),
+        external: true,
+      },
+      {
+        label: "TinyMCE alternatives",
+        href: docs("compare/tinymce-alternatives"),
+        external: true,
+      },
+      {
+        label: "Tiptap alternatives",
+        href: docs("compare/tiptap-alternatives"),
+        external: true,
+      },
+      {
+        label: "CKEditor alternatives",
+        href: docs("compare/ckeditor-alternatives"),
+        external: true,
+      },
+      {
         label: "UI kit alternatives",
         href: docs("getting-started/ui-alternatives"),
         external: true,

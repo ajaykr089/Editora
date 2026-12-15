@@ -308,6 +308,10 @@ const config: Config = {
           title: "Compare",
           items: [
             { label: "Editor alternatives", to: "/docs/getting-started/alternatives" },
+            { label: "TinyMCE vs Tiptap", to: "/docs/compare/tinymce-vs-tiptap" },
+            { label: "TinyMCE alternatives", to: "/docs/compare/tinymce-alternatives" },
+            { label: "Tiptap alternatives", to: "/docs/compare/tiptap-alternatives" },
+            { label: "CKEditor alternatives", to: "/docs/compare/ckeditor-alternatives" },
             { label: "UI kit alternatives", to: "/docs/getting-started/ui-alternatives" },
             { label: "What's new", to: "/docs/whats-new" },
             { label: "Migration", to: "/docs/migration/versioning-and-releases" },
