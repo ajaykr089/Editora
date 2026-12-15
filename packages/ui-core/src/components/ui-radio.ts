@@ -44,7 +44,7 @@ const style = `
   }
 
   :host([density="compact"]) .label {
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.35;
   }
 
@@ -55,7 +55,7 @@ const style = `
   }
 
   :host([density="comfortable"]) .label {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   :host([tone="neutral"]) { --ui-radio-accent: #64748b; }
@@ -154,6 +154,11 @@ const style = `
     transform: scale(1);
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control {
     box-shadow: var(--ui-radio-focus);
   }
@@ -192,8 +197,9 @@ const style = `
 
   .label {
     color: var(--ui-radio-label-color);
-    font-size: 14px;
-    line-height: 1.4;
+    /* 13px/1.35 like the field labels (it was 14px, a size bigger than the form around it). */
+    font-size: 13px;
+    line-height: 1.35;
     letter-spacing: -0.005em;
   }
 
@@ -248,6 +254,12 @@ const style = `
   }
 
   @media (forced-colors: active) {
+    /* Box-shadow rings are dropped in forced colours: keep a system outline. */
+    :host(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
     :host {
       --ui-radio-background: Canvas;
       --ui-radio-border: 1px solid CanvasText;

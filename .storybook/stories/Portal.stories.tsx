@@ -26,12 +26,12 @@ export const TargetedPortal = (args: any) => {
 
       <Box
         id="storybook-portal-target"
-        style={{ color: '#1f2937',
+        style={{ color: 'var(--ui-color-text, #1f2937)',
           minHeight: 96,
           padding: 12,
-          border: '1px dashed #94a3b8',
+          border: '1px dashed var(--ui-color-border, #94a3b8)',
           borderRadius: 10,
-          background: 'linear-gradient(180deg, #f8fafc, #f1f5f9)'
+          background: 'linear-gradient(180deg, var(--ui-color-surface, #f8fafc), var(--ui-color-surface-alt, #f1f5f9))'
         }}
       >
         <strong style={{ display: 'block', marginBottom: 8 }}>Portal target container</strong>

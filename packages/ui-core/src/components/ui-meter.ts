@@ -32,7 +32,7 @@ const style = `
     justify-content: space-between;
     gap: 12px;
     min-block-size: 16px;
-    font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+    font: 600 12px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif);
     color: var(--ui-meter-text);
     letter-spacing: 0.01em;
   }
@@ -125,7 +125,7 @@ const style = `
     border-radius: 50%;
     background: color-mix(in srgb, var(--ui-color-surface, #ffffff) 94%, transparent);
     color: var(--ui-meter-text);
-    font: 700 12px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+    font: 700 12px/1.1 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif);
     text-align: center;
     padding: 6px;
     box-sizing: border-box;

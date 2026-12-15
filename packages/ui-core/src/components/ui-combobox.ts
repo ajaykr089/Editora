@@ -72,7 +72,7 @@ const style = `
     display: inline-block;
     width: auto;
     min-inline-size: min(100%, var(--ui-combobox-min-width));
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-combobox-text);
     color-scheme: light dark;
   }
@@ -86,8 +86,8 @@ const style = `
   .label {
     color: var(--ui-combobox-text);
     font-size: 13px;
-    line-height: 1.3;
-    font-weight: 650;
+    line-height: 1.35;
+    font-weight: 600;
     letter-spacing: 0.01em;
   }
 
@@ -395,7 +395,6 @@ const style = `
   :host([disabled]) .control {
     opacity: 0.62;
     pointer-events: none;
-    background: color-mix(in srgb, var(--ui-combobox-muted) 20%, transparent);
   }
 
   :host([readonly]) .control {

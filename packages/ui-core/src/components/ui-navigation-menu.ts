@@ -155,7 +155,7 @@ const style = `
     border-radius: var(--ui-nav-item-radius);
     background: transparent;
     color: var(--ui-nav-item-color);
-    font: var(--ui-nav-item-font-weight) var(--ui-nav-item-font-size)/var(--ui-nav-item-line-height) Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: var(--ui-nav-item-font-weight) var(--ui-nav-item-font-size)/var(--ui-nav-item-line-height) var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: var(--ui-default-letter-spacing, 0em);
     text-decoration: none;
     white-space: nowrap;

@@ -30,7 +30,7 @@ const style = `
     color: var(--ui-tooltip-color);
     box-shadow: var(--ui-tooltip-shadow);
     padding: var(--ui-tooltip-padding-y) var(--ui-tooltip-padding-x);
-    font: 550 var(--ui-tooltip-font-size)/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 550 var(--ui-tooltip-font-size)/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     opacity: 0;
     transform: translate3d(0, 4px, 0) scale(0.98);

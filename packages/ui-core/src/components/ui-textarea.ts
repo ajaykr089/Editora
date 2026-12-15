@@ -31,7 +31,7 @@ const style = `
     /* --ui-width, like Select and the date pickers, so a form can make every field the same width. */
     inline-size: min(100%, var(--ui-width, 520px));
     min-inline-size: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .shell {
@@ -54,7 +54,7 @@ const style = `
   .label {
     font-size: 13px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.35;
     color: var(--ui-textarea-text);
   }
 
@@ -120,7 +120,7 @@ const style = `
     color: var(--ui-textarea-text);
     resize: vertical;
     outline: none;
-    font: 500 var(--ui-textarea-font-size)/1.45 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-textarea-font-size)/1.45 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: var(--ui-textarea-padding-y) var(--ui-textarea-padding-x);
     border-radius: inherit;
   }
@@ -135,7 +135,6 @@ const style = `
 
   textarea[disabled] {
     cursor: not-allowed;
-    opacity: 0.66;
   }
 
   .clear-btn {
@@ -290,7 +289,11 @@ const style = `
     --ui-textarea-radius: 24px;
   }
 
-  :host([disabled]) .field,
+  /* Disabled fades like ui-input; the grey fill now marks read-only only. */
+  :host([disabled]) .field {
+    opacity: 0.64;
+  }
+
   :host([readonly]) .field {
     background: color-mix(in srgb, var(--ui-textarea-bg) 78%, #94a3b8 22%);
   }

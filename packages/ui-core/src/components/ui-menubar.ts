@@ -237,7 +237,7 @@ const hostStyle = `
     border-radius: var(--ui-menubar-item-radius);
     padding: var(--ui-menubar-item-pad-y) var(--ui-menubar-item-pad-x);
     color: var(--ui-menubar-item-color);
-    font: var(--ui-menubar-item-weight) var(--ui-menubar-item-font-size)/var(--ui-menubar-item-line-height) Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: var(--ui-menubar-item-weight) var(--ui-menubar-item-font-size)/var(--ui-menubar-item-line-height) var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: var(--ui-default-letter-spacing, 0em);
     white-space: nowrap;
     cursor: pointer;
@@ -452,7 +452,7 @@ const panelStyle = `
     border: 1px solid color-mix(in srgb, var(--ui-menubar-panel-color, #0f172a) 12%, transparent);
     background: color-mix(in srgb, var(--ui-menubar-panel-bg, #ffffff) 92%, transparent);
     color: color-mix(in srgb, var(--ui-menubar-panel-color, #0f172a) 64%, transparent);
-    font: 600 11px/24px Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 11px/24px var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     user-select: none;
@@ -512,7 +512,7 @@ const panelStyle = `
 
   .ui-menubar-portal .empty-state {
     padding: 10px 12px;
-    font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 500 12px/1.4 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     letter-spacing: 0.01em;
     opacity: 0.72;
   }

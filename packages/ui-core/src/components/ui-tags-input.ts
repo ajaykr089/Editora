@@ -22,7 +22,7 @@ const style = `
     max-inline-size: 100%;
     min-inline-size: 0;
     color: var(--ui-tags-input-text);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color-scheme: light dark;
   }
 
@@ -65,7 +65,7 @@ const style = `
     align-items: center;
     gap: 6px;
     color: var(--ui-tags-input-muted);
-    font: 600 13px/1.35 "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
   }
 
@@ -135,7 +135,7 @@ const style = `
     border-radius: 999px;
     background: var(--ui-tags-input-chip-bg);
     color: var(--ui-tags-input-chip-text);
-    font: 600 12px/1.2 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 12px/1.2 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .chip-label {
@@ -156,7 +156,7 @@ const style = `
     background: var(--ui-tags-input-chip-remove-bg);
     color: inherit;
     cursor: pointer;
-    font: 700 11px/1 "Inter", sans-serif;
+    font: 700 11px/1 var(--ui-font-family, "Inter", sans-serif);
   }
 
   .chip-remove:focus-visible {
@@ -171,7 +171,7 @@ const style = `
     background: transparent;
     color: inherit;
     outline: none;
-    font: 500 var(--ui-tags-input-font-size)/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-tags-input-font-size)/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: 2px 2px;
     margin: 0;
   }

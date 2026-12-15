@@ -34,10 +34,11 @@ const style = `
     display: block;
     min-inline-size: 0;
     color-scheme: light dark;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .frame {
+    container: ui-stepper / inline-size;
     border: 0;
     border-radius: var(--ui-stepper-radius);
     background: var(--ui-stepper-bg);
@@ -198,6 +199,27 @@ const style = `
 
   :host([headless]) .frame {
     display: none;
+  }
+
+  /* Narrow and horizontal: only the current step keeps its text on screen (the others were cut
+     to "O…", "M…"). The hidden text stays in the buttons' names. */
+  @container ui-stepper (max-width: 479px) {
+    :host(:not([orientation="vertical"])) .item:not([data-active="true"]) {
+      flex: 0 0 auto;
+    }
+
+    :host(:not([orientation="vertical"])) .item:not([data-active="true"]) .trigger {
+      grid-template-columns: auto;
+    }
+
+    :host(:not([orientation="vertical"])) .item:not([data-active="true"]) .meta {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

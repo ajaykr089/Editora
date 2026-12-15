@@ -56,6 +56,27 @@ body.editora-theme-dark,
   --editora-page-menu: var(--ui-color-surface-elevated, var(--ui-color-surface-alt));
 }
 
+/* An Editora UI page in dark mode (applySystemTheme marks it with data-ui-mode) already darkens the
+   default theme's toolbar and content, which read the --ui tokens. The shared --rte-color-* tokens kept
+   the light theme's values, so what reads them (the markdown editor's frame and preview, inline code,
+   plugin panels) stayed white inside a dark editor. A dark or acme editor theme still sets its own. */
+html[data-ui-mode="dark"],
+[data-ui-mode="dark"] {
+  --rte-color-primary: var(--ui-color-primary, #58a6ff);
+  --rte-color-text-primary: var(--ui-color-text, #ecf3ff);
+  --rte-color-text-secondary: var(--ui-color-text, #c5d0df);
+  --rte-color-text-muted: var(--ui-color-muted, #8f9bb0);
+  --rte-color-text-inverse: var(--ui-color-foreground-on-primary, #0f1722);
+  --rte-color-bg-primary: var(--ui-color-surface, #1d242d);
+  --rte-color-bg-secondary: var(--ui-color-surface-alt, #2b333d);
+  --rte-color-bg-tertiary: var(--ui-color-fill, #36404c);
+  --rte-color-bg-hover: var(--ui-color-fill-hover, #414c5b);
+  --rte-color-bg-active: var(--ui-color-fill-active, #556277);
+  --rte-color-border: var(--ui-color-border, #475263);
+  --rte-color-border-light: var(--ui-color-border, #3c4656);
+  --rte-color-border-focus: var(--ui-color-primary, #58a6ff);
+}
+
 .editora-theme-dark {
   --editora-dark-toolbar-bg-start: var(--editora-page-toolbar, #353d48);
   --editora-dark-toolbar-bg-end: var(--editora-page-toolbar, #2d3540);

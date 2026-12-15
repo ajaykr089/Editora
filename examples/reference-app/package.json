@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "playwright test",
     "test:visual": "playwright test --project=visual",
-    "update:visual": "playwright test --project=visual --update-snapshots",
+    "update:visual": "playwright test --project=visual --update-snapshots=all",
     "check:size": "node scripts/check-size.mjs"
   },
   "devDependencies": {

@@ -38,7 +38,7 @@ const style = `
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font: 500 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 500 12px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     color: var(--ui-progress-label);
     letter-spacing: 0.01em;
     min-height: 16px;
@@ -109,7 +109,7 @@ const style = `
     min-width: calc(var(--ui-progress-circle-size) - (var(--ui-progress-circle-thickness) * 2));
     min-height: calc(var(--ui-progress-circle-size) - (var(--ui-progress-circle-thickness) * 2));
     border-radius: 50%;
-    font: 600 11px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 600 11px/1.1 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     color: var(--ui-progress-label);
     letter-spacing: 0.01em;
     text-align: center;

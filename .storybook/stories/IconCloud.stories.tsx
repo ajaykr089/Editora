@@ -34,13 +34,13 @@ const nodeGlyphStyle: React.CSSProperties = {
   justifyContent: 'center',
   borderRadius: '999px',
   background:
-    'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.98), rgba(241,245,249,0.92) 58%, rgba(191,219,254,0.6) 100%)',
+    'radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 98%, transparent), color-mix(in srgb, var(--ui-color-surface-alt, rgb(241,245,249)) 92%, transparent) 58%, rgba(191,219,254,0.6) 100%)',
   boxShadow:
     'inset 0 1px 0 rgba(255,255,255,0.82), 0 8px 16px rgba(15,23,42,0.12), 0 0 0 1px rgba(148,163,184,0.18)',
   color: '#0f172a',
 };
 
-const panelStyle: React.CSSProperties = { color: '#1f2937',
+const panelStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   display: 'grid',
   gap: 18,
   padding: 28,
@@ -48,7 +48,7 @@ const panelStyle: React.CSSProperties = { color: '#1f2937',
   minBlockSize: 560,
   alignContent: 'space-between',
   background:
-    'radial-gradient(circle at 50% 18%, rgba(59,130,246,0.22), transparent 30%), radial-gradient(circle at 20% 82%, rgba(14,165,233,0.16), transparent 28%), radial-gradient(circle at 84% 20%, rgba(16,185,129,0.14), transparent 24%), linear-gradient(180deg, #f7fbff 0%, #edf5ff 54%, #f8fafc 100%)',
+    'radial-gradient(circle at 50% 18%, rgba(59,130,246,0.22), transparent 30%), radial-gradient(circle at 20% 82%, rgba(14,165,233,0.16), transparent 28%), radial-gradient(circle at 84% 20%, rgba(16,185,129,0.14), transparent 24%), linear-gradient(180deg, var(--ui-color-surface, #f7fbff) 0%, var(--ui-color-surface-alt, #edf5ff) 54%, var(--ui-color-surface, #f8fafc) 100%)',
   border: '1px solid rgba(148, 163, 184, 0.24)',
   boxShadow: '0 24px 68px rgba(15, 23, 42, 0.12)'
 };
@@ -143,14 +143,14 @@ export const IdealDemo: Story = {
   render: (args) => (
     <Box style={{ maxInlineSize: 980 }}>
       <div
-        style={{ color: '#1f2937',
+        style={{ color: 'var(--ui-color-text, #1f2937)',
           display: 'grid',
           gap: 28,
           padding: 32,
           borderRadius: 34,
           overflow: 'hidden',
           background:
-            'radial-gradient(circle at 50% 12%, rgba(59,130,246,0.22), transparent 28%), radial-gradient(circle at 16% 82%, rgba(14,165,233,0.14), transparent 26%), linear-gradient(180deg, #f8fbff 0%, #edf4ff 50%, #f8fafc 100%)',
+            'radial-gradient(circle at 50% 12%, rgba(59,130,246,0.22), transparent 28%), radial-gradient(circle at 16% 82%, rgba(14,165,233,0.14), transparent 26%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, #edf4ff 50%, var(--ui-color-surface, #f8fafc) 100%)',
           border: '1px solid rgba(148,163,184,0.22)',
           boxShadow: '0 28px 72px rgba(15,23,42,0.14)',
         }}
@@ -166,19 +166,19 @@ export const IdealDemo: Story = {
         </div>
 
         <div
-          style={{ color: '#1f2937',
+          style={{ color: 'var(--ui-color-text, #1f2937)',
             display: 'grid',
             placeItems: 'center',
             minBlockSize: 500,
             borderRadius: 30,
             background:
-              'radial-gradient(circle at 50% 22%, rgba(255,255,255,0.96), rgba(255,255,255,0.2) 42%, rgba(15,23,42,0) 66%), radial-gradient(circle at 50% 108%, rgba(15,23,42,0.08), rgba(15,23,42,0) 42%)',
+              'radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 96%, transparent), color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 20%, transparent) 42%, rgba(15,23,42,0) 66%), radial-gradient(circle at 50% 108%, rgba(15,23,42,0.08), rgba(15,23,42,0) 42%)',
           }}
         >
           <IconCloud {...args}>
             <IconCloud.Center>
               <Box
-                style={{ color: '#1f2937',
+                style={{ color: 'var(--ui-color-text, #1f2937)',
                   display: 'grid',
                   gap: 6,
                   textAlign: 'center',
@@ -188,7 +188,7 @@ export const IdealDemo: Story = {
                   padding: 10,
                   borderRadius: '999px',
                   background:
-                    'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.98), rgba(219,234,254,0.88) 56%, rgba(147,197,253,0.56) 100%)',
+                    'radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 98%, transparent), rgba(219,234,254,0.88) 56%, rgba(147,197,253,0.56) 100%)',
                   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.78), 0 18px 38px rgba(15,23,42,0.12)'
                 }}
               >
@@ -252,20 +252,20 @@ export const Playground: Story = {
 
           <Flex justify="center">
             <div
-              style={{ color: '#1f2937',
+              style={{ color: 'var(--ui-color-text, #1f2937)',
                 display: 'grid',
                 placeItems: 'center',
                 minBlockSize: 460,
                 inlineSize: '100%',
                 borderRadius: 28,
                 background:
-                  'radial-gradient(circle at 50% 28%, rgba(255,255,255,0.9), rgba(255,255,255,0.14) 42%, rgba(15,23,42,0) 64%), radial-gradient(circle at 50% 112%, rgba(15,23,42,0.08), rgba(15,23,42,0) 44%)',
+                  'radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 90%, transparent), color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 14%, transparent) 42%, rgba(15,23,42,0) 64%), radial-gradient(circle at 50% 112%, rgba(15,23,42,0.08), rgba(15,23,42,0) 44%)',
               }}
             >
             <IconCloud ref={ref} {...args}>
               <IconCloud.Center>
                 <Box
-                  style={{ color: '#1f2937',
+                  style={{ color: 'var(--ui-color-text, #1f2937)',
                     display: 'grid',
                     gap: 4,
                     textAlign: 'center',
@@ -275,7 +275,7 @@ export const Playground: Story = {
                     padding: 12,
                     borderRadius: '999px',
                     background:
-                      'radial-gradient(circle at 30% 20%, rgba(255,255,255,0.98), rgba(219,234,254,0.84) 58%, rgba(147,197,253,0.52) 100%)',
+                      'radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 98%, transparent), rgba(219,234,254,0.84) 58%, rgba(147,197,253,0.52) 100%)',
                     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7), 0 14px 34px rgba(15,23,42,0.12)'
                   }}
                 >

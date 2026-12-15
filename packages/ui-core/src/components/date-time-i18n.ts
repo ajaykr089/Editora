@@ -20,6 +20,7 @@ export type DateTimeTranslationKey =
   | 'endDate'
   | 'startEnd'
   | 'toggleCalendar'
+  | 'toggleTimePicker'
   | 'clearDate'
   | 'clearDateRange'
   | 'invalidDate'
@@ -71,6 +72,7 @@ const EN_TRANSLATIONS: DateTimeTranslationMap = {
   endDate: 'End date',
   startEnd: 'Start — End',
   toggleCalendar: 'Toggle calendar',
+  toggleTimePicker: 'Toggle time picker',
   clearDate: 'Clear date',
   clearDateRange: 'Clear date range',
   invalidDate: 'Invalid date',
@@ -119,6 +121,7 @@ const ZH_TRANSLATIONS: DateTimeTranslationMap = {
   endDate: '结束日期',
   startEnd: '开始 — 结束',
   toggleCalendar: '切换日历',
+  toggleTimePicker: '切换时间选择器',
   clearDate: '清除日期',
   clearDateRange: '清除日期范围',
   invalidDate: '日期无效',
@@ -167,6 +170,7 @@ const FR_TRANSLATIONS: DateTimeTranslationMap = {
   endDate: 'Date de fin',
   startEnd: 'Debut — Fin',
   toggleCalendar: 'Afficher le calendrier',
+  toggleTimePicker: "Afficher le sélecteur d'heure",
   clearDate: 'Effacer la date',
   clearDateRange: 'Effacer la periode',
   invalidDate: 'Date invalide',

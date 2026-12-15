@@ -157,7 +157,7 @@ const style = `
   }
 
   .label {
-    font: 500 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 500 13px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     letter-spacing: 0.01em;
     white-space: nowrap;
     overflow: hidden;
@@ -165,7 +165,7 @@ const style = `
   }
 
   .description {
-    font: 400 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    font: 400 13px/1.35 var(--ui-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif);
     color: var(--ui-radio-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -495,7 +495,9 @@ export class UIRadioGroup extends ElementBase {
     }
 
     const nodes = Array.from(this.children).filter(
-      (node) => node instanceof HTMLElement && node.hasAttribute('data-radio')
+      // ui-radio children count too: the group draws them itself, and without this the natural
+      // markup (ui-radio elements inside the group) rendered an empty group.
+      (node) => node instanceof HTMLElement && (node.hasAttribute('data-radio') || node.localName === 'ui-radio')
     ) as HTMLElement[];
 
     return nodes.map((node, index) => {
@@ -503,7 +505,10 @@ export class UIRadioGroup extends ElementBase {
       const label = (node.getAttribute('data-label') || node.textContent || '').trim();
       const value = (rawValue || label || `option-${index + 1}`).trim();
       const description = (node.getAttribute('data-description') || '').trim() || undefined;
-      const disabled = node.hasAttribute('data-disabled') || node.getAttribute('aria-disabled') === 'true';
+      const disabled =
+        node.hasAttribute('data-disabled') ||
+        node.getAttribute('aria-disabled') === 'true' ||
+        (node.localName === 'ui-radio' && node.hasAttribute('disabled'));
       return { value, label: label || value, description, disabled };
     });
   }

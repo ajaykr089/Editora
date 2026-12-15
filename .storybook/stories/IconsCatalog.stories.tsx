@@ -19,15 +19,15 @@ export default {
   }
 };
 
-const cardStyle: React.CSSProperties = { color: '#1f2937',
-  border: '1px solid #e2e8f0',
+const cardStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
+  border: '1px solid var(--ui-color-border, #e2e8f0)',
   borderRadius: 12,
   padding: 10,
   display: 'grid',
   gap: 8,
   justifyItems: 'center',
   alignItems: 'center',
-  background: 'linear-gradient(180deg, #ffffff, #f8fafc)',
+  background: 'linear-gradient(180deg, var(--ui-color-surface, #ffffff), var(--ui-color-surface, #f8fafc))',
   minHeight: 52
 };
 

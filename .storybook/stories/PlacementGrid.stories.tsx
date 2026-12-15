@@ -3,13 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { Badge, Box, Button, Card, Flex, PlacementGrid } from '@editora/ui-react';
 import { ShowcasePage, ShowcaseSection } from './storybook-showcase';
 
-const shellStyle: React.CSSProperties = { color: '#1f2937',
+const shellStyle: React.CSSProperties = { color: 'var(--ui-color-text, #1f2937)',
   display: 'grid',
   gap: 20,
   padding: 28,
   borderRadius: 30,
   background:
-    'radial-gradient(circle at top left, rgba(37, 99, 235, 0.16), transparent 34%), linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%)',
+    'radial-gradient(circle at top left, rgba(37, 99, 235, 0.16), transparent 34%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, var(--ui-color-surface-alt, #eef5ff) 100%)',
   border: '1px solid rgba(148, 163, 184, 0.22)',
   boxShadow: '0 24px 72px rgba(15, 23, 42, 0.12)'
 };

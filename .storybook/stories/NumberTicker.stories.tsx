@@ -74,13 +74,13 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: (args) => (
     <Box
-      style={{ color: '#1f2937',
+      style={{ color: 'var(--ui-color-text, #1f2937)',
         display: 'grid',
         gap: 22,
         padding: 30,
         borderRadius: 34,
         background:
-          'radial-gradient(circle at 18% 14%, rgba(59,130,246,0.18), transparent 30%), radial-gradient(circle at 88% 22%, rgba(16,185,129,0.14), transparent 24%), linear-gradient(180deg, #f8fbff 0%, #eef5ff 52%, #f8fafc 100%)',
+          'radial-gradient(circle at 18% 14%, rgba(59,130,246,0.18), transparent 30%), radial-gradient(circle at 88% 22%, rgba(16,185,129,0.14), transparent 24%), linear-gradient(180deg, var(--ui-color-surface, #f8fbff) 0%, var(--ui-color-surface-alt, #eef5ff) 52%, var(--ui-color-surface, #f8fafc) 100%)',
         border: '1px solid rgba(148,163,184,0.2)',
         boxShadow: '0 24px 64px rgba(15,23,42,0.12)',
       }}
@@ -106,12 +106,12 @@ export const Playground: Story = {
       <Card
         radius={30}
         variant="surface"
-        style={{ color: '#1f2937',
+        style={{ color: 'var(--ui-color-text, #1f2937)',
           padding: 28,
           display: 'grid',
           gap: 14,
           background:
-            'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.94), rgba(255,255,255,0.76) 46%, rgba(248,250,252,0.9) 100%)',
+            'radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 94%, transparent), color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 76%, transparent) 46%, color-mix(in srgb, var(--ui-color-surface-alt, rgb(248,250,252)) 90%, transparent) 100%)',
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ui-color-muted, #526175)' }}>
@@ -202,7 +202,7 @@ export const MetricsWall = () => (
                   inlineSize: 38,
                   blockSize: 38,
                   borderRadius: 14,
-                  background: 'linear-gradient(180deg, rgba(255,255,255,0.96), rgba(241,245,249,0.86))',
+                  background: 'linear-gradient(180deg, color-mix(in srgb, var(--ui-color-surface, rgb(255,255,255)) 96%, transparent), color-mix(in srgb, var(--ui-color-surface-alt, rgb(241,245,249)) 86%, transparent))',
                   border: '1px solid rgba(148,163,184,0.18)',
                   color: '#0f172a',
                 }}

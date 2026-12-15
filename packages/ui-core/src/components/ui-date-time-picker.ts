@@ -68,15 +68,17 @@ const CLOCK_ICON = `
 const TIME_GRID_CSS = `
   .time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .time-grid[data-meridiem="true"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .time-grid > div { display: grid; gap: 4px; min-inline-size: 0; }
   .time-grid label { font-size: 11px; color: var(--ui-dp-muted, #526175); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
   .time-grid select {
+    inline-size: 100%;
     min-block-size: 34px;
     border: 1px solid color-mix(in srgb, var(--ui-dtp-border, #cbd5e1) 84%, transparent);
     border-radius: 8px;
     padding: 0 8px;
     background: color-mix(in srgb, var(--ui-dtp-bg, #fff) 95%, transparent);
     color: var(--ui-dp-text, #0f172a);
-    font: 600 13px/1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 13px/1 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 `;
 
@@ -108,7 +110,7 @@ ${TIME_GRID_CSS}
     display: inline-grid;
     inline-size: min(100%, var(--ui-width, 360px));
     min-inline-size: min(240px, 100%);
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
 
@@ -140,7 +142,7 @@ ${TIME_GRID_CSS}
   }
 
   .label {
-    font: 600 13px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
     display: inline-flex;
     align-items: center;
@@ -166,7 +168,8 @@ ${TIME_GRID_CSS}
     border-radius: var(--ui-dtp-radius);
     background: var(--ui-dtp-surface);
     padding: 0 10px;
-    box-shadow: 0 1px 2px rgba(2, 6, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    box-shadow: none;
     transition: border-color var(--ui-dtp-duration) var(--ui-dtp-ease), box-shadow var(--ui-dtp-duration) var(--ui-dtp-ease), transform var(--ui-dtp-duration) var(--ui-dtp-ease);
   }
 
@@ -196,7 +199,7 @@ ${TIME_GRID_CSS}
     min-inline-size: 0;
     inline-size: 100%;
     padding: 0;
-    font: 500 14px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 500 14px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
 
   .input::placeholder {
@@ -326,7 +329,7 @@ ${TIME_GRID_CSS}
 
   .panel-title {
     margin: 0;
-    font: 650 13px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 650 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
 
@@ -435,12 +438,12 @@ const overlayStyle = `
   }
   .head-title {
     margin: 0;
-    font: 700 14px/1.35 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 700 14px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text, #0f172a);
   }
   .head-meta {
     margin: 0;
-    font: 500 12px/1.3 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 500 12px/1.3 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-muted, #526175);
   }
   .content {
@@ -477,7 +480,7 @@ ${TIME_GRID_CSS}
     min-block-size: 32px;
     border-radius: 8px;
     padding: 0 12px;
-    font: 650 12px/1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 650 12px/1 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     cursor: pointer;
     transition: border-color var(--ui-dtp-duration, 160ms) var(--ui-dtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1)), background-color var(--ui-dtp-duration, 160ms) var(--ui-dtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1)), transform var(--ui-dtp-duration, 160ms) var(--ui-dtp-ease, cubic-bezier(0.2, 0.9, 0.24, 1));
   }

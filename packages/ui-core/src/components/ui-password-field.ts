@@ -66,7 +66,7 @@ const style = `
     inline-size: var(--ui-input-width);
     max-inline-size: 100%;
     min-inline-size: 0;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .root {
@@ -90,7 +90,7 @@ const style = `
     align-items: center;
     gap: 6px;
     color: var(--ui-label-color);
-    font: 600 13px/1.35 "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
   }
 
@@ -209,7 +209,7 @@ const style = `
     border: none;
     background: transparent;
     color: inherit;
-    font: 500 var(--ui-input-font-size)/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-input-font-size)/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: var(--ui-input-padding);
     min-block-size: calc(var(--ui-input-min-height) - 2px);
     margin: 0;
@@ -228,7 +228,7 @@ const style = `
     border: none;
     background: transparent;
     color: inherit;
-    font: 500 var(--ui-input-font-size)/1.4 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 500 var(--ui-input-font-size)/1.4 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     padding: var(--ui-input-padding);
     min-block-size: calc(var(--ui-input-min-height) - 2px);
     margin: 0;
@@ -342,7 +342,7 @@ const style = `
   }
 
   .strength-label {
-    font: 600 11px/1.35 "Inter", "IBM Plex Sans", sans-serif;
+    font: 600 11px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", sans-serif);
     color: var(--ui-color-text, #0f172a);
     letter-spacing: 0.01em;
   }

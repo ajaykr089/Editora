@@ -30,7 +30,7 @@ const style = `
     display: inline-flex;
     min-inline-size: 0;
     vertical-align: middle;
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   :host(:dir(rtl)) {
@@ -139,7 +139,8 @@ const style = `
   }
 
   .label {
-    font-size: 14px;
+    /* 13px like checkbox, radio and field labels; a 14px switch beside a 13px checkbox looked mismatched. */
+    font-size: 13px;
     font-weight: 500;
     line-height: 1.35;
   }
@@ -192,6 +193,11 @@ const style = `
     transform: scale(0.98);
   }
 
+  /* The ring is drawn on .control; the browser's outline on the host doubled it. */
+  :host(:focus-visible) {
+    outline: none;
+  }
+
   :host(:focus-visible) .control,
   .control:focus-visible {
     outline: var(--ui-ring-width, 2px) solid var(--ui-ring-color, var(--ui-switch-focus));
@@ -233,7 +239,7 @@ const style = `
   }
 
   :host([size="sm"]) .label {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   :host([size="sm"]) .description {
@@ -248,7 +254,7 @@ const style = `
   }
 
   :host([size="lg"]) .label {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   :host([shape="rounded"]) {

@@ -16,7 +16,7 @@ const style = `
     display: block;
     min-width: 0;
     color: var(--ui-fieldset-color);
-    font-family: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   }
 
   .frame {
@@ -48,7 +48,7 @@ const style = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font: 650 13px/1.35 "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 650 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
     color: inherit;
   }

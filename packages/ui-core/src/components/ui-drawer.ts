@@ -305,7 +305,7 @@ const style = `
   }
 
   ::slotted([slot='header']) {
-    font: 650 15px/1.3 Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font: 650 15px/1.3 var(--ui-font-family, Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif);
     letter-spacing: -0.01em;
     color: color-mix(in srgb, var(--ui-drawer-color) 95%, transparent);
   }
