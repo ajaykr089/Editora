@@ -31,6 +31,7 @@
 - **`editora add <name> --copy`** copies a component's source into your project instead, so you own it; blocks
   (`block-pricing`, `block-login`, …) are always copied. **`editora diff`** shows what changed since, yours and
   upstream, and **`editora registry build`** makes a registry of your own components.
+- **`editora upgrade`** moves every `@editora` package to its latest release together, in one install.
 - **`editora doctor`** checks a project's setup: mismatched versions, a package installed twice, stylesheets nobody
   imports, React, and `'use client'` in Next.js. Each problem comes with the command that fixes it.
 - **`editora mcp`** lets AI coding tools list, read and copy components.
@@ -232,6 +233,32 @@ npx @editora/cli add Badge block-hero --copy --registry https://acme.example.com
 ```
 
 It indexes every `.ts`, `.tsx`, `.js`, `.jsx` and `.css` file in the folder: its hash, the files it imports and the packages it needs. `Badge.tsx` becomes the component `Badge`, a `customElements.define('x-y', …)` file the element `x-y`, and `block-*.tsx` a block. `--base-url` says where the files are served from, and `--out` where the index goes. A step-by-step guide: [build pages from blocks](https://editora-ecosystem.netlify.app/docs/tutorials/build-pages-from-blocks).
+
+## Upgrade every package together: `editora upgrade`
+
+```text
+$ npx @editora/cli upgrade
+
+Upgrading the @editora packages in my-app
+
+  @editora/core         ^1.4.0  ->  ^1.5.2
+  @editora/react        ~1.0.8  ->  ~1.2.1
+  @editora/ui-react     0.9.0   ->  0.11.1  breaking
+  @editora/ui-testing   ^0.1.0  ->  ^0.1.1
+
+Note: @editora/ui-react moves to a new major (or a new 0.x minor), which can change APIs. Read the changelog before you ship.
+
+Installing with pnpm:
+  pnpm add @editora/core@^1.5.2 @editora/react@~1.2.1
+  pnpm add --save-exact @editora/ui-react@0.11.1
+  pnpm add -D @editora/ui-testing@^0.1.1
+```
+
+The editor's packages (`core`, `plugins`, `react`, `themes`...) are released together and need each other's versions,
+so `upgrade` moves all of them at once. It asks the registry npm uses for each package's `latest` release, keeps the
+style of each range (`^`, `~` or an exact version), and leaves `workspace:`, `file:` and git ranges alone. Name packages
+to upgrade only those (`upgrade core react`), add `--dry-run` to see the plan, or `--json` for scripts. Then run
+`editora doctor`.
 
 ## Check a project: `editora doctor`
 

@@ -28,6 +28,7 @@ Usage:
   editora mcp                    Run an MCP server so AI coding tools can find, read and copy components
   editora diff [name...]         Compare copied components with their source: your edits and upstream changes
   editora doctor                 Check the project's Editora setup: versions, duplicate copies, styles, React, SSR
+  editora upgrade [name...]      Move every @editora package to its latest release, together, in one install
   editora registry build <dir>   Make a copy index of your own components, for: add <name> --copy --registry <url>
 
 Examples:
@@ -60,7 +61,7 @@ Blocks (page sections, always copied): editora add block-login block-dashboard
   block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat,
   block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found
   --package-manager <pm> Use npm, pnpm, yarn or bun (by default, the one your lock file belongs to)
-  --json                 With list or doctor: print JSON
+  --json                 With list, doctor or upgrade: print JSON
   -h, --help             Show this help text
   --version              Print the CLI version
 `;
@@ -374,10 +375,11 @@ function getVersion() {
 
 function installCommand(pm, packages, options = {}) {
   const dev = Boolean(options.dev);
-  if (pm === "pnpm") return ["pnpm", ["add", ...(dev ? ["-D"] : []), ...packages]];
-  if (pm === "yarn") return ["yarn", ["add", ...(dev ? ["--dev"] : []), ...packages]];
-  if (pm === "bun") return ["bun", ["add", ...(dev ? ["--dev"] : []), ...packages]];
-  return ["npm", ["install", ...(dev ? ["--save-dev"] : []), ...packages]];
+  const exact = Boolean(options.exact);
+  if (pm === "pnpm") return ["pnpm", ["add", ...(dev ? ["-D"] : []), ...(exact ? ["--save-exact"] : []), ...packages]];
+  if (pm === "yarn") return ["yarn", ["add", ...(dev ? ["--dev"] : []), ...(exact ? ["--exact"] : []), ...packages]];
+  if (pm === "bun") return ["bun", ["add", ...(dev ? ["--dev"] : []), ...(exact ? ["--exact"] : []), ...packages]];
+  return ["npm", ["install", ...(dev ? ["--save-dev"] : []), ...(exact ? ["--save-exact"] : []), ...packages]];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -878,6 +880,8 @@ function run(argv, options = {}) {
 
   if (args.command === "doctor") return doctor(out, args, options);
 
+  if (args.command === "upgrade") return upgrade(out, args, options);
+
   if (args.command !== "add") {
     out.error(`Unknown command: ${args.command || "<missing>"}`);
     out.log(formatHelpText());
@@ -1036,6 +1040,102 @@ function registryCommand(out, args) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // diff
+
+async function upgrade(out, args, options) {
+  const cwd = options.cwd || process.cwd();
+  const project = findProject(cwd);
+  if (!project) {
+    out.error(`No package.json in ${cwd} or any folder above it, so there is nothing to upgrade.`);
+    return 1;
+  }
+  const { planUpgrade } = require("../lib/upgrade");
+  let plan;
+  try {
+    plan = await planUpgrade({ project, names: args.targets, env: options.env || process.env, ...(options.fetchJson ? { fetchJson: options.fetchJson } : {}) });
+  } catch (error) {
+    out.error(`${out.red("Could not check the registry:")} ${error.message}`);
+    return 1;
+  }
+  const pm = args.packageManager || findPackageManager({ cwd, env: options.env }).name;
+  const moving = plan.packages.filter((item) => item.status === "upgrade");
+  const commands = [];
+  for (const dev of [false, true]) {
+    for (const exact of [false, true]) {
+      const specs = moving.filter((item) => item.dev === dev && (item.style === "exact") === exact).map((item) => `${item.name}@${item.spec}`);
+      if (specs.length > 0) commands.push(installCommand(pm, specs, { dev, exact }));
+    }
+  }
+
+  if (args.json) {
+    out.log(JSON.stringify({ ...plan, packageManager: pm, commands: commands.map(([cmd, cmdArgs]) => [cmd, ...cmdArgs].join(" ")) }, null, 2));
+    return plan.failed.length > 0 || plan.unknown.length > 0 ? 1 : 0;
+  }
+
+  if (plan.unknown.length > 0) {
+    out.error(`Not in package.json: ${plan.unknown.join(", ")}.`);
+    return 1;
+  }
+  if (plan.packages.length === 0 && plan.failed.length === 0) {
+    out.log("No @editora packages from the registry in package.json: nothing to upgrade.");
+    return 0;
+  }
+
+  out.log("");
+  out.log(`${out.bold("Upgrading")} the @editora packages in ${project.json.name || path.basename(project.dir)}`);
+  out.log("");
+  const width = Math.max(...plan.packages.map((item) => item.name.length), ...plan.failed.map((item) => item.name.length)) + 3;
+  const from = Math.max(...plan.packages.map((item) => item.range.length)) + 2;
+  for (const item of plan.packages) {
+    if (item.status === "current") {
+      out.log(`  ${pad(item.name, width)}${pad(item.range, from)}    ${out.dim("up to date")}`);
+      continue;
+    }
+    const note = item.breaking ? out.yellow("  breaking") : "";
+    out.log(`  ${out.cyan(pad(item.name, width))}${pad(item.range, from)}->  ${item.spec}${note}`);
+  }
+  for (const item of plan.failed) out.log(`  ${pad(item.name, width)}${out.red(`could not check: ${item.error}`)}`);
+
+  const breaking = moving.filter((item) => item.breaking);
+  if (breaking.length > 0) {
+    out.log("");
+    out.log(`${out.yellow("Note:")} ${breaking.map((item) => item.name).join(", ")} ${breaking.length > 1 ? "move" : "moves"} to a new major (or a new 0.x minor), which can change APIs. Read the changelog before you ship.`);
+  }
+
+  if (moving.length === 0) {
+    out.log("");
+    out.log(out.green("Everything is on its latest release."));
+    return plan.failed.length > 0 ? 1 : 0;
+  }
+
+  out.log("");
+  out.log(`Installing with ${out.bold(pm)}:`);
+  for (const [cmd, cmdArgs] of commands) out.log(`  ${[cmd, ...cmdArgs].join(" ")}`);
+  if (args.dryRun) {
+    out.log("");
+    out.log(out.yellow("Dry run: nothing was installed."));
+    return plan.failed.length > 0 ? 1 : 0;
+  }
+  for (const [cmd, cmdArgs] of commands) {
+    out.log("");
+    const result = spawnInstall(cmd, cmdArgs, { ...options, cwd: project.dir });
+    if (result.error) {
+      out.error(`Could not run ${cmd}: ${result.error.message}`);
+      return 1;
+    }
+    const status = result.status == null ? 1 : result.status;
+    if (status !== 0) {
+      out.error(`${out.red("The install failed")} (${cmd} exited with status ${status}).`);
+      return status;
+    }
+  }
+  out.log(out.green("Upgraded."));
+  out.log("");
+  out.log(`Check the result with ${out.cyan("npx @editora/cli doctor")}.`);
+  if (require("fs").existsSync(path.join(project.dir, "editora.json"))) {
+    out.log(`Copied components keep their own copy of the source: ${out.cyan("npx @editora/cli update")} brings them up to date.`);
+  }
+  return plan.failed.length > 0 ? 1 : 0;
+}
 
 async function diff(out, args, options) {
   const cwd = options.cwd || process.cwd();

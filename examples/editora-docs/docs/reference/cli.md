@@ -21,6 +21,7 @@ npx @editora/cli add editor --dry-run        # show what it would do, install no
 npx @editora/cli add editor --write          # also add the stylesheet imports to src/main.tsx (or app/layout.tsx...)
 npx @editora/cli add button --copy           # copy the source into your project to own it
 npx @editora/cli doctor                      # check versions, duplicate copies, styles, React and SSR setup
+npx @editora/cli upgrade                     # every @editora package to its latest release, in one install
 npx @editora/cli mcp                         # MCP server for AI coding tools (see AI Usage)
 ```
 
@@ -121,6 +122,13 @@ For each copied file, `diff` compares three versions: the one written when it wa
 | `+` | new | Upstream now needs a file you do not have. |
 
 For every file that differs, a unified diff from yours to upstream follows. `--json` prints the report as JSON. `diff` uses the same source as the copy: the registry recorded in `editora.json`, or `--source <checkout>`.
+
+## Upgrade every package together (`upgrade`)
+
+`npx @editora/cli upgrade` moves every `@editora` package in `package.json` to its latest release in one install, so
+packages released together (`core`, `plugins`, `react`, `themes`) stay in step. It keeps each range's style (`^`, `~`,
+exact), skips `workspace:` and `file:` ranges, and flags moves to a new major or a new 0.x minor as breaking.
+`--dry-run` prints the plan; `upgrade core react` upgrades only those.
 
 ## Your own registry (`registry build`)
 
