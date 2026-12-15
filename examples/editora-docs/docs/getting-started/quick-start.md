@@ -8,6 +8,18 @@ keywords: [quick start, react, web component]
 
 Quick bootstrap for Editora in React and web component apps.
 
+## Start a new project
+
+```bash
+npm create editora@latest
+```
+
+It asks for a folder and a starter (a page with the rich text editor, or a whole React, Vue, Angular, Svelte or
+Express app), installs it, and prints the command that runs it. See [create-editora](../reference/create-editora.md).
+
+To add Editora to a project you already have, use the [CLI](../reference/cli.md) (`npx @editora/cli add editor`) or the
+snippets below.
+
 ## React quick start
 
 ```tsx

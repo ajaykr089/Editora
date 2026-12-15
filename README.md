@@ -28,6 +28,14 @@
 
 ## Quick start
 
+Start a new app with the editor already set up (or a whole React, Vue, Angular, Svelte or Express app around it):
+
+```bash
+npm create editora@latest
+```
+
+Or add it to the React app you have:
+
 ```bash
 npm install @editora/react @editora/core @editora/plugins @editora/themes react react-dom
 ```
@@ -223,6 +231,8 @@ Use the enterprise preset when you need advanced workflows (all free + customiza
 - **Regenerate Registry:** `npm run generate:components`
 
 ### CLI Quick Add
+
+New project: `npm create editora@latest` ([create-editora](./packages/create-editora/README.md)). In a project you have:
 
 ```bash
 npx @editora/cli add button

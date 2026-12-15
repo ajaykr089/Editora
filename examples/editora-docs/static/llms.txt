@@ -57,6 +57,8 @@ Authoring rules for AI-generated snippets:
 4. Do not use placeholder/fake tags (for example, <EnterpriseClinicalAccordion />).
 5. Return runnable snippets with complete imports.
 
+New project with Editora set up: npm create editora@latest [folder] [editor|react|vue|angular|svelte|express] (create-editora; editor = a React + Vite page with the rich text editor). Docs: https://editora-ecosystem.netlify.app/docs/reference/create-editora
+
 CLI quick-add commands:
 - npx @editora/cli init (detects the project and framework, asks what to set up, installs it)
 - npx @editora/cli add button
