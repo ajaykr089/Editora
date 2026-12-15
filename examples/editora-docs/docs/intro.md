@@ -14,6 +14,10 @@ In the editor: [find and replace](./plugins/find-replace.md) and [Markdown typin
 In the UI kit: 26 new components, 21 headless hooks, `asChild`, 13 copyable blocks, `editora diff`, Vue and Svelte typings and a theme builder. See [What's new](./whats-new.md), or start with a [tutorial](./tutorials/build-pages-from-blocks.md).
 :::
 
+## Coming from another editor?
+
+Side-by-side comparisons with licences, prices and setup code, including when the other editor is the better choice: [TinyMCE vs Tiptap](./compare/tinymce-vs-tiptap.md), [TinyMCE vs CKEditor 5](./compare/tinymce-vs-ckeditor.md), [TinyMCE vs Lexical](./compare/tinymce-vs-lexical.md), [Lexical vs Tiptap](./compare/lexical-vs-tiptap.md) and [CKEditor vs Quill](./compare/ckeditor-vs-quill.md), or the alternatives to [TinyMCE](./compare/tinymce-alternatives.md), [Tiptap](./compare/tiptap-alternatives.md) and [CKEditor](./compare/ckeditor-alternatives.md).
+
 ## Ecosystem packages
 
 - `@editora/core`

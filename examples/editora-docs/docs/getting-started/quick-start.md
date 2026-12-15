@@ -52,6 +52,10 @@ Note: plugin UI surfaces (tables, dialogs, pickers) are styled by `@editora/plug
 - Confirm placeholder appears only when content is empty.
 - Confirm theme CSS is loaded before first render.
 
+## Switching from TinyMCE, CKEditor, Tiptap or Lexical
+
+Editora reads and writes HTML, so content saved by TinyMCE, CKEditor or Quill loads as it is. Tiptap and Lexical JSON can be converted with [@editora/rich-text-convert](../content-tools/rich-text-convert.md). For how the editors differ, see [Compare editors](/docs/category/compare-editors) and [Editora vs alternatives](./alternatives.md).
+
 ## Next
 
 - Add plugins from `Editor > Plugins`.
