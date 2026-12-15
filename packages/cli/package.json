@@ -37,8 +37,8 @@
     "build": "node ./scripts/build.js",
     "dev": "node -e \"console.log('editora cli: no dev server')\"",
     "clean": "node -e \"console.log('editora cli: no artifacts to clean')\"",
-    "lint": "node --check ./bin/editora.js && node --check ./lib/registry.js && node --check ./lib/project.js && node --check ./lib/copy.js && node --check ./lib/copy-index.js && node --check ./lib/mcp.js && node --check ./lib/shadcn.js && node --check ./lib/entry-imports.js && node --check ./scripts/build.js && node --check ./scripts/mcp-server-json.js",
-    "test": "node --test ./test/cli.test.js ./test/features.test.js ./test/copy.test.js ./test/mcp.test.js ./test/registry-diff.test.js ./test/shadcn.test.js ./test/mcp-server-json.test.js ./test/entry-imports.test.js",
+    "lint": "node --check ./bin/editora.js && node --check ./lib/registry.js && node --check ./lib/project.js && node --check ./lib/copy.js && node --check ./lib/copy-index.js && node --check ./lib/mcp.js && node --check ./lib/shadcn.js && node --check ./lib/entry-imports.js && node --check ./lib/doctor.js && node --check ./scripts/build.js && node --check ./scripts/mcp-server-json.js",
+    "test": "node --test ./test/cli.test.js ./test/features.test.js ./test/copy.test.js ./test/mcp.test.js ./test/registry-diff.test.js ./test/shadcn.test.js ./test/mcp-server-json.test.js ./test/entry-imports.test.js ./test/doctor.test.js",
     "prepublishOnly": "npm test",
     "mcp:server-json": "node ./scripts/mcp-server-json.js"
   },

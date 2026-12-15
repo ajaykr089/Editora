@@ -20,6 +20,7 @@ npx @editora/cli list date                   # every name, or a search
 npx @editora/cli add editor --dry-run        # show what it would do, install nothing
 npx @editora/cli add editor --write          # also add the stylesheet imports to src/main.tsx (or app/layout.tsx...)
 npx @editora/cli add button --copy           # copy the source into your project to own it
+npx @editora/cli doctor                      # check versions, duplicate copies, styles, React and SSR setup
 npx @editora/cli mcp                         # MCP server for AI coding tools (see AI Usage)
 ```
 
@@ -138,6 +139,48 @@ npx @editora/cli add Badge block-hero --copy --registry https://acme.example.com
 - `block-hero.tsx` is the block `block-hero`, described by its first `// block: …` line.
 
 A file is copied with everything it imports, at the same path under the project's copy folder. Each file is checked against its hash, so a server serving something else is refused. `--base-url <url>` says where the files are when they are not served next to the index, and `--out <file>` writes the index somewhere else. An import that cannot be found inside the folder is reported as a warning. People copying from a registry other than Editora's are told so, and are asked to read the code before they run it.
+
+## Check a project (`doctor`)
+
+`editora doctor` checks the project in the current folder and prints the command that fixes each problem:
+
+```text
+$ npx @editora/cli doctor
+
+Editora doctor  my-app (Vite + React)
+
+  ✔ Installed           4 @editora packages, all installed
+  ✖ Versions            2 mismatches
+                        @editora/plugins 1.4.3 needs @editora/core ^1.5.2; 1.4.0 is installed
+                        @editora/react 1.2.1 needs @editora/core ^1.5.2; 1.4.0 is installed
+                        Fix: npm install @editora/core@^1.5.2
+  ✔ One copy each       no package that defines custom elements is installed twice
+  ✔ React               react and react-dom 19.2.0
+  ! Styles              1 stylesheet is not imported
+                        @editora/react needs @editora/plugins/styles.css, which no file imports
+                        Without it the editor renders unstyled: no toolbar layout, no theme.
+                        Fix: npx @editora/cli add editor --write
+  - Server Components   not a Next.js app
+
+1 problem and 1 warning.
+```
+
+What it checks:
+
+- **Installed:** every `@editora/*` package in `package.json` is in `node_modules`.
+- **Versions:** what is installed matches `package.json`, and every `@editora` package has the peers it needs
+  (`@editora/react` and `@editora/core`, for example), in the versions it asks for.
+- **One copy each:** `@editora/ui-core`, `@editora/core`, `@editora/toast` and `@editora/light-code-editor` define custom
+  elements, and a tag can only be defined once, so two versions of one of them in an app break the other's components.
+  It follows what your app actually loads (nested `node_modules`, pnpm's store), not every copy on disk.
+- **React:** the packages that use React have `react` and `react-dom`, of one version.
+- **Styles:** the stylesheets the editor, the Markdown editor or the code editor need are imported somewhere in your
+  source (a JS import or a CSS `@import`). This one is a warning: the doctor cannot see a stylesheet loaded some other way.
+- **Server Components (Next.js):** files under `app/` that import `@editora/react` or `@editora/markdown-editor` start
+  with `'use client'`. A warning too, since a file without it is fine when only Client Components import it.
+
+It only reads: `package.json`, `node_modules` and your source files. It exits with status 1 when a check fails
+(warnings do not count), so it can run in CI, and `--json` prints the report for scripts and AI tools.
 
 ## Names
 
