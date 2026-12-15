@@ -14,7 +14,7 @@ export type LoginBlockProps = {
   providers?: LoginProvider[];
   /** A message for the whole form, such as "That email and password do not match an account." */
   error?: string;
-  /** Messages for single fields, shown under them: { email: '...' }. */
+  /** Messages for single fields, shown under them until the user edits the field: { email: '...' }. */
   errors?: Partial<Record<'email' | 'password', string>>;
   /** Where the "Create one" link goes. */
   signUpHref?: string;
@@ -25,6 +25,24 @@ export type LoginBlockProps = {
 };
 
 const PROVIDER_LABEL: Record<LoginProvider, string> = { google: 'Google', github: 'GitHub' };
+
+/** The messages in `errors`, each hidden once the user edits its field, until new errors arrive or the form is sent again. */
+function useFieldErrors<F extends string>(errors: Partial<Record<F, string>>) {
+  const key = JSON.stringify(errors);
+  const [edited, setEdited] = React.useState<{ key: string; fields: F[] }>({ key: '', fields: [] });
+  const fields = edited.key === key ? edited.fields : [];
+  return {
+    error: (field: F) => (fields.includes(field) ? undefined : errors[field]),
+    edited: (field: F) => () => {
+      if (!errors[field]) return;
+      setEdited((current) => {
+        const done = current.key === key ? current.fields : [];
+        return done.includes(field) ? current : { key, fields: [...done, field] };
+      });
+    },
+    reset: () => setEdited({ key: '', fields: [] }),
+  };
+}
 
 /** A sign-in card: email and password, remember me, OAuth providers, links to sign up and reset. */
 export function LoginBlock({
@@ -38,9 +56,11 @@ export function LoginBlock({
   defaultEmail,
 }: LoginBlockProps) {
   const [pending, setPending] = React.useState(false);
+  const fieldErrors = useFieldErrors(errors);
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    fieldErrors.reset();
     setPending(true);
     try {
       await onSubmit?.({ email: String(data.get('email') || ''), password: String(data.get('password') || ''), remember: data.get('remember') != null });
@@ -68,8 +88,8 @@ export function LoginBlock({
               <Separator label="or" />
             </>
           ) : null}
-          <Input name="email" type="email" label="Email" placeholder="you@example.com" required autoComplete="email" defaultValue={defaultEmail} error={errors.email} validation={errors.email ? 'error' : undefined} />
-          <Input name="password" type="password" label="Password" required autoComplete="current-password" error={errors.password} validation={errors.password ? 'error' : undefined} />
+          <Input name="email" type="email" label="Email" placeholder="you@example.com" required autoComplete="email" defaultValue={defaultEmail} error={fieldErrors.error('email')} onInput={fieldErrors.edited('email')} />
+          <Input name="password" type="password" label="Password" required autoComplete="current-password" error={fieldErrors.error('password')} onInput={fieldErrors.edited('password')} />
           <Flex style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <Checkbox name="remember">Remember me</Checkbox>
             {resetHref ? <a href={resetHref} style={{ ...LINK, fontSize: 'var(--ui-font-size-sm, 13px)' }}>Forgot password?</a> : null}
