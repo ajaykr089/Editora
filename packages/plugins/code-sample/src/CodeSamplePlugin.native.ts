@@ -213,7 +213,7 @@ function createCodeSampleDialog(
     <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};">
       ${isEditing ? 'Edit Code Sample' : 'Insert Code Sample'}
     </h2>
-    <button class="rte-code-close-btn" style="background: none; border: none; font-size: 28px; color: ${palette.mutedText}; cursor: pointer; padding: 0; width: 32px; height: 32px;">×</button>
+    <button type="button" class="rte-code-close-btn" style="background: none; border: none; font-size: 28px; color: ${palette.mutedText}; cursor: pointer; padding: 0; width: 32px; height: 32px;">×</button>
   `;
 
   // Body
@@ -290,7 +290,7 @@ function createCodeSampleDialog(
     gap: 12px;
   `;
   footer.innerHTML = `
-    <button class="rte-code-cancel-btn" style="
+    <button type="button" class="rte-code-cancel-btn" style="
       padding: 10px 16px;
       border: none;
       border-radius: 4px;
@@ -300,7 +300,7 @@ function createCodeSampleDialog(
       background: ${palette.cancelBg};
       color: ${palette.cancelText};
     ">Cancel</button>
-    <button class="rte-code-save-btn" style="
+    <button type="button" class="rte-code-save-btn" style="
       padding: 10px 16px;
       border: none;
       border-radius: 4px;

@@ -329,7 +329,7 @@ function renderDialogContent(): void {
   dialogElement.innerHTML = `
     <div class="rte-dialog-header">
       <h2>Insert Template</h2>
-      <button class="rte-dialog-close" aria-label="Close">✕</button>
+      <button type="button" class="rte-dialog-close" aria-label="Close">✕</button>
     </div>
 
     <div class="rte-dialog-body">
@@ -345,7 +345,7 @@ function renderDialogContent(): void {
       <!-- Category Tabs -->
       <div class="rte-tabs">
         ${categories.map(cat => `
-          <button class="rte-tab ${selectedCategory === cat ? 'active' : ''}" data-category="${cat}">
+          <button type="button" class="rte-tab ${selectedCategory === cat ? 'active' : ''}" data-category="${cat}">
             ${cat}
           </button>
         `).join('')}
@@ -386,8 +386,8 @@ function renderDialogContent(): void {
     </div>
 
     <div class="rte-dialog-footer">
-      <button class="rte-button-secondary rte-cancel-btn">Cancel</button>
-      <button class="rte-button-primary rte-insert-btn" ${!selectedTemplate ? 'disabled' : ''}>
+      <button type="button" class="rte-button-secondary rte-cancel-btn">Cancel</button>
+      <button type="button" class="rte-button-primary rte-insert-btn" ${!selectedTemplate ? 'disabled' : ''}>
         ${insertMode === 'insert' ? 'Insert' : 'Replace'}
       </button>
     </div>
@@ -410,8 +410,8 @@ function renderWarningDialog(): void {
       <p>This will replace your current document content. Continue?</p>
     </div>
     <div class="rte-dialog-footer">
-      <button class="rte-button-secondary rte-cancel-warning-btn">Cancel</button>
-      <button class="rte-button-primary rte-confirm-replace-btn">Replace</button>
+      <button type="button" class="rte-button-secondary rte-cancel-warning-btn">Cancel</button>
+      <button type="button" class="rte-button-primary rte-confirm-replace-btn">Replace</button>
     </div>
   `;
 

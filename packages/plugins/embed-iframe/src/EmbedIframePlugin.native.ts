@@ -503,8 +503,8 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
     <div class="rte-dialog-body">
       <div class="rte-vertical-tabs">
         <div class="rte-tab-buttons">
-          <button class="rte-tab-button active" data-tab="general">General</button>
-          <button class="rte-tab-button" data-tab="advanced">Advanced</button>
+          <button type="button" class="rte-tab-button active" data-tab="general">General</button>
+          <button type="button" class="rte-tab-button" data-tab="advanced">Advanced</button>
         </div>
         <div class="rte-tab-content">
           <div class="rte-tab-panel" data-panel="general" style="display: block;">

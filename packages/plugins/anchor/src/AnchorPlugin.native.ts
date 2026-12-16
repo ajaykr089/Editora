@@ -275,6 +275,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   title.textContent = mode === 'add' ? 'Add Anchor' : 'Edit Anchor';
   
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.textContent = '✕';
   closeBtn.style.cssText = `
     background: none;
@@ -358,6 +359,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   `;
   
   const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
   cancelBtn.textContent = 'Cancel';
   cancelBtn.style.cssText = `
     padding: 8px 16px;
@@ -374,6 +376,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   cancelBtn.onmouseout = () => cancelBtn.style.background = palette.cancelBg;
   
   const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
   saveBtn.textContent = mode === 'add' ? 'Add Anchor' : 'Save Changes';
   saveBtn.style.cssText = `
     padding: 8px 16px;

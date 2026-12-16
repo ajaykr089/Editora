@@ -817,6 +817,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   title.style.fontWeight = '700';
   title.textContent = runtimeConfig.dialog.title;
   const closeButton = document.createElement('button');
+  closeButton.type = 'button';
   closeButton.className = 'rte-merge-tag-close';
   closeButton.setAttribute('aria-label', 'Close');
   closeButton.style.background = 'none';

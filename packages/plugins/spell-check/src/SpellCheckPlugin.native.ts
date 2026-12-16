@@ -1184,7 +1184,7 @@ function updateSidePanel(precomputedIssues?: SpellCheckIssue[]): void {
         <h3 class="rte-spellcheck-title">Spell Check</h3>
         <p class="rte-spellcheck-subtitle">Review suggestions and resolve issues quickly</p>
       </div>
-      <button class="rte-spellcheck-close" aria-label="Close spell check panel">✕</button>
+      <button type="button" class="rte-spellcheck-close" aria-label="Close spell check panel">✕</button>
     </div>
     
     <div class="rte-spellcheck-stats">

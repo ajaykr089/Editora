@@ -223,7 +223,7 @@ function createColorPicker(button: HTMLElement): void {
   colorPickerElement.innerHTML = `
     <div class="rte-color-picker-header">
       <span class="rte-color-picker-title">Text Color</span>
-      <button class="rte-color-picker-close" aria-label="Close">×</button>
+      <button type="button" class="rte-color-picker-close" aria-label="Close">×</button>
     </div>
     
     <div class="rte-color-picker-body">
@@ -239,6 +239,7 @@ function createColorPicker(button: HTMLElement): void {
         <div class="rte-color-palette">
           ${PRESET_COLORS.map(color => `
             <button
+              type="button"
               class="rte-color-swatch ${selectedColor === color ? 'selected' : ''}"
               style="background-color: ${color}; ${color === '#ffffff' ? 'border: 1px solid #ccc;' : ''}"
               data-color="${color}"

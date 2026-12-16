@@ -113,12 +113,12 @@ function createEmojiDialog(editorContent: HTMLElement): void {
   dialog.innerHTML = `
     <div class="rte-dialog-header emojis-header">
       <h3>Insert Emojis</h3>
-      <button class="rte-dialog-close emojis-close">×</button>
+      <button type="button" class="rte-dialog-close emojis-close">×</button>
     </div>
     <div class="rte-dialog-body emojis-content">
       <div class="emojis-tabs">
         ${categories.map(category => `
-          <button class="emojis-tab ${category === activeTab ? 'active' : ''}" data-category="${category}">
+          <button type="button" class="emojis-tab ${category === activeTab ? 'active' : ''}" data-category="${category}">
             ${emojisSets[category].name}
           </button>
         `).join('')}
@@ -239,7 +239,7 @@ function renderEmojiGrid(category: EmojiCategory, search: string): string {
   }
 
   return emojis.map((emoji) => `
-    <button 
+    <button type="button" 
       class="emojis-item" 
       title="Insert ${emoji}"
       data-emoji="${emoji}"

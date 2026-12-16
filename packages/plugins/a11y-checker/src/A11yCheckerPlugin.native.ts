@@ -605,6 +605,7 @@ const createA11yDialog = () => {
   scoreDisplay.textContent = `${score}/100`;
   
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.textContent = '✕';
   closeBtn.style.cssText = `
     background: none;
@@ -732,6 +733,7 @@ const createA11yDialog = () => {
       
       if (issue.fixable) {
         const fixBtn = document.createElement('button');
+        fixBtn.type = 'button';
         fixBtn.textContent = `🔧 ${issue.fixLabel || 'Auto-fix'}`;
         fixBtn.style.cssText = `
           background: ${palette.fixBtn};

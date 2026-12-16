@@ -531,7 +531,7 @@ export const CodePlugin = (): Plugin => ({
         header.innerHTML = `
           <h2 id="source-editor-title">Source Editor</h2>
           <div class="rte-source-editor-header-toolbar">
-            <button class="rte-source-editor-toolbar-btn theme-toggle-btn" title="Switch theme">
+            <button type="button" class="rte-source-editor-toolbar-btn theme-toggle-btn" title="Switch theme">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="5"/>
                 <line x1="12" y1="1" x2="12" y2="3"/>
@@ -544,7 +544,7 @@ export const CodePlugin = (): Plugin => ({
                 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
               </svg>
             </button>
-            <button class="rte-source-editor-toolbar-btn readonly-toggle-btn" title="Toggle read-only">
+            <button type="button" class="rte-source-editor-toolbar-btn readonly-toggle-btn" title="Toggle read-only">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -552,12 +552,12 @@ export const CodePlugin = (): Plugin => ({
             </button>
           </div>
           <div class="rte-source-editor-header-actions">
-            <button class="rte-source-editor-fullscreen-btn" title="Toggle fullscreen">
+            <button type="button" class="rte-source-editor-fullscreen-btn" title="Toggle fullscreen">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
               </svg>
             </button>
-            <button class="rte-source-editor-close-btn" aria-label="Close source editor">
+            <button type="button" class="rte-source-editor-close-btn" aria-label="Close source editor">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"/>
                 <line x1="6" y1="6" x2="18" y2="18"/>
@@ -592,8 +592,8 @@ export const CodePlugin = (): Plugin => ({
             <span class="unsaved-changes" style="display: none;">• Unsaved changes</span>
           </div>
           <div class="rte-source-editor-footer-actions">
-            <button class="rte-source-editor-btn rte-source-editor-btn-cancel">Cancel</button>
-            <button class="rte-source-editor-btn rte-source-editor-btn-save">Save</button>
+            <button type="button" class="rte-source-editor-btn rte-source-editor-btn-cancel">Cancel</button>
+            <button type="button" class="rte-source-editor-btn rte-source-editor-btn-save">Save</button>
           </div>
         `;
 

@@ -494,12 +494,12 @@ const showSpecialCharactersDialog = (editorContent?: HTMLElement | null): void =
   dialog.innerHTML = `
     <div class="special-characters-header">
       <h2>Insert Special Characters</h2>
-      <button class="special-characters-close">×</button>
+      <button type="button" class="special-characters-close">×</button>
     </div>
     <div class="special-characters-content">
       <div class="special-characters-tabs">
         ${(Object.keys(characterSets) as CharacterCategory[]).map(category => `
-          <button class="special-characters-tab ${activeTab === category ? 'active' : ''}" data-category="${category}">
+          <button type="button" class="special-characters-tab ${activeTab === category ? 'active' : ''}" data-category="${category}">
             ${characterSets[category].name}
           </button>
         `).join('')}
