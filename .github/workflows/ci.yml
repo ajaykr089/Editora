@@ -44,6 +44,10 @@ jobs:
       - name: Check shipped CSS survives app build pipelines
         run: npm run check:shipped-css
 
+      # A <button> without a type submits the page form the editor sits in.
+      - name: Check every editor button has a type
+        run: npm run check:button-types
+
       - name: Run linter
         run: npm run lint
       
