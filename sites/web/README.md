@@ -123,9 +123,18 @@ The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STOR
 - `scripts/ai-files.mjs` writes `/llms.txt`, `/llms-full.txt` and a Markdown version of each page
   (`/index.md`, `/components.md`...), linked from each page's head. robots.txt names the major AI crawlers.
 
+## Hosting
+
+https://editorakit.dev is a Cloudflare Worker that only serves static files (`wrangler.jsonc`). Cloudflare builds
+it from `main` with `npm ci && npm run build` in `sites/web`, then runs `npx wrangler deploy`. `public/_headers`
+sets the response headers; `scripts/legacy.mjs` writes `_redirects`. Cloudflare serves pages without `.html`,
+and redirects `/page` to `/page/` when the page is a folder.
+
+The old Netlify site, editora-free.netlify.app, still builds from this folder, but `netlify.toml` turns it into
+one rule that sends every address to the same path on editorakit.dev.
+
 ## Before this replaces the live site
 
-- Point the Netlify site's base directory at `sites/web` (see `netlify.toml`).
 - `src/shell/tabs-scroll-shim.ts` stops `<ui-tabs>` from scrolling the page on load (fixed in ui-core on branch
   `fix/ui-tabs-page-scroll`). Delete it and its import in `entry-client.tsx` after upgrading to a ui-core release
   with that fix.
