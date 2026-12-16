@@ -763,6 +763,18 @@ const showMathDialog = async (
     targetEditor?.dispatchEvent(new Event('input', { bubbles: true }));
 
     closeDialog();
+    // Typing goes on after the formula. The caret used to land at the start of the editor, so the next word went
+    // there.
+    const placed = mathEl.isConnected ? mathEl : null;
+    if (placed && targetEditor) {
+      targetEditor.focus({ preventScroll: true });
+      const after = document.createRange();
+      after.setStartAfter(placed);
+      after.collapse(true);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(after);
+    }
   };
 
   closeBtn.addEventListener('click', closeDialog);

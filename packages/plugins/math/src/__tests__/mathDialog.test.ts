@@ -252,6 +252,18 @@ describe('switching between LaTeX and MathML', () => {
     expect(card.querySelector('mfrac')).toBeNull();
   });
 
+  it('leaves the caret after the inserted formula', async () => {
+    const dialog = await open();
+    type(dialog, 'x^{2}');
+    insert(dialog).click();
+    const formula = editor.querySelector('[data-math-formula]')!;
+    const range = window.getSelection()!.getRangeAt(0);
+    expect(range.collapsed).toBe(true);
+    const marker = document.createRange();
+    marker.setStartAfter(formula);
+    expect(range.compareBoundaryPoints(Range.START_TO_START, marker)).toBe(0);
+  });
+
   it('still takes a LaTeX formula with a less-than sign', async () => {
     const dialog = await open();
     type(dialog, 'a < b');
