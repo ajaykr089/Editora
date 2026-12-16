@@ -222,3 +222,31 @@ describe('media manager output', () => {
     expect(result).toContain('<figcaption');
   });
 });
+
+describe('formulas', () => {
+  it('keeps a MathML formula through the input sanitizer', () => {
+    const html =
+      '<p><span class="math-formula" data-math-format="mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow></math></span></p>';
+    const out = sanitizeInputHTML(html);
+    expect(out).toContain('<mfrac><mi>a</mi><mi>b</mi></mfrac>');
+    expect(out).toContain('display="inline"');
+  });
+
+  it('keeps everything KaTeX writes for a LaTeX formula', async () => {
+    const katex = (await import('katex')).default;
+    const rendered = katex.renderToString('\\sqrt{x} + \\overrightarrow{AB}', { throwOnError: false });
+    const out = sanitizeInputHTML(`<p><span class="math-formula">${rendered}</span></p>`);
+    expect(out).toContain('<annotation encoding="application/x-tex">');
+    expect(out).toMatch(/<svg[^>]*viewBox=/);
+    expect(out).toMatch(/<path d="M/);
+    expect(out.match(/<svg/g)?.length).toBe(rendered.match(/<svg/g)?.length);
+  });
+
+  it('still drops scripts and handlers inside math and svg', () => {
+    const html =
+      '<math><mi onclick="alert(1)">x</mi><mtext><img src=x onerror="alert(1)"></mtext></math>' +
+      '<svg><script>alert(1)</script><foreignObject><p>x</p></foreignObject><use href="#a"></use><path d="M0 0" onload="alert(1)"></path></svg>';
+    const out = sanitizeInputHTML(html);
+    expect(out).not.toMatch(/onclick|onerror|onload|<script|foreignObject|<use/i);
+  });
+});

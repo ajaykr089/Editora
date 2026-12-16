@@ -33,6 +33,13 @@ export interface SecurityConfig {
   sanitizeOnInput?: boolean;
 }
 
+const MATH_TAGS = [
+  'math', 'semantics', 'annotation', 'mrow', 'mi', 'mn', 'mo', 'ms', 'mtext', 'mspace', 'mfrac', 'msqrt', 'mroot',
+  'msup', 'msub', 'msubsup', 'munder', 'mover', 'munderover', 'mmultiscripts', 'mprescripts', 'none', 'mstyle',
+  'mpadded', 'mphantom', 'menclose', 'mtable', 'mtr', 'mtd', 'mlabeledtr', 'mfenced',
+  'svg', 'path', 'line',
+];
+
 const DEFAULT_ALLOWED_TAGS = [
   'p', 'br', 'strong', 'em', 'u', 's', 'strike', 'del', 'b', 'i',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -44,7 +51,12 @@ const DEFAULT_ALLOWED_TAGS = [
   // A captioned image or video (the media manager's output). Neither carries behaviour of its own.
   'figure', 'figcaption',
   'sup', 'sub',
-  'hr'
+  'hr',
+  // Formulas (the math plugin). Without these every edit removed a MathML formula's content, and a LaTeX
+  // formula lost the MathML copy KaTeX writes for screen readers and the SVG it draws root signs, arrows and
+  // braces with. Presentation MathML only, and of SVG only the three shape elements KaTeX uses: no
+  // <foreignObject>, <use>, <animate> or scripting, and DOMPurify still checks every namespace change.
+  ...MATH_TAGS,
   // 'iframe' is deliberately not in the default allowlist. Arbitrary pasted
   // or typed content should not be able to silently embed an iframe - that's
   // a real vector (e.g. pasting from a compromised page). The editor's
@@ -71,6 +83,16 @@ const DEFAULT_ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   // additionalAllowedTags), restoring the attributes that make an inserted
   // iframe actually usable (src, sizing, fullscreen, scrolling/border).
   iframe: ['src', 'width', 'height', 'name', 'title', 'frameborder', 'scrolling', 'allowfullscreen', 'longdesc', 'allow'],
+  // MathML presentation attributes (what KaTeX writes, and what the math plugin's MathML input allows).
+  math: [
+    'xmlns', 'display', 'displaystyle', 'mathvariant', 'mathsize', 'mathcolor', 'mathbackground', 'scriptlevel',
+    'fence', 'separator', 'stretchy', 'symmetric', 'lspace', 'rspace', 'largeop', 'movablelimits', 'accent',
+    'accentunder', 'open', 'close', 'separators', 'linethickness', 'columnalign', 'rowalign', 'columnspacing',
+    'rowspacing', 'columnlines', 'rowlines', 'frame', 'notation', 'width', 'height', 'depth', 'voffset', 'minsize',
+    'maxsize', 'form', 'encoding',
+  ],
+  // The SVG KaTeX draws stretchy symbols with.
+  svg: ['xmlns', 'width', 'height', 'viewbox', 'preserveaspectratio', 'd', 'x1', 'y1', 'x2', 'y2', 'stroke-width'],
 };
 
 /**
