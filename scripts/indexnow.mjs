@@ -17,7 +17,7 @@ const KEY = "c86f8c8f7b314078e1dd2ba45a237a3a";
 const ENDPOINT = "https://api.indexnow.org/indexnow";
 const SITES = [
   "https://editora-ecosystem.netlify.app",
-  "https://editora-free.netlify.app",
+  "https://editorakit.dev",
 ];
 const BATCH = 10_000;
 

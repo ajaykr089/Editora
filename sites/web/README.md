@@ -1,4 +1,4 @@
-# editora-free.netlify.app
+# editorakit.dev
 
 The Editora home page, component gallery and playgrounds, built with Editora's own components.
 The design direction is in [`design/site-redesign/direction.html`](../../design/site-redesign/direction.html).
@@ -105,9 +105,9 @@ Every address is a build setting, so moving domains is configuration, not code:
 
 | Setting | Used for | Default |
 | --- | --- | --- |
-| `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editora-free.netlify.app` |
+| `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editorakit.dev` |
 | `DOCS_URL`, `STORYBOOK_URL` | links to the docs and Storybook | the current Netlify addresses |
-| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page (the defaults only apply on the default domain) | the editora-free tokens |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page | the old editora-free.netlify.app tokens, used only on that address (editorakit.dev is verified through DNS) |
 
 The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STORYBOOK_URL`), and Storybook reads
 `STORYBOOK_EDITORA_SITE_URL`.

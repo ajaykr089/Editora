@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const client = join(root, "dist/client");
 // Same default and setting as vite.config.ts.
 const SITE_URL = (
-  process.env.SITE_URL || "https://editora-free.netlify.app"
+  process.env.SITE_URL || "https://editorakit.dev"
 ).replace(/\/+$/, "");
 const DOCS_URL = (
   process.env.DOCS_URL || "https://editora-ecosystem.netlify.app"
@@ -281,8 +281,9 @@ function head(route, isNotFound) {
       .map((f) => `<link rel="stylesheet" href="/${f}">`),
   ];
   if (route.path === "/") {
-    // Search engine ownership checks. The defaults belong to editora-free.netlify.app; on another domain,
-    // set GOOGLE_SITE_VERIFICATION and BING_SITE_VERIFICATION to that domain's tokens.
+    // Search engine ownership checks. The built-in tokens belong to the old editora-free.netlify.app
+    // address. On any other domain set GOOGLE_SITE_VERIFICATION and BING_SITE_VERIFICATION, or verify
+    // the domain through DNS, as editorakit.dev is.
     const onDefault = SITE_URL === "https://editora-free.netlify.app";
     const google =
       process.env.GOOGLE_SITE_VERIFICATION ||

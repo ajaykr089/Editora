@@ -15,7 +15,7 @@ const site = fileURLToPath(new URL("..", import.meta.url));
 const which = process.argv[2] === "docs" ? "docs" : "site";
 const external = process.argv.includes("--external");
 const DOCS_HOST = (process.env.DOCS_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "");
-const SITE_HOST = (process.env.SITE_URL || "https://editora-free.netlify.app").replace(/\/+$/, "");
+const SITE_HOST = (process.env.SITE_URL || "https://editorakit.dev").replace(/\/+$/, "");
 const docsBuild = join(site, "../../examples/editora-docs/build");
 const root = which === "docs" ? docsBuild : join(site, "dist/client");
 const ownHost = which === "docs" ? DOCS_HOST : SITE_HOST;

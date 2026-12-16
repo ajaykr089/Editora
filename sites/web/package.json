@@ -2,7 +2,7 @@
   "name": "editora-site",
   "private": true,
   "version": "0.0.0",
-  "description": "editora-free.netlify.app: the Editora home page, component gallery and playgrounds.",
+  "description": "editorakit.dev: the Editora home page, component gallery and playgrounds.",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

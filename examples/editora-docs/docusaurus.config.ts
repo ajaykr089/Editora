@@ -29,7 +29,7 @@ const defaultStorybookUrl = "https://editora-ecosystem-storybook.netlify.app";
 const siteUrl = (process.env.DOCS_SITE_URL || defaultSiteUrl).replace(/\/+$/, "");
 const storybookUrl = (process.env.DOCS_STORYBOOK_URL || defaultStorybookUrl).replace(/\/+$/, "");
 // The Editora home page (components, blocks, playgrounds). Set EDITORA_SITE_URL when it moves to its own domain.
-const editoraUrl = (process.env.EDITORA_SITE_URL || "https://editora-free.netlify.app").replace(/\/+$/, "");
+const editoraUrl = (process.env.EDITORA_SITE_URL || "https://editorakit.dev").replace(/\/+$/, "");
 const siteTitle = process.env.DOCS_SITE_TITLE || "Editora";
 const siteDescription =
   process.env.DOCS_SITE_DESCRIPTION ||
