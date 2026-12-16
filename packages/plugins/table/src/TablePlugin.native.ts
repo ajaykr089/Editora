@@ -837,7 +837,7 @@ function ensureTableToolbarStylesInjected(): void {
   const style = document.createElement('style');
   style.id = 'rte-table-toolbar-styles';
   style.textContent = `
-    .table-toolbar {
+    .rte-table-toolbar {
       background: white;
       border: 1px solid #d0d0d0;
       border-radius: 4px;
@@ -849,18 +849,18 @@ function ensureTableToolbarStylesInjected(): void {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
       min-width: max-content;
     }
-    .toolbar-section {
+    .rte-table-toolbar-section {
       display: flex;
       align-items: center;
       gap: 2px;
     }
-    .toolbar-divider {
+    .rte-table-toolbar-divider {
       width: 1px;
       height: 20px;
       background: #e0e0e0;
       margin: 0 4px;
     }
-    .toolbar-icon-btn {
+    .rte-table-toolbar-btn {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -877,115 +877,115 @@ function ensureTableToolbarStylesInjected(): void {
       font-size: 14px;
       line-height: 1;
     }
-    .toolbar-icon-btn svg {
+    .rte-table-toolbar-btn svg {
       width: 16px;
       height: 16px;
     }
-    .toolbar-icon-btn:hover:not(:disabled) {
+    .rte-table-toolbar-btn:hover:not(:disabled) {
       background: #f0f0f0;
       border-color: #d0d0d0;
       color: #0066cc;
     }
-    .toolbar-icon-btn:active:not(:disabled) {
+    .rte-table-toolbar-btn:active:not(:disabled) {
       background: #e8f0ff;
       border-color: #0066cc;
       transform: scale(0.95);
     }
-    .toolbar-icon-btn:disabled {
+    .rte-table-toolbar-btn:disabled {
       opacity: 0.4;
       cursor: not-allowed;
       color: #ccc;
     }
-    .toolbar-icon-btn-danger {
+    .rte-table-toolbar-btn-danger {
       color: #d32f2f;
     }
-    .toolbar-icon-btn-danger:hover:not(:disabled) {
+    .rte-table-toolbar-btn-danger:hover:not(:disabled) {
       background: #fff3f3;
       border-color: #ffcccc;
       color: #d32f2f;
     }
-    .toolbar-icon-btn-danger:active:not(:disabled) {
+    .rte-table-toolbar-btn-danger:active:not(:disabled) {
       background: #ffebee;
     }
-    .toolbar-icon-btn-delete {
+    .rte-table-toolbar-btn-delete {
       color: #d32f2f;
     }
-    .toolbar-icon-btn-delete:hover:not(:disabled) {
+    .rte-table-toolbar-btn-delete:hover:not(:disabled) {
       background: #fff3f3;
       border-color: #ffcccc;
       color: #d32f2f;
     }
-    .toolbar-icon-btn-delete:active:not(:disabled) {
+    .rte-table-toolbar-btn-delete:active:not(:disabled) {
       background: #ffebee;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .table-toolbar,
-    .table-toolbar.rte-theme-dark {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar,
+    .rte-table-toolbar.rte-theme-dark {
       background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
       border-color: var(--editora-page-border, #4d596b);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-divider,
-    .table-toolbar.rte-theme-dark .toolbar-divider {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-divider,
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-divider {
       background: #4d596b;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn,
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn,
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn {
       color: var(--editora-page-text, #d7deea);
       border-color: transparent;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg,
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg,
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg {
       color: currentColor;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="#000" i],
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="#000000" i],
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="black" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="#000" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="#000000" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="black" i] {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="#000" i],
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="#000000" i],
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="black" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="#000" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="#000000" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="black" i] {
       stroke: currentColor !important;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="#000" i],
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="#000000" i],
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="black" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="#000" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="#000000" i],
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="black" i] {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="#000" i],
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="#000000" i],
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="black" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="#000" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="#000000" i],
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="black" i] {
       fill: currentColor !important;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:hover:not(:disabled),
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn:hover:not(:disabled) {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:hover:not(:disabled),
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:hover:not(:disabled) {
       background: var(--editora-page-button-hover, #3a4554);
       border-color: var(--editora-page-field-border, #607088);
       color: var(--editora-page-text, #f3f8ff);
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:active:not(:disabled),
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn:active:not(:disabled) {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:active:not(:disabled),
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:active:not(:disabled) {
       background: #4a95de;
       border-color: #67adf4;
       color: #0f1b2a;
     }
-    :is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:disabled,
-    .table-toolbar.rte-theme-dark .toolbar-icon-btn:disabled {
+    :is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:disabled,
+    .rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:disabled {
       color: var(--editora-page-text-muted, #7f8ca1);
     }
     @media (max-width: 768px) {
-      .table-toolbar {
+      .rte-table-toolbar {
         padding: 3px;
         gap: 0;
         max-width: 90vw;
         overflow-x: auto;
       }
-      .toolbar-icon-btn {
+      .rte-table-toolbar-btn {
         width: 26px;
         height: 26px;
       }
-      .toolbar-divider {
+      .rte-table-toolbar-divider {
         height: 18px;
       }
     }
     @media print {
-      .table-toolbar {
+      .rte-table-toolbar {
         display: none;
       }
     }
@@ -996,7 +996,7 @@ function ensureTableToolbarStylesInjected(): void {
 function createTableToolbar(): HTMLDivElement {
   ensureTableToolbarStylesInjected();
   const toolbar = document.createElement('div');
-  toolbar.className = 'table-toolbar';
+  toolbar.className = 'table-toolbar rte-table-toolbar';
   toolbar.style.cssText = `
     position: fixed;
     z-index: 1000;
@@ -1014,9 +1014,9 @@ function createTableToolbar(): HTMLDivElement {
     delete?: boolean;
   }) => {
     const btn = document.createElement('button');
-    btn.className = 'toolbar-icon-btn';
-    if (config.danger) btn.classList.add('toolbar-icon-btn-danger');
-    if (config.delete) btn.classList.add('toolbar-icon-btn-delete');
+    btn.className = 'toolbar-icon-btn rte-table-toolbar-btn';
+    if (config.danger) btn.classList.add('toolbar-icon-btn-danger', 'rte-table-toolbar-btn-danger');
+    if (config.delete) btn.classList.add('toolbar-icon-btn-delete', 'rte-table-toolbar-btn-delete');
     btn.innerHTML = config.icon;
     btn.title = config.title;
     btn.setAttribute('aria-label', config.title);
@@ -1028,13 +1028,13 @@ function createTableToolbar(): HTMLDivElement {
 
   const createDivider = () => {
     const divider = document.createElement('div');
-    divider.className = 'toolbar-divider';
+    divider.className = 'toolbar-divider rte-table-toolbar-divider';
     return divider;
   };
 
   const createSection = (...buttons: HTMLButtonElement[]) => {
     const section = document.createElement('div');
-    section.className = 'toolbar-section';
+    section.className = 'toolbar-section rte-table-toolbar-section';
     buttons.forEach(btn => section.appendChild(btn));
     return section;
   };
@@ -1201,7 +1201,7 @@ function attachResizeHandles(table: HTMLTableElement): void {
     if (index === cells.length - 1) return;
 
     const handle = document.createElement('div');
-    handle.className = 'resize-handle';
+    handle.className = 'resize-handle rte-table-col-resize-handle';
     handle.style.cssText = `
       position: absolute;
       right: -4px;
@@ -1242,7 +1242,7 @@ function attachResizeHandles(table: HTMLTableElement): void {
 
   // Add table-level resize handle
   const tableResizeHandle = document.createElement('div');
-  tableResizeHandle.className = 'table-resize-handle';
+  tableResizeHandle.className = 'table-resize-handle rte-table-resize-handle';
   tableResizeHandle.addEventListener('mousedown', (e) => {
     e.preventDefault();
     e.stopPropagation();

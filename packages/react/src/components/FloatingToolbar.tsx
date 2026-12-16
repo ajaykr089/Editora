@@ -369,7 +369,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
       {isVisible && (
         <div
           ref={toolbarRef}
-          className="floating-toolbar"
+          className="floating-toolbar rte-floating-toolbar"
           onMouseDown={(e) => e.preventDefault()}
           style={{
             position: "fixed",
@@ -382,7 +382,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
         >
           <button
             type="button"
-            className={`floating-toolbar-btn ${isToolbarCommandActive('toggleBold', selectionState) ? 'active' : ''}`}
+            className={`floating-toolbar-btn rte-floating-toolbar-btn ${isToolbarCommandActive('toggleBold', selectionState) ? 'active' : ''}`}
             data-active={isToolbarCommandActive('toggleBold', selectionState) ? 'true' : 'false'}
             aria-pressed={isToolbarCommandActive('toggleBold', selectionState) ? 'true' : 'false'}
             onClick={() => handleCommand("toggleBold")}
@@ -392,7 +392,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           </button>
           <button
             type="button"
-            className={`floating-toolbar-btn ${isToolbarCommandActive('toggleItalic', selectionState) ? 'active' : ''}`}
+            className={`floating-toolbar-btn rte-floating-toolbar-btn ${isToolbarCommandActive('toggleItalic', selectionState) ? 'active' : ''}`}
             data-active={isToolbarCommandActive('toggleItalic', selectionState) ? 'true' : 'false'}
             aria-pressed={isToolbarCommandActive('toggleItalic', selectionState) ? 'true' : 'false'}
             onClick={() => handleCommand("toggleItalic")}
@@ -403,7 +403,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
 
           <button
             type="button"
-            className={`floating-toolbar-btn ${isToolbarCommandActive('toggleUnderline', selectionState) ? 'active' : ''}`}
+            className={`floating-toolbar-btn rte-floating-toolbar-btn ${isToolbarCommandActive('toggleUnderline', selectionState) ? 'active' : ''}`}
             data-active={isToolbarCommandActive('toggleUnderline', selectionState) ? 'true' : 'false'}
             aria-pressed={isToolbarCommandActive('toggleUnderline', selectionState) ? 'true' : 'false'}
             onClick={() => handleCommand("toggleUnderline")}
@@ -414,7 +414,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
 
           <button
             type="button"
-            className={`floating-toolbar-btn ${isToolbarCommandActive('toggleStrikethrough', selectionState) ? 'active' : ''}`}
+            className={`floating-toolbar-btn rte-floating-toolbar-btn ${isToolbarCommandActive('toggleStrikethrough', selectionState) ? 'active' : ''}`}
             data-active={isToolbarCommandActive('toggleStrikethrough', selectionState) ? 'true' : 'false'}
             aria-pressed={isToolbarCommandActive('toggleStrikethrough', selectionState) ? 'true' : 'false'}
             onClick={() => handleCommand("toggleStrikethrough")}
@@ -423,11 +423,11 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
             <s>S</s>
           </button>
 
-          <div className="floating-toolbar-separator" />
+          <div className="floating-toolbar-separator rte-floating-toolbar-separator" />
 
           <button
             type="button"
-            className="floating-toolbar-btn"
+            className="floating-toolbar-btn rte-floating-toolbar-btn"
             onClick={() => handleCommand("clearFormatting")}
             title="Clear Formatting"
           >
@@ -436,7 +436,7 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
 
           <button
             type="button"
-            className={`floating-toolbar-btn ${isToolbarCommandActive('openLinkDialog', selectionState) ? 'active' : ''}`}
+            className={`floating-toolbar-btn rte-floating-toolbar-btn ${isToolbarCommandActive('openLinkDialog', selectionState) ? 'active' : ''}`}
             data-active={isToolbarCommandActive('openLinkDialog', selectionState) ? 'true' : 'false'}
             aria-pressed={isToolbarCommandActive('openLinkDialog', selectionState) ? 'true' : 'false'}
             onClick={() => handleCommand("createLink")}
@@ -447,18 +447,18 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
 
           <button
             type="button"
-            className="floating-toolbar-btn"
+            className="floating-toolbar-btn rte-floating-toolbar-btn"
             onClick={() => handleCommand("toggleCode")}
             title="Code"
           >
             Code
           </button>
 
-          <div className="floating-toolbar-separator" />
+          <div className="floating-toolbar-separator rte-floating-toolbar-separator" />
 
           <button
             type="button"
-            className="floating-toolbar-btn"
+            className="floating-toolbar-btn rte-floating-toolbar-btn"
             onClick={() => handleCommand("setBlockType", "blockquote")}
             title="Quote"
           >

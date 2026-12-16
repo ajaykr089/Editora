@@ -72,23 +72,23 @@ export class CharacterDialog {
           flex-direction: column;
           gap: 1rem;
         }
-        .char-controls {
+        .character-dialog-content .char-controls {
           display: flex;
           gap: 0.5rem;
         }
-        .char-search, .char-category {
+        .character-dialog-content .char-search, .character-dialog-content .char-category {
           padding: 0.5rem;
           border: 1px solid #ddd;
           border-radius: 4px;
           font-size: 14px;
         }
-        .char-search {
+        .character-dialog-content .char-search {
           flex: 1;
         }
-        .char-category {
+        .character-dialog-content .char-category {
           min-width: 150px;
         }
-        .char-grid {
+        .character-dialog-content .char-grid {
           display: grid;
           grid-template-columns: repeat(10, 1fr);
           gap: 0.5rem;
@@ -99,7 +99,7 @@ export class CharacterDialog {
           border: 1px solid #ddd;
           border-radius: 4px;
         }
-        .char-button {
+        .character-dialog-content .char-button {
           aspect-ratio: 1;
           display: flex;
           align-items: center;
@@ -112,12 +112,12 @@ export class CharacterDialog {
           font-size: 20px;
           transition: all 0.2s;
         }
-        .char-button:hover {
+        .character-dialog-content .char-button:hover {
           background: #e3f2fd;
           border-color: #2196f3;
           transform: scale(1.1);
         }
-        .char-info {
+        .character-dialog-content .char-info {
           padding: 0.5rem;
           background: #f5f5f5;
           border-radius: 4px;

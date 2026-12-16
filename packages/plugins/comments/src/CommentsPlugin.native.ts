@@ -1492,7 +1492,7 @@ function createComposer(state: CommentsEditorState, composer: ComposerState): HT
   }
 
   const textarea = document.createElement('textarea');
-  textarea.className = 'new-comment-textarea';
+  textarea.className = 'new-comment-textarea rte-comment-new-textarea';
   textarea.rows = 3;
   textarea.placeholder = composer.range ? 'Add a comment…' : 'Add a note…';
   textarea.setAttribute('aria-label', composer.range ? 'Comment' : 'Note');

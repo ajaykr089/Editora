@@ -182,7 +182,7 @@ function createCodeSampleDialog(
     align-items: center;
     justify-content: center;
     z-index: 10000;
-    animation: fadeIn 160ms ease-out;
+    animation: rte-code-sample-fade-in 160ms ease-out;
   `;
 
   const dialog = document.createElement('div');
@@ -197,7 +197,7 @@ function createCodeSampleDialog(
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    animation: slideUp 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+    animation: rte-code-sample-slide-up 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
   `;
 
   // Header
@@ -400,11 +400,11 @@ function createCodeSampleDialog(
     const style = document.createElement('style');
     style.id = 'rte-code-sample-animations';
     style.textContent = `
-      @keyframes fadeIn {
+      @keyframes rte-code-sample-fade-in {
         from { opacity: 0; }
         to { opacity: 1; }
       }
-      @keyframes slideUp {
+      @keyframes rte-code-sample-slide-up {
         from { transform: translateY(20px); opacity: 0; }
         to { transform: translateY(0); opacity: 1; }
       }

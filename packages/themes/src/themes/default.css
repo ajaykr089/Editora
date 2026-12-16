@@ -390,7 +390,7 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   margin: 0;
 }
 
-.table-toolbar {
+.rte-table-toolbar {
   background: #fff;
   color: #1f2937;
   border: 1px solid #d0d0d0;
@@ -401,20 +401,20 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   align-items: center;
 }
 
-.toolbar-section {
+.rte-table-toolbar-section {
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
-.toolbar-divider {
+.rte-table-toolbar-divider {
   width: 1px;
   height: 20px;
   background: #e0e0e0;
   margin: 0 4px;
 }
 
-.toolbar-icon-btn {
+.rte-table-toolbar-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -428,7 +428,7 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   cursor: pointer;
 }
 
-.toolbar-icon-btn:hover:not(:disabled) {
+.rte-table-toolbar-btn:hover:not(:disabled) {
   background: #f0f0f0;
   border-color: #d0d0d0;
 }
@@ -892,7 +892,7 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 }
 
 /* Floating toolbar (React wrapper) */
-.floating-toolbar {
+.rte-floating-toolbar {
   --rte-floating-toolbar-bg: #ffffff;
   --rte-floating-toolbar-border: #d7dee8;
   --rte-floating-toolbar-text: #364152;
@@ -915,7 +915,7 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   animation: rteFloatingToolbarIn 0.15s ease-out;
 }
 
-.floating-toolbar-btn {
+.rte-floating-toolbar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -931,19 +931,19 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 
-.floating-toolbar-btn:hover {
+.rte-floating-toolbar-btn:hover {
   background: var(--rte-floating-toolbar-hover-bg);
   color: var(--rte-floating-toolbar-hover-text);
 }
 
-.floating-toolbar-btn:active,
-.floating-toolbar-btn[data-active="true"] {
+.rte-floating-toolbar-btn:active,
+.rte-floating-toolbar-btn[data-active="true"] {
   background: var(--rte-floating-toolbar-active-bg);
   color: var(--rte-floating-toolbar-hover-text);
   transform: scale(0.96);
 }
 
-.floating-toolbar-separator {
+.rte-floating-toolbar-separator {
   width: 1px;
   height: 20px;
   margin: 0 2px;

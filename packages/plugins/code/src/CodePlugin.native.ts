@@ -174,11 +174,11 @@ const SOURCE_EDITOR_CSS = `/* Source Editor Dialog Styles */
   border: 3px solid #e1e5e9;
   border-top: 3px solid #007acc;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+  animation: rte-code-spin 1s linear infinite;
   margin-bottom: 16px;
 }
 
-@keyframes spin {
+@keyframes rte-code-spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
@@ -244,7 +244,7 @@ const SOURCE_EDITOR_CSS = `/* Source Editor Dialog Styles */
   color: #666;
 }
 
-.unsaved-changes {
+.rte-source-editor-footer-info .unsaved-changes {
   color: #d69e2e;
   font-weight: 500;
 }

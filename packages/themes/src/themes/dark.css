@@ -662,33 +662,33 @@ body.editora-theme-dark,
   color: #f3f8ff;
 }
 
-[data-theme="dark"] .table-toolbar,
-.dark .table-toolbar,
-.editora-theme-dark .table-toolbar,
-.table-toolbar.rte-theme-dark {
+[data-theme="dark"] .rte-table-toolbar,
+.dark .rte-table-toolbar,
+.editora-theme-dark .rte-table-toolbar,
+.rte-table-toolbar.rte-theme-dark {
   background: linear-gradient(180deg, #2f3844 0%, #2a323c 100%);
   border-color: #4d596b;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
-[data-theme="dark"] .toolbar-divider,
-.dark .toolbar-divider,
-.editora-theme-dark .toolbar-divider,
-.table-toolbar.rte-theme-dark .toolbar-divider {
+[data-theme="dark"] .rte-table-toolbar-divider,
+.dark .rte-table-toolbar-divider,
+.editora-theme-dark .rte-table-toolbar-divider,
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-divider {
   background: #4d596b;
 }
 
-[data-theme="dark"] .toolbar-icon-btn,
-.dark .toolbar-icon-btn,
-.editora-theme-dark .toolbar-icon-btn,
-.table-toolbar.rte-theme-dark .toolbar-icon-btn {
+[data-theme="dark"] .rte-table-toolbar-btn,
+.dark .rte-table-toolbar-btn,
+.editora-theme-dark .rte-table-toolbar-btn,
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn {
   color: #d7deea;
 }
 
-[data-theme="dark"] .toolbar-icon-btn:hover:not(:disabled),
-.dark .toolbar-icon-btn:hover:not(:disabled),
-.editora-theme-dark .toolbar-icon-btn:hover:not(:disabled),
-.table-toolbar.rte-theme-dark .toolbar-icon-btn:hover:not(:disabled) {
+[data-theme="dark"] .rte-table-toolbar-btn:hover:not(:disabled),
+.dark .rte-table-toolbar-btn:hover:not(:disabled),
+.editora-theme-dark .rte-table-toolbar-btn:hover:not(:disabled),
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:hover:not(:disabled) {
   background: #3a4554;
   border-color: #607088;
   color: #f3f8ff;
@@ -891,9 +891,9 @@ body.editora-theme-dark,
     background-color: #2f3946;
 }
 
-[data-theme="dark"] .floating-toolbar,
-.dark .floating-toolbar,
-.editora-theme-dark .floating-toolbar {
+[data-theme="dark"] .rte-floating-toolbar,
+.dark .rte-floating-toolbar,
+.editora-theme-dark .rte-floating-toolbar {
   --rte-floating-toolbar-bg: #273240;
   --rte-floating-toolbar-border: #4f5f76;
   --rte-floating-toolbar-text: #d8e4f6;
