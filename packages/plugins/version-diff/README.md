@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/version-diff)](https://bundlephobia.com/package/@editora/version-diff)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 `@editora/version-diff` compares baseline and current editor content in an accessible diff dialog.

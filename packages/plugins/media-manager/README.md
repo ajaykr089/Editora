@@ -5,8 +5,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 The advanced media manager for Editora: one **Media** window for images, video, audio and embedded players, with a searchable library, uploads that show their progress, an image editor, captions and alt text. It works with no backend, and with your own storage through one function or a full provider.
 

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://editora-ecosystem.netlify.app/docs/reference/cli">Documentation</a> ·
+  <a href="https://docs.editorakit.dev/docs/reference/cli">Documentation</a> ·
   <a href="https://github.com/ajaykr089/Editora">GitHub</a>
 </p>
 
@@ -210,11 +210,11 @@ The copied files are TypeScript unless you add `--js`.
 
 ## Or with the shadcn CLI
 
-The same components and blocks are a [shadcn registry](https://editora-ecosystem.netlify.app/docs/reference/shadcn), built from the same copy code:
+The same components and blocks are a [shadcn registry](https://docs.editorakit.dev/docs/reference/shadcn), built from the same copy code:
 
 ```bash
-npx shadcn@latest add https://editora-ecosystem.netlify.app/r/button.json
-npx shadcn@latest add @editora/data-table   # with "@editora": "https://editora-ecosystem.netlify.app/r/{name}.json" in components.json registries
+npx shadcn@latest add https://docs.editorakit.dev/r/button.json
+npx shadcn@latest add @editora/data-table   # with "@editora": "https://docs.editorakit.dev/r/{name}.json" in components.json registries
 ```
 
 ## See what changed: `editora diff`
@@ -263,7 +263,7 @@ npx @editora/cli registry build ./registry --name acme
 npx @editora/cli add Badge block-hero --copy --registry https://acme.example.com/registry/registry.json
 ```
 
-It indexes every `.ts`, `.tsx`, `.js`, `.jsx` and `.css` file in the folder: its hash, the files it imports and the packages it needs. `Badge.tsx` becomes the component `Badge`, a `customElements.define('x-y', …)` file the element `x-y`, and `block-*.tsx` a block. `--base-url` says where the files are served from, and `--out` where the index goes. A step-by-step guide: [build pages from blocks](https://editora-ecosystem.netlify.app/docs/tutorials/build-pages-from-blocks).
+It indexes every `.ts`, `.tsx`, `.js`, `.jsx` and `.css` file in the folder: its hash, the files it imports and the packages it needs. `Badge.tsx` becomes the component `Badge`, a `customElements.define('x-y', …)` file the element `x-y`, and `block-*.tsx` a block. `--base-url` says where the files are served from, and `--out` where the index goes. A step-by-step guide: [build pages from blocks](https://docs.editorakit.dev/docs/tutorials/build-pages-from-blocks).
 
 ## Upgrade every package together: `editora upgrade`
 

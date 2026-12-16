@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/text-color)](https://bundlephobia.com/package/@editora/text-color)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 Text color plugin for Editora rich text editor.

@@ -60,7 +60,7 @@
     "url": "git+https://github.com/ajaykr089/Editora.git",
     "directory": "packages/light-code-editor"
   },
-  "homepage": "https://editora-ecosystem.netlify.app/docs/packages/light-code-editor",
+  "homepage": "https://docs.editorakit.dev/docs/packages/light-code-editor",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

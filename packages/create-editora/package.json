@@ -9,7 +9,7 @@
     "url": "git+https://github.com/ajaykr089/Editora.git",
     "directory": "packages/create-editora"
   },
-  "homepage": "https://editora-ecosystem.netlify.app/docs/reference/create-editora",
+  "homepage": "https://docs.editorakit.dev/docs/reference/create-editora",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

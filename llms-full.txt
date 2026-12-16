@@ -3,21 +3,21 @@
 Last updated: 2026-03-07
 
 ## Canonical endpoints
-- Website: https://editora-ecosystem.netlify.app/
-- Storybook: https://editora-ecosystem-storybook.netlify.app/
-- Docs entry: https://editora-ecosystem.netlify.app/docs/intro
-- AI usage docs: https://editora-ecosystem.netlify.app/docs/ai-usage
-- Prompt pack docs: https://editora-ecosystem.netlify.app/docs/editora-prompts
-- Editor AI usage docs: https://editora-ecosystem.netlify.app/docs/editor/ai-usage
-- Editor prompt pack docs: https://editora-ecosystem.netlify.app/docs/editor/editora-prompts
-- Toast AI usage docs: https://editora-ecosystem.netlify.app/docs/toast/ai-usage
-- Toast prompt pack docs: https://editora-ecosystem.netlify.app/docs/toast/editora-prompts
-- React Icons AI usage docs: https://editora-ecosystem.netlify.app/docs/react-icons/ai-usage
-- React Icons prompt pack docs: https://editora-ecosystem.netlify.app/docs/react-icons/editora-prompts
-- Light Code Editor AI usage docs: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-ai-usage
-- Light Code Editor prompt pack docs: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-prompts
-- Component registry: https://editora-ecosystem.netlify.app/components.json
-- Registry schema: https://editora-ecosystem.netlify.app/components.schema.json
+- Website: https://docs.editorakit.dev/
+- Storybook: https://storybook.editorakit.dev/
+- Docs entry: https://docs.editorakit.dev/docs/intro
+- AI usage docs: https://docs.editorakit.dev/docs/ai-usage
+- Prompt pack docs: https://docs.editorakit.dev/docs/editora-prompts
+- Editor AI usage docs: https://docs.editorakit.dev/docs/editor/ai-usage
+- Editor prompt pack docs: https://docs.editorakit.dev/docs/editor/editora-prompts
+- Toast AI usage docs: https://docs.editorakit.dev/docs/toast/ai-usage
+- Toast prompt pack docs: https://docs.editorakit.dev/docs/toast/editora-prompts
+- React Icons AI usage docs: https://docs.editorakit.dev/docs/react-icons/ai-usage
+- React Icons prompt pack docs: https://docs.editorakit.dev/docs/react-icons/editora-prompts
+- Light Code Editor AI usage docs: https://docs.editorakit.dev/docs/packages/light-code-editor-ai-usage
+- Light Code Editor prompt pack docs: https://docs.editorakit.dev/docs/packages/light-code-editor-prompts
+- Component registry: https://docs.editorakit.dev/components.json
+- Registry schema: https://docs.editorakit.dev/components.schema.json
 
 ## Package map
 - @editora/core: web component runtime and framework-agnostic editor APIs.

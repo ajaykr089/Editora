@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/plugin-fullscreen)](https://bundlephobia.com/package/@editora/plugin-fullscreen)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 A comprehensive fullscreen plugin for the Rich Text Editor that allows users to expand the editor to fill the entire viewport.

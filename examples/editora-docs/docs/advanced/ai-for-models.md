@@ -11,7 +11,7 @@ Use this page to integrate Editora with AI coding assistants and model-driven to
 ## Live links
 
 - **Website:** [current docs site](/)
-- **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+- **Storybook:** https://storybook.editorakit.dev/
 
 ## Machine-readable metadata
 

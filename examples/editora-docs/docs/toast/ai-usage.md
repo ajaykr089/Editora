@@ -31,7 +31,7 @@ toastAdvanced.success('Saved successfully');
 
 ## SaaS example
 
-- Storybook: `https://editora-ecosystem-storybook.netlify.app/?path=/story/ai-toast-saas-center--notification-command-center`
+- Storybook: `https://storybook.editorakit.dev/?path=/story/ai-toast-saas-center--notification-command-center`
 
 ## Prompt pack
 

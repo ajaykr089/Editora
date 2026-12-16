@@ -1,6 +1,6 @@
 # @editora/markdown-shortcuts
 
-Markdown typing shortcuts for the [Editora](https://editora-ecosystem.netlify.app/) rich text editor.
+Markdown typing shortcuts for the [Editora](https://docs.editorakit.dev/) rich text editor.
 
 Type `## ` for a heading, `- ` for a list, `**bold**` for bold text, and the editor formats it as you go. Undo, or Backspace straight after, takes back the formatting and leaves what you typed.
 
@@ -58,7 +58,7 @@ export function Editor() {
 
 `typography` turns `--` into —, `...` into …, `->` into →, and `(c)` into ©.
 
-Full guide: [Markdown Shortcuts Plugin](https://editora-ecosystem.netlify.app/docs/plugins/markdown-shortcuts).
+Full guide: [Markdown Shortcuts Plugin](https://docs.editorakit.dev/docs/plugins/markdown-shortcuts).
 
 ## License
 

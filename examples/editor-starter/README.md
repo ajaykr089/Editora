@@ -1,6 +1,6 @@
 # Editor starter with Editora
 
-A React 19 app (Vite, TypeScript) with the [Editora](https://editora-ecosystem.netlify.app/docs) rich text editor and
+A React 19 app (Vite, TypeScript) with the [Editora](https://docs.editorakit.dev/docs) rich text editor and
 nothing else: one page, a toolbar, a word count, and the document kept in the browser's `localStorage`.
 
 Start from here when you want the editor in your own app. For a whole app around it (sign in, an admin area, a blog),

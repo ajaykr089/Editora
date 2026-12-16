@@ -63,7 +63,7 @@
 
       attachPasteCleaner(document.getElementById('plain'), { onPaste: report });
 
-      const markdown = '## Release notes\n\nThis release **cleans pastes** from *anywhere*. See [the docs](https://editora-ecosystem.netlify.app/).\n\n- Word lists become real lists\n  - nested ones too\n- Google Docs bold wrapper removed\n\n| Source | Fixed |\n|---|---|\n| Word | lists |\n| Sheets | tables |\n\n```js\nconst { html } = cleanPaste(clipboard);\n```';
+      const markdown = '## Release notes\n\nThis release **cleans pastes** from *anywhere*. See [the docs](https://docs.editorakit.dev/).\n\n- Word lists become real lists\n  - nested ones too\n- Google Docs bold wrapper removed\n\n| Source | Fixed |\n|---|---|\n| Word | lists |\n| Sheets | tables |\n\n```js\nconst { html } = cleanPaste(clipboard);\n```';
 
       async function sampleData(name) {
         if (name === 'markdown') return { 'text/plain': markdown };

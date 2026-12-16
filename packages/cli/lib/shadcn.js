@@ -31,7 +31,7 @@ function itemDocs(prefix, tags) {
   return [
     `Copied into editora/ in your components folder: the same files as \`npx @editora/cli add <name> --copy\`.`,
     tags.length ? `Its custom elements are named ${prefix}-* (${shown}${tags.length > 3 ? ", ..." : ""}); the theme tokens (--ui-*) are shared with @editora/ui-core.` : null,
-    "Docs: https://editora-ecosystem.netlify.app/docs/ui-react"
+    "Docs: https://docs.editorakit.dev/docs/ui-react"
   ].filter(Boolean).join(" ");
 }
 
@@ -106,7 +106,7 @@ async function buildShadcnRegistry(options = {}) {
   const registry = {
     $schema: SCHEMA_INDEX,
     name: "editora",
-    homepage: options.homepage || "https://editora-ecosystem.netlify.app/docs/reference/shadcn",
+    homepage: options.homepage || "https://docs.editorakit.dev/docs/reference/shadcn",
     items: Object.values(items).map((item) => ({
       name: item.name,
       type: item.type,

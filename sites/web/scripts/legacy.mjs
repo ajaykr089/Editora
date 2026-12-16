@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const site = fileURLToPath(new URL("..", import.meta.url));
 const legacy = join(site, "../../examples/web");
 const out = join(site, "dist/client");
-const DOCS = `${(process.env.DOCS_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "")}/docs`;
+const DOCS = `${(process.env.DOCS_URL || "https://docs.editorakit.dev").replace(/\/+$/, "")}/docs`;
 const SITE_URL = (process.env.SITE_URL || "https://editorakit.dev").replace(
   /\/+$/,
   "",

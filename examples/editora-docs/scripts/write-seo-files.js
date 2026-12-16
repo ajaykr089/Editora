@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const siteUrl = (process.env.DOCS_SITE_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "");
+const siteUrl = (process.env.DOCS_SITE_URL || "https://docs.editorakit.dev").replace(/\/+$/, "");
 const shouldNoIndex = /^(1|true|yes)$/i.test(process.env.DOCS_NO_INDEX || "");
 
 const staticDir = path.join(__dirname, "..", "static");

@@ -1,6 +1,6 @@
 ---
 title: shadcn registry
-description: "Install Editora UI components and blocks with the shadcn CLI: npx shadcn@latest add https://editora-ecosystem.netlify.app/r/button.json, or @editora/button with the namespace."
+description: "Install Editora UI components and blocks with the shadcn CLI: npx shadcn@latest add https://docs.editorakit.dev/r/button.json, or @editora/button with the namespace."
 keywords: [shadcn registry, shadcn editora, npx shadcn add, editora components shadcn, react components source, copy components]
 ---
 
@@ -10,7 +10,7 @@ Every Editora UI React component and every block is also a [shadcn](https://ui.s
 item. If your project already uses the shadcn CLI, you can add Editora components the same way as the others:
 
 ```bash
-npx shadcn@latest add https://editora-ecosystem.netlify.app/r/button.json
+npx shadcn@latest add https://docs.editorakit.dev/r/button.json
 ```
 
 Or add the namespace once to `components.json`, then use short names:
@@ -18,7 +18,7 @@ Or add the namespace once to `components.json`, then use short names:
 ```json
 {
   "registries": {
-    "@editora": "https://editora-ecosystem.netlify.app/r/{name}.json"
+    "@editora": "https://docs.editorakit.dev/r/{name}.json"
   }
 }
 ```
@@ -27,7 +27,7 @@ Or add the namespace once to `components.json`, then use short names:
 npx shadcn@latest add @editora/button @editora/data-table @editora/block-login
 ```
 
-The list of items is at [`/r/registry.json`](https://editora-ecosystem.netlify.app/r/registry.json): the names are the
+The list of items is at [`/r/registry.json`](https://docs.editorakit.dev/r/registry.json): the names are the
 ones `npx @editora/cli list` shows (`date-picker`, `data-table`, `block-pricing`...).
 
 ## What you get

@@ -1,6 +1,6 @@
 # @editora/find-replace
 
-Find and replace for the [Editora](https://editora-ecosystem.netlify.app/) rich text editor.
+Find and replace for the [Editora](https://docs.editorakit.dev/) rich text editor.
 
 Cmd+F (Ctrl+F on Windows and Linux) opens a search panel at the top right of the editor. Every match is highlighted as you type, and you can replace one match or all of them; each is one undo step.
 
@@ -61,7 +61,7 @@ const { matches } = findInElement(element, 'draft', { wholeWord: true });
 const count = replaceAllInElement(element, 'draft', 'final');
 ```
 
-Full guide: [Find and Replace Plugin](https://editora-ecosystem.netlify.app/docs/plugins/find-replace).
+Full guide: [Find and Replace Plugin](https://docs.editorakit.dev/docs/plugins/find-replace).
 
 ## License
 

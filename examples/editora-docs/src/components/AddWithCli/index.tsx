@@ -5,7 +5,7 @@ import TabItem from "@theme/TabItem";
 import CodeBlock from "@theme/CodeBlock";
 import styles from "./styles.module.css";
 
-const REGISTRY = "https://editora-ecosystem.netlify.app/r";
+const REGISTRY = "https://docs.editorakit.dev/r";
 
 type Props = { name: string; copy?: string };
 

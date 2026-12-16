@@ -1,8 +1,8 @@
 # Editora Hospital Management Admin (Example)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 Production-style hospital management dashboard built with the Editora UI ecosystem.

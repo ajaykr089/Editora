@@ -106,7 +106,7 @@ Every address is a build setting, so moving domains is configuration, not code:
 | Setting | Used for | Default |
 | --- | --- | --- |
 | `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editorakit.dev` |
-| `DOCS_URL`, `STORYBOOK_URL` | links to the docs and Storybook | the current Netlify addresses |
+| `DOCS_URL`, `STORYBOOK_URL` | links to the docs and Storybook | `https://docs.editorakit.dev`, `https://storybook.editorakit.dev` |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page | the old editora-free.netlify.app tokens, used only on that address (editorakit.dev is verified through DNS) |
 
 The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STORYBOOK_URL`), and Storybook reads

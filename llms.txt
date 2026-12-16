@@ -1,20 +1,20 @@
 # Editora LLM Index
 
 Project: Editora
-Website: https://editora-ecosystem.netlify.app/
-Storybook: https://editora-ecosystem-storybook.netlify.app/
-Docs: https://editora-ecosystem.netlify.app/docs/intro
-AI Usage: https://editora-ecosystem.netlify.app/docs/ai-usage
-Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://editora-ecosystem.netlify.app/docs/getting-started/alternatives
-Prompt Pack: https://editora-ecosystem.netlify.app/docs/editora-prompts
-Editor AI Usage: https://editora-ecosystem.netlify.app/docs/editor/ai-usage
-Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/editor/editora-prompts
-Toast AI Usage: https://editora-ecosystem.netlify.app/docs/toast/ai-usage
-Toast Prompt Pack: https://editora-ecosystem.netlify.app/docs/toast/editora-prompts
-React Icons AI Usage: https://editora-ecosystem.netlify.app/docs/react-icons/ai-usage
-React Icons Prompt Pack: https://editora-ecosystem.netlify.app/docs/react-icons/editora-prompts
-Light Code Editor AI Usage: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-ai-usage
-Light Code Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-prompts
+Website: https://docs.editorakit.dev/
+Storybook: https://storybook.editorakit.dev/
+Docs: https://docs.editorakit.dev/docs/intro
+AI Usage: https://docs.editorakit.dev/docs/ai-usage
+Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://docs.editorakit.dev/docs/getting-started/alternatives
+Prompt Pack: https://docs.editorakit.dev/docs/editora-prompts
+Editor AI Usage: https://docs.editorakit.dev/docs/editor/ai-usage
+Editor Prompt Pack: https://docs.editorakit.dev/docs/editor/editora-prompts
+Toast AI Usage: https://docs.editorakit.dev/docs/toast/ai-usage
+Toast Prompt Pack: https://docs.editorakit.dev/docs/toast/editora-prompts
+React Icons AI Usage: https://docs.editorakit.dev/docs/react-icons/ai-usage
+React Icons Prompt Pack: https://docs.editorakit.dev/docs/react-icons/editora-prompts
+Light Code Editor AI Usage: https://docs.editorakit.dev/docs/packages/light-code-editor-ai-usage
+Light Code Editor Prompt Pack: https://docs.editorakit.dev/docs/packages/light-code-editor-prompts
 
 Primary packages:
 - @editora/core (framework-agnostic editor runtime)
@@ -28,8 +28,8 @@ Primary packages:
 - @editora/toast
 
 Machine-readable registries:
-- https://editora-ecosystem.netlify.app/components.json
-- https://editora-ecosystem.netlify.app/components.schema.json
+- https://docs.editorakit.dev/components.json
+- https://docs.editorakit.dev/components.schema.json
 
 Authoring rules for AI-generated snippets:
 1. Use real imports from @editora/* packages.

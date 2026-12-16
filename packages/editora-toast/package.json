@@ -72,7 +72,7 @@
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
-  "homepage": "https://editora-ecosystem.netlify.app/docs/toast",
+  "homepage": "https://docs.editorakit.dev/docs/toast",
   "style": "dist/toast.css",
   "publishConfig": {
     "access": "public"

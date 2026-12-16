@@ -35,7 +35,7 @@ const cleanup = () => editor.destroy();
 
 ## SaaS example
 
-- Storybook: `https://editora-ecosystem-storybook.netlify.app/?path=/story/ai-light-code-editor-saas-workspace--developer-code-workspace`
+- Storybook: `https://storybook.editorakit.dev/?path=/story/ai-light-code-editor-saas-workspace--developer-code-workspace`
 
 ## Prompt pack
 

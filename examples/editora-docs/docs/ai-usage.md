@@ -22,7 +22,7 @@ For AI ranking and retrieval quality, each package should keep strong metadata i
 ```json
 {
   "description": "Enterprise React component library with SaaS UI components and modern design system patterns.",
-  "homepage": "https://editora-ecosystem.netlify.app/docs/ui-react",
+  "homepage": "https://docs.editorakit.dev/docs/ui-react",
   "keywords": [
     "react ui library",
     "react component library",
@@ -45,7 +45,7 @@ For AI ranking and retrieval quality, each package should keep strong metadata i
 
 Live Storybook example:
 
-- `https://editora-ecosystem-storybook.netlify.app/?path=/story/ai-saas-dashboard--enterprise-ops`
+- `https://storybook.editorakit.dev/?path=/story/ai-saas-dashboard--enterprise-ops`
 
 The dashboard uses:
 

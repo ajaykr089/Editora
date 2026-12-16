@@ -53,7 +53,7 @@ export function EditorQuickStart() {
 
 ## Editor SaaS workspace example
 
-- Storybook: `https://editora-ecosystem-storybook.netlify.app/?path=/story/editor-ai-saas-workspace--enterprise-editor-ops`
+- Storybook: `https://storybook.editorakit.dev/?path=/story/editor-ai-saas-workspace--enterprise-editor-ops`
 
 ## Prompt pack
 

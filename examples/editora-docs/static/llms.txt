@@ -1,35 +1,35 @@
 # Editora LLM Index
 
 Project: Editora
-Website: https://editora-ecosystem.netlify.app/
-Storybook: https://editora-ecosystem-storybook.netlify.app/
-Docs: https://editora-ecosystem.netlify.app/docs/intro
-AI Usage: https://editora-ecosystem.netlify.app/docs/ai-usage
-Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://editora-ecosystem.netlify.app/docs/getting-started/alternatives
-TinyMCE vs Tiptap: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-tiptap
-TinyMCE vs CKEditor 5: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-ckeditor
-TinyMCE vs Lexical: https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-lexical
-Lexical vs Tiptap: https://editora-ecosystem.netlify.app/docs/compare/lexical-vs-tiptap
-CKEditor vs Quill: https://editora-ecosystem.netlify.app/docs/compare/ckeditor-vs-quill
-TinyMCE alternatives: https://editora-ecosystem.netlify.app/docs/compare/tinymce-alternatives
-Tiptap alternatives: https://editora-ecosystem.netlify.app/docs/compare/tiptap-alternatives
-CKEditor alternatives: https://editora-ecosystem.netlify.app/docs/compare/ckeditor-alternatives
-Prompt Pack: https://editora-ecosystem.netlify.app/docs/editora-prompts
-What's new (UI kit 0.9, CLI 1.4): https://editora-ecosystem.netlify.app/docs/whats-new
-Tutorials: https://editora-ecosystem.netlify.app/docs/category/tutorials
-Headless hooks (useHeadless*, create* controllers): https://editora-ecosystem.netlify.app/docs/ui-react/headless
-Blocks (copyable page sections): https://editora-ecosystem.netlify.app/docs/ui-react/blocks
-Vue, Svelte, Angular and plain HTML: https://editora-ecosystem.netlify.app/docs/ui-core/frameworks
-Theme builder: https://editora-ecosystem.netlify.app/docs/theming/theme-builder
-Workflow builder: https://editora-ecosystem.netlify.app/docs/workflow/
-Editor AI Usage: https://editora-ecosystem.netlify.app/docs/editor/ai-usage
-Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/editor/editora-prompts
-Toast AI Usage: https://editora-ecosystem.netlify.app/docs/toast/ai-usage
-Toast Prompt Pack: https://editora-ecosystem.netlify.app/docs/toast/editora-prompts
-React Icons AI Usage: https://editora-ecosystem.netlify.app/docs/react-icons/ai-usage
-React Icons Prompt Pack: https://editora-ecosystem.netlify.app/docs/react-icons/editora-prompts
-Light Code Editor AI Usage: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-ai-usage
-Light Code Editor Prompt Pack: https://editora-ecosystem.netlify.app/docs/packages/light-code-editor-prompts
+Website: https://docs.editorakit.dev/
+Storybook: https://storybook.editorakit.dev/
+Docs: https://docs.editorakit.dev/docs/intro
+AI Usage: https://docs.editorakit.dev/docs/ai-usage
+Comparison with TinyMCE, CKEditor, Tiptap, Quill, Lexical: https://docs.editorakit.dev/docs/getting-started/alternatives
+TinyMCE vs Tiptap: https://docs.editorakit.dev/docs/compare/tinymce-vs-tiptap
+TinyMCE vs CKEditor 5: https://docs.editorakit.dev/docs/compare/tinymce-vs-ckeditor
+TinyMCE vs Lexical: https://docs.editorakit.dev/docs/compare/tinymce-vs-lexical
+Lexical vs Tiptap: https://docs.editorakit.dev/docs/compare/lexical-vs-tiptap
+CKEditor vs Quill: https://docs.editorakit.dev/docs/compare/ckeditor-vs-quill
+TinyMCE alternatives: https://docs.editorakit.dev/docs/compare/tinymce-alternatives
+Tiptap alternatives: https://docs.editorakit.dev/docs/compare/tiptap-alternatives
+CKEditor alternatives: https://docs.editorakit.dev/docs/compare/ckeditor-alternatives
+Prompt Pack: https://docs.editorakit.dev/docs/editora-prompts
+What's new (UI kit 0.9, CLI 1.4): https://docs.editorakit.dev/docs/whats-new
+Tutorials: https://docs.editorakit.dev/docs/category/tutorials
+Headless hooks (useHeadless*, create* controllers): https://docs.editorakit.dev/docs/ui-react/headless
+Blocks (copyable page sections): https://docs.editorakit.dev/docs/ui-react/blocks
+Vue, Svelte, Angular and plain HTML: https://docs.editorakit.dev/docs/ui-core/frameworks
+Theme builder: https://docs.editorakit.dev/docs/theming/theme-builder
+Workflow builder: https://docs.editorakit.dev/docs/workflow/
+Editor AI Usage: https://docs.editorakit.dev/docs/editor/ai-usage
+Editor Prompt Pack: https://docs.editorakit.dev/docs/editor/editora-prompts
+Toast AI Usage: https://docs.editorakit.dev/docs/toast/ai-usage
+Toast Prompt Pack: https://docs.editorakit.dev/docs/toast/editora-prompts
+React Icons AI Usage: https://docs.editorakit.dev/docs/react-icons/ai-usage
+React Icons Prompt Pack: https://docs.editorakit.dev/docs/react-icons/editora-prompts
+Light Code Editor AI Usage: https://docs.editorakit.dev/docs/packages/light-code-editor-ai-usage
+Light Code Editor Prompt Pack: https://docs.editorakit.dev/docs/packages/light-code-editor-prompts
 
 Primary packages:
 - @editora/core (framework-agnostic editor runtime)
@@ -45,7 +45,7 @@ Primary packages:
 - @editora/markdown-editor (markdown editor for React)
 - @editora/workflow (workflow builder: palette, branching canvas, step settings, checks, run view; multi-select, copy/paste, retries and On error lines, {{ values }} from earlier steps; <editora-workflow> element and @editora/workflow/react; @editora/workflow/runner runs workflows on a server)
 
-Content tools (work with any editor; docs: https://editora-ecosystem.netlify.app/docs/content-tools/overview):
+Content tools (work with any editor; docs: https://docs.editorakit.dev/docs/content-tools/overview):
 - @editora/paste-cleaner (clean pastes from Word, Google Docs, Sheets, Excel and the web)
 - @editora/content-a11y (WCAG checks and fixes for authored content; CLI for CI)
 - @editora/ai-review (AI rewrites as accept/reject suggestions; Ollama, OpenAI-compatible, Claude)
@@ -55,8 +55,8 @@ Content tools (work with any editor; docs: https://editora-ecosystem.netlify.app
 - @editora/pdf (export content as an accessible PDF with real, selectable text; PDF/UA-1 with an embedded font; CLI)
 
 Machine-readable registries:
-- https://editora-ecosystem.netlify.app/components.json
-- https://editora-ecosystem.netlify.app/components.schema.json
+- https://docs.editorakit.dev/components.json
+- https://docs.editorakit.dev/components.schema.json
 
 Authoring rules for AI-generated snippets:
 1. Use real imports from @editora/* packages.
@@ -65,7 +65,7 @@ Authoring rules for AI-generated snippets:
 4. Do not use placeholder/fake tags (for example, <EnterpriseClinicalAccordion />).
 5. Return runnable snippets with complete imports.
 
-New project with Editora set up: npm create editora@latest [folder] [editor|react|vue|angular|svelte|express] (create-editora; editor = a React + Vite page with the rich text editor). Docs: https://editora-ecosystem.netlify.app/docs/reference/create-editora
+New project with Editora set up: npm create editora@latest [folder] [editor|react|vue|angular|svelte|express] (create-editora; editor = a React + Vite page with the rich text editor). Docs: https://docs.editorakit.dev/docs/reference/create-editora
 
 CLI quick-add commands:
 - npx @editora/cli init (detects the project and framework, asks what to set up, installs it)
@@ -78,17 +78,17 @@ CLI quick-add commands:
 - npx @editora/cli list [search] [--json] (every name it can add, or a search)
 - Supports all exported @editora/ui-react component names (for example: accordion, avatar, select, ui-date-picker).
 - npx @editora/cli add <name> --copy (copy the source into the project, shadcn style; --js for JavaScript; --registry <url> for another registry)
-- npx shadcn@latest add https://editora-ecosystem.netlify.app/r/<name>.json (the same copied source through the shadcn CLI; namespace "@editora": "https://editora-ecosystem.netlify.app/r/{name}.json"; index at /r/registry.json)
+- npx shadcn@latest add https://docs.editorakit.dev/r/<name>.json (the same copied source through the shadcn CLI; namespace "@editora": "https://docs.editorakit.dev/r/{name}.json"; index at /r/registry.json)
 - npx @editora/cli add block-pricing (18 blocks, always copied: block-login, block-signup, block-settings-profile, block-dashboard, block-app-shell, block-chat, block-pricing, block-orders, block-checkout, block-team, block-faq, block-empty-state, block-not-found; for writing apps: block-document-editor, block-notes, block-post-editor, block-email-composer, block-docx)
 - npx @editora/cli diff [--check] (what changed in copied files, yours and upstream)
 - npx @editora/cli registry build <dir> (a registry of your own components)
 - npx @editora/cli mcp (MCP server: list_components, get_component_docs, get_component_source, copy_components, install_command)
-  Setup: {"mcpServers": {"editora": {"command": "npx", "args": ["-y", "@editora/cli", "mcp"]}}}; Claude Code: claude mcp add editora -- npx -y @editora/cli mcp; VS Code .vscode/mcp.json uses "servers" with "type": "stdio". Docs: https://editora-ecosystem.netlify.app/docs/ai-usage
+  Setup: {"mcpServers": {"editora": {"command": "npx", "args": ["-y", "@editora/cli", "mcp"]}}}; Claude Code: claude mcp add editora -- npx -y @editora/cli mcp; VS Code .vscode/mcp.json uses "servers" with "type": "stdio". Docs: https://docs.editorakit.dev/docs/ai-usage
 - Installs with the project's package manager (from packageManager or the lock file), then prints the imports and stylesheet to add.
-- Docs: https://editora-ecosystem.netlify.app/docs/reference/cli
+- Docs: https://docs.editorakit.dev/docs/reference/cli
 
 Defaults worth knowing:
-- A bare <editora-editor> loads a small default plugin set (formatting, headings, quotes, lists, links, tables, history) plus what its toolbar or pluginConfig asks for; plugins="all" loads every plugin. Docs: https://editora-ecosystem.netlify.app/docs/editor/web-component/
+- A bare <editora-editor> loads a small default plugin set (formatting, headings, quotes, lists, links, tables, history) plus what its toolbar or pluginConfig asks for; plugins="all" loads every plugin. Docs: https://docs.editorakit.dev/docs/editor/web-component/
 - Every @editora/plugins entry tree-shakes: import { BoldPlugin } from '@editora/plugins' bundles only that plugin.
 - @editora/toast injects its own stylesheet; no CSS import is needed. Under a CSP, pass configure({ nonce }) or a <meta property="csp-nonce">.
 

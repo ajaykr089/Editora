@@ -5,7 +5,7 @@
  *
  *   node scripts/indexnow.mjs                      # every URL in both sitemaps
  *   node scripts/indexnow.mjs --dry-run            # list what would be sent
- *   node scripts/indexnow.mjs https://editora-ecosystem.netlify.app/docs/compare/tinymce-vs-tiptap ...
+ *   node scripts/indexnow.mjs https://docs.editorakit.dev/docs/compare/tinymce-vs-tiptap ...
  *
  * Run it after a production deploy. The key file (<key>.txt) is served from the
  * root of each site: examples/editora-docs/static and sites/web/public. Before
@@ -15,10 +15,7 @@
 
 const KEY = "c86f8c8f7b314078e1dd2ba45a237a3a";
 const ENDPOINT = "https://api.indexnow.org/indexnow";
-const SITES = [
-  "https://editora-ecosystem.netlify.app",
-  "https://editorakit.dev",
-];
+const SITES = ["https://docs.editorakit.dev", "https://editorakit.dev"];
 const BATCH = 10_000;
 
 const args = process.argv.slice(2);

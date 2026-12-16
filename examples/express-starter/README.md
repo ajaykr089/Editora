@@ -1,11 +1,11 @@
 # Express + EJS starter with Editora UI
 
-Server-rendered pages for a Node.js app, built with [Editora UI](https://editora-ecosystem.netlify.app/docs/ui-core) web components:
+Server-rendered pages for a Node.js app, built with [Editora UI](https://docs.editorakit.dev/docs/ui-core) web components:
 
 - **Landing page**: hero, features, pricing and FAQ.
 - **Sign in and sign up**: plain HTML forms posted to the server, with server-side validation.
 - **Admin area**: dashboard with metrics and charts, an orders list with search, a status filter and paging, an order page where the status can be changed, and settings with a password change.
-- **Blog**: posts written in the admin area with the [Editora rich text editor](https://editora-ecosystem.netlify.app/docs), kept as drafts or published, and shown on the public `/blog`.
+- **Blog**: posts written in the admin area with the [Editora rich text editor](https://docs.editorakit.dev/docs), kept as drafts or published, and shown on the public `/blog`.
 
 There is no React and no build step. Express renders EJS templates, and the browser loads Editora's components straight from `node_modules`.
 

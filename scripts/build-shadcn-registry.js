@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Writes the shadcn registry of Editora UI (packages/cli/lib/shadcn.js) into the docs site's static folder, so the
- * site serves https://editora-ecosystem.netlify.app/r/registry.json and /r/<name>.json:
+ * site serves https://docs.editorakit.dev/r/registry.json and /r/<name>.json:
  *
- *   npx shadcn@latest add https://editora-ecosystem.netlify.app/r/button.json
+ *   npx shadcn@latest add https://docs.editorakit.dev/r/button.json
  *
  * The docs build runs it (prebuild); the output is not committed. Usage: node scripts/build-shadcn-registry.js [outDir]
  */

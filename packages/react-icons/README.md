@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://editora-ecosystem-storybook.netlify.app/?path=/story/ui-icons-catalog--all-icons">Icon catalog</a> ·
-  <a href="https://editora-ecosystem.netlify.app/">Website</a> ·
+  <a href="https://storybook.editorakit.dev/?path=/story/ui-icons-catalog--all-icons">Icon catalog</a> ·
+  <a href="https://docs.editorakit.dev/">Website</a> ·
   <a href="https://github.com/ajaykr089/Editora">GitHub</a>
 </p>
 

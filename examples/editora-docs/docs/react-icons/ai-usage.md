@@ -31,7 +31,7 @@ import { IconProvider, CheckCircleIcon } from '@editora/react-icons';
 
 ## SaaS example
 
-- Storybook: `https://editora-ecosystem-storybook.netlify.app/?path=/story/ai-react-icons-saas-dashboard--icon-driven-operations`
+- Storybook: `https://storybook.editorakit.dev/?path=/story/ai-react-icons-saas-dashboard--icon-driven-operations`
 
 ## Prompt pack
 
