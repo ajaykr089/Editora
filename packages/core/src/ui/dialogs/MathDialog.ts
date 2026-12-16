@@ -139,22 +139,22 @@ export class MathDialog {
       <div class="math-form-group">
         <label>Common Symbols:</label>
         <div class="math-symbols">
-          <button class="math-symbol-btn" data-symbol="\\frac{a}{b}" title="Fraction">a/b</button>
-          <button class="math-symbol-btn" data-symbol="x^{2}" title="Superscript">x²</button>
-          <button class="math-symbol-btn" data-symbol="x_{i}" title="Subscript">xᵢ</button>
-          <button class="math-symbol-btn" data-symbol="\\sqrt{x}" title="Square root">√x</button>
-          <button class="math-symbol-btn" data-symbol="\\sum" title="Sum">∑</button>
-          <button class="math-symbol-btn" data-symbol="\\int" title="Integral">∫</button>
-          <button class="math-symbol-btn" data-symbol="\\pi" title="Pi">π</button>
-          <button class="math-symbol-btn" data-symbol="\\alpha" title="Alpha">α</button>
-          <button class="math-symbol-btn" data-symbol="\\beta" title="Beta">β</button>
-          <button class="math-symbol-btn" data-symbol="\\gamma" title="Gamma">γ</button>
-          <button class="math-symbol-btn" data-symbol="\\theta" title="Theta">θ</button>
-          <button class="math-symbol-btn" data-symbol="\\lambda" title="Lambda">λ</button>
-          <button class="math-symbol-btn" data-symbol="\\infty" title="Infinity">∞</button>
-          <button class="math-symbol-btn" data-symbol="\\leq" title="Less or equal">≤</button>
-          <button class="math-symbol-btn" data-symbol="\\geq" title="Greater or equal">≥</button>
-          <button class="math-symbol-btn" data-symbol="\\neq" title="Not equal">≠</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\frac{a}{b}" title="Fraction">a/b</button>
+          <button type="button" class="math-symbol-btn" data-symbol="x^{2}" title="Superscript">x²</button>
+          <button type="button" class="math-symbol-btn" data-symbol="x_{i}" title="Subscript">xᵢ</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\sqrt{x}" title="Square root">√x</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\sum" title="Sum">∑</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\int" title="Integral">∫</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\pi" title="Pi">π</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\alpha" title="Alpha">α</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\beta" title="Beta">β</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\gamma" title="Gamma">γ</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\theta" title="Theta">θ</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\lambda" title="Lambda">λ</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\infty" title="Infinity">∞</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\leq" title="Less or equal">≤</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\geq" title="Greater or equal">≥</button>
+          <button type="button" class="math-symbol-btn" data-symbol="\\neq" title="Not equal">≠</button>
         </div>
       </div>
 

@@ -171,6 +171,7 @@ export class CharacterDialog {
 
     charactersToShow.forEach(char => {
       const button = document.createElement('button');
+      button.type = 'button';
       button.className = 'char-button';
       button.textContent = char;
       button.title = `Insert ${char} (U+${char.charCodeAt(0).toString(16).toUpperCase()})`;

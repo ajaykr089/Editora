@@ -175,6 +175,7 @@ export class EmojiDialog {
 
     emojisToShow.forEach(emoji => {
       const button = document.createElement('button');
+      button.type = 'button';
       button.className = 'emoji-button';
       button.textContent = emoji;
       button.title = `Insert ${emoji}`;

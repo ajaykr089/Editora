@@ -66,7 +66,7 @@ export class Dialog {
       <div class="editora-dialog-container">
         <div class="editora-dialog-header">
           <h3>${this.config.title}</h3>
-          <button class="editora-dialog-close" aria-label="Close">&times;</button>
+          <button type="button" class="editora-dialog-close" aria-label="Close">&times;</button>
         </div>
         <div class="editora-dialog-body">
           ${typeof this.config.content === 'string' ? this.config.content : ''}
