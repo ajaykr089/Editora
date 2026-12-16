@@ -10,6 +10,21 @@ import {
   ToolbarSelectionState,
 } from '../utils/toolbarSelectionState';
 
+/**
+ * Toolbar icons are drawn at 20px by the stylesheet. An SVG string with width/height but no viewBox is
+ * cropped to that box instead of scaled into it (the Word and PDF arrows lose their bottom edge), so give
+ * it the viewBox its own width and height imply.
+ */
+const withIconViewBox = (svg: string): string => {
+  const openTag = svg.match(/^<svg\b[^>]*>/i)?.[0];
+  if (!openTag || /\sviewBox\s*=/i.test(openTag)) return svg;
+  const width = parseFloat(openTag.match(/\swidth\s*=\s*["']?([\d.]+)/i)?.[1] ?? '');
+  const height = parseFloat(openTag.match(/\sheight\s*=\s*["']?([\d.]+)/i)?.[1] ?? '');
+  if (!(width > 0 && height > 0)) return svg;
+  return `<svg viewBox="0 0 ${width} ${height}"${svg.slice(4)}`;
+};
+
+
 type ToolbarItemLike = ToolbarItem | {
   type: 'separator';
   command: string;
@@ -604,7 +619,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const renderIcon = (iconName?: string, command?: string) => {
     // Handle inline SVG strings from plugins
     if (iconName && iconName.startsWith('<svg') && iconName.endsWith('</svg>')) {
-      return <span dangerouslySetInnerHTML={{ __html: iconName }} />;
+      return <span dangerouslySetInnerHTML={{ __html: withIconViewBox(iconName) }} />;
     }
 
     // Handle single character icons (B, I, U, S, H)
