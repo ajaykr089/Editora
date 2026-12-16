@@ -610,7 +610,7 @@ const showMathDialog = async (
     if (otherFormat) {
       setInsertEnabled(false);
       const otherName = otherFormat === 'mathml' ? 'MathML' : 'LaTeX';
-      previewArea.innerHTML = `<span style="color: ${palette.previewText};">This looks like ${otherName}. </span><button type="button" data-switch-format="${otherFormat}" style="padding: 4px 10px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; color: ${palette.templateBtnText}; cursor: pointer; font-size: 13px;">Switch to ${otherName}</button>`;
+      previewArea.innerHTML = `<span style="color: ${palette.previewText};">This looks like ${otherName}.</span><button type="button" data-switch-format="${otherFormat}" style="margin-left: 8px; padding: 4px 10px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; color: ${palette.templateBtnText}; cursor: pointer; font-size: 13px;">Switch to ${otherName}</button>`;
       return;
     }
 
