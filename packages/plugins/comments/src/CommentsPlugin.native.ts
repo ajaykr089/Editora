@@ -1132,6 +1132,9 @@ function createEditForm(state: CommentsEditorState, editing: EditingState): HTML
   cancel.addEventListener('click', () => cancelEdit(state));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // This form sits inside the editor, which may itself sit inside the page's <form>: keep its
+    // submit event from bubbling there, or posting a comment would run the page's submit handler.
+    event.stopPropagation();
     saveEdit(state, textarea.value);
   });
 
@@ -1515,6 +1518,9 @@ function createComposer(state: CommentsEditorState, composer: ComposerState): HT
   cancel.addEventListener('click', () => closeComposer(state));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // This form sits inside the editor, which may itself sit inside the page's <form>: keep its
+    // submit event from bubbling there, or posting a comment would run the page's submit handler.
+    event.stopPropagation();
     const text = textarea.value.trim();
     if (!text) return;
     const id = createComment(state, currentUserOf(state), text, composer.range);
