@@ -270,5 +270,27 @@ export function mountOverlay<T extends HTMLElement>(element: T, anchor?: Node | 
   watchBlockedStyleAttributes();
   const owner = editorRootOf(from);
   if (owner) track(element, owner);
+  matchEditorFont(element, owner, host);
   return element;
+}
+
+/**
+ * A popup is mounted outside the editor (on <body>, or in a modal's layer), so one without a font of its own took
+ * the host page's: side panels, the mention list and the slash menu showed in whatever the page uses (Times on an
+ * unstyled page) next to an editor in its own font. Such a popup gets the editor's font; one that sets a font
+ * keeps it.
+ */
+function matchEditorFont(element: HTMLElement, owner: Element | null, host: HTMLElement): void {
+  if (!owner || element.style.fontFamily || typeof getComputedStyle !== 'function') return;
+  const content =
+    owner.getAttribute('contenteditable') === 'true'
+      ? owner
+      : owner.querySelector('.rte-content, [contenteditable="true"]') ?? owner;
+  const editorFont = getComputedStyle(content).fontFamily;
+  const hostFont = getComputedStyle(host).fontFamily;
+  if (!editorFont || editorFont === hostFont) return;
+  // The same as where it was mounted means inherited from there: the popup sets no font of its own.
+  const ownFont = getComputedStyle(element).fontFamily;
+  if (ownFont && ownFont !== hostFont) return;
+  element.style.fontFamily = editorFont;
 }

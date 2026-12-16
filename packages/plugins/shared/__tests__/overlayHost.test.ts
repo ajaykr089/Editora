@@ -183,3 +183,32 @@ describe('a popup whose editor leaves the page', () => {
     expect(popup.isConnected).toBe(true);
   });
 });
+
+describe('the font of a popup', () => {
+  const editorWithFont = () => {
+    document.body.style.fontFamily = 'Times';
+    const root = document.createElement('editora-editor');
+    root.innerHTML = '<div class="rte-content" contenteditable="true" style="font-family: Inter, sans-serif"><p>x</p></div>';
+    document.body.appendChild(root);
+    return root.querySelector('p') as HTMLElement;
+  };
+  afterEach(() => {
+    document.body.style.fontFamily = '';
+  });
+
+  it('is the editor’s, not the host page’s, when the popup sets none', () => {
+    const popup = mountOverlay(document.createElement('div'), editorWithFont());
+    expect(getComputedStyle(popup).fontFamily).toBe('Inter, sans-serif');
+  });
+
+  it('is the popup’s own when it sets one', () => {
+    const popup = document.createElement('div');
+    popup.className = 'own-font';
+    const style = document.createElement('style');
+    style.textContent = '.own-font { font-family: Georgia; }';
+    document.head.appendChild(style);
+    mountOverlay(popup, editorWithFont());
+    expect(getComputedStyle(popup).fontFamily).toBe('Georgia');
+    style.remove();
+  });
+});
