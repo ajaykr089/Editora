@@ -1,5 +1,8 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * MergeTagPlugin - Native implementation
@@ -247,7 +250,7 @@ function injectMergeTagStyles(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'merge-tag-plugin-styles';
   style.textContent = `
     .rte-merge-tag-overlay {
@@ -407,7 +410,7 @@ function initializeSelectionTracking(): void {
 }
 
 function getEditorContentFromSelection(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -454,7 +457,7 @@ function selectEntireMergeTag(tag: HTMLElement): void {
   const parent = tag.parentNode;
   if (!parent) return;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -491,7 +494,7 @@ function placeCaretNearRemovedTag(
   parent: Node,
   offset: number,
 ): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -633,7 +636,7 @@ function initializeMergeTagInteractions(): void {
 
     if (event.key !== 'Backspace' && event.key !== 'Delete') return;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -679,7 +682,7 @@ function createFallbackRangeAtEnd(editorContent: HTMLElement): Range {
 }
 
 function safeRestoreSelection(editorContent: HTMLElement, savedRange: Range | null): Range {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const range = savedRange ? savedRange.cloneRange() : createFallbackRangeAtEnd(editorContent);
 
   const isValid =
@@ -720,7 +723,7 @@ function insertMergeTag(
   tag: IndexedMergeTag,
   formatToken: (tag: IndexedMergeTag) => string,
 ): boolean {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
   const beforeHTML = editorContent.innerHTML;
 
@@ -789,7 +792,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     filteredTags: runtimeConfig.catalog.categoriesByKey[runtimeConfig.catalog.defaultCategory]?.tags || [],
     selectedIndex: 0,
     savedRange: (() => {
-      const selection = window.getSelection();
+      const selection = activeSelection();
       if (!selection || selection.rangeCount === 0) return null;
       const range = selection.getRangeAt(0);
       return editorContent.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
@@ -817,6 +820,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   title.style.fontWeight = '700';
   title.textContent = runtimeConfig.dialog.title;
   const closeButton = document.createElement('button');
+  closeButton.type = 'button';
   closeButton.className = 'rte-merge-tag-close';
   closeButton.setAttribute('aria-label', 'Close');
   closeButton.style.background = 'none';
@@ -880,7 +884,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   dialog.appendChild(body);
   dialog.appendChild(footer);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   activeOverlay = overlay;
 

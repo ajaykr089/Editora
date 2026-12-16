@@ -1,5 +1,9 @@
 import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
+import { findOwnInstance } from '../../shared/editorPlugins';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -97,7 +101,26 @@ const editorHandlers = new WeakMap<HTMLElement, MentionHandlers>();
 let stylesInjected = false;
 let globalFocusInBound = false;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
-let pluginInstanceCount = 0;
+// Every MentionPlugin instance, with its options and the editors it has attached to. With two editors on a page,
+// each uses its own instance's list, and destroying one leaves the other's editors working.
+const instanceOptions = new WeakMap<Plugin, NormalizedMentionPluginOptions>();
+const instanceEditors = new WeakMap<Plugin, Set<HTMLElement>>();
+const liveInstances = new Set<Plugin>();
+/**
+ * The instance that serves `editor`: the one in its editor's plugin list (none when that editor does not use
+ * mentions), or, for an editor with no list, the first instance created, as before.
+ */
+function instanceFor(editor: HTMLElement): Plugin | null {
+  const isMentionInstance = (plugin: unknown): plugin is Plugin => instanceOptions.has(plugin as Plugin);
+  return findOwnInstance(editor, isMentionInstance, liveInstances.values().next().value ?? null);
+}
+
+function attachWithInstance(editor: HTMLElement, instance: Plugin): void {
+  const options = instanceOptions.get(instance);
+  if (!options || editorHandlers.has(editor)) return;
+  attachEditorHandlers(editor, getOrCreateState(editor), options);
+  instanceEditors.get(instance)?.add(editor);
+}
 
 function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string): void {
   if (beforeHTML === editor.innerHTML) return;
@@ -115,7 +138,7 @@ function dispatchEditorInput(editor: HTMLElement): void {
 }
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
-  const selection = window.getSelection();
+  const selection = selectionFor(editor);
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -132,11 +155,7 @@ function rangesEqual(a: Range, b: Range): boolean {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
-  if (!editor.contains(range.commonAncestorContainer)) return null;
-  return range.cloneRange();
+  return selectionRangeIn(editor);
 }
 
 function normalizeMentionNodes(editor: HTMLElement): void {
@@ -200,7 +219,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -208,7 +227,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content) return content;
   }
 
-  const active = document.activeElement as HTMLElement | null;
+  const active = deepActiveElement();
   if (active) {
     if (active.matches(EDITOR_CONTENT_SELECTOR)) return active;
     const content = active.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -345,7 +364,7 @@ function ensurePanel(state: MentionState, options: NormalizedMentionPluginOption
   list.id = `rte-mention-list-${++mentionListSequence}`;
 
   panel.appendChild(list);
-  document.body.appendChild(panel);
+  mountOverlay(panel, state.editor);
   applyPanelThemeClass(panel, state.editor);
 
   state.panel = panel;
@@ -677,7 +696,7 @@ async function resolveSuggestions(
 function insertMentionToken(state: MentionState, options: NormalizedMentionPluginOptions, item: MentionItem): boolean {
   const editor = state.editor;
   normalizeMentionNodes(editor);
-  const selection = window.getSelection();
+  const selection = selectionFor(editor);
   if (!selection) return false;
 
   const beforeHTML = editor.innerHTML;
@@ -1103,14 +1122,14 @@ function attachEditorHandlers(editor: HTMLElement, state: MentionState, options:
     },
     blur: () => {
       window.setTimeout(() => {
-        const active = document.activeElement as HTMLElement | null;
+        const active = deepActiveElement();
         if (state.panel && active && state.panel.contains(active)) return;
         closeMentionPanel(state);
       }, 0);
     },
     mousedown: (event: MouseEvent) => {
       if (!state.isOpen || !state.panel) return;
-      const target = event.target as Node | null;
+      const target = eventOrigin(event);
       if (!target) return;
       if (!state.panel.contains(target) && !editor.contains(target)) {
         closeMentionPanel(state);
@@ -1144,7 +1163,7 @@ function ensureStylesInjected(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-mention-plugin-styles';
   style.textContent = `
     .rte-mention {
@@ -1288,20 +1307,20 @@ function getOrCreateState(editor: HTMLElement): MentionState {
   return created;
 }
 
-function bindGlobalFocusIn(options: NormalizedMentionPluginOptions): void {
+function bindGlobalFocusIn(): void {
   if (globalFocusInBound) return;
   globalFocusInBound = true;
 
   globalFocusInHandler = (event: FocusEvent) => {
-    const target = event.target as Node | null;
+    const target = eventOrigin(event);
     if (!(target instanceof Node)) return;
 
     const element = target.nodeType === Node.ELEMENT_NODE ? (target as HTMLElement) : target.parentElement;
     const editor = (element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null) || null;
     if (!editor) return;
 
-    const state = getOrCreateState(editor);
-    attachEditorHandlers(editor, state, options);
+    const instance = instanceFor(editor);
+    if (instance) attachWithInstance(editor, instance);
   };
 
   document.addEventListener('focusin', globalFocusInHandler, true);
@@ -1318,7 +1337,7 @@ export const MentionPlugin = (rawOptions: MentionPluginOptions = {}): Plugin => 
   ensureStylesInjected();
   const options = normalizeOptions(rawOptions);
 
-  return {
+  const plugin: Plugin = {
     name: 'mentions',
 
     toolbar: [
@@ -1334,8 +1353,8 @@ export const MentionPlugin = (rawOptions: MentionPluginOptions = {}): Plugin => 
         const editor = resolveEditorFromContext(context);
         if (!editor) return false;
 
+        attachWithInstance(editor, plugin);
         const state = getOrCreateState(editor);
-        attachEditorHandlers(editor, state, options);
 
         let range = getSelectionRangeInEditor(editor);
         if (!range) {
@@ -1361,26 +1380,31 @@ export const MentionPlugin = (rawOptions: MentionPluginOptions = {}): Plugin => 
     },
 
     init: () => {
-      pluginInstanceCount += 1;
-      bindGlobalFocusIn(options);
+      liveInstances.add(plugin);
+      if (!instanceEditors.has(plugin)) instanceEditors.set(plugin, new Set());
+      bindGlobalFocusIn();
+      // Editors already on the page that this instance serves; others attach when they get the focus.
       const editors = Array.from(document.querySelectorAll(EDITOR_CONTENT_SELECTOR)) as HTMLElement[];
       editors.forEach((editor) => {
-        const state = getOrCreateState(editor);
-        attachEditorHandlers(editor, state, options);
+        if (instanceFor(editor) === plugin) attachWithInstance(editor, plugin);
       });
     },
 
     destroy: () => {
-      pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
-      const editors = Array.from(document.querySelectorAll(EDITOR_CONTENT_SELECTOR)) as HTMLElement[];
-      editors.forEach((editor) => {
+      liveInstances.delete(plugin);
+      const editors = instanceEditors.get(plugin);
+      editors?.forEach((editor) => {
         closeMentionPanel(getOrCreateState(editor));
         detachEditorHandlers(editor);
         destroyMentionState(editor);
       });
-      if (pluginInstanceCount === 0) {
+      editors?.clear();
+      if (liveInstances.size === 0) {
         unbindGlobalFocusIn();
       }
     },
   };
+  instanceOptions.set(plugin, options);
+  instanceEditors.set(plugin, new Set());
+  return plugin;
 };

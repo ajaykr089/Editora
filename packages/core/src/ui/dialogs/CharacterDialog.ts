@@ -1,3 +1,4 @@
+import { createStyleElement } from '../injectedStyles';
 import { Dialog } from '../Dialog';
 
 /**
@@ -12,6 +13,76 @@ import { Dialog } from '../Dialog';
 
 export interface CharacterDialogOptions {
   onSelect: (character: string) => void;
+}
+
+const CHARACTER_DIALOG_STYLES = `
+        .character-dialog-content {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+        .character-dialog-content .char-controls {
+          display: flex;
+          gap: 0.5rem;
+        }
+        .character-dialog-content .char-search, .character-dialog-content .char-category {
+          padding: 0.5rem;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          font-size: 14px;
+        }
+        .character-dialog-content .char-search {
+          flex: 1;
+        }
+        .character-dialog-content .char-category {
+          min-width: 150px;
+        }
+        .character-dialog-content .char-grid {
+          display: grid;
+          grid-template-columns: repeat(10, 1fr);
+          gap: 0.5rem;
+          max-height: 300px;
+          overflow-y: auto;
+          padding: 1rem;
+          background: #f9f9f9;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+        }
+        .character-dialog-content .char-button {
+          aspect-ratio: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.5rem;
+          border: 1px solid #ddd;
+          background: white;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 20px;
+          transition: all 0.2s;
+        }
+        .character-dialog-content .char-button:hover {
+          background: #e3f2fd;
+          border-color: #2196f3;
+          transform: scale(1.1);
+        }
+        .character-dialog-content .char-info {
+          padding: 0.5rem;
+          background: #f5f5f5;
+          border-radius: 4px;
+          font-size: 12px;
+          color: #666;
+          text-align: center;
+        }
+`;
+
+/** Its CSS goes in once, as a style element that carries the page's CSP nonce (an inline <style> was blocked). */
+function injectCharacterDialogStyles(): void {
+  if (document.getElementById('editora-character-dialog-styles')) return;
+  const style = createStyleElement();
+  style.id = 'editora-character-dialog-styles';
+  style.textContent = CHARACTER_DIALOG_STYLES;
+  document.head.appendChild(style);
 }
 
 export class CharacterDialog {
@@ -61,71 +132,12 @@ export class CharacterDialog {
   }
 
   private createContent(): HTMLElement {
+    injectCharacterDialogStyles();
     const container = document.createElement('div');
     container.className = 'character-dialog-content';
     container.style.minWidth = '500px';
 
     container.innerHTML = `
-      <style>
-        .character-dialog-content {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-        .char-controls {
-          display: flex;
-          gap: 0.5rem;
-        }
-        .char-search, .char-category {
-          padding: 0.5rem;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          font-size: 14px;
-        }
-        .char-search {
-          flex: 1;
-        }
-        .char-category {
-          min-width: 150px;
-        }
-        .char-grid {
-          display: grid;
-          grid-template-columns: repeat(10, 1fr);
-          gap: 0.5rem;
-          max-height: 300px;
-          overflow-y: auto;
-          padding: 1rem;
-          background: #f9f9f9;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-        }
-        .char-button {
-          aspect-ratio: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 0.5rem;
-          border: 1px solid #ddd;
-          background: white;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 20px;
-          transition: all 0.2s;
-        }
-        .char-button:hover {
-          background: #e3f2fd;
-          border-color: #2196f3;
-          transform: scale(1.1);
-        }
-        .char-info {
-          padding: 0.5rem;
-          background: #f5f5f5;
-          border-radius: 4px;
-          font-size: 12px;
-          color: #666;
-          text-align: center;
-        }
-      </style>
 
       <div class="char-controls">
         <input 
@@ -171,6 +183,7 @@ export class CharacterDialog {
 
     charactersToShow.forEach(char => {
       const button = document.createElement('button');
+      button.type = 'button';
       button.className = 'char-button';
       button.textContent = char;
       button.title = `Insert ${char} (U+${char.charCodeAt(0).toString(16).toUpperCase()})`;

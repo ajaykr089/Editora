@@ -1,9 +1,19 @@
+// packages/plugins/shared/editorOutput.ts is a copy of this file, for the source view: keep the two the same.
+
 /**
  * Editing chrome that plugins put *inside* the editable element (the table plugin's column and
  * table resize handles) and that must never reach saved/emitted HTML.
  */
 const UI_ARTIFACT_SELECTOR = '.resize-handle, .table-resize-handle, [data-rte-media-pending]';
-const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media/;
+const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-translation-segment-id/;
+
+/**
+ * Bookkeeping attributes plugins put on the author's own elements. The translation workflow plugin numbers every
+ * paragraph (`data-translation-segment-id`) as soon as it is loaded, so with `plugins="all"` every saved paragraph
+ * carried one. The numbers are only meaningful while the page is open; a locked segment keeps its lock through
+ * `data-translation-locked`, which stays.
+ */
+const BOOKKEEPING_ATTRIBUTES = ['data-translation-segment-id'];
 
 /**
  * Remove editing-only elements from editor HTML before it leaves the editor (onChange,
@@ -39,6 +49,10 @@ export function stripEditorUiArtifacts(html: string): string {
       cell.style.removeProperty('position');
       if (!cell.getAttribute('style')?.trim()) cell.removeAttribute('style');
     }
+  });
+
+  BOOKKEEPING_ATTRIBUTES.forEach((name) => {
+    template.content.querySelectorAll(`[${name}]`).forEach((element) => element.removeAttribute(name));
   });
 
   template.content.querySelectorAll('figure.rte-media').forEach((figure) => {

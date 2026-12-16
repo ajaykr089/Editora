@@ -2,6 +2,7 @@ import { escapeHtml } from '../../../shared/escapeHtml';
 import type { MediaManagerConfig } from '../types/media';
 import { attachEscapeCloseHandler, createDialogOverlay, createDialogShell } from './dialogKit';
 import { canSuggestAlt, createSuggestControl } from './suggestAlt';
+import { mountOverlay } from '../../../shared/overlayHost';
 
 // Show Alt Text dialog
 export const showAltTextDialog = (img: HTMLImageElement, onChanged?: () => void, config?: Partial<MediaManagerConfig>) => {
@@ -25,7 +26,7 @@ export const showAltTextDialog = (img: HTMLImageElement, onChanged?: () => void,
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const input = dialog.querySelector('#alt-text-input') as HTMLTextAreaElement;
   let abortSuggestion = () => {};

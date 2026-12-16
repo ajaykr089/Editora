@@ -1,3 +1,5 @@
+import { mountOverlay } from './overlayHost';
+import { createStyleElement } from './injectedStyles';
 /**
  * A short message for the person using the editor, in place of the browser's `alert()`.
  *
@@ -14,7 +16,7 @@ const DURATION: Record<NoticeKind, number> = { info: 5000, error: 8000 };
 
 function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     [${REGION_ATTRIBUTE}] {
@@ -61,7 +63,7 @@ function regionFor(kind: NoticeKind): HTMLElement {
     region.setAttribute('aria-live', politeness);
     region.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     region.setAttribute('aria-atomic', 'false');
-    document.body.appendChild(region);
+    mountOverlay(region);
   }
   return region;
 }

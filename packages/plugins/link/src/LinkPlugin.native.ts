@@ -1,6 +1,9 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Link Plugin - Native Implementation
@@ -138,7 +141,7 @@ const isDarkThemeFromRange = (range: Range | null): boolean => {
 const injectLinkDialogStyles = (): void => {
   if (document.getElementById('rte-link-dialog-theme-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-link-dialog-theme-styles';
   style.textContent = `
     .link-dialog-overlay.rte-theme-dark .link-dialog {
@@ -246,7 +249,7 @@ const handleInsertLink = (linkData: LinkData): void => {
     // Select the edited link
     const range = document.createRange();
     range.selectNodeContents(editingLinkElement);
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection) {
       selection.removeAllRanges();
       selection.addRange(range);
@@ -272,7 +275,7 @@ const handleInsertLink = (linkData: LinkData): void => {
       // whole selection - headings and paragraphs included - into one plain-text link).
       // Let the browser link each block's text separately, then style those anchors.
       const existing = new Set(Array.from(contentEl.querySelectorAll('a')));
-      const selection = window.getSelection();
+      const selection = activeSelection();
       if (selection) {
         selection.removeAllRanges();
         selection.addRange(selectionRange);
@@ -315,7 +318,7 @@ const handleInsertLink = (linkData: LinkData): void => {
     // Move cursor after the link
     selectionRange.setStartAfter(linkElement);
     selectionRange.setEndAfter(linkElement);
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection) {
       selection.removeAllRanges();
       selection.addRange(selectionRange);
@@ -443,7 +446,7 @@ const showLinkDialog = (
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   // Get form elements
   const form = dialog.querySelector('#link-form') as HTMLFormElement;
@@ -537,14 +540,16 @@ const showLinkDialog = (
   });
 
   // Focus first input
-  setTimeout(() => textInput.focus(), 100);
+  // With the text already there (taken from the selection, or an existing link's), the URL is what is left to
+  // type: focusing the text field sent the URL into the text.
+  setTimeout(() => (textInput.value.trim() ? urlInput : textInput).focus(), 100);
 };
 
 /**
  * Open link dialog
  */
 export const openLinkDialog = (): boolean => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0).cloneRange();
@@ -594,7 +599,7 @@ export const openLinkDialog = (): boolean => {
  * Remove link from selection
  */
 export const removeLink = (): boolean => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const anchorNode = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).startContainer : null;
   const anchorElement = anchorNode && anchorNode.nodeType === Node.TEXT_NODE ? anchorNode.parentElement : (anchorNode as HTMLElement | null);
   const contentEl = findContentElement(anchorElement);
@@ -629,7 +634,7 @@ const initializeCommands = (): void => {
     const normalized = normalizeLinkUrl(url);
     if ('error' in normalized) return;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     const anchorNode = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).startContainer : null;
     const anchorElement = anchorNode && anchorNode.nodeType === Node.TEXT_NODE ? anchorNode.parentElement : (anchorNode as HTMLElement | null);
     const contentEl = findContentElement(anchorElement);

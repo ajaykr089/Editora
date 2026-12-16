@@ -1162,27 +1162,8 @@ html[data-ui-mode="dark"],
 }
 
 /* Overflow menu */
-.toolbar-overflow-menu {
-  animation: slideDown 0.2s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.toolbar-overflow-item {
-  transition: background-color 0.15s ease;
-}
-
 /* Floating Toolbar Styles */
-.floating-toolbar {
+.rte-floating-toolbar {
   user-select: none;
   -webkit-user-select: none;
   font-family:
@@ -1190,10 +1171,10 @@ html[data-ui-mode="dark"],
     -apple-system,
     sans-serif;
   font-size: 14px;
-  animation: fadeInUp 0.15s ease-out;
+  animation: editora-fade-in-up 0.15s ease-out;
 }
 
-@keyframes fadeInUp {
+@keyframes editora-fade-in-up {
   from {
     opacity: 0;
     transform: translateX(-50%) translateY(10px);
@@ -1204,7 +1185,7 @@ html[data-ui-mode="dark"],
   }
 }
 
-.floating-toolbar-btn {
+.rte-floating-toolbar-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1221,27 +1202,27 @@ html[data-ui-mode="dark"],
   outline: none;
 }
 
-.floating-toolbar-btn:hover {
+.rte-floating-toolbar-btn:hover {
   background: #f8f9fa;
   color: #212529;
 }
 
-.floating-toolbar-btn:active {
+.rte-floating-toolbar-btn:active {
   background: #e9ecef;
   transform: scale(0.95);
 }
 
-.floating-toolbar-btn.floating-toolbar-toggle {
+.rte-floating-toolbar-btn.floating-toolbar-toggle {
   color: #dc3545;
   font-weight: bold;
 }
 
-.floating-toolbar-btn.floating-toolbar-toggle:hover {
+.rte-floating-toolbar-btn.floating-toolbar-toggle:hover {
   background: #f8d7da;
   color: #721c24;
 }
 
-.floating-toolbar-separator {
+.rte-floating-toolbar-separator {
   width: 1px;
   height: 20px;
   background: #e1e5e9;
@@ -1270,12 +1251,12 @@ html[data-ui-mode="dark"],
     font-size: 12px;
   }
 
-  .floating-toolbar {
+  .rte-floating-toolbar {
     padding: 4px;
     gap: 2px;
   }
 
-  .floating-toolbar-btn {
+  .rte-floating-toolbar-btn {
     width: 28px;
     height: 28px;
     font-size: 12px;
@@ -1305,34 +1286,34 @@ html[data-ui-mode="dark"],
 }
 
 /* Ensure toolbar appears above other elements */
-.floating-toolbar {
+.rte-floating-toolbar {
   pointer-events: auto;
 }
 
 /* Prevent toolbar from appearing outside viewport */
-.floating-toolbar {
+.rte-floating-toolbar {
   max-width: calc(100vw - 20px);
   overflow-x: auto;
 }
 
 /* Dark theme support (optional) */
 @media (prefers-color-scheme: dark) {
-  .floating-toolbar {
+  .rte-floating-toolbar {
     background: #2d3748;
     border-color: #4a5568;
     color: #e2e8f0;
   }
 
-  .floating-toolbar-btn:hover {
+  .rte-floating-toolbar-btn:hover {
     background: #4a5568;
     color: #f7fafc;
   }
 
-  .floating-toolbar-btn:active {
+  .rte-floating-toolbar-btn:active {
     background: #718096;
   }
 
-  .floating-toolbar-separator {
+  .rte-floating-toolbar-separator {
     background: #4a5568;
   }
 }

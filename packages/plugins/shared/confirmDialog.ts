@@ -1,5 +1,7 @@
 import { escapeHtml } from './escapeHtml';
 import { initDialogOverlay } from './dialogHelpers';
+import { mountOverlay } from './overlayHost';
+import { createStyleElement } from './injectedStyles';
 
 /**
  * An accessible stand-in for `confirm()` and `prompt()`.
@@ -36,7 +38,7 @@ let sequence = 0;
 
 function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-confirm-overlay {
@@ -171,7 +173,7 @@ function show<T>(built: Built, decide: (confirmed: boolean) => T | undefined): P
       }
     });
 
-    document.body.appendChild(overlay);
+    mountOverlay(overlay);
   });
 }
 

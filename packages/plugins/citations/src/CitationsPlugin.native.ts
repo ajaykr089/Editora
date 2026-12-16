@@ -1,4 +1,7 @@
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const STYLE_ID = 'rte-citations-styles';
@@ -235,7 +238,7 @@ function resolveEditorFromContext(
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = getElementFromNode(node);
@@ -805,7 +808,7 @@ function scheduleRefresh(editor: HTMLElement): void {
 }
 
 function getInsertionRange(editor: HTMLElement): Range {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) throw new Error('Selection unavailable');
 
   if (selection.rangeCount > 0) {
@@ -850,7 +853,7 @@ function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string): v
 }
 
 function setCaretAt(parent: Node, offset: number): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -1011,7 +1014,7 @@ function tryDeleteCitationFromKeyboard(
     return removeCitationReference(target, key, options);
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -1067,7 +1070,7 @@ function removeCitationById(editor: HTMLElement, citationId: string, options: Re
 }
 
 function removeCitationFromSelection(editor: HTMLElement, options: ResolvedCitationsOptions): boolean {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
   const range = selection.getRangeAt(0);
 
@@ -1104,7 +1107,7 @@ function insertCitation(editor: HTMLElement, input: CitationInput | CitationReco
     return false;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   if (!range.collapsed) {
@@ -1154,7 +1157,7 @@ function locateCitation(editor: HTMLElement, citationId: string): boolean {
   ref.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   ref.focus({ preventScroll: true });
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return true;
 
   const range = document.createRange();
@@ -1454,7 +1457,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   applyThemeClass(panel, editor);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1633,7 +1636,7 @@ function unbindGlobalHandlers(): void {
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-toolbar-group-items.citations,

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../../shared/escapeHtml';
 import { confirmAction } from '../../../shared/confirmDialog';
 import { attachEscapeCloseHandler, createDialogOverlay, createDialogShell } from './dialogKit';
+import { mountOverlay } from '../../../shared/overlayHost';
 
 // Show Link dialog for media
 /** `onChanged` runs after the link was added, edited or removed, so the caller can refresh what shows its state. */
@@ -47,7 +48,7 @@ export const showLinkDialogForMedia = (
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const urlInput = dialog.querySelector('#link-url') as HTMLInputElement;
   const titleInput = dialog.querySelector('#link-title') as HTMLInputElement;

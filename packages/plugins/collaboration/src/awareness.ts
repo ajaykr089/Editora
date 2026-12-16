@@ -1,11 +1,14 @@
 import type { Awareness } from 'y-protocols/awareness';
 import type { CollaborationUser, CursorState } from './types';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
 
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .editora-collab-caret {
@@ -129,7 +132,7 @@ export class CollaborationAwareness {
   }
 
   private broadcastCursor(): void {
-    const sel = window.getSelection();
+    const sel = activeSelection();
     if (!sel || sel.rangeCount === 0 || !sel.anchorNode || !sel.focusNode) {
       this.awareness.setLocalStateField('cursor', null);
       return;
@@ -189,8 +192,8 @@ export class CollaborationAwareness {
       caret.appendChild(label);
       const selectionBox = document.createElement('div');
       selectionBox.className = 'editora-collab-selection';
-      document.body.appendChild(selectionBox);
-      document.body.appendChild(caret);
+      mountOverlay(selectionBox);
+      mountOverlay(caret);
       entry = { caret, selectionBox };
       this.caretElements.set(clientId, entry);
     }

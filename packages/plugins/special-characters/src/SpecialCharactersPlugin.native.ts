@@ -1,5 +1,8 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * SpecialCharactersPlugin - Native implementation
@@ -97,14 +100,14 @@ const getElementForNode = (node: Node | null): HTMLElement | null => {
 };
 
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const anchorElement = getElementForNode(selection.getRangeAt(0).startContainer);
   return (anchorElement?.closest('.rte-content, .editora-content, [contenteditable="true"]') as HTMLElement | null) || null;
 };
 
 const getSelectionRangeInContent = (editorContent: HTMLElement): Range | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -152,7 +155,7 @@ const injectStyles = (): void => {
   const styleId = 'special-characters-plugin-styles';
   if (document.getElementById(styleId)) return;
   
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
     .special-characters-overlay {
@@ -410,6 +413,8 @@ const injectStyles = (): void => {
         border-right: 1px solid var(--rte-sc-border);
         white-space: nowrap;
         min-width: var(--rte-picker-mobile-tab-min-width);
+        /* The row scrolls sideways: a tab shrunk to the minimum let a longer label run into the next one. */
+        flex-shrink: 0;
       }
 
       .special-characters-grid {
@@ -450,7 +455,7 @@ const insertCharacter = (
   range.setStartAfter(textNode);
   range.setEndAfter(textNode);
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     selection.removeAllRanges();
     selection.addRange(range);
@@ -494,12 +499,12 @@ const showSpecialCharactersDialog = (editorContent?: HTMLElement | null): void =
   dialog.innerHTML = `
     <div class="special-characters-header">
       <h2>Insert Special Characters</h2>
-      <button class="special-characters-close">×</button>
+      <button type="button" class="special-characters-close">×</button>
     </div>
     <div class="special-characters-content">
       <div class="special-characters-tabs">
         ${(Object.keys(characterSets) as CharacterCategory[]).map(category => `
-          <button class="special-characters-tab ${activeTab === category ? 'active' : ''}" data-category="${category}">
+          <button type="button" class="special-characters-tab ${activeTab === category ? 'active' : ''}" data-category="${category}">
             ${characterSets[category].name}
           </button>
         `).join('')}
@@ -625,7 +630,7 @@ const showSpecialCharactersDialog = (editorContent?: HTMLElement | null): void =
   renderTabs();
   renderGrid();
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   requestAnimationFrame(() => searchInput?.focus());
 };
 

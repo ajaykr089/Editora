@@ -6,14 +6,15 @@ import type { Plugin } from '../../plugins/Plugin';
 // Two <editora-editor> elements on one page share the page's plugin registry. Each must still get
 // its own plugin instances, configured from its own pluginConfig: a plugin that keeps per-instance
 // state (collaboration's claim on an editor, its room) would otherwise serve only the first editor.
-type Recorded = Plugin & { __pluginConfig?: any; inits: HTMLElement[] };
+type Recorded = Plugin & { __pluginConfig?: any; options?: any; inits: HTMLElement[] };
 let created: Recorded[] = [];
 
 function makeLoader() {
   const loader = new PluginLoader();
-  loader.register('roomy', () => {
+  loader.register('roomy', (options?: any) => {
     const plugin: Recorded = {
       name: 'roomy',
+      options,
       inits: [],
       init(context?: { editorElement?: HTMLElement }) {
         if (context?.editorElement) plugin.inits.push(context.editorElement);
@@ -74,15 +75,36 @@ describe('<editora-editor> plugin instances', () => {
     expect(pluginOf(b).inits).toEqual([b]);
   });
 
-  it('keeps the same instance when one editor rebuilds, with its new config', async () => {
+  it('builds each plugin with its own pluginConfig entry as options', async () => {
+    const a = await mount('room-a');
+    const b = await mount('room-b');
+
+    // Plugins such as comments, mentions and merge tags read their options only when they are created.
+    expect(pluginOf(a).options).toEqual({ room: 'room-a' });
+    expect(pluginOf(b).options).toEqual({ room: 'room-b' });
+  });
+
+  it('keeps the same instance when one editor rebuilds with an equal config', async () => {
+    const a = await mount('room-a');
+    const first = pluginOf(a);
+
+    await a.setConfig({ plugins: ['roomy'], pluginConfig: { roomy: { room: 'room-a' } } });
+    await waitForBuild(a);
+
+    expect(created).toHaveLength(1);
+    expect(pluginOf(a)).toBe(first);
+  });
+
+  it('builds the plugin again when setConfig() changes its config', async () => {
     const a = await mount('room-a');
     const first = pluginOf(a);
 
     await a.setConfig({ plugins: ['roomy'], pluginConfig: { roomy: { room: 'room-a2' } } });
     await waitForBuild(a);
 
-    expect(created).toHaveLength(1);
-    expect(pluginOf(a)).toBe(first);
-    expect(first.__pluginConfig).toEqual({ room: 'room-a2' });
+    expect(created).toHaveLength(2);
+    expect(pluginOf(a)).not.toBe(first);
+    expect(pluginOf(a).options).toEqual({ room: 'room-a2' });
+    expect(pluginOf(a).__pluginConfig).toEqual({ room: 'room-a2' });
   });
 });

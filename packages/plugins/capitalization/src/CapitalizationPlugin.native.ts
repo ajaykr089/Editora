@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * CapitalizationPlugin - Native implementation for text case transformations
@@ -58,7 +59,7 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
     if (commandRoot.getAttribute('contenteditable') === 'true') return commandRoot;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const content = selectedElement?.closest(EDITOR_CONTENT_SELECTOR);
@@ -79,7 +80,7 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
 };
 
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
 
   const range = selection.getRangeAt(0);
@@ -165,7 +166,7 @@ const restoreSelectionFromSlices = (slices: TextSlice[]): void => {
 
   const first = slices[0];
   const last = slices[slices.length - 1];
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();

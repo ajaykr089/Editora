@@ -14,6 +14,7 @@ import { el } from './tile';
 import { kindNoun, type PickerContext, type PickerKind } from './types';
 import { UploadView } from './uploadView';
 import { UrlView } from './urlView';
+import { mountOverlay } from '../../../../shared/overlayHost';
 
 type View = 'library' | 'stock' | 'upload' | 'url' | 'embed';
 
@@ -282,7 +283,7 @@ export const openMediaPicker = (options: PickerOptions): void => {
 
   dialog.append(header, body, footer, veil, live);
   overlay.append(dialog);
-  document.body.append(overlay);
+  mountOverlay(overlay);
 
   // ── behaviour ───────────────────────────────────────────────────────────────────────────────
   const isBrowse = () => view === 'library' || view === 'stock' || view === 'upload';

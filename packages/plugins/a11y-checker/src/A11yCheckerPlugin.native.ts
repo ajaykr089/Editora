@@ -1,6 +1,8 @@
 import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * A11yCheckerPlugin - Native implementation with complete WCAG 2.1 AA checking and UI dialog
@@ -352,7 +354,7 @@ registerA11yRule({
  */
 const findActiveEditor = (): HTMLElement | null => {
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -384,7 +386,7 @@ const isDarkThemeContext = (): boolean => {
   const editor = findActiveEditor();
   if (editor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -605,6 +607,7 @@ const createA11yDialog = () => {
   scoreDisplay.textContent = `${score}/100`;
   
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.textContent = '✕';
   closeBtn.style.cssText = `
     background: none;
@@ -732,6 +735,7 @@ const createA11yDialog = () => {
       
       if (issue.fixable) {
         const fixBtn = document.createElement('button');
+        fixBtn.type = 'button';
         fixBtn.textContent = `🔧 ${issue.fixLabel || 'Auto-fix'}`;
         fixBtn.style.cssText = `
           background: ${palette.fixBtn};
@@ -768,7 +772,7 @@ const createA11yDialog = () => {
   dialog.appendChild(header);
   dialog.appendChild(content);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   
   // Close on overlay click
   overlay.onclick = (e) => {

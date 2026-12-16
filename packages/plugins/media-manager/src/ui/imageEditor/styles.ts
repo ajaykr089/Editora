@@ -1,8 +1,9 @@
+import { createStyleElement } from '../../../../shared/injectedStyles';
 /** The stylesheet of the image editor. It borrows the colours of the dialog stylesheet (`--rte-media-*`). */
 export const injectImageEditorStyles = (): void => {
   if (typeof document === 'undefined' || document.getElementById('rte-image-editor-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-image-editor-styles';
   style.textContent = `
     .rte-media-dialog.rte-ie {

@@ -1,5 +1,6 @@
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Clear Formatting Plugin - Framework Agnostic
@@ -29,7 +30,7 @@ export const ClearFormattingPlugin = (): Plugin => ({
       const content = getActiveContentElement();
       if (!content) return false;
 
-      const selection = window.getSelection();
+      const selection = activeSelection();
       if (!selection || selection.rangeCount === 0) return false;
 
       const range = selection.getRangeAt(0);
@@ -101,7 +102,7 @@ const CLEARABLE_STYLE_PROPS = [
 ];
 
 function getActiveContentElement(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE

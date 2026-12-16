@@ -21,6 +21,8 @@ import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsFor
 
 // Import styles
 import styles from './styles.css?inline';
+import { createStyleElement, setStyleNonce, shareStylesWithRootOf } from '../ui/injectedStyles';
+import { activeSelection } from '../ui/shadowSelection';
 
 // Global plugin registry for the web component
 // Will be set by standalone.ts before custom element definition
@@ -36,6 +38,11 @@ const DEFAULT_EDITOR_LABEL = 'Rich text editor';
 const OPT_IN_ONLY_PLUGINS: ReadonlySet<string> = new Set(['collaboration']);
 // Marks a toolbar control the host disabled itself, so that enabling the editor restores exactly those.
 const DISABLED_BY_HOST_ATTR = 'data-editora-disabled-by-host';
+// Where an editor root lists its plugins; shared with the React wrapper and the plugins (see initialize()).
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
+// Commands that only show or output the document. They are the ones a read-only or disabled editor still runs:
+// every other command (lists, tables, undo, dialogs that insert...) would change content the user cannot edit.
+const VIEW_ONLY_COMMANDS = new Set(['print', 'togglePreview', 'toggleFullscreen', 'exportPdf', 'exportWord']);
 const connectedWebEditors = new Set<RichTextEditorElement>();
 let lastActiveWebEditor: RichTextEditorElement | null = null;
 let commandBridgeInstalled = false;
@@ -166,7 +173,7 @@ function installGlobalCommandBridge(): void {
 function injectStyles(): void {
   const styleId = 'editora-webcomponent-styles';
   if (!document.getElementById(styleId)) {
-    const styleElement = document.createElement('style');
+    const styleElement = createStyleElement();
     styleElement.id = styleId;
     styleElement.textContent = styles;
     document.head.appendChild(styleElement);
@@ -188,6 +195,19 @@ function getGlobalRegistry(): PluginLoader {
     }
   }
   return globalPluginRegistry;
+}
+
+/** True when two plugin configs hold the same values. Functions and other objects' identity count. */
+function sameConfig(a: unknown, b: unknown, depth = 0): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || depth > 8) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const protoA = Object.getPrototypeOf(a);
+  if (protoA !== Object.getPrototypeOf(b) || (protoA !== Object.prototype && protoA !== Array.prototype)) return false;
+  const keysA = Object.keys(a as object);
+  const keysB = Object.keys(b as object);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key) => sameConfig((a as any)[key], (b as any)[key], depth + 1));
 }
 
 /**
@@ -246,6 +266,8 @@ export class RichTextEditorElement extends ElementBase {
   // room) and read their config from the instance, so a shared one would serve only the first
   // editor, with the first editor's config. Kept across rebuilds of this editor.
   private pluginInstances: Map<string, Plugin> = new Map();
+  // The config each instance above was created with.
+  private pluginInstanceConfigs: Map<string, Record<string, any> | undefined> = new Map();
   private lastBeforeInputType: string | null = null;
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   private pasteInProgress = false;
@@ -338,6 +360,12 @@ export class RichTextEditorElement extends ElementBase {
    */
   connectedCallback(): void {
     this.hasConnected = true;
+    // A page with a strict Content-Security-Policy passes its nonce on the element: <editora-editor nonce="...">.
+    // Styles added before it was known are added again with it.
+    if (this.nonce) setStyleNonce(this.nonce);
+    // Inside a shadow root, the styles Editora adds to the page's head are copied in, or its panels are unstyled.
+    this.unshareStyles?.();
+    this.unshareStyles = shareStylesWithRootOf(this);
     // Resolve configuration
     this.config = this.resolveConfig();
     // Plugins load asynchronously: a form submitted before then still sends the starting content.
@@ -381,8 +409,12 @@ export class RichTextEditorElement extends ElementBase {
    * Called when element is removed from DOM
    */
   disconnectedCallback(): void {
+    this.unshareStyles?.();
+    this.unshareStyles = null;
     this.destroy();
   }
+
+  private unshareStyles: (() => void) | null = null;
 
   /**
    * Called when an observed attribute changes
@@ -494,6 +526,9 @@ export class RichTextEditorElement extends ElementBase {
     // A newer build started, or the editor was destroyed or removed, while plugins were loading.
     if (generation !== this.buildGeneration || !this.isConnected) return;
     this.loadedPlugins = plugins;
+    // Plugins with page-wide listeners (mentions, track changes...) read this to find their own instance for
+    // an editor. The React wrapper sets the same key on its root.
+    (this as any)[EDITOR_PLUGINS] = plugins;
     this.registerPluginKeymaps(plugins);
     
     // Initialize plugins (call init hooks)
@@ -702,12 +737,17 @@ export class RichTextEditorElement extends ElementBase {
    */
   private async loadPlugin(name: string, config?: Record<string, any>): Promise<Plugin | null> {
     const existing = this.pluginInstances.get(name);
-    if (existing) {
+    // A plugin reads its options when it is created, so keep the instance only while its config holds the same
+    // values: after setConfig() with a changed `pluginConfig` entry it is built again with the new options.
+    if (existing && sameConfig(this.pluginInstanceConfigs.get(name), config)) {
       if (config) this.pluginLoader.configure(existing, config);
       return existing;
     }
     const plugin = await this.pluginLoader.create(name, config);
-    if (plugin) this.pluginInstances.set(name, plugin);
+    if (plugin) {
+      this.pluginInstances.set(name, plugin);
+      this.pluginInstanceConfigs.set(name, config);
+    }
     return plugin;
   }
 
@@ -942,7 +982,14 @@ export class RichTextEditorElement extends ElementBase {
     return typeof (this.engine as any)?.commands?.[command] === 'function';
   }
 
+  /** True when the user may not change the content: `readonly` or `disabled`. */
+  private isEditingLocked(): boolean {
+    return this.isEditorDisabled() || Boolean(this.engine?.isReadOnly());
+  }
+
   private executeCommand(command: string, ...args: any[]): boolean {
+    // A plugin command changes the DOM itself, so the engine's own readonly check never sees it.
+    if (this.isEditingLocked() && !VIEW_ONLY_COMMANDS.has(command)) return false;
     if (typeof window !== 'undefined') {
       (window as any).__editoraCommandEditorRoot = this;
     }
@@ -1149,7 +1196,7 @@ export class RichTextEditorElement extends ElementBase {
   private insertHTMLAtSelection(html: string): void {
     if (!this.contentElement) return;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       range.deleteContents();
@@ -1208,7 +1255,7 @@ export class RichTextEditorElement extends ElementBase {
           this.contentElement.focus();
           
           // Ensure there's a selection in this editor instance
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (!selection || selection.rangeCount === 0 || !this.contentElement.contains(selection.anchorNode)) {
             // Create a selection at the end of the content
             const range = document.createRange();
@@ -1311,7 +1358,7 @@ export class RichTextEditorElement extends ElementBase {
       }
     }
     
-    this.setToolbarControlsDisabled(this.isEditorDisabled());
+    this.applyToolbarLock();
     this.lastReportedContent = getCleanEditorHTML(this.contentElement);
     this.observeFormValue();
 
@@ -1369,20 +1416,27 @@ export class RichTextEditorElement extends ElementBase {
       this.applyAccessibilitySettings();
     }
     this.engine?.setReadonly(disabled || Boolean(this.config.readonly));
-    this.setToolbarControlsDisabled(disabled);
+    this.applyToolbarLock();
   }
 
   /**
-   * Disable (or give back) every control the default toolbar rendered. Controls that were already
-   * disabled for another reason are marked untouched, so enabling the editor does not wake them up.
+   * Disable (or give back) the controls the default toolbar rendered: every one while the editor is disabled,
+   * and every one but the view-only commands (print, preview, fullscreen, export) while it is read-only.
+   * Controls that were already disabled for another reason are marked untouched, so unlocking the editor does
+   * not wake them up.
    */
-  private setToolbarControlsDisabled(disabled: boolean): void {
+  private applyToolbarLock(): void {
     if (!this.toolbarElement) return;
+    const disabled = this.isEditorDisabled();
+    const readonly = disabled || Boolean(this.engine?.isReadOnly());
     const controls = this.toolbarElement.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(
       'button, input, select, textarea'
     );
     controls.forEach((control) => {
-      if (disabled) {
+      const command = control.closest('[data-command]')?.getAttribute('data-command') || '';
+      const isMoreButton = control.classList.contains('editora-toolbar-more-button');
+      const lock = disabled || (readonly && !VIEW_ONLY_COMMANDS.has(command) && !isMoreButton);
+      if (lock) {
         if (!control.disabled) {
           control.disabled = true;
           control.setAttribute(DISABLED_BY_HOST_ATTR, '');
@@ -1418,7 +1472,7 @@ export class RichTextEditorElement extends ElementBase {
           beforeHTML: this.contentElement.innerHTML,
           inputType: event.inputType || null,
           data: typeof event.data === 'string' ? event.data : null,
-          selectionCollapsed: window.getSelection()?.isCollapsed ?? true,
+          selectionCollapsed: activeSelection()?.isCollapsed ?? true,
         };
       }
     });
@@ -1516,7 +1570,7 @@ export class RichTextEditorElement extends ElementBase {
         beforeHTML: content.innerHTML,
         inputType: 'insertFromPaste',
         data: null,
-        selectionCollapsed: window.getSelection()?.isCollapsed ?? true,
+        selectionCollapsed: activeSelection()?.isCollapsed ?? true,
       };
       this.pasteInProgress = true;
       try {
@@ -1614,7 +1668,7 @@ export class RichTextEditorElement extends ElementBase {
   private getSelectionRangeInEditor(): Range | null {
     if (!this.contentElement) return null;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) {
       return null;
     }
@@ -1682,7 +1736,7 @@ export class RichTextEditorElement extends ElementBase {
       return;
     }
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection) {
       this.floatingToolbar.hide();
       return;
@@ -1760,6 +1814,8 @@ export class RichTextEditorElement extends ElementBase {
         if (this.engine) {
           this.engine.setReadonly(this.isReadonlyAttribute(value) || this.isEditorDisabled());
         }
+        this.applyToolbarLock();
+        if (this.isReadonlyAttribute(value)) this.floatingToolbar?.hide();
         break;
 
       case 'disabled':
@@ -1962,6 +2018,7 @@ export class RichTextEditorElement extends ElementBase {
     this.toolbarElement = undefined;
     this.statusBarElement = undefined;
     this.loadedPlugins = [];
+    delete (this as any)[EDITOR_PLUGINS];
     this.lastReportedContent = null;
     this.isInitialized = false;
     connectedWebEditors.delete(this);

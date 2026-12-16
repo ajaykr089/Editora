@@ -1,6 +1,7 @@
 import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { findEditorPlugins } from '../../shared/editorPlugins';
 import { formatFullDate, formatRelativeTime, getAvatarColor, getInitials } from './format';
 import { COMMENTS_CSS, COMMENTS_STYLE_ID } from './styles';
 import {
@@ -14,6 +15,9 @@ import {
   type CommentsChangeReason,
   type CommentsOptions,
 } from './types';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 interface CommentReply {
   id: string;
@@ -163,7 +167,7 @@ function getCurrentEditorRoot(): HTMLElement | null {
     : null;
   if (activeFromFocus) return activeFromFocus;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = getEditorRootFromNode(
       selection.getRangeAt(0).commonAncestorContainer,
@@ -189,6 +193,21 @@ function rememberUser(instance: PluginInstance): void {
   if (!user) return;
   latestUser = user;
   latestUserOwner = instance;
+}
+
+// The instance behind each plugin object, so an editor that lists its plugins (React, <editora-editor>) is paired
+// with its own instance (its own user, callbacks and storage key) instead of a guess.
+const instanceByPlugin = new WeakMap<object, PluginInstance>();
+
+/**
+ * The instance listed by `root`'s editor: undefined when that editor does not list its plugins (pick by order then),
+ * null when it lists them without comments.
+ */
+function listedInstance(root: HTMLElement): PluginInstance | null | undefined {
+  const plugins = findEditorPlugins(root);
+  if (!plugins) return undefined;
+  const own = plugins.find((plugin) => instanceByPlugin.has(plugin as object));
+  return own ? instanceByPlugin.get(own as object)! : null;
 }
 
 function registerInstance(instance: PluginInstance): void {
@@ -396,8 +415,9 @@ function attachInstance(state: CommentsEditorState, instance: PluginInstance, as
 function getOrCreateState(root: HTMLElement, instance?: PluginInstance): CommentsEditorState {
   const existing = stateByEditor.get(root);
   if (existing) {
-    if (instance && existing.instance !== instance && (existing.instanceAssumed || !existing.instance)) {
-      attachInstance(existing, instance, false);
+    const known = instance ?? listedInstance(root) ?? undefined;
+    if (known && existing.instance !== known && (existing.instanceAssumed || !existing.instance)) {
+      attachInstance(existing, known, false);
     }
     return existing;
   }
@@ -435,8 +455,9 @@ function getOrCreateState(root: HTMLElement, instance?: PluginInstance): Comment
 
   // An editor with comments gets the oldest plugin call that is still waiting for one (they are made in the order
   // the editors are), unless a command or the host has said which one it belongs to.
-  const chosen = instance ?? waitingInstances[0] ?? null;
-  if (chosen) attachInstance(state, chosen, !instance);
+  const listed = instance ? undefined : listedInstance(root);
+  const chosen = instance ?? (listed !== undefined ? listed : waitingInstances[0] ?? null);
+  if (chosen) attachInstance(state, chosen, !instance && listed === undefined);
   watchContent(state);
   scheduleSync(state);
   return state;
@@ -497,7 +518,7 @@ function updateOrphans(state: CommentsEditorState): void {
     return;
   }
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = ORPHAN_STYLE_ID;
     document.head.appendChild(style);
   }
@@ -553,7 +574,7 @@ function isRangeInsideContent(range: Range, root: HTMLElement): boolean {
 }
 
 function cloneActiveSelection(root: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
 
   const range = selection.getRangeAt(0);
@@ -653,7 +674,7 @@ function updateEmphasis(state: CommentsEditorState): void {
     return;
   }
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = EMPHASIS_STYLE_ID;
     document.head.appendChild(style);
   }
@@ -1132,6 +1153,9 @@ function createEditForm(state: CommentsEditorState, editing: EditingState): HTML
   cancel.addEventListener('click', () => cancelEdit(state));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // This form sits inside the editor, which may itself sit inside the page's <form>: keep its
+    // submit event from bubbling there, or posting a comment would run the page's submit handler.
+    event.stopPropagation();
     saveEdit(state, textarea.value);
   });
 
@@ -1429,7 +1453,7 @@ function createThreadCard(state: CommentsEditorState, comment: Comment): HTMLEle
   card.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest('button, textarea, form, [role="menu"]')) return;
-    if (window.getSelection()?.toString()) return; // dragging over the text to copy it is not a click
+    if (activeSelection()?.toString()) return; // dragging over the text to copy it is not a click
     setActiveThread(state, comment.id);
     scrollToAnchor(state, comment, false);
   });
@@ -1470,7 +1494,7 @@ function createComposer(state: CommentsEditorState, composer: ComposerState): HT
   }
 
   const textarea = document.createElement('textarea');
-  textarea.className = 'new-comment-textarea';
+  textarea.className = 'new-comment-textarea rte-comment-new-textarea';
   textarea.rows = 3;
   textarea.placeholder = composer.range ? 'Add a comment…' : 'Add a note…';
   textarea.setAttribute('aria-label', composer.range ? 'Comment' : 'Note');
@@ -1515,6 +1539,9 @@ function createComposer(state: CommentsEditorState, composer: ComposerState): HT
   cancel.addEventListener('click', () => closeComposer(state));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // This form sits inside the editor, which may itself sit inside the page's <form>: keep its
+    // submit event from bubbling there, or posting a comment would run the page's submit handler.
+    event.stopPropagation();
     const text = textarea.value.trim();
     if (!text) return;
     const id = createComment(state, currentUserOf(state), text, composer.range);
@@ -1653,7 +1680,7 @@ function beginComment(root: HTMLElement): void {
   const range = cloneActiveSelection(root) || (state.savedSelection ? state.savedSelection.cloneRange() : null);
   // Avoid layout jitter while opening panel: the form keeps the range, so clear the visible
   // DOM selection before the panel width transition starts.
-  if (range) window.getSelection()?.removeAllRanges();
+  if (range) activeSelection()?.removeAllRanges();
   state.savedSelection = null;
 
   hideBubble();
@@ -1692,7 +1719,7 @@ function ensureBubble(): HTMLButtonElement {
     hideBubble();
     if (root) beginComment(root);
   });
-  document.body.appendChild(button);
+  mountOverlay(button);
   bubble = button;
   return button;
 }
@@ -1701,7 +1728,7 @@ function updateBubble(): void {
   bubbleTimer = null;
   if (pointerIsDown) return hideBubble();
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return hideBubble();
   const range = selection.getRangeAt(0);
   const root = getEditorRootFromNode(range.commonAncestorContainer);
@@ -1715,6 +1742,7 @@ function updateBubble(): void {
   if (!last || (!last.width && !last.height)) return hideBubble();
 
   const element = ensureBubble();
+  mountOverlay(element, root);
   element.hidden = false;
   bubbleRoot = root;
   const width = element.offsetWidth || 96;
@@ -1743,7 +1771,11 @@ function scanForEditors(): void {
     if (known) {
       watchContent(known);
       // A plugin call made after the editor appeared: this editor is the one that was waiting for it.
-      if (!known.instance && waitingInstances.length) attachInstance(known, waitingInstances[0], true);
+      if (!known.instance) {
+        const listed = listedInstance(root);
+        const pick = listed !== undefined ? listed : waitingInstances[0];
+        if (pick) attachInstance(known, pick, listed === undefined);
+      }
       return;
     }
     if (root.querySelector('[data-command="addComment"]')) getOrCreateState(root);
@@ -1818,7 +1850,7 @@ function ensureGlobalTracking(): void {
   // Remember what is selected in the text, so the panel's New button knows what to comment on even though
   // clicking the panel moves the focus out of the text. Clicking back into the text drops the memory.
   document.addEventListener('selectionchange', () => {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -1995,7 +2027,7 @@ function createComment(state: CommentsEditorState, author: CommentUser, text: st
   });
 
   state.savedSelection = null;
-  window.getSelection()?.removeAllRanges();
+  activeSelection()?.removeAllRanges();
 
   renderPanel(state);
   emitChange(state, 'create', commentId);
@@ -2183,7 +2215,7 @@ export function highlightComment(commentId: string, highlight: boolean): void {
 function ensurePanelStyles(): void {
   if (document.getElementById(COMMENTS_STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = COMMENTS_STYLE_ID;
   style.textContent = COMMENTS_CSS;
   document.head.appendChild(style);
@@ -2272,67 +2304,71 @@ export const CommentsPlugin = (options: CommentsOptions = {}): Plugin => {
   return buildPlugin(instance);
 };
 
-const buildPlugin = (instance: PluginInstance): Plugin => ({
-  name: 'comments',
+const buildPlugin = (instance: PluginInstance): Plugin => {
+  const plugin: Plugin = {
+    name: 'comments',
 
-  toolbar: [
-    {
-      label: 'Add Comment',
-      command: 'addComment',
-      type: 'button',
-      // The upstream SVGRepo export used a class-based <style> block for the
-      // transparent bounding rect (`.cls-1{fill:none}`). That's fine when an
-      // icon is scoped (shadow DOM, or one icon per page) but this markup is
-      // inserted via raw innerHTML into plain light-DOM content alongside
-      // every other plugin's icons, so the <style> tag applies document-wide
-      // - any other icon reusing the same auto-generated class name would
-      // collide with it. Inlined the one declaration it held (fill="none")
-      // directly on the rect instead, so there's nothing to leak.
-      icon: '<svg fill="#000000" width="24px" height="24px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><title>add-comment</title><path d="M17.74,30,16,29l4-7h6a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2H6A2,2,0,0,0,4,8V20a2,2,0,0,0,2,2h9v2H6a4,4,0,0,1-4-4V8A4,4,0,0,1,6,4H26a4,4,0,0,1,4,4V20a4,4,0,0,1-4,4H21.16Z"></path><polygon points="17 9 15 9 15 13 11 13 11 15 15 15 15 19 17 19 17 15 21 15 21 13 17 13 17 9"></polygon><rect fill="none" width="32" height="32"></rect></svg>',
-    },
-    {
-      label: 'Show / Hide Comments',
-      command: 'toggleComments',
-      type: 'button',
-      icon: '<svg width="24px" height="24px" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 1H4V11H8L10 13L12 11H16V1Z" fill="#000000"></path><path d="M2 5V13H7.17157L8.70711 14.5355L7.29289 15.9497L6.34315 15H0V5H2Z" fill="#000000"></path></svg>',
-    },
-  ],
+    toolbar: [
+      {
+        label: 'Add Comment',
+        command: 'addComment',
+        type: 'button',
+        // The upstream SVGRepo export used a class-based <style> block for the
+        // transparent bounding rect (`.cls-1{fill:none}`). That's fine when an
+        // icon is scoped (shadow DOM, or one icon per page) but this markup is
+        // inserted via raw innerHTML into plain light-DOM content alongside
+        // every other plugin's icons, so the <style> tag applies document-wide
+        // - any other icon reusing the same auto-generated class name would
+        // collide with it. Inlined the one declaration it held (fill="none")
+        // directly on the rect instead, so there's nothing to leak.
+        icon: '<svg fill="#000000" width="24px" height="24px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><title>add-comment</title><path d="M17.74,30,16,29l4-7h6a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2H6A2,2,0,0,0,4,8V20a2,2,0,0,0,2,2h9v2H6a4,4,0,0,1-4-4V8A4,4,0,0,1,6,4H26a4,4,0,0,1,4,4V20a4,4,0,0,1-4,4H21.16Z"></path><polygon points="17 9 15 9 15 13 11 13 11 15 15 15 15 19 17 19 17 15 21 15 21 13 17 13 17 9"></polygon><rect fill="none" width="32" height="32"></rect></svg>',
+      },
+      {
+        label: 'Show / Hide Comments',
+        command: 'toggleComments',
+        type: 'button',
+        icon: '<svg width="24px" height="24px" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 1H4V11H8L10 13L12 11H16V1Z" fill="#000000"></path><path d="M2 5V13H7.17157L8.70711 14.5355L7.29289 15.9497L6.34315 15H0V5H2Z" fill="#000000"></path></svg>',
+      },
+    ],
 
-  commands: {
-    addComment: (_args: unknown, context: any) => {
+    commands: {
+      addComment: (_args: unknown, context: any) => {
+        ensureGlobalTracking();
+        const state = stateForCommand(instance, context);
+        if (!state) return false;
+        beginComment(state.root);
+        return true;
+      },
+
+      toggleComments: (_args: unknown, context: any) => {
+        ensureGlobalTracking();
+        const state = stateForCommand(instance, context);
+        if (!state) return false;
+
+        setPanelVisibility(state, !state.panelVisible);
+        return true;
+      },
+    },
+
+    // The web component calls this with the editor that owns the plugin, which is the one sure way to tell.
+    init(context?: { editorElement?: HTMLElement }) {
+      const root = editorRootOf(context?.editorElement);
+      if (!root) return;
       ensureGlobalTracking();
-      const state = stateForCommand(instance, context);
-      if (!state) return false;
-      beginComment(state.root);
-      return true;
+      getOrCreateState(root, instance);
     },
 
-    toggleComments: (_args: unknown, context: any) => {
-      ensureGlobalTracking();
-      const state = stateForCommand(instance, context);
-      if (!state) return false;
-
-      setPanelVisibility(state, !state.panelVisible);
-      return true;
+    destroy() {
+      const waiting = waitingInstances.indexOf(instance);
+      if (waiting !== -1) waitingInstances.splice(waiting, 1);
+      if (latestUserOwner === instance) {
+        latestUser = null;
+        latestUserOwner = null;
+      }
     },
-  },
 
-  // The web component calls this with the editor that owns the plugin, which is the one sure way to tell.
-  init(context?: { editorElement?: HTMLElement }) {
-    const root = editorRootOf(context?.editorElement);
-    if (!root) return;
-    ensureGlobalTracking();
-    getOrCreateState(root, instance);
-  },
-
-  destroy() {
-    const waiting = waitingInstances.indexOf(instance);
-    if (waiting !== -1) waitingInstances.splice(waiting, 1);
-    if (latestUserOwner === instance) {
-      latestUser = null;
-      latestUserOwner = null;
-    }
-  },
-
-  keymap: {},
-});
+    keymap: {},
+  };
+  instanceByPlugin.set(plugin, instance);
+  return plugin;
+};

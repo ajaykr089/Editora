@@ -94,6 +94,21 @@ describe('the source view', () => {
     expect(inputs).toBe(0);
   });
 
+  it('shows the HTML as it is saved, without the plugins\' editing-only markup', async () => {
+    const content = await openSourceView(
+      '<p data-translation-segment-id="translation-segment-0">Alpha</p>' +
+        '<table><tbody><tr><td style="position: relative;">a<div class="resize-handle"></div></td></tr></tbody></table>',
+    );
+    const shown = (document.querySelector('.rte-source-editor-overlay [role="textbox"]') as HTMLElement).textContent!;
+    expect(shown).toContain('Alpha');
+    expect(shown).not.toContain('translation-segment');
+    expect(shown).not.toContain('resize-handle');
+    // Save without an edit still leaves the document alone.
+    const before = content.innerHTML;
+    (document.querySelector('.rte-source-editor-btn-save') as HTMLButtonElement).click();
+    expect(content.innerHTML).toBe(before);
+  });
+
   /** Replaces the text of the code editor the way the browser would: the DOM changes, then `input`. */
   const editSource = (text: string) => {
     const box = document.querySelector('.rte-source-editor-overlay [role="textbox"]') as HTMLElement;

@@ -1,3 +1,4 @@
+import { mountOverlay } from './overlayHost';
 /**
  * Native Dialog System
  * Framework-agnostic dialog using HTML <dialog> element
@@ -66,7 +67,7 @@ export class Dialog {
       <div class="editora-dialog-container">
         <div class="editora-dialog-header">
           <h3>${this.config.title}</h3>
-          <button class="editora-dialog-close" aria-label="Close">&times;</button>
+          <button type="button" class="editora-dialog-close" aria-label="Close">&times;</button>
         </div>
         <div class="editora-dialog-body">
           ${typeof this.config.content === 'string' ? this.config.content : ''}
@@ -160,7 +161,8 @@ export class Dialog {
   }
 
   show(): void {
-    document.body.appendChild(this.element);
+    // Into the modal the editor is in, if any: a page's focus trap would otherwise take the focus back.
+    mountOverlay(this.element);
     this.element.showModal();
   }
 

@@ -1,5 +1,6 @@
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * FontFamilyPlugin - Native implementation for font family formatting
@@ -181,7 +182,7 @@ function applyInlineFontFamilyFallback(
  * Uses DOM manipulation for reliable font family application
  */
 function applyFontFamilyToSelection(fontFamily: string) {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   // Font-family edits are manual DOM/execCommand changes the history plugin never
@@ -195,7 +196,7 @@ function applyFontFamilyToSelection(fontFamily: string) {
 }
 
 function applyFontFamilyToSelectionUnrecorded(fontFamily: string) {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   const range = selection.getRangeAt(0);

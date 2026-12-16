@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 type CommandHandler = (...args: any[]) => any;
 
@@ -129,7 +130,7 @@ function resolveActiveEditor(): HTMLElement | null {
     return explicitContextEditor;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = resolveEditorFromNode(selection.getRangeAt(0).startContainer);
     if (fromSelection) return fromSelection;
@@ -222,7 +223,7 @@ function changedRegion(beforeHTML: string, afterHTML: string): { start: number; 
 
 /** Puts the caret at a text offset of the editor's content (setting innerHTML had left it at the start). */
 function placeCaretAtTextOffset(editor: HTMLElement, offset: number): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);

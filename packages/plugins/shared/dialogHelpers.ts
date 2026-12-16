@@ -1,3 +1,5 @@
+import { createStyleElement } from './injectedStyles';
+import { activeSelection } from './shadowSelection';
 /**
  * Shared helpers for plugin dialogs.
  */
@@ -53,7 +55,7 @@ const DIALOG_BASE_STYLE_ID = 'rte-dialog-base-styles';
 function injectDialogBaseStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(DIALOG_BASE_STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = DIALOG_BASE_STYLE_ID;
   style.textContent = `
     [data-rte-dialog] {
@@ -208,7 +210,7 @@ export function returnFocusToText(root: HTMLElement | null, range: Range | null)
   if (!editable || !editable.isConnected) return;
   editable.focus({ preventScroll: true });
   if (!range || !range.startContainer.isConnected || !range.endContainer.isConnected || !editable.contains(range.commonAncestorContainer)) return;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -264,7 +266,7 @@ function makeDialogAccessible(overlay: HTMLElement): void {
 
   // Moving focus into the dialog moves the document's selection out of the text. Remember it, with the text it
   // belonged to, so that a dialog that is closed without changing anything gives the caret back.
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
   const savedHost = savedRange
     ? (savedRange.commonAncestorContainer instanceof HTMLElement

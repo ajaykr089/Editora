@@ -4,6 +4,7 @@ import type { Plugin } from '@editora/core';
 import { YjsDomBinding } from './YjsDomBinding';
 import { CollaborationAwareness, readUser } from './awareness';
 import type { CollaborationPluginOptions, CollaborationUser, EditorCollaborationState } from './types';
+import { createStyleElement } from '../../shared/injectedStyles';
 
 const FRAGMENT_NAME = 'editora-content';
 // Opt-in only (`allowPublicDemoServer`): a public server shared by everyone, never a default.
@@ -176,7 +177,7 @@ function enqueueClaim(options: CollaborationPluginOptions): PendingClaim {
 function ensurePresenceStyles(): void {
   const id = 'editora-collaboration-presence-styles';
   if (typeof document === 'undefined' || document.getElementById(id)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = id;
   style.textContent = `
     .editora-collab-presence {

@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 type InlineFormatName = 'bold' | 'italic' | 'underline' | 'strikethrough';
 
@@ -289,7 +290,7 @@ function handlePaintPointerRelease(event: MouseEvent): void {
   const state = getState(editor);
   if (!state.active || !state.snapshot) return;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.getRangeAt(0).collapsed) return;
 
   const applied = applySnapshotToSelection(editor, state.snapshot);
@@ -329,7 +330,7 @@ function getEditableFromElement(element: HTMLElement | null | undefined): HTMLEl
 }
 
 function resolveEditorFromSelection(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -354,7 +355,7 @@ function captureSnapshot(
   editor: HTMLElement,
   options: Required<FormatPainterPluginOptions>,
 ): FormatPainterSnapshot | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
   const sourceNode = range ? (range.collapsed ? range.startContainer : range.commonAncestorContainer) : null;
   const sourceElement = getElementForNode(sourceNode) || editor;
@@ -607,7 +608,7 @@ function isMeaningfulTableStyle(property: string, value: string): boolean {
 }
 
 function applySnapshotToSelection(editor: HTMLElement, snapshot: FormatPainterSnapshot): boolean {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -621,7 +622,7 @@ function applySnapshotToSelection(editor: HTMLElement, snapshot: FormatPainterSn
   applyBlockSnapshot(editor, range, snapshot);
   restoreSelection?.();
 
-  const restoredSelection = window.getSelection();
+  const restoredSelection = activeSelection();
   const restoredRange =
     restoredSelection && restoredSelection.rangeCount > 0
       ? restoredSelection.getRangeAt(0)
@@ -1167,7 +1168,7 @@ function containsBlockElement(root: ParentNode): boolean {
 }
 
 function bookmarkCurrentSelection(editor: HTMLElement): (() => void) | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);

@@ -6,6 +6,9 @@ import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * BackgroundColorPlugin - Native implementation with inline color picker
@@ -48,7 +51,7 @@ const PRESET_COLORS = [
  * Supports both web component and React editor roots.
  */
 function getActiveEditorRoot(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
 
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
@@ -130,7 +133,7 @@ function getToolbarButton(command: string): HTMLElement | null {
 function isDarkThemeContext(anchor?: HTMLElement | null): boolean {
   if (anchor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -153,7 +156,7 @@ function injectStyles() {
     return; // Already injected
   }
 
-  const styleElement = document.createElement('style');
+  const styleElement = createStyleElement();
   styleElement.id = 'rte-bg-color-picker-styles';
   styleElement.textContent = `
     .rte-bg-color-picker {
@@ -626,7 +629,7 @@ function updateSelectedSwatch() {
  */
 function getCurrentBackgroundColor(): string {
   try {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) {
       return '#ffff00'; // Default yellow highlight
     }
@@ -744,7 +747,7 @@ function openBackgroundColorPicker(): boolean {
   }
 
   // Check if there's a selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   
   if (!selection || selection.isCollapsed) {
     notify('Please select text to apply background color');
@@ -761,7 +764,7 @@ function openBackgroundColorPicker(): boolean {
 
   // Create and show picker
   colorPickerElement = createColorPicker();
-  document.body.appendChild(colorPickerElement);
+  mountOverlay(colorPickerElement);
 
   currentButton = button;
   if (popoverHandle) {

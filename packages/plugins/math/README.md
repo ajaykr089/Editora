@@ -46,5 +46,12 @@ const plugins = [MathPlugin()];
 ## Notes
 
 - LaTeX is rendered with [KaTeX](https://katex.org), which is loaded from the `katex` package when the dialog is first opened; no script is injected from a CDN, and the dialog opens with no network. If KaTeX cannot be loaded the dialog still opens and the preview shows the formula as typed.
-- KaTeX's layout rules are embedded in the plugin. Its font files are requested from a CDN for looks only: with them blocked, formulas are still laid out correctly in the page's own serif font.
+- KaTeX's stylesheet is embedded in the plugin and added to the page as a `<style>` (with your CSP nonce, if you set one), so formulas are laid out with no network. Only its font files are fetched, when a formula is first shown. By default they come from jsDelivr, for the installed KaTeX version. Set the `fonts` option to serve them yourself, or to load none; with none, formulas are still laid out correctly in the page's own serif font:
+
+  ```ts
+  MathPlugin({ fonts: '/static/katex/fonts' }); // a folder holding KaTeX's dist/fonts files
+  MathPlugin({ fonts: false });                 // no font files at all
+  ```
+
+  With `<editora-editor>`, pass it as `pluginConfig: { math: { fonts: false } }`. A KaTeX stylesheet already on the page provides the fonts instead.
 - MathML is sanitised before it is inserted.

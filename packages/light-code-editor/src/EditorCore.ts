@@ -24,6 +24,7 @@ import {
   SearchOptions,
   FoldRange
 } from './types';
+import { createStyleElement } from './injectedStyles';
 
 interface HistorySnapshot {
   text: string;
@@ -2232,7 +2233,7 @@ export class EditorCore implements EditorAPI {
       return styleNode;
     }
 
-    styleNode = document.createElement('style');
+    styleNode = createStyleElement();
     styleNode.id = this.decorationHighlightStyleId;
     document.head.appendChild(styleNode);
     return styleNode;

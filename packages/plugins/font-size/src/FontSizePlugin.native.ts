@@ -1,5 +1,6 @@
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from "@editora/core";
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * FontSizePlugin - Native implementation for font size formatting
@@ -308,7 +309,7 @@ function applyInlineFontSizeFallback(
  * Helper function to apply relative font size change
  */
 function applyFontSizeChange(delta: number) {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   // Get current font size from selection with unit
@@ -340,7 +341,7 @@ function applyFontSizeChange(delta: number) {
  * Helper function to get current font size from selection with unit
  */
 function getCurrentFontSizeFromSelection(): { value: number; unit: string } {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) {
     return { value: 14, unit: "px" };
   }
@@ -378,7 +379,7 @@ function getCurrentFontSizeFromSelection(): { value: number; unit: string } {
  * Helper function to apply font size to the current selection
  */
 function applyFontSizeToSelection(size: number, unit: string = "px") {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   // Font-size edits are manual DOM/execCommand changes the history plugin never
@@ -392,7 +393,7 @@ function applyFontSizeToSelection(size: number, unit: string = "px") {
 }
 
 function applyFontSizeToSelectionUnrecorded(size: number, unit: string = "px") {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   const range = selection.getRangeAt(0);
@@ -500,7 +501,7 @@ function isSelectionEntirelyWithinSpan(
 function updateFontSizeInput() {
   setTimeout(() => {
     const { value, unit } = getCurrentFontSizeFromSelection();
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     let editorContainer: HTMLElement | null = null;

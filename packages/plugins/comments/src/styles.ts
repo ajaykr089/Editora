@@ -518,7 +518,7 @@ export const COMMENTS_CSS = `
     margin-top: 10px;
   }
 
-  .new-comment-textarea,
+  .rte-comment-new-textarea,
   .rte-comment-reply-textarea,
   .rte-comment-edit-textarea {
     display: block;
@@ -537,17 +537,17 @@ export const COMMENTS_CSS = `
     outline: none;
   }
 
-  .new-comment-textarea {
+  .rte-comment-new-textarea {
     min-height: 64px;
   }
 
-  .new-comment-textarea::placeholder,
+  .rte-comment-new-textarea::placeholder,
   .rte-comment-reply-textarea::placeholder,
   .rte-comment-edit-textarea::placeholder {
     color: var(--rte-color-text-muted, #64748b);
   }
 
-  .new-comment-textarea:focus,
+  .rte-comment-new-textarea:focus,
   .rte-comment-reply-textarea:focus,
   .rte-comment-edit-textarea:focus {
     border-color: var(--rte-color-border-focus, #2563eb);
@@ -819,7 +819,7 @@ export const COMMENTS_CSS = `
       padding: 10px;
     }
 
-    .new-comment-textarea,
+    .rte-comment-new-textarea,
     .rte-comment-reply-textarea,
     .rte-comment-edit-textarea {
       font-size: 16px; /* below 16px iOS zooms the page when a field is focused */

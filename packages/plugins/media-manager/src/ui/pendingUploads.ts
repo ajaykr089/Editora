@@ -8,6 +8,7 @@ import { validateFile } from '../uploadService';
 import { buildMediaNode, insertBlocks } from './picker/insertMedia';
 import { icons } from './picker/icons';
 import { injectMediaDialogStyles } from './styles';
+import { mountOverlay } from '../../../shared/overlayHost';
 
 interface Pending {
   id: string;
@@ -95,7 +96,7 @@ export class PendingUploads {
     entries.forEach((entry, index) => this.entryIds.set(entry.id, { pending: created[index], queue }));
     created.forEach((item) => {
       this.pending.set(item.id, item);
-      document.body.appendChild(item.layer);
+      mountOverlay(item.layer);
     });
     this.sync();
     this.ensureTimer();
