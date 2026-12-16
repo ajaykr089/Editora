@@ -167,8 +167,11 @@ const config: Config = {
           includeCurrentVersion: true,
           lastVersion: "current",
           versions: {
+            // The current docs are what most readers want, and they are the default version, so they are
+            // labelled "Latest" in the version menu and carry no version badge. Only the old 1.0.0 pages do.
             current: {
-              label: "Next",
+              label: "Latest",
+              badge: false,
             },
             // The frozen 1.0.0 snapshot mostly duplicates the current docs; keep
             // it reachable from the version dropdown but out of search results.
