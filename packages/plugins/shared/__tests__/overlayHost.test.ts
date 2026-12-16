@@ -103,7 +103,10 @@ describe('mountOverlay', () => {
 });
 
 describe('a popup whose editor leaves the page', () => {
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  // One timer turn first: the cleanup's own setTimeout(0) is queued by then, so the 20 ms wait starts after it. A
+  // single 20 ms timer, queued before it, now and then fired first under load.
+  const settle = () =>
+    new Promise((resolve) => setTimeout(resolve, 0)).then(() => new Promise((resolve) => setTimeout(resolve, 20)));
   const editorRoot = () => {
     document.body.innerHTML = '<div data-editora-editor id="ed"><div class="rte-content" contenteditable="true"></div></div>';
     return document.getElementById('ed') as HTMLElement;
