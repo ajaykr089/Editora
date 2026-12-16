@@ -540,7 +540,9 @@ const showLinkDialog = (
   });
 
   // Focus first input
-  setTimeout(() => textInput.focus(), 100);
+  // With the text already there (taken from the selection, or an existing link's), the URL is what is left to
+  // type: focusing the text field sent the URL into the text.
+  setTimeout(() => (textInput.value.trim() ? urlInput : textInput).focus(), 100);
 };
 
 /**
