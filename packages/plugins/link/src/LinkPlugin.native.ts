@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Link Plugin - Native Implementation
@@ -443,7 +444,7 @@ const showLinkDialog = (
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   // Get form elements
   const form = dialog.querySelector('#link-form') as HTMLFormElement;

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * A11yCheckerPlugin - Native implementation with complete WCAG 2.1 AA checking and UI dialog
@@ -770,7 +771,7 @@ const createA11yDialog = () => {
   dialog.appendChild(header);
   dialog.appendChild(content);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   
   // Close on overlay click
   overlay.onclick = (e) => {

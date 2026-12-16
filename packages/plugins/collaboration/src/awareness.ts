@@ -1,5 +1,6 @@
 import type { Awareness } from 'y-protocols/awareness';
 import type { CollaborationUser, CursorState } from './types';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
 
@@ -189,8 +190,8 @@ export class CollaborationAwareness {
       caret.appendChild(label);
       const selectionBox = document.createElement('div');
       selectionBox.className = 'editora-collab-selection';
-      document.body.appendChild(selectionBox);
-      document.body.appendChild(caret);
+      mountOverlay(selectionBox);
+      mountOverlay(caret);
       entry = { caret, selectionBox };
       this.caretElements.set(clientId, entry);
     }

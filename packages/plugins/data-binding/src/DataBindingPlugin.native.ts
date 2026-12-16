@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const TOKEN_SELECTOR = '.rte-data-binding[data-binding="true"]';
@@ -1032,7 +1033,7 @@ function openDataBindingDialog(
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const keyInput = dialog.querySelector<HTMLInputElement>('.rte-data-binding-key');
   const fallbackInput = dialog.querySelector<HTMLInputElement>('.rte-data-binding-fallback');

@@ -1,3 +1,4 @@
+import { mountOverlay } from './overlayHost';
 /**
  * Native Dialog System
  * Framework-agnostic dialog using HTML <dialog> element
@@ -160,7 +161,8 @@ export class Dialog {
   }
 
   show(): void {
-    document.body.appendChild(this.element);
+    // Into the modal the editor is in, if any: a page's focus trap would otherwise take the focus back.
+    mountOverlay(this.element);
     this.element.showModal();
   }
 

@@ -16,6 +16,7 @@ import {
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { formatSourceHtml, removeFormattingWhitespace } from './sourceFormat';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
@@ -823,7 +824,7 @@ export const CodePlugin = (): Plugin => ({
           void handleCancel();
         });
 
-        document.body.appendChild(overlay);
+        mountOverlay(overlay);
 
         requestAnimationFrame(() => {
           if (isDialogClosed || !overlay.isConnected) return;

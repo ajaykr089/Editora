@@ -5,6 +5,7 @@ import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * TextColorPlugin - Native Implementation
@@ -273,7 +274,7 @@ function createColorPicker(button: HTMLElement): void {
     </div>
   `;
 
-  document.body.appendChild(colorPickerElement);
+  mountOverlay(colorPickerElement);
 
   if (popoverHandle) {
     popoverHandle.destroy();

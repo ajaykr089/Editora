@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * EmbedIframePlugin - Native implementation for embedding external content
@@ -574,7 +575,7 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   state.dialogElement = overlay;
   state.escapeHandler = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;

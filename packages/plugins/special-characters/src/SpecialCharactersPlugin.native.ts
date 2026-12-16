@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * SpecialCharactersPlugin - Native implementation
@@ -625,7 +626,7 @@ const showSpecialCharactersDialog = (editorContent?: HTMLElement | null): void =
   renderTabs();
   renderGrid();
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   requestAnimationFrame(() => searchInput?.focus());
 };
 

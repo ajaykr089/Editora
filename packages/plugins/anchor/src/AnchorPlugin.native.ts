@@ -2,6 +2,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { notify } from '../../shared/notify';
 import type { Plugin } from '@editora/core';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * AnchorPlugin - Native implementation with complete UI/UX dialog
@@ -518,7 +519,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   dialog.appendChild(body);
   dialog.appendChild(footer);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   
   // Auto-focus input
   setTimeout(() => input.focus(), 100);

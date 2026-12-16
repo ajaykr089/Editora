@@ -12,6 +12,7 @@ import {
   tableRows,
   type CellFactory,
 } from './tableGrid';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Advanced Table Plugin - Native Implementation
@@ -733,10 +734,9 @@ function updateToolbarPosition(table: HTMLTableElement): void {
 function showTableToolbar(table: HTMLTableElement): void {
   currentTable = table;
 
-  if (!toolbarElement) {
-    toolbarElement = createTableToolbar();
-    document.body.appendChild(toolbarElement);
-  }
+  if (!toolbarElement) toolbarElement = createTableToolbar();
+  // Shared by every table on the page: it moves into the modal an editor is in, and back.
+  mountOverlay(toolbarElement, table);
 
   const isDarkTheme =
     !!table.closest(DARK_THEME_SELECTOR) ||

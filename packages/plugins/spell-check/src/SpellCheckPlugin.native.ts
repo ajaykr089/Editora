@@ -2,6 +2,7 @@ import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { COMMON_ENGLISH_WORDS } from './englishDictionary';
 import { getSuggestions as rankSuggestions } from './suggestions';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Spell Check Plugin - Native Implementation
@@ -1087,7 +1088,7 @@ function showSpellCheckContextMenu(x: number, y: number, word: string, suggestio
   };
   menu.appendChild(addToDict);
   
-  document.body.appendChild(menu);
+  mountOverlay(menu);
 
   const menuRect = menu.getBoundingClientRect();
   const maxLeft = window.innerWidth - menuRect.width - 8;

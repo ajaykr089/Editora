@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * MergeTagPlugin - Native implementation
@@ -881,7 +882,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   dialog.appendChild(body);
   dialog.appendChild(footer);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   activeOverlay = overlay;
 

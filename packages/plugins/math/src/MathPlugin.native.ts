@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * MathPlugin - Native implementation for mathematical equations
@@ -469,7 +470,7 @@ const showMathDialog = async (
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const formulaInput = dialog.querySelector('#formula-input') as HTMLTextAreaElement;
   const previewArea = dialog.querySelector('#preview-area') as HTMLDivElement;

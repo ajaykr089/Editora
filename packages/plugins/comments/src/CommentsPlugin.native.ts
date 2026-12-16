@@ -15,6 +15,7 @@ import {
   type CommentsChangeReason,
   type CommentsOptions,
 } from './types';
+import { mountOverlay } from '../../shared/overlayHost';
 
 interface CommentReply {
   id: string;
@@ -1716,7 +1717,7 @@ function ensureBubble(): HTMLButtonElement {
     hideBubble();
     if (root) beginComment(root);
   });
-  document.body.appendChild(button);
+  mountOverlay(button);
   bubble = button;
   return button;
 }
@@ -1739,6 +1740,7 @@ function updateBubble(): void {
   if (!last || (!last.width && !last.height)) return hideBubble();
 
   const element = ensureBubble();
+  mountOverlay(element, root);
   element.hidden = false;
   bubbleRoot = root;
   const width = element.offsetWidth || 96;

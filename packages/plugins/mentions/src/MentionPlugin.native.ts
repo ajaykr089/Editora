@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
 import { findOwnInstance } from '../../shared/editorPlugins';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -365,7 +366,7 @@ function ensurePanel(state: MentionState, options: NormalizedMentionPluginOption
   list.id = `rte-mention-list-${++mentionListSequence}`;
 
   panel.appendChild(list);
-  document.body.appendChild(panel);
+  mountOverlay(panel, state.editor);
   applyPanelThemeClass(panel, state.editor);
 
   state.panel = panel;

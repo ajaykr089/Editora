@@ -20,6 +20,7 @@ import { isDarkThemeContext } from './dialogKit';
 import { showLinkDialogForMedia } from './linkDialog';
 import { showReplaceImageDialog } from './replaceDialog';
 import { injectMediaDialogStyles } from './styles';
+import { mountOverlay } from '../../../shared/overlayHost';
 
 type Media = MediaElement;
 
@@ -163,7 +164,7 @@ export class FloatingToolbar {
     });
     this.element = el;
     this.buttons()[0]?.setAttribute('tabindex', '0');
-    document.body.appendChild(el);
+    mountOverlay(el);
 
     const on = (selector: string, handler: () => void) =>
       el.querySelector(selector)?.addEventListener('click', handler);

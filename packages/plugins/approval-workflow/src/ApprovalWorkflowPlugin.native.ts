@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { focusPanel } from '../../shared/dialogHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -811,7 +812,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   applyThemeClass(panel, editor);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);

@@ -1,5 +1,6 @@
 import { escapeHtml } from './escapeHtml';
 import { initDialogOverlay } from './dialogHelpers';
+import { mountOverlay } from './overlayHost';
 
 /**
  * An accessible stand-in for `confirm()` and `prompt()`.
@@ -171,7 +172,7 @@ function show<T>(built: Built, decide: (confirmed: boolean) => T | undefined): P
       }
     });
 
-    document.body.appendChild(overlay);
+    mountOverlay(overlay);
   });
 }
 

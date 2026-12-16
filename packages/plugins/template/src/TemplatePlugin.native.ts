@@ -2,6 +2,7 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import DOMPurify from 'dompurify';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Template Plugin - Native Implementation
@@ -264,7 +265,7 @@ function createTemplateDialog(editorContent?: HTMLElement | null): void {
   renderDialogContent();
 
   overlayElement.appendChild(dialogElement);
-  document.body.appendChild(overlayElement);
+  mountOverlay(overlayElement);
   attachDialogKeyboardListeners();
   injectTemplateDialogStyles();
 }

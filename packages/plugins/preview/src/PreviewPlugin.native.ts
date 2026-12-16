@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Preview Plugin - Native Implementation
@@ -430,7 +431,7 @@ const showPreviewDialog = (): void => {
   document.addEventListener('keydown', handleEscape);
 
   // Add to DOM
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 };
 
 export const PreviewPlugin = (): Plugin => ({

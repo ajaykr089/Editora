@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark';
@@ -932,7 +933,7 @@ function renderDialog(
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const selectMode = dialog.querySelector('.rte-version-diff-select') as HTMLSelectElement;
   selectMode.value = currentMode;

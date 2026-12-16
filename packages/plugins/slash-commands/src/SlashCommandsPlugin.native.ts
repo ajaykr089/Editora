@@ -8,6 +8,7 @@ import type {
   SlashCommandItem,
   SlashCommandsPluginOptions,
 } from './SlashCommands.types';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark';
@@ -246,7 +247,7 @@ function ensurePanel(state: SlashState, options: Required<SlashCommandsPluginOpt
   list.setAttribute('aria-label', options.panelLabel);
 
   panel.appendChild(list);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   state.panel = panel;
   state.list = list;

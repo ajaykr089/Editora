@@ -3,6 +3,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { emojisSets, descriptions, type EmojiCategory } from './Constants';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * EmojisPlugin - Native implementation for emoji insertion
@@ -144,7 +145,7 @@ function createEmojiDialog(editorContent: HTMLElement): void {
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   dialogElement = overlay;
 
   escapeHandler = (event: KeyboardEvent) => {

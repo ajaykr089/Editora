@@ -2,6 +2,7 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * Code Sample Plugin - Native Implementation
@@ -412,7 +413,7 @@ function createCodeSampleDialog(
   }
 
   activeDialog = overlay;
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   setTimeout(() => textarea.focus(), 100);
 
   return overlay;
@@ -590,7 +591,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   textarea.value = text;
   textarea.setAttribute('readonly', '');
   textarea.style.cssText = 'position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none;';
-  document.body.appendChild(textarea);
+  mountOverlay(textarea);
 
   const selection = window.getSelection();
   const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
@@ -638,7 +639,7 @@ function ensureCopyButton(): HTMLButtonElement {
     }, 2000);
   });
 
-  document.body.appendChild(button);
+  mountOverlay(button);
   copyButton = button;
   return button;
 }

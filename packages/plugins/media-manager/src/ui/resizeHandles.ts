@@ -1,4 +1,5 @@
 import { injectMediaDialogStyles } from './styles';
+import { mountOverlay } from '../../../shared/overlayHost';
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 const CORNERS: Corner[] = ['nw', 'ne', 'sw', 'se'];
@@ -33,14 +34,14 @@ export class ResizeHandles {
       handle.addEventListener('pointermove', (event) => this.move(event));
       handle.addEventListener('pointerup', (event) => this.end(event, handle));
       handle.addEventListener('pointercancel', (event) => this.end(event, handle));
-      document.body.appendChild(handle);
+      mountOverlay(handle);
       this.handles.set(corner, handle);
     });
 
     this.label.className = 'media-resize-label';
     this.label.setAttribute('aria-hidden', 'true');
     this.label.style.display = 'none';
-    document.body.appendChild(this.label);
+    mountOverlay(this.label);
   }
 
   /** Put the handles around `media`, or take them away with `null`. */

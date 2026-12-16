@@ -1,3 +1,4 @@
+import { mountOverlay } from './overlayHost';
 /**
  * A short message for the person using the editor, in place of the browser's `alert()`.
  *
@@ -61,7 +62,7 @@ function regionFor(kind: NoticeKind): HTMLElement {
     region.setAttribute('aria-live', politeness);
     region.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     region.setAttribute('aria-atomic', 'false');
-    document.body.appendChild(region);
+    mountOverlay(region);
   }
   return region;
 }

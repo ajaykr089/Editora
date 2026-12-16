@@ -6,6 +6,7 @@ import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
+import { mountOverlay } from '../../shared/overlayHost';
 
 /**
  * BackgroundColorPlugin - Native implementation with inline color picker
@@ -761,7 +762,7 @@ function openBackgroundColorPicker(): boolean {
 
   // Create and show picker
   colorPickerElement = createColorPicker();
-  document.body.appendChild(colorPickerElement);
+  mountOverlay(colorPickerElement);
 
   currentButton = button;
   if (popoverHandle) {

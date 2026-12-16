@@ -31,6 +31,7 @@ import { icons } from '../picker/icons';
 import { injectMediaDialogStyles } from '../styles';
 import { CropOverlay } from './cropOverlay';
 import { injectImageEditorStyles } from './styles';
+import { mountOverlay } from '../../../../shared/overlayHost';
 
 export interface ImageEditorDeps {
   load: (src: string) => Promise<{ source: CanvasImageSource; width: number; height: number }>;
@@ -273,7 +274,7 @@ export const openImageEditor = (options: ImageEditorOptions): void => {
 
   dialog.append(header, body, footer);
   overlay.append(dialog);
-  document.body.append(overlay);
+  mountOverlay(overlay);
 
   // ── behaviour ───────────────────────────────────────────────────────────────────────────────
   const hasChanges = () => !isUnchanged(state) || state.format !== 'keep' || state.quality !== initialState().quality;

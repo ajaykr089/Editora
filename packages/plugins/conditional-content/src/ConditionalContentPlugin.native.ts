@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const BLOCK_SELECTOR = '.rte-conditional-block[data-conditional-content="true"]';
@@ -1566,7 +1567,7 @@ function ensureFloatingToolbar(editor: HTMLElement): HTMLDivElement {
     }
   });
 
-  document.body.appendChild(toolbar);
+  mountOverlay(toolbar, editor);
   floatingToolbarByEditor.set(editor, toolbar);
   return toolbar;
 }
@@ -1751,7 +1752,7 @@ function openConditionalDialog(
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const conditionInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-condition');
   const audienceInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-audience');
