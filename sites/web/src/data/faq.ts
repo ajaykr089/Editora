@@ -18,8 +18,19 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "Does Editora work with Next.js and server rendering?",
-      a: "Yes. @editora/react, @editora/core and @editora/plugins can be imported and rendered on the server, and @editora/ui-react components render on the server too. It is tested with Next.js 15 and React 19.",
-      link: { label: "Server rendering guide", href: docs("packages/react") },
+      a: "Yes. @editora/react, @editora/core and @editora/plugins can be imported and rendered on the server, and @editora/ui-react components render on the server too. It is tested with Next.js 15 and 16 and React 19.",
+      link: {
+        label: "Next.js guide",
+        href: docs("tutorials/nextjs-rich-text-editor"),
+      },
+    },
+    {
+      q: "Does Editora have comments, track changes and Word export, like TinyMCE's premium plugins?",
+      a: "Yes, for free. Comments, track changes, mentions, Word import and export, PDF export, cleaning pastes from Word, an accessibility checker, math, merge tags and templates are MIT-licensed plugins and packages. A few TinyMCE premium plugins have no Editora equivalent yet, such as a table of contents and a link checker; the comparison lists them all.",
+      link: {
+        label: "TinyMCE premium plugins, free",
+        href: docs("compare/tinymce-premium-plugins-free-alternatives"),
+      },
     },
     {
       q: "How big is the editor?",

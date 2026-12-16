@@ -106,6 +106,11 @@ export const footerColumns: FooterColumn[] = [
         external: true,
       },
       {
+        label: "TinyMCE premium plugins, free",
+        href: docs("compare/tinymce-premium-plugins-free-alternatives"),
+        external: true,
+      },
+      {
         label: "Tiptap alternatives",
         href: docs("compare/tiptap-alternatives"),
         external: true,
