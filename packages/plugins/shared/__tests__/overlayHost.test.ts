@@ -101,3 +101,85 @@ describe('mountOverlay', () => {
     expect(popup.parentElement?.parentElement?.id).toBe('modal');
   });
 });
+
+describe('a popup whose editor leaves the page', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const editorRoot = () => {
+    document.body.innerHTML = '<div data-editora-editor id="ed"><div class="rte-content" contenteditable="true"></div></div>';
+    return document.getElementById('ed') as HTMLElement;
+  };
+  const shown = (popup: HTMLElement) => {
+    // jsdom has no layout: report a box so the popup counts as showing.
+    popup.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
+    return popup;
+  };
+
+  it('is closed with its own close button, and the page does not see the click', async () => {
+    const root = editorRoot();
+    const popup = shown(document.createElement('div'));
+    popup.innerHTML = '<button type="button" aria-label="Close dialog">×</button>';
+    shown(popup.querySelector('button')!).addEventListener('click', () => popup.remove());
+    mountOverlay(popup, root.querySelector('.rte-content'));
+    let pageSawClick = false;
+    document.addEventListener('click', () => (pageSawClick = true));
+    root.remove();
+    await settle();
+    expect(popup.isConnected).toBe(false);
+    expect(pageSawClick).toBe(false);
+  });
+
+  it('is closed with Escape when it has no close button, and the page does not see the key', async () => {
+    const root = editorRoot();
+    const popup = shown(document.createElement('div'));
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        popup.remove();
+        document.removeEventListener('keydown', onEscape, true);
+      }
+    };
+    document.addEventListener('keydown', onEscape, true);
+    mountOverlay(popup, root.querySelector('.rte-content'));
+    let pageSawEscape = false;
+    document.addEventListener('keydown', () => (pageSawEscape = true));
+    root.remove();
+    await settle();
+    expect(popup.isConnected).toBe(false);
+    expect(pageSawEscape).toBe(false);
+  });
+
+  it('is removed when it is a dialog nothing closes', async () => {
+    const root = editorRoot();
+    const popup = shown(document.createElement('div'));
+    popup.setAttribute('role', 'dialog');
+    mountOverlay(popup, root.querySelector('.rte-content'));
+    root.remove();
+    await settle();
+    expect(popup.isConnected).toBe(false);
+  });
+
+  it('is hidden, not removed, when a plugin reuses it, and shows again when opened next', async () => {
+    const root = editorRoot();
+    const popup = shown(document.createElement('div'));
+    popup.className = 'toolbar';
+    mountOverlay(popup, root.querySelector('.rte-content'));
+    root.remove();
+    await settle();
+    expect(popup.isConnected).toBe(true);
+    expect(popup.style.display).toBe('none');
+    document.body.insertAdjacentHTML('beforeend', '<div data-editora-editor><div class="rte-content" id="other"></div></div>');
+    mountOverlay(popup, document.getElementById('other'));
+    expect(popup.style.display).toBe('');
+  });
+
+  it('stays open when its editor is only moved', async () => {
+    const root = editorRoot();
+    const popup = shown(document.createElement('div'));
+    popup.setAttribute('role', 'dialog');
+    mountOverlay(popup, root.querySelector('.rte-content'));
+    const box = document.createElement('section');
+    document.body.appendChild(box);
+    box.appendChild(root);
+    await settle();
+    expect(popup.isConnected).toBe(true);
+  });
+});

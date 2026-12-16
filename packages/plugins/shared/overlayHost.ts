@@ -124,14 +124,146 @@ export function getOverlayHost(anchor?: Node | null): HTMLElement {
   return place ? layerIn(place) : document.body;
 }
 
+const ORPHAN_ATTR = 'data-editora-orphaned';
+const EDITOR_ROOT_SELECTOR = 'editora-editor, [data-editora-editor]';
+
+/** The editor `node` belongs to (its <editora-editor> or React root), across shadow roots and slots. */
+function editorRootOf(node: Node | null): Element | null {
+  let current: Node | null = node;
+  let content: Element | null = null;
+  while (current) {
+    if (current instanceof Element) {
+      if (current.matches(EDITOR_ROOT_SELECTOR)) return current;
+      if (!content && current.getAttribute('contenteditable') === 'true') content = current;
+    }
+    current = (current instanceof Element && current.assignedSlot) || current.parentNode || ((current as ShadowRoot).host ?? null);
+  }
+  return content;
+}
+
+// Popups and the editor each was opened from. When the editor leaves the page (a React unmount, a removed
+// <editora-editor>) an open popup used to stay: a full-screen dialog over the page, and its document listeners
+// still running (some swallow every Escape on the page).
+const owners = new Map<HTMLElement, Element>();
+let observer: MutationObserver | null = null;
+let sweepQueued = false;
+
+function isShowing(element: HTMLElement): boolean {
+  if (!element.isConnected || element.hidden) return false;
+  const style = window.getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0;
+}
+
+function isDialogLike(element: HTMLElement): boolean {
+  return (
+    element.hasAttribute('data-rte-dialog') ||
+    element.getAttribute('aria-modal') === 'true' ||
+    /^(dialog|alertdialog)$/.test(element.getAttribute('role') ?? '') ||
+    Boolean(element.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'))
+  );
+}
+
+function closeControlIn(element: HTMLElement): HTMLElement | null {
+  const buttons = Array.from(element.querySelectorAll<HTMLElement>('button, [role="button"]'));
+  return (
+    buttons.find((button) => {
+      if ((button as HTMLButtonElement).disabled || !isShowing(button)) return false;
+      const label = `${button.getAttribute('aria-label') ?? ''} ${button.getAttribute('title') ?? ''} ${button.className}`.toLowerCase();
+      const text = (button.textContent ?? '').trim().toLowerCase();
+      return /\b(close|dismiss|cancel)\b/.test(label) || /^([\u00d7\u2715\u2716]|close|cancel)$/.test(text);
+    }) ?? null
+  );
+}
+
+/** Sends `event` to `target` and keeps it from going past `element`, so the page's own handlers do not act on it. */
+function dispatchContained(element: HTMLElement, target: HTMLElement, event: Event): void {
+  const boundary = element.parentNode;
+  const contain = (passing: Event) => passing.stopPropagation();
+  boundary?.addEventListener(event.type, contain);
+  try {
+    target.dispatchEvent(event);
+  } finally {
+    boundary?.removeEventListener(event.type, contain);
+  }
+}
+
+/**
+ * Closes a popup whose editor is gone the way a person would, so its plugin tidies up (its document listeners
+ * included): with its close or Cancel button, else with Escape.
+ */
+function dismissOrphan(element: HTMLElement): void {
+  const close = closeControlIn(element);
+  if (close) {
+    dispatchContained(element, close, new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
+  }
+  if (isShowing(element)) {
+    const target = (element.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null) ?? element;
+    dispatchContained(
+      element,
+      target,
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true }),
+    );
+  }
+  window.setTimeout(() => {
+    if (!isShowing(element)) return;
+    if (isDialogLike(element)) {
+      element.remove();
+    } else {
+      // A popup a plugin reuses (a toolbar, a suggestion list) is hidden, not removed: it is shown again when
+      // the plugin next opens it for another editor.
+      element.setAttribute(ORPHAN_ATTR, '');
+      element.style.display = 'none';
+    }
+  }, 0);
+}
+
+function sweep(): void {
+  sweepQueued = false;
+  for (const [element, owner] of Array.from(owners)) {
+    if (!element.isConnected) {
+      owners.delete(element);
+      continue;
+    }
+    if (owner.isConnected) continue;
+    owners.delete(element);
+    if (isShowing(element)) dismissOrphan(element);
+  }
+  if (owners.size === 0 && observer) {
+    observer.disconnect();
+    observer = null;
+  }
+}
+
+function track(element: HTMLElement, owner: Element | null): void {
+  if (!owner || typeof MutationObserver === 'undefined') return;
+  owners.set(element, owner);
+  if (!observer) {
+    observer = new MutationObserver(() => {
+      if (sweepQueued) return;
+      sweepQueued = true;
+      queueMicrotask(sweep);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+}
+
 /**
  * Adds `element` where a popup opened from `anchor` belongs (see getOverlayHost) and returns it. A popup that is
- * made once and shown again calls this each time it opens: it moves only when the editor's modal changed.
+ * made once and shown again calls this each time it opens: it moves only when the editor's modal changed. The
+ * popup is closed if the editor it was opened from is taken off the page while it is open.
  */
 export function mountOverlay<T extends HTMLElement>(element: T, anchor?: Node | null): T {
-  const host = getOverlayHost(anchor);
+  if (typeof document === 'undefined') return element;
+  const from = anchor ?? deepActiveElement() ?? window.getSelection?.()?.anchorNode ?? null;
+  const host = getOverlayHost(from);
   // The layer lets clicks through to the modal; the popup itself takes them.
   if (host !== document.body && !element.style.pointerEvents) element.style.pointerEvents = 'auto';
+  if (element.hasAttribute(ORPHAN_ATTR)) {
+    element.removeAttribute(ORPHAN_ATTR);
+    element.style.display = '';
+  }
   if (element.parentNode !== host) host.appendChild(element);
+  const owner = editorRootOf(from);
+  if (owner) track(element, owner);
   return element;
 }
