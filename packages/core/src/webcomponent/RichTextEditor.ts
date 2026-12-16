@@ -36,6 +36,8 @@ const DEFAULT_EDITOR_LABEL = 'Rich text editor';
 const OPT_IN_ONLY_PLUGINS: ReadonlySet<string> = new Set(['collaboration']);
 // Marks a toolbar control the host disabled itself, so that enabling the editor restores exactly those.
 const DISABLED_BY_HOST_ATTR = 'data-editora-disabled-by-host';
+// Where an editor root lists its plugins; shared with the React wrapper and the plugins (see initialize()).
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
 // Commands that only show or output the document. They are the ones a read-only or disabled editor still runs:
 // every other command (lists, tables, undo, dialogs that insert...) would change content the user cannot edit.
 const VIEW_ONLY_COMMANDS = new Set(['print', 'togglePreview', 'toggleFullscreen', 'exportPdf', 'exportWord']);
@@ -512,6 +514,9 @@ export class RichTextEditorElement extends ElementBase {
     // A newer build started, or the editor was destroyed or removed, while plugins were loading.
     if (generation !== this.buildGeneration || !this.isConnected) return;
     this.loadedPlugins = plugins;
+    // Plugins with page-wide listeners (mentions, track changes...) read this to find their own instance for
+    // an editor. The React wrapper sets the same key on its root.
+    (this as any)[EDITOR_PLUGINS] = plugins;
     this.registerPluginKeymaps(plugins);
     
     // Initialize plugins (call init hooks)
@@ -2001,6 +2006,7 @@ export class RichTextEditorElement extends ElementBase {
     this.toolbarElement = undefined;
     this.statusBarElement = undefined;
     this.loadedPlugins = [];
+    delete (this as any)[EDITOR_PLUGINS];
     this.lastReportedContent = null;
     this.isInitialized = false;
     connectedWebEditors.delete(this);

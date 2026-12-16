@@ -15,8 +15,20 @@ import { getCursorPosition, countLines, calculateTextStats, getSelectionInfo } f
 // Each plugin can define its own provider through the context property
 // Only essential providers are imported directly here
 
-// Global command registry
+// Page-wide command registry: commands added with registerEditorCommand(), and the fallback when a command
+// is run with no editor in context. A plugin's own commands are looked up on its editor first (below), since
+// with two editors on a page the last one to register a name would otherwise run for both.
 const commandRegistry = new Map<string, (params?: any, context?: any) => any>();
+
+// Each editor root carries the plugins it was given, under a key shared by every copy of Editora on the page
+// (the web component sets the same one). Plugins read it to find their own instance for an editor.
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
+
+const findEditorCommand = (root: HTMLElement | null, command: string) => {
+  const plugins = (root as any)?.[EDITOR_PLUGINS] as Plugin[] | undefined;
+  const owner = plugins?.find((plugin) => typeof plugin.commands?.[command] === 'function');
+  return owner?.commands?.[command] as ((params?: any, context?: any) => any) | undefined;
+};
 
 const resolveCommandContext = () => {
   if (typeof window === 'undefined') {
@@ -45,9 +57,9 @@ if (typeof window !== 'undefined') {
   };
 
   (window as any).executeEditorCommand = (command: string, params?: any) => {
-    const handler = commandRegistry.get(command);
+    const context = resolveCommandContext();
+    const handler = findEditorCommand(context.editorElement, command) || commandRegistry.get(command);
     if (handler) {
-      const context = resolveCommandContext();
       return (handler as any)(params, context);
     } else {
       console.warn(`No handler registered for command: ${command}`);
@@ -142,6 +154,16 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
     return editorInstance;
     // pastHydration is not a dependency: the editor must stay the same instance when hydration ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.plugins]);
+
+  // Tell the page which plugins belong to this editor (see EDITOR_PLUGINS).
+  useEffect(() => {
+    const root = editorContainerRef.current as any;
+    if (!root) return;
+    root[EDITOR_PLUGINS] = config.plugins;
+    return () => {
+      if (root[EDITOR_PLUGINS] === config.plugins) delete root[EDITOR_PLUGINS];
+    };
   }, [config.plugins]);
 
   // Declared before the effects below so the init hooks still run before onInit.
