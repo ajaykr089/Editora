@@ -33,12 +33,30 @@ export interface SecurityConfig {
   sanitizeOnInput?: boolean;
 }
 
+// Formulas (the math plugin), kept by the editor's own input sanitizing only: without them every edit removed a
+// MathML formula's content, and a LaTeX formula lost the MathML copy KaTeX writes for screen readers and the SVG
+// it draws root signs, arrows and braces with. Presentation MathML only, and of SVG only the three shape elements
+// KaTeX uses: no <foreignObject>, <use>, <animate> or scripting, and DOMPurify still checks every namespace
+// change. Not in the defaults of sanitizeHTML(): other callers (a Markdown preview, say) expect SVG removed.
 const MATH_TAGS = [
   'math', 'semantics', 'annotation', 'mrow', 'mi', 'mn', 'mo', 'ms', 'mtext', 'mspace', 'mfrac', 'msqrt', 'mroot',
   'msup', 'msub', 'msubsup', 'munder', 'mover', 'munderover', 'mmultiscripts', 'mprescripts', 'none', 'mstyle',
   'mpadded', 'mphantom', 'menclose', 'mtable', 'mtr', 'mtd', 'mlabeledtr', 'mfenced',
   'svg', 'path', 'line',
 ];
+
+const MATH_ATTRIBUTES: Record<string, string[]> = {
+  // MathML presentation attributes (what KaTeX writes, and what the math plugin's MathML input allows).
+  math: [
+    'xmlns', 'display', 'displaystyle', 'mathvariant', 'mathsize', 'mathcolor', 'mathbackground', 'scriptlevel',
+    'fence', 'separator', 'stretchy', 'symmetric', 'lspace', 'rspace', 'largeop', 'movablelimits', 'accent',
+    'accentunder', 'open', 'close', 'separators', 'linethickness', 'columnalign', 'rowalign', 'columnspacing',
+    'rowspacing', 'columnlines', 'rowlines', 'frame', 'notation', 'width', 'height', 'depth', 'voffset', 'minsize',
+    'maxsize', 'form', 'encoding',
+  ],
+  // The SVG KaTeX draws stretchy symbols with.
+  svg: ['xmlns', 'width', 'height', 'viewbox', 'preserveaspectratio', 'd', 'x1', 'y1', 'x2', 'y2', 'stroke-width'],
+};
 
 const DEFAULT_ALLOWED_TAGS = [
   'p', 'br', 'strong', 'em', 'u', 's', 'strike', 'del', 'b', 'i',
@@ -52,11 +70,6 @@ const DEFAULT_ALLOWED_TAGS = [
   'figure', 'figcaption',
   'sup', 'sub',
   'hr',
-  // Formulas (the math plugin). Without these every edit removed a MathML formula's content, and a LaTeX
-  // formula lost the MathML copy KaTeX writes for screen readers and the SVG it draws root signs, arrows and
-  // braces with. Presentation MathML only, and of SVG only the three shape elements KaTeX uses: no
-  // <foreignObject>, <use>, <animate> or scripting, and DOMPurify still checks every namespace change.
-  ...MATH_TAGS,
   // 'iframe' is deliberately not in the default allowlist. Arbitrary pasted
   // or typed content should not be able to silently embed an iframe - that's
   // a real vector (e.g. pasting from a compromised page). The editor's
@@ -83,16 +96,6 @@ const DEFAULT_ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   // additionalAllowedTags), restoring the attributes that make an inserted
   // iframe actually usable (src, sizing, fullscreen, scrolling/border).
   iframe: ['src', 'width', 'height', 'name', 'title', 'frameborder', 'scrolling', 'allowfullscreen', 'longdesc', 'allow'],
-  // MathML presentation attributes (what KaTeX writes, and what the math plugin's MathML input allows).
-  math: [
-    'xmlns', 'display', 'displaystyle', 'mathvariant', 'mathsize', 'mathcolor', 'mathbackground', 'scriptlevel',
-    'fence', 'separator', 'stretchy', 'symmetric', 'lspace', 'rspace', 'largeop', 'movablelimits', 'accent',
-    'accentunder', 'open', 'close', 'separators', 'linethickness', 'columnalign', 'rowalign', 'columnspacing',
-    'rowspacing', 'columnlines', 'rowlines', 'frame', 'notation', 'width', 'height', 'depth', 'voffset', 'minsize',
-    'maxsize', 'form', 'encoding',
-  ],
-  // The SVG KaTeX draws stretchy symbols with.
-  svg: ['xmlns', 'width', 'height', 'viewbox', 'preserveaspectratio', 'd', 'x1', 'y1', 'x2', 'y2', 'stroke-width'],
 };
 
 /**
@@ -128,8 +131,11 @@ function sanitizeInternal(
   const baseAllowedTags = contentConfig?.allowedTags && contentConfig.allowedTags.length > 0
     ? contentConfig.allowedTags
     : DEFAULT_ALLOWED_TAGS;
-  const allowedTags = additionalAllowedTags?.length
-    ? Array.from(new Set([...baseAllowedTags, ...additionalAllowedTags]))
+  // The editor's own input path (keepTrustedEmbeds) keeps formulas while it uses the default allowlist.
+  const keepFormulas = keepTrustedEmbeds && baseAllowedTags === DEFAULT_ALLOWED_TAGS;
+  const extraTags = [...(keepFormulas ? MATH_TAGS : []), ...(additionalAllowedTags ?? [])];
+  const allowedTags = extraTags.length
+    ? Array.from(new Set([...baseAllowedTags, ...extraTags]))
     : baseAllowedTags;
 
   const hasCustomAllowedAttributes =
@@ -137,7 +143,9 @@ function sanitizeInternal(
     Object.keys(contentConfig.allowedAttributes).length > 0;
   const allowedAttributes = hasCustomAllowedAttributes
     ? (contentConfig!.allowedAttributes as Record<string, string[]>)
-    : DEFAULT_ALLOWED_ATTRIBUTES;
+    : keepFormulas
+      ? { ...DEFAULT_ALLOWED_ATTRIBUTES, ...MATH_ATTRIBUTES }
+      : DEFAULT_ALLOWED_ATTRIBUTES;
 
   // DOMPurify's ALLOWED_ATTR is a single flat list applied across every
   // allowed tag - it has no native "this attribute only on that tag"

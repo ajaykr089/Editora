@@ -224,6 +224,15 @@ describe('media manager output', () => {
 });
 
 describe('formulas', () => {
+  it('keeps them only on the editor input path: sanitizeHTML() and paste still remove SVG and MathML', () => {
+    const html = '<p>a<svg><path d="M0 0"></path></svg><math><mi>x</mi></math></p>';
+    expect(sanitizeHTML(html)).not.toMatch(/<svg|<math|<path/);
+    expect(sanitizePastedHTML(html)).not.toMatch(/<svg|<math|<path/);
+    expect(sanitizeInputHTML(html)).toMatch(/<svg/);
+    // A page's own allowlist is used as given.
+    expect(sanitizeInputHTML(html, { allowedTags: ['p'] })).not.toMatch(/<svg|<math/);
+  });
+
   it('keeps a MathML formula through the input sanitizer', () => {
     const html =
       '<p><span class="math-formula" data-math-format="mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow></math></span></p>';

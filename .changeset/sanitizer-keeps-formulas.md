@@ -6,4 +6,4 @@ Math formulas no longer lose their content on the next edit. The editor's defaul
 - a formula entered as MathML went blank as soon as anything else was typed;
 - a LaTeX formula lost the MathML copy KaTeX writes for screen readers, and the SVG it uses for root signs, arrows and braces.
 
-The default allowlist now includes presentation MathML and the three SVG shapes KaTeX uses (`svg`, `path`, `line`). Scripts, event handlers, `foreignObject` and `use` are still removed.
+While the editor uses the default allowlist, its input sanitizing now keeps presentation MathML and the three SVG shapes KaTeX uses (`svg`, `path`, `line`). Scripts, event handlers, `foreignObject` and `use` are still removed. `sanitizeHTML()` and paste are unchanged: they still remove MathML and SVG.
