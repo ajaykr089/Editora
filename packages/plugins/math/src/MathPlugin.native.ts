@@ -587,7 +587,7 @@ const showMathDialog = async (
     templatesGrid.innerHTML = templates.map(t => `
       <button type="button" data-formula="${encodeFormulaAttr(t.formula)}" title="${t.description}" style="padding: 8px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; cursor: pointer; text-align: left; transition: background-color 0.16s ease;">
         <div style="font-weight: 600; font-size: 12px; color: ${palette.templateBtnText};">${t.name}</div>
-        <div style="font-size: 10px; color: ${palette.templateSubText}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${t.formula.substring(0, 20)}...</div>
+        <div style="font-size: 10px; color: ${palette.templateSubText}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(t.formula.length > 20 ? `${t.formula.substring(0, 20)}…` : t.formula)}</div>
       </button>
     `).join('');
   };

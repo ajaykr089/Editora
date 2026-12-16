@@ -242,6 +242,16 @@ describe('switching between LaTeX and MathML', () => {
     expect(insert(dialog).disabled).toBe(true);
   });
 
+  it('shows the MathML templates\' code on their cards, not tags parsed as HTML', async () => {
+    const dialog = await open();
+    choose(dialog, 'mathml');
+    const card = Array.from(dialog.querySelectorAll<HTMLButtonElement>('#templates-grid button')).find((button) =>
+      button.textContent?.includes('Fraction'),
+    )!;
+    expect(card.textContent).toContain('<mfrac><mi>a</mi>');
+    expect(card.querySelector('mfrac')).toBeNull();
+  });
+
   it('still takes a LaTeX formula with a less-than sign', async () => {
     const dialog = await open();
     type(dialog, 'a < b');
