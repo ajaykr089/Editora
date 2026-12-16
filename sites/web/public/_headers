@@ -1,4 +1,4 @@
-# Response headers for Cloudflare Pages (Netlify reads this file too). Same rules as netlify.toml.
+# Response headers for Cloudflare (Netlify reads this file too). Same rules as netlify.toml.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
