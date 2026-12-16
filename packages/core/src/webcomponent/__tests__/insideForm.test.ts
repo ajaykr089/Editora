@@ -60,7 +60,9 @@ async function mountAll(): Promise<HTMLElement> {
   form.append(editor, save);
   document.body.appendChild(form);
 
-  for (let i = 0; i < 200 && !editor.querySelector('.editora-toolbar [data-command]'); i++) await sleep(25);
+  // Every plugin loads first; with the other test files running alongside, that took more than 5 seconds now and then.
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline && !editor.querySelector('.editora-toolbar [data-command]')) await sleep(25);
   expect(editor.querySelector('.editora-toolbar [data-command]'), 'toolbar rendered').toBeTruthy();
   return editor;
 }
