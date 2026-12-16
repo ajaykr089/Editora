@@ -104,26 +104,50 @@ declare global {
 
 const getKatex = (): any => (window as any).katex ?? katexInstance;
 
+export interface MathPluginOptions {
+  /**
+   * Where KaTeX's font files come from: the URL of a folder holding them (KaTeX's `dist/fonts`, served by you), or
+   * `false` to load none. With none the formulas are laid out correctly in the page's own serif font. By default
+   * they come from jsDelivr, for the installed KaTeX version, and only when a formula is shown.
+   */
+  fonts?: string | false;
+}
+
+let fontsOption: string | false | undefined;
+
+/** The base URL of the font files, or null for none. A URL that cannot sit in url("...") is refused. */
+const resolveFontsBase = (version: string): string | null => {
+  if (fontsOption === false) return null;
+  const base =
+    typeof fontsOption === 'string' && fontsOption.trim()
+      ? fontsOption.trim()
+      : `https://cdn.jsdelivr.net/npm/katex@${version}/dist/fonts`;
+  if (/["'\\()\s]/.test(base)) return null;
+  return base.replace(/\/+$/, '');
+};
+
 /**
  * KaTeX's stylesheet. Without it a formula shows twice (KaTeX writes an accessible MathML copy next to the visual
- * one and hides it with CSS) and fractions and superscripts lose their layout. The layout rules come with the
- * package, so they work with no network. Its font files are the one thing taken from a CDN, and only for looks: with
- * that blocked the formula is laid out correctly in the page's own serif font.
+ * one and hides it with CSS) and fractions and superscripts lose their layout. The rules come with the package and
+ * go into the page as a <style> (with the page's CSP nonce), so they work with no network. Only its font files are
+ * fetched, from the `fonts` option's folder, and only when a formula uses them; a page's own KaTeX stylesheet wins.
+ * The whole stylesheet used to be linked from a CDN, which a strict style-src blocked and which every page that
+ * loaded the plugin requested.
  */
 const ensureKatexStyles = (css: string | null, version: string): void => {
-  if (css && !document.getElementById('rte-katex-layout')) {
-    const style = createStyleElement();
+  if (!css) return;
+  const pageHasKatexStylesheet = Boolean(document.querySelector('link[href*="katex"][rel="stylesheet"]'));
+  const base = pageHasKatexStylesheet ? null : resolveFontsBase(version);
+  const text = base
+    ? css.replace(/url\(fonts\/([A-Za-z0-9_.-]+)\)/g, (_match, file: string) => `url("${base}/${file}")`)
+    : css.replace(/@font-face\s*\{[^}]*\}/g, '');
+  let style = document.getElementById('rte-katex-layout') as HTMLStyleElement | null;
+  if (!style) {
+    style = createStyleElement();
     style.id = 'rte-katex-layout';
-    // The @font-face rules point at font files next to the original stylesheet; they cannot resolve from here.
-    style.textContent = css.replace(/@font-face\s*\{[^}]*\}/g, '');
     document.head.appendChild(style);
   }
-  if (document.querySelector('link[data-rte-katex-css], link[href*="katex"][rel="stylesheet"]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = `https://cdn.jsdelivr.net/npm/katex@${version}/dist/katex.min.css`;
-  link.setAttribute('data-rte-katex-css', '');
-  document.head.appendChild(link);
+  if (style.textContent !== text) style.textContent = text;
 };
 
 let katexCss: string | null = null;
@@ -729,30 +753,33 @@ if (typeof window !== 'undefined' && !window.__mathPluginDoubleClickInitialized)
   }
 }
 
-export const MathPlugin = (): Plugin => ({
-  name: "math",
-  init: initializeMathObjectSelection,
+export const MathPlugin = (options: MathPluginOptions = {}): Plugin => {
+  fontsOption = options?.fonts;
+  return {
+    name: "math",
+    init: initializeMathObjectSelection,
 
-  toolbar: [
-    {
-      label: "Insert Math",
-      command: "insertMath",
-      icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M9 4.8c.1-.5.5-.8 1-.8h10a1 1 0 1 1 0 2h-9.2L8.3 19.2a1 1 0 0 1-1.7.4l-3.4-4.2a1 1 0 0 1 1.6-1.2l2 2.5L9 4.8Zm9.7 5.5c.4.4.4 1 0 1.4L17 13.5l1.8 1.8a1 1 0 0 1-1.4 1.4L15.5 15l-1.8 1.8a1 1 0 0 1-1.4-1.4l1.8-1.8-1.8-1.8a1 1 0 0 1 1.4-1.4l1.8 1.8 1.8-1.8a1 1 0 0 1 1.4 0Z"></path></svg>',
+    toolbar: [
+      {
+        label: "Insert Math",
+        command: "insertMath",
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M9 4.8c.1-.5.5-.8 1-.8h10a1 1 0 1 1 0 2h-9.2L8.3 19.2a1 1 0 0 1-1.7.4l-3.4-4.2a1 1 0 0 1 1.6-1.2l2 2.5L9 4.8Zm9.7 5.5c.4.4.4 1 0 1.4L17 13.5l1.8 1.8a1 1 0 0 1-1.4 1.4L15.5 15l-1.8 1.8a1 1 0 0 1-1.4-1.4l1.8-1.8-1.8-1.8a1 1 0 0 1 1.4-1.4l1.8 1.8 1.8-1.8a1 1 0 0 1 1.4 0Z"></path></svg>',
+      },
+    ],
+
+    commands: {
+      insertMath: (_args: unknown, context: any) => {
+        const editorContent =
+          context?.contentElement instanceof HTMLElement
+            ? context.contentElement
+            : null;
+        showMathDialog(undefined, editorContent);
+        return true;
+      },
     },
-  ],
 
-  commands: {
-    insertMath: (_args: unknown, context: any) => {
-      const editorContent =
-        context?.contentElement instanceof HTMLElement
-          ? context.contentElement
-          : null;
-      showMathDialog(undefined, editorContent);
-      return true;
+    keymap: {
+      "Mod-Shift-m": "insertMath",
     },
-  },
-
-  keymap: {
-    "Mod-Shift-m": "insertMath",
-  },
-});
+  };
+};

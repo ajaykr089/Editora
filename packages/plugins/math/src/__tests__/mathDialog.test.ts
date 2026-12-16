@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MathPlugin } from '../MathPlugin.native';
+import { MathPlugin, type MathPluginOptions } from '../MathPlugin.native';
 
 let editor: HTMLElement;
 
 /** The dialog is built after KaTeX has loaded, so it appears a moment after the command. */
-const open = async () => {
-  (MathPlugin().commands as any).insertMath(undefined, { contentElement: editor });
+const open = async (options?: MathPluginOptions) => {
+  (MathPlugin(options).commands as any).insertMath(undefined, { contentElement: editor });
   await vi.waitFor(() => expect(document.querySelector('.math-dialog-overlay')).not.toBeNull(), { timeout: 5000 });
   vi.advanceTimersByTime(5);
   return document.querySelector('[data-rte-dialog]') as HTMLElement;
@@ -85,7 +85,7 @@ describe('loading KaTeX', () => {
     vi.doUnmock('katex');
     vi.resetModules();
     delete (window as any).katex;
-    document.head.querySelectorAll('link[data-rte-katex-css], script, #rte-katex-layout').forEach((node) => node.remove());
+    document.head.querySelectorAll('link, script, #rte-katex-layout').forEach((node) => node.remove());
   });
 
   it('renders formulas with the katex package and injects no script from anywhere', async () => {
@@ -96,22 +96,54 @@ describe('loading KaTeX', () => {
     expect(document.querySelectorAll('script[src]').length).toBe(0);
   });
 
-  it('puts KaTeX\'s layout rules in the page itself, without its font files, so formulas are laid out with no network', async () => {
+  it('puts KaTeX\'s stylesheet in the page itself, so formulas are laid out with no network', async () => {
     await open();
     const style = document.getElementById('rte-katex-layout') as HTMLStyleElement;
     expect(style).not.toBeNull();
     expect(style.textContent).toMatch(/\.katex-mathml/);
     expect(style.textContent).toMatch(/\.katex \.mfrac|\.mfrac/);
-    expect(style.textContent).not.toMatch(/@font-face/);
     expect(document.querySelectorAll('#rte-katex-layout').length).toBe(1);
+    // No stylesheet from anywhere: a strict style-src blocked the one linked from a CDN.
+    expect(document.querySelectorAll('link[rel="stylesheet"]').length).toBe(0);
   });
 
-  it('adds the stylesheet for the version of KaTeX that is installed', async () => {
+  it('takes the font files for the installed KaTeX version from jsDelivr by default', async () => {
     await open();
-    const link = document.querySelector('link[data-rte-katex-css]') as HTMLLinkElement;
+    const css = document.getElementById('rte-katex-layout')!.textContent!;
     const { default: katex } = await import('katex');
-    expect(link.href).toContain(`katex@${katex.version}/dist/katex.min.css`);
-    expect(document.querySelectorAll('link[data-rte-katex-css]').length).toBe(1);
+    expect(css).toContain(`url("https://cdn.jsdelivr.net/npm/katex@${katex.version}/dist/fonts/KaTeX_Main-Regular.woff2")`);
+    expect(css).not.toMatch(/url\(fonts\//);
+  });
+
+  it('takes the font files from the folder given in the fonts option', async () => {
+    await open({ fonts: '/static/katex-fonts/' });
+    const css = document.getElementById('rte-katex-layout')!.textContent!;
+    expect(css).toContain('url("/static/katex-fonts/KaTeX_Main-Regular.woff2")');
+    expect(css).not.toContain('jsdelivr');
+  });
+
+  it('loads no font files with fonts: false', async () => {
+    await open({ fonts: false });
+    const css = document.getElementById('rte-katex-layout')!.textContent!;
+    expect(css).not.toMatch(/@font-face/);
+    expect(css).toMatch(/\.katex-mathml/);
+  });
+
+  it('refuses a fonts folder that would break out of the url()', async () => {
+    await open({ fonts: 'x") } body { display: none } @import ("' });
+    const css = document.getElementById('rte-katex-layout')!.textContent!;
+    expect(css).not.toMatch(/@font-face/);
+    expect(css).not.toContain('display: none');
+  });
+
+  it('leaves the fonts to a KaTeX stylesheet the page has itself', async () => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/own/katex.min.css';
+    document.head.appendChild(link);
+    await open();
+    expect(document.getElementById('rte-katex-layout')!.textContent).not.toMatch(/@font-face/);
+    link.remove();
   });
 
   it('still opens the dialog when KaTeX cannot be loaded, and shows the formula as typed', async () => {
