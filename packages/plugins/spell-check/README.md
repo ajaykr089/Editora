@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/spell-check)](https://bundlephobia.com/package/@editora/spell-check)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 Spell check plugin for Editora rich text editor.

@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/code-sample)](https://bundlephobia.com/package/@editora/code-sample)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 Code sample plugin for Editora rich text editor.

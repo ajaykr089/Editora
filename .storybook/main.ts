@@ -5,7 +5,13 @@ import path from 'path';
 const config: StorybookConfig = {
   stories: ['./stories/**/*.stories.@(js|jsx|ts|tsx)'],
   // Storybook takes favicon.svg from a static folder: this one is the Editora mark.
-  staticDirs: ['./brand'],
+  // Storybook moved to Cloudflare (wrangler.jsonc). The old Netlify site's production build also adds
+  // netlify-redirect/_redirects, which sends every old address to storybook.editorakit.dev; Netlify deploy
+  // previews do not, so pull requests can still be checked there.
+  staticDirs:
+    process.env.NETLIFY === 'true' && process.env.CONTEXT === 'production'
+      ? ['./brand', './netlify-redirect']
+      : ['./brand'],
   docs: {
     autodocs: true,
   },

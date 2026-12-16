@@ -1,6 +1,6 @@
 # React starter with Editora
 
-A React 19 app (Vite, TypeScript, React Router) built with the [Editora UI](https://editora-ecosystem.netlify.app/docs/ui-react) React components, a few copied blocks, and the Editora rich text editor:
+A React 19 app (Vite, TypeScript, React Router) built with the [Editora UI](https://docs.editorakit.dev/docs/ui-react) React components, a few copied blocks, and the Editora rich text editor:
 
 - **Landing page**: hero, features, pricing and FAQ.
 - **Blog**: a list of posts and a page for each, written in the admin area.

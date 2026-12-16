@@ -20,7 +20,7 @@ function serverJson(pkg = require("../package.json")) {
     title: "Editora UI",
     description: "Find Editora UI components, read their props and events, and copy their source into a project.",
     repository: { url: "https://github.com/ajaykr089/Editora", source: "github", subfolder: "packages/cli" },
-    websiteUrl: "https://editora-ecosystem.netlify.app/docs/ai-usage",
+    websiteUrl: "https://docs.editorakit.dev/docs/ai-usage",
     version: pkg.version,
     packages: [
       {

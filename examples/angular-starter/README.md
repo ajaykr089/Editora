@@ -1,6 +1,6 @@
 # Angular starter with Editora
 
-An Angular 22 app (standalone components, signals, zoneless) built with [Editora UI](https://editora-ecosystem.netlify.app/docs/ui-core) web components and the Editora rich text editor:
+An Angular 22 app (standalone components, signals, zoneless) built with [Editora UI](https://docs.editorakit.dev/docs/ui-core) web components and the Editora rich text editor:
 
 - **Landing page**: hero, features, pricing and FAQ.
 - **Blog**: a list of posts and a page for each, written in the admin area.

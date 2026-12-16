@@ -10,7 +10,7 @@
     "url": "git+https://github.com/ajaykr089/Editora.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://editora-ecosystem.netlify.app/docs/reference/cli",
+  "homepage": "https://docs.editorakit.dev/docs/reference/cli",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

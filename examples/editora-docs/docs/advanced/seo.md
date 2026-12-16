@@ -21,8 +21,8 @@ Use this page as the operational checklist for search indexing on the docs site.
 ## Recommended production env vars
 
 ```bash
-DOCS_SITE_URL=https://editora-ecosystem.netlify.app/
-DOCS_STORYBOOK_URL=https://editora-ecosystem-storybook.netlify.app/
+DOCS_SITE_URL=https://docs.editorakit.dev/
+DOCS_STORYBOOK_URL=https://storybook.editorakit.dev/
 GOOGLE_SITE_VERIFICATION=your-google-token
 BING_SITE_VERIFICATION=your-bing-token
 DOCS_TWITTER_HANDLE=@editora

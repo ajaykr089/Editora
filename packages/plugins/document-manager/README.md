@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/document-manager)](https://bundlephobia.com/package/@editora/document-manager)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 A Rich Text Editor plugin that provides comprehensive document import and export functionality with **automatic fallback support**.

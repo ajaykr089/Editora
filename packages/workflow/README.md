@@ -223,7 +223,7 @@ and a `state` that is plain JSON. Keep it, and finish the step when the answer c
 `resumeWorkflow(workflow, state, stepId, { branch: 'Approved' }, options)`. `signal` cancels a run, and `onUpdate(run)`
 reports each step as it starts and ends, for a live run view. Steps on different branches run at the same time
 (`concurrency` limits how many); a step that two branches lead into runs once; `maxSteps` (default 500) stops a loop that never ends. See
-[Running workflows](https://editora-ecosystem.netlify.app/docs/workflow/runner).
+[Running workflows](https://docs.editorakit.dev/docs/workflow/runner).
 
 ## Step types
 

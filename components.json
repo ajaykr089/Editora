@@ -4,9 +4,9 @@
     "schemaVersion": "1.0.0",
     "generatedAt": "1970-01-01T00:00:00.000Z",
     "project": "Editora",
-    "website": "https://editora-ecosystem.netlify.app/",
-    "storybook": "https://editora-ecosystem-storybook.netlify.app/",
-    "docs": "https://editora-ecosystem.netlify.app/docs/intro",
+    "website": "https://docs.editorakit.dev/",
+    "storybook": "https://storybook.editorakit.dev/",
+    "docs": "https://docs.editorakit.dev/docs/intro",
     "status": "initial",
     "notes": [
       "This registry is intended for AI assistants and developer tooling.",
@@ -15,15 +15,15 @@
     ]
   },
   "packageDocs": {
-    "@editora/core": "https://editora-ecosystem.netlify.app/docs/editor/core",
-    "@editora/react": "https://editora-ecosystem.netlify.app/docs/editor/react",
-    "@editora/plugins": "https://editora-ecosystem.netlify.app/docs/editor/plugins",
-    "@editora/themes": "https://editora-ecosystem.netlify.app/docs/editor/themes",
-    "@editora/ui-core": "https://editora-ecosystem.netlify.app/docs/ui-core",
-    "@editora/ui-react": "https://editora-ecosystem.netlify.app/docs/ui-react",
-    "@editora/icons": "https://editora-ecosystem.netlify.app/docs/icons",
-    "@editora/react-icons": "https://editora-ecosystem.netlify.app/docs/react-icons",
-    "@editora/toast": "https://editora-ecosystem.netlify.app/docs/toast"
+    "@editora/core": "https://docs.editorakit.dev/docs/editor/core",
+    "@editora/react": "https://docs.editorakit.dev/docs/editor/react",
+    "@editora/plugins": "https://docs.editorakit.dev/docs/editor/plugins",
+    "@editora/themes": "https://docs.editorakit.dev/docs/editor/themes",
+    "@editora/ui-core": "https://docs.editorakit.dev/docs/ui-core",
+    "@editora/ui-react": "https://docs.editorakit.dev/docs/ui-react",
+    "@editora/icons": "https://docs.editorakit.dev/docs/icons",
+    "@editora/react-icons": "https://docs.editorakit.dev/docs/react-icons",
+    "@editora/toast": "https://docs.editorakit.dev/docs/toast"
   },
   "aiDefaults": {
     "requiredImports": [

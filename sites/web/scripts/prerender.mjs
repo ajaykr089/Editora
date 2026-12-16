@@ -19,7 +19,7 @@ const SITE_URL = (
   process.env.SITE_URL || "https://editorakit.dev"
 ).replace(/\/+$/, "");
 const DOCS_URL = (
-  process.env.DOCS_URL || "https://editora-ecosystem.netlify.app"
+  process.env.DOCS_URL || "https://docs.editorakit.dev"
 ).replace(/\/+$/, "");
 
 const template = readFileSync(join(client, "index.html"), "utf8");

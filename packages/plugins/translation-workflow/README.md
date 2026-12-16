@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/translation-workflow)](https://bundlephobia.com/package/@editora/translation-workflow)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 `@editora/translation-workflow` adds localization QA workflows directly in the editor: segment locking, source-target preview, and per-locale validation.

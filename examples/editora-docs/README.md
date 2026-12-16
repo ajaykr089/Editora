@@ -1,8 +1,8 @@
 # Editora Docs
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 Production documentation app for the Editora ecosystem, built with Docusaurus classic.
@@ -38,8 +38,8 @@ This app uses versioned docs (`current` + release snapshots).
 
 Use these env vars for the canonical production setup:
 
-- `DOCS_SITE_URL` - public docs origin, set to `https://editora-ecosystem.netlify.app/`
-- `DOCS_STORYBOOK_URL` - public Storybook origin, set to `https://editora-ecosystem-storybook.netlify.app/`
+- `DOCS_SITE_URL` - public docs origin, set to `https://docs.editorakit.dev/`
+- `DOCS_STORYBOOK_URL` - public Storybook origin, set to `https://storybook.editorakit.dev/`
 - `DOCS_NO_INDEX` - set to `true` on preview deploys
 - `GOOGLE_SITE_VERIFICATION` - Google Search Console token
 - `BING_SITE_VERIFICATION` - Bing Webmaster token
@@ -72,6 +72,19 @@ Required env vars for Algolia:
 - `docs/advanced/*`
 - `docs/migration/*`
 - `docs/contributing/*`
+
+## Hosting
+
+https://docs.editorakit.dev is a Cloudflare Worker that only serves the built files (`wrangler.jsonc`).
+Cloudflare builds it from `main` with `npm ci && npm run build` in this folder, then runs `npx wrangler deploy`.
+The site is verified in Search Console through the editorakit.dev DNS, so no verification tokens are needed.
+
+The old Netlify site, editora-ecosystem.netlify.app, still builds from this repository. In its production
+build `docusaurus.config.ts` adds `netlify-redirect/_redirects`, which sends every old address to the same path
+on docs.editorakit.dev. Its deploy previews build the full docs, for checking pull requests.
+
+Storybook works the same way: `.storybook/wrangler.jsonc` for https://storybook.editorakit.dev, and
+`.storybook/netlify-redirect/` for the old editora-ecosystem-storybook.netlify.app.
 
 ## Notes
 

@@ -7,8 +7,8 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const generatedAt = process.env.COMPONENT_REGISTRY_GENERATED_AT || "1970-01-01T00:00:00.000Z";
 
-const website = `${(process.env.DOCS_SITE_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "")}/`;
-const storybook = `${(process.env.DOCS_STORYBOOK_URL || "https://editora-ecosystem-storybook.netlify.app").replace(/\/+$/, "")}/`;
+const website = `${(process.env.DOCS_SITE_URL || "https://docs.editorakit.dev").replace(/\/+$/, "")}/`;
+const storybook = `${(process.env.DOCS_STORYBOOK_URL || "https://storybook.editorakit.dev").replace(/\/+$/, "")}/`;
 
 function list(dir, predicate) {
   return fs

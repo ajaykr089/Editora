@@ -2,7 +2,7 @@
   "name": "@editora/react-icons",
   "version": "0.2.2",
   "description": "React icon component library for SaaS dashboards and enterprise products, with provider-driven theming and design-system consistency.",
-  "homepage": "https://editora-ecosystem.netlify.app/docs/react-icons",
+  "homepage": "https://docs.editorakit.dev/docs/react-icons",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

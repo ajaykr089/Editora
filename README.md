@@ -16,9 +16,9 @@
 
   <p>
     <a href="https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx"><strong>Try it in your browser</strong></a> ·
-    <a href="https://editora-ecosystem.netlify.app/">Docs</a> ·
+    <a href="https://docs.editorakit.dev/">Docs</a> ·
     <a href="https://editorakit.dev/">Web demo</a> ·
-    <a href="https://editora-ecosystem-storybook.netlify.app/">Storybook</a> ·
+    <a href="https://storybook.editorakit.dev/">Storybook</a> ·
     <a href="https://github.com/ajaykr089/Editora/releases">Releases</a> ·
     <a href="https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag">Why try Editora</a> ·
     <a href="https://www.npmjs.com/org/editora">npm</a>
@@ -87,7 +87,7 @@ export default function App() {
 }
 ```
 
-Add plugins and the toolbar grows with them. The same editor is available as a web component for plain HTML, Vue, Angular and Svelte (`@editora/core`). **Free alternative to TinyMCE, Quill, Draft.js and Slate:** see an [honest comparison, including when not to use Editora](https://editora-ecosystem.netlify.app/docs/getting-started/alternatives).
+Add plugins and the toolbar grows with them. The same editor is available as a web component for plain HTML, Vue, Angular and Svelte (`@editora/core`). **Free alternative to TinyMCE, Quill, Draft.js and Slate:** see an [honest comparison, including when not to use Editora](https://docs.editorakit.dev/docs/getting-started/alternatives).
 
 Also available: a [CodeSandbox](https://codesandbox.io/p/github/ajaykr089/editora-codesandbox/main) and an [editor example](https://qjr47y-5173.csb.app/editora-editor).
 
@@ -630,13 +630,13 @@ Editora also ships a production UI component system through `@editora/ui-core` a
 - **Vue, Svelte and Angular:** a Custom Elements Manifest and typed templates for Vue and Svelte.
 - **Theming:** a Tailwind preset, a theme builder, and dark mode tested on every story.
 
-Start here: [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) · [Tutorials](https://editora-ecosystem.netlify.app/docs/category/tutorials) · [Headless hooks](https://editora-ecosystem.netlify.app/docs/ui-react/headless) · [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks) · [How it compares with shadcn/ui, MUI, Mantine and others](https://editora-ecosystem.netlify.app/docs/getting-started/ui-alternatives)
+Start here: [What's new](https://docs.editorakit.dev/docs/whats-new) · [Tutorials](https://docs.editorakit.dev/docs/category/tutorials) · [Headless hooks](https://docs.editorakit.dev/docs/ui-react/headless) · [Blocks](https://docs.editorakit.dev/docs/ui-react/blocks) · [How it compares with shadcn/ui, MUI, Mantine and others](https://docs.editorakit.dev/docs/getting-started/ui-alternatives)
 
 The latest Gantt planning workspace includes task, summary, and milestone bars; dependency links; drag/resize editing; baselines; critical tasks; split segments; keyboard selection; links you draw by dragging; a two-level time header with weekend and holiday shading; scheduling that pushes later tasks and a computed critical path; in-place rename and task creation; translatable labels; SVG export and printing; bar design variants; and row virtualization for large plans.
 
 - **React package:** `@editora/ui-react`
 - **Web Components package:** `@editora/ui-core`
-- **Gantt demos:** https://qjr47y-5173.csb.app/gantt and https://editora-ecosystem-storybook.netlify.app/?path=/story/ui-gantt--full-page-workspace
+- **Gantt demos:** https://qjr47y-5173.csb.app/gantt and https://storybook.editorakit.dev/?path=/story/ui-gantt--full-page-workspace
 
 ## 📚 API Documentation
 
@@ -689,7 +689,7 @@ npm test
 
 MIT License - see [LICENSE](LICENSE) file for details.
 
-**Versions and support:** each package follows its own version line; [what a release may change, the supported React, Node and browser versions, and how releases are tested and published](https://editora-ecosystem.netlify.app/docs/migration/versioning-and-releases). Releases from December 2026 on are published from GitHub Actions with npm provenance: check yours with `npm audit signatures`.
+**Versions and support:** each package follows its own version line; [what a release may change, the supported React, Node and browser versions, and how releases are tested and published](https://docs.editorakit.dev/docs/migration/versioning-and-releases). Releases from December 2026 on are published from GitHub Actions with npm provenance: check yours with `npm audit signatures`.
 
 ## 🙏 Acknowledgments
 
@@ -707,7 +707,7 @@ Inspired by modern editor architecture and best practices.
 
 ## 📞 Support
 
-- **Documentation**: [Editora Ecosystem](https://editora-ecosystem.netlify.app/)
+- **Documentation**: [Editora Ecosystem](https://docs.editorakit.dev/)
 - **Issues**: [GitHub Issues](https://github.com/ajaykr089/Editora/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/ajaykr089/Editora/discussions)
 

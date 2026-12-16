@@ -1,0 +1,2 @@
+# Only in the Netlify production build (see staticDirectories in docusaurus.config.ts): the docs moved.
+/*  https://docs.editorakit.dev/:splat  301!

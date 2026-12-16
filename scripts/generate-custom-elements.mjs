@@ -18,7 +18,7 @@ import ts from 'typescript';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coreDir = join(root, 'packages/ui-core');
 const check = process.argv.includes('--check');
-const docsSite = 'https://editora-ecosystem.netlify.app';
+const docsSite = 'https://docs.editorakit.dev';
 
 const registry = JSON.parse(readFileSync(join(root, 'components.json'), 'utf8'));
 const tags = registry.components.filter((entry) => entry.package === '@editora/ui-core').map((entry) => entry.tagName).sort();

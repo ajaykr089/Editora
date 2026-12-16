@@ -1,6 +1,6 @@
 # Svelte starter with Editora
 
-A Svelte 5 app (SvelteKit as a single-page app, Vite, TypeScript) built with [Editora UI](https://editora-ecosystem.netlify.app/docs/ui-core) web components and the Editora rich text editor:
+A Svelte 5 app (SvelteKit as a single-page app, Vite, TypeScript) built with [Editora UI](https://docs.editorakit.dev/docs/ui-core) web components and the Editora rich text editor:
 
 - **Landing page**: hero, features, pricing and FAQ.
 - **Blog**: a list of posts and a page for each, written in the admin area.

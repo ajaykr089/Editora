@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Documentation
-    url: https://editora-ecosystem.netlify.app/
+    url: https://docs.editorakit.dev/
     about: Guides, plugin docs and the API reference.
   - name: Try it in your browser
     url: https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx

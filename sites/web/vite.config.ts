@@ -5,8 +5,8 @@ import react from "@vitejs/plugin-react";
 // canonical URLs, the sitemap, robots.txt, structured data and llms.txt all follow it.
 const SITE_URL = (process.env.SITE_URL || "https://editorakit.dev").replace(/\/+$/, "");
 // Where the docs and Storybook live, if they move too (for example to docs.<your domain>).
-const DOCS_URL = (process.env.DOCS_URL || "https://editora-ecosystem.netlify.app").replace(/\/+$/, "");
-const STORYBOOK_URL = (process.env.STORYBOOK_URL || "https://editora-ecosystem-storybook.netlify.app").replace(/\/+$/, "");
+const DOCS_URL = (process.env.DOCS_URL || "https://docs.editorakit.dev").replace(/\/+$/, "");
+const STORYBOOK_URL = (process.env.STORYBOOK_URL || "https://storybook.editorakit.dev").replace(/\/+$/, "");
 
 export default defineConfig({
   define: {

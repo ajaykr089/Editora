@@ -487,7 +487,7 @@ const specialRegistry = {
     requires: REACT,
     // toast.css stays: the toast API in @editora/ui-react uses @editora/toast/lite, which has no built-in styles.
     styles: [...editorStyles, "@editora/toast/toast.css", "@editora/light-code-editor/light-code-editor.css"],
-    docs: "https://editora-ecosystem.netlify.app/"
+    docs: "https://docs.editorakit.dev/"
   }
 };
 

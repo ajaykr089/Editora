@@ -1,0 +1,13 @@
+// Cloudflare Workers settings for docs.editorakit.dev: the built Docusaurus site, no server code.
+// Build: npm ci && npm run build (in examples/editora-docs). Deploy: npx wrangler deploy.
+{
+  "name": "editorakit-docs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./build",
+    // Unknown addresses get the docs' own 404 page.
+    "not_found_handling": "404-page",
+    // Pages are written as page.html (trailingSlash: false): /docs/page serves it, /docs/page/ redirects there.
+    "html_handling": "auto-trailing-slash"
+  }
+}

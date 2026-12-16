@@ -2,7 +2,7 @@
   "name": "editora-monorepo",
   "version": "1.0.0",
   "description": "Open-source building blocks for writing apps: an accessible rich text editor, document tools and a UI kit.",
-  "homepage": "https://editora-ecosystem.netlify.app/",
+  "homepage": "https://docs.editorakit.dev/",
   "private": true,
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"

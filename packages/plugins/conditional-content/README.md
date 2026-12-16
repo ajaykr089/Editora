@@ -6,8 +6,8 @@
 [![Size](https://img.shields.io/bundlephobia/minzip/@editora/conditional-content)](https://bundlephobia.com/package/@editora/conditional-content)
 
 > [!IMPORTANT]
-> **Live Website:** https://editora-ecosystem.netlify.app/  
-> **Storybook:** https://editora-ecosystem-storybook.netlify.app/
+> **Live Website:** https://docs.editorakit.dev/  
+> **Storybook:** https://storybook.editorakit.dev/
 
 
 `@editora/conditional-content` adds template-style conditional blocks (`IF/ELSE`) to Editora, with audience/locale targeting and preview evaluation.

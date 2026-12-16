@@ -24,8 +24,8 @@ const codeLight = recolor(prismThemes.github, {
 });
 const codeDark = recolor(prismThemes.dracula, { "rgb(98, 114, 164)": "#8b97c6" });
 
-const defaultSiteUrl = "https://editora-ecosystem.netlify.app";
-const defaultStorybookUrl = "https://editora-ecosystem-storybook.netlify.app";
+const defaultSiteUrl = "https://docs.editorakit.dev";
+const defaultStorybookUrl = "https://storybook.editorakit.dev";
 const siteUrl = (process.env.DOCS_SITE_URL || defaultSiteUrl).replace(/\/+$/, "");
 const storybookUrl = (process.env.DOCS_STORYBOOK_URL || defaultStorybookUrl).replace(/\/+$/, "");
 // The Editora home page (components, blocks, playgrounds). Set EDITORA_SITE_URL when it moves to its own domain.
@@ -38,6 +38,10 @@ const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION;
 const bingSiteVerification = process.env.BING_SITE_VERIFICATION;
 const twitterHandle = process.env.DOCS_TWITTER_HANDLE;
 const shouldNoIndex = /^(1|true|yes)$/i.test(process.env.DOCS_NO_INDEX || "");
+// The docs moved to Cloudflare (wrangler.jsonc). The old Netlify site's production build only adds
+// netlify-redirect/_redirects, which sends every old address to the same path on docs.editorakit.dev.
+// Netlify deploy previews still build the full docs, for checking pull requests.
+const isNetlifyProduction = process.env.NETLIFY === "true" && process.env.CONTEXT === "production";
 
 const hasAlgolia =
   Boolean(process.env.DOCSEARCH_APP_ID) &&
@@ -103,6 +107,7 @@ const config: Config = {
   url: siteUrl,
   baseUrl: "/",
   trailingSlash: false,
+  staticDirectories: isNetlifyProduction ? ["static", "netlify-redirect"] : ["static"],
   noIndex: shouldNoIndex,
 
   organizationName: "editora",

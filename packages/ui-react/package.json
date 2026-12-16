@@ -2,7 +2,7 @@
   "name": "@editora/ui-react",
   "version": "0.12.1",
   "description": "Enterprise React component library with SaaS UI components, modern design system patterns, and wrappers for Editora UI Core.",
-  "homepage": "https://editora-ecosystem.netlify.app/docs/ui-react",
+  "homepage": "https://docs.editorakit.dev/docs/ui-react",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

@@ -50,7 +50,7 @@ export default function App() {
       <pre className="output">{html}</pre>
 
       <p className="links">
-        <a href="https://editora-ecosystem.netlify.app/" target="_blank" rel="noreferrer">Docs</a>
+        <a href="https://docs.editorakit.dev/" target="_blank" rel="noreferrer">Docs</a>
         {' · '}
         <a href="https://github.com/ajaykr089/Editora" target="_blank" rel="noreferrer">GitHub</a>
         {' · '}

@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://editora-ecosystem.netlify.app/">Component catalog</a> ·
-  <a href="https://editora-ecosystem-storybook.netlify.app/">Storybook</a> ·
+  <a href="https://docs.editorakit.dev/">Component catalog</a> ·
+  <a href="https://storybook.editorakit.dev/">Storybook</a> ·
   <a href="https://codesandbox.io/p/github/ajaykr089/editora-codesandbox/main">CodeSandbox</a> ·
   <a href="https://github.com/ajaykr089/Editora/blob/main/packages/ui-react/CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/ajaykr089/Editora">GitHub</a>
@@ -40,18 +40,18 @@
 
 ## What's new
 
-**0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
+**0.9.0** (2026-11-28): see [What's new](https://docs.editorakit.dev/docs/whats-new) for everything, with links.
 
-- **21 headless hooks**, the behaviour of a component on your own markup and styles (Tailwind or any CSS): `useHeadlessDialog`, `…Popover`, `…Menu`, `…ContextMenu`, `…Tabs`, `…Listbox`, `…Select`, `…Combobox`, `…Accordion`, `…Collapsible`, `…Tooltip`, `…HoverCard`, `…ToggleGroup`, `…Toolbar`, `…Checkbox`, `…Switch`, `…RadioGroup`, `…Slider`, `…NavigationMenu`, `…ScrollArea`, `…Toaster`. [Below](#headless-hooks), and a [tutorial](https://editora-ecosystem.netlify.app/docs/tutorials/headless-with-tailwind).
+- **21 headless hooks**, the behaviour of a component on your own markup and styles (Tailwind or any CSS): `useHeadlessDialog`, `…Popover`, `…Menu`, `…ContextMenu`, `…Tabs`, `…Listbox`, `…Select`, `…Combobox`, `…Accordion`, `…Collapsible`, `…Tooltip`, `…HoverCard`, `…ToggleGroup`, `…Toolbar`, `…Checkbox`, `…Switch`, `…RadioGroup`, `…Slider`, `…NavigationMenu`, `…ScrollArea`, `…Toaster`. [Below](#headless-hooks), and a [tutorial](https://docs.editorakit.dev/docs/tutorials/headless-with-tailwind).
 - **`asChild`** on `Popover.Trigger`, `HoverCard.Trigger`, `Dropdown.Trigger`, `Menu.Trigger`, `Accordion.Trigger`, `NavigationMenu.Trigger` and `NavigationMenu.Link`: render your own element, a router `<Link>` for example, with the part's behaviour.
-- **13 copyable blocks** (sign in, sign up, pricing, orders, checkout, team, FAQ, dashboard, app shell, chat, settings, empty state, 404): `npx @editora/cli add block-pricing`. [Blocks](https://editora-ecosystem.netlify.app/docs/ui-react/blocks).
+- **13 copyable blocks** (sign in, sign up, pricing, orders, checkout, team, FAQ, dashboard, app shell, chat, settings, empty state, 404): `npx @editora/cli add block-pricing`. [Blocks](https://docs.editorakit.dev/docs/ui-react/blocks).
 - Dark mode is now tested on every story; this fixed contrast in Dock, Animated list, Multi select, Toggle group and Number ticker. Touch works for the slider, the context menu's long press and toast swipes.
 
 **0.7.0 and 0.8.0** (2026-11-28)
 
 - New components: `Heading`, `Text`, `Prose`, `Spinner`, `AccessibleIcon`, `Announcer` (and `announce()`), `ButtonGroup`, `InputGroup`, `NativeSelect`, `Item`, `ItemGroup`, `DataList`, and for chat and AI interfaces `Message`, `Bubble`, `BubbleGroup`, `Marker`, `MessageScroller`, `Attachment`, `AttachmentGroup`, `Trace`, `TraceItem`, `Question`, `Questionnaire`.
 - `Chart` draws `pie` and `radar` charts; `Button` has `outline`, `soft`, `surface` and `link` looks.
-- A [Tailwind preset](https://editora-ecosystem.netlify.app/docs/theming/tailwind) whose utilities read the theme (`bg-ui-surface`, `text-ui-muted`, …), and a [theme builder](https://editora-ecosystem.netlify.app/docs/theming/theme-builder).
+- A [Tailwind preset](https://docs.editorakit.dev/docs/theming/tailwind) whose utilities read the theme (`bg-ui-surface`, `text-ui-muted`, …), and a [theme builder](https://docs.editorakit.dev/docs/theming/theme-builder).
 
 **0.6.0**
 

@@ -16,7 +16,7 @@ const files = [];
 })(root);
 
 const pattern =
-  /https:\/\/(?:editora-ecosystem(?:-storybook)?\.netlify\.app|github\.com\/ajaykr089)[^"'`\s<>)&\\]*/g;
+  /https:\/\/(?:(?:docs|storybook)\.editorakit\.dev|github\.com\/ajaykr089)[^"'`\s<>)&\\]*/g;
 const urls = new Set();
 for (const file of files)
   for (const m of readFileSync(file, "utf8").matchAll(pattern))
@@ -37,7 +37,11 @@ try {
     ...mainNav,
     ...footerColumns.flatMap((c) => c.links),
   ]) {
-    if (/^https:\/\/(editora-ecosystem|github\.com)/.test(item.href))
+    if (
+      /^https:\/\/((?:docs|storybook)\.editorakit\.dev|github\.com)/.test(
+        item.href,
+      )
+    )
       urls.add(item.href);
   }
 } finally {
@@ -56,7 +60,7 @@ for (const c of gallery.components) {
   for (const path of [c.docs, c.api])
     if (path)
       urls.add(
-        `${process.env.DOCS_URL || "https://editora-ecosystem.netlify.app"}${path}`,
+        `${process.env.DOCS_URL || "https://docs.editorakit.dev"}${path}`,
       );
 }
 

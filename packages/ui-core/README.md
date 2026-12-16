@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://editora-ecosystem.netlify.app/">Component catalog</a> ·
-  <a href="https://editora-ecosystem-storybook.netlify.app/">Storybook</a> ·
+  <a href="https://docs.editorakit.dev/">Component catalog</a> ·
+  <a href="https://storybook.editorakit.dev/">Storybook</a> ·
   <a href="https://codesandbox.io/p/github/ajaykr089/editora-codesandbox/main">CodeSandbox</a> ·
   <a href="https://github.com/ajaykr089/Editora/blob/main/packages/ui-core/CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/ajaykr089/Editora">GitHub</a>
@@ -50,17 +50,17 @@ router, and `ui-badge` shows text that arrives after it renders.
 sent the old value, so a filled-in password field could submit empty), and `ui-card` no longer clips a select menu or
 tooltip that opens past its edge.
 
-**0.9.0** (2026-11-28): see [What's new](https://editora-ecosystem.netlify.app/docs/whats-new) for everything, with links.
+**0.9.0** (2026-11-28): see [What's new](https://docs.editorakit.dev/docs/whats-new) for everything, with links.
 
 - **Headless controllers** in `@editora/ui-core/headless`, giving WAI-ARIA behaviour on your own markup: `createDialog`, `createPopover`, `createMenu`, `createContextMenu`, `createTabs`, `createListbox`, `createSelect`, `createCombobox`, `createAccordion`, `createCollapsible`, `createTooltip`, `createHoverCard`, `createToggleGroup`, `createToolbar`, `createCheckbox`, `createSwitch`, `createRadioGroup`, `createSlider`, `createNavigationMenu`, `createScrollArea` and `createToaster`. The form controls join native forms (FormData, `required`, reset).
-- **For every framework:** a Custom Elements Manifest (`custom-elements.json`, linked from `package.json`), Vue and Svelte template typings (`@editora/ui-core/vue`, `@editora/ui-core/svelte`), and VS Code HTML completion data. [Frameworks](https://editora-ecosystem.netlify.app/docs/ui-core/frameworks).
+- **For every framework:** a Custom Elements Manifest (`custom-elements.json`, linked from `package.json`), Vue and Svelte template typings (`@editora/ui-core/vue`, `@editora/ui-core/svelte`), and VS Code HTML completion data. [Frameworks](https://docs.editorakit.dev/docs/ui-core/frameworks).
 - Dark mode is tested on every story; contrast fixes in `ui-dock`, `ui-animated-list`, `ui-multi-select`, `ui-toggle` and `ui-number-ticker`. Touch works for sliders, long-press context menus and toast swipes.
 
 **0.7.0 and 0.8.0** (2026-11-28)
 
 - New elements: `ui-heading`, `ui-text`, `ui-prose`, `ui-kbd`, `ui-code-block`, `ui-spinner`, `ui-accessible-icon`, `ui-announcer` (and `announce()`), `ui-button-group`, `ui-input-group`, `ui-native-select`, `ui-item`, `ui-item-group`, `ui-data-list`, `ui-carousel`, and for chat and AI interfaces `ui-message`, `ui-bubble`, `ui-bubble-group`, `ui-marker`, `ui-message-scroller`, `ui-attachment`, `ui-attachment-group`, `ui-trace`, `ui-trace-item`, `ui-question`, `ui-questionnaire`.
 - `ui-chart` draws `pie` and `radar` charts with a six-colour palette (`--ui-chart-1` … `--ui-chart-6`); `ui-button` has `outline`, `soft`, `surface` and `link` looks.
-- A [Tailwind preset](https://editora-ecosystem.netlify.app/docs/theming/tailwind) (`@editora/ui-core/tailwind`, `@editora/ui-core/tailwind.css`) and a [theme builder](https://editora-ecosystem.netlify.app/docs/theming/theme-builder).
+- A [Tailwind preset](https://docs.editorakit.dev/docs/theming/tailwind) (`@editora/ui-core/tailwind`, `@editora/ui-core/tailwind.css`) and a [theme builder](https://docs.editorakit.dev/docs/theming/theme-builder).
 
 **0.4.0** (2026-11-07)
 
@@ -826,7 +826,7 @@ Typed templates: add `"types": ["@editora/ui-core/vue"]` (Vue, `vue-tsc`) or `"t
 (Svelte, `svelte-check`) to your tsconfig, and attribute values and event handlers are checked. The package also ships
 a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) (`custom-elements.json`, linked
 from `package.json`) and VS Code HTML completion data (`html-custom-data.json`). See
-[Frameworks](https://editora-ecosystem.netlify.app/docs/ui-core/frameworks).
+[Frameworks](https://docs.editorakit.dev/docs/ui-core/frameworks).
 
 `@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` are deprecated: they never grew past a few stub
 components. Use `@editora/ui-core` directly instead.

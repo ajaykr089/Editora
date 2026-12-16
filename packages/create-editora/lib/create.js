@@ -10,7 +10,7 @@ const packageJson = require("../package.json");
 const TEMPLATES_DIR = path.join(__dirname, "..", "templates");
 const DEFAULT_DIR = "my-editora-app";
 const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"];
-const DOCS_URL = "https://editora-ecosystem.netlify.app/docs";
+const DOCS_URL = "https://docs.editorakit.dev/docs";
 // Files that may already be in a folder without making it "not empty".
 const HARMLESS_FILES = new Set([".git", ".DS_Store", "Thumbs.db", ".idea", ".vscode", ".gitattributes"]);
 
