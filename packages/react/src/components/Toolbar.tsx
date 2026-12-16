@@ -693,6 +693,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           ) : item.type === "dropdown" ? (
             <div className="rte-toolbar-dropdown">
               <button
+                type="button"
                 ref={getButtonRef(itemCommand)}
                 className={`rte-toolbar-button ${isActive ? "active" : ""}`}
                 data-command={itemCommand}
@@ -747,6 +748,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             </div>
           ) : item.type === "inline-menu" ? (
             <button
+              type="button"
               ref={getButtonRef(itemCommand)}
               className={`rte-toolbar-button ${isActive ? "active" : ""}`}
               data-command={itemCommand}
@@ -802,6 +804,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             </div>
           ) : (
             <button
+              type="button"
               className={`rte-toolbar-button ${isActive ? "active" : ""}`}
               data-command={itemCommand}
               data-active={isActive ? "true" : "false"}
@@ -849,6 +852,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           {/* More button - only show if there are hidden items */}
           {hasOverflow && (
             <button
+              type="button"
               ref={moreButtonRef}
               className={`rte-toolbar-more-button ${showMoreMenu ? "active" : ""}`}
               onMouseDown={(e) => {
