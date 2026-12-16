@@ -547,6 +547,16 @@ const showMathDialog = async (
 
   overlay.appendChild(dialog);
   mountOverlay(overlay);
+  // The dialog opens centred, then keeps its top edge where it is. Its height changes as it is used (MathML has
+  // fewer templates than LaTeX, a formula makes the preview taller), and a centred dialog moved everything in it:
+  // after a click on MathML the LaTeX option was no longer under the pointer.
+  requestAnimationFrame(() => {
+    if (!overlay.isConnected) return;
+    const top = Math.max(0, dialog.getBoundingClientRect().top - overlay.getBoundingClientRect().top);
+    overlay.style.alignItems = 'flex-start';
+    overlay.style.paddingTop = `${top}px`;
+    dialog.style.maxHeight = `calc(100% - ${top}px - 16px)`;
+  });
 
   const formulaInput = dialog.querySelector('#formula-input') as HTMLTextAreaElement;
   const previewArea = dialog.querySelector('#preview-area') as HTMLDivElement;
