@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * SpecialCharactersPlugin - Native implementation
@@ -98,14 +99,14 @@ const getElementForNode = (node: Node | null): HTMLElement | null => {
 };
 
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const anchorElement = getElementForNode(selection.getRangeAt(0).startContainer);
   return (anchorElement?.closest('.rte-content, .editora-content, [contenteditable="true"]') as HTMLElement | null) || null;
 };
 
 const getSelectionRangeInContent = (editorContent: HTMLElement): Range | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -451,7 +452,7 @@ const insertCharacter = (
   range.setStartAfter(textNode);
   range.setEndAfter(textNode);
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     selection.removeAllRanges();
     selection.addRange(range);

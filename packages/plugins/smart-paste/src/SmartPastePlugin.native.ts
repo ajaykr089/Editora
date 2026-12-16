@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -365,7 +366,7 @@ function resolveEditorFromContext(
   const explicitContext = consumeCommandEditorContext();
   if (explicitContext) return explicitContext;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const content = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -395,7 +396,7 @@ function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | nul
     if (fromTarget) return fromTarget;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const fromSelection = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -868,7 +869,7 @@ function sanitizeHTML(
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!editor.contains(range.commonAncestorContainer)) return null;
@@ -877,7 +878,7 @@ function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
   if (!editor.isConnected) return;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);

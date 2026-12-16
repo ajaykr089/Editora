@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Text Alignment Plugin - Native Implementation
@@ -156,7 +157,7 @@ export const setTextAlignmentCommand = (alignment?: string) => {
   if (!validAlignments.includes(alignment)) return false;
 
   // Get current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0).cloneRange();

@@ -6,6 +6,7 @@ import {
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * TextColorPlugin - Native Implementation
@@ -42,7 +43,7 @@ const PRESET_COLORS = [
  * Supports both web component and React editor roots.
  */
 function getActiveEditorRoot(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
 
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
@@ -124,7 +125,7 @@ function getToolbarButton(command: string): HTMLElement | null {
 function isDarkThemeContext(anchor?: HTMLElement | null): boolean {
   if (anchor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -158,7 +159,7 @@ function applyTextColor(color: string): boolean {
   });
 }
 function getCurrentTextColor(): string {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return '#000000';
 
   const range = selection.getRangeAt(0);
@@ -204,7 +205,7 @@ function rgbToHex(rgb: string): string {
  */
 function createColorPicker(button: HTMLElement): void {
   // Save current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     savedRange = selection.getRangeAt(0).cloneRange();
   }

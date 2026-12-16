@@ -6,6 +6,7 @@ import {
 } from '../../shared/trackChangesMarkup';
 import type { Plugin } from '@editora/core';
 import { findEditorPlugins } from '../../shared/editorPlugins';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const TRACK_CHANGE_SELECTOR = `${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}`;
@@ -119,7 +120,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
   const explicit = consumeCommandEditorContextEditor();
   if (explicit && document.contains(explicit)) return explicit;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -297,7 +298,7 @@ function createDeleteMarker(fragment: DocumentFragment, state: EditorTrackState)
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -312,7 +313,7 @@ function bindSelectionTracking(): void {
   document.addEventListener(
     'selectionchange',
     () => {
-      const selection = window.getSelection();
+      const selection = activeSelection();
       if (!selection || selection.rangeCount === 0) return;
       const range = selection.getRangeAt(0);
 
@@ -333,7 +334,7 @@ function setCaretAfterNode(editor: HTMLElement, node: Node): void {
     return;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -350,7 +351,7 @@ function setCaretBeforeNode(editor: HTMLElement, node: Node): void {
     return;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -362,7 +363,7 @@ function setCaretBeforeNode(editor: HTMLElement, node: Node): void {
 }
 
 function setCaretAtOffset(editor: HTMLElement, container: Node, offset: number): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -390,7 +391,7 @@ function moveCaretOutsideActiveInsertMarker(editor: HTMLElement): void {
   const marker = element.closest(TRACK_INSERT_SELECTOR) as HTMLElement | null;
   if (!marker || !editor.contains(marker) || !marker.parentNode) return;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const nextRange = document.createRange();
@@ -460,7 +461,7 @@ function shouldAllowNativeListExit(editor: HTMLElement, inputType: string): bool
 
 function createCollapsedRangeAtSelectionEnd(editor: HTMLElement): Range {
   const range = document.createRange();
-  const selection = window.getSelection();
+  const selection = activeSelection();
 
   if (selection && selection.rangeCount > 0) {
     const existing = selection.getRangeAt(0);
@@ -748,7 +749,7 @@ function expandCollapsedDeletionRange(editor: HTMLElement, range: Range, directi
     }
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || typeof (selection as any).modify !== 'function') {
     return null;
   }
@@ -793,7 +794,7 @@ function handleInsertText(editor: HTMLElement, state: EditorTrackState, text: st
 
   const normalized = collapseRangeOutsideDeleteMarker(editor, range.cloneRange());
   if (!rangesEqual(normalized, range)) {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection) {
       selection.removeAllRanges();
       selection.addRange(normalized);

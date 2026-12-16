@@ -20,6 +20,7 @@ import { FloatingToolbar } from './floatingToolbar';
 import { injectMediaDialogStyles } from './styles';
 import { PendingUploads } from './pendingUploads';
 import { ResizeHandles } from './resizeHandles';
+import { activeSelection } from '../../../shared/shadowSelection';
 
 type Media = MediaElement;
 
@@ -248,7 +249,7 @@ export class MediaController {
   private placeNodeSelection(media: Media): void {
     // A picture of a gallery is selected by itself; the figure around it would read back as its first picture.
     const root = isGalleryItem(media) ? mediaRootOf(media) : figureOf(media) ?? mediaRootOf(media);
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || !root.isConnected) return;
     const range = document.createRange();
     range.selectNode(root);
@@ -265,7 +266,7 @@ export class MediaController {
     const root = figureOf(media) ?? mediaRootOf(media);
     const range = document.createRange();
     range.selectNode(root);
-    const selection = window.getSelection();
+    const selection = activeSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
   }
@@ -276,7 +277,7 @@ export class MediaController {
     const range = document.createRange();
     range.selectNodeContents(caption);
     range.collapse(true);
-    const selection = window.getSelection();
+    const selection = activeSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
   }
@@ -359,7 +360,7 @@ export class MediaController {
       this.deselect();
       return;
     }
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
 
@@ -433,8 +434,8 @@ export class MediaController {
       const range = document.createRange();
       range.setStart(paragraph, 0);
       range.collapse(true);
-      window.getSelection()?.removeAllRanges();
-      window.getSelection()?.addRange(range);
+      activeSelection()?.removeAllRanges();
+      activeSelection()?.addRange(range);
     } else if (event.key === 'Backspace' && !caption.textContent?.trim()) {
       // Backspace in an empty caption takes the caption away and goes back to the media.
       event.preventDefault();
@@ -461,7 +462,7 @@ export class MediaController {
    */
   private editAroundMedia(event: KeyboardEvent): boolean {
     if (event.defaultPrevented || event.isComposing) return false;
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return false;
     const range = selection.getRangeAt(0);
     const key = event.key;
@@ -527,7 +528,7 @@ export class MediaController {
    * `toward` that side, with the editor focused (the toolbar's Remove comes from a dialog).
    */
   private removeMedia(media: Media, toward: 'before' | 'after', whole = false): void {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     const editable = hostOf(media);
     if (editable && !editable.contains(document.activeElement)) editable.focus({ preventScroll: true });
     if (isGalleryItem(media) && !whole) {
@@ -578,7 +579,7 @@ export class MediaController {
 
   /** Cut with media selected: the browser's own cut would take it the way Delete does (see editAroundMedia). */
   private readonly onCut = (event: ClipboardEvent): void => {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (event.defaultPrevented || !selection || selection.rangeCount === 0 || !event.clipboardData) return;
     const media = this.mediaInRange(selection.getRangeAt(0));
     if (!media) return;
@@ -600,7 +601,7 @@ export class MediaController {
     const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
     if ((!forward && !backward) || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
     const host = target ? hostOf(target) : null;
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!host || !selection || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
 
@@ -669,7 +670,7 @@ export class MediaController {
 
     event.preventDefault();
     event.stopPropagation();
-    const selection = window.getSelection();
+    const selection = activeSelection();
     const range = selection && selection.rangeCount > 0 && host.contains(selection.anchorNode) ? selection.getRangeAt(0) : null;
     this.uploads.start(files, host, range, this.config());
   };

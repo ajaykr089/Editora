@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { notify } from '../../shared/notify';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const DOCUMENT_MANAGER_BUSY_STYLE_ID = 'rte-document-manager-styles';
 const DOCUMENT_MANAGER_CSS = `
@@ -124,7 +125,7 @@ export const DocumentManagerPlugin = (): Plugin => {
       importWord: () => {
         // Helper to find active editor
         const findActiveEditor = (): HTMLElement | null => {
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (selection && selection.rangeCount > 0) {
             let node: Node | null = selection.getRangeAt(0).startContainer;
             while (node && node !== document.body) {
@@ -175,7 +176,7 @@ export const DocumentManagerPlugin = (): Plugin => {
       
       exportWord: async () => {
         const findActiveEditor = (): HTMLElement | null => {
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (selection && selection.rangeCount > 0) {
             let node: Node | null = selection.getRangeAt(0).startContainer;
             while (node && node !== document.body) {
@@ -210,7 +211,7 @@ export const DocumentManagerPlugin = (): Plugin => {
       
       exportPdf: async () => {
         const findActiveEditor = (): HTMLElement | null => {
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (selection && selection.rangeCount > 0) {
             let node: Node | null = selection.getRangeAt(0).startContainer;
             while (node && node !== document.body) {

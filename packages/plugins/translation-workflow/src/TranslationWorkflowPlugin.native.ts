@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -576,7 +577,7 @@ function resolveEditorFromContext(
   const explicit = consumeCommandEditorContext();
   if (explicit) return explicit;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = getElementFromNode(selection.getRangeAt(0).startContainer)?.closest(
       EDITOR_CONTENT_SELECTOR,
@@ -728,7 +729,7 @@ function getSegmentElementById(editor: HTMLElement, segmentId: string): HTMLElem
 }
 
 function getSegmentElementFromSelection(editor: HTMLElement): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const startElement = getElementFromNode(selection.getRangeAt(0).startContainer);
@@ -1076,7 +1077,7 @@ function focusSegmentInEditor(editor: HTMLElement, segmentId: string): void {
     // Ignore scroll errors.
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || typeof document.createRange !== 'function') return;
 
   try {

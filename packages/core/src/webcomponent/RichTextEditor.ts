@@ -21,6 +21,7 @@ import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsFor
 
 // Import styles
 import styles from './styles.css?inline';
+import { activeSelection } from '../ui/shadowSelection';
 
 // Global plugin registry for the web component
 // Will be set by standalone.ts before custom element definition
@@ -1184,7 +1185,7 @@ export class RichTextEditorElement extends ElementBase {
   private insertHTMLAtSelection(html: string): void {
     if (!this.contentElement) return;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       range.deleteContents();
@@ -1243,7 +1244,7 @@ export class RichTextEditorElement extends ElementBase {
           this.contentElement.focus();
           
           // Ensure there's a selection in this editor instance
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (!selection || selection.rangeCount === 0 || !this.contentElement.contains(selection.anchorNode)) {
             // Create a selection at the end of the content
             const range = document.createRange();
@@ -1460,7 +1461,7 @@ export class RichTextEditorElement extends ElementBase {
           beforeHTML: this.contentElement.innerHTML,
           inputType: event.inputType || null,
           data: typeof event.data === 'string' ? event.data : null,
-          selectionCollapsed: window.getSelection()?.isCollapsed ?? true,
+          selectionCollapsed: activeSelection()?.isCollapsed ?? true,
         };
       }
     });
@@ -1558,7 +1559,7 @@ export class RichTextEditorElement extends ElementBase {
         beforeHTML: content.innerHTML,
         inputType: 'insertFromPaste',
         data: null,
-        selectionCollapsed: window.getSelection()?.isCollapsed ?? true,
+        selectionCollapsed: activeSelection()?.isCollapsed ?? true,
       };
       this.pasteInProgress = true;
       try {
@@ -1656,7 +1657,7 @@ export class RichTextEditorElement extends ElementBase {
   private getSelectionRangeInEditor(): Range | null {
     if (!this.contentElement) return null;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) {
       return null;
     }
@@ -1724,7 +1725,7 @@ export class RichTextEditorElement extends ElementBase {
       return;
     }
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection) {
       this.floatingToolbar.hide();
       return;

@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Print Plugin - Native Implementation
@@ -260,7 +261,7 @@ const printDocument = () => {
 
   // Find the active editor based on current selection or focus
   const findActiveEditor = (): HTMLElement | null => {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (selection && selection.rangeCount > 0) {
       let node: Node | null = selection.getRangeAt(0).startContainer;
       while (node && node !== document.body) {

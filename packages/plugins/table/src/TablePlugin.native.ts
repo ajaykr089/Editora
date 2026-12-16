@@ -13,6 +13,7 @@ import {
   type CellFactory,
 } from './tableGrid';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Advanced Table Plugin - Native Implementation
@@ -100,7 +101,7 @@ function ensureTableWrapper(table: HTMLTableElement): HTMLElement {
 
   // Taking the table out of the editor drops a selection inside it to the spot just after the table, so a click into a
   // cell of an unwrapped table put the caret outside it and typing landed in the next block. Put it back afterwards.
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const { anchorNode, anchorOffset, focusNode, focusOffset } = selection ?? {};
   const keepSelection =
     !!selection && !!anchorNode && !!focusNode && (table.contains(anchorNode) || table.contains(focusNode));
@@ -132,7 +133,7 @@ export const insertTableCommand = () => {
     return false;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   const range = selection.getRangeAt(0);
@@ -408,7 +409,7 @@ function isTableEditable(table: HTMLElement | null): boolean {
 }
 
 function getActiveContentElement(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const anchor = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).startContainer : null;
   return (
     (closestFromNode(anchor, '.rte-content') as HTMLElement | null) ||
@@ -463,13 +464,13 @@ function restoreCaretInTable(table: HTMLTableElement, rowIndex: number, colIndex
   range.selectNodeContents(target);
   range.collapse(true);
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
 
 export const mergeCellsCommand = () => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
 
   const range = selection.getRangeAt(0);
@@ -532,7 +533,7 @@ interface TableDOMInfo {
 }
 
 function getTableInfoFromDOM(): TableDOMInfo | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -597,7 +598,7 @@ function updateTableInfo(): void {
  * puts the caret at either end; an empty cell just gets the caret (inside its paragraph, if it has one).
  */
 function placeCaretInCell(cell: HTMLElement): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   const range = document.createRange();
   if ((cell.textContent ?? '').trim() === '') {
@@ -618,7 +619,7 @@ function placeCaretInCell(cell: HTMLElement): void {
 function handleTableTabKey(event: KeyboardEvent): void {
   if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;
   const cell = closestFromNode(selection.getRangeAt(0).startContainer, 'td, th') as HTMLTableCellElement | null;
   const table = cell?.closest('table') as HTMLTableElement | null;

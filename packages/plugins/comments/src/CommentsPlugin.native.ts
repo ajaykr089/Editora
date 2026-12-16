@@ -16,6 +16,7 @@ import {
   type CommentsOptions,
 } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 interface CommentReply {
   id: string;
@@ -165,7 +166,7 @@ function getCurrentEditorRoot(): HTMLElement | null {
     : null;
   if (activeFromFocus) return activeFromFocus;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = getEditorRootFromNode(
       selection.getRangeAt(0).commonAncestorContainer,
@@ -572,7 +573,7 @@ function isRangeInsideContent(range: Range, root: HTMLElement): boolean {
 }
 
 function cloneActiveSelection(root: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
 
   const range = selection.getRangeAt(0);
@@ -1451,7 +1452,7 @@ function createThreadCard(state: CommentsEditorState, comment: Comment): HTMLEle
   card.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest('button, textarea, form, [role="menu"]')) return;
-    if (window.getSelection()?.toString()) return; // dragging over the text to copy it is not a click
+    if (activeSelection()?.toString()) return; // dragging over the text to copy it is not a click
     setActiveThread(state, comment.id);
     scrollToAnchor(state, comment, false);
   });
@@ -1678,7 +1679,7 @@ function beginComment(root: HTMLElement): void {
   const range = cloneActiveSelection(root) || (state.savedSelection ? state.savedSelection.cloneRange() : null);
   // Avoid layout jitter while opening panel: the form keeps the range, so clear the visible
   // DOM selection before the panel width transition starts.
-  if (range) window.getSelection()?.removeAllRanges();
+  if (range) activeSelection()?.removeAllRanges();
   state.savedSelection = null;
 
   hideBubble();
@@ -1726,7 +1727,7 @@ function updateBubble(): void {
   bubbleTimer = null;
   if (pointerIsDown) return hideBubble();
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return hideBubble();
   const range = selection.getRangeAt(0);
   const root = getEditorRootFromNode(range.commonAncestorContainer);
@@ -1848,7 +1849,7 @@ function ensureGlobalTracking(): void {
   // Remember what is selected in the text, so the panel's New button knows what to comment on even though
   // clicking the panel moves the focus out of the text. Clicking back into the text drops the memory.
   document.addEventListener('selectionchange', () => {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -2025,7 +2026,7 @@ function createComment(state: CommentsEditorState, author: CommentUser, text: st
   });
 
   state.savedSelection = null;
-  window.getSelection()?.removeAllRanges();
+  activeSelection()?.removeAllRanges();
 
   renderPanel(state);
   emitChange(state, 'create', commentId);

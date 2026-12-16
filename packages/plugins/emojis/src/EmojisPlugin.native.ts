@@ -4,6 +4,7 @@ import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { emojisSets, descriptions, type EmojiCategory } from './Constants';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * EmojisPlugin - Native implementation for emoji insertion
@@ -89,7 +90,7 @@ function createEmojiDialog(editorContent: HTMLElement): void {
   searchQuery = '';
 
   // Save the current selection range before opening the dialog
-  const selection = window.getSelection();
+  const selection = activeSelection();
   savedSelectionRange = null;
   if (selection && selection.rangeCount > 0 && editorContent.contains(selection.anchorNode)) {
     savedSelectionRange = selection.getRangeAt(0).cloneRange();
@@ -278,14 +279,14 @@ function insertEmoji(emoji: string, editorContent: HTMLElement): void {
 
   const beforeHTML = editorContent.innerHTML;
   editorContent.focus();
-  let selection = window.getSelection();
+  let selection = activeSelection();
   // Restore the saved selection range if available
   if (savedSelectionRange) {
     selection?.removeAllRanges();
     selection?.addRange(savedSelectionRange);
     savedSelectionRange = null;
   }
-  selection = window.getSelection();
+  selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
     range.deleteContents();
@@ -303,7 +304,7 @@ function insertEmoji(emoji: string, editorContent: HTMLElement): void {
 }
 // Helper to get the currently focused editor content element (fallback)
 function getActiveEditorContent(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const anchor = selection.anchorNode;
     const anchorElement = anchor instanceof HTMLElement ? anchor : anchor?.parentElement;

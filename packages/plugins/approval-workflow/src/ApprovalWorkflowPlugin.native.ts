@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { focusPanel } from '../../shared/dialogHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -272,7 +273,7 @@ function resolveEditorFromContext(
   const explicitContext = consumeCommandEditorContext();
   if (explicitContext) return explicitContext;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const content = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -318,7 +319,7 @@ function isKeyEventInsideEditorScope(target: HTMLElement | null): boolean {
 }
 
 function hasSelectionInsideEditor(): boolean {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const startContainer = selection.getRangeAt(0).startContainer;

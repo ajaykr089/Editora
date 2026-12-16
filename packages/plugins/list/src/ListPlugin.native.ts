@@ -9,6 +9,7 @@ import {
   unwrapSelectedListItems,
 } from './listMarkup';
 import { installListKeys } from './listKeys';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * List Plugin - Native Implementation
@@ -37,7 +38,7 @@ export const toggleOrderedList = (): boolean => {
 };
 
 function getActiveContentElement(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -127,7 +128,7 @@ function applyListCommand(command: 'insertUnorderedList' | 'insertOrderedList'):
   const content = getActiveContentElement();
   if (!content) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);

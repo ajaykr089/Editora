@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const FOOTNOTE_CONTAINER_SELECTOR = '.rte-footnotes[data-type="footnotes"]';
@@ -181,7 +182,7 @@ function resolveEditorFromNode(node: Node | null): HTMLElement | null {
 }
 
 function resolveEditorFromSelection(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   return resolveEditorFromNode(selection.getRangeAt(0).startContainer);
 }
@@ -322,7 +323,7 @@ function findReferenceById(editor: HTMLElement, footnoteId: string): HTMLElement
 }
 
 function normalizeSelectionForInsertion(editor: HTMLElement): Range {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) {
     throw new Error('Selection unavailable');
   }
@@ -368,7 +369,7 @@ function selectAtomicNode(node: HTMLElement): void {
   const index = Array.from(parent.childNodes).indexOf(node);
   if (index < 0) return;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -380,7 +381,7 @@ function selectAtomicNode(node: HTMLElement): void {
 }
 
 function setCaretAt(parent: Node, offset: number): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const safeOffset = Math.max(0, Math.min(offset, parent.childNodes.length));
@@ -621,7 +622,7 @@ function initializeInteractions(): void {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Backspace' && event.key !== 'Delete') return;
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -654,7 +655,7 @@ export const insertFootnoteCommand = (content = ''): boolean => {
   if (!editor) return false;
   const beforeHTML = editor.innerHTML;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   let range: Range;

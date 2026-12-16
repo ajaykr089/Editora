@@ -3,6 +3,7 @@ import { notify } from '../../shared/notify';
 import type { Plugin } from '@editora/core';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * AnchorPlugin - Native implementation with complete UI/UX dialog
@@ -132,7 +133,7 @@ function isDarkThemeContext(savedRange?: Range): boolean {
     if (startElement?.closest(DARK_THEME_SELECTOR)) return true;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -534,7 +535,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
   if (savedRange) {
     range = savedRange;
   } else {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
     range = selection.getRangeAt(0);
   }
@@ -574,7 +575,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
   // Move cursor after anchor
   range.setStart(anchor.nextSibling || anchor.parentNode!, 0);
   range.collapse(true);
-  const sel = window.getSelection();
+  const sel = activeSelection();
   if (sel) {
     sel.removeAllRanges();
     sel.addRange(range);
@@ -710,7 +711,7 @@ export const AnchorPlugin = (): Plugin => {
     commands: {
       insertAnchor: () => {
         try {
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (!selection || selection.rangeCount === 0) {
             notify('Please place your cursor where you want to insert the anchor.');
             return false;

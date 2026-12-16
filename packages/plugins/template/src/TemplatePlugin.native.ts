@@ -3,6 +3,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import DOMPurify from 'dompurify';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Template Plugin - Native Implementation
@@ -292,7 +293,7 @@ function removeDialogKeyboardListeners(): void {
 // Include `.dark` when it's applied inside the editor root (e.g. React)
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const anchorNode = selection.anchorNode;
   const anchorElement =
@@ -602,7 +603,7 @@ function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement
 }
 
 function insertTemplateAtCursor(template: Template): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const editor = resolveEditorForTemplate();
@@ -705,7 +706,7 @@ function closeDialog(): void {
  */
 function openTemplateDialog(context?: any): void {
   // Save current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     savedRange = selection.getRangeAt(0).cloneRange();
   } else {

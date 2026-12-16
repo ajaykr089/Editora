@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * EmbedIframePlugin - Native implementation for embedding external content
@@ -122,7 +123,7 @@ function resolveEditorElement(context?: any): HTMLElement | null {
   const commandRoot = (window as any).__editoraCommandEditorRoot;
   if (commandRoot instanceof HTMLElement) return commandRoot;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const root = selectedElement?.closest('[data-editora-editor], .rte-editor, .editora-editor, editora-editor');
@@ -149,7 +150,7 @@ function getContentElementForNode(node: Node | null): HTMLElement | null {
 }
 
 function getSelectionRangeInContent(contentEl: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -247,7 +248,7 @@ function selectIframeObject(object: HTMLElement): void {
     : object.querySelector('iframe');
   iframe?.setAttribute('data-rte-selected-object', 'true');
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -257,7 +258,7 @@ function selectIframeObject(object: HTMLElement): void {
 }
 
 function placeCaretNearRemovedObject(contentEl: HTMLElement, referenceNode: ChildNode | null): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -856,7 +857,7 @@ function insertIframe(editorElement: HTMLElement, data: {
   const nextRange = document.createRange();
   nextRange.setStartAfter(wrapper);
   nextRange.collapse(true);
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     selection.removeAllRanges();
     selection.addRange(nextRange);

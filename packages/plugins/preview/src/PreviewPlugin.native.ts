@@ -2,6 +2,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Preview Plugin - Native Implementation
@@ -258,7 +259,7 @@ const injectStyles = (): void => {
  */
 const findActiveEditor = (): HTMLElement | null => {
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {

@@ -4,6 +4,7 @@ import { resolveMediaManagerConfig } from '../constants';
 import { adoptFigure, captionStyleFor } from '../model/figure';
 import { buildGallery } from '../model/gallery';
 import { buildMediaElement, buildMediaNode, insertAtSelection } from './picker/insertMedia';
+import { activeSelection } from '../../../shared/shadowSelection';
 
 /** Insert Image / Insert Video: the picker, and what to do with what it returns. */
 export const showMediaDialog = (
@@ -15,7 +16,7 @@ export const showMediaDialog = (
 
   // Opening the dialog moves the focus out of the text; remember where the caret was.
   let savedSelection: Range | null = null;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) savedSelection = selection.getRangeAt(0).cloneRange();
 
   openMediaPicker({

@@ -17,6 +17,7 @@ import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { formatSourceHtml, removeFormattingWhitespace } from './sourceFormat';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
@@ -431,7 +432,7 @@ export const CodePlugin = (): Plugin => ({
       const findEditorContent = (): HTMLElement | null => {
         // PRIORITY 1: Try to find from current selection or focus
         // This ensures we get the correct editor in multi-instance scenarios
-        const selection = window.getSelection();
+        const selection = activeSelection();
         if (selection && selection.anchorNode) {
           let current =
             selection.anchorNode instanceof HTMLElement

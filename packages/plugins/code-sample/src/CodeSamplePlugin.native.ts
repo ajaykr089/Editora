@@ -3,6 +3,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Code Sample Plugin - Native Implementation
@@ -42,7 +43,7 @@ function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement
 
 // ===== Multi-Instance Helper =====
 const findActiveEditor = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -73,7 +74,7 @@ const isDarkThemeContext = (): boolean => {
   const editor = findActiveEditor();
   if (editor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -593,7 +594,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   textarea.style.cssText = 'position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none;';
   mountOverlay(textarea);
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
   textarea.select();
 
@@ -711,7 +712,7 @@ function insertCodeBlock() {
 
   // Save the current selection range before opening the dialog
   let savedRange: Range | null = null;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0 && editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
     savedRange = selection.getRangeAt(0).cloneRange();
   }
@@ -755,7 +756,7 @@ function insertCodeBlock() {
     const newRange = document.createRange();
     newRange.setStartAfter(pre);
     newRange.collapse(true);
-    const liveSelection = window.getSelection();
+    const liveSelection = activeSelection();
     liveSelection?.removeAllRanges();
     liveSelection?.addRange(newRange);
 

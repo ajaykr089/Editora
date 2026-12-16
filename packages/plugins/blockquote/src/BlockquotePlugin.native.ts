@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content, [contenteditable="true"]';
 const ROOT_EDITOR_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -34,7 +35,7 @@ function resolveEditorContent(context?: any): HTMLElement | null {
     if (contextEditor.getAttribute('contenteditable') === 'true') return contextEditor;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const content = selectedElement?.closest(EDITOR_CONTENT_SELECTOR);
@@ -53,7 +54,7 @@ function resolveEditorContent(context?: any): HTMLElement | null {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -193,7 +194,7 @@ function getSelectedListItems(editor: HTMLElement, range: Range): HTMLLIElement[
 }
 
 function placeCaretInNode(node: Node): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();

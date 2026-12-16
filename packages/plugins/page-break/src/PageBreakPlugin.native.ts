@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Page Break Plugin - Native Implementation
@@ -125,7 +126,7 @@ const injectStyles = (): void => {
 };
 
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -204,7 +205,7 @@ const ensureParagraphAfter = (pageBreak: HTMLElement): HTMLElement => {
 };
 
 const setCaretAtStart = (target: Node): void => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -219,7 +220,7 @@ const setCaretAtStart = (target: Node): void => {
 };
 
 const setCaretAtEnd = (target: Node): void => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -249,7 +250,7 @@ const getAdjacentNonPageBreakNode = (
 };
 
 const selectPageBreakNode = (pageBreak: HTMLElement): void => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || !pageBreak.parentNode) return;
 
   const parent = pageBreak.parentNode;
@@ -396,7 +397,7 @@ const insertPageBreak = (): boolean => {
   if (!editorContent) return false;
   const beforeHTML = editorContent.innerHTML;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   let range: Range;
@@ -451,7 +452,7 @@ const initializeInteractions = (): void => {
       return;
     }
 
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);

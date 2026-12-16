@@ -2,6 +2,7 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * MathPlugin - Native implementation for mathematical equations
@@ -160,7 +161,7 @@ const loadKaTeX = (): Promise<any> => {
 };
 
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const node = selection.getRangeAt(0).startContainer;
   const element = node.nodeType === Node.ELEMENT_NODE
@@ -216,7 +217,7 @@ const selectMathElement = (mathElement: HTMLElement): void => {
   mathElement.classList.add('math-object-selected');
   mathElement.setAttribute('data-rte-selected-object', 'true');
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -226,7 +227,7 @@ const selectMathElement = (mathElement: HTMLElement): void => {
 };
 
 const placeCaretAfterMathDeletion = (editorContent: HTMLElement, referenceNode: ChildNode | null): void => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -330,7 +331,7 @@ const isDarkThemeContext = (editorContent?: HTMLElement | null): boolean => {
   const source = editorContent || getEditorContentFromSelection();
   if (source?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -358,7 +359,7 @@ const showMathDialog = async (
     activeMathEditorContent;
   activeMathEditorContent = editorContent || null;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
     savedSelection = editorContent && editorContent.contains(range.commonAncestorContainer)

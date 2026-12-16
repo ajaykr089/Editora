@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -270,7 +271,7 @@ function resolveEditorFromContext(
   const explicitContext = consumeCommandEditorContext();
   if (explicitContext) return explicitContext;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = getElementFromNode(node);
@@ -642,7 +643,7 @@ function locateTextInEditor(editor: HTMLElement, text: string): boolean {
   const targetText = text.trim().toLowerCase();
   if (!targetText) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);

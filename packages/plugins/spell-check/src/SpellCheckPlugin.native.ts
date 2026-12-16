@@ -3,6 +3,7 @@ import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHe
 import { COMMON_ENGLISH_WORDS } from './englishDictionary';
 import { getSuggestions as rankSuggestions } from './suggestions';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Spell Check Plugin - Native Implementation
@@ -796,7 +797,7 @@ const findActiveEditor = (): HTMLElement | null => {
   }
 
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {

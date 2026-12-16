@@ -1,6 +1,7 @@
 import type { Awareness } from 'y-protocols/awareness';
 import type { CollaborationUser, CursorState } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
 
@@ -130,7 +131,7 @@ export class CollaborationAwareness {
   }
 
   private broadcastCursor(): void {
-    const sel = window.getSelection();
+    const sel = activeSelection();
     if (!sel || sel.rangeCount === 0 || !sel.anchorNode || !sel.focusNode) {
       this.awareness.setLocalStateField('cursor', null);
       return;

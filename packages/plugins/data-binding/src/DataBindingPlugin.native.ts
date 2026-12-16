@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const TOKEN_SELECTOR = '.rte-data-binding[data-binding="true"]';
@@ -204,7 +205,7 @@ function resolveEditorFromContext(
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = getElementFromNode(node);
@@ -229,7 +230,7 @@ function isEditorReadonly(editor: HTMLElement): boolean {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!editor.contains(range.commonAncestorContainer)) return null;
@@ -237,7 +238,7 @@ function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
 }
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -635,7 +636,7 @@ function normalizeTokens(editor: HTMLElement, options: ResolvedDataBindingOption
 }
 
 function findSelectedToken(editor: HTMLElement): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = getElementFromNode(node);

@@ -2,6 +2,7 @@ import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
 import { findOwnInstance } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
+import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -136,7 +137,7 @@ function dispatchEditorInput(editor: HTMLElement): void {
 }
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
-  const selection = window.getSelection();
+  const selection = selectionFor(editor);
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -153,11 +154,7 @@ function rangesEqual(a: Range, b: Range): boolean {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
-  if (!selection || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
-  if (!editor.contains(range.commonAncestorContainer)) return null;
-  return range.cloneRange();
+  return selectionRangeIn(editor);
 }
 
 function normalizeMentionNodes(editor: HTMLElement): void {
@@ -221,7 +218,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -229,7 +226,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content) return content;
   }
 
-  const active = document.activeElement as HTMLElement | null;
+  const active = deepActiveElement();
   if (active) {
     if (active.matches(EDITOR_CONTENT_SELECTOR)) return active;
     const content = active.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -698,7 +695,7 @@ async function resolveSuggestions(
 function insertMentionToken(state: MentionState, options: NormalizedMentionPluginOptions, item: MentionItem): boolean {
   const editor = state.editor;
   normalizeMentionNodes(editor);
-  const selection = window.getSelection();
+  const selection = selectionFor(editor);
   if (!selection) return false;
 
   const beforeHTML = editor.innerHTML;
@@ -1124,14 +1121,14 @@ function attachEditorHandlers(editor: HTMLElement, state: MentionState, options:
     },
     blur: () => {
       window.setTimeout(() => {
-        const active = document.activeElement as HTMLElement | null;
+        const active = deepActiveElement();
         if (state.panel && active && state.panel.contains(active)) return;
         closeMentionPanel(state);
       }, 0);
     },
     mousedown: (event: MouseEvent) => {
       if (!state.isOpen || !state.panel) return;
-      const target = event.target as Node | null;
+      const target = eventOrigin(event);
       if (!target) return;
       if (!state.panel.contains(target) && !editor.contains(target)) {
         closeMentionPanel(state);
@@ -1314,7 +1311,7 @@ function bindGlobalFocusIn(): void {
   globalFocusInBound = true;
 
   globalFocusInHandler = (event: FocusEvent) => {
-    const target = event.target as Node | null;
+    const target = eventOrigin(event);
     if (!(target instanceof Node)) return;
 
     const element = target.nodeType === Node.ELEMENT_NODE ? (target as HTMLElement) : target.parentElement;

@@ -1,3 +1,4 @@
+import { activeSelection } from '../ui/shadowSelection';
 /**
  * The selection as character offsets of an element's text, so it can be put back after the element's content has
  * been replaced (the nodes it pointed into are gone by then).
@@ -30,7 +31,7 @@ function pointAt(root: HTMLElement, offset: number): { node: Node; offset: numbe
 
 /** The selection inside `root` as character offsets of its text, or null when the selection is elsewhere. */
 export function saveSelectionOffsets(root: HTMLElement): TextOffsets | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
@@ -46,7 +47,7 @@ export function saveSelectionOffsets(root: HTMLElement): TextOffsets | null {
 
 /** Puts a selection saved by `saveSelectionOffsets` back on the same characters of the (replaced) content. */
 export function restoreSelectionOffsets(root: HTMLElement, offsets: TextOffsets | null): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!offsets || !selection) return;
   try {
     const start = pointAt(root, offsets.start);
