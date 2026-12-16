@@ -22,18 +22,18 @@ const globalPluginLoader = new PluginLoader();
 /**
  * Core plugin registry - only essential plugins
  */
-const pluginRegistry: Record<string, () => Promise<any>> = {
+const pluginRegistry: Record<string, (config?: any) => Promise<any>> = {
   // Core editing plugins (always loaded)
-  'bold': () => import("../../../plugins/bold/src/BoldPlugin.native").then(m => m.BoldPlugin()),
-  'italic': () => import("../../../plugins/italic/src/ItalicPlugin.native").then(m => m.ItalicPlugin()),
-  'underline': () => import("../../../plugins/underline/src/UnderlinePlugin.native").then(m => m.UnderlinePlugin()),
-  'strikethrough': () => import("../../../plugins/strikethrough/src/StrikethroughPlugin.native").then(m => m.StrikethroughPlugin()),
-  'clearFormatting': () => import("../../../plugins/clear-formatting/src/ClearFormattingPlugin.native").then(m => m.ClearFormattingPlugin()),
-  'heading': () => import("../../../plugins/heading/src/HeadingPlugin.native").then(m => m.HeadingPlugin()),
-  'blockquote': () => import("../../../plugins/blockquote/src/BlockquotePlugin.native").then(m => m.BlockquotePlugin()),
-  'code': () => import("../../../plugins/code/src/CodePlugin.native").then(m => m.CodePlugin()),
-  'list': () => import("../../../plugins/list/src/ListPlugin.native").then(m => m.ListPlugin()),
-  'history': () => import("../../../plugins/history/src/HistoryPlugin.native").then(m => m.HistoryPlugin()),
+  'bold': (config?: any) => import("../../../plugins/bold/src/BoldPlugin.native").then(m => m.BoldPlugin(config)),
+  'italic': (config?: any) => import("../../../plugins/italic/src/ItalicPlugin.native").then(m => m.ItalicPlugin(config)),
+  'underline': (config?: any) => import("../../../plugins/underline/src/UnderlinePlugin.native").then(m => m.UnderlinePlugin(config)),
+  'strikethrough': (config?: any) => import("../../../plugins/strikethrough/src/StrikethroughPlugin.native").then(m => m.StrikethroughPlugin(config)),
+  'clearFormatting': (config?: any) => import("../../../plugins/clear-formatting/src/ClearFormattingPlugin.native").then(m => m.ClearFormattingPlugin(config)),
+  'heading': (config?: any) => import("../../../plugins/heading/src/HeadingPlugin.native").then(m => m.HeadingPlugin(config)),
+  'blockquote': (config?: any) => import("../../../plugins/blockquote/src/BlockquotePlugin.native").then(m => m.BlockquotePlugin(config)),
+  'code': (config?: any) => import("../../../plugins/code/src/CodePlugin.native").then(m => m.CodePlugin(config)),
+  'list': (config?: any) => import("../../../plugins/list/src/ListPlugin.native").then(m => m.ListPlugin(config)),
+  'history': (config?: any) => import("../../../plugins/history/src/HistoryPlugin.native").then(m => m.HistoryPlugin(config)),
 };
 
 /**

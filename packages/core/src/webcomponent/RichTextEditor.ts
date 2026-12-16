@@ -190,6 +190,19 @@ function getGlobalRegistry(): PluginLoader {
   return globalPluginRegistry;
 }
 
+/** True when two plugin configs hold the same values. Functions and other objects' identity count. */
+function sameConfig(a: unknown, b: unknown, depth = 0): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || depth > 8) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const protoA = Object.getPrototypeOf(a);
+  if (protoA !== Object.getPrototypeOf(b) || (protoA !== Object.prototype && protoA !== Array.prototype)) return false;
+  const keysA = Object.keys(a as object);
+  const keysB = Object.keys(b as object);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key) => sameConfig((a as any)[key], (b as any)[key], depth + 1));
+}
+
 /**
  * Initialize web component with plugin factories
  * This should be called once to register all available plugins
@@ -246,6 +259,8 @@ export class RichTextEditorElement extends ElementBase {
   // room) and read their config from the instance, so a shared one would serve only the first
   // editor, with the first editor's config. Kept across rebuilds of this editor.
   private pluginInstances: Map<string, Plugin> = new Map();
+  // The config each instance above was created with.
+  private pluginInstanceConfigs: Map<string, Record<string, any> | undefined> = new Map();
   private lastBeforeInputType: string | null = null;
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   private pasteInProgress = false;
@@ -702,12 +717,17 @@ export class RichTextEditorElement extends ElementBase {
    */
   private async loadPlugin(name: string, config?: Record<string, any>): Promise<Plugin | null> {
     const existing = this.pluginInstances.get(name);
-    if (existing) {
+    // A plugin reads its options when it is created, so keep the instance only while its config holds the same
+    // values: after setConfig() with a changed `pluginConfig` entry it is built again with the new options.
+    if (existing && sameConfig(this.pluginInstanceConfigs.get(name), config)) {
       if (config) this.pluginLoader.configure(existing, config);
       return existing;
     }
     const plugin = await this.pluginLoader.create(name, config);
-    if (plugin) this.pluginInstances.set(name, plugin);
+    if (plugin) {
+      this.pluginInstances.set(name, plugin);
+      this.pluginInstanceConfigs.set(name, config);
+    }
     return plugin;
   }
 

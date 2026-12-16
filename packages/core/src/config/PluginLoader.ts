@@ -15,12 +15,12 @@ export interface PluginLoadConfig {
 
 export class PluginLoader {
   private loadedPlugins: Map<string, Plugin> = new Map();
-  private pluginRegistry: Map<string, () => Plugin | Promise<Plugin>> = new Map();
+  private pluginRegistry: Map<string, (config?: PluginLoadConfig) => Plugin | Promise<Plugin>> = new Map();
 
   /**
    * Register a plugin factory (sync or async)
    */
-  register(name: string, factory: () => Plugin | Promise<Plugin>): void {
+  register(name: string, factory: (config?: PluginLoadConfig) => Plugin | Promise<Plugin>): void {
     this.pluginRegistry.set(name, factory);
   }
 
@@ -46,8 +46,10 @@ export class PluginLoader {
       console.warn(`Plugin not found: ${name}`);
       return null;
     }
-    // The factory may be async (lazy-loaded plugin chunks).
-    const plugin = await factory();
+    // The factory may be async (lazy-loaded plugin chunks). It gets the config as its options, so a plugin
+    // that takes options (comments, mentions, merge tags...) is built with them; `__pluginConfig` stays for
+    // the plugins that read it at runtime.
+    const plugin = await factory(config);
     if (config) {
       this.applyPluginConfig(plugin, config);
     }
