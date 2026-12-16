@@ -36,6 +36,9 @@ const DEFAULT_EDITOR_LABEL = 'Rich text editor';
 const OPT_IN_ONLY_PLUGINS: ReadonlySet<string> = new Set(['collaboration']);
 // Marks a toolbar control the host disabled itself, so that enabling the editor restores exactly those.
 const DISABLED_BY_HOST_ATTR = 'data-editora-disabled-by-host';
+// Commands that only show or output the document. They are the ones a read-only or disabled editor still runs:
+// every other command (lists, tables, undo, dialogs that insert...) would change content the user cannot edit.
+const VIEW_ONLY_COMMANDS = new Set(['print', 'togglePreview', 'toggleFullscreen', 'exportPdf', 'exportWord']);
 const connectedWebEditors = new Set<RichTextEditorElement>();
 let lastActiveWebEditor: RichTextEditorElement | null = null;
 let commandBridgeInstalled = false;
@@ -962,7 +965,14 @@ export class RichTextEditorElement extends ElementBase {
     return typeof (this.engine as any)?.commands?.[command] === 'function';
   }
 
+  /** True when the user may not change the content: `readonly` or `disabled`. */
+  private isEditingLocked(): boolean {
+    return this.isEditorDisabled() || Boolean(this.engine?.isReadOnly());
+  }
+
   private executeCommand(command: string, ...args: any[]): boolean {
+    // A plugin command changes the DOM itself, so the engine's own readonly check never sees it.
+    if (this.isEditingLocked() && !VIEW_ONLY_COMMANDS.has(command)) return false;
     if (typeof window !== 'undefined') {
       (window as any).__editoraCommandEditorRoot = this;
     }
@@ -1331,7 +1341,7 @@ export class RichTextEditorElement extends ElementBase {
       }
     }
     
-    this.setToolbarControlsDisabled(this.isEditorDisabled());
+    this.applyToolbarLock();
     this.lastReportedContent = getCleanEditorHTML(this.contentElement);
     this.observeFormValue();
 
@@ -1389,20 +1399,27 @@ export class RichTextEditorElement extends ElementBase {
       this.applyAccessibilitySettings();
     }
     this.engine?.setReadonly(disabled || Boolean(this.config.readonly));
-    this.setToolbarControlsDisabled(disabled);
+    this.applyToolbarLock();
   }
 
   /**
-   * Disable (or give back) every control the default toolbar rendered. Controls that were already
-   * disabled for another reason are marked untouched, so enabling the editor does not wake them up.
+   * Disable (or give back) the controls the default toolbar rendered: every one while the editor is disabled,
+   * and every one but the view-only commands (print, preview, fullscreen, export) while it is read-only.
+   * Controls that were already disabled for another reason are marked untouched, so unlocking the editor does
+   * not wake them up.
    */
-  private setToolbarControlsDisabled(disabled: boolean): void {
+  private applyToolbarLock(): void {
     if (!this.toolbarElement) return;
+    const disabled = this.isEditorDisabled();
+    const readonly = disabled || Boolean(this.engine?.isReadOnly());
     const controls = this.toolbarElement.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(
       'button, input, select, textarea'
     );
     controls.forEach((control) => {
-      if (disabled) {
+      const command = control.closest('[data-command]')?.getAttribute('data-command') || '';
+      const isMoreButton = control.classList.contains('editora-toolbar-more-button');
+      const lock = disabled || (readonly && !VIEW_ONLY_COMMANDS.has(command) && !isMoreButton);
+      if (lock) {
         if (!control.disabled) {
           control.disabled = true;
           control.setAttribute(DISABLED_BY_HOST_ATTR, '');
@@ -1780,6 +1797,8 @@ export class RichTextEditorElement extends ElementBase {
         if (this.engine) {
           this.engine.setReadonly(this.isReadonlyAttribute(value) || this.isEditorDisabled());
         }
+        this.applyToolbarLock();
+        if (this.isReadonlyAttribute(value)) this.floatingToolbar?.hide();
         break;
 
       case 'disabled':

@@ -171,8 +171,9 @@ You can also configure an editor from JavaScript with `editor.setConfig({ toolba
 `setConfig` rebuilds the editor and keeps what the user has typed; pass `content` to replace it instead.
 To switch the theme at run time, set the attribute: `editor.setAttribute('theme', 'dark')`.
 
-`readonly` shows content that cannot be edited. `disabled` goes further, like a disabled form field: it also
-disables the toolbar buttons and takes the editor out of the tab order. Both work as attributes and in `setConfig`.
+`readonly` shows content that cannot be edited: typing is blocked and so is every toolbar button that would change
+the content. Print, preview, fullscreen and export still work. `disabled` goes further, like a disabled form field: it
+disables every toolbar button and takes the editor out of the tab order. Both work as attributes and in `setConfig`.
 
 ### Toolbar items
 
