@@ -2,7 +2,7 @@
   "name": "@editora/icons",
   "version": "0.3.2",
   "description": "Framework-agnostic SVG icon library for the Editora UI ecosystem with outline, solid, and duotone variants",
-  "homepage": "https://editora-free.netlify.app/",
+  "homepage": "https://editorakit.dev/",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

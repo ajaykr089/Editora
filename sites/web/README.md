@@ -1,4 +1,4 @@
-# editora-free.netlify.app
+# editorakit.dev
 
 The Editora home page, component gallery and playgrounds, built with Editora's own components.
 The design direction is in [`design/site-redesign/direction.html`](../../design/site-redesign/direction.html).
@@ -105,9 +105,9 @@ Every address is a build setting, so moving domains is configuration, not code:
 
 | Setting | Used for | Default |
 | --- | --- | --- |
-| `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editora-free.netlify.app` |
+| `SITE_URL` | canonical URLs, sitemap, robots.txt, structured data, llms.txt, the copied demo pages | `https://editorakit.dev` |
 | `DOCS_URL`, `STORYBOOK_URL` | links to the docs and Storybook | the current Netlify addresses |
-| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page (the defaults only apply on the default domain) | the editora-free tokens |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | search engine ownership tags on the home page | the old editora-free.netlify.app tokens, used only on that address (editorakit.dev is verified through DNS) |
 
 The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STORYBOOK_URL`), and Storybook reads
 `STORYBOOK_EDITORA_SITE_URL`.
@@ -123,9 +123,18 @@ The docs read `EDITORA_SITE_URL` (and their existing `DOCS_SITE_URL`, `DOCS_STOR
 - `scripts/ai-files.mjs` writes `/llms.txt`, `/llms-full.txt` and a Markdown version of each page
   (`/index.md`, `/components.md`...), linked from each page's head. robots.txt names the major AI crawlers.
 
+## Hosting
+
+https://editorakit.dev is a Cloudflare Worker that only serves static files (`wrangler.jsonc`). Cloudflare builds
+it from `main` with `npm ci && npm run build` in `sites/web`, then runs `npx wrangler deploy`. `public/_headers`
+sets the response headers; `scripts/legacy.mjs` writes `_redirects`. Cloudflare serves pages without `.html`,
+and redirects `/page` to `/page/` when the page is a folder.
+
+The old Netlify site, editora-free.netlify.app, still builds from this folder, but `netlify.toml` turns it into
+one rule that sends every address to the same path on editorakit.dev.
+
 ## Before this replaces the live site
 
-- Point the Netlify site's base directory at `sites/web` (see `netlify.toml`).
 - `src/shell/tabs-scroll-shim.ts` stops `<ui-tabs>` from scrolling the page on load (fixed in ui-core on branch
   `fix/ui-tabs-page-scroll`). Delete it and its import in `entry-client.tsx` after upgrading to a ui-core release
   with that fix.

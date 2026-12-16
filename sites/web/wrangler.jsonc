@@ -1,0 +1,13 @@
+// Cloudflare Workers settings for editorakit.dev: a static site, no server code.
+// Build: npm ci && npm run build (in sites/web). Deploy: npx wrangler deploy.
+{
+  "name": "editorakit",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/client",
+    // Unknown addresses get the site's own 404 page, like Netlify.
+    "not_found_handling": "404-page",
+    // /page/index.html is served at /page/, and /page redirects there.
+    "html_handling": "auto-trailing-slash"
+  }
+}

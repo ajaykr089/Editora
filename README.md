@@ -17,7 +17,7 @@
   <p>
     <a href="https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx"><strong>Try it in your browser</strong></a> ·
     <a href="https://editora-ecosystem.netlify.app/">Docs</a> ·
-    <a href="https://editora-free.netlify.app/">Web demo</a> ·
+    <a href="https://editorakit.dev/">Web demo</a> ·
     <a href="https://editora-ecosystem-storybook.netlify.app/">Storybook</a> ·
     <a href="https://github.com/ajaykr089/Editora/releases">Releases</a> ·
     <a href="https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag">Why try Editora</a> ·
