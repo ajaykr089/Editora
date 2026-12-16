@@ -1,0 +1,14 @@
+// Cloudflare Workers settings for storybook.editorakit.dev: the static Storybook build, no server code.
+// Build (repository root): npm ci && npm run build && npm run build-storybook.
+// Deploy (repository root): npx wrangler deploy --config .storybook/wrangler.jsonc
+{
+  "name": "editorakit-storybook",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // Relative to this file.
+    "directory": "../storybook-static",
+    "not_found_handling": "404-page",
+    // iframe.html?id=... gets one redirect to /iframe?id=..., which serves iframe.html.
+    "html_handling": "auto-trailing-slash"
+  }
+}
