@@ -413,6 +413,8 @@ const injectStyles = (): void => {
         border-right: 1px solid var(--rte-sc-border);
         white-space: nowrap;
         min-width: var(--rte-picker-mobile-tab-min-width);
+        /* The row scrolls sideways: a tab shrunk to the minimum let a longer label run into the next one. */
+        flex-shrink: 0;
       }
 
       .special-characters-grid {
