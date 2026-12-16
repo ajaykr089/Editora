@@ -1,5 +1,72 @@
 # Change Log
 
+## 1.3.0
+
+### Minor Changes
+
+- 7657fd5: The editor now works on pages with a strict Content-Security-Policy, and inside shadow roots.
+
+  - **CSP nonce.** On a page whose policy has no `'unsafe-inline'` for styles, every `<style>` the editor and its plugins added was blocked, so dialogs and panels showed unstyled. They now carry the policy's nonce. Pass it in any of these ways:
+    - `<editora-editor nonce="...">`;
+    - the React `nonce` prop;
+    - `setStyleNonce()` from `@editora/core`;
+    - a `<meta property="csp-nonce" nonce="...">` tag, which Vite also reads.
+
+    Styles added before the nonce was known are added again with it.
+
+  - **Inline style attributes.** Such a policy also blocks `style="..."` attributes, which the editor's own dialogs use (an element meant to be hidden showed, for example). While a nonce is in use, or once the browser reports a blocked attribute, the editor applies the declarations of its own interface through the CSSOM, which the policy allows. Style attributes in the text being edited are left to the page's policy.
+  - **Shadow roots.** Styles added to the page's `<head>` did not reach an editor inside a web component, so panels such as comments showed unstyled there. An editor in a shadow root now gets a copy of them, including ones plugins add later. `shareStylesWithRootOf()` from `@editora/core` does the same for your own elements.
+  - The character, math and emoji dialogs in core no longer put a `<style>` inside their markup.
+
+### Patch Changes
+
+- 5fadb9e: An editor inside a `<form>` no longer submits that form when you use its toolbar. The toolbar and floating toolbar buttons (Bold, Undo, Link, lists, the "more" button and the rest) had no `type`, so the browser treated each one as a submit button. They are now `type="button"`; the form's own submit button still submits it.
+- abb4ee5: The editor's CSS no longer styles elements of the page it is on. Rules for generic class names reached any element on the page with that class: an element with `class="resize-handle"` became invisible, `.floating-toolbar` was restyled, and `.editor-container` turned into a dark monospace box. The same went for `.table-toolbar`, `.toolbar-section`, `.toolbar-divider`, `.toolbar-icon-btn`, `.search-match`, `.fold-indicator`, `.unsaved-changes`, `.new-comment-textarea` and the character dialog's `.char-*` classes. Generic animation names (`fadeIn`, `fadeInUp`, `slideUp`, `slideDown`, `spin`) could also replace, or be replaced by, the page's own animations with the same name.
+
+  - Editora's own elements keep their old classes, so your CSS that targets them still applies. Each also gets a prefixed class (`rte-table-toolbar`, `rte-table-toolbar-btn`, `rte-table-col-resize-handle`, `rte-floating-toolbar`, `rte-comment-new-textarea`, ...), and the shipped CSS now uses only the prefixed classes.
+  - Light code editor rules that matched none of its own elements (`.editor-container`, `.editor-line`, `.search-match`, `.fold-indicator`, `.bracket-match`, `.syntax-html-*`) are removed.
+  - The animation names are prefixed.
+
+- 2948914: Toolbar icons are no longer cut off. 33 built-in icons had a width and height but no viewBox, so the 20px toolbar style cropped them instead of scaling them: the Word and PDF export arrows lost their bottom edge, and Bold, Undo, Link and the rest sat off-centre. They now carry a viewBox, and both toolbars add one to any plugin icon that leaves it out.
+- 2ff683f: Two editors on one page no longer use each other's plugins. With two `<EditoraEditor>`s, a toolbar command ran the plugin instance of whichever editor registered that command last, so a comment added in the first editor was signed with the second editor's `currentUser` and reached its `onChange`, and the merge tag dialog listed the second editor's tags. Commands now run with the plugin instance of the editor they were clicked in, and keyboard shortcuts with the editor they were pressed in.
+
+  Plugins that listen to the whole page now tell editors apart too. Each editor root lists its plugins (React and `<editora-editor>` both do), and:
+
+  - mentions suggests each editor's own `items`, stays out of editors that don't use it, and destroying one editor's plugin no longer switches mentions off in the others;
+  - track changes records each editor's own `author`, turns on `enabledByDefault` only in the editors that use it, and destroying one editor's plugin no longer stops tracking in the others;
+  - comments pairs each editor with its own plugin instance (user, callbacks, storage key) instead of guessing by order.
+
+- Updated dependencies [fdbf047]
+- Updated dependencies [f52a378]
+- Updated dependencies [763bebe]
+- Updated dependencies [e26aff5]
+- Updated dependencies [54c6de4]
+- Updated dependencies [8f12f31]
+- Updated dependencies [9dea205]
+- Updated dependencies [1ed88a1]
+- Updated dependencies [4b47fa8]
+- Updated dependencies [a9f1cbc]
+- Updated dependencies [ca2cc6d]
+- Updated dependencies [69920b4]
+- Updated dependencies [191a80b]
+- Updated dependencies [e235361]
+- Updated dependencies [775c564]
+- Updated dependencies [ea114fc]
+- Updated dependencies [db9e51e]
+- Updated dependencies [abb4ee5]
+- Updated dependencies [aeec84b]
+- Updated dependencies [eeff88d]
+- Updated dependencies [7657fd5]
+- Updated dependencies [2e88000]
+- Updated dependencies [516df24]
+- Updated dependencies [2948914]
+- Updated dependencies [5e75585]
+- Updated dependencies [2ff683f]
+  - @editora/plugins@1.6.0
+  - @editora/core@1.6.0
+  - @editora/themes@1.1.7
+  - @editora/light-code-editor@1.2.4
+
 ## 1.2.1
 
 ### Patch Changes

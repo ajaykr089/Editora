@@ -1,5 +1,18 @@
 # Change Log
 
+## 1.1.7
+
+### Patch Changes
+
+- abb4ee5: The editor's CSS no longer styles elements of the page it is on. Rules for generic class names reached any element on the page with that class: an element with `class="resize-handle"` became invisible, `.floating-toolbar` was restyled, and `.editor-container` turned into a dark monospace box. The same went for `.table-toolbar`, `.toolbar-section`, `.toolbar-divider`, `.toolbar-icon-btn`, `.search-match`, `.fold-indicator`, `.unsaved-changes`, `.new-comment-textarea` and the character dialog's `.char-*` classes. Generic animation names (`fadeIn`, `fadeInUp`, `slideUp`, `slideDown`, `spin`) could also replace, or be replaced by, the page's own animations with the same name.
+
+  - Editora's own elements keep their old classes, so your CSS that targets them still applies. Each also gets a prefixed class (`rte-table-toolbar`, `rte-table-toolbar-btn`, `rte-table-col-resize-handle`, `rte-floating-toolbar`, `rte-comment-new-textarea`, ...), and the shipped CSS now uses only the prefixed classes.
+  - Light code editor rules that matched none of its own elements (`.editor-container`, `.editor-line`, `.search-match`, `.fold-indicator`, `.bracket-match`, `.syntax-html-*`) are removed.
+  - The animation names are prefixed.
+
+- 2e88000: The editor keeps its spacing and colours inside a shadow root. The theme's custom properties were declared on `:root` only, which matches nothing in a stylesheet linked inside a web component, so every rule built on them lost its value there (the content area had no padding, for one). They are declared on `:host` as well now.
+- 516df24: Toolbar rows line up. Button groups were 2px taller than single buttons and stuck out above and below their row; they now match, and a group's last button no longer doubles the group's right border. Web component text buttons ("P", "{{ }}") are as wide as icon buttons.
+
 ## 1.1.6
 
 ### Patch Changes

@@ -1,5 +1,68 @@
 # Change Log
 
+## 1.6.0
+
+### Minor Changes
+
+- 7657fd5: The editor now works on pages with a strict Content-Security-Policy, and inside shadow roots.
+
+  - **CSP nonce.** On a page whose policy has no `'unsafe-inline'` for styles, every `<style>` the editor and its plugins added was blocked, so dialogs and panels showed unstyled. They now carry the policy's nonce. Pass it in any of these ways:
+    - `<editora-editor nonce="...">`;
+    - the React `nonce` prop;
+    - `setStyleNonce()` from `@editora/core`;
+    - a `<meta property="csp-nonce" nonce="...">` tag, which Vite also reads.
+
+    Styles added before the nonce was known are added again with it.
+
+  - **Inline style attributes.** Such a policy also blocks `style="..."` attributes, which the editor's own dialogs use (an element meant to be hidden showed, for example). While a nonce is in use, or once the browser reports a blocked attribute, the editor applies the declarations of its own interface through the CSSOM, which the policy allows. Style attributes in the text being edited are left to the page's policy.
+  - **Shadow roots.** Styles added to the page's `<head>` did not reach an editor inside a web component, so panels such as comments showed unstyled there. An editor in a shadow root now gets a copy of them, including ones plugins add later. `shareStylesWithRootOf()` from `@editora/core` does the same for your own elements.
+  - The character, math and emoji dialogs in core no longer put a `<style>` inside their markup.
+
+### Patch Changes
+
+- fdbf047: Dialogs and popups now close when their editor is removed from the page (a React unmount, a removed `<editora-editor>`). Before, a dialog left open covered the page until Escape was pressed. Some plugins also kept a listener that ate every Escape on the page, so the page's own Escape handling (closing its modal, for example) stopped working.
+
+  An open popup is closed the way a person would close it: with its own close or Cancel button, or with Escape, so its plugin tidies up after itself. The page's own handlers never see that click or key. A dialog nothing closes is removed. A reused popup, such as the table toolbar, is hidden until it is next opened.
+
+- 763bebe: Every button core draws now has `type="button"`. The exported `ColorPicker`'s preset swatches, the dialog close button, and the buttons of the math, emoji and special character dialogs had no `type`, and a button without one submits the `<form>` it sits in. That bit apps that place a `ColorPicker` inside a form: picking a colour submitted it. The dialogs open on the page body, outside any form, so they now simply match. The link, image and table dialogs keep their Insert buttons as `type="submit"`, which submits only the dialog's own form.
+- e26aff5: `<editora-editor>` now builds each plugin with its `pluginConfig` entry as the plugin's options. Before, the web component created every built-in plugin with no options and only stored the entry on the instance, which only ten plugins (collaboration, citations, smart paste and a few more) read. So `pluginConfig: { mentions: { items } }`, the example in the docs, still showed the demo people John Doe and Sarah Lee; comments were signed "User" whatever `currentUser` said; and the settings of merge tags, track changes, find & replace, slash commands, format painter, markdown shortcuts, the image manager and the others were ignored. When `setConfig()` changes a plugin's entry, that plugin is built again with the new options; an entry with the same values keeps the existing instance.
+- 54c6de4: A read-only `<editora-editor>` can no longer be changed from its toolbar. `readonly` stopped typing, but every toolbar button stayed enabled, and the commands plugins run (lists, blockquote, tables, clear formatting, undo and redo, page breaks, footnotes, and the inserts of the link, image, emoji and other dialogs) still changed the content. Read-only now disables the toolbar buttons that edit and refuses those commands from `execCommand()` too; print, preview, fullscreen and export keep working. `disabled` is unchanged.
+- 8f12f31: Editor dialogs and popups now work when the editor is inside a modal. They used to be added to `document.body`, so:
+
+  - in a native `<dialog>` opened with `showModal()` they were behind the dialog and could not be clicked or focused;
+  - in a modal that keeps the focus inside itself (Bootstrap, MUI, Headless UI, Radix and shadcn, `ui-drawer`, `ui-alert-dialog`) you could not type in them, because the modal took the focus back.
+
+  When the editor is inside a modal (`<dialog>` opened as modal, `aria-modal="true"`, or `role="dialog"`), its dialogs, menus, suggestion lists and toolbars now open inside that modal. They show in the top layer, so a modal panel that clips its content does not cut them off. Outside a modal nothing changes. Escape in an editor dialog closes that dialog and leaves the modal open.
+
+- ea114fc: Popups use the editor's font. Side panels (document schema, translation, content rules, citations, approvals, PII, smart paste, blocks library), the mention list and the slash menu took the host page's font, which on a page without its own body font meant Times. A popup now takes the font of the editor it was opened from, unless it sets one of its own.
+- db9e51e: Math formulas no longer lose their content on the next edit. The editor's default sanitizer, which runs on every input, had no MathML or SVG on its allowlist:
+  - a formula entered as MathML went blank as soon as anything else was typed;
+  - a LaTeX formula lost the MathML copy KaTeX writes for screen readers, and the SVG it uses for root signs, arrows and braces.
+
+  While the editor uses the default allowlist, its input sanitizing now keeps presentation MathML and the three SVG shapes KaTeX uses (`svg`, `path`, `line`). Scripts, event handlers, `foreignObject` and `use` are still removed. `sanitizeHTML()` and paste are unchanged: they still remove MathML and SVG.
+
+- abb4ee5: The editor's CSS no longer styles elements of the page it is on. Rules for generic class names reached any element on the page with that class: an element with `class="resize-handle"` became invisible, `.floating-toolbar` was restyled, and `.editor-container` turned into a dark monospace box. The same went for `.table-toolbar`, `.toolbar-section`, `.toolbar-divider`, `.toolbar-icon-btn`, `.search-match`, `.fold-indicator`, `.unsaved-changes`, `.new-comment-textarea` and the character dialog's `.char-*` classes. Generic animation names (`fadeIn`, `fadeInUp`, `slideUp`, `slideDown`, `spin`) could also replace, or be replaced by, the page's own animations with the same name.
+
+  - Editora's own elements keep their old classes, so your CSS that targets them still applies. Each also gets a prefixed class (`rte-table-toolbar`, `rte-table-toolbar-btn`, `rte-table-col-resize-handle`, `rte-floating-toolbar`, `rte-comment-new-textarea`, ...), and the shipped CSS now uses only the prefixed classes.
+  - Light code editor rules that matched none of its own elements (`.editor-container`, `.editor-line`, `.search-match`, `.fold-indicator`, `.bracket-match`, `.syntax-html-*`) are removed.
+  - The animation names are prefixed.
+
+- aeec84b: Editors inside a shadow root (a web component) now see their own selection in Chrome. `window.getSelection()` reports only the shadow host there, so commands that read the selection acted as if nothing was selected. Mentions never opened its list, and a comment on selected text became a comment on the whole document. Editora now reads the shadow root's selection when the focus is in an editor inside one. On a page without shadow roots nothing changes. Mentions also notices focus inside a shadow root, so it works there.
+
+  In Safari the selection inside a shadow root is still not seen.
+
+- 2e88000: The editor keeps its spacing and colours inside a shadow root. The theme's custom properties were declared on `:root` only, which matches nothing in a stylesheet linked inside a web component, so every rule built on them lost its value there (the content area had no padding, for one). They are declared on `:host` as well now.
+- 516df24: Toolbar rows line up. Button groups were 2px taller than single buttons and stuck out above and below their row; they now match, and a group's last button no longer doubles the group's right border. Web component text buttons ("P", "{{ }}") are as wide as icon buttons.
+- 2948914: Toolbar icons are no longer cut off. 33 built-in icons had a width and height but no viewBox, so the 20px toolbar style cropped them instead of scaling them: the Word and PDF export arrows lost their bottom edge, and Bold, Undo, Link and the rest sat off-centre. They now carry a viewBox, and both toolbars add one to any plugin icon that leaves it out.
+- 5e75585: Saved HTML no longer carries `data-translation-segment-id` on every paragraph. The translation workflow plugin numbers paragraphs as soon as it is loaded, so this happened with `plugins="all"` even when nobody used translation. The numbers only mean something while the page is open. A locked segment keeps its lock in saved HTML through `data-translation-locked`.
+- 2ff683f: Two editors on one page no longer use each other's plugins. With two `<EditoraEditor>`s, a toolbar command ran the plugin instance of whichever editor registered that command last, so a comment added in the first editor was signed with the second editor's `currentUser` and reached its `onChange`, and the merge tag dialog listed the second editor's tags. Commands now run with the plugin instance of the editor they were clicked in, and keyboard shortcuts with the editor they were pressed in.
+
+  Plugins that listen to the whole page now tell editors apart too. Each editor root lists its plugins (React and `<editora-editor>` both do), and:
+
+  - mentions suggests each editor's own `items`, stays out of editors that don't use it, and destroying one editor's plugin no longer switches mentions off in the others;
+  - track changes records each editor's own `author`, turns on `enabledByDefault` only in the editors that use it, and destroying one editor's plugin no longer stops tracking in the others;
+  - comments pairs each editor with its own plugin instance (user, callbacks, storage key) instead of guessing by order.
+
 ## 1.5.3
 
 ### Patch Changes

@@ -1,5 +1,27 @@
 # @editora/math
 
+## 1.0.8
+
+### Patch Changes
+
+- 775c564: Every button in the plugins' panels and dialogs now has a `type`. The accessibility checker, anchor, source code, code sample, embed, emoji, math, merge tag, preview, special characters, spell check, template and text colour plugins drew some buttons without one, and a button without a `type` submits the `<form>` it sits in. These dialogs open on the page body and the spell check panel's close button already stopped its own click, so no form was submitted in practice; the change keeps it that way wherever a panel is drawn.
+- Updated dependencies [fdbf047]
+- Updated dependencies [763bebe]
+- Updated dependencies [e26aff5]
+- Updated dependencies [54c6de4]
+- Updated dependencies [8f12f31]
+- Updated dependencies [ea114fc]
+- Updated dependencies [db9e51e]
+- Updated dependencies [abb4ee5]
+- Updated dependencies [aeec84b]
+- Updated dependencies [7657fd5]
+- Updated dependencies [2e88000]
+- Updated dependencies [516df24]
+- Updated dependencies [2948914]
+- Updated dependencies [5e75585]
+- Updated dependencies [2ff683f]
+  - @editora/core@1.6.0
+
 ## 1.0.7
 
 ### Patch Changes
