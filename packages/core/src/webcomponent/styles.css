@@ -170,8 +170,12 @@ html[data-ui-mode="dark"],
   font-weight: 600;
   font-size: 14px;
   height: 30px;
+  /* Text buttons (the block-type "P", merge tags' "{{ }}") take an icon button's width, so the
+     wrapped rows line up instead of shifting a few pixels per button. */
+  min-width: 50px;
   display: flex;
   align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
@@ -211,6 +215,18 @@ html[data-ui-mode="dark"],
 .editora-toolbar-group-items .editora-toolbar-button:hover {
   background: #e0e0e0;
   border-color: #ccc;
+}
+/* A group's frame is the 1px border above, so the buttons inside it are 2px shorter than a lone
+   button: the group then lines up with its 30px neighbours instead of standing 1px out at the top
+   and bottom of the row. */
+.editora-toolbar-group-items .editora-toolbar-button {
+  height: 28px;
+  min-width: 0;
+}
+/* Plugins' group styles divide their buttons with a right border; on the last button that doubles
+   the group's own frame. `.editora-toolbar` raises this above those styles, which load later. */
+.editora-toolbar .editora-toolbar-group-items > .editora-toolbar-button:last-child {
+  border-right: none;
 }
 .editora-theme-dark .editora-toolbar-button {
   background: linear-gradient(

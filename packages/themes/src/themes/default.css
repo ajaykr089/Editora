@@ -168,6 +168,12 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   stroke: currentColor;
 }
 
+/* A group's frame is a 1px border, so the buttons inside it are 2px shorter than a lone button: the
+   group then lines up with its 30px neighbours instead of standing 1px out at the top and bottom. */
+.rte-toolbar-group-items .rte-toolbar-button {
+  height: 28px;
+}
+
 .rte-toolbar-button[data-command="setBlockType"] {
   width: 52px;
   min-width: 52px;
