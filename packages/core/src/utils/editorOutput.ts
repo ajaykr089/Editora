@@ -1,3 +1,5 @@
+// packages/plugins/shared/editorOutput.ts is a copy of this file, for the source view: keep the two the same.
+
 /**
  * Editing chrome that plugins put *inside* the editable element (the table plugin's column and
  * table resize handles) and that must never reach saved/emitted HTML.

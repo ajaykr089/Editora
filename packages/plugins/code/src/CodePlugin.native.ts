@@ -19,6 +19,7 @@ import { recordDomHistory } from '../../shared/historyHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { getCleanEditorHTML } from '../../shared/editorOutput';
 
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
@@ -497,8 +498,9 @@ export const CodePlugin = (): Plugin => ({
         return false;
       }
 
-      // Get current HTML
-      const currentHtml = contentElement.innerHTML;
+      // The HTML as it is saved: without the plugins' editing-only markup (table resize handles, translation
+      // segment numbers...), which showed here as if the author had written it.
+      const currentHtml = getCleanEditorHTML(contentElement);
 
       // Create source editor dialog
       const createSourceDialog = () => {
