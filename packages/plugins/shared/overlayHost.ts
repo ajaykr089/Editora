@@ -10,6 +10,10 @@
 
 import { EDITORA_UI_ATTR, watchBlockedStyleAttributes } from './injectedStyles';
 
+/** `instanceof ShadowRoot` throws where ShadowRoot is not defined (older jsdom, some test setups). */
+const isShadowRoot = (node: unknown): node is ShadowRoot =>
+  typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot;
+
 const LAYER_ATTR = 'data-editora-overlay-layer';
 
 function deepActiveElement(): Element | null {
@@ -45,8 +49,8 @@ function findModalPlace(node: Node | null | undefined): ModalPlace | null {
   let slotted: Element | null = null;
   let roleDialog: ModalPlace | null = null;
   const placeFor = (element: HTMLElement): ModalPlace => {
-    const root = element.getRootNode();
-    const host = root instanceof ShadowRoot ? (root.host as HTMLElement) : null;
+    const root = element.getRootNode?.();
+    const host = isShadowRoot(root) ? (root.host as HTMLElement) : null;
     if (host && slotted && slotted.parentElement === host) return { parent: host, slot: slotted.getAttribute('slot') };
     return { parent: element };
   };
@@ -256,6 +260,12 @@ function track(element: HTMLElement, owner: Element | null): void {
  */
 export function mountOverlay<T extends HTMLElement>(element: T, anchor?: Node | null): T {
   if (typeof document === 'undefined') return element;
+  // A stand-in element without the DOM's attribute methods (the minimal fake DOMs some plugin tests use) goes on
+  // <body>, as every popup did before.
+  if (typeof (element as HTMLElement).hasAttribute !== 'function') {
+    if (element.parentNode !== document.body) document.body.appendChild(element);
+    return element;
+  }
   const from = anchor ?? deepActiveElement() ?? window.getSelection?.()?.anchorNode ?? null;
   const host = getOverlayHost(from);
   // The layer lets clicks through to the modal; the popup itself takes them.

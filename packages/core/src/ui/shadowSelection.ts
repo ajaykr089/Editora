@@ -5,11 +5,15 @@
 // web component it reports a spot in <body>. Chrome's shadowRoot.getSelection() and the standard
 // getComposedRanges() do see the editor's text.
 
+/** `instanceof ShadowRoot` throws where ShadowRoot is not defined (older jsdom, some test setups). */
+const isShadowRoot = (node: unknown): node is ShadowRoot =>
+  typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot;
+
 /** The Selection to read and set for an editor at `node`: its shadow root's where the browser has one. */
 export function selectionFor(node: Node | null | undefined): Selection | null {
   if (typeof window === 'undefined') return null;
   const root = node?.getRootNode?.();
-  if (root instanceof ShadowRoot && typeof (root as any).getSelection === 'function') {
+  if (isShadowRoot(root) && typeof (root as any).getSelection === 'function') {
     return (root as any).getSelection() as Selection | null;
   }
   return window.getSelection();
@@ -39,8 +43,8 @@ export function selectionRangeIn(editor: HTMLElement): Range | null {
     const range = selection.getRangeAt(0);
     if (editor.contains(range.commonAncestorContainer)) return range.cloneRange();
   }
-  const root = editor.getRootNode();
-  if (root instanceof ShadowRoot) {
+  const root = editor.getRootNode?.();
+  if (isShadowRoot(root)) {
     const range = composedRangeIn(root);
     if (range && editor.contains(range.commonAncestorContainer)) return range;
   }
@@ -69,8 +73,8 @@ export function eventOrigin(event: Event): Node | null {
  */
 export function activeSelection(): Selection | null {
   if (typeof window === 'undefined') return null;
-  const root = deepActiveElement()?.getRootNode();
-  if (root instanceof ShadowRoot && typeof (root as any).getSelection === 'function') {
+  const root = deepActiveElement()?.getRootNode?.();
+  if (isShadowRoot(root) && typeof (root as any).getSelection === 'function') {
     const inner = (root as any).getSelection() as Selection | null;
     if (inner && inner.rangeCount > 0 && root.contains(inner.getRangeAt(0).startContainer)) return inner;
   }

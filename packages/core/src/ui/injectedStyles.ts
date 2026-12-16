@@ -11,6 +11,10 @@
 // The state lives on globalThis under Symbol.for keys, so the copies of this file in @editora/core and
 // @editora/plugins share it. A copy of packages/plugins/shared/injectedStyles.ts: keep the two the same.
 
+/** `instanceof ShadowRoot` throws where ShadowRoot is not defined (older jsdom, some test setups). */
+const isShadowRoot = (node: unknown): node is ShadowRoot =>
+  typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot;
+
 export const EDITORA_STYLE_ATTR = 'data-editora-style';
 
 interface SharedState {
@@ -158,7 +162,7 @@ function copyInto(root: ShadowRoot, style: HTMLStyleElement): void {
 function syncAll(): void {
   const shared = state();
   const styles = Array.from(document.querySelectorAll<HTMLStyleElement>(`style[${EDITORA_STYLE_ATTR}]`)).filter(
-    (style) => !(style.getRootNode() instanceof ShadowRoot),
+    (style) => !isShadowRoot(style.getRootNode?.()),
   );
   for (const root of Array.from(shared.roots)) {
     if (!root.host.isConnected) continue;
@@ -198,5 +202,5 @@ export function shareStylesWith(root: ShadowRoot): () => void {
 /** Shares Editora's styles with the shadow root `node` is in, if any. */
 export function shareStylesWithRootOf(node: Node | null | undefined): () => void {
   const root = node?.getRootNode?.();
-  return root instanceof ShadowRoot ? shareStylesWith(root) : () => {};
+  return isShadowRoot(root) ? shareStylesWith(root) : () => {};
 }
