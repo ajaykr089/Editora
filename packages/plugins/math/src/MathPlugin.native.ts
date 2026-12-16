@@ -33,7 +33,7 @@ const MATH_TEMPLATES = {
     { name: 'Square Root', formula: '<msqrt><mi>x</mi></msqrt>', description: 'Square root' },
     { name: 'Power', formula: '<msup><mi>x</mi><mn>2</mn></msup>', description: 'Exponent/power' },
     { name: 'Subscript', formula: '<msub><mi>x</mi><mi>sub</mi></msub>', description: 'Subscript' },
-    { name: 'Parentheses', formula: '<mfenced open="(" close=")"><mi>a</mi><mo>+</mo><mi>b</mi></mfenced>', description: 'Grouped expression' },
+    { name: 'Parentheses', formula: '<mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow>', description: 'Grouped expression' },
   ],
 };
 
@@ -69,8 +69,41 @@ const MATHML_ATTRIBUTES = new Set([
  * "MathML" would otherwise run. Parsing happens in an inert DOMParser document so nothing
  * executes while it is being inspected.
  */
+/**
+ * `<mfenced>` is not part of MathML Core: Chrome and Edge draw its contents without the fences, so `(a+b)` showed as
+ * `a+b`. It is written out as the `<mrow>` with `<mo>` fences and separators it stands for, which every browser draws.
+ */
+const expandMfenced = (doc: Document, fenced: Element): void => {
+  const ns = fenced.namespaceURI || 'http://www.w3.org/1998/Math/MathML';
+  const operator = (text: string): Element => {
+    const mo = doc.createElementNS(ns, 'mo');
+    mo.textContent = text;
+    return mo;
+  };
+  const open = fenced.getAttribute('open') ?? '(';
+  const close = fenced.getAttribute('close') ?? ')';
+  const items = Array.from(fenced.children);
+  // By the definition a comma goes between every two items, but this plugin's own template used to write
+  // <mfenced><mi>a</mi><mo>+</mo><mi>b</mi></mfenced> for (a+b): items that bring their own operators get none.
+  const defaultSeparators = items.some((item) => item.localName === 'mo') ? '' : ',';
+  const separators = Array.from((fenced.getAttribute('separators') ?? defaultSeparators).replace(/\s+/g, ''));
+  const row = doc.createElementNS(ns, 'mrow');
+  if (open) row.appendChild(operator(open));
+  // With several items they are grouped in an inner row, as the MathML 3 definition of <mfenced> does.
+  const inner = items.length > 1 ? doc.createElementNS(ns, 'mrow') : row;
+  items.forEach((item, index) => {
+    if (index > 0 && separators.length) inner.appendChild(operator(separators[Math.min(index - 1, separators.length - 1)]));
+    inner.appendChild(item);
+  });
+  if (inner !== row) row.appendChild(inner);
+  if (close) row.appendChild(operator(close));
+  fenced.replaceWith(row);
+};
+
 const sanitizeMathMl = (markup: string): string => {
   const doc = new DOMParser().parseFromString(`<body>${markup}</body>`, 'text/html');
+  // Innermost first, so a fence inside a fence is expanded before the one around it moves it.
+  Array.from(doc.body.querySelectorAll('mfenced')).reverse().forEach((fenced) => expandMfenced(doc, fenced));
 
   const clean = (node: Node): void => {
     Array.from(node.childNodes).forEach((child) => {
@@ -101,6 +134,20 @@ declare global {
     __mathPluginObjectSelectionInitialized?: boolean;
   }
 }
+
+/**
+ * The format a formula is plainly written in when it is not the selected one: MathML markup (it starts with a
+ * MathML tag) in LaTeX mode, or LaTeX (a command and no markup at all) in MathML mode. Null when it may well be
+ * the selected format.
+ */
+const looksLikeOtherFormat = (formula: string, format: 'latex' | 'mathml'): 'latex' | 'mathml' | null => {
+  const text = formula.trim();
+  if (format === 'latex') {
+    const tag = /^<\s*([a-z][a-z0-9]*)/i.exec(text);
+    return tag && MATHML_ELEMENTS.has(tag[1].toLowerCase()) ? 'mathml' : null;
+  }
+  return !text.includes('<') && /\\[a-zA-Z]+|[\^_]\{/.test(text) ? 'latex' : null;
+};
 
 const getKatex = (): any => (window as any).katex ?? katexInstance;
 
@@ -450,6 +497,9 @@ const showMathDialog = async (
 
   let currentFormat: 'latex' | 'mathml' = initialData?.format || 'latex';
   let currentFormula = initialData?.formula || '';
+  // What was typed in each format: switching format shows that format's own formula, not the other's text.
+  const formulaByFormat: Record<'latex' | 'mathml', string> = { latex: '', mathml: '' };
+  formulaByFormat[currentFormat] = currentFormula;
   const currentInline = initialData?.inline !== false;
   let previewRaf: number | null = null;
   let lastPreviewSignature = '';
@@ -504,6 +554,12 @@ const showMathDialog = async (
   const formatRadios = dialog.querySelectorAll('input[name="format"]') as NodeListOf<HTMLInputElement>;
   const inlineCb = dialog.querySelector('#inline-cb') as HTMLInputElement;
   const insertBtn = dialog.querySelector('#insert-btn') as HTMLButtonElement;
+  // A disabled Insert looked exactly like an enabled one.
+  const setInsertEnabled = (enabled: boolean) => {
+    insertBtn.disabled = !enabled;
+    insertBtn.style.opacity = enabled ? '' : '0.5';
+    insertBtn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+  };
   const closeBtn = dialog.querySelector('.close-btn') as HTMLButtonElement;
   const cancelBtn = dialog.querySelector('.cancel-btn') as HTMLButtonElement;
 
@@ -534,11 +590,21 @@ const showMathDialog = async (
     
     if (!formula) {
       previewArea.innerHTML = `<span style="color: ${palette.previewText};">Enter a formula to see preview</span>`;
-      insertBtn.disabled = true;
+      setInsertEnabled(false);
       return;
     }
 
-    insertBtn.disabled = false;
+    // MathML typed (or left over) in LaTeX mode was rendered as a LaTeX string of tag names, and LaTeX in
+    // MathML mode as plain text; either could be inserted as such.
+    const otherFormat = looksLikeOtherFormat(formula, currentFormat);
+    if (otherFormat) {
+      setInsertEnabled(false);
+      const otherName = otherFormat === 'mathml' ? 'MathML' : 'LaTeX';
+      previewArea.innerHTML = `<span style="color: ${palette.previewText};">This looks like ${otherName}. </span><button type="button" data-switch-format="${otherFormat}" style="padding: 4px 10px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; color: ${palette.templateBtnText}; cursor: pointer; font-size: 13px;">Switch to ${otherName}</button>`;
+      return;
+    }
+
+    setInsertEnabled(true);
 
     try {
       if (currentFormat === 'latex') {
@@ -629,12 +695,13 @@ const showMathDialog = async (
     if (!button) return;
     formulaInput.value = decodeFormulaAttr(button.getAttribute('data-formula') || '');
     currentFormula = formulaInput.value;
+    formulaByFormat[currentFormat] = currentFormula;
     schedulePreview();
   });
 
   const insertMath = () => {
     const formula = formulaInput.value.trim();
-    if (!formula) return;
+    if (!formula || looksLikeOtherFormat(formula, currentFormat)) return;
 
     const mathData = { formula, format: currentFormat, inline: inlineCb.checked };
     const mathEl = mathData.inline ? document.createElement('span') : document.createElement('div');
@@ -694,17 +761,38 @@ const showMathDialog = async (
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDialog(); });
   document.addEventListener('keydown', handleEscape, true);
 
+  const setFormat = (format: 'latex' | 'mathml', keepFormula: boolean) => {
+    if (format === currentFormat) return;
+    formulaByFormat[currentFormat] = formulaInput.value;
+    currentFormat = format;
+    formatRadios.forEach((radio) => {
+      radio.checked = radio.value === format;
+    });
+    // Switching to the format a formula was recognised as keeps it; a plain switch shows that format's own.
+    if (keepFormula) formulaByFormat[format] = formulaInput.value;
+    formulaInput.value = formulaByFormat[format];
+    currentFormula = formulaInput.value;
+    lastPreviewSignature = '';
+    updateTemplates();
+    schedulePreview();
+  };
+
   formatRadios.forEach(radio => {
     radio.addEventListener('change', (e) => {
-      currentFormat = (e.target as HTMLInputElement).value as 'latex' | 'mathml';
-      lastPreviewSignature = '';
-      updateTemplates();
-      schedulePreview();
+      setFormat((e.target as HTMLInputElement).value as 'latex' | 'mathml', false);
     });
+  });
+
+  previewArea.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest('button[data-switch-format]') as HTMLButtonElement | null;
+    if (!button) return;
+    setFormat(button.getAttribute('data-switch-format') as 'latex' | 'mathml', true);
+    formulaInput.focus();
   });
 
   formulaInput.addEventListener('input', () => {
     currentFormula = formulaInput.value;
+    formulaByFormat[currentFormat] = currentFormula;
     schedulePreview();
   });
 
@@ -715,6 +803,7 @@ const showMathDialog = async (
     }
   });
 
+  setInsertEnabled(false);
   updateTemplates();
   schedulePreview();
   formulaInput.focus();

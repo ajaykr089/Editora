@@ -182,3 +182,86 @@ describe('loading KaTeX', () => {
     expect(attempts).toBe(2);
   });
 });
+
+describe('switching between LaTeX and MathML', () => {
+  const field = (dialog: HTMLElement) => dialog.querySelector('#formula-input') as HTMLTextAreaElement;
+  const preview = (dialog: HTMLElement) => dialog.querySelector('#preview-area') as HTMLElement;
+  const insert = (dialog: HTMLElement) => dialog.querySelector('#insert-btn') as HTMLButtonElement;
+  const choose = (dialog: HTMLElement, format: 'latex' | 'mathml') => {
+    const radio = dialog.querySelector(`input[name="format"][value="${format}"]`) as HTMLInputElement;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    vi.advanceTimersByTime(50);
+  };
+  const type = (dialog: HTMLElement, formula: string) => {
+    field(dialog).value = formula;
+    field(dialog).dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(50);
+  };
+  const template = (dialog: HTMLElement, name: string) => {
+    Array.from(dialog.querySelectorAll<HTMLButtonElement>('#templates-grid button'))
+      .find((button) => button.textContent?.includes(name))!
+      .click();
+    vi.advanceTimersByTime(50);
+  };
+
+  it('shows each format its own formula, so MathML is not rendered as LaTeX', async () => {
+    const dialog = await open();
+    type(dialog, '\\frac{a}{b}');
+    choose(dialog, 'mathml');
+    expect(field(dialog).value).toBe('');
+    template(dialog, 'Parentheses');
+    choose(dialog, 'latex');
+    expect(field(dialog).value).toBe('\\frac{a}{b}');
+    choose(dialog, 'mathml');
+    expect(field(dialog).value).toContain('<mrow>');
+  });
+
+  it('offers to switch, and does not insert, when MathML is typed in LaTeX mode', async () => {
+    const dialog = await open();
+    type(dialog, '<mfrac><mi>a</mi><mi>b</mi></mfrac>');
+    expect(preview(dialog).textContent).toMatch(/looks like MathML/);
+    expect(insert(dialog).disabled).toBe(true);
+    insert(dialog).disabled = false;
+    insert(dialog).click();
+    expect(editor.querySelector('[data-math-formula]')).toBeNull();
+
+    (preview(dialog).querySelector('button[data-switch-format]') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(50);
+    expect((dialog.querySelector('input[value="mathml"]') as HTMLInputElement).checked).toBe(true);
+    expect(field(dialog).value).toBe('<mfrac><mi>a</mi><mi>b</mi></mfrac>');
+    expect(preview(dialog).querySelector('mfrac')).not.toBeNull();
+    expect(insert(dialog).disabled).toBe(false);
+  });
+
+  it('offers to switch when LaTeX is typed in MathML mode', async () => {
+    const dialog = await open();
+    choose(dialog, 'mathml');
+    type(dialog, '\\sqrt{x}');
+    expect(preview(dialog).textContent).toMatch(/looks like LaTeX/);
+    expect(insert(dialog).disabled).toBe(true);
+  });
+
+  it('still takes a LaTeX formula with a less-than sign', async () => {
+    const dialog = await open();
+    type(dialog, 'a < b');
+    expect(preview(dialog).textContent).not.toMatch(/looks like/);
+    expect(insert(dialog).disabled).toBe(false);
+  });
+
+  it('draws parentheses: the MathML template and old <mfenced> formulas use rows with fences', async () => {
+    const dialog = await open();
+    choose(dialog, 'mathml');
+    template(dialog, 'Parentheses');
+    expect(field(dialog).value).not.toContain('mfenced');
+
+    type(dialog, '<mfenced open="[" close="]"><mi>a</mi><mi>b</mi></mfenced>');
+    const area = preview(dialog);
+    expect(area.querySelector('mfenced')).toBeNull();
+    expect(Array.from(area.querySelectorAll('mo')).map((mo) => mo.textContent)).toEqual(['[', ',', ']']);
+
+    // What the old template wrote: its own + between the items, so no commas are added.
+    type(dialog, '<mfenced open="(" close=")"><mi>a</mi><mo>+</mo><mi>b</mi></mfenced>');
+    expect(preview(dialog).textContent).toBe('(a+b)');
+  });
+});
