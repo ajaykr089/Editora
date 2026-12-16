@@ -1,12 +1,14 @@
 ---
 title: Editora Documentation
-description: Official documentation for the Editora ecosystem covering editor runtime, React integration, plugins, themes, icons, and UI packages.
+description: Docs for Editora, a free MIT rich text editor with comments, track changes, Word and PDF export built in, for React, Vue, Next.js and plain HTML, plus a UI kit.
 keywords: [editora, documentation, ecosystem, editor, react, plugins]
 ---
 
 # Editora Documentation
 
-Official documentation for the Editora ecosystem covering editor runtime, React integration, plugins, themes, icons, and UI packages.
+Editora is a free, MIT-licensed rich text editor with the features other editors charge for built in: [comments](./plugins/comments.md), track changes, [Word import and export](./content-tools/docx.md), [PDF export](./content-tools/pdf.md) and [cleanup of pastes from Word](./content-tools/paste-cleaner.md). No license key, no editor-load limits. It works in React, Vue, Angular, Svelte and plain HTML, and comes with a UI kit built on the same design tokens.
+
+**Set it up:** [Next.js](./tutorials/nextjs-rich-text-editor.md) · [React with comments and track changes](./tutorials/react-editor-comments-track-changes.md) · [Vue](./tutorials/vue-rich-text-editor.md) · [HTML forms (Laravel, Django, Rails)](./tutorials/html-rich-text-editor.md) · [Quick start](./getting-started/quick-start.md)
 
 :::tip New
 In the editor: [find and replace](./plugins/find-replace.md) and [Markdown typing shortcuts](./plugins/markdown-shortcuts.md).
@@ -16,7 +18,7 @@ In the UI kit: 26 new components, 21 headless hooks, `asChild`, 13 copyable bloc
 
 ## Coming from another editor?
 
-Side-by-side comparisons with licences, prices and setup code, including when the other editor is the better choice: [TinyMCE vs Tiptap](./compare/tinymce-vs-tiptap.md), [TinyMCE vs CKEditor 5](./compare/tinymce-vs-ckeditor.md), [TinyMCE vs Lexical](./compare/tinymce-vs-lexical.md), [Lexical vs Tiptap](./compare/lexical-vs-tiptap.md) and [CKEditor vs Quill](./compare/ckeditor-vs-quill.md), or the alternatives to [TinyMCE](./compare/tinymce-alternatives.md), [Tiptap](./compare/tiptap-alternatives.md) and [CKEditor](./compare/ckeditor-alternatives.md).
+Side-by-side comparisons with licences, prices and setup code, including when the other editor is the better choice: [TinyMCE vs Tiptap](./compare/tinymce-vs-tiptap.md), [TinyMCE vs CKEditor 5](./compare/tinymce-vs-ckeditor.md), [TinyMCE vs Lexical](./compare/tinymce-vs-lexical.md), [Lexical vs Tiptap](./compare/lexical-vs-tiptap.md) and [CKEditor vs Quill](./compare/ckeditor-vs-quill.md), the [free alternatives to TinyMCE's premium plugins](./compare/tinymce-premium-plugins-free-alternatives.md), or the alternatives to [TinyMCE](./compare/tinymce-alternatives.md), [Tiptap](./compare/tiptap-alternatives.md) and [CKEditor](./compare/ckeditor-alternatives.md).
 
 ## Ecosystem packages
 

@@ -14,6 +14,11 @@ CKEditor vs Quill: https://docs.editorakit.dev/docs/compare/ckeditor-vs-quill
 TinyMCE alternatives: https://docs.editorakit.dev/docs/compare/tinymce-alternatives
 Tiptap alternatives: https://docs.editorakit.dev/docs/compare/tiptap-alternatives
 CKEditor alternatives: https://docs.editorakit.dev/docs/compare/ckeditor-alternatives
+TinyMCE premium plugins, free alternatives: https://docs.editorakit.dev/docs/compare/tinymce-premium-plugins-free-alternatives
+Editor in Next.js (App Router): https://docs.editorakit.dev/docs/tutorials/nextjs-rich-text-editor
+Editor in Vue 3: https://docs.editorakit.dev/docs/tutorials/vue-rich-text-editor
+Editor in an HTML form (Laravel, Django, Rails): https://docs.editorakit.dev/docs/tutorials/html-rich-text-editor
+React editor with comments and track changes: https://docs.editorakit.dev/docs/tutorials/react-editor-comments-track-changes
 Prompt Pack: https://docs.editorakit.dev/docs/editora-prompts
 What's new (UI kit 0.9, CLI 1.4): https://docs.editorakit.dev/docs/whats-new
 Tutorials: https://docs.editorakit.dev/docs/category/tutorials
