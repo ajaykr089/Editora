@@ -2,6 +2,7 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -111,7 +112,7 @@ const getKatex = (): any => (window as any).katex ?? katexInstance;
  */
 const ensureKatexStyles = (css: string | null, version: string): void => {
   if (css && !document.getElementById('rte-katex-layout')) {
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = 'rte-katex-layout';
     // The @font-face rules point at font files next to the original stylesheet; they cannot resolve from here.
     style.textContent = css.replace(/@font-face\s*\{[^}]*\}/g, '');
@@ -279,7 +280,7 @@ const deleteSelectedMathElement = (): boolean => {
 const injectMathObjectSelectionStyles = (): void => {
   if (document.getElementById('math-object-selection-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'math-object-selection-styles';
   style.textContent = `
     .math-object-selected {

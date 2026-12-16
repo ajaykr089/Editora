@@ -1,3 +1,4 @@
+import { createStyleElement } from './injectedStyles';
 import { activeSelection } from './shadowSelection';
 /**
  * Shared helpers for plugin dialogs.
@@ -54,7 +55,7 @@ const DIALOG_BASE_STYLE_ID = 'rte-dialog-base-styles';
 function injectDialogBaseStyles(): void {
   if (typeof document === 'undefined' || document.getElementById(DIALOG_BASE_STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = DIALOG_BASE_STYLE_ID;
   style.textContent = `
     [data-rte-dialog] {

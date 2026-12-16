@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -249,7 +250,7 @@ function injectMergeTagStyles(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'merge-tag-plugin-styles';
   style.textContent = `
     .rte-merge-tag-overlay {

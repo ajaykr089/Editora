@@ -49,6 +49,11 @@ export interface RichTextEditorProps {
   ariaDescribedBy?: string;
   /** Marks the content as invalid (aria-invalid), for a form that found a problem with it. Pair it with ariaDescribedBy pointing at the message. */
   ariaInvalid?: boolean;
+  /**
+   * The nonce of the page's Content-Security-Policy, for the <style> elements the editor and its plugins add. Needed
+   * when the policy has no 'unsafe-inline' for styles; a `<meta property="csp-nonce" nonce="...">` tag works too.
+   */
+  nonce?: string;
   onChange?: (html: string) => void;
   onInit?: (editor: EditorAPI) => void;
   onDestroy?: () => void;

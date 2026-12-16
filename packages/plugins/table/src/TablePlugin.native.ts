@@ -13,6 +13,7 @@ import {
   type CellFactory,
 } from './tableGrid';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -835,7 +836,7 @@ function ensureTableToolbarStylesInjected(): void {
   }
   tableStylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-table-toolbar-styles';
   style.textContent = `
     .rte-table-toolbar {

@@ -3,6 +3,7 @@ import { notify } from '../../shared/notify';
 import type { Plugin } from '@editora/core';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -245,7 +246,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   
   // Add animation keyframes
   if (!document.getElementById('rte-anchor-dialog-styles')) {
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = 'rte-anchor-dialog-styles';
     style.textContent = `
       @keyframes rte-anchor-dialog-appear {
@@ -605,7 +606,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
 function addAnchorStyles() {
   if (document.getElementById('rte-anchor-styles')) return;
   
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-anchor-styles';
   style.textContent = `
     .rte-anchor {

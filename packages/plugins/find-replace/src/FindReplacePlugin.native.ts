@@ -8,6 +8,7 @@ import {
   type FindOptions,
   type TextMatch,
 } from './search';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 export interface FindReplaceLabels {
@@ -189,7 +190,7 @@ const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(
 
 function ensureStyles(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
-  const style = doc.createElement('style');
+  const style = doc === document ? createStyleElement() : doc.createElement('style');
   style.id = STYLE_ID;
   style.textContent = STYLES;
   doc.head.appendChild(style);

@@ -1,3 +1,4 @@
+import { createStyleElement } from '../injectedStyles';
 import { Dialog } from '../Dialog';
 
 /**
@@ -14,52 +15,7 @@ export interface MathDialogOptions {
   onSubmit: (data: { latex: string; display: 'inline' | 'block' }) => void;
 }
 
-export class MathDialog {
-  private dialog: Dialog;
-  private latexInput: HTMLTextAreaElement;
-  private previewDiv: HTMLDivElement;
-  private displayTypeSelect: HTMLSelectElement;
-  private onSubmit: (data: { latex: string; display: 'inline' | 'block' }) => void;
-
-  constructor(options: MathDialogOptions) {
-    this.onSubmit = options.onSubmit;
-
-    // Create dialog content
-    const content = this.createContent();
-
-    // Initialize dialog
-    this.dialog = new Dialog({
-      title: 'Insert Math Equation',
-      content,
-      buttons: [
-        {
-          label: 'Cancel',
-          onClick: () => this.dialog.close()
-        },
-        {
-          label: 'Insert',
-          onClick: () => this.handleSubmit(),
-          primary: true
-        }
-      ]
-    });
-
-    // Get references to form elements
-    this.latexInput = content.querySelector('#math-latex') as HTMLTextAreaElement;
-    this.previewDiv = content.querySelector('#math-preview') as HTMLDivElement;
-    this.displayTypeSelect = content.querySelector('#math-display-type') as HTMLSelectElement;
-
-    // Add event listeners
-    this.latexInput.addEventListener('input', () => this.updatePreview());
-  }
-
-  private createContent(): HTMLElement {
-    const container = document.createElement('div');
-    container.className = 'math-dialog-content';
-    container.style.minWidth = '500px';
-
-    container.innerHTML = `
-      <style>
+const MATH_DIALOG_STYLES = `
         .math-dialog-content {
           display: flex;
           flex-direction: column;
@@ -125,7 +81,63 @@ export class MathDialog {
           border-radius: 4px;
           font-size: 14px;
         }
-      </style>
+`;
+
+/** Its CSS goes in once, as a style element that carries the page's CSP nonce (an inline <style> was blocked). */
+function injectMathDialogStyles(): void {
+  if (document.getElementById('editora-math-dialog-styles')) return;
+  const style = createStyleElement();
+  style.id = 'editora-math-dialog-styles';
+  style.textContent = MATH_DIALOG_STYLES;
+  document.head.appendChild(style);
+}
+
+export class MathDialog {
+  private dialog: Dialog;
+  private latexInput: HTMLTextAreaElement;
+  private previewDiv: HTMLDivElement;
+  private displayTypeSelect: HTMLSelectElement;
+  private onSubmit: (data: { latex: string; display: 'inline' | 'block' }) => void;
+
+  constructor(options: MathDialogOptions) {
+    this.onSubmit = options.onSubmit;
+
+    // Create dialog content
+    const content = this.createContent();
+
+    // Initialize dialog
+    this.dialog = new Dialog({
+      title: 'Insert Math Equation',
+      content,
+      buttons: [
+        {
+          label: 'Cancel',
+          onClick: () => this.dialog.close()
+        },
+        {
+          label: 'Insert',
+          onClick: () => this.handleSubmit(),
+          primary: true
+        }
+      ]
+    });
+
+    // Get references to form elements
+    this.latexInput = content.querySelector('#math-latex') as HTMLTextAreaElement;
+    this.previewDiv = content.querySelector('#math-preview') as HTMLDivElement;
+    this.displayTypeSelect = content.querySelector('#math-display-type') as HTMLSelectElement;
+
+    // Add event listeners
+    this.latexInput.addEventListener('input', () => this.updatePreview());
+  }
+
+  private createContent(): HTMLElement {
+    injectMathDialogStyles();
+    const container = document.createElement('div');
+    container.className = 'math-dialog-content';
+    container.style.minWidth = '500px';
+
+    container.innerHTML = `
 
       <div class="math-form-group">
         <label for="math-latex">LaTeX Expression:</label>

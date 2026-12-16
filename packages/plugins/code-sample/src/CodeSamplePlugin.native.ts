@@ -3,6 +3,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -398,7 +399,7 @@ function createCodeSampleDialog(
 
   // Add keyframe animations
   if (!document.getElementById('rte-code-sample-animations')) {
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = 'rte-code-sample-animations';
     style.textContent = `
       @keyframes rte-code-sample-fade-in {
@@ -432,7 +433,7 @@ const CODE_BLOCK_SELECTOR = 'pre.rte-code-block, pre[data-type="code-block"]';
 function injectCodeBlockStyles(): void {
   if (document.getElementById('rte-code-sample-block-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-code-sample-block-styles';
   style.textContent = `
     pre.rte-code-block[data-lang]::after {

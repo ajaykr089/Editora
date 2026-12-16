@@ -1,13 +1,14 @@
 import type { Awareness } from 'y-protocols/awareness';
 import type { CollaborationUser, CursorState } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
 
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .editora-collab-caret {

@@ -7,6 +7,7 @@ import {
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -155,7 +156,7 @@ function injectStyles() {
     return; // Already injected
   }
 
-  const styleElement = document.createElement('style');
+  const styleElement = createStyleElement();
   styleElement.id = 'rte-bg-color-picker-styles';
   styleElement.textContent = `
     .rte-bg-color-picker {

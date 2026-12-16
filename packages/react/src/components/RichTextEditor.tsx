@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useRef } from 'react';
-import { Editor, PluginManager, Plugin, sanitizeInputHTML, getCleanEditorHTML } from '@editora/core';
+import { Editor, PluginManager, Plugin, sanitizeInputHTML, getCleanEditorHTML, setStyleNonce, shareStylesWithRootOf } from '@editora/core';
 import { StatusBar } from '@editora/core';
 import { Toolbar } from './Toolbar';
 import { EditorContent } from './EditorContent';
@@ -69,6 +69,9 @@ if (typeof window !== 'undefined') {
 }
 
 const EditorCore: React.FC<RichTextEditorProps> = (props) => {
+  // Before any style is added (and styles added earlier are added again with it). Browser only: a server render
+  // must not leave one request's nonce for the next.
+  if (props.nonce && typeof document !== 'undefined') setStyleNonce(props.nonce);
   const config = useMemo(() => mergeConfig(props), [
     props.id,
     props.className,
@@ -165,6 +168,9 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
       if (root[EDITOR_PLUGINS] === config.plugins) delete root[EDITOR_PLUGINS];
     };
   }, [config.plugins]);
+
+  // Styles added to the page's head do not reach an editor inside a shadow root: copy them in.
+  useEffect(() => shareStylesWithRootOf(editorContainerRef.current), []);
 
   // Declared before the effects below so the init hooks still run before onInit.
   useEffect(() => {

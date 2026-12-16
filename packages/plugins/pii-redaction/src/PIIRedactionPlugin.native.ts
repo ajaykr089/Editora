@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
@@ -1433,7 +1434,7 @@ function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | nul
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},

@@ -4,6 +4,7 @@
  */
 
 import { EditorExtension, EditorCore, BracketMatch, Position } from '../types';
+import { createStyleElement } from '../injectedStyles';
 
 let BRACKET_MATCH_INSTANCE_COUNTER = 0;
 
@@ -271,7 +272,7 @@ export class BracketMatchingExtension implements EditorExtension {
     if (typeof document === 'undefined') return;
     if (document.getElementById(this.highlightStyleId)) return;
 
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = this.highlightStyleId;
     style.textContent = `
       ::highlight(${this.highlightName}) {

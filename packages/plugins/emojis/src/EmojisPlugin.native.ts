@@ -4,6 +4,7 @@ import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { emojisSets, descriptions, type EmojiCategory } from './Constants';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -330,7 +331,7 @@ function isDarkThemeContext(editorContent?: HTMLElement | null): boolean {
 function injectEmojiDialogStyles(): void {
   if (document.getElementById('emojis-dialog-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'emojis-dialog-styles';
   style.textContent = `
     .emojis-overlay {

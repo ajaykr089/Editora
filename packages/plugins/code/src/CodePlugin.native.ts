@@ -17,6 +17,7 @@ import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { formatSourceHtml, removeFormattingWhitespace } from './sourceFormat';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
@@ -605,7 +606,7 @@ export const CodePlugin = (): Plugin => ({
         overlay.appendChild(dialog);
 
         if (!document.getElementById("rte-source-editor-styles")) {
-          const style = document.createElement("style");
+          const style = createStyleElement();
           style.id = "rte-source-editor-styles";
           style.textContent = SOURCE_EDITOR_CSS;
           document.head.appendChild(style);

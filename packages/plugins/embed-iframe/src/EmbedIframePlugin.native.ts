@@ -1,6 +1,7 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -310,7 +311,7 @@ function deleteSelectedIframeObject(): boolean {
 function injectEmbedObjectSelectionStyles(): void {
   if (document.getElementById('embed-iframe-object-selection-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'embed-iframe-object-selection-styles';
   style.textContent = `
     .rte-selected-embed-object {
@@ -892,7 +893,7 @@ function injectEmbedDialogStyles(): void {
   injectEmbedObjectSelectionStyles();
   if (document.getElementById('embed-iframe-dialog-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'embed-iframe-dialog-styles';
   style.textContent = `
     /* Embed Iframe Dialog Styles */

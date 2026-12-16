@@ -8,6 +8,8 @@
 //
 // packages/core/src/ui/overlayHost.ts is a copy for core's own dialogs: keep the two the same.
 
+import { EDITORA_UI_ATTR, watchBlockedStyleAttributes } from './injectedStyles';
+
 const LAYER_ATTR = 'data-editora-overlay-layer';
 
 function deepActiveElement(): Element | null {
@@ -262,7 +264,10 @@ export function mountOverlay<T extends HTMLElement>(element: T, anchor?: Node | 
     element.removeAttribute(ORPHAN_ATTR);
     element.style.display = '';
   }
+  element.setAttribute(EDITORA_UI_ATTR, '');
   if (element.parentNode !== host) host.appendChild(element);
+  // Under a strict style policy its style attributes are applied again (see watchBlockedStyleAttributes).
+  watchBlockedStyleAttributes();
   const owner = editorRootOf(from);
   if (owner) track(element, owner);
   return element;

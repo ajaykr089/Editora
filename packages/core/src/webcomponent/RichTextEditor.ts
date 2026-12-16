@@ -21,6 +21,7 @@ import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsFor
 
 // Import styles
 import styles from './styles.css?inline';
+import { createStyleElement, setStyleNonce, shareStylesWithRootOf } from '../ui/injectedStyles';
 import { activeSelection } from '../ui/shadowSelection';
 
 // Global plugin registry for the web component
@@ -172,7 +173,7 @@ function installGlobalCommandBridge(): void {
 function injectStyles(): void {
   const styleId = 'editora-webcomponent-styles';
   if (!document.getElementById(styleId)) {
-    const styleElement = document.createElement('style');
+    const styleElement = createStyleElement();
     styleElement.id = styleId;
     styleElement.textContent = styles;
     document.head.appendChild(styleElement);
@@ -359,6 +360,12 @@ export class RichTextEditorElement extends ElementBase {
    */
   connectedCallback(): void {
     this.hasConnected = true;
+    // A page with a strict Content-Security-Policy passes its nonce on the element: <editora-editor nonce="...">.
+    // Styles added before it was known are added again with it.
+    if (this.nonce) setStyleNonce(this.nonce);
+    // Inside a shadow root, the styles Editora adds to the page's head are copied in, or its panels are unstyled.
+    this.unshareStyles?.();
+    this.unshareStyles = shareStylesWithRootOf(this);
     // Resolve configuration
     this.config = this.resolveConfig();
     // Plugins load asynchronously: a form submitted before then still sends the starting content.
@@ -402,8 +409,12 @@ export class RichTextEditorElement extends ElementBase {
    * Called when element is removed from DOM
    */
   disconnectedCallback(): void {
+    this.unshareStyles?.();
+    this.unshareStyles = null;
     this.destroy();
   }
+
+  private unshareStyles: (() => void) | null = null;
 
   /**
    * Called when an observed attribute changes

@@ -3,6 +3,7 @@ import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHe
 import { COMMON_ENGLISH_WORDS } from './englishDictionary';
 import { getSuggestions as rankSuggestions } from './suggestions';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -126,7 +127,7 @@ function consumeCommandEditorContextEditor(): HTMLElement | null {
 function ensureSpellCheckStyles(): void {
   let style = document.getElementById(SPELLCHECK_STYLE_ID) as HTMLStyleElement | null;
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = SPELLCHECK_STYLE_ID;
     document.head.appendChild(style);
   }

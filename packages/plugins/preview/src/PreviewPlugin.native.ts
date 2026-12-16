@@ -2,6 +2,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -28,7 +29,7 @@ const injectStyles = (): void => {
   const styleId = 'rte-preview-plugin-styles';
   if (document.getElementById(styleId)) return;
   
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
     /* Preview Editor Dialog Styles */

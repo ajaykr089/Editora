@@ -6,6 +6,7 @@ import {
 } from '../../shared/trackChangesMarkup';
 import type { Plugin } from '@editora/core';
 import { findEditorPlugins } from '../../shared/editorPlugins';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
@@ -1164,7 +1165,7 @@ function ensureStylesInjected(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-track-changes-styles';
   style.textContent = `
     .rte-track-insert[data-track-change="insert"] {

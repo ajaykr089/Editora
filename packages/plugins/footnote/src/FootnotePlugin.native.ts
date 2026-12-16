@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
@@ -22,7 +23,7 @@ function injectFootnoteStyles(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'editora-footnote-plugin-styles';
   style.textContent = `
     .rte-footnote-ref {

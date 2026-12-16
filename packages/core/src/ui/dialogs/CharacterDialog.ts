@@ -1,3 +1,4 @@
+import { createStyleElement } from '../injectedStyles';
 import { Dialog } from '../Dialog';
 
 /**
@@ -14,59 +15,7 @@ export interface CharacterDialogOptions {
   onSelect: (character: string) => void;
 }
 
-export class CharacterDialog {
-  private dialog: Dialog;
-  private searchInput: HTMLInputElement;
-  private categorySelect: HTMLSelectElement;
-  private charactersGrid: HTMLDivElement;
-  private onSelect: (character: string) => void;
-
-  private readonly characters = {
-    common: ['©', '®', '™', '§', '¶', '†', '‡', '•', '‣', '⁃', '◦', '▪', '▫', '◊', '○', '●', '□', '■', '△', '▲', '▽', '▼', '◇', '◆', '★', '☆'],
-    arrows: ['←', '→', '↑', '↓', '↔', '↕', '⇐', '⇒', '⇑', '⇓', '⇔', '⇕', '⟵', '⟶', '⟷', '↖', '↗', '↘', '↙', '⇖', '⇗', '⇘', '⇙'],
-    currency: ['$', '€', '£', '¥', '₹', '₽', '₩', '₪', '₦', '฿', '₴', '₡', '₵', '₸', '₫', '₱', '₲', '₳', '₭'],
-    math: ['±', '×', '÷', '=', '≠', '≈', '≡', '≤', '≥', '<', '>', '∞', '∑', '∏', '∫', '∂', '√', '∛', '∜', '°', '′', '″', '∠', '∟', '⊥', '∥'],
-    greek: ['α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ', 'ν', 'ξ', 'ο', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω', 'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ'],
-    punctuation: ['\u201A', '\u201E', '\u201C', '\u201D', '\u2018', '\u2019', '«', '»', '‹', '›', '—', '–', '…', '·', '¡', '¿', '‰', '′', '″', '‴'],
-    superscript: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', '⁺', '⁻', '⁼', '⁽', '⁾', 'ⁿ', 'ⁱ'],
-    subscript: ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉', '₊', '₋', '₌', '₍', '₎']
-  };
-
-  constructor(options: CharacterDialogOptions) {
-    this.onSelect = options.onSelect;
-
-    const content = this.createContent();
-
-    this.dialog = new Dialog({
-      title: 'Insert Special Character',
-      content,
-      buttons: [
-        {
-          label: 'Close',
-          onClick: () => this.dialog.close()
-        }
-      ]
-    });
-
-    this.searchInput = content.querySelector('#char-search') as HTMLInputElement;
-    this.categorySelect = content.querySelector('#char-category') as HTMLSelectElement;
-    this.charactersGrid = content.querySelector('#char-grid') as HTMLDivElement;
-
-    // Add event listeners
-    this.searchInput.addEventListener('input', () => this.filterCharacters());
-    this.categorySelect.addEventListener('change', () => this.updateGrid());
-
-    // Initial render
-    this.updateGrid();
-  }
-
-  private createContent(): HTMLElement {
-    const container = document.createElement('div');
-    container.className = 'character-dialog-content';
-    container.style.minWidth = '500px';
-
-    container.innerHTML = `
-      <style>
+const CHARACTER_DIALOG_STYLES = `
         .character-dialog-content {
           display: flex;
           flex-direction: column;
@@ -125,7 +74,70 @@ export class CharacterDialog {
           color: #666;
           text-align: center;
         }
-      </style>
+`;
+
+/** Its CSS goes in once, as a style element that carries the page's CSP nonce (an inline <style> was blocked). */
+function injectCharacterDialogStyles(): void {
+  if (document.getElementById('editora-character-dialog-styles')) return;
+  const style = createStyleElement();
+  style.id = 'editora-character-dialog-styles';
+  style.textContent = CHARACTER_DIALOG_STYLES;
+  document.head.appendChild(style);
+}
+
+export class CharacterDialog {
+  private dialog: Dialog;
+  private searchInput: HTMLInputElement;
+  private categorySelect: HTMLSelectElement;
+  private charactersGrid: HTMLDivElement;
+  private onSelect: (character: string) => void;
+
+  private readonly characters = {
+    common: ['©', '®', '™', '§', '¶', '†', '‡', '•', '‣', '⁃', '◦', '▪', '▫', '◊', '○', '●', '□', '■', '△', '▲', '▽', '▼', '◇', '◆', '★', '☆'],
+    arrows: ['←', '→', '↑', '↓', '↔', '↕', '⇐', '⇒', '⇑', '⇓', '⇔', '⇕', '⟵', '⟶', '⟷', '↖', '↗', '↘', '↙', '⇖', '⇗', '⇘', '⇙'],
+    currency: ['$', '€', '£', '¥', '₹', '₽', '₩', '₪', '₦', '฿', '₴', '₡', '₵', '₸', '₫', '₱', '₲', '₳', '₭'],
+    math: ['±', '×', '÷', '=', '≠', '≈', '≡', '≤', '≥', '<', '>', '∞', '∑', '∏', '∫', '∂', '√', '∛', '∜', '°', '′', '″', '∠', '∟', '⊥', '∥'],
+    greek: ['α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ', 'ν', 'ξ', 'ο', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω', 'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ'],
+    punctuation: ['\u201A', '\u201E', '\u201C', '\u201D', '\u2018', '\u2019', '«', '»', '‹', '›', '—', '–', '…', '·', '¡', '¿', '‰', '′', '″', '‴'],
+    superscript: ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', '⁺', '⁻', '⁼', '⁽', '⁾', 'ⁿ', 'ⁱ'],
+    subscript: ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉', '₊', '₋', '₌', '₍', '₎']
+  };
+
+  constructor(options: CharacterDialogOptions) {
+    this.onSelect = options.onSelect;
+
+    const content = this.createContent();
+
+    this.dialog = new Dialog({
+      title: 'Insert Special Character',
+      content,
+      buttons: [
+        {
+          label: 'Close',
+          onClick: () => this.dialog.close()
+        }
+      ]
+    });
+
+    this.searchInput = content.querySelector('#char-search') as HTMLInputElement;
+    this.categorySelect = content.querySelector('#char-category') as HTMLSelectElement;
+    this.charactersGrid = content.querySelector('#char-grid') as HTMLDivElement;
+
+    // Add event listeners
+    this.searchInput.addEventListener('input', () => this.filterCharacters());
+    this.categorySelect.addEventListener('change', () => this.updateGrid());
+
+    // Initial render
+    this.updateGrid();
+  }
+
+  private createContent(): HTMLElement {
+    injectCharacterDialogStyles();
+    const container = document.createElement('div');
+    container.className = 'character-dialog-content';
+    container.style.minWidth = '500px';
+
+    container.innerHTML = `
 
       <div class="char-controls">
         <input 

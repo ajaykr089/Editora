@@ -380,6 +380,20 @@ export class RichTextEditorElement extends HTMLElement {
 }
 
 export function initWebComponent(): void;
+
+/**
+ * Sets the nonce of the page's Content-Security-Policy for the <style> elements Editora adds, for a policy without
+ * 'unsafe-inline' for styles. Styles added before it was set are added again with it. `<editora-editor nonce="...">`,
+ * the React `nonce` prop and a `<meta property="csp-nonce" nonce="...">` tag set it too.
+ */
+export function setStyleNonce(nonce: string | null | undefined): void;
+/** The nonce Editora's styles carry, if any. */
+export function getStyleNonce(): string | undefined;
+/**
+ * Copies the styles Editora adds to the page's head into the shadow root `node` is in (if any), now and as more
+ * are added. Editors do this themselves; returns the function that stops it.
+ */
+export function shareStylesWithRootOf(node: globalThis.Node | null | undefined): () => void;
 export function createEditor(options: unknown): VanillaAdapter;
 export function createPluginManager(): PluginManager;
 

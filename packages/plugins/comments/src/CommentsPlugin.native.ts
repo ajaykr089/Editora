@@ -16,6 +16,7 @@ import {
   type CommentsOptions,
 } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 interface CommentReply {
@@ -517,7 +518,7 @@ function updateOrphans(state: CommentsEditorState): void {
     return;
   }
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = ORPHAN_STYLE_ID;
     document.head.appendChild(style);
   }
@@ -673,7 +674,7 @@ function updateEmphasis(state: CommentsEditorState): void {
     return;
   }
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = EMPHASIS_STYLE_ID;
     document.head.appendChild(style);
   }
@@ -2214,7 +2215,7 @@ export function highlightComment(commentId: string, highlight: boolean): void {
 function ensurePanelStyles(): void {
   if (document.getElementById(COMMENTS_STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = COMMENTS_STYLE_ID;
   style.textContent = COMMENTS_CSS;
   document.head.appendChild(style);

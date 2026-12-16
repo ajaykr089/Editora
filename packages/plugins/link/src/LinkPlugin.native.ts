@@ -2,6 +2,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -140,7 +141,7 @@ const isDarkThemeFromRange = (range: Range | null): boolean => {
 const injectLinkDialogStyles = (): void => {
   if (document.getElementById('rte-link-dialog-theme-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-link-dialog-theme-styles';
   style.textContent = `
     .link-dialog-overlay.rte-theme-dark .link-dialog {

@@ -6,6 +6,7 @@ import {
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -457,7 +458,7 @@ function initTextColorPlugin(): void {
 
   // Add CSS styles
   if (!document.getElementById('text-color-plugin-styles')) {
-    const styleElement = document.createElement('style');
+    const styleElement = createStyleElement();
     styleElement.id = 'text-color-plugin-styles';
     styleElement.textContent = `
       .rte-inline-color-picker {

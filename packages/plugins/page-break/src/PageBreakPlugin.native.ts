@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -48,7 +49,7 @@ const BLOCK_TAGS = new Set([
 const injectStyles = (): void => {
   if (pageBreakStyles || typeof document === 'undefined') return;
 
-  pageBreakStyles = document.createElement('style');
+  pageBreakStyles = createStyleElement();
   pageBreakStyles.textContent = `
     .rte-page-break {
       display: block;

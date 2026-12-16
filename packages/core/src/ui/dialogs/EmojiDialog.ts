@@ -1,3 +1,4 @@
+import { createStyleElement } from '../injectedStyles';
 import { Dialog } from '../Dialog';
 
 /**
@@ -14,60 +15,7 @@ export interface EmojiDialogOptions {
   onSelect: (emoji: string) => void;
 }
 
-export class EmojiDialog {
-  private dialog: Dialog;
-  private searchInput: HTMLInputElement;
-  private categorySelect: HTMLSelectElement;
-  private emojisGrid: HTMLDivElement;
-  private onSelect: (emoji: string) => void;
-
-  private readonly emojis = {
-    popular: ['😀', '😃', '😄', '😁', '😊', '😍', '🤩', '😘', '😗', '😚', '😙', '🙂', '🤗', '🤔', '🤨', '😐', '😑', '😶', '🙄', '😏', '👍', '👎', '👌', '✌️', '🤞', '🤝', '👏', '🙌', '👋', '🤚', '✋', '🖐️', '🖖', '👊', '✊', '🤛', '🤜', '💪'],
-    smileys: ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔'],
-    emotions: ['😳', '😞', '😟', '😠', '😡', '🤬', '😔', '😕', '🙁', '😬', '🥺', '😣', '😖', '😫', '😩', '🥱', '😤', '😮', '😱', '😨', '😰', '😥', '😢', '😭', '😪', '😓', '🤤', '😴', '😷', '🤒'],
-    gestures: ['👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '👇', '☝️', '👋', '🤚', '✋', '🖐️', '🖖', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿'],
-    people: ['👶', '👧', '🧒', '👦', '👩', '🧑', '👨', '👵', '🧓', '👴', '👲', '👳', '🧕', '👮', '👷', '💂', '🕵️', '👩‍⚕️', '👨‍⚕️', '👩‍🎓', '👨‍🎓', '👩‍🏫', '👨‍🏫', '👩‍⚖️', '👨‍⚖️', '👩‍🌾', '👨‍🌾', '👩‍🍳', '👨‍🍳', '👩‍🔧'],
-    animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🙈', '🙉', '🙊', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺', '🐗'],
-    nature: ['🌵', '🎄', '🌲', '🌳', '🌴', '🌱', '🌿', '☘️', '🍀', '🎍', '🎋', '🍃', '🍂', '🍁', '🍄', '🌾', '💐', '🌷', '🌹', '🥀', '🌺', '🌸', '🌼', '🌻', '🌞', '🌝', '🌛', '🌜', '⭐', '🌟'],
-    food: ['🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🍈', '🍒', '🍑', '🥭', '🍍', '🥥', '🥝', '🍅', '🍆', '🥑', '🥦', '🥬', '🥒', '🌶️', '🌽', '🥕', '🧄', '🧅', '🥔', '🍠', '🥐'],
-    objects: ['⌚', '📱', '💻', '⌨️', '🖥️', '🖨️', '🖱️', '🕹️', '💾', '💿', '📀', '📷', '📹', '🎥', '📞', '☎️', '📟', '📠', '📺', '📻', '🎙️', '🎚️', '🎛️', '🧭', '⏱️', '⏰', '📡', '🔋', '🔌', '💡'],
-    symbols: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '✨', '💫', '⭐', '🌟', '✔️', '✅', '❌', '❎', '➕', '➖', '✖️', '➗'],
-    activities: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🪃', '🥅', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '🛷']
-  };
-
-  constructor(options: EmojiDialogOptions) {
-    this.onSelect = options.onSelect;
-
-    const content = this.createContent();
-
-    this.dialog = new Dialog({
-      title: 'Insert Emoji',
-      content,
-      buttons: [
-        {
-          label: 'Close',
-          onClick: () => this.dialog.close()
-        }
-      ]
-    });
-
-    this.searchInput = content.querySelector('#emoji-search') as HTMLInputElement;
-    this.categorySelect = content.querySelector('#emoji-category') as HTMLSelectElement;
-    this.emojisGrid = content.querySelector('#emoji-grid') as HTMLDivElement;
-
-    this.searchInput.addEventListener('input', () => this.filterEmojis());
-    this.categorySelect.addEventListener('change', () => this.updateGrid());
-
-    this.updateGrid();
-  }
-
-  private createContent(): HTMLElement {
-    const container = document.createElement('div');
-    container.className = 'emoji-dialog-content';
-    container.style.minWidth = '500px';
-
-    container.innerHTML = `
-      <style>
+const EMOJI_DIALOG_STYLES = `
         .emoji-dialog-content {
           display: flex;
           flex-direction: column;
@@ -126,7 +74,71 @@ export class EmojiDialog {
           color: #666;
           text-align: center;
         }
-      </style>
+`;
+
+/** Its CSS goes in once, as a style element that carries the page's CSP nonce (an inline <style> was blocked). */
+function injectEmojiDialogStyles(): void {
+  if (document.getElementById('editora-emoji-dialog-styles')) return;
+  const style = createStyleElement();
+  style.id = 'editora-emoji-dialog-styles';
+  style.textContent = EMOJI_DIALOG_STYLES;
+  document.head.appendChild(style);
+}
+
+export class EmojiDialog {
+  private dialog: Dialog;
+  private searchInput: HTMLInputElement;
+  private categorySelect: HTMLSelectElement;
+  private emojisGrid: HTMLDivElement;
+  private onSelect: (emoji: string) => void;
+
+  private readonly emojis = {
+    popular: ['😀', '😃', '😄', '😁', '😊', '😍', '🤩', '😘', '😗', '😚', '😙', '🙂', '🤗', '🤔', '🤨', '😐', '😑', '😶', '🙄', '😏', '👍', '👎', '👌', '✌️', '🤞', '🤝', '👏', '🙌', '👋', '🤚', '✋', '🖐️', '🖖', '👊', '✊', '🤛', '🤜', '💪'],
+    smileys: ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔'],
+    emotions: ['😳', '😞', '😟', '😠', '😡', '🤬', '😔', '😕', '🙁', '😬', '🥺', '😣', '😖', '😫', '😩', '🥱', '😤', '😮', '😱', '😨', '😰', '😥', '😢', '😭', '😪', '😓', '🤤', '😴', '😷', '🤒'],
+    gestures: ['👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '👇', '☝️', '👋', '🤚', '✋', '🖐️', '🖖', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿'],
+    people: ['👶', '👧', '🧒', '👦', '👩', '🧑', '👨', '👵', '🧓', '👴', '👲', '👳', '🧕', '👮', '👷', '💂', '🕵️', '👩‍⚕️', '👨‍⚕️', '👩‍🎓', '👨‍🎓', '👩‍🏫', '👨‍🏫', '👩‍⚖️', '👨‍⚖️', '👩‍🌾', '👨‍🌾', '👩‍🍳', '👨‍🍳', '👩‍🔧'],
+    animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🙈', '🙉', '🙊', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺', '🐗'],
+    nature: ['🌵', '🎄', '🌲', '🌳', '🌴', '🌱', '🌿', '☘️', '🍀', '🎍', '🎋', '🍃', '🍂', '🍁', '🍄', '🌾', '💐', '🌷', '🌹', '🥀', '🌺', '🌸', '🌼', '🌻', '🌞', '🌝', '🌛', '🌜', '⭐', '🌟'],
+    food: ['🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🍈', '🍒', '🍑', '🥭', '🍍', '🥥', '🥝', '🍅', '🍆', '🥑', '🥦', '🥬', '🥒', '🌶️', '🌽', '🥕', '🧄', '🧅', '🥔', '🍠', '🥐'],
+    objects: ['⌚', '📱', '💻', '⌨️', '🖥️', '🖨️', '🖱️', '🕹️', '💾', '💿', '📀', '📷', '📹', '🎥', '📞', '☎️', '📟', '📠', '📺', '📻', '🎙️', '🎚️', '🎛️', '🧭', '⏱️', '⏰', '📡', '🔋', '🔌', '💡'],
+    symbols: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', '✨', '💫', '⭐', '🌟', '✔️', '✅', '❌', '❎', '➕', '➖', '✖️', '➗'],
+    activities: ['⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', '🏑', '🥍', '🏏', '🪃', '🥅', '⛳', '🪁', '🏹', '🎣', '🤿', '🥊', '🥋', '🎽', '🛹', '🛼', '🛷']
+  };
+
+  constructor(options: EmojiDialogOptions) {
+    this.onSelect = options.onSelect;
+
+    const content = this.createContent();
+
+    this.dialog = new Dialog({
+      title: 'Insert Emoji',
+      content,
+      buttons: [
+        {
+          label: 'Close',
+          onClick: () => this.dialog.close()
+        }
+      ]
+    });
+
+    this.searchInput = content.querySelector('#emoji-search') as HTMLInputElement;
+    this.categorySelect = content.querySelector('#emoji-category') as HTMLSelectElement;
+    this.emojisGrid = content.querySelector('#emoji-grid') as HTMLDivElement;
+
+    this.searchInput.addEventListener('input', () => this.filterEmojis());
+    this.categorySelect.addEventListener('change', () => this.updateGrid());
+
+    this.updateGrid();
+  }
+
+  private createContent(): HTMLElement {
+    injectEmojiDialogStyles();
+    const container = document.createElement('div');
+    container.className = 'emoji-dialog-content';
+    container.style.minWidth = '500px';
+
+    container.innerHTML = `
 
       <div class="emoji-controls">
         <input 

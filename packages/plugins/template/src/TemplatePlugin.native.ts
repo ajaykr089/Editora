@@ -3,6 +3,7 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import DOMPurify from 'dompurify';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -736,7 +737,7 @@ function injectTemplateDialogStyles() {
   if (typeof document === 'undefined') return;
   const styleId = 'template-plugin-dialog-styles';
   if (document.getElementById(styleId)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
     .rte-dialog-overlay {

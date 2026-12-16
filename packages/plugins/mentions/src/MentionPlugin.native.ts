@@ -2,6 +2,7 @@ import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
 import { findOwnInstance } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
 import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
@@ -1162,7 +1163,7 @@ function ensureStylesInjected(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-mention-plugin-styles';
   style.textContent = `
     .rte-mention {

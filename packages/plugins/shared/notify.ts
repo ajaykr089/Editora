@@ -1,4 +1,5 @@
 import { mountOverlay } from './overlayHost';
+import { createStyleElement } from './injectedStyles';
 /**
  * A short message for the person using the editor, in place of the browser's `alert()`.
  *
@@ -15,7 +16,7 @@ const DURATION: Record<NoticeKind, number> = { info: 5000, error: 8000 };
 
 function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     [${REGION_ATTRIBUTE}] {

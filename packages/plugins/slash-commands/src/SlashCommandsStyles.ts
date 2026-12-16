@@ -1,3 +1,4 @@
+import { createStyleElement } from '../../shared/injectedStyles';
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark';
 
 let stylesInjected = false;
@@ -6,7 +7,7 @@ export function ensureStylesInjected(): void {
   if (stylesInjected || typeof document === 'undefined') return;
   stylesInjected = true;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-slash-commands-styles';
   style.textContent = `
     .rte-slash-panel {
