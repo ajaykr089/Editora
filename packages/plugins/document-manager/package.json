@@ -1,6 +1,6 @@
 {
   "name": "@editora/document-manager",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Document import/export plugin for Rich Text Editor",
   "keywords": [
     "editora",

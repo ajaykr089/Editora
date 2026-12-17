@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-italic",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Italic plugin for Rich Text Editor",
   "keywords": [
     "editora",

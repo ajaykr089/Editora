@@ -1,6 +1,6 @@
 {
   "name": "@editora/performance",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Performance optimization utilities for Editora Rich Text Editor",
   "homepage": "https://editorakit.dev/",
   "bugs": {

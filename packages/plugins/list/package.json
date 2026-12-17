@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-list",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "List plugin for Rich Text Editor",
   "keywords": [
     "editora",
