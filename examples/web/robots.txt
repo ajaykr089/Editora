@@ -20,4 +20,4 @@ Disallow: /test-toolbar-fix.html
 Disallow: /verify-native-plugins.html
 Disallow: /webcomponent-toolbar-test.html
 
-Sitemap: https://editora-free.netlify.app/sitemap.xml
+Sitemap: https://editorakit.dev/sitemap.xml
