@@ -20,13 +20,31 @@ Real-time collaborative editing for Editora, backed by [Yjs](https://docs.yjs.de
 
 ## How It Works
 
-`@editora/core`'s live edit path is raw `contentEditable` HTML - there's no structured document model in the editor to bind a CRDT to the way `y-prosemirror` binds one to ProseMirror's document tree. This plugin instead mirrors the editor's DOM into a `Y.XmlFragment`. Blocks (paragraphs, headings, lists, tables...) become `Y.XmlElement`s with matching tag and attributes. The text of a block is one `Y.XmlText`, and the formatting inside it (bold, italic, links, spans with classes or styles, tracked-change markers) is stored as formatting attributes on that text, the way `y-prosemirror` and Quill deltas store marks; other inline elements (line breaks, images, mentions, formulas) are embedded in the text. Widgets that are not editable in place (`contenteditable="false"`, such as formulas or mentions) are mirrored node for node, so their markup survives exactly. Local DOM mutations are reconciled into the fragment (minimal text diffs and format operations where only content or formatting changed, rebuilds of the affected subtree where block structure changed); remote updates are reconciled back onto the DOM, preserving the local caret position across the patch.
+`@editora/core`'s live edit path is raw `contentEditable` HTML - there's no structured document model in the editor to bind a CRDT to the way `y-prosemirror` binds one to ProseMirror's document tree. This plugin instead mirrors the editor's DOM into a `Y.XmlFragment`:
 
-Because formatting is stored as attributes, two people formatting the same sentence while out of sync merge cleanly: with "The fox ran." bolded at "The" on one side and "ran" italicised on the other, both sides end up with "**The** fox *ran*.". Tracked-change suggestions made at the same time merge the same way.
+- **Blocks** (paragraphs, headings, quotes, list items, table cells) are `Y.XmlElement`s. The text of a block is one `Y.XmlText`, and the formatting inside it (bold, italic, links, spans with classes or styles, tracked-change markers) is stored as formatting attributes on that text, the way `y-prosemirror` and Quill deltas store marks. Other inline elements (line breaks, images, mentions, formulas) are embedded in the text.
+- **Lists**, nested ones included, are stored as one flat sequence of items, each with its depth. Indenting or outdenting an item, or pressing Enter in an item that holds a sublist, changes an item's depth instead of moving it to another list.
+- **Changing a block's type** (a paragraph into a heading or a quote) records the new type on the same shared element instead of replacing it.
+- **Widgets that are not editable in place** (`contenteditable="false"`) are mirrored node for node, so their markup survives exactly; their editable parts (a figure caption) are stored as text like any other block.
+
+Local DOM mutations are reconciled into the fragment as text diffs and format operations. Blocks, list items and table rows are matched by their content, not their position, so a paragraph added or removed above another does not make the editor rewrite the paragraphs after it. Remote updates are reconciled back onto the DOM, and your caret stays on the same character: a remote edit in the paragraph you are typing in shifts it along with the text, and a paragraph or list item that moves takes it along.
+
+Because Yjs has no "move", none of these edits moves a shared node: each one changes text, formatting or an attribute, so whatever a collaborator does at the same time in the same place survives the merge. For example:
+
+- "The fox ran." bolded at "The" on one side and "ran" italicised on the other merges as "**The** fox *ran*." on both.
+- One person turns a paragraph into a heading while another types into it: the heading keeps the new words.
+- One person indents a list item while another types into it or into its sublist: the indented item keeps both.
+- Tracked-change suggestions made at the same time merge the same way.
+
+While you compose text with an input method (Japanese, Chinese, Korean, dictation), remote changes to the paragraph you are composing in wait until the composition ends and are then merged with what you typed. Other paragraphs keep updating.
+
+Two people who open the same empty room at the same moment with the same starting content end up with one copy of it, not two: the starting content is written so that identical content gives identical changes.
 
 ### Documents saved by earlier versions
 
-Versions before 0.2.0 stored every inline element as its own `Y.XmlElement`. Those documents load and render unchanged. A paragraph stored that way keeps its old shape while edits only change its text (so concurrent typing in it still merges), and is rewritten in the new shape the first time someone changes its formatting. No migration step is needed. Everyone in a room should run 0.2.0 or later: an older client shows a paragraph stored in the new shape as plain text without its formatting.
+Versions before 0.2.0 stored every inline element as its own `Y.XmlElement`, and nested lists as lists inside list items. Those documents load and render unchanged, and no migration step is needed. A paragraph or list stored that way keeps its old shape while edits only change its text, so concurrent typing in it still merges. It is rewritten in the new shape the first time someone changes its formatting or structure.
+
+Everyone in a room should run 0.2.0 or later. An older client shows a paragraph stored in the new shape as its markup (`<b>The</b> fox`) instead of formatted text, and shows a nested list as one flat list. Its edits to those paragraphs can garble them. Each client announces its document format, and a client that sees a peer without it logs a warning once.
 
 Remote cursors are broadcast through Yjs's awareness protocol as a child-index path to the block plus a character offset in it (and, for older clients, a child-index path into the DOM), then resolved back into a `Range` on each receiving client to position a caret and, for an active selection, a highlighted region.
 
@@ -121,10 +139,10 @@ Give a demo room a long, unguessable `roomName`, and never put a document you mi
 
 ## Limitations
 
-- Content sync mirrors the DOM tree with a full child-list comparison, not a minimal edit-distance diff - most edits (typing, deleting) are cheap, but a structural change (e.g. a new paragraph) rebuilds the affected subtree rather than computing the smallest possible set of operations. This is a simplicity/op-count trade-off, not a correctness issue.
-- When one person types at the exact edge of formatting another person is adding at the same time (typing right before a word someone else is bolding), the new text can end up inside or outside the formatting depending on which change Yjs orders first. Both sides still agree, and no text is lost or repeated.
-- A list item that holds a nested list, and the editable parts of a `contenteditable="false"` widget, are still mirrored node for node. Two people adding formatting to the same text there while out of sync can still make the merged text repeat; ordinary paragraphs, headings, list items and table cells do not have this problem.
-- Remote cursor positions are computed from a DOM child-index path and re-resolved on receipt; there's a small (self-correcting, sub-selectionchange-event) window where a cursor badge can lag behind very fast concurrent structural edits.
+- **Moving text between blocks can misplace concurrent edits inside it.** Splitting a paragraph with Enter, joining two (Backspace at the start of one), dragging a block somewhere else, or cutting and pasting it re-creates the moved text in its new place. If a collaborator types inside that same text while you are out of sync, their words stay where the old copy was: after Enter, at the end of the first paragraph; after a join or a move, they can be lost. Nothing is repeated, and edits anywhere else, including in the half of a paragraph that stays put, are kept. List indenting and outdenting do not have this problem (see above).
+- **Typing at the edge of formatting is a tie.** When one person types exactly at the edge of formatting another person is adding at the same time (typing right before a word someone else is bolding), the new text can end up inside or outside the formatting, depending on which change Yjs orders first. Both sides still agree, and no text is lost or repeated.
+- **Different starting content doubles up.** Two people who open the same empty room at the same moment with *different* starting content get both versions, one after the other. Load a document from your server before connecting, or create the room's content in one place.
+- **Remote cursor badges can lag.** Remote cursor positions are re-resolved on every change, so a badge can briefly lag behind very fast structural edits; it settles with the next update.
 
 ## Browser Support
 

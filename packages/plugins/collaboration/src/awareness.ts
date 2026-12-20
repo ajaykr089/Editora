@@ -7,6 +7,13 @@ import { offsetInTextBlock, positionInTextBlock, textBlockOf } from './reconcile
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
 
+/**
+ * The shape this client writes the shared document in, published in awareness. Clients before 0.2.0
+ * publish none: they show formatted paragraphs written in this shape as markup-looking text, and
+ * their edits to such a paragraph can garble it.
+ */
+export const DOCUMENT_FORMAT = 2;
+
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
   const style = createStyleElement();
@@ -111,7 +118,7 @@ function blockPositionOf(root: HTMLElement, node: Node, offset: number): { path:
 function resolvePoint(root: HTMLElement, path: number[], offset: number, block?: number[], blockOffset = 0): { node: Node; offset: number } | null {
   if (block) {
     const blockEl = resolvePath(root, block);
-    if (blockEl && blockEl.nodeType === Node.ELEMENT_NODE && textBlockOf(blockEl, root) === blockEl) {
+    if (blockEl && blockEl.nodeType === Node.ELEMENT_NODE) {
       return positionInTextBlock(blockEl as Element, blockOffset);
     }
   }
@@ -136,6 +143,7 @@ function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]
 
 export class CollaborationAwareness {
   private readonly caretElements = new Map<number, { caret: HTMLElement; selectionBox: HTMLElement }>();
+  private warnedOutdated = false;
   private pendingBroadcast = false;
   private readonly onSelectionChange = () => this.scheduleBroadcast();
   private readonly onAwarenessChange = () => this.renderRemoteCursors();
@@ -148,6 +156,7 @@ export class CollaborationAwareness {
   ) {
     ensureStylesInjected();
     this.awareness.setLocalStateField('user', this.user);
+    this.awareness.setLocalStateField('documentFormat', DOCUMENT_FORMAT);
     document.addEventListener('selectionchange', this.onSelectionChange);
     this.awareness.on('change', this.onAwarenessChange);
     window.addEventListener('scroll', this.onViewportChange, true);
@@ -200,6 +209,7 @@ export class CollaborationAwareness {
     states.forEach((state, clientId) => {
       if (clientId === this.awareness.clientID) return;
       const user = readUser(state?.user);
+      if (user && (state as { documentFormat?: unknown } | null)?.documentFormat !== DOCUMENT_FORMAT) this.warnOutdatedPeer(user.name);
       const cursor = readCursor(state?.cursor);
       if (!user || !cursor) {
         this.removeCursor(clientId);
@@ -270,6 +280,16 @@ export class CollaborationAwareness {
     } catch {
       this.removeCursor(clientId);
     }
+  }
+
+  private warnOutdatedPeer(name: string): void {
+    if (this.warnedOutdated) return;
+    this.warnedOutdated = true;
+    console.warn(
+      `[Editora collaboration] ${name} is editing with an older version of @editora/collaboration (before 0.2.0). ` +
+        'It shows formatted text from this version as markup and its edits to formatted paragraphs can garble them: ' +
+        'update every client in the room to the same version.'
+    );
   }
 
   private removeCursor(clientId: number): void {
