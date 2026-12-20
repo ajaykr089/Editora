@@ -1541,6 +1541,13 @@ export class RichTextEditorElement extends ElementBase {
     const shortcutManager = this.keyboardShortcutManager;
 
     this.contentElement.addEventListener('beforeinput', (event: InputEvent) => {
+      // A plugin that cancelled the keystroke makes the edit itself and records it: there is no native change to
+      // wait for. Left pending, this keystroke's type and starting HTML were applied to the next unrelated edit.
+      if (event.defaultPrevented) {
+        this.lastBeforeInputType = null;
+        this.pendingHistorySnapshot = null;
+        return;
+      }
       this.lastBeforeInputType = event.inputType || null;
       // An empty editor has no block (it is kept empty so the placeholder shows): start a paragraph, with the
       // caret in it, so the first line is typed into <p> like every line after it.
@@ -1578,7 +1585,12 @@ export class RichTextEditorElement extends ElementBase {
       const performanceConfig = this.getPerformanceConfig();
       const contentConfig = this.getContentSanitizeConfig();
       const securityConfig = this.getSecurityConfig();
-      const inputType = this.lastBeforeInputType;
+      // A plugin that made an edit itself and recorded it (track changes) marks the input event it sends with
+      // `editoraRecorded`. Re-sanitizing such an edit only reordered attributes, but the rewrite replaced every
+      // node and put the caret back by character count, which cannot tell the end of one paragraph from the start
+      // of the next: after a tracked Enter, typing went into the paragraph above.
+      const pluginReported = !this.pasteInProgress && (event as Event & { editoraRecorded?: boolean }).editoraRecorded === true;
+      const inputType = pluginReported ? (event as InputEvent).inputType || 'insertText' : this.lastBeforeInputType;
       this.lastBeforeInputType = null;
 
       const shouldSanitizeOnInput =
@@ -1600,7 +1612,12 @@ export class RichTextEditorElement extends ElementBase {
         }
       }
 
-      this.recordInputHistory(html);
+      if (pluginReported) {
+        // Recorded by the plugin; a snapshot left by the keystroke it cancelled would record it a second time.
+        this.pendingHistorySnapshot = null;
+      } else {
+        this.recordInputHistory(html);
+      }
 
       if (this.contentChangeDebounceTimer) {
         clearTimeout(this.contentChangeDebounceTimer);

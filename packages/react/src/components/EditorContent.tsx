@@ -478,6 +478,11 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
     const handleBeforeInput = (event: InputEvent) => {
       if (!contentRef.current || readonly) return;
+      // A plugin that cancelled the keystroke makes the edit itself and records it: nothing native to wait for.
+      if (event.defaultPrevented) {
+        pendingHistorySnapshotRef.current = null;
+        return;
+      }
 
       const inputType = event.inputType || null;
       // Typing into an empty editor (kept empty so the placeholder shows) put bare text at the
@@ -547,7 +552,12 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
       setPlaceholderVisualState(contentRef.current, placeholder);
       syncAutoHeight(contentRef.current);
-      recordNativeInputHistory(contentRef.current, html);
+      // A plugin that made an edit itself and recorded it (track changes) marks its input event `editoraRecorded`;
+      // a snapshot left by the keystroke it cancelled would record the edit a second time.
+      const pluginReported =
+        !pasteInProgressRef.current && (event as (Event & { editoraRecorded?: boolean }) | undefined)?.editoraRecorded === true;
+      if (pluginReported) pendingHistorySnapshotRef.current = null;
+      else recordNativeInputHistory(contentRef.current, html);
 
       if (!onChange) return;
 
