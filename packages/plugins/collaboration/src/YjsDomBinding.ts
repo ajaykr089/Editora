@@ -1,5 +1,11 @@
 import * as Y from 'yjs';
-import { reconcileDomFromY, reconcileYFromDom } from './reconcile';
+import { offsetInTextBlock, positionInTextBlock, reconcileDomFromY, reconcileYFromDom, textBlockOf } from './reconcile';
+
+/**
+ * A selection end point. Inside a text block it is kept as a character offset in that block, since
+ * applying a remote change can re-render the block's formatting nodes; elsewhere as a node path.
+ */
+type SavedPoint = { path: number[]; offset: number; inBlock: boolean };
 
 /**
  * Keeps a contentEditable DOM subtree and a Y.XmlFragment in sync in both
@@ -76,8 +82,8 @@ export class YjsDomBinding {
     if (selection) this.restoreSelection(selection);
   }
 
-  /** Child-index path from `root` down to a text node, for selection round-tripping. */
-  private pathTo(node: Node, offset: number): { path: number[]; offset: number } | null {
+  /** Child-index path from `root` down to `node`. */
+  private pathOf(node: Node): number[] | null {
     if (!this.root.contains(node)) return null;
     const path: number[] = [];
     let current: Node | null = node;
@@ -87,7 +93,7 @@ export class YjsDomBinding {
       path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
       current = parent;
     }
-    return { path, offset };
+    return path;
   }
 
   private resolvePath(path: number[]): Node | null {
@@ -100,25 +106,43 @@ export class YjsDomBinding {
     return node;
   }
 
-  private captureSelection(): { anchor: { path: number[]; offset: number }; focus: { path: number[]; offset: number } } | null {
+  private savePoint(node: Node, offset: number): SavedPoint | null {
+    const block = textBlockOf(node, this.root);
+    if (block) {
+      const path = this.pathOf(block);
+      const blockOffset = offsetInTextBlock(block, node, offset);
+      if (path && blockOffset !== null) return { path, offset: blockOffset, inBlock: true };
+    }
+    const path = this.pathOf(node);
+    return path ? { path, offset, inBlock: false } : null;
+  }
+
+  private restorePoint(point: SavedPoint): { node: Node; offset: number } | null {
+    const node = this.resolvePath(point.path);
+    if (!node) return null;
+    if (point.inBlock && node.nodeType === Node.ELEMENT_NODE) return positionInTextBlock(node as Element, point.offset);
+    const max = node.nodeType === Node.TEXT_NODE ? (node as Text).data.length : node.childNodes.length;
+    return { node, offset: Math.min(point.offset, max) };
+  }
+
+  private captureSelection(): { anchor: SavedPoint; focus: SavedPoint } | null {
     const sel = this.root.ownerDocument.defaultView?.getSelection();
     if (!sel || sel.rangeCount === 0 || !sel.anchorNode || !sel.focusNode) return null;
-    const anchor = this.pathTo(sel.anchorNode, sel.anchorOffset);
-    const focus = this.pathTo(sel.focusNode, sel.focusOffset);
+    const anchor = this.savePoint(sel.anchorNode, sel.anchorOffset);
+    const focus = this.savePoint(sel.focusNode, sel.focusOffset);
     if (!anchor || !focus) return null;
     return { anchor, focus };
   }
 
-  private restoreSelection(captured: { anchor: { path: number[]; offset: number }; focus: { path: number[]; offset: number } }): void {
+  private restoreSelection(captured: { anchor: SavedPoint; focus: SavedPoint }): void {
     const sel = this.root.ownerDocument.defaultView?.getSelection();
     if (!sel) return;
-    const anchorNode = this.resolvePath(captured.anchor.path);
-    const focusNode = this.resolvePath(captured.focus.path);
-    if (!anchorNode || !focusNode) return;
+    const anchor = this.restorePoint(captured.anchor);
+    const focus = this.restorePoint(captured.focus);
+    if (!anchor || !focus) return;
+    if (sel.anchorNode === anchor.node && sel.anchorOffset === anchor.offset && sel.focusNode === focus.node && sel.focusOffset === focus.offset) return;
     try {
-      const anchorOffset = Math.min(captured.anchor.offset, (anchorNode.textContent ?? '').length);
-      const focusOffset = Math.min(captured.focus.offset, (focusNode.textContent ?? '').length);
-      sel.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+      sel.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset);
     } catch {
       // Selection endpoints no longer valid (e.g. the exact text was
       // deleted by a remote peer) - leave focus wherever the browser put it.
