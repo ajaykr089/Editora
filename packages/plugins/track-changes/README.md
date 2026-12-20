@@ -35,6 +35,15 @@ const plugins = [
 ];
 ```
 
+### Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `author` | `'system'` | Name recorded on each change. |
+| `enabledByDefault` | `false` | Start with tracking on. |
+| `includeTimestamp` | `true` | Record the time of each change. |
+| `role` | `'editor'` | `'editor'` or `'reviewer'`, see [Roles](#roles). |
+
 ## Web Component Configuration
 
 Use the same options through `pluginConfig`:
@@ -66,8 +75,24 @@ Notes:
 The plugin exposes one grouped toolbar control named **Track Changes** containing:
 
 - `Track Changes` (toggle ON/OFF)
+- `Previous Change` / `Next Change`: select the change before or after the caret and open its review card
 - `Accept All Changes`
 - `Reject All Changes`
+
+A reviewer's toolbar has only `Previous Change` and `Next Change`.
+
+## Reviewing one change
+
+Clicking a change opens a card with who made it, when, what it inserted or deleted, and **Accept** / **Reject** buttons for that change alone. `Previous Change` / `Next Change` open the same card from the keyboard, with focus on its first button; Escape closes it and returns to the text. The card opens whether or not tracking is on.
+
+A change inside another one (someone deleted text that held another reviewer's insertion) is decided on its own: rejecting the deletion brings the insertion back as it was, still waiting for its own decision.
+
+## Roles
+
+- `editor` (default): turns tracking on and off, accepts and rejects any change.
+- `reviewer`: every edit is tracked and tracking cannot be turned off. A reviewer can withdraw their own suggestions; accepting, and rejecting other people's, is left to an editor. The card shows **Withdraw** on a reviewer's own change and no buttons on others'.
+
+Roles shape the editor's UI and commands. They are not a security boundary: anyone can change code running in their browser, so a server that stores the document has to check who may make which change.
 
 If you use a custom toolbar string, include `trackChanges` (or `toggleTrackChanges`) to render this group.
 
@@ -96,11 +121,20 @@ The plugin also emits:
 - `rejectAllTrackChanges`
 - `acceptSelectedTrackChanges`
 - `rejectSelectedTrackChanges`
+- `acceptTrackChange` / `rejectTrackChange`: one change; pass its marker element as the value, or leave it out for the change at the caret
+- `nextTrackChange` / `previousTrackChange`
+
+Each decided change fires `editora:track-change-resolved` on the content element, with detail `{ action, kind, author, time, text, resolvedBy }`, for an audit trail.
 
 ## Notes
 
 - Delete operations are preserved as tracked deletions.
 - Typing and paste operations are preserved as tracked insertions.
+- Changes are markup in the document (`span.rte-track-insert` / `span.rte-track-delete` with `data-track-author` and `data-track-time`), not positions stored next to it, so they move with their text as the document around them changes.
+- Deleting marks content deleted where it stands: a deletion across paragraphs stays inside each paragraph, and formatting is kept. Your own pending insertion is removed outright; another reviewer's insertion or deletion keeps its author.
+- Text typed next to another reviewer's change becomes a change of its own.
+- Accepting a deletion that spans two paragraphs removes the text but keeps the two paragraphs; joining them is not tracked.
+- Formatting changes (bold, links, headings) are not tracked.
 - Accept/reject integrates with `recordDomTransaction` when history plugin is available.
 
 ## Verification Steps (Recommended)
