@@ -39,6 +39,19 @@ describe('Word (desktop)', () => {
     expect(cleanPaste(html).html).toBe('<ol><li>One</li><li>Two</li></ol>');
   });
 
+  // Headings in a numbered Heading style carry mso-list like list paragraphs; they used to become list items.
+  it('keeps numbered headings as headings, with their number as text', () => {
+    const heading = (level: number, n: number, text: string) =>
+      `<h${level} style='margin-left:.5in;text-indent:-.25in;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${n}.<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]><span lang=EN-US>${text}<o:p></o:p></span></h${level}>`;
+    const html = `${heading(1, 1, 'Scope')}<p class=MsoNormal>Body.</p>${heading(1, 2, 'Terms')}${heading(2, 3, 'Fees')}`;
+    expect(cleanPaste(html).html).toBe('<h1>1. Scope</h1><p>Body.</p><h1>2. Terms</h1><h2>3. Fees</h2>');
+  });
+
+  it('keeps a bulleted heading as a heading without a marker', () => {
+    const html = `<h2 style='mso-list:l1 level1 lfo2'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>·<span>&nbsp;&nbsp; </span></span><![endif]>Notes</h2><p class=MsoListParagraph style='mso-list:l1 level1 lfo2'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>·<span>&nbsp;&nbsp; </span></span><![endif]>Item</p>`;
+    expect(cleanPaste(html).html).toBe('<h2>Notes</h2><ul><li>Item</li></ul>');
+  });
+
   it('accepts tracked deletions and insertions', () => {
     expect(cleanPaste('<p class=MsoNormal>Keep <del cite="mailto:ajay" datetime="2026-01-01">gone</del><ins cite="mailto:ajay">new</ins></p>').html).toBe('<p>Keep <u>new</u></p>');
   });

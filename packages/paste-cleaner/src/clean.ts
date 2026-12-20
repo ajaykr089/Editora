@@ -271,7 +271,22 @@ function wordListInfo(element: Element, sheet: StyleSheetInfo): WordListItem | n
 /** Word pastes lists as flat paragraphs tagged `mso-list: l0 level2 lfo1`; rebuild real nested lists. */
 function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
   const doc = root.ownerDocument;
-  const paragraphs = Array.from(root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div'));
+  // A numbered heading ("1. Introduction" in a Heading 1 style) stays a heading: making it a list item lost the
+  // heading. Its number is kept as text, since the list that numbered it is not kept.
+  const headings = new Set<Element>();
+  root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
+    if (!wordListInfo(heading, sheet)) return;
+    const marker = Array.from(heading.querySelectorAll('[style*="mso-list" i]')).find((element) =>
+      /mso-list:\s*ignore/i.test(element.getAttribute('style') ?? ''),
+    );
+    const number = marker?.textContent?.replace(/[\s\u00a0]+/g, ' ').trim() ?? '';
+    if (marker) marker.replaceWith(doc.createTextNode(number && /[0-9a-zA-Z]/.test(number) ? `${number} ` : ''));
+    headings.add(heading);
+  });
+
+  const paragraphs = Array.from(root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div')).filter(
+    (element) => !headings.has(element),
+  );
   const processed = new Set<Element>();
 
   for (const first of paragraphs) {
@@ -284,7 +299,7 @@ function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
     processed.add(first);
     let next = nextElementSkippingBlank(first);
     while (next) {
-      const info = wordListInfo(next, sheet);
+      const info = headings.has(next) ? null : wordListInfo(next, sheet);
       if (!info) break;
       run.push(info);
       processed.add(next);
