@@ -11,6 +11,8 @@ const INS = (author: string, text: string) =>
   `<span class="rte-track-insert" data-track-change="insert" contenteditable="false" data-track-author="${author}">${text}</span>`;
 const DEL = (author: string, html: string) =>
   `<span class="rte-track-delete" data-track-change="delete" contenteditable="false" data-track-author="${author}">${html}</span>`;
+const JOIN = (author: string) =>
+  `<span class="rte-track-para" data-track-change="join" contenteditable="false" data-track-author="${author}"></span>`;
 
 function editor(html: string, author = 'Bob') {
   const plugin = TrackChangesPlugin({ author, includeTimestamp: false });
@@ -146,12 +148,12 @@ describe('rewriting text that holds a suggestion', () => {
 });
 
 describe('deleting across structure and other deletions', () => {
-  it('marks a deletion across two paragraphs inside each paragraph, and rejecting it restores both', () => {
+  it('marks a deletion across two paragraphs inside each paragraph, and the break between them, and rejecting it restores both', () => {
     const original = '<p>first para</p><p>second para</p>';
     const { content, run } = editor(original);
     select([textNode(content, 'first'), 6], [textNode(content, 'second'), 6]);
     input(content, 'deleteContentBackward');
-    expect(content.innerHTML).toBe(`<p>first ${DEL('Bob', 'para')}</p><p>${DEL('Bob', 'second')} para</p>`);
+    expect(content.innerHTML).toBe(`<p>first ${DEL('Bob', 'para')}</p><p>${JOIN('Bob')}${DEL('Bob', 'second')} para</p>`);
     expect(content.querySelector('.rte-track-delete p')).toBeNull();
     run('rejectAllTrackChanges');
     expect(content.innerHTML).toBe(original);
@@ -162,17 +164,17 @@ describe('deleting across structure and other deletions', () => {
     const { content, run } = editor(original);
     select([textNode(content, 'first'), 6], [textNode(content, 'second'), 6]);
     input(content, 'deleteContentBackward');
-    expect(content.innerHTML).toBe(`<p>first ${DEL('Bob', 'para')}</p>\n<p>${DEL('Bob', 'second')} para</p>`);
+    expect(content.innerHTML).toBe(`<p>first ${DEL('Bob', 'para')}</p>\n<p>${JOIN('Bob')}${DEL('Bob', 'second')} para</p>`);
     run('rejectAllTrackChanges');
     expect(content.innerHTML).toBe(original);
   });
 
-  it('accepting a deletion across paragraphs removes the text and leaves both paragraphs', () => {
-    const { content, run } = editor('<p>first para</p><p>second para</p>');
+  it('accepting a deletion across paragraphs removes the text and joins the paragraphs', () => {
+    const { content, run } = editor('<p>first para</p><p>middle</p><p>second para</p>');
     select([textNode(content, 'first'), 6], [textNode(content, 'second'), 6]);
     input(content, 'deleteContentBackward');
     run('acceptAllTrackChanges');
-    expect(content.innerHTML).toBe('<p>first </p><p> para</p>');
+    expect(content.innerHTML).toBe('<p>first  para</p>');
   });
 
   it("keeps another reviewer's deletion as theirs when a larger deletion covers it", () => {

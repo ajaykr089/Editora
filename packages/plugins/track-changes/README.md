@@ -83,7 +83,7 @@ A reviewer's toolbar has only `Previous Change` and `Next Change`.
 
 ## Reviewing one change
 
-Clicking a change opens a card with who made it, when, what it inserted or deleted, and **Accept** / **Reject** buttons for that change alone. `Previous Change` / `Next Change` open the same card from the keyboard, with focus on its first button; Escape closes it and returns to the text. The card opens whether or not tracking is on.
+Clicking a change opens a card with who made it, when, what it inserted or deleted (or that it added or removed a paragraph break), and **Accept** / **Reject** buttons for that change alone. `Previous Change` / `Next Change` open the same card from the keyboard, with focus on its first button; Escape closes it and returns to the text. The card opens whether or not tracking is on. In a read-only editor it shows who changed what, without buttons.
 
 A change inside another one (someone deleted text that held another reviewer's insertion) is decided on its own: rejecting the deletion brings the insertion back as it was, still waiting for its own decision.
 
@@ -129,12 +129,15 @@ Each decided change fires `editora:track-change-resolved` on the content element
 ## Notes
 
 - Delete operations are preserved as tracked deletions.
-- Typing and paste operations are preserved as tracked insertions.
-- Changes are markup in the document (`span.rte-track-insert` / `span.rte-track-delete` with `data-track-author` and `data-track-time`), not positions stored next to it, so they move with their text as the document around them changes.
+- Typing, paste, drag and drop, spelling and autocorrect replacements, and IME composition (Chinese, Japanese, Korean, dictation) are tracked as insertions. A paste goes through the editor's own paste handling first (cleaning, sanitizing), then what it added is marked; one Undo takes it back.
+- Paragraph breaks are changes too. Enter marks the new break, and Backspace at the start of a paragraph (or Delete at the end of the one before) marks the break between them removed, with the caret moving before it, as in Word. Each shows as a ¶ (`span.rte-track-para`, `data-track-change="split"` or `"join"`) at the start of the second paragraph. Rejecting an added break, or accepting a removed one, joins the two paragraphs. Backspace right after your own Enter simply takes the break back.
+- Shift+Enter inserts a line break, marked inserted, in every browser.
+- Changes are markup in the document (`span.rte-track-insert` / `span.rte-track-delete` / `span.rte-track-para` with `data-track-author` and `data-track-time`), not positions stored next to it, so they move with their text as the document around them changes.
 - Deleting marks content deleted where it stands: a deletion across paragraphs stays inside each paragraph, and formatting is kept. Your own pending insertion is removed outright; another reviewer's insertion or deletion keeps its author.
 - Text typed next to another reviewer's change becomes a change of its own.
-- Accepting a deletion that spans two paragraphs removes the text but keeps the two paragraphs; joining them is not tracked.
+- A deletion across paragraphs also marks the breaks between them removed; accepting all of it leaves one paragraph.
 - Formatting changes (bold, links, headings) are not tracked.
+- Enter in a table cell, preformatted text or a caption uses the browser's own handling and is not tracked.
 - Accept/reject integrates with `recordDomTransaction` when history plugin is available.
 
 ## Verification Steps (Recommended)
