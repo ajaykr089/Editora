@@ -1,0 +1,147 @@
+# @editora/collab-server
+
+The sync server for [`@editora/collaboration`](../plugins/collaboration), with permissions the server enforces.
+
+Each person connects with a short-lived token from your backend. The token names their room and their role. The server checks every change against that role before anyone else sees it:
+
+| Role | Can do |
+| --- | --- |
+| `editor` | Anything. |
+| `reviewer` | Suggest: tracked insertions, deletions, formatting and paragraph changes in their own name, and comments in their own name. They can withdraw their own suggestions. Anything else is refused: typing straight into the text, accepting or rejecting someone else's suggestion, changing or removing someone else's comment, or writing under another person's name. |
+| `viewer` | Read, and show their presence. |
+
+A refused change goes no further than the server. The client that sent it drops its unsent changes and reloads the shared copy. The other people in the room never see it.
+
+The server runs on Node (one command, or inside your own HTTP server) and on Cloudflare Workers with a Durable Object per room. The Cloudflare build adds projects, per-project secrets and limits, and an admin API.
+
+## Install
+
+```bash
+npm install @editora/collab-server
+```
+
+Node 18 or newer. Browsers need `@editora/collaboration` 0.3 or newer, with `@editora/track-changes` for reviewers.
+
+## 1. Sign a token on your backend
+
+Generate a secret of at least 32 characters, for example with `openssl rand -hex 32`, and keep it on the server. Sign a token for each person when they open a document:
+
+```ts
+import { createToken } from '@editora/collab-server';
+
+// Your route, after your own sign-in and access checks.
+app.get('/api/collab-token', async (req, res) => {
+  const doc = await documents.get(req.query.doc);
+  const role = doc.ownerId === req.user.id ? 'editor' : doc.canComment(req.user) ? 'reviewer' : 'viewer';
+  const token = await createToken(process.env.EDITORA_COLLAB_SECRET, {
+    sub: req.user.id,        // stable user id: who owns their suggestions and comments
+    name: req.user.name,     // shown to others; also the author name on their suggestions
+    room: `doc-${doc.id}`,   // the room this token opens; `team-42/*` opens every room starting with `team-42/`
+    role                     // 'editor' | 'reviewer' | 'viewer'
+  }, { expiresIn: 600 });    // seconds; the editor asks for a new one when it runs out
+  res.type('text/plain').send(token);
+});
+```
+
+The token is a standard HS256 JWT, so any JWT library can sign it in any language. It must carry the claims `sub`, `name`, `room`, `role` and `exp`.
+
+## 2. Run the server
+
+### Command line
+
+```bash
+EDITORA_COLLAB_SECRET=... DATA_DIR=./collab-data npx editora-collab-server --port 1234
+```
+
+| Setting | Flag | Meaning |
+| --- | --- | --- |
+| `EDITORA_COLLAB_SECRET` | | Signing secret. To rotate, give two separated by a comma: new, then old. |
+| `PORT` | `--port` | Default 1234. |
+| `HOST` | `--host` | Default: all addresses. |
+| `DATA_DIR` | `--data` | Folder for documents. Without it, documents live in memory and are lost on restart. |
+| `ALLOWED_ORIGINS` | `--origins` | Comma-separated browser origins allowed to connect, for example `https://app.example.com`. |
+
+`GET /health` answers `ok`. Put it behind TLS (`wss://`) in production. The server stops cleanly on SIGINT and SIGTERM and saves every open room first.
+
+### In your own Node server
+
+```ts
+import { createCollabServer, fileStorage } from '@editora/collab-server/node';
+
+const collab = createCollabServer({
+  secret: process.env.EDITORA_COLLAB_SECRET,
+  storage: fileStorage('./collab-data'),           // or your own { load(room), store(room, state) }
+  allowedOrigins: ['https://app.example.com'],
+  path: '/collab/',                                 // rooms at wss://host/collab/<room>
+  limits: { maxConnections: 50 },
+  onRefused: (room, user, reason) => console.warn(room, user.sub, reason)
+});
+await collab.listen(1234);
+```
+
+Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws.
+
+Storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+
+## 3. Connect the editor
+
+```js
+const editor = document.querySelector('editora-editor');
+await editor.setConfig({
+  pluginConfig: {
+    collaboration: {
+      websocketUrl: 'wss://collab.example.com',
+      roomName: 'doc-123',
+      token: () => fetch('/api/collab-token?doc=123').then((r) => r.text()), // or a string
+      userName: 'Rita'
+    },
+    // Reviewers suggest: track changes on, in their own name (the token's `name`).
+    trackChanges: { role: 'reviewer', author: 'Rita' }
+  }
+});
+```
+
+With a token, the plugin:
+
+- reads the role from the token. Viewers get a read-only editor. Reviewers and viewers never write a starting document into an empty room and never repair other people's edits. Only an editor does.
+- asks for a new token when the server says the old one has run out, then reconnects.
+- reloads the shared copy when the server refuses a change, at most three times a minute, then stops with an error.
+- fires `editora:collaboration-refused` (`detail.reason`) for each refused change, and `editora:collaboration-error` (`detail.code`, `detail.reason`) when it stops for good.
+
+## Close codes
+
+| Code | Meaning | What the plugin does |
+| --- | --- | --- |
+| 4401 | No token, a bad one, or it expired | Gets a new token (when `token` is a function) and reconnects. Stops with an error if the server refuses the new token too, or if `token` is a string |
+| 4403 | The token does not open this room (on Cloudflare also: no such project, or the project is disabled) | Stops with an error |
+| 4409 | A change this role may not make | Reloads the shared copy |
+| 4413 | Message or document over the size limit | Stops with an error |
+| 4429 | Room is full | Stops with an error |
+| 4430 | Too many messages too fast | Reconnects |
+| 1001 | Server shutting down | Reconnects |
+
+## Limits
+
+`limits` defaults: messages up to 10 MB, documents up to 50 MB, 200 connections a room, 600 messages a connection every 10 seconds.
+
+## Cloudflare
+
+`@editora/collab-server/cloudflare` is a complete Worker:
+
+- Each room is one Durable Object (`CollabRoom`). Documents are stored in it.
+- Projects are kept in KV. Each project has its own signing secrets, limits, allowed origins and on/off switch.
+- Clients connect to `wss://<host>/v1/<projectId>/<room>?token=...`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`.
+- The admin API lives at `/admin/projects`. Calls need the `ADMIN_TOKEN` secret as a Bearer token. It creates a project (and returns its secret once), reads and updates projects, rotates and retires secrets, deletes projects and reports room stats.
+
+The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`services/collab-cloud`](../../services/collab-cloud).
+
+## What the server checks, and what it does not
+
+- Every change from a reviewer is applied to a copy of the document first. The server then compares the copy with the current document. The text with every suggestion rejected must be unchanged. So must other people's suggestions and other people's comment anchors.
+- A reviewer may only write under Yjs client ids that belong to them. The server records the owner of each client id the first time it is used.
+- The comments map only takes threads and replies whose author is the token's user.
+- Other top-level shared types are refused for reviewers unless `allowReviewerType` allows them.
+- Presence (cursors, names) cannot be faked: the server rewrites each person's name and role from their token.
+- The server cannot stop an editor from doing anything. Editor is the role for people you trust with the document.
+- A reviewer's change that arrives while someone else restructures the same paragraph can, rarely, be refused. Their editor then reloads and they lose about a second of typing.
+- Tokens travel in the URL's query string, as y-websocket sends them. Keep them short-lived, and keep tokens out of your proxy's access logs.
