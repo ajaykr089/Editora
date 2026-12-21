@@ -712,7 +712,7 @@ Inspired by modern editor architecture and best practices.
 - **Bugs**: [GitHub Issues](https://github.com/ajaykr089/Editora/issues), free
 - **Security problems**: report privately, see [SECURITY.md](SECURITY.md)
 - **Paid help for your team** (integration, migration from TinyMCE or CKEditor, custom plugins, priority support):
-  [support@editorakit.dev](mailto:support@editorakit.dev), more on the [support page](https://editorakit.dev/support/)
+  quoted per job (the quote is free) at [support@editorakit.dev](mailto:support@editorakit.dev), more on the [support page](https://editorakit.dev/support/)
 
 ---
 
