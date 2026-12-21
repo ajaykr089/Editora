@@ -155,8 +155,9 @@ export class CollaborationAwareness {
     private readonly user: CollaborationUser
   ) {
     ensureStylesInjected();
-    this.awareness.setLocalStateField('user', this.user);
+    // Format first: a peer that saw the user without it would take this client for an older version.
     this.awareness.setLocalStateField('documentFormat', DOCUMENT_FORMAT);
+    this.awareness.setLocalStateField('user', this.user);
     document.addEventListener('selectionchange', this.onSelectionChange);
     this.awareness.on('change', this.onAwarenessChange);
     window.addEventListener('scroll', this.onViewportChange, true);
