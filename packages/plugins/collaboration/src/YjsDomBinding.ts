@@ -27,6 +27,7 @@ import {
   planFormatRepairs,
   planMoveRepairs,
   planBlockOrder,
+  FormatIndex,
   moveBlocks,
   resolveAnchor,
   splitAround,
@@ -96,6 +97,8 @@ export class YjsDomBinding {
   private readonly moves = new MoveIndex();
   /** Formatting changes this client made, for following moves it had not seen. */
   private readonly ownFormats: FormatRecord[] = [];
+  /** Every logged formatting change, by character. */
+  private readonly formatIndex = new FormatIndex();
   private readonly recentDeletions: RecentDeletion[] = [];
   /** This client's text whose repair waits for a block someone removed to be moved on. */
   private waiting: PlannedMove[] = [];
@@ -116,10 +119,11 @@ export class YjsDomBinding {
     const records = this.newLogRecords(tr);
     const moveRecords = records.filter(isMoveRecord);
     for (const record of moveRecords) this.moves.add(record);
+    for (const record of records) if (isFormatRecord(record)) this.formatIndex.add(record);
     if (tr.changed.has(this.seeds as Y.AbstractType<any>)) this.resolveSeeds();
     if (tr.local) return;
     // A remote change: redo on top of it what this client changed that it had not seen.
-    const formatPlans = planFormatRepairs(tr, records.filter(isFormatRecord), this.moves);
+    const formatPlans = planFormatRepairs(tr, records.filter(isFormatRecord), this.moves, this.formatIndex);
     let plan = moveRecords.length ? planMoveRepairs(tr, moveRecords, this.ownFormats, undefined, false, this.moves) : null;
     const anyMove = plan && (plan.moves.length || plan.deletions.length || plan.formats.length || plan.dropped.length || this.waiting.length || this.waitingFormats.length);
     if (!formatPlans.length && !anyMove) {
@@ -149,7 +153,7 @@ export class YjsDomBinding {
       this.waiting = result.waiting.slice(-100);
       this.waitingFormats = result.waitingFormats.slice(-2000);
       // Text typed into this client's dropped copy goes to the copy that stays.
-      const carried = dropped.length ? applyRepairs(this.doc, planMoveRepairs(repair, dropped, [], ((deleted) => (item: Y.Item) => deleted.has(item))(deletedIn(repair)), true), this.moves).made : [];
+      const carried = dropped.length ? applyRepairs(this.doc, planMoveRepairs(repair, dropped, [], ((deleted) => (item: Y.Item) => deleted.has(item))(deletedIn(repair)), true, undefined, true), this.moves).made : [];
       const reordered = moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves);
       const records = [...made, ...dropped, ...carried, ...reordered];
       if (records.length && this.log) this.log.push(records);
@@ -209,7 +213,7 @@ export class YjsDomBinding {
     this.fragmentName = name;
     this.seeds = this.doc.getMap<number>(SEEDS_NAME);
     this.log = name === null ? null : this.doc.getArray<LogRecord>(logName(name));
-    this.log?.forEach((record) => isMoveRecord(record) && this.moves.add(record));
+    this.log?.forEach((record) => (isMoveRecord(record) ? this.moves.add(record) : isFormatRecord(record) && this.formatIndex.add(record)));
 
     if (this.fragment.length === 0 && this.root.childNodes.length > 0) {
       // First client to open this room - seed the shared doc from local content.

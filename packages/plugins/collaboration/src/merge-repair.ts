@@ -405,6 +405,24 @@ export class MoveIndex {
   private readonly knownBy = new Map<string, Map<number, number>>();
   /** Every character some move made. */
   private readonly copiesMade = new Set<string>();
+  /** For text a repair here put after a character: that character (by the text's first character). */
+  readonly placedAfter = new Map<string, IdPair>();
+  /**
+   * Text (by its first character before any move) a repair here carried on by where an earlier repair
+   * had put it: done once only. Two pieces each put after the other would carry each other on for ever.
+   */
+  readonly placeFollowed = new Set<string>();
+
+  /** The character a chain of copies started from. */
+  root(client: number, clock: number): IdPair {
+    let id: IdPair = [client, clock];
+    for (let hops = 0; hops < 64; hops++) {
+      const source = this.sources.get(idKey(...id));
+      if (!source) return id;
+      id = source;
+    }
+    return id;
+  }
   /** Characters a repair here deleted (a collaborator's deletion mirrored onto a copy). */
   readonly repairDeleted = new Set<string>();
 
@@ -604,6 +622,8 @@ export interface PlannedMove {
   anchor: Anchor;
   /** The characters' ids, kept when the move has to wait (its item objects may be split or merged by then). */
   ids?: IdPair[];
+  /** Planned by where a repair here had put the text (see `MoveIndex.placedAfter`). */
+  viaPlace?: boolean;
 }
 
 const idsOf = (items: Y.Item[]): IdPair[] => items.flatMap((item) => Array.from({ length: item.length }, (_, i): IdPair => [item.id.client, item.id.clock + i]));
@@ -635,7 +655,9 @@ export function planMoveRepairs(
   ownFormats: FormatRecord[],
   deletedNow: DeletedNow = deletedBy(tr),
   own = false,
-  moves?: MoveIndex
+  moves?: MoveIndex,
+  /** Leave out text this same change made (a repair carrying on after moving text already). */
+  skipNew = false
 ): RepairPlan {
   const store = tr.doc.store;
   const me = tr.doc.clientID;
@@ -705,7 +727,9 @@ export function planMoveRepairs(
     const keptOf = new Map(plan.dropped.map((pair) => [idKey(...pair.mine), pair.kept]));
     for (const format of ownFormats) {
       for (const id of expand(format.r)) {
-        const kept = keptOf.get(idKey(...id));
+        // (This client may have moved its copy on since it formatted it: where it is now.)
+        const now = moves?.follow(store, id[0], id[1]);
+        const kept = keptOf.get(idKey(...id)) ?? (now ? keptOf.get(idKey(now.item.id.client, now.item.id.clock + now.offset)) : undefined);
         if (kept) plan.formats.push({ id: kept, attrs: format.a });
       }
     }
@@ -764,14 +788,15 @@ export function planMoveRepairs(
     };
     const candidate = (item: Y.Item): boolean => {
       if (!item.countable || charsOf(item) === null || isMoved(item.id) || isDropped(item)) return false;
-      if (own) return !item.deleted;
+      // (Not text this same change put there: a repair that just moved it put it where it belongs.)
+      if (own) return !item.deleted && !(skipNew && isNew(item, tr));
       if (item.id.client !== me) return false;
       if (item.id.clock >= seenOfMe && liveBefore(item, tr, deletedNow)) return true;
       return !item.deleted; // left behind between moved characters (an undo restores only its own text)
     };
     let group: Y.Item[] = [];
     const flush = () => {
-      if (group.length) planGroup(group, items, position, isMoved, movedAt, tr, deletedNow, own || (group[0].id.clock < seenOfMe && !byRepair), plan, movedByMe, group[0].id.clock < seenOfMe, (id) => copyOf.get(idKey(id.client, id.clock)));
+      if (group.length) planGroup(group, items, position, isMoved, movedAt, tr, deletedNow, own || (group[0].id.clock < seenOfMe && !byRepair), plan, movedByMe, group[0].id.clock < seenOfMe, (id) => copyOf.get(idKey(id.client, id.clock)), (id) => moves?.placedAfter.get(idKey(id.client, id.clock)), skipNew, (id) => !!moves?.placeFollowed.has(idKey(...moves.root(id.client, id.clock))));
       group = [];
     };
     for (const item of items) {
@@ -862,7 +887,10 @@ function planGroup(
   plan: RepairPlan,
   movedByMe: (id: Y.ID) => boolean = () => false,
   seen = false,
-  copyOf: (id: Y.ID) => IdPair | undefined = () => undefined
+  copyOf: (id: Y.ID) => IdPair | undefined = () => undefined,
+  placedAfter: (id: Y.ID) => IdPair | undefined = () => undefined,
+  skipNew = false,
+  placeFollowed: (id: Y.ID) => boolean = () => false
 ): void {
   const first = group[0];
   const last = group[group.length - 1];
@@ -874,19 +902,26 @@ function planGroup(
     const item = items.find((other) => contains(other, id));
     return !!item && plan.moves.some((move) => move.items.includes(item));
   };
-  const origin = live(charOrigin(store, first.origin, false));
+  // Text a repair here put after a character: that character, even when Yjs gave the text a formatting
+  // marker as its origin (whose own origin is where the marker was first made, maybe moved since).
+  const originItem = first.origin ? itemAt(store, first.origin.client, first.origin.clock) : null;
+  const placed = originItem && !originItem.countable && !placeFollowed(first.id) ? placedAfter(first.id) : undefined;
+  const byOrigin = live(charOrigin(store, first.origin, false));
+  const byPlace = placed ? live(Y.createID(placed[0], placed[1])) : null;
+  const viaPlace = !(byOrigin && (isMoved(byOrigin) || carried(byOrigin))) && !!byPlace && isMoved(byPlace);
+  const origin = viaPlace ? byPlace : byOrigin;
   const rightOrigin = live(charOrigin(store, last.rightOrigin, true));
   // The nearest characters on either side that are neither this group nor text deleted earlier.
   let left = -1;
   for (let i = position.get(first)! - 1; i >= 0; i--) {
-    if (items[i].countable && (liveBefore(items[i], tr, deletedNow) || isNew(items[i], tr))) {
+    if (items[i].countable && (liveBefore(items[i], tr, deletedNow) || (isNew(items[i], tr) && !skipNew))) {
       left = i;
       break;
     }
   }
   let right = -1;
   for (let i = position.get(last)! + 1; i < items.length; i++) {
-    if (items[i].countable && (liveBefore(items[i], tr, deletedNow) || isNew(items[i], tr))) {
+    if (items[i].countable && (liveBefore(items[i], tr, deletedNow) || (isNew(items[i], tr) && !skipNew))) {
       right = i;
       break;
     }
@@ -974,7 +1009,7 @@ function planGroup(
     if (item.content instanceof Y.ContentString) pieces.push({ insert: item.content.str, attrs });
     else if (item.content instanceof Y.ContentType && item.content.type instanceof Y.XmlElement) pieces.push({ insert: item.content.type.clone(), attrs });
   }
-  plan.moves.push({ items: group, pieces, anchor });
+  plan.moves.push({ items: group, pieces, anchor, viaPlace: viaPlace && anchor.id[0] === origin?.client && anchor.id[1] === origin?.clock });
 }
 
 /** The character an origin stands for, past any formatting markers in between. */
@@ -1157,10 +1192,23 @@ export function applyRepairs(
     plan = { ...plan, moves: [...leftovers.moves, ...plan.moves] };
     emptied = leftovers.blocks;
   }
+  // Deletions that could not be made: the copy sits in a block this client removed already, where
+  // deleting changes nothing. Whoever carries that text on deletes them again.
+  const stranded: IdPair[] = [];
   for (const [client, clock] of plan.deletions) {
     // Remembered even when it already went with its block: a move of it that arrives later still drops it.
     moves.repairDeleted.add(idKey(client, clock));
     const found = moves.follow(store, client, clock);
+    if (found && found.item.parent instanceof Y.XmlText && !isLive(found.item.parent)) {
+      stranded.push([found.item.id.client, found.item.id.clock + found.offset]);
+      continue;
+    }
+    if (!found) {
+      // Cleared away on arrival (made inside a block removed here): the move log still names it.
+      const end = moves.end(client, clock);
+      if (end[0] !== client || end[1] !== clock) stranded.push(end);
+      continue;
+    }
     if (!found || found.item.deleted || !(found.item.parent instanceof Y.XmlText)) continue;
     moves.repairDeleted.add(idKey(found.item.id.client, found.item.id.clock + found.offset));
     found.item.parent.delete(indexOf(itemsOf(found.item.parent), found.item) + found.offset, 1);
@@ -1185,6 +1233,7 @@ export function applyRepairs(
   for (const move of plan.moves) {
     const ids = move.ids ?? idsOf(move.items);
     if (ids.some((id) => carried.has(idKey(...id)))) continue;
+    if (move.viaPlace && ids.length) moves.placeFollowed.add(idKey(...moves.root(...ids[0])));
     ids.forEach((id) => carried.add(idKey(...id)));
     let target = resolveAnchor(store, moves, move.anchor);
     if (!target || (target.text.doc && !isLive(target.text))) {
@@ -1199,6 +1248,18 @@ export function applyRepairs(
     }
     const clockBefore = Y.getState(store, me);
     let index = target.index;
+    let before: IdPair | null = null;
+    {
+      let count = 0;
+      for (const item of itemsOf(target.text)) {
+        if (!item.countable || item.deleted) continue;
+        if (count + item.length >= index) {
+          if (index > count) before = [item.id.client, item.id.clock + (index - count - 1)];
+          break;
+        }
+        count += item.length;
+      }
+    }
     for (const piece of move.pieces) {
       if (typeof piece.insert === 'string') {
         target.text.insert(index, piece.insert, { ...piece.attrs });
@@ -1222,6 +1283,10 @@ export function applyRepairs(
       if (!current || current.deleted || !(current.parent instanceof Y.XmlText)) continue;
       current.parent.delete(indexOf(itemsOf(current.parent), current) + (clock - current.id.clock), 1);
     }
+    // Only when it went right after (a copy of) the character it was meant to follow.
+    const meant = move.anchor.after ? moves.root(...move.anchor.id) : null;
+    const landed = before ? moves.root(...before) : null;
+    if (before && copied.length && meant && landed && meant[0] === landed[0] && meant[1] === landed[1]) moves.placedAfter.set(idKey(...copied[0]), before);
     if (copied.length === originals.length) {
       const sourceTexts = move.items.map((item) => item.parent).filter((parent): parent is Y.XmlText => parent instanceof Y.XmlText);
       const record: MoveRecord = {
@@ -1247,6 +1312,7 @@ export function applyRepairs(
     if (!block._item || block._item.deleted || !(text instanceof Y.XmlText) || text.length > 0) continue;
     if (parent instanceof Y.XmlElement || parent instanceof Y.XmlFragment) parent.delete(parent.toArray().indexOf(block), 1);
   }
+  if (stranded.length) records.push({ s: [], t: [], k: [], x: compress(stranded) });
   return { made: records, dropped, waiting, waitingFormats };
 }
 
@@ -1269,7 +1335,37 @@ export interface PlannedFormat {
  * seen the text, and the value it should have: the new one when the text was typed strictly inside the
  * formatted stretch, the one it was typed with otherwise.
  */
-export function planFormatRepairs(tr: Y.Transaction, records: FormatRecord[], moves?: MoveIndex): PlannedFormat[] {
+/** The formatting each logged formatting change last set on each character. */
+export class FormatIndex {
+  private readonly set = new Map<string, unknown>();
+
+  add(record: FormatRecord): void {
+    for (const id of expand(record.r)) {
+      for (const [key, value] of Object.entries(record.a)) {
+        const at = `${idKey(...id)}/${key}`;
+        this.set.delete(at); // keeps the map in order of change, for trimming
+        this.set.set(at, value);
+      }
+    }
+    for (const at of this.set.keys()) {
+      if (this.set.size <= 200_000) break;
+      this.set.delete(at);
+    }
+  }
+
+  /** The value a logged change last gave `key` on the character, or on the one it was copied from. */
+  valueOf(moves: MoveIndex | undefined, id: IdPair, key: string): { value: unknown } | null {
+    let at: IdPair | undefined = id;
+    for (let hops = 0; at && hops < 16; hops++) {
+      const key2 = `${idKey(...at)}/${key}`;
+      if (this.set.has(key2)) return { value: this.set.get(key2) };
+      at = moves?.source(at[0], at[1]);
+    }
+    return null;
+  }
+}
+
+export function planFormatRepairs(tr: Y.Transaction, records: FormatRecord[], moves?: MoveIndex, formats?: FormatIndex): PlannedFormat[] {
   const store = tr.doc.store;
   const me = tr.doc.clientID;
   const deletedNow = deletedBy(tr);
@@ -1333,6 +1429,10 @@ export function planFormatRepairs(tr: Y.Transaction, records: FormatRecord[], mo
       return false;
     };
 
+    // What a logged formatting change last set on a character (or on the one it was copied from): Yjs
+    // may have cleared that marker as redundant once the remote formatting covered it too.
+    const ownValue = (id: IdPair, key: string): { value: unknown } | null => formats?.valueOf(moves, id, key) ?? null;
+
     items.forEach((item, index) => {
       if (!unseen(item) || !item.countable || item.deleted || isNew(item, tr)) return;
       const left = isCovered(seenNeighbour(item, 'origin'));
@@ -1346,10 +1446,15 @@ export function planFormatRepairs(tr: Y.Transaction, records: FormatRecord[], mo
         const near = (left || right) && (inside || fromRecord(index, key));
         const typedWith = inside ? value : valueBefore(items, index, key, (other) => liveBefore(other, tr, deletedNow));
         // Character by character: an item can hold both copies of formatted text and text next to it.
+        const wants = Array.from({ length: item.length }, (_, i) => {
+          if (copies[i]) return { value };
+          const own = ownValue([item.id.client, item.id.clock + i], key);
+          return own ?? { value: typedWith };
+        });
         for (let start = 0; start < item.length; ) {
           let end = start + 1;
-          while (end < item.length && copies[end] === copies[start]) end++;
-          const want = copies[start] ? value : typedWith;
+          while (end < item.length && copies[end] === copies[start] && sameValue(wants[end].value, wants[start].value)) end++;
+          const want = wants[start].value;
           const id = `${idKey(item.id.client, item.id.clock + start)}/${key}`;
           if ((copies[start] || near) && !sameValue(now, want) && !planned.has(id)) {
             planned.add(id);
@@ -1402,14 +1507,25 @@ export interface PlannedBlockMove {
 /** For a block Enter made: the block now holding the character before where it was split off, and that character's place in it. */
 function splitFrom(store: Store, moves: MoveIndex, block: Y.XmlElement): { left: IdPair; from: Y.XmlElement; at: number; first: Y.ID } | null {
   const text = textOf(block);
-  const first = text && itemsOf(text).find((item) => item.countable);
+  if (!text) return null;
+  // The first character the split moved there (words may have been typed in front of it since).
+  let first: Y.ID | null = null;
+  let left: IdPair | undefined;
+  for (const item of itemsOf(text)) {
+    if (!item.countable) continue;
+    for (let offset = 0; offset < item.length && !left; offset++) {
+      left = moves.leftOf(item.id.client, item.id.clock + offset);
+      if (left) first = Y.createID(item.id.client, item.id.clock + offset);
+    }
+    if (left) break;
+    if (moves.isCopy(item.id.client, item.id.clock)) return null; // moved there some other way
+  }
   if (!first) return null;
-  const left = moves.leftOf(first.id.client, first.id.clock);
   const found = left && moves.follow(store, left[0], left[1]);
   const from = found && found.item.parent instanceof Y.XmlText ? found.item.parent.parent : null;
   if (!found || !(from instanceof Y.XmlElement) || from === block || !isLive(from)) return null;
   const at = positionIn(found.item.parent as Y.XmlText, found.item, found.offset);
-  return at === null ? null : { left: left!, from, at, first: first.id };
+  return at === null ? null : { left: left!, from, at, first };
 }
 
 /**
