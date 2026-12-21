@@ -14,6 +14,16 @@ export interface CursorState {
   /** Same shape as anchorPath; omitted when the selection is collapsed. */
   focusPath?: number[];
   focusOffset?: number;
+  /**
+   * The anchor as a character offset in its text block (a paragraph, heading, list item...): the path to
+   * the block and the offset in it. Preferred over anchorPath when present, since peers can nest the
+   * formatting inside a block differently. Absent from cursors sent by older versions.
+   */
+  anchorBlock?: number[];
+  anchorBlockOffset?: number;
+  /** Same shape as anchorBlock, for the focus. */
+  focusBlock?: number[];
+  focusBlockOffset?: number;
   clientId: number;
 }
 

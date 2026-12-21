@@ -54,7 +54,9 @@ export function attachPasteCleaner(element: HTMLElement, options: AttachPasteCle
       return;
     }
 
-    const result = cleanPaste({ html: plain ? '' : html, text }, { ...options, markdown: plain ? false : options.markdown, plainText: plain || options.plainText });
+    // Word's pictures are only readable from its RTF copy; it is only read when the HTML points at local files.
+    const rtf = !plain && /src=["']?(file:|[a-z]:\\)/i.test(html) ? data.getData('text/rtf') : '';
+    const result = cleanPaste({ html: plain ? '' : html, text, rtf }, { ...options, markdown: plain ? false : options.markdown, plainText: plain || options.plainText });
     lastResult = result;
     const transformed = options.transform?.(result);
     if (transformed === false) return;

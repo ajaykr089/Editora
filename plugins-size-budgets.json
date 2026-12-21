@@ -14,7 +14,7 @@
     "ClearFormattingPlugin": 3015,
     "CodePlugin": 65024,
     "CodeSamplePlugin": 9338,
-    "CollaborationPlugin": 37888,
+    "CollaborationPlugin": 57221,
     "CommentsPlugin": 20736,
     "ConditionalContentPlugin": 15616,
     "ContentRulesPlugin": 10752,
@@ -55,7 +55,7 @@
     "TemplatePlugin": 21760,
     "TextAlignmentPlugin": 2222,
     "TextColorPlugin": 7987,
-    "TrackChangesPlugin": 6653,
+    "TrackChangesPlugin": 21504,
     "TranslationWorkflowPlugin": 16384,
     "UnderlinePlugin": 2384,
     "VersionDiffPlugin": 10496

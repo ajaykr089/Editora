@@ -1,0 +1,627 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TrackChangesPlugin, type TrackChangesPluginOptions } from '../TrackChangesPlugin.native';
+import { flattenContent, insertedSpan } from '../structure';
+import { EDITOR_PLUGINS } from '../../../shared/editorPlugins';
+
+// Paragraph breaks, and the edits the browser makes itself (paste, drop, IME composition, autocorrect).
+
+const INS = (author: string, html: string) =>
+  `<span class="rte-track-insert" data-track-change="insert" contenteditable="false" data-track-author="${author}">${html}</span>`;
+const DEL = (author: string, html: string) =>
+  `<span class="rte-track-delete" data-track-change="delete" contenteditable="false" data-track-author="${author}">${html}</span>`;
+const PARA = (kind: 'split' | 'join', author: string) =>
+  `<span class="rte-track-para" data-track-change="${kind}" contenteditable="false" data-track-author="${author}"></span>`;
+
+// jsdom has no DataTransfer and no execCommand: minimal stand-ins that behave like the browser's for these tests.
+class FakeDataTransfer {
+  private data = new Map<string, string>();
+  files: File[] = [];
+  items = { add: (file: File) => this.files.push(file) };
+  setData(type: string, value: string) { this.data.set(type, value); }
+  getData(type: string) { return this.data.get(type) ?? ''; }
+  get types() { return Array.from(this.data.keys()); }
+}
+
+function caretRange(): Range {
+  return window.getSelection()!.getRangeAt(0);
+}
+
+function placeCaret(node: Node, offset: number) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+}
+
+function blockOf(node: Node): HTMLElement {
+  let current: Node | null = node;
+  while (current && !(current instanceof HTMLElement && /^(P|LI|H[1-6])$/.test(current.tagName))) current = current.parentNode;
+  return current as HTMLElement;
+}
+
+/** insertParagraph / insertLineBreak / insertHTML / insertText as a browser does them, enough for these tests. */
+function execCommand(command: string, _ui?: boolean, value?: string): boolean {
+  const range = caretRange();
+  if (command === 'insertParagraph') {
+    range.deleteContents();
+    const block = blockOf(range.startContainer);
+    const tail = document.createRange();
+    tail.setStart(range.startContainer, range.startOffset);
+    tail.setEnd(block, block.childNodes.length);
+    const rest = tail.extractContents();
+    const next = document.createElement(block.tagName.toLowerCase());
+    next.appendChild(rest);
+    if (!next.textContent) next.innerHTML = '<br>';
+    if (!block.textContent && !block.querySelector('br, span')) block.innerHTML = '<br>';
+    block.after(next);
+    placeCaret(next, 0);
+    return true;
+  }
+  if (command === 'insertLineBreak') {
+    const br = document.createElement('br');
+    range.insertNode(br);
+    const after = document.createRange();
+    after.setStartAfter(br);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(after);
+    return true;
+  }
+  if (command === 'insertHTML' || command === 'insertText') {
+    range.deleteContents();
+    const block = blockOf(range.startContainer);
+    const template = document.createElement('template');
+    template.innerHTML = command === 'insertText' ? (value ?? '').replace(/</g, '&lt;') : value ?? '';
+    const fragment = template.content;
+    const blocks = Array.from(fragment.children).filter((child) => child.tagName === 'P');
+    if (blocks.length > 1 && block) {
+      // Paragraphs pasted mid-paragraph: the first joins the text before the caret, the last the text after it.
+      const tail = document.createRange();
+      tail.setStart(range.startContainer, range.startOffset);
+      tail.setEnd(block, block.childNodes.length);
+      const rest = tail.extractContents();
+      while (blocks[0].firstChild) block.appendChild(blocks[0].firstChild);
+      let previous: Element = block;
+      blocks.slice(1).forEach((paragraph) => {
+        previous.after(paragraph);
+        previous = paragraph;
+      });
+      const caretAt = previous.childNodes.length;
+      previous.appendChild(rest);
+      placeCaret(previous, caretAt);
+      return true;
+    }
+    // Pasting into an empty line replaces its placeholder <br>.
+    if (block && block.childNodes.length === 1 && block.firstChild?.nodeName === 'BR') block.innerHTML = '';
+    const nodes = Array.from(fragment.childNodes).flatMap((node) => (node instanceof HTMLElement && node.tagName === 'P' ? Array.from(node.childNodes) : [node]));
+    const holder = document.createDocumentFragment();
+    nodes.forEach((node) => holder.appendChild(node));
+    const last = holder.lastChild;
+    const target = block && !block.contains(range.startContainer) ? block : null;
+    if (target) target.appendChild(holder);
+    else caretRange().insertNode(holder);
+    if (last) {
+      const after = document.createRange();
+      after.setStartAfter(last);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(after);
+    }
+    return true;
+  }
+  return false;
+}
+
+beforeAll(() => {
+  (globalThis as any).DataTransfer = FakeDataTransfer;
+  (document as any).execCommand = execCommand;
+});
+
+const history: Array<{ before: string; after: string }> = [];
+
+function editor(html: string, options: TrackChangesPluginOptions = { author: 'Bob' }, track = true) {
+  const plugin = TrackChangesPlugin({ includeTimestamp: false, ...options });
+  const root = document.createElement('div');
+  root.setAttribute('data-editora-editor', 'true');
+  (root as any)[EDITOR_PLUGINS] = [plugin];
+  const content = document.createElement('div');
+  content.className = 'rte-content';
+  content.setAttribute('contenteditable', 'true');
+  content.innerHTML = html;
+  root.appendChild(content);
+  document.body.appendChild(root);
+  const context = { contentElement: content };
+  const run = (command: string, value?: unknown) => (plugin.commands as any)[command](value, context);
+  if (track && options.role !== 'reviewer') expect(run('toggleTrackChanges')).toBe(true);
+  else if (options.role === 'reviewer') run('toggleTrackChanges');
+  return { content, run };
+}
+
+/** A host editor's paste handler (the core's): inserts the clipboard's HTML and records one history step. */
+function withHostPaste(content: HTMLElement) {
+  content.addEventListener('paste', (event) => {
+    const data = (event as ClipboardEvent).clipboardData!;
+    event.preventDefault();
+    const before = content.innerHTML;
+    execCommand('insertHTML', false, data.getData('text/html') || data.getData('text/plain'));
+    (window as any).execEditorCommand?.('recordDomTransaction', content, before, content.innerHTML);
+  });
+}
+
+function text(root: Node, value: string): Text {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if ((node as Text).data.includes(value)) return node as Text;
+  throw new Error(`no "${value}"`);
+}
+
+function beforeinput(content: HTMLElement, inputType: string, init: Omit<Partial<InputEventInit>, 'dataTransfer'> & { dataTransfer?: any } = {}) {
+  const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true, data: init.data });
+  if (init.dataTransfer) Object.defineProperty(event, 'dataTransfer', { value: init.dataTransfer });
+  content.dispatchEvent(event);
+  return event;
+}
+
+function paste(content: HTMLElement, html: string, plain = html.replace(/<[^>]+>/g, '')) {
+  const data = new FakeDataTransfer();
+  if (html) data.setData('text/html', html);
+  data.setData('text/plain', plain);
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', { value: data });
+  content.dispatchEvent(event);
+  return event;
+}
+
+const strip = (html: string) => html.replace(/ data-track-time="[^"]*"/g, '');
+
+afterEach(() => {
+  document.querySelectorAll('.rte-track-card').forEach((card) => card.remove());
+  document.body.innerHTML = '';
+  history.length = 0;
+  delete (window as any).execEditorCommand;
+  vi.useRealTimers();
+});
+
+describe('paragraph breaks', () => {
+  it('marks a break added with Enter, and rejecting it joins the paragraphs again', () => {
+    const { content, run } = editor('<p>hello world</p>');
+    placeCaret(text(content, 'hello'), 6);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<p>hello </p><p>${PARA('split', 'Bob')}world</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>hello world</p>');
+  });
+
+  it('accepting an added break keeps both paragraphs', () => {
+    const { content, run } = editor('<p>hello world</p>');
+    placeCaret(text(content, 'hello'), 6);
+    beforeinput(content, 'insertParagraph');
+    run('acceptAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>hello </p><p>world</p>');
+  });
+
+  it('Backspace right after your own Enter takes the break back', () => {
+    const { content } = editor('<p>hello world</p>');
+    placeCaret(text(content, 'hello'), 6);
+    beforeinput(content, 'insertParagraph');
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe('<p>hello world</p>');
+  });
+
+  it('Backspace at the start of a paragraph marks the break removed, and moves the caret before it', () => {
+    const { content, run } = editor('<p>one</p><p>two</p>');
+    placeCaret(text(content, 'two'), 0);
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('join', 'Bob')}two</p>`);
+    const caret = caretRange();
+    expect(content.querySelector('p')!.contains(caret.startContainer) || caret.startContainer === content.querySelector('p')).toBe(true);
+    run('acceptAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>onetwo</p>');
+  });
+
+  it('rejecting a removed break leaves the paragraphs as they were', () => {
+    const { content, run } = editor('<p>one</p><p>two</p>');
+    placeCaret(text(content, 'two'), 0);
+    beforeinput(content, 'deleteContentBackward');
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one</p><p>two</p>');
+  });
+
+  it('Delete at the end of a paragraph marks the break after it removed', () => {
+    const { content } = editor('<p>one</p><p>two</p>');
+    placeCaret(text(content, 'one'), 3);
+    beforeinput(content, 'deleteContentForward');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('join', 'Bob')}two</p>`);
+  });
+
+  it('Backspace at the start of the first paragraph does nothing', () => {
+    const { content } = editor('<p>one</p>');
+    placeCaret(text(content, 'one'), 0);
+    expect(beforeinput(content, 'deleteContentBackward').defaultPrevented).toBe(true);
+    expect(content.innerHTML).toBe('<p>one</p>');
+  });
+
+  it('Backspace past deleted text at the start of a paragraph reaches the break', () => {
+    const { content } = editor(`<p>one</p><p>${DEL('Ana', 'old')}two</p>`);
+    placeCaret(text(content, 'two'), 0);
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('join', 'Bob')}${DEL('Ana', 'old')}two</p>`);
+  });
+
+  it("removing another reviewer's added break marks it removed rather than undoing their change", () => {
+    const { content, run } = editor(`<p>one</p><p>${PARA('split', 'Ana')}two</p>`);
+    const p = content.querySelectorAll('p')[1];
+    placeCaret(p, 1);
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('split', 'Ana')}${PARA('join', 'Bob')}two</p>`);
+    run('acceptAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>onetwo</p>');
+  });
+
+  it('Enter at the end of a paragraph, then typing, fills the new line without its placeholder', () => {
+    const { content, run } = editor('<p>one</p><p>two</p>');
+    placeCaret(text(content, 'one'), 3);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('split', 'Bob')}<br></p><p>two</p>`);
+    beforeinput(content, 'insertText', { data: 'mid' });
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('split', 'Bob')}${INS('Bob', 'mid')}</p><p>two</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one</p><p>two</p>');
+  });
+
+  it('Enter twice, then Backspace twice, takes both breaks back', () => {
+    const { content } = editor('<p>hello world</p>');
+    placeCaret(text(content, 'hello'), 6);
+    beforeinput(content, 'insertParagraph');
+    beforeinput(content, 'insertParagraph');
+    expect(content.querySelectorAll('p')).toHaveLength(3);
+    beforeinput(content, 'deleteContentBackward');
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe('<p>hello world</p>');
+  });
+
+  it('Backspace in an empty line marks its break removed rather than its placeholder deleted', () => {
+    const { content, run } = editor('<p>one</p><p><br></p><p>two</p>');
+    placeCaret(content.querySelectorAll('p')[1], 0);
+    beforeinput(content, 'deleteContentBackward');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('join', 'Bob')}<br></p><p>two</p>`);
+    run('acceptAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one</p><p>two</p>');
+  });
+
+  it('Enter in a table cell, a code block or a caption adds a tracked line break, not an untracked paragraph', () => {
+    const { content, run } = editor('<table><tbody><tr><td>hello world</td></tr></tbody></table><pre>a = 1</pre>');
+    let calls = 0;
+    (document as any).execCommand = () => {
+      calls += 1;
+      return true;
+    };
+    try {
+      placeCaret(text(content, 'hello'), 6);
+      beforeinput(content, 'insertParagraph');
+      placeCaret(text(content, 'a = 1'), 5);
+      beforeinput(content, 'insertParagraph');
+    } finally {
+      (document as any).execCommand = execCommand;
+    }
+    expect(calls).toBe(0);
+    expect(content.innerHTML).toBe(
+      `<table><tbody><tr><td>hello ${INS('Bob', '<br>')}world</td></tr></tbody></table><pre>a = 1${INS('Bob', '<br>')}<br></pre>`,
+    );
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<table><tbody><tr><td>hello world</td></tr></tbody></table><pre>a = 1</pre>');
+  });
+
+  it('ignores the beforeinput WebKit fires for its own execCommand, so Enter outside a paragraph runs once', () => {
+    const { content } = editor('hello world');
+    let calls = 0;
+    (document as any).execCommand = (command: string) => {
+      calls += 1;
+      if (calls > 5) throw new Error('re-entered');
+      content.dispatchEvent(new InputEvent('beforeinput', { inputType: command, bubbles: true, cancelable: true }));
+      return true;
+    };
+    try {
+      placeCaret(text(content, 'hello'), 6);
+      beforeinput(content, 'insertParagraph');
+    } finally {
+      (document as any).execCommand = execCommand;
+    }
+    expect(calls).toBe(1);
+  });
+
+  it('splits a heading at its end into a paragraph, and the formatting run without leaving it empty', () => {
+    const { content, run } = editor('<h2>Title</h2><p><b>bold</b> rest</p>');
+    placeCaret(text(content, 'Title'), 5);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<h2>Title</h2><p>${PARA('split', 'Bob')}<br></p><p><b>bold</b> rest</p>`);
+    placeCaret(text(content, 'bold'), 4);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<h2>Title</h2><p>${PARA('split', 'Bob')}<br></p><p><b>bold</b></p><p>${PARA('split', 'Bob')} rest</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<h2>Title</h2><p><b>bold</b> rest</p>');
+  });
+
+  it('splits a list item into two items, and rejecting joins them', () => {
+    const { content, run } = editor('<ul><li>one two</li></ul>');
+    placeCaret(text(content, 'one'), 4);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<ul><li>one </li><li>${PARA('split', 'Bob')}two</li></ul>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<ul><li>one two</li></ul>');
+  });
+
+  it('Enter at the start of a paragraph that already has a ¶ keeps it with that paragraph', () => {
+    const { content } = editor(`<p>one</p><p>${PARA('split', 'Ana')}two</p>`);
+    placeCaret(text(content, 'two'), 0);
+    beforeinput(content, 'insertParagraph');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('split', 'Ana')}<br></p><p>${PARA('split', 'Bob')}two</p>`);
+  });
+
+  it('does not re-type a paste the host inserts with execCommand (WebKit fires beforeinput for it)', () => {
+    const { content } = editor('<p>start end</p>');
+    content.addEventListener('paste', (event) => {
+      event.preventDefault();
+      const value = (event as ClipboardEvent).clipboardData!.getData('text/plain');
+      content.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: value, bubbles: true, cancelable: true }));
+      execCommand('insertText', false, value);
+    });
+    placeCaret(text(content, 'start'), 6);
+    paste(content, '', 'a\nb ');
+    expect(content.querySelectorAll('[data-track-change="insert"]')).toHaveLength(1);
+    expect(content.textContent).toBe('start a\nb end');
+  });
+
+  it('marks a line break (Shift+Enter) as inserted', () => {
+    const { content, run } = editor('<p>one two</p>');
+    placeCaret(text(content, 'one'), 4);
+    beforeinput(content, 'insertLineBreak');
+    expect(content.innerHTML).toBe(`<p>one ${INS('Bob', '<br>')}two</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one two</p>');
+  });
+
+  it('a line break at the end of a paragraph holds the new line open', () => {
+    const { content, run } = editor('<p>one</p>');
+    placeCaret(text(content, 'one'), 3);
+    beforeinput(content, 'insertLineBreak');
+    expect(content.innerHTML).toBe(`<p>one${INS('Bob', '<br>')}<br></p>`);
+    beforeinput(content, 'insertText', { data: 'x' });
+    expect(content.innerHTML).toBe(`<p>one${INS('Bob', '<br>x')}</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one</p>');
+  });
+
+  it('rejecting only the text typed into a new paragraph keeps the paragraph until its break is decided', () => {
+    const { content, run } = editor('<p>one</p>');
+    placeCaret(text(content, 'one'), 3);
+    beforeinput(content, 'insertParagraph');
+    beforeinput(content, 'insertText', { data: 'two' });
+    run('rejectTrackChange', content.querySelector('.rte-track-insert'));
+    expect(content.innerHTML).toBe(`<p>one</p><p>${PARA('split', 'Bob')}<br></p>`);
+    run('rejectTrackChange', content.querySelector('.rte-track-para'));
+    expect(content.innerHTML).toBe('<p>one</p>');
+  });
+
+  it('Enter over a selection marks it deleted, then the break added', () => {
+    const { content, run } = editor('<p>one two three</p>');
+    const node = text(content, 'one');
+    const range = document.createRange();
+    range.setStart(node, 4);
+    range.setEnd(node, 8);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    beforeinput(content, 'insertParagraph');
+    expect(content.textContent).toBe('one two three');
+    expect(content.querySelectorAll('p')).toHaveLength(2);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one two three</p>');
+  });
+});
+
+describe('paste', () => {
+  it('pastes through the host editor and marks what it added', () => {
+    const { content, run } = editor('<p>start end</p>');
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    paste(content, '<b>bold</b> ');
+    expect(content.innerHTML).toBe(`<p>start ${INS('Bob', '<b>bold</b> ')}end</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>start end</p>');
+  });
+
+  it('marks a pasted run in the formatting the clipboard brought as one change', () => {
+    const { content } = editor('<p>start end</p>');
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    paste(content, '<span style="color: red;">a <span class="sp"> </span><b>b</b> c</span>');
+    expect(content.querySelectorAll('[data-track-change="insert"]')).toHaveLength(1);
+    expect(content.innerHTML).toBe(`<p>start ${INS('Bob', '<span style="color: red;">a <span class="sp"> </span><b>b</b> c</span>')}end</p>`);
+  });
+
+  it('marks pasted paragraphs, with the new breaks, and rejecting restores the paragraph', () => {
+    const { content, run } = editor('<p>start end</p>');
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    paste(content, '<p>one</p><p>two</p>');
+    expect(strip(content.innerHTML)).toBe(`<p>start ${INS('Bob', 'one')}</p><p>${PARA('split', 'Bob')}${INS('Bob', 'two')}end</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>start end</p>');
+  });
+
+  it('marks a selection that a paste replaces deleted', () => {
+    const { content, run } = editor('<p>keep old keep</p>');
+    withHostPaste(content);
+    const node = text(content, 'old');
+    const range = document.createRange();
+    range.setStart(node, 5);
+    range.setEnd(node, 8);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    paste(content, 'new');
+    expect(content.innerHTML).toBe(`<p>keep ${DEL('Bob', 'old')}${INS('Bob', 'new')} keep</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>keep old keep</p>');
+  });
+
+  it('marks a paste into an empty line', () => {
+    const { content } = editor('<p>one</p><p><br></p>');
+    withHostPaste(content);
+    placeCaret(content.querySelectorAll('p')[1], 0);
+    paste(content, 'two');
+    expect(content.innerHTML).toBe(`<p>one</p><p>${INS('Bob', 'two')}</p>`);
+  });
+
+  it('is one Undo step: the host and the plugin record one change', () => {
+    const recorded: Array<[string, string]> = [];
+    (window as any).execEditorCommand = (command: string, _el: unknown, before: string, after: string) => {
+      if (command === 'recordDomTransaction') recorded.push([before, after]);
+      return true;
+    };
+    const { content } = editor('<p>start end</p>');
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    const before = content.innerHTML;
+    paste(content, 'new ');
+    expect(recorded).toEqual([[before, content.innerHTML]]);
+  });
+
+  it('inserts the text itself when nothing on the page pastes it', () => {
+    const { content } = editor('<p>start end</p>');
+    placeCaret(text(content, 'start'), 6);
+    paste(content, '', 'plain ');
+    expect(content.innerHTML).toBe(`<p>start ${INS('Bob', 'plain ')}end</p>`);
+  });
+
+  it('leaves a paste alone when tracking is off', () => {
+    const { content } = editor('<p>start end</p>', { author: 'Bob' }, false);
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    paste(content, 'new ');
+    expect(content.innerHTML).toBe('<p>start new end</p>');
+  });
+});
+
+describe('edits the browser makes itself', () => {
+  it('marks text composed with an IME once composition ends, and does not cancel the composition', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>ab</p>');
+    const node = text(content, 'ab');
+    placeCaret(node, 1);
+    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    const composing = beforeinput(content, 'insertCompositionText', { data: 'に' });
+    expect(composing.defaultPrevented).toBe(false);
+    // The browser writes the composed text.
+    node.insertData(1, '日本');
+    placeCaret(node, 3);
+    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '日本' }));
+    vi.runAllTimers();
+    expect(content.innerHTML).toBe(`<p>a${INS('Bob', '日本')}b</p>`);
+  });
+
+  it('marks a selection that composition replaces deleted, when composition starts', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>abc</p>');
+    const node = text(content, 'abc');
+    const range = document.createRange();
+    range.setStart(node, 1);
+    range.setEnd(node, 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    expect(content.innerHTML).toBe(`<p>a${DEL('Bob', 'b')}c</p>`);
+    const caret = caretRange();
+    const typed = document.createTextNode('字');
+    caret.insertNode(typed);
+    placeCaret(typed, 1);
+    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '字' }));
+    vi.runAllTimers();
+    expect(content.innerHTML).toBe(`<p>a${DEL('Bob', 'b')}${INS('Bob', '字')}c</p>`);
+  });
+
+  it('tracks an autocorrect or spelling replacement', () => {
+    const { content, run } = editor('<p>teh cat</p>');
+    const node = text(content, 'teh');
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, 3);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    expect(beforeinput(content, 'insertReplacementText', { data: 'the' }).defaultPrevented).toBe(true);
+    expect(content.innerHTML).toBe(`<p>${DEL('Bob', 'teh')}${INS('Bob', 'the')} cat</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>teh cat</p>');
+  });
+
+  it('tracks a drop as an insertion at the drop point', () => {
+    const { content } = editor('<p>start end</p>');
+    withHostPaste(content);
+    placeCaret(text(content, 'start'), 6);
+    const data = new FakeDataTransfer();
+    data.setData('text/plain', 'dropped ');
+    expect(beforeinput(content, 'insertFromDrop', { dataTransfer: data }).defaultPrevented).toBe(true);
+    expect(content.innerHTML).toBe(`<p>start ${INS('Bob', 'dropped ')}end</p>`);
+  });
+
+  it('tracks a drag that moves text: deleted where it was, inserted where it lands', () => {
+    const { content } = editor('<p>move this here</p>');
+    withHostPaste(content);
+    const node = text(content, 'move');
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, 5);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    beforeinput(content, 'deleteByDrag');
+    placeCaret(text(content, 'here'), text(content, 'here').length);
+    const data = new FakeDataTransfer();
+    data.setData('text/plain', ' move');
+    beforeinput(content, 'insertFromDrop', { dataTransfer: data });
+    expect(content.innerHTML).toBe(`<p>${DEL('Bob', 'move ')}this here${INS('Bob', ' move')}</p>`);
+  });
+});
+
+describe('review card for paragraph breaks and read-only documents', () => {
+  it('describes an added paragraph break', () => {
+    const { content } = editor(`<p>one</p><p>${PARA('split', 'Ana')}two</p>`, { author: 'Bob' }, false);
+    (content.querySelector('.rte-track-para') as HTMLElement).click();
+    const card = document.querySelector('.rte-track-card')!;
+    expect(card.getAttribute('aria-label')).toBe('New paragraph by Ana');
+    expect(card.textContent).toContain('added a paragraph break');
+    (card.querySelector('.rte-track-card__button--reject') as HTMLButtonElement).click();
+    expect(content.innerHTML).toBe('<p>onetwo</p>');
+  });
+
+  it('shows who changed what in a read-only document, with no buttons', () => {
+    const { content } = editor(`<p>a${INS('Ana', 'b')}</p>`, { author: 'Bob' }, false);
+    content.setAttribute('contenteditable', 'false');
+    (content.querySelector('.rte-track-insert') as HTMLElement).click();
+    const card = document.querySelector('.rte-track-card')!;
+    expect(card.querySelectorAll('button')).toHaveLength(0);
+    expect(card.textContent).toContain('read-only');
+  });
+
+  it('lets a reviewer withdraw their own added break', () => {
+    const { content, run } = editor('<p>hello world</p>', { author: 'Rae', role: 'reviewer' });
+    placeCaret(text(content, 'hello'), 6);
+    beforeinput(content, 'insertParagraph');
+    expect(run('rejectTrackChange', content.querySelector('.rte-track-para'))).toBe(true);
+    expect(content.innerHTML).toBe('<p>hello world</p>');
+  });
+});
+
+describe('finding what was inserted', () => {
+  it('uses the caret to tell which of two equal characters is new', () => {
+    expect(insertedSpan('aa', 'aaa', 1)).toEqual([0, 1]);
+    expect(insertedSpan('aa', 'aaa', 3)).toEqual([2, 3]);
+  });
+
+  it('reports what is new even when something was also removed', () => {
+    expect(insertedSpan('abc', 'aXc')).toEqual([1, 2]);
+    expect(insertedSpan('abc', 'abc')).toBeNull();
+  });
+
+  it('reads paragraphs as breaks and a placeholder <br> as nothing', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>ab</p><p><br></p><p>c<img>d</p>';
+    expect(flattenContent(root).text).toBe('\nab\n\nc\uFFFCd');
+  });
+});
