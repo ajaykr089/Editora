@@ -708,8 +708,10 @@ Inspired by modern editor architecture and best practices.
 ## 📞 Support
 
 - **Documentation**: [Editora Ecosystem](https://docs.editorakit.dev/)
-- **Issues**: [GitHub Issues](https://github.com/ajaykr089/Editora/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/ajaykr089/Editora/discussions)
+- **Questions and bugs**: [GitHub Issues](https://github.com/ajaykr089/Editora/issues), free
+- **Security problems**: report privately, see [SECURITY.md](SECURITY.md)
+- **Paid help for your team** (integration, migration from TinyMCE or CKEditor, custom plugins, priority support):
+  [support@editorakit.dev](mailto:support@editorakit.dev), more on the [support page](https://editorakit.dev/support/)
 
 ---
 

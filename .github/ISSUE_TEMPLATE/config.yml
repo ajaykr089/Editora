@@ -6,6 +6,9 @@ contact_links:
   - name: Try it in your browser
     url: https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx
     about: A ready-to-run project. Fork it to make a minimal reproduction for a bug report.
+  - name: Paid help for your team
+    url: https://editorakit.dev/support/
+    about: Integration, migration, custom plugins or priority support, from the maintainer.
   - name: Report a security vulnerability
     url: https://github.com/ajaykr089/Editora/security/advisories/new
     about: Please report security problems privately, not in a public issue.
