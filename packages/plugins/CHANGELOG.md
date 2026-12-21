@@ -1,5 +1,69 @@
 # Change Log
 
+## 1.7.0
+
+### Minor Changes
+
+- 6a65dc9: Edits two people make to the same place while out of sync now merge instead of repeating or losing text.
+
+  - **Formatting.** "The fox ran." with "The" bolded on one side and "ran" italicised on the other merged as "The fox ran.ran."; it now merges as "**The** fox _ran_.". Tracked-change suggestions made at the same time merge the same way. Formatting inside a block is now stored as formatting on that block's text instead of as separate nodes.
+  - **Structure.** Adding or removing a paragraph or list item while someone edits the next one no longer rewrites that next one and drops their edit: blocks are matched by content. Indenting or outdenting a list item, or turning a paragraph into a heading, while someone types into it keeps their words. Nested lists are stored as one flat list of items with depths, and a block's type change is recorded on the same element.
+  - **Caret.** Your caret and remote cursors stay on the same character when a collaborator's change re-renders the paragraph you are in, and follow a list item that moves to another level.
+  - **Input methods.** Remote changes to the paragraph you are composing in (Japanese, Chinese, Korean input) wait until the composition ends and are then merged, instead of breaking the composition.
+  - **Opening a room.** Two people opening the same empty room at the same moment with the same starting content no longer get it twice. The starting content is no longer undoable.
+  - **Moving text.** Splitting a paragraph with Enter, joining two, dragging text to another block, or cutting and pasting it while a collaborator types inside that text no longer leaves their words behind or loses them: their words, deletions and formatting follow the text to its new place. Two people pressing Enter or Backspace in the same place at once get one result instead of lost or doubled lines; pressing Enter in one paragraph at different places at once keeps both splits, in the right order; and undoing words that were carried over removes them where they are now.
+  - **Typing at the edge of formatting.** Text typed right next to words someone is formatting at the same moment keeps the formatting it was typed with, the same on every screen.
+  - **Different starting content.** Two people opening the same empty room at once with different starting content now end up with one of them, the same for everyone, instead of both one after the other.
+
+  Two places changed in one go (autocorrect, replace all) no longer re-type the text between them.
+
+  Documents saved by earlier versions load as before. A paragraph or list switches to the new shape the first time its formatting or structure changes; no migration is needed. Everyone in a room should update: an older client shows a paragraph saved in the new shape as its markup and a nested list as a flat list, and logs no warning. Newer clients warn once when they see one.
+
+  What remains is listed under Limitations in the README: a typist who closes the page within about one network round trip of a collaborator's move cannot have their words carried over; mixes of many edits are checked by 40,000 randomized runs (all correct), not proven; clients before this version write no move log; and typing into starting content that loses to another client's is removed with it.
+
+- 49958a9: Track changes now tracks what toolbar commands and shortcuts change, not only typing. Before, these edits went into the document untracked:
+
+  - Formatting (bold, italic, underline, links, colours, clear formatting) shows as a dotted underline that names the change in the review card, for example "Formatting: added bold".
+  - Changes to paragraphs and other blocks (headings, lists, alignment, quotes, code blocks, table rows and columns, inserted tables, images and horizontal lines) show as a bar beside the block.
+  - Commands that change the text itself (a case change, an inserted symbol or emoji) show as a deletion and an insertion.
+
+  Each change can be accepted or rejected like a text change. Rejecting puts the earlier markup back and keeps the suggestions made in the same text since. All the changes from one command, such as a list made from three paragraphs, are decided together. Formatting that is put back as it was leaves no change. A command's change is undone in one step.
+
+  Enter in a table cell, a code block, a caption or a definition list now adds a tracked line break. It used to run untracked.
+
+  The history plugin gives other plugins a hook, run before it records a change, that may adjust that change. Track changes uses it to mark command changes.
+
+- fcc70f3: Track changes: suggestions now hold up when the text around them is edited, and each one can be decided on its own.
+
+  Fixed:
+  - Text typed in the middle of a word went into the nearest suggestion in the paragraph instead of at the caret, and text typed right after another reviewer's suggestion was added to theirs. It now goes at the caret, as a change by whoever typed it.
+  - Deleting across two paragraphs wrapped both paragraphs in one deletion span, which rejecting then nested inside the first paragraph. Deletions are now marked in place, inside each paragraph and its formatting, and rejecting restores the original markup.
+  - A deletion that covered another reviewer's deletion, or sat next to it, took it over under the new author. Each reviewer's deletions now keep their author.
+  - Deleting your own pending insertion marked it deleted instead of removing it; Backspace next to another reviewer's insertion removed their text untracked.
+  - A paste was tracked as plain text only, skipping the editor's paste cleaning; formatting was lost. It now goes through the editor's paste handling and what it added is marked, in one Undo step.
+  - IME composition (Chinese, Japanese, Korean, dictation) inserted the composed text twice; autocorrect and spelling replacements, and drag and drop, were not tracked.
+  - Enter and Backspace across paragraphs were not tracked: the paragraph split or join happened untracked.
+  - In WebKit, Enter re-entered the plugin hundreds of times, and Shift+Enter made a new paragraph.
+  - Undo took typed suggestions back one character at a time.
+
+  Added:
+  - A review card: click a change, or use the new Previous Change / Next Change buttons, to see who made it and when, and accept or reject that change alone.
+  - `acceptTrackChange`, `rejectTrackChange`, `nextTrackChange` and `previousTrackChange` commands.
+  - A `role` option: `'reviewer'` always tracks edits and can only withdraw their own suggestions. This shapes the UI; the server storing the document still has to enforce permissions.
+  - An `editora:track-change-resolved` event for each decided change.
+  - Paragraph breaks are tracked: an added or removed break shows as a ¶ at the start of the second paragraph, and is accepted or rejected like any other change.
+  - In a read-only editor, the review card shows who changed what, without buttons.
+
+### Patch Changes
+
+- Updated dependencies [6a65dc9]
+- Updated dependencies [7725d90]
+- Updated dependencies [cbcbd02]
+- Updated dependencies [d6b8442]
+- Updated dependencies [9e3ad18]
+- Updated dependencies [fcc70f3]
+  - @editora/core@1.6.1
+
 ## 1.6.0
 
 ### Minor Changes

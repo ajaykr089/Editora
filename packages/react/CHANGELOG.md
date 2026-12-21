@@ -1,5 +1,30 @@
 # Change Log
 
+## 1.3.1
+
+### Patch Changes
+
+- d6b8442: Edits a plugin makes and records itself are no longer rewritten or recorded twice.
+
+  - A plugin that cancels a keystroke (track changes) and makes the edit itself left the keystroke's undo snapshot pending: the next unrelated edit was recorded with the wrong starting point.
+  - An input event a plugin marks `editoraRecorded` is not sanitized again. Sanitizing only reordered attributes, but the rewrite replaced every node and put the caret back by character count, which could not tell the end of one paragraph from the start of the next: after a tracked Enter, typing went into the paragraph above.
+
+- 9e3ad18: Joining two paragraphs no longer leaves a `font-family` style in the content.
+
+  In Chromium (and WebKit), pressing Backspace at the start of a paragraph, or Delete at the end of one, wrapped the moved text in `<span style="font-family: -apple-system, BlinkMacSystemFont, …">` and wrote the same style onto any bold or link in it. Nothing changed on screen, but the saved HTML pinned the editor's font on that text, so a later theme or font change skipped it. The browser compares the font list as written with the computed one, and `BlinkMacSystemFont` computes as `system-ui`, so it thought the font differed.
+
+  The editor now notes the inline styles of the blocks around the caret before such an edit and, after it, removes each style the edit wrote that computes the same as on its parent (unwrapping a span left with no attributes). Styles you set yourself, and spans with a class or other attributes, are kept; the caret stays where it was. Core also exports `JOIN_INPUT_TYPE`, `rememberInlineStyles` and `removeJoinStyles` for custom editors built on it.
+
+- Updated dependencies [6a65dc9]
+- Updated dependencies [7725d90]
+- Updated dependencies [cbcbd02]
+- Updated dependencies [d6b8442]
+- Updated dependencies [9e3ad18]
+- Updated dependencies [49958a9]
+- Updated dependencies [fcc70f3]
+  - @editora/plugins@1.7.0
+  - @editora/core@1.6.1
+
 ## 1.3.0
 
 ### Minor Changes
