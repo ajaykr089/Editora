@@ -123,12 +123,12 @@ export class YjsDomBinding {
     if (tr.changed.has(this.seeds as Y.AbstractType<any>)) this.resolveSeeds();
     if (tr.local) return;
     // A remote change: redo on top of it what this client changed that it had not seen.
-    const formatPlans = planFormatRepairs(tr, records.filter(isFormatRecord), this.moves, this.formatIndex);
+    const formatPlans = this.repairsOthers ? planFormatRepairs(tr, records.filter(isFormatRecord), this.moves, this.formatIndex) : [];
     let plan = moveRecords.length ? planMoveRepairs(tr, moveRecords, this.ownFormats, undefined, false, this.moves) : null;
     const anyMove = plan && (plan.moves.length || plan.deletions.length || plan.formats.length || plan.dropped.length || this.waiting.length || this.waitingFormats.length);
     if (!formatPlans.length && !anyMove) {
       // Nothing else to repair: paragraphs split off at once may still be in the wrong order.
-      if (planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID).length)
+      if (this.repairsOthers && planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID).length)
         this.doc.transact(() => {
           const records = moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves);
           if (records.length && this.log) this.log.push(records);
@@ -154,7 +154,9 @@ export class YjsDomBinding {
       this.waitingFormats = result.waitingFormats.slice(-2000);
       // Text typed into this client's dropped copy goes to the copy that stays.
       const carried = dropped.length ? applyRepairs(this.doc, planMoveRepairs(repair, dropped, [], ((deleted) => (item: Y.Item) => deleted.has(item))(deletedIn(repair)), true, undefined, true), this.moves).made : [];
-      const reordered = moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves);
+      const reordered = this.repairsOthers
+        ? moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves)
+        : [];
       const records = [...made, ...dropped, ...carried, ...reordered];
       if (records.length && this.log) this.log.push(records);
     }, REPAIR_ORIGIN);
@@ -200,11 +202,23 @@ export class YjsDomBinding {
     setTimeout(() => this.finishComposition(), 0);
   };
 
+  /** Whether this client may write a new room's starting content (editors only, when a server checks roles). */
+  private readonly canSeed: boolean;
+  /**
+   * Whether this client redoes other people's changes after a merge (their formatting on text that moved, the
+   * order of paragraphs split at once). Every client that may edit does; a reviewer's or viewer's client leaves it
+   * to them, since a server that checks roles would refuse it from someone who may only suggest.
+   */
+  private readonly repairsOthers: boolean;
+
   constructor(
     private readonly root: HTMLElement,
     private readonly doc: Y.Doc,
-    private readonly fragment: Y.XmlFragment
+    private readonly fragment: Y.XmlFragment,
+    options: { canSeed?: boolean; repairsOthers?: boolean } = {}
   ) {
+    this.canSeed = options.canSeed !== false;
+    this.repairsOthers = options.repairsOthers !== false;
     this.observer = new MutationObserver(() => this.scheduleLocalSync());
     let name: string | null = null;
     this.doc.share.forEach((type, key) => {
@@ -215,7 +229,7 @@ export class YjsDomBinding {
     this.log = name === null ? null : this.doc.getArray<LogRecord>(logName(name));
     this.log?.forEach((record) => (isMoveRecord(record) ? this.moves.add(record) : isFormatRecord(record) && this.formatIndex.add(record)));
 
-    if (this.fragment.length === 0 && this.root.childNodes.length > 0) {
+    if (this.fragment.length === 0 && this.root.childNodes.length > 0 && this.canSeed) {
       // First client to open this room - seed the shared doc from local content.
       this.seed();
     } else {
@@ -257,7 +271,7 @@ export class YjsDomBinding {
    * the room ends up with one starting content, the same everywhere.
    */
   private resolveSeeds(): void {
-    if (this.fragmentName === null) return;
+    if (this.fragmentName === null || !this.repairsOthers) return;
     const prefix = `${this.fragmentName}\u0000`;
     const ids: number[] = [];
     this.seeds.forEach((_value, key) => {
