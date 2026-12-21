@@ -143,3 +143,45 @@ describe('suggestions between collaborators', () => {
     expect(ana.content.innerHTML).toBe('<p>The quick fox ran.</p>');
   });
 });
+
+describe('formatting suggestions between collaborators', () => {
+  const format = (before: string, inner: string) =>
+    `<span class="rte-track-format" data-track-change="format" data-track-group="g1" data-track-author="Ann" data-track-before="${before}">${inner}</span>`;
+
+  it('reach the other side wrapping the formatting they changed, so rejecting there puts the text back', async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    cleanups.push(connect(docA, docB));
+    const a = client('Ann', docA, '<p>The quick fox.</p>');
+    const b = client('Ben', docB);
+    await tick();
+    a.content.innerHTML = `<p>The ${format('quick', '<b>quick</b>')} fox.</p>`;
+    await tick();
+    await tick();
+    const marker = b.content.querySelector('.rte-track-format');
+    expect(marker?.innerHTML).toBe('<b>quick</b>');
+    b.run('rejectAllTrackChanges');
+    await tick();
+    await tick();
+    expect(b.content.innerHTML).toBe('<p>The quick fox.</p>');
+    expect(a.content.innerHTML).toBe('<p>The quick fox.</p>');
+  });
+
+  it('do not open inside formatting that runs on before them', async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    cleanups.push(connect(docA, docB));
+    const a = client('Ann', docA, '<p><b>Very</b> quick fox.</p>');
+    const b = client('Ben', docB);
+    await tick();
+    a.content.innerHTML = `<p><b>Very </b>${format('quick', '<b>quick</b>')} fox.</p>`;
+    await tick();
+    await tick();
+    expect(b.content.querySelector('.rte-track-format')?.innerHTML).toBe('<b>quick</b>');
+    b.run('rejectAllTrackChanges');
+    await tick();
+    await tick();
+    expect(b.content.querySelector('b')?.textContent).toBe('Very ');
+    expect(b.content.textContent).toBe('Very quick fox.');
+  });
+});
