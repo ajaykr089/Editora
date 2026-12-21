@@ -67,6 +67,12 @@ describe('sanitizeHTML', () => {
     expect(sanitizeHTML(html)).toBe(html);
   });
 
+  it("keeps a list item's own number and an item that only holds a deeper list", () => {
+    const html = '<ol><li style="list-style-type: none"><ol><li>deep</li></ol></li><li value="1">next</li></ol>';
+    expect(sanitizeHTML(html)).toBe(html);
+    expect(sanitizeInputHTML(html)).toBe(html);
+  });
+
   it('passes html through unmodified when sanitize is explicitly disabled', () => {
     const html = '<script>alert(1)</script>';
     const result = sanitizeHTML(html, { sanitize: false });

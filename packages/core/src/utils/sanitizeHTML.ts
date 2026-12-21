@@ -87,6 +87,8 @@ const DEFAULT_ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   audio: ['src', 'controls', 'autoplay', 'loop', 'muted'],
   // Without `start` an ordered list that continues from 5 silently renumbers from 1 on the next edit.
   ol: ['start', 'reversed'],
+  // An item's own number (a list pasted from Word whose numbering skips an item that only holds a deeper list).
+  li: ['value'],
   table: ['border', 'cellpadding', 'cellspacing'],
   td: ['colspan', 'rowspan', 'align', 'valign'],
   th: ['colspan', 'rowspan', 'align', 'valign'],
