@@ -57,6 +57,14 @@ export const routes: RouteDef[] = [
     source: "src/pages/Themes.tsx",
     load: () => import("./pages/Themes"),
   },
+  {
+    path: "/support",
+    title: `Support: Help With Editora for Your Team${suffix}`,
+    description:
+      "Free help for Editora on GitHub, private security reports, and paid help from the maintainer: integration, migration from TinyMCE or CKEditor, custom plugins.",
+    source: "src/pages/Support.tsx",
+    load: () => import("./pages/Support"),
+  },
 ];
 
 export const notFound: RouteDef = {

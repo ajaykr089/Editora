@@ -10,6 +10,11 @@ export const DOCS_URL = __DOCS_URL__;
 export const STORYBOOK_URL = __STORYBOOK_URL__;
 export const GITHUB_URL = "https://github.com/ajaykr089/Editora";
 export const NPM_URL = "https://www.npmjs.com/org/editora";
+/** Paid help, sponsorship and business questions. Free questions and bugs go to GitHub issues. */
+export const SUPPORT_EMAIL = "support@editorakit.dev";
+/** A mailto link with the subject filled in, so enquiries arrive sorted. */
+export const supportMail = (subject: string) =>
+  `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Editora: ${subject}`)}`;
 
 export const docs = (path: string) => `${DOCS_URL}/docs/${path}`;
 
@@ -134,6 +139,7 @@ export const footerColumns: FooterColumn[] = [
         external: true,
       },
       { label: "Issues", href: `${GITHUB_URL}/issues`, external: true },
+      { label: "Support", href: "/support/" },
       { label: "npm", href: NPM_URL, external: true },
       { label: "Storybook", href: STORYBOOK_URL, external: true },
     ],
