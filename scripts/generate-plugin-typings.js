@@ -100,6 +100,8 @@ function ownConfigTargets() {
     if (pkg.private || ignored.has(pkg.name) || declared !== 'dist/index.d.ts') continue;
     if (!fs.existsSync(path.join(dir, 'src', 'index.ts'))) continue;
     if (fs.existsSync(path.join(dir, 'dist', 'index.d.ts'))) continue; // its own build already emitted them
+    // Its own build writes them (e.g. @editora/collab-server's build-types step), even if it has not run yet.
+    if (/\btsc\b|build-types|\bdts\b/.test((pkg.scripts && pkg.scripts.build) || '')) continue;
     out.push({ name: pkg.name, dir });
   }
   return out;
