@@ -2,7 +2,7 @@ import { GITHUB_URL, SUPPORT_EMAIL, docs, supportMail } from "../data/site";
 import { ArrowRight, ArrowUpRight } from "../shell/icons";
 import "../support-page/support.css";
 
-// Free help stays on GitHub, where answers help the next person too. The email is for work done for one team:
+// Free help stays on GitHub (questions in Discussions, bugs in issues), where answers help the next person too. The email is for work done for one team:
 // each enquiry link fills in its own subject, so the inbox arrives sorted.
 const paid = [
   {
@@ -43,13 +43,20 @@ export default function Support() {
         <h2 id="free-help">Free help</h2>
         <ul className="support-grid">
           <li className="support-card">
-            <h3>Questions and bugs</h3>
+            <h3>Questions</h3>
             <p>
-              Open an issue on GitHub. Answers there are public, so they help the next person with the same
-              question. A minimal example gets the fastest reply.
+              Ask in GitHub Discussions. Answers there are public, so they help the next person with the same
+              question.
             </p>
+            <a className="text-link" href={`${GITHUB_URL}/discussions/categories/q-a`}>
+              Ask a question <ArrowUpRight className="ext" />
+            </a>
+          </li>
+          <li className="support-card">
+            <h3>Bugs</h3>
+            <p>Open an issue on GitHub. A minimal example, such as an HTML snippet, gets the fastest fix.</p>
             <a className="text-link" href={`${GITHUB_URL}/issues/new/choose`}>
-              Open an issue <ArrowUpRight className="ext" />
+              Report a bug <ArrowUpRight className="ext" />
             </a>
           </li>
           <li className="support-card">

@@ -2,12 +2,16 @@
 
 Editora is free and MIT licensed, and so is help here on GitHub.
 
-## Questions and bugs
+## Questions
 
-[Open an issue](https://github.com/ajaykr089/Editora/issues/new/choose). Answers are public, so they help the next
-person with the same question. A minimal example (an HTML snippet, or a fork of the
+[Ask in GitHub Discussions](https://github.com/ajaykr089/Editora/discussions/categories/q-a). Answers are public, so they help the next person with the same question.
+
+## Bugs
+
+[Open an issue](https://github.com/ajaykr089/Editora/issues/new/choose). A minimal example (an HTML snippet, or a
+fork of the
 [StackBlitz project](https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx))
-gets the fastest reply.
+gets the fastest fix.
 
 The [docs](https://docs.editorakit.dev/docs/intro) cover installation, every plugin and component, and the API.
 

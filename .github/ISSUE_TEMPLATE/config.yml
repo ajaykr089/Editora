@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/ajaykr089/Editora/discussions/categories/q-a
+    about: Questions about using Editora go to Discussions, where the answers help others too.
   - name: Documentation
     url: https://docs.editorakit.dev/
     about: Guides, plugin docs and the API reference.

@@ -1,6 +1,6 @@
 ---
 title: "Getting help"
-description: "Where to ask about Editora: free help through GitHub issues and the docs, private security reports, and paid help from the maintainer for integration, migration and custom plugins."
+description: "Where to ask about Editora: free help in GitHub Discussions and issues, private security reports, and paid help from the maintainer for integration, migration and custom plugins."
 sidebar_label: "Getting help"
 keywords: [support, help, paid support, consulting, migration, integration, custom plugin]
 ---
@@ -9,12 +9,17 @@ keywords: [support, help, paid support, consulting, migration, integration, cust
 
 Editora is free and MIT licensed, and so is help on GitHub.
 
-## Questions and bugs
+## Questions
 
-[Open an issue on GitHub](https://github.com/ajaykr089/Editora/issues/new/choose). Answers there are public, so they
-help the next person with the same question. A minimal example, such as an HTML snippet or a fork of the
+[Ask in GitHub Discussions](https://github.com/ajaykr089/Editora/discussions/categories/q-a). Answers there are public, so they help the next person with the same
+question.
+
+## Bugs
+
+[Open an issue on GitHub](https://github.com/ajaykr089/Editora/issues/new/choose). A minimal example, such as an
+HTML snippet or a fork of the
 [StackBlitz project](https://stackblitz.com/github/ajaykr089/Editora/tree/main/examples/stackblitz?file=src/App.jsx),
-gets the fastest reply.
+gets the fastest fix.
 
 ## Security problems
 
