@@ -478,7 +478,7 @@ describe('both people splitting, joining, typing, deleting and formatting at onc
     const paragraphs = Array.from(root.children);
     if (roll < 0.2) {
       const p = paragraphs[Math.floor(random() * paragraphs.length)];
-      const nodes = Array.from(p.childNodes).filter((n): n is Text => n.nodeType === Node.TEXT_NODE && n.data.length > 1);
+      const nodes = Array.from(p.childNodes).filter((n): n is Text => n.nodeType === Node.TEXT_NODE && (n as Text).data.length > 1);
       const node = nodes[Math.floor(random() * nodes.length)];
       if (!node) return;
       let at = 1 + Math.floor(random() * (node.data.length - 1));
@@ -644,7 +644,7 @@ describe('typing at the edge of formatting someone adds at the same time', () =>
       const { a, b, merge } = await pair(start, ids);
 
       // A formats a stretch of one text node.
-      const nodes = Array.from(a.querySelectorAll('p')).flatMap((p) => Array.from(p.childNodes)).filter((n): n is Text => n.nodeType === Node.TEXT_NODE && n.data.length > 2);
+      const nodes = Array.from(a.querySelectorAll('p')).flatMap((p) => Array.from(p.childNodes)).filter((n): n is Text => n.nodeType === Node.TEXT_NODE && (n as Text).data.length > 2);
       const node = nodes[Math.floor(random() * nodes.length)];
       const from = Math.floor(random() * (node.data.length - 1));
       const to = from + 1 + Math.floor(random() * (node.data.length - from - 1));
