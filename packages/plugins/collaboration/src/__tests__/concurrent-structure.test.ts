@@ -253,9 +253,8 @@ describe('splitting and joining paragraphs while someone types in them', () => {
     await tick();
     await reconnect();
 
-    // "world" moved to a new paragraph on A, so B's "XX" typed inside it stays where the split was:
-    // Yjs has no move. Nothing repeats, and B's other edit is kept.
-    expect(paragraphs(a)).toEqual(['HeYYllo XX', 'world', 'x']);
+    // "world" moved to a new paragraph on A: B's "XX" typed inside it goes along.
+    expect(paragraphs(a)).toEqual(['HeYYllo ', 'worXXld', 'x']);
     expect(b.innerHTML).toBe(a.innerHTML);
   });
 

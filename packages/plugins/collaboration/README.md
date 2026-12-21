@@ -36,9 +36,23 @@ Because Yjs has no "move", none of these edits moves a shared node: each one cha
 - One person indents a list item while another types into it or into its sublist: the indented item keeps both.
 - Tracked-change suggestions made at the same time merge the same way.
 
+### Moving text while someone types in it
+
+Splitting a paragraph with Enter, joining two with Backspace, dragging text to another block, or cutting and pasting it re-creates the moved text in its new place: Yjs has no "move". On its own, a collaborator's words typed into that text at the same time would stay at the old place, or vanish with a joined paragraph. So every move is also written to a small shared log, together with what its author had seen. When the move reaches the person whose words it missed, their editor carries those words, their deletions and their formatting over to the new copy, in one change that every other client then receives. Only that person makes the repair, so it happens once. The same applies when:
+
+- two people move the same text at the same time (both press Enter in the same paragraph): one copy stays, the one from the lower client id, and whatever was typed into the other goes over to it;
+- text is moved into a paragraph someone else removes at the same time: the repair waits for that paragraph's text to land somewhere;
+- you undo words a repair moved: the undo removes them in their new place.
+
+Your caret goes with the moved text too.
+
+### Typing at the edge of formatting
+
+Text typed right before or after words someone is formatting at the same moment keeps the formatting it was typed with, on both screens: "red " typed before "fox" while someone bolds "fox" stays plain, and "es" typed at the end of a bold word whose bold someone removes stays bold. Text typed strictly inside the formatted words takes the new formatting, since the formatter selected around it. The typist's editor decides, once, and everyone receives the result.
+
 While you compose text with an input method (Japanese, Chinese, Korean, dictation), remote changes to the paragraph you are composing in wait until the composition ends and are then merged with what you typed. Other paragraphs keep updating.
 
-Two people who open the same empty room at the same moment with the same starting content end up with one copy of it, not two: the starting content is written so that identical content gives identical changes.
+Two people who open the same empty room at the same moment end up with one starting content, not two. Identical content is written so that it gives identical changes, which Yjs keeps once. When the contents differ, every client keeps the same one (the one whose content hash is lowest) and removes the other.
 
 ### Documents saved by earlier versions
 
@@ -139,9 +153,12 @@ Give a demo room a long, unguessable `roomName`, and never put a document you mi
 
 ## Limitations
 
-- **Moving text between blocks can misplace concurrent edits inside it.** Splitting a paragraph with Enter, joining two (Backspace at the start of one), dragging a block somewhere else, or cutting and pasting it re-creates the moved text in its new place. If a collaborator types inside that same text while you are out of sync, their words stay where the old copy was: after Enter, at the end of the first paragraph; after a join or a move, they can be lost. Nothing is repeated, and edits anywhere else, including in the half of a paragraph that stays put, are kept. List indenting and outdenting do not have this problem (see above).
-- **Typing at the edge of formatting is a tie.** When one person types exactly at the edge of formatting another person is adding at the same time (typing right before a word someone else is bolding), the new text can end up inside or outside the formatting, depending on which change Yjs orders first. Both sides still agree, and no text is lost or repeated.
-- **Different starting content doubles up.** Two people who open the same empty room at the same moment with *different* starting content get both versions, one after the other. Load a document from your server before connecting, or create the room's content in one place.
+The repairs above are made by an editor that has seen both edits. A few cases have no such editor, and no client-side code can fix them:
+
+- **The typist leaves at the wrong moment.** If you type into text a collaborator is moving and close the page after your words reached the server but before their move reached you, nobody is left to carry your words over. After Enter they stay at the end of the first half; after a join they are lost. The window is about one network round trip: if you were offline, the move arrives as soon as you reconnect and the repair happens then. Another client cannot do the repair for you: a repair is a new insertion, and two clients making it would show the words twice.
+- **Two splits of one paragraph can come out in the wrong order.** If two people press Enter in the same paragraph at different places at the same moment, and one of them also joins or moves text across that paragraph, the two new paragraphs are sometimes placed in the wrong order. Nothing is lost or repeated, and both screens agree. Yjs orders two blocks added at the same place by client id, not by where the splits were, and a repair would have to move a whole paragraph, which Yjs cannot express. In randomized runs of four structure edits split between two people, this happened about once in 3,000 runs.
+- **Clients older than 0.2.0 write no move log**, so their moves merge the old way. Everyone in a room should update (see above).
+- **Different starting content: the content that is removed takes its edits with it.** If you open an empty room, start typing at once, and a collaborator's different starting content arrives and wins, your typing goes with your starting content. Two different documents cannot be merged into one meaningfully; load the document from your server before connecting, or create the room's content in one place.
 - **Remote cursor badges can lag.** Remote cursor positions are re-resolved on every change, so a badge can briefly lag behind very fast structural edits; it settles with the next update.
 
 ## Browser Support

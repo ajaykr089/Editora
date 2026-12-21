@@ -341,11 +341,11 @@ function completeCollaborationSetup(
     if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      undoManager.undo();
+      binding.runHistory(undoManager, false);
     } else if ((event.key.toLowerCase() === 'z' && event.shiftKey) || event.key.toLowerCase() === 'y') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      undoManager.redo();
+      binding.runHistory(undoManager, true);
     }
   };
   contentElement.addEventListener('keydown', onKeydown, { capture: true });

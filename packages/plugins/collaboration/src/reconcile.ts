@@ -90,6 +90,20 @@ export function yTextOf(el: Element): Y.XmlText | null {
   return yEl ? singleText(yEl) : null;
 }
 
+type FormatListener = (text: Y.XmlText, index: number, length: number, attrs: Record<string, unknown>) => void;
+let formatListener: FormatListener | null = null;
+
+/** Runs `fn` telling `listener` about every formatting change it makes, before it is made. */
+export function withFormatListener<T>(listener: FormatListener, fn: () => T): T {
+  const previous = formatListener;
+  formatListener = listener;
+  try {
+    return fn();
+  } finally {
+    formatListener = previous;
+  }
+}
+
 /** An element whose DOM is left alone in both directions for now (the block an IME is composing in). */
 let held: Element | null = null;
 
@@ -288,7 +302,15 @@ interface AlignItem {
 const domItem = (literal: boolean) => (node: Node): AlignItem => ({ kind: domKind(node, literal), text: node.textContent ?? '', own: domOwnText(node) });
 const yItem = (literal: boolean) => (node: unknown): AlignItem => ({ kind: yKind(node, literal), text: yPlainContent(node), own: yOwnText(node) });
 
-function similarity(a: string, b: string): number {
+/**
+ * How alike two texts are, from their shared start and end. With `start` any shared start beats any
+ * shared end: in the shared document a split block keeps its first part and a joined block stays the
+ * earlier one, as Enter and Backspace do in an editor. So new blocks always go after the one they
+ * came from (two people splitting neighbouring paragraphs get them in order), and two people joining
+ * the same blocks keep the same one. On screen the node holding most of the content stays, with the
+ * caret in it.
+ */
+function similarity(a: string, b: string, start = false): number {
   if (a === b) return 1;
   const max = Math.max(a.length, b.length);
   const min = Math.min(a.length, b.length);
@@ -296,7 +318,8 @@ function similarity(a: string, b: string): number {
   while (prefix < min && a[prefix] === b[prefix]) prefix++;
   let suffix = 0;
   while (suffix < min - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++;
-  return (prefix + suffix) / max;
+  if (!start) return (prefix + suffix) / max;
+  return prefix > 0 ? 0.5 + (0.5 * prefix) / max : (0.5 * suffix) / max;
 }
 
 /**
@@ -304,7 +327,7 @@ function similarity(a: string, b: string): number {
  * unchanged run at either end pairs as is, and the middle pairs the most similar nodes of the same
  * kind. Unpaired items on one side are inserts, on the other deletes.
  */
-function align(a: AlignItem[], b: AlignItem[]): Array<[number, number]> {
+function align(a: AlignItem[], b: AlignItem[], preferStart = false): Array<[number, number]> {
   const same = (i: number, j: number) => a[i].kind === b[j].kind && a[i].text === b[j].text;
   const head: Array<[number, number]> = [];
   let start = 0;
@@ -334,7 +357,7 @@ function align(a: AlignItem[], b: AlignItem[]): Array<[number, number]> {
         const x = a[start + i];
         const y = b[start + j];
         if (x.kind !== y.kind) return -1;
-        return 0.5 + 0.7 * similarity(x.own, y.own) + 0.3 * similarity(x.text, y.text);
+        return 0.5 + 0.7 * similarity(x.own, y.own, preferStart) + 0.3 * similarity(x.text, y.text, preferStart);
       };
       const width = m + 1;
       const best = new Float64Array((n + 1) * width);
@@ -546,11 +569,14 @@ const MAX_SHARED_RUN_CELLS = 250_000;
 /**
  * Runs of tokens that Y [ys, ye) and DOM [ds, de) share in the same order, as [y index, dom index,
  * length], from the longest common subsequence. Embeds and surrogate halves never count as shared.
+ * When one side only added or only removed text (several bits typed before one sync), every kept
+ * character is the same text, however short its run: retyping it would cut a collaborator's
+ * concurrent typing loose from it.
  */
 function sharedRuns(y: Token[], dom: Token[], ys: number, ye: number, ds: number, de: number): Array<[number, number, number]> {
   const n = ye - ys;
   const m = de - ds;
-  if (n < MIN_SHARED_RUN || m < MIN_SHARED_RUN || n * m > MAX_SHARED_RUN_CELLS) return [];
+  if (n === 0 || m === 0 || n * m > MAX_SHARED_RUN_CELLS) return [];
   const equal = (i: number, j: number): boolean => {
     const a = y[ys + i];
     const b = dom[ds + j];
@@ -582,6 +608,7 @@ function sharedRuns(y: Token[], dom: Token[], ys: number, ye: number, ds: number
       j++;
     }
   }
+  if (lengths[0] === Math.min(n, m)) return runs;
   return runs.filter((run) => run[2] >= MIN_SHARED_RUN);
 }
 
@@ -637,7 +664,10 @@ function reconcileTextFromDom(ytext: Y.XmlText, el: Element, listItem = false): 
   let runChange: Attrs | null = null;
   let runSig = '';
   const flush = (end: number) => {
-    if (runChange && runStart >= 0) ytext.format(runStart, end - runStart, runChange);
+    if (runChange && runStart >= 0) {
+      formatListener?.(ytext, runStart, end - runStart, runChange);
+      ytext.format(runStart, end - runStart, runChange);
+    }
     runStart = -1;
     runChange = null;
     runSig = '';
@@ -770,7 +800,8 @@ function reconcileFlatList(yList: Y.XmlElement, items: FlatItem[]): void {
     yItems.map((yNode) => {
       const own = yNode instanceof Y.XmlElement && yNode.nodeName.toLowerCase() === 'li' ? yPlainContent(yNode) : '';
       return { kind: yNode instanceof Y.XmlElement ? yNode.nodeName.toLowerCase() : '#text', text: own, own };
-    })
+    }),
+    true
   );
 
   const bounds: Array<[number, number]> = [[-1, -1], ...pairs, [items.length, yItems.length]];
@@ -941,7 +972,7 @@ function reconcileElementY(yEl: Y.XmlElement, domEl: Element, parentLiteral: boo
 function reconcileChildrenY(yParent: YParent, domParent: Node, literal: boolean): void {
   const domChildren = domChildrenOf(domParent);
   const yChildren = yChildrenOf(yParent);
-  const pairs = align(domChildren.map(domItem(literal)), yChildren.map(yItem(literal)));
+  const pairs = align(domChildren.map(domItem(literal)), yChildren.map(yItem(literal)), true);
 
   // Inserts and deletes between paired children, last gap first so earlier Y indexes stay valid.
   const bounds: Array<[number, number]> = [[-1, -1], ...pairs, [domChildren.length, yChildren.length]];

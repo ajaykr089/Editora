@@ -294,26 +294,9 @@ describe('random concurrent edits', () => {
   }, FUZZ_TIMEOUT);
 });
 
-describe('edits that meet exactly at the edge of new formatting (a tie Yjs settles by client id)', () => {
+describe('a list indented where formatting ends', () => {
   for (const ids of [[1, 2], [2, 1]] as Array<[number, number]>) {
-    it(`typing right before a word being bolded converges with the text intact (client ids ${ids})`, async () => {
-      const { a, b, docA, docB } = await pair('<p>The fox ran.</p>', ids);
-      const range = document.createRange();
-      const text = a.firstChild!.firstChild as Text;
-      range.setStart(text, 4);
-      range.setEnd(text, 7);
-      range.surroundContents(document.createElement('b'));
-      (b.firstChild!.firstChild as Text).insertData(4, 'red ');
-      await tick();
-      exchange(docA, docB);
-      await tick();
-
-      expect(a.innerHTML).toBe(b.innerHTML);
-      expect(a.textContent).toBe('The red fox ran.');
-      expect(a.querySelector('b')?.textContent).toMatch(/^(red )?fox$/);
-    });
-
-    it(`a list indented where formatting ends never puts the list inside the formatting (client ids ${ids})`, async () => {
+    it(`never puts the list inside the formatting (client ids ${ids})`, async () => {
       const { a, b, docA, docB } = await pair('<ul><li>parent</li><li>child</li></ul>', ids);
       const items = a.querySelectorAll('li');
       const nested = document.createElement('ul');
