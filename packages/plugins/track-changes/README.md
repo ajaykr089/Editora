@@ -92,7 +92,7 @@ A change inside another one (someone deleted text that held another reviewer's i
 - `editor` (default): turns tracking on and off, accepts and rejects any change.
 - `reviewer`: every edit is tracked and tracking cannot be turned off. A reviewer can withdraw their own suggestions; accepting, and rejecting other people's, is left to an editor. The card shows **Withdraw** on a reviewer's own change and no buttons on others'.
 
-Roles shape the editor's UI and commands. They are not a security boundary: anyone can change code running in their browser, so a server that stores the document has to check who may make which change.
+Roles shape the editor's UI and commands. They are not a security boundary on their own: anyone can change code running in their browser. For enforced roles, sync through [`@editora/collab-server`](../../collab-server). It refuses any change a reviewer makes outside these rules. With it, set `author` to the `name` in the user's token: the server only lets a reviewer add or withdraw suggestions under their own name.
 
 If you use a custom toolbar string, include `trackChanges` (or `toggleTrackChanges`) to render this group.
 
