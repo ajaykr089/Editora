@@ -521,6 +521,30 @@ export const autoFixA11y = (issue: any): void => {
   dispatchEditorInput(editor);
 };
 
+const TRANSACTION_FILTERS = Symbol.for('editora.domTransactionFilters');
+type TransactionFilter = (editor: HTMLElement, beforeHTML: string, afterHTML: string, options?: DomTransactionOptions) => unknown;
+
+/**
+ * Runs the filters plugins registered on `window[Symbol.for('editora.domTransactionFilters')]` over a change about to
+ * be recorded. A filter may change the content and return the new HTML. A registry on window rather than a module,
+ * because each plugin package can carry its own copy of this file.
+ */
+function applyTransactionFilters(editor: HTMLElement, beforeHTML: string, afterHTML: string, options?: DomTransactionOptions): string {
+  if (typeof window === 'undefined') return afterHTML;
+  const filters = (window as unknown as Record<symbol, TransactionFilter[] | undefined>)[TRANSACTION_FILTERS];
+  if (!Array.isArray(filters)) return afterHTML;
+  let result = afterHTML;
+  for (const filter of filters) {
+    try {
+      const next = filter(editor, beforeHTML, result, options);
+      if (typeof next === 'string') result = next;
+    } catch (error) {
+      console.error('[History] A change filter failed:', error);
+    }
+  }
+  return result;
+}
+
 export const recordDomTransaction = (
   editor: HTMLElement,
   beforeHTML: string,
@@ -529,7 +553,10 @@ export const recordDomTransaction = (
 ): boolean => {
   if (!(editor instanceof HTMLElement)) return false;
 
-  const finalAfter = typeof afterHTML === 'string' ? afterHTML : editor.innerHTML;
+  let finalAfter = typeof afterHTML === 'string' ? afterHTML : editor.innerHTML;
+  if (beforeHTML === finalAfter) return false;
+  // Other plugins may rework a change before it is recorded: track changes turns it into a suggestion.
+  finalAfter = applyTransactionFilters(editor, beforeHTML, finalAfter, options);
   if (beforeHTML === finalAfter) return false;
 
   // A plugin that records explicitly and the host's native-input recorder can
