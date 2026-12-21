@@ -36,6 +36,46 @@
   border-radius: var(--r-lg);
   background: var(--surface);
 }
+.support-card.paid {
+  grid-template-rows: auto auto 1fr auto;
+}
+.support-card .support-price {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.support-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  counter-reset: step;
+}
+.support-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  color: var(--ink-2);
+}
+.support-steps li::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--ink);
+}
+.support-steps strong {
+  color: var(--ink);
+}
 .support-card h3,
 .support-note h3 {
   font-size: var(--t-md);
