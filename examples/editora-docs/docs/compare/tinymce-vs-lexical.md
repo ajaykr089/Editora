@@ -107,7 +107,7 @@ export const PostEditor = () => (
 );
 ```
 
-Already on Lexical and thinking of moving? [@editora/rich-text-convert](../content-tools/rich-text-convert.md) turns Lexical JSON into HTML and lists anything it could not carry over. The honest caveat: Editora is young, with a small community and no paid support, while both TinyMCE and Lexical are widely used. Prototype with your own content before you switch.
+Already on Lexical and thinking of moving? [@editora/rich-text-convert](../content-tools/rich-text-convert.md) turns Lexical JSON into HTML and lists anything it could not carry over. The honest caveat: Editora is young, with a small community and paid help from one maintainer ([quoted per job](../support.md#paid-help-for-your-team)) rather than a support team, while both TinyMCE and Lexical are widely used. Prototype with your own content before you switch.
 
 ## Related comparisons
 

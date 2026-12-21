@@ -102,7 +102,7 @@ In both cases `'gpl'` / `'GPL'` means you accept the GPL. If you ship a closed-s
 ></editora-editor>
 ```
 
-What you give up: TinyMCE and CKEditor each have about twenty years of history, vendor support contracts and hosted services. Editora is new, has a small community and offers neither. Weigh that honestly.
+What you give up: TinyMCE and CKEditor each have about twenty years of history, vendor support contracts and hosted services. Editora is new, has a small community and offers no hosted services. Paid help, including migrations, comes from one maintainer, [quoted per job](../support.md#paid-help-for-your-team), not from a support team with a contract. Weigh that honestly.
 
 ## Related comparisons
 
