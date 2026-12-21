@@ -92,12 +92,9 @@ describe('suggestions between collaborators', () => {
     expect(markers(bob.content)).toEqual([{ kind: 'insert', author: 'Ana', text: 'quick ', locked: 'false' }]);
   });
 
-  // KNOWN LIMITATION: the binding mirrors DOM nodes, so splitting a text node (to add a suggestion, or bold) is a
-  // node delete + insert. Two such splits of the same text made while out of sync both re-insert the tail, and the
-  // merged paragraph repeats text ("The quick fox ran.ran."). Both sides still converge on the same document. Plain
-  // typing merges correctly. Fixing it needs inline formatting stored as Y.XmlText attributes instead of elements;
-  // this test flips to passing when that lands.
-  it.fails('keep both reviewers\' changes when they edit the same sentence at the same time', async () => {
+  // Formatting is stored as attributes on the paragraph's text, so marking text up is a format operation, not a
+  // delete and re-insert of the text around it: both reviewers' changes survive and nothing is repeated.
+  it('keep both reviewers\' changes when they edit the same sentence at the same time', async () => {
     const docA = new Y.Doc();
     const docB = new Y.Doc();
     let disconnect = connect(docA, docB);

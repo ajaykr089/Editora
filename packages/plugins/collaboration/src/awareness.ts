@@ -3,8 +3,16 @@ import type { CollaborationUser, CursorState } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { offsetInTextBlock, positionInTextBlock, textBlockOf } from './reconcile';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
+
+/**
+ * The shape this client writes the shared document in, published in awareness. Clients before 0.2.0
+ * publish none: they show formatted paragraphs written in this shape as markup-looking text, and
+ * their edits to such a paragraph can garble it.
+ */
+export const DOCUMENT_FORMAT = 2;
 
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
@@ -74,7 +82,11 @@ function readCursor(value: unknown): RemoteCursor | null {
     anchorPath: cursor.anchorPath,
     anchorOffset: offset(cursor.anchorOffset),
     focusPath: isPath(cursor.focusPath) ? cursor.focusPath : undefined,
-    focusOffset: offset(cursor.focusOffset)
+    focusOffset: offset(cursor.focusOffset),
+    anchorBlock: isPath(cursor.anchorBlock) ? cursor.anchorBlock : undefined,
+    anchorBlockOffset: offset(cursor.anchorBlockOffset),
+    focusBlock: isPath(cursor.focusBlock) ? cursor.focusBlock : undefined,
+    focusBlockOffset: offset(cursor.focusBlockOffset)
   };
 }
 
@@ -87,6 +99,33 @@ function resolvePath(root: HTMLElement, path: number[]): Node | null {
     node = child;
   }
   return node;
+}
+
+/**
+ * The same position as a character offset in its text block. Peers can hold the same formatted text
+ * with marks nested in a different order, so a node path into a paragraph is only reliable up to the
+ * paragraph itself.
+ */
+function blockPositionOf(root: HTMLElement, node: Node, offset: number): { path: number[]; offset: number } | null {
+  const block = textBlockOf(node, root);
+  if (!block) return null;
+  const at = offsetInTextBlock(block, node, offset);
+  const path = pathTo(root, block, 0);
+  return at === null || !path ? null : { path: path.path, offset: at };
+}
+
+/** Resolves a cursor end point, preferring its text-block form. */
+function resolvePoint(root: HTMLElement, path: number[], offset: number, block?: number[], blockOffset = 0): { node: Node; offset: number } | null {
+  if (block) {
+    const blockEl = resolvePath(root, block);
+    if (blockEl && blockEl.nodeType === Node.ELEMENT_NODE) {
+      return positionInTextBlock(blockEl as Element, blockOffset);
+    }
+  }
+  const node = resolvePath(root, path);
+  if (!node) return null;
+  const max = node.nodeType === Node.TEXT_NODE ? (node as Text).data.length : node.childNodes.length;
+  return { node, offset: Math.min(offset, max) };
 }
 
 function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]; offset: number } | null {
@@ -104,6 +143,7 @@ function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]
 
 export class CollaborationAwareness {
   private readonly caretElements = new Map<number, { caret: HTMLElement; selectionBox: HTMLElement }>();
+  private warnedOutdated = false;
   private pendingBroadcast = false;
   private readonly onSelectionChange = () => this.scheduleBroadcast();
   private readonly onAwarenessChange = () => this.renderRemoteCursors();
@@ -116,6 +156,7 @@ export class CollaborationAwareness {
   ) {
     ensureStylesInjected();
     this.awareness.setLocalStateField('user', this.user);
+    this.awareness.setLocalStateField('documentFormat', DOCUMENT_FORMAT);
     document.addEventListener('selectionchange', this.onSelectionChange);
     this.awareness.on('change', this.onAwarenessChange);
     window.addEventListener('scroll', this.onViewportChange, true);
@@ -146,11 +187,17 @@ export class CollaborationAwareness {
     const focus = pathTo(this.root, sel.focusNode, sel.focusOffset);
     if (!anchor || !focus) return;
 
+    const anchorBlock = blockPositionOf(this.root, sel.anchorNode, sel.anchorOffset);
+    const focusBlock = sel.isCollapsed ? null : blockPositionOf(this.root, sel.focusNode, sel.focusOffset);
     const cursor: Omit<CursorState, 'user' | 'clientId'> = {
       anchorPath: anchor.path,
       anchorOffset: anchor.offset,
       focusPath: sel.isCollapsed ? undefined : focus.path,
-      focusOffset: sel.isCollapsed ? undefined : focus.offset
+      focusOffset: sel.isCollapsed ? undefined : focus.offset,
+      anchorBlock: anchorBlock?.path,
+      anchorBlockOffset: anchorBlock?.offset,
+      focusBlock: focusBlock?.path,
+      focusBlockOffset: focusBlock?.offset
     };
     this.awareness.setLocalStateField('cursor', cursor);
   }
@@ -162,6 +209,7 @@ export class CollaborationAwareness {
     states.forEach((state, clientId) => {
       if (clientId === this.awareness.clientID) return;
       const user = readUser(state?.user);
+      if (user && (state as { documentFormat?: unknown } | null)?.documentFormat !== DOCUMENT_FORMAT) this.warnOutdatedPeer(user.name);
       const cursor = readCursor(state?.cursor);
       if (!user || !cursor) {
         this.removeCursor(clientId);
@@ -177,8 +225,8 @@ export class CollaborationAwareness {
   }
 
   private renderCursor(clientId: number, user: CollaborationUser, cursor: RemoteCursor): void {
-    const anchorNode = resolvePath(this.root, cursor.anchorPath);
-    if (!anchorNode) {
+    const anchor = resolvePoint(this.root, cursor.anchorPath, cursor.anchorOffset, cursor.anchorBlock, cursor.anchorBlockOffset);
+    if (!anchor) {
       this.removeCursor(clientId);
       return;
     }
@@ -206,21 +254,19 @@ export class CollaborationAwareness {
 
     try {
       const range = document.createRange();
-      const anchorOffset = Math.min(cursor.anchorOffset, (anchorNode.textContent ?? '').length);
-      range.setStart(anchorNode, anchorOffset);
-      range.setEnd(anchorNode, anchorOffset);
+      range.setStart(anchor.node, anchor.offset);
+      range.setEnd(anchor.node, anchor.offset);
       const rect = range.getBoundingClientRect();
       entry.caret.style.top = `${rect.top}px`;
       entry.caret.style.left = `${rect.left}px`;
       entry.caret.style.height = `${rect.height || 16}px`;
 
       if (cursor.focusPath) {
-        const focusNode = resolvePath(this.root, cursor.focusPath);
-        if (focusNode) {
-          const focusOffset = Math.min(cursor.focusOffset ?? 0, (focusNode.textContent ?? '').length);
+        const focus = resolvePoint(this.root, cursor.focusPath, cursor.focusOffset ?? 0, cursor.focusBlock, cursor.focusBlockOffset);
+        if (focus) {
           const selRange = document.createRange();
-          selRange.setStart(anchorNode, anchorOffset);
-          selRange.setEnd(focusNode, focusOffset);
+          selRange.setStart(anchor.node, anchor.offset);
+          selRange.setEnd(focus.node, focus.offset);
           const selRect = selRange.getBoundingClientRect();
           entry.selectionBox.style.display = 'block';
           entry.selectionBox.style.top = `${selRect.top}px`;
@@ -234,6 +280,16 @@ export class CollaborationAwareness {
     } catch {
       this.removeCursor(clientId);
     }
+  }
+
+  private warnOutdatedPeer(name: string): void {
+    if (this.warnedOutdated) return;
+    this.warnedOutdated = true;
+    console.warn(
+      `[Editora collaboration] ${name} is editing with an older version of @editora/collaboration (before 0.2.0). ` +
+        'It shows formatted text from this version as markup and its edits to formatted paragraphs can garble them: ' +
+        'update every client in the room to the same version.'
+    );
   }
 
   private removeCursor(clientId: number): void {
