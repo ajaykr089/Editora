@@ -421,6 +421,44 @@ describe('typing into text someone moves to another paragraph at the same time',
   }, 120_000);
 });
 
+describe('two people splitting one paragraph at once', () => {
+  for (const ids of ORDERS) {
+    describe(`client ids ${ids}`, () => {
+      it('puts the new paragraphs in the order of the places they were split at', async () => {
+        const { a, b, merge } = await pair('<p>one two three four</p>', ids);
+        split(a.children[0], 8);
+        split(b.children[0], 14);
+        await tick();
+        await merge();
+        expect(blocks(a)).toEqual(['one two ', 'three ', 'four']);
+        expect(b.innerHTML).toBe(a.innerHTML);
+      });
+
+      it('keeps words typed into a new paragraph that has to move', async () => {
+        const { a, b, merge } = await pair('<p>one two three four</p>', ids);
+        split(a.children[0], 14);
+        split(b.children[0], 4);
+        textNode(b, 'two').insertData(2, 'XX');
+        await tick();
+        await merge();
+        expect(blocks(a)).toEqual(['one ', 'twXXo three ', 'four']);
+        expect(b.innerHTML).toBe(a.innerHTML);
+      });
+
+      it('orders a split against a join followed by a split', async () => {
+        const { a, b, merge } = await pair('<p>one two</p><p>three four</p>', ids);
+        split(a.children[0], 4);
+        join(b.children[1]);
+        split(b.children[0], 12);
+        await tick();
+        await merge();
+        expect(blocks(a)).toEqual(['one ', 'twothree', ' four']);
+        expect(b.innerHTML).toBe(a.innerHTML);
+      });
+    });
+  }
+});
+
 describe('both people splitting, joining, typing, deleting and formatting at once', () => {
   const WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa'];
   const START = `<p>${WORDS.slice(0, 4).join(' ')}</p><p>${WORDS.slice(4, 8).join(' ')}</p><p>${WORDS.slice(8, 12).join(' ')}</p><p>${WORDS.slice(12).join(' ')}</p>`;

@@ -26,6 +26,8 @@ import {
   MoveIndex,
   planFormatRepairs,
   planMoveRepairs,
+  planBlockOrder,
+  moveBlocks,
   resolveAnchor,
   splitAround,
   type FormatRecord,
@@ -117,10 +119,18 @@ export class YjsDomBinding {
     if (tr.changed.has(this.seeds as Y.AbstractType<any>)) this.resolveSeeds();
     if (tr.local) return;
     // A remote change: redo on top of it what this client changed that it had not seen.
-    const formatPlans = planFormatRepairs(tr, records.filter(isFormatRecord));
+    const formatPlans = planFormatRepairs(tr, records.filter(isFormatRecord), this.moves);
     let plan = moveRecords.length ? planMoveRepairs(tr, moveRecords, this.ownFormats, undefined, false, this.moves) : null;
     const anyMove = plan && (plan.moves.length || plan.deletions.length || plan.formats.length || plan.dropped.length || this.waiting.length || this.waitingFormats.length);
-    if (!formatPlans.length && !anyMove) return;
+    if (!formatPlans.length && !anyMove) {
+      // Nothing else to repair: paragraphs split off at once may still be in the wrong order.
+      if (planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID).length)
+        this.doc.transact(() => {
+          const records = moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves);
+          if (records.length && this.log) this.log.push(records);
+        }, REPAIR_ORIGIN);
+      return;
+    }
     this.doc.transact((repair) => {
       applyFormatRepairs(formatPlans);
       if (!plan) return;
@@ -140,7 +150,8 @@ export class YjsDomBinding {
       this.waitingFormats = result.waitingFormats.slice(-2000);
       // Text typed into this client's dropped copy goes to the copy that stays.
       const carried = dropped.length ? applyRepairs(this.doc, planMoveRepairs(repair, dropped, [], ((deleted) => (item: Y.Item) => deleted.has(item))(deletedIn(repair)), true), this.moves).made : [];
-      const records = [...made, ...dropped, ...carried];
+      const reordered = moveBlocks(this.doc, planBlockOrder(this.doc.store, this.moves, this.fragment, this.doc.clientID), this.moves);
+      const records = [...made, ...dropped, ...carried, ...reordered];
       if (records.length && this.log) this.log.push(records);
     }, REPAIR_ORIGIN);
   };
