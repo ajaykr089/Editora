@@ -23,6 +23,7 @@ import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsFor
 import styles from './styles.css?inline';
 import { createStyleElement, setStyleNonce, shareStylesWithRootOf } from '../ui/injectedStyles';
 import { activeSelection } from '../ui/shadowSelection';
+import { JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, type InlineStyles } from '../utils/joinStyles';
 
 // Global plugin registry for the web component
 // Will be set by standalone.ts before custom element definition
@@ -269,6 +270,8 @@ export class RichTextEditorElement extends ElementBase {
   // The config each instance above was created with.
   private pluginInstanceConfigs: Map<string, Record<string, any> | undefined> = new Map();
   private lastBeforeInputType: string | null = null;
+  /** Style spans already in the blocks the current edit can change (see joinStyles). */
+  private spansBeforeInput: InlineStyles | null = null;
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   private pasteInProgress = false;
   /** The content a keystroke is about to change, kept until its `input` event so the history can record the change. */
@@ -1457,6 +1460,11 @@ export class RichTextEditorElement extends ElementBase {
 
     this.contentElement.addEventListener('beforeinput', (event: InputEvent) => {
       this.lastBeforeInputType = event.inputType || null;
+      // A join can wrap the moved text in a style span that changes nothing (see joinStyles).
+      this.spansBeforeInput =
+        this.contentElement && event.inputType && JOIN_INPUT_TYPE.test(event.inputType)
+          ? rememberInlineStyles(this.contentElement)
+          : null;
       // An empty editor has no block (it is kept empty so the placeholder shows): start a paragraph, with the
       // caret in it, so the first line is typed into <p> like every line after it.
       if (this.contentElement && event.inputType && TYPING_INPUT_TYPE.test(event.inputType)) {
@@ -1480,6 +1488,8 @@ export class RichTextEditorElement extends ElementBase {
     // Content change
     this.contentElement.addEventListener('input', (event: Event) => {
       if (!this.contentElement) return;
+      removeJoinStyles(this.contentElement, this.spansBeforeInput);
+      this.spansBeforeInput = null;
       // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back.
       if (this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
         this.contentElement.innerHTML = '';
