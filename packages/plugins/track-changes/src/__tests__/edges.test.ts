@@ -153,7 +153,7 @@ function text(root: Node, value: string): Text {
   throw new Error(`no "${value}"`);
 }
 
-function beforeinput(content: HTMLElement, inputType: string, init: Partial<InputEventInit> & { dataTransfer?: any } = {}) {
+function beforeinput(content: HTMLElement, inputType: string, init: Omit<Partial<InputEventInit>, 'dataTransfer'> & { dataTransfer?: any } = {}) {
   const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true, data: init.data });
   if (init.dataTransfer) Object.defineProperty(event, 'dataTransfer', { value: init.dataTransfer });
   content.dispatchEvent(event);
