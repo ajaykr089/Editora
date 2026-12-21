@@ -21,11 +21,25 @@ import {
   textBlockOf,
   textBlocks,
 } from './structure';
+import {
+  BLOCK_CHANGE_SELECTOR,
+  FORMAT_SELECTOR,
+  type CommandChangeKind,
+  commandChangeKind,
+  describeCommandChange,
+  earlierText,
+  isGroupLead,
+  resolveCommandChange,
+  trackContentChanges,
+} from './commandChanges';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 // An added (split) or removed (join) paragraph break: an empty marker at the start of the second paragraph.
 const TRACK_PARA_SELECTOR = '.rte-track-para[data-track-change="split"], .rte-track-para[data-track-change="join"]';
-const TRACK_CHANGE_SELECTOR = `${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}, ${TRACK_PARA_SELECTOR}`;
+// Changes inside the text: what typing makes.
+const INLINE_CHANGE_SELECTOR = `${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}, ${TRACK_PARA_SELECTOR}`;
+// Every change, including those commands make (formatting, blocks).
+const TRACK_CHANGE_SELECTOR = `${INLINE_CHANGE_SELECTOR}, ${FORMAT_SELECTOR}, ${BLOCK_CHANGE_SELECTOR}`;
 const COMMAND_EDITOR_CONTEXT_KEY = '__editoraCommandEditorRoot';
 
 /**
@@ -49,8 +63,11 @@ export interface TrackChangesPluginOptions {
 /** `detail` of the `editora:track-change-resolved` event, fired on the content element for each decided change. */
 export interface TrackChangeResolvedDetail {
   action: 'accept' | 'reject';
-  /** `split`: an added paragraph break; `join`: a removed one. */
-  kind: 'insert' | 'delete' | 'split' | 'join';
+  /**
+   * `split`: an added paragraph break; `join`: a removed one. `format`: formatting of text; `block`: blocks added or
+   * changed (a heading, a list, a table row); `block-delete`: blocks removed.
+   */
+  kind: 'insert' | 'delete' | 'split' | 'join' | CommandChangeKind;
   author: string;
   time: string | null;
   text: string;
@@ -273,12 +290,61 @@ function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string, ke
   const executor = (window as any).execEditorCommand || (window as any).executeEditorCommand;
   if (typeof executor !== 'function') return;
 
+  ownRecording += 1;
   try {
     if (keystroke) executor('recordDomTransaction', editor, beforeHTML, editor.innerHTML, keystroke);
     else executor('recordDomTransaction', editor, beforeHTML, editor.innerHTML);
   } catch {
     // History plugin might not be loaded.
+  } finally {
+    ownRecording -= 1;
   }
+}
+
+// ---- Changes made by commands -----------------------------------------------------------------------------------
+//
+// Commands (bold, a link, a heading, a table row...) change the document themselves and report it to the history
+// plugin. The plugin sees each report before it is recorded and, with tracking on, turns the change into suggestions.
+
+let ownRecording = 0;
+const TRANSACTION_FILTERS = Symbol.for('editora.domTransactionFilters');
+
+/** Turns what changed since `beforeHTML` that is not yet a suggestion into one. */
+function trackCommandChanges(editor: HTMLElement, beforeHTML: string, state: EditorTrackState): boolean {
+  if (beforeHTML === editor.innerHTML) return false;
+  closeReviewCard();
+  const changed = trackContentChanges(editor, beforeHTML, createChangeMeta(state), activeSelection());
+  if (changed) {
+    normalizeInsertMarkers(editor);
+    normalizeDeleteMarkers(editor);
+  }
+  return changed;
+}
+
+function filterTransaction(editor: unknown, beforeHTML: unknown, afterHTML: unknown, options?: { inputType?: string }): unknown {
+  if (!(editor instanceof HTMLElement) || typeof beforeHTML !== 'string' || typeof afterHTML !== 'string') return afterHTML;
+  if (ownRecording > 0 || nativeEditDepth > 0) return afterHTML;
+  // Undo and Redo go back to a recorded state; they are not edits.
+  if (typeof options?.inputType === 'string' && options.inputType.startsWith('history')) return afterHTML;
+  // An IME composition is tracked as a whole when it ends (handleCompositionEnd); its steps are not commands.
+  if (compositions.has(editor) || /^(insert|delete)Composition|^insertFromComposition/.test(options?.inputType ?? '')) return afterHTML;
+  const state = editorStates.get(editor);
+  if (!state?.enabled || editor.getAttribute('data-track-changes') !== 'true') return afterHTML;
+  // A report of some other state than the one on screen cannot be changed here.
+  if (editor.innerHTML !== afterHTML) return afterHTML;
+  try {
+    return trackCommandChanges(editor, beforeHTML, state) ? editor.innerHTML : afterHTML;
+  } catch (error) {
+    console.error('[TrackChanges] Could not track a change:', error);
+    return afterHTML;
+  }
+}
+
+function bindTransactionFilter(): void {
+  if (typeof window === 'undefined') return;
+  const host = window as unknown as Record<symbol, unknown[]>;
+  const filters = (host[TRANSACTION_FILTERS] ||= []);
+  if (!filters.includes(filterTransaction)) filters.push(filterTransaction);
 }
 
 function finalizeTrackedMutation(editor: HTMLElement, beforeHTML: string, keystroke?: KeystrokeInfo): void {
@@ -1180,7 +1246,9 @@ function getSelectionTrackMarkers(editor: HTMLElement): HTMLElement[] {
   return Array.from(markers);
 }
 
-function markerKind(marker: Element): 'insert' | 'delete' | 'split' | 'join' | null {
+function markerKind(marker: Element): TrackChangeResolvedDetail['kind'] | null {
+  const command = commandChangeKind(marker);
+  if (command) return command;
   if (marker.matches(TRACK_INSERT_SELECTOR)) return 'insert';
   if (marker.matches(TRACK_DELETE_SELECTOR)) return 'delete';
   if (marker.matches(TRACK_PARA_SELECTOR)) return marker.getAttribute('data-track-change') as 'split' | 'join';
@@ -1216,6 +1284,12 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
     text: (marker.textContent || '').replace(/\u200B/g, ''),
     resolvedBy: state.author,
   };
+
+  if (kind === 'format' || kind === 'block' || kind === 'block-delete') {
+    resolveCommandChange(editor, marker, mode);
+    editor.dispatchEvent(new CustomEvent('editora:track-change-resolved', { bubbles: true, detail }));
+    return true;
+  }
 
   if (kind === 'split' || kind === 'join') {
     const block = marker.parentElement;
@@ -1311,7 +1385,8 @@ function resolveOne(editor: HTMLElement, marker: HTMLElement | null, mode: 'acce
 /** Selects the next (or previous) change after the caret and opens its review card. */
 function goToChange(editor: HTMLElement, direction: 'next' | 'previous', state: EditorTrackState): boolean {
   // Changes nested in another are reached through the outer one's card.
-  const markers = getAllTrackMarkers(editor).filter((marker) => !marker.parentElement?.closest(TRACK_CHANGE_SELECTOR));
+  const markers = getAllTrackMarkers(editor).filter((marker) =>
+    !marker.parentElement?.closest(INLINE_CHANGE_SELECTOR) && (!commandChangeKind(marker) || isGroupLead(editor, marker)));
   if (markers.length === 0) return false;
 
   const current = openCard?.editor === editor ? openCard.marker : null;
@@ -1385,6 +1460,9 @@ const KIND_LABELS = {
   delete: { title: 'Deletion', verb: 'deleted' },
   split: { title: 'New paragraph', verb: 'added a paragraph break' },
   join: { title: 'Joined paragraphs', verb: 'removed a paragraph break' },
+  format: { title: 'Formatting', verb: 'changed formatting' },
+  block: { title: 'Block change', verb: 'changed blocks' },
+  'block-delete': { title: 'Deleted block', verb: 'deleted' },
 } as const;
 
 function isReadOnlyEditor(editor: HTMLElement): boolean {
@@ -1414,6 +1492,21 @@ function showReviewCard(editor: HTMLElement, marker: HTMLElement, state: EditorT
   what.textContent = `${KIND_LABELS[kind].verb}${time ? ` · ${time}` : ''}`;
   header.append(who, document.createTextNode(' '), what);
   card.appendChild(header);
+
+  if (kind === 'format' || kind === 'block' || kind === 'block-delete') {
+    const summary = document.createElement('div');
+    summary.className = 'rte-track-card__text rte-track-card__text--format';
+    summary.textContent = describeCommandChange(editor, marker);
+    card.appendChild(summary);
+    const was = kind === 'block' ? earlierText(marker) : '';
+    const now = (marker.textContent || '').replace(/\u200B/g, '').trim();
+    if (was && was !== now) {
+      const earlier = document.createElement('div');
+      earlier.className = 'rte-track-card__text rte-track-card__text--delete';
+      earlier.textContent = was.length > 80 ? `${was.slice(0, 77)}…` : was;
+      card.appendChild(earlier);
+    }
+  }
 
   if (kind === 'insert' || kind === 'delete') {
     const excerpt = document.createElement('div');
@@ -1528,6 +1621,13 @@ function bindReviewClicks(): void {
     const element = target ? getElementFromNode(target) : null;
     const marker = element?.closest(TRACK_CHANGE_SELECTOR) as HTMLElement | null;
     if (!marker) return;
+    if (marker.matches('[data-track-change="block"]')) {
+      // A click inside a changed block is for editing it; the bar along its start edge opens the card.
+      const rect = marker.getBoundingClientRect();
+      const rtl = getComputedStyle(marker).direction === 'rtl';
+      const fromEdge = rtl ? rect.right - (event as MouseEvent).clientX : (event as MouseEvent).clientX - rect.left;
+      if (fromEdge > 14) return;
+    }
     const editor = marker.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
     if (!editor) return;
     const editorOptions = optionsFor(editor);
@@ -1684,6 +1784,17 @@ function lastContentNode(block: HTMLElement): ChildNode | null {
   return node;
 }
 
+/** Whether nothing with content follows `node` in `block` (inside inline wrappers such as bold too). */
+function endsBlock(block: HTMLElement, node: Node): boolean {
+  for (let current: Node | null = node; current && current !== block; current = current.parentNode) {
+    for (let next = current.nextSibling; next; next = next.nextSibling) {
+      if (next.nodeType === Node.TEXT_NODE && (next as Text).data.replace(/\u200B/g, '').length > 0) return false;
+      if (next instanceof Element && !next.matches(TRACK_PARA_SELECTOR) && (hasContent(next) || (next.localName === 'br' && !isPlaceholderBreak(next)))) return false;
+    }
+  }
+  return true;
+}
+
 /** A caret right after `node`, inside text where there is text, which every browser draws where it is. */
 function placeCaretAfter(node: ChildNode): void {
   const caret = document.createRange();
@@ -1720,13 +1831,18 @@ function executeParagraphInsertion(editor: HTMLElement, inputType: string, state
 
   const range = getSelectionRangeInEditor(editor);
   if (!range) return false;
-  const block = textBlockOf(editor, range.startContainer);
+  const textBlock = textBlockOf(editor, range.startContainer);
+  // Table cells, captions, definition terms and preformatted text hold lines, not paragraphs: Enter there adds a
+  // line break, as the browsers do, tracked like Shift+Enter.
+  const lineHolder = getElementFromNode(range.startContainer)?.closest('td, th, caption, pre, figcaption, dt, dd') as HTMLElement | null;
+  const linesOnly = Boolean(lineHolder && editor.contains(lineHolder) && (!textBlock || textBlock === lineHolder || !lineHolder.contains(textBlock)));
+  const block = linesOnly ? lineHolder : textBlock;
   let handled = false;
 
-  if (inputType === 'insertParagraph') {
+  if (inputType === 'insertParagraph' && !linesOnly) {
     // The plugin splits the paragraph itself. Next to a ¶ marker the browsers' own split cannot be relied on:
     // Firefox deleted the marker and did not split, WebKit cloned it into both halves.
-    if (block && block !== editor && !block.matches('td, th, pre, figcaption, caption, dt, dd')) {
+    if (block && block !== editor) {
       const next = splitTextBlock(block, range);
       addParaMarker(next, 'split', state);
       placeCaretAfterParaMarkers(next);
@@ -1738,7 +1854,7 @@ function executeParagraphInsertion(editor: HTMLElement, inputType: string, state
     marker.appendChild(document.createElement('br'));
     range.insertNode(marker);
     // At the end of a paragraph a lone <br> draws no line: one more holds the new line open.
-    if (lastContentNode(block) === marker && !(marker.nextSibling instanceof Element && marker.nextSibling.localName === 'br')) {
+    if (endsBlock(block, marker) && !(marker.nextSibling instanceof Element && marker.nextSibling.localName === 'br')) {
       marker.after(document.createElement('br'));
     }
     placeCaretAfter(marker);
@@ -1746,8 +1862,9 @@ function executeParagraphInsertion(editor: HTMLElement, inputType: string, state
   }
 
   if (!handled) {
-    // Table cells, preformatted text, content outside any paragraph: the browser's own handling, untracked.
+    // Text outside any paragraph: the browser makes the paragraphs, and what it changed is marked afterwards.
     runNativeEdit(() => document.execCommand(inputType === 'insertLineBreak' ? 'insertLineBreak' : 'insertParagraph', false));
+    trackCommandChanges(editor, beforeHTML, state);
   }
 
   finalizeTrackedMutation(editor, beforeHTML);
@@ -1844,7 +1961,7 @@ function markInsertedSpan(editor: HTMLElement, flat: FlatContent, start: number,
       if (piece.from > 0) text = text.splitText(piece.from);
       target = text;
     }
-    const inside = getElementFromNode(target.parentNode)?.closest(TRACK_CHANGE_SELECTOR);
+    const inside = getElementFromNode(target.parentNode)?.closest(INLINE_CHANGE_SELECTOR);
     if (inside && inside.matches(TRACK_INSERT_SELECTOR)) return; // Already a suggestion.
     const marker = createInsertMarker('', state);
     target.parentNode!.insertBefore(marker, target);
@@ -1873,7 +1990,7 @@ function liftInsertMarkers(editor: HTMLElement): void {
       parent &&
       parent !== editor &&
       !isBlockElement(parent) &&
-      !parent.matches(TRACK_CHANGE_SELECTOR) &&
+      !parent.matches(INLINE_CHANGE_SELECTOR) &&
       Array.from(parent.childNodes).every((child) => child === marker || (child.nodeType === Node.TEXT_NODE && (child as Text).length === 0))
     ) {
       const author = markerAuthor(marker);
@@ -2393,6 +2510,34 @@ function ensureStylesInjected(): void {
     .rte-track-para[data-track-change="join"] { color: #b91c1c; background: rgba(220, 38, 38, 0.12); text-decoration: line-through; }
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-para[data-track-change="split"] { color: #4ade80; }
     :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-para[data-track-change="join"] { color: #f87171; }
+    .rte-track-format[data-track-change="format"] {
+      background: rgba(124, 58, 237, 0.1);
+      border-bottom: 2px dotted #7c3aed;
+      cursor: pointer;
+    }
+    .rte-track-block[data-track-change] { --rte-track-bar: #7c3aed; box-shadow: inset 3px 0 0 var(--rte-track-bar); }
+    [dir="rtl"] .rte-track-block[data-track-change], .rte-track-block[data-track-change][dir="rtl"] { box-shadow: inset -3px 0 0 var(--rte-track-bar); }
+    .rte-track-block--insert[data-track-change] { --rte-track-bar: #16a34a; }
+    .rte-track-block--delete[data-track-change] {
+      --rte-track-bar: #dc2626;
+      opacity: 0.65;
+      text-decoration: line-through;
+      text-decoration-color: #dc2626;
+      background: rgba(220, 38, 38, 0.06);
+    }
+    :is(p, h1, h2, h3, h4, h5, h6, div, pre, figure, blockquote).rte-track-block[data-track-change] { padding-inline-start: 8px; }
+    tr.rte-track-block[data-track-change] { box-shadow: none; }
+    tr.rte-track-block[data-track-change] > :is(td, th) { box-shadow: inset 0 0 0 9999px rgba(124, 58, 237, 0.08); }
+    tr.rte-track-block--insert[data-track-change] > :is(td, th) { box-shadow: inset 0 0 0 9999px rgba(22, 163, 74, 0.1); }
+    tr.rte-track-block--delete[data-track-change] > :is(td, th) { box-shadow: inset 0 0 0 9999px rgba(220, 38, 38, 0.08); }
+    span.rte-track-block[data-track-change] { box-shadow: none; background: rgba(124, 58, 237, 0.1); }
+    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-format[data-track-change="format"] {
+      background: rgba(167, 139, 250, 0.16);
+      border-bottom-color: #a78bfa;
+    }
+    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-block[data-track-change] { --rte-track-bar: #a78bfa; }
+    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-block--insert[data-track-change] { --rte-track-bar: #4ade80; }
+    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-track-block--delete[data-track-change] { --rte-track-bar: #f87171; }
 
     .rte-track-card {
       position: fixed;
@@ -2466,6 +2611,7 @@ export const TrackChangesPlugin = (options: TrackChangesPluginOptions = {}): Plu
   bindAutoEnableHandlers();
   bindReviewClicks();
   bindPasteCapture();
+  bindTransactionFilter();
   const startsTracking = (value?: TrackChangesPluginOptions | null) =>
     Boolean(value?.enabledByDefault) || value?.role === 'reviewer';
 

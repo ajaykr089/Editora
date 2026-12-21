@@ -287,8 +287,31 @@ describe('paragraph breaks', () => {
     expect(content.innerHTML).toBe('<p>one</p><p>two</p>');
   });
 
-  it('ignores the beforeinput WebKit fires for its own execCommand, so Enter in a table cell runs once', () => {
-    const { content } = editor('<table><tbody><tr><td>hello world</td></tr></tbody></table>');
+  it('Enter in a table cell, a code block or a caption adds a tracked line break, not an untracked paragraph', () => {
+    const { content, run } = editor('<table><tbody><tr><td>hello world</td></tr></tbody></table><pre>a = 1</pre>');
+    let calls = 0;
+    (document as any).execCommand = () => {
+      calls += 1;
+      return true;
+    };
+    try {
+      placeCaret(text(content, 'hello'), 6);
+      beforeinput(content, 'insertParagraph');
+      placeCaret(text(content, 'a = 1'), 5);
+      beforeinput(content, 'insertParagraph');
+    } finally {
+      (document as any).execCommand = execCommand;
+    }
+    expect(calls).toBe(0);
+    expect(content.innerHTML).toBe(
+      `<table><tbody><tr><td>hello ${INS('Bob', '<br>')}world</td></tr></tbody></table><pre>a = 1${INS('Bob', '<br>')}<br></pre>`,
+    );
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<table><tbody><tr><td>hello world</td></tr></tbody></table><pre>a = 1</pre>');
+  });
+
+  it('ignores the beforeinput WebKit fires for its own execCommand, so Enter outside a paragraph runs once', () => {
+    const { content } = editor('hello world');
     let calls = 0;
     (document as any).execCommand = (command: string) => {
       calls += 1;

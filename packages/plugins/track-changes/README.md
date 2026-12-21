@@ -136,8 +136,13 @@ Each decided change fires `editora:track-change-resolved` on the content element
 - Deleting marks content deleted where it stands: a deletion across paragraphs stays inside each paragraph, and formatting is kept. Your own pending insertion is removed outright; another reviewer's insertion or deletion keeps its author.
 - Text typed next to another reviewer's change becomes a change of its own.
 - A deletion across paragraphs also marks the breaks between them removed; accepting all of it leaves one paragraph.
-- Formatting changes (bold, links, headings) are not tracked.
-- Enter in a table cell, preformatted text or a caption uses the browser's own handling and is not tracked.
+- What toolbar commands and shortcuts change is tracked too:
+  - Formatting (bold, italic, underline, links, colours, font, clear formatting) is wrapped in `span.rte-track-format` (`data-track-change="format"`), shown with a dotted underline. The card names it, for example "Formatting: added bold".
+  - Block changes (headings, lists, alignment, quotes, code blocks, table rows and columns, inserted tables, images and horizontal lines) mark the blocks with `data-track-change="block"` (or `"block-delete"` for a block that was removed), shown as a bar beside them.
+  - A command that changes the text itself (a case change, an inserted symbol or emoji) is marked as a deletion and an insertion.
+  - The earlier markup is kept in `data-track-before` on the first marker of each change, and the markers from one command share `data-track-group`: they are accepted or rejected together. Rejecting puts the earlier markup back (parsed inertly, with scripts, event handlers and unsafe URLs removed) and keeps suggestions made in the same text since. Formatting put back as it was leaves no change.
+  - These markers are plain attributes on the document's own elements, so they are saved with it like the other changes.
+- Enter in a table cell, preformatted text, a caption or a definition list inserts a line break, marked inserted.
 - Accept/reject integrates with `recordDomTransaction` when history plugin is available.
 
 ## Verification Steps (Recommended)
