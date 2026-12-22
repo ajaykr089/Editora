@@ -9,133 +9,84 @@
 > **Live Website:** https://docs.editorakit.dev/  
 > **Storybook:** https://storybook.editorakit.dev/
 
+Shows what changed in a document since an earlier version of it.
 
-`@editora/version-diff` compares baseline and current editor content in an accessible diff dialog.
+- Compares the text, the formatting, links, headings, lists, tables, pictures (their file, size and alternative text),
+  alignment and other attributes, and says what changed in words: "Heading 2 changed to heading 3", "Link changed from … to …".
+- Shows the changes in one text or side by side, with buttons to step through them and a view of only what changed.
+- When two versions look the same but their HTML is not, it says so instead of reporting "no differences".
+- Builds what it shows as text, so an earlier version loaded from a server cannot bring a script with it.
 
-## Features
+It compares two versions. It does not keep a history: your application stores the versions and passes one in. A paragraph
+that was moved is shown as removed in one place and added in the other.
 
-- Native framework-agnostic implementation (no React dependency)
-- Works in React (Vite/CRA) and web components without modifications
-- Inline and side-by-side diff views
-- Word-level and line-level modes
-- Optional whitespace normalization
-- Keyboard shortcuts: `Ctrl/Cmd + Alt + D` (fallback: `F8`)
-- Accessible dialog (`role=dialog`, focus trap, `Esc` to close, tab navigation)
-- Light/dark theme support
-- Multi-instance safe baseline storage
-
-## Install
+## Installation
 
 ```bash
 npm install @editora/version-diff
 ```
 
-## Usage (React)
+It is also part of `@editora/plugins`.
+
+## Usage
 
 ```ts
-import { EditoraEditor } from '@editora/react';
-import { VersionDiffPlugin, BoldPlugin, HistoryPlugin } from '@editora/plugins';
+import { VersionDiffPlugin } from '@editora/version-diff';
 
 const plugins = [
-  BoldPlugin(),
-  HistoryPlugin(),
   VersionDiffPlugin({
-    mode: 'word',
-    ignoreWhitespace: true,
+    async getBaselineHtml({ editorRoot }) {
+      const response = await fetch(`/api/documents/${editorRoot.id}/published`);
+      if (!response.ok) throw new Error('Could not load the published version');
+      return response.text();
+    },
   }),
 ];
-
-<EditoraEditor plugins={plugins} />;
 ```
 
-## Usage (Web Component)
+If `getBaselineHtml` fails, the dialog says that the version could not be loaded and offers to try again.
 
-```html
-<editora-editor id="editor"></editora-editor>
-<script>
-  const editor = document.getElementById('editor');
-  editor.setConfig({
-    plugins: 'bold history versionDiff',
-    toolbar: { items: 'bold undo redo | versionDiff' },
-    pluginConfig: {
-      versionDiff: {
-        mode: 'line',
-        ignoreWhitespace: false,
-      },
-    },
-  });
-</script>
+With the web component:
+
+```js
+editor.setConfig({
+  plugins: 'bold history versionDiff',
+  toolbar: { items: 'bold undo redo | versionDiff' },
+  pluginConfig: { versionDiff: { baselineHtml: '<p>The approved text</p>' } },
+});
 ```
 
-Aliases accepted: `versionDiff`, `version-diff`, `versiondiff`.
+## Which version it compares with
+
+The first of these that there is:
+
+1. the `baselineHtml` passed to the `openVersionDiff` command,
+2. what `getBaselineHtml` returns,
+3. a version set while the page is open (`setVersionDiffBaseline`, or "Use current as earlier version" in the dialog),
+4. the `baselineHtml` option,
+5. the text the editor started with.
+
+## Options
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `baselineHtml` | `string` | none | The version to compare with. |
+| `getBaselineHtml` | `({ editor, editorRoot }) => string \| Promise<string>` | none | Loads that version when the dialog opens. |
+| `mode` | `'word' \| 'line'` | `'word'` | Mark the words that changed, or show a changed paragraph as removed and added whole. |
+| `ignoreWhitespace` | `boolean` | `true` | Leave out differences in spacing and empty paragraphs. |
+| `maxTokens` | `number` | `1200` | Paragraphs with more words than this are only compared around the words they share. |
+| `maxMatrixSize` | `number` | `1000000` | How much work one comparison may take. When a part is too long, the dialog says that it is shown as replaced whole. |
+| `labels` | `object` | English | The texts of the dialog's controls. |
 
 ## Commands
 
-- `openVersionDiff` - opens the diff dialog
-- `setVersionDiffBaseline` - set baseline HTML for the active editor
+| Command | Value | Shortcut |
+| --- | --- | --- |
+| `openVersionDiff` | optional `{ baselineHtml, mode, ignoreWhitespace }` | `Ctrl/Cmd+Alt+Shift+H` or `F8` |
+| `setVersionDiffBaseline` | `{ html }`, or nothing for the current text | |
 
-Example baseline set command:
+In the dialog, the arrow keys switch between the two views and `Escape` closes it.
 
-```ts
-(window as any).executeEditorCommand?.('setVersionDiffBaseline', {
-  html: '<h2>Baseline Version</h2><p>Original content</p>',
-});
-```
+## License
 
-## Keyboard Shortcuts
-
-- `Ctrl/Cmd + Alt + D` - open version diff dialog
-- `F8` - open version diff dialog (fallback when modifier combo is blocked)
-- `Esc` (inside dialog) - close dialog
-- `Tab` / `Shift+Tab` - focus navigation inside dialog
-- `ArrowLeft` / `ArrowRight` on tab buttons - switch diff view tabs
-
-## Advanced Usage
-
-### Dynamic Baseline from API or storage
-
-```ts
-VersionDiffPlugin({
-  async getBaselineHtml({ editorRoot }) {
-    const documentId = editorRoot.getAttribute('data-doc-id');
-    const res = await fetch(`/api/docs/${documentId}/baseline`);
-    if (!res.ok) return '';
-    const json = await res.json();
-    return json.html || '';
-  },
-});
-```
-
-### Pre-seeded baseline
-
-```ts
-VersionDiffPlugin({
-  baselineHtml: '<h1>Approved Version</h1><p>...</p>',
-  mode: 'line',
-  ignoreWhitespace: true,
-});
-```
-
-When more than one baseline is available, the dialog uses the first of these:
-
-1. the `baselineHtml` passed to `openVersionDiff`,
-2. what `getBaselineHtml` returns,
-3. a baseline set at run time (`setVersionDiffBaseline`, or the "Set Current as Baseline" button),
-4. the `baselineHtml` option,
-5. the content the editor started with.
-
-### Large document tuning
-
-```ts
-VersionDiffPlugin({
-  maxTokens: 1500,
-  maxMatrixSize: 1200000,
-});
-```
-
-## Edge Cases Covered
-
-- Baseline defaults to initial editor content when available (`data-initial-content`) and falls back to current HTML.
-- For very large token sets, plugin automatically uses a fast fallback compare path.
-- Closing/reopening dialogs across multiple editors remains isolated and does not leak focus or state.
-- Read-only editors are ignored by keyboard shortcut trigger.
+MIT

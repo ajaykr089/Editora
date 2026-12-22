@@ -30,7 +30,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 | Comments | Professional, Enterprise | ✅ [Comments plugin](../plugins/comments.md): threads, replies, resolve, anchored to text. [Tutorial](../tutorials/react-editor-comments-track-changes.md) |
 | Suggested Edits | Enterprise (add-on on Professional) | ✅ Track changes plugin: suggestions with author and time, accept or reject. [Tutorial](../tutorials/react-editor-comments-track-changes.md) |
 | Mentions | Essential+ | ✅ Mentions plugin |
-| Revision History | Professional (add-on), Enterprise | ⚠️ Version diff plugin compares the document with a saved version, side by side or inline. You store the versions. |
+| Revision History | Professional (add-on), Enterprise | ⚠️ [Version diff plugin](../plugins/version-diff.md) compares the document with a saved version, side by side or inline. You store the versions. |
 
 ### Word, PDF, email and pasting
 

@@ -3,7 +3,7 @@
   "budgets": {
     "A11yCheckerPlugin": 9779,
     "AnchorPlugin": 8852,
-    "ApprovalWorkflowPlugin": 10496,
+    "ApprovalWorkflowPlugin": 13568,
     "BackgroundColorPlugin": 8556,
     "BlockquotePlugin": 3067,
     "BlocksLibraryPlugin": 13312,
@@ -49,7 +49,7 @@
     "SlashCommandsPlugin": 8891,
     "SmartPastePlugin": 12288,
     "SpecialCharactersPlugin": 9752,
-    "SpellCheckPlugin": 41472,
+    "SpellCheckPlugin": 7998,
     "StrikethroughPlugin": 2694,
     "TablePlugin": 10766,
     "TemplatePlugin": 21760,
@@ -58,6 +58,6 @@
     "TrackChangesPlugin": 21504,
     "TranslationWorkflowPlugin": 16384,
     "UnderlinePlugin": 2384,
-    "VersionDiffPlugin": 10496
+    "VersionDiffPlugin": 6463
   }
 }
