@@ -157,7 +157,7 @@ describe('links inside the document', () => {
   it('are left unclickable, with a warning, when no heading matches', async () => {
     const { pdf, warnings } = await write([p(t('nowhere', '#missing')), h(2, 'Present')]);
     expect(annotations(pdf)).toEqual([]);
-    expect(warnings).toEqual(['Links to places in the document that are not headings are not clickable']);
+    expect(warnings).toEqual(['Links to places that are not headings or paragraphs in the document are not clickable']);
   });
 });
 

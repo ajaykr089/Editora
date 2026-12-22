@@ -41,6 +41,7 @@ describe('summarizeWarnings', () => {
       notes: ['Text written as is: letters of Devanagari, Arabic not joined, Arabic left to right.'],
     });
     expect(summarizeWarnings(['Right-to-left text (Hebrew) was written left to right'])).toEqual({ kind: 'success', message: 'All content came through.', notes: ['Text written as is: Hebrew left to right.'] });
+    expect(summarizeWarnings(['Text in Georgia was written in the closest standard font'])).toMatchObject({ kind: 'success', notes: ['Text in Georgia uses the closest standard font.'] });
     expect(summarizeWarnings([])).toEqual({ kind: 'success', message: 'Everything came through.', notes: [] });
   });
 });

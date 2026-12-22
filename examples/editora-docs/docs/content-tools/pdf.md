@@ -91,7 +91,7 @@ import { writePdf } from '@editora/pdf';
 import { read } from '@editora/rich-text-convert';
 
 // From Editora, Tiptap (editor.getHTML()), or any format rich-text-convert reads.
-const { data, pageCount, pdfua, warnings } = await writePdf(read(editor.getContent(), 'html'), {
+const { data, pageCount, pdfua, unreadable, warnings } = await writePdf(read(editor.getContent(), 'html'), {
   title: 'Quarterly report',
   page: 'a4',
   footer: { left: 'Quarterly report', right: 'Page {page} of {pages}' },
@@ -106,6 +106,7 @@ Slate, Plate, Portable Text, Editor.js, HTML and Markdown, so the same call work
 | --- | --- |
 | `data` | The PDF file, a `Uint8Array` |
 | `pageCount` | Number of pages |
+| `unreadable` | Characters and scripts the file cannot show (`missing`, `unshaped`, `reversed`): ask before handing it over when a list is not empty |
 | `pdfua` | Whether the file declares PDF/UA-1 (see [Accessible PDF](#accessible-pdf-pdfua)) |
 | `warnings` | What could not be carried over, in sentences you can show |
 
@@ -139,12 +140,14 @@ previewButton.onclick = () => openPdf(read(editor.getContent(), 'html'), { title
 | --- | --- |
 | Headings | Text in heading sizes, bookmarks, `H1` to `H6` tags, anchors for `#links` |
 | Bold, italic, underline, strike, code, highlight, sub and superscript | The same, as text |
+| Text and background colours, sizes, fonts | The same; without font files, a named font becomes the closest of Helvetica, Times and Courier |
+| Alignment | Left, centred, right or justified |
 | Bulleted, numbered and task lists, nested | Bullets, numbers from the start value, checkboxes; list tags |
 | Quotes, code blocks, rules | A side bar; monospace text that keeps its indentation; a line |
 | Page breaks | A new page |
-| Links | Clickable for web, mail and phone links, and for `#anchors` to headings |
-| Images | JPEG as is (turned by its EXIF orientation), PNG with transparency, other formats through a canvas in browsers |
-| Tables | Widths from the content, merged cells, header rows repeated on each page, tall rows split between lines |
+| Links | Clickable for web, mail and phone links, and for `#anchors` to headings and to paragraphs with an `id` |
+| Images | JPEG as is (turned by its EXIF orientation), PNG with transparency, other formats through a canvas in browsers; the width, height, alignment and link of the document |
+| Tables | The document's column widths, or widths from the content; cell colours, merged cells, header rows repeated on each page, tall rows split between lines |
 
 A heading is never left alone at the bottom of a page, and table rows are not cut through a line of text.
 

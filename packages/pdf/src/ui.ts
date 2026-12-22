@@ -17,6 +17,8 @@ export interface PdfUiLabels {
   changed: (count: number) => string;
   /** One line for limits of the fonts or scripts that do not lose content. */
   textNotes: (items: string[]) => string;
+  /** Fonts of the document that the PDF does not have. */
+  fonts: (names: string) => string;
   onlyAdjusted: string;
   popupBlocked: string;
   dismiss: string;
@@ -31,6 +33,7 @@ export const defaultLabels: PdfUiLabels = {
   allKept: 'Everything came through.',
   changed: (count) => (count === 1 ? '1 thing could not be kept:' : `${count} things could not be kept:`),
   textNotes: (items) => `Text written as is: ${items.join(', ')}.`,
+  fonts: (names) => `Text in ${names} uses the closest standard font.`,
   onlyAdjusted: 'All content came through.',
   popupBlocked: 'The browser blocked the new tab. Allow pop-ups for this page, or download the PDF instead.',
   dismiss: 'Dismiss',
@@ -168,20 +171,22 @@ export function showPdfReport(content: ReportContent, options: { labels?: Partia
 // Warnings that say how text was written, not that content is missing.
 const TEXT_NOTES: Array<[RegExp, string]> = [
   [/^Text in (.+) needs shaping/, 'letters of $1 not joined'],
-  [/^Text in (.+) was written in (?:the body font|the closest standard font)$/, '$1 in another font'],
   [/^Right-to-left text \((.+)\) was written left to right/, '$1 left to right'],
 ];
 
 /** Group warnings for people: real losses as a list, the limits of text shaping as one line. */
 export function summarizeWarnings(warnings: string[], labels: PdfUiLabels = defaultLabels): Pick<ReportContent, 'kind' | 'message' | 'items' | 'notes'> {
   const text: string[] = [];
+  const fonts: string[] = [];
   const lost: string[] = [];
   for (const warning of warnings) {
     const note = TEXT_NOTES.map(([pattern, line]) => [pattern.exec(warning), line] as const).find(([match]) => match);
-    if (note) text.push(note[1].replace('$1', note[0]![1]));
+    const font = /^Text in (.+) was written in (?:the body font|the closest standard font)$/.exec(warning);
+    if (font) fonts.push(font[1]);
+    else if (note) text.push(note[1].replace('$1', note[0]![1]));
     else lost.push(warning);
   }
-  const notes = text.length ? [labels.textNotes(text)] : [];
+  const notes = [...(text.length ? [labels.textNotes(text)] : []), ...fonts.map((names) => labels.fonts(names))];
   if (lost.length) return { kind: 'warning', message: labels.changed(lost.length), items: lost, notes };
   return { kind: 'success', message: notes.length ? labels.onlyAdjusted : labels.allKept, notes };
 }

@@ -361,7 +361,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
       if (link.uri.startsWith('#')) {
         const target = findAnchor(link.uri);
         if (!target) {
-          report.warn('Links to places in the document that are not headings are not clickable');
+          report.warn('Links to places that are not headings or paragraphs in the document are not clickable');
           continue;
         }
         action = { S: name('GoTo'), D: destination(target) };
