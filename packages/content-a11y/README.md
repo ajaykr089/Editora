@@ -39,6 +39,9 @@ const { html: fixed, applied } = fixContent(html); // only the fixes that are sa
 | `heading-fake` | Short bold paragraphs used as headings | 1.3.1 A | make it a heading |
 | `heading-long` | Headings over 160 characters | best practice | make it a paragraph |
 | `list-fake` | Lines typed with "-" or "1." instead of a list | 1.3.1 A | make it a list |
+| `list-structure` | Content or a sub-list placed straight in a list, outside its items | 1.3.1 A | put it in list items |
+| `list-empty` | Lists with no items | 1.3.1 A | **auto**: remove |
+| `control-name` | Buttons and form fields without a name | 4.1.2 A | write the name |
 | `table-headers` | Data tables without header cells | 1.3.1 A | make the first row the header |
 | `table-empty-header` | Empty header cells | 1.3.1 A | |
 | `text-contrast` | Text colours set in the content with too little contrast | 1.4.3 AA | nearest passing colour |

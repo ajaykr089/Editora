@@ -37,6 +37,32 @@ describe('rules', () => {
     expect(rulesFor(clean, { minHeadingLevel: 2 })).toEqual([]);
   });
 
+  it('lists: content outside the items, and no items', () => {
+    const { html, applied } = fixContent('<ul><li>One</li><ul><li>Inner</li></ul><p>Stray</p></ul>', { kinds: ['auto', 'suggested'] });
+    expect(rulesFor('<ul><li>One</li><ul><li>Inner</li></ul></ul>')).toEqual(['list-structure']);
+    expect(html).toBe('<ul><li>One<ul><li>Inner</li></ul></li><li><p>Stray</p></li></ul>');
+    expect(applied).toHaveLength(1);
+    expect(rulesFor('<ul></ul>')).toEqual(['list-empty']);
+    expect(fixContent('<p>Text</p><ol></ol>').html).toBe('<p>Text</p>');
+    // An item being typed is not an empty list.
+    expect(rulesFor('<ul><li><br></li></ul><ol><li>One<ul><li>In</li></ul></li></ol>')).toEqual([]);
+  });
+
+  it('controls: buttons and fields need a name', () => {
+    expect(rulesFor('<button></button>')).toEqual(['control-name']);
+    expect(rulesFor('<div role="button"></div>')).toEqual(['control-name']);
+    expect(rulesFor('<input type="text" placeholder="Name"><select></select><textarea></textarea>')).toEqual(['control-name', 'control-name', 'control-name']);
+    expect(
+      rulesFor(
+        '<button>Send</button><button aria-label="Close"></button><label for="a">Name</label><input id="a"><label>Age <input></label>' +
+          '<input type="hidden"><input type="submit"><input type="button" value="Go"><input type="image" src="a.png" alt="Search">',
+      ),
+    ).toEqual([]);
+    const result = checkContent('<button></button>');
+    result.issues[0].fixes[0].apply(' Send ');
+    expect(result.html()).toBe('<button aria-label="Send"></button>');
+  });
+
   it('images: missing, file name, generic word, too long', () => {
     expect(rulesFor('<img src="x.png">')).toEqual(['image-alt-missing']);
     expect(rulesFor('<img src="/a/DSC_0042.jpg" alt="DSC_0042.jpg">')).toEqual(['image-alt-filename']);
