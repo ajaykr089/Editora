@@ -82,6 +82,26 @@ describe('createSortable, by keyboard', () => {
     expect(await announced()).toBe('Dropped Task a in Sprint, position 3 of 3.');
   });
 
+  it('timers left after a drop do not read the page globals, which a test runner may have removed', () => {
+    vi.useFakeTimers();
+    const { item } = list(['a', 'b', 'c']);
+    const a = item('a');
+    a.focus();
+    key(a, ' ');
+    key(a, 'ArrowDown');
+    key(a, ' '); // drop: schedules the refocus checks
+    const saved = { document: globalThis.document, window: globalThis.window };
+    try {
+      // What a test environment's teardown does while the timers are still waiting.
+      Reflect.deleteProperty(globalThis, 'document');
+      Reflect.deleteProperty(globalThis, 'window');
+      expect(() => vi.runAllTimers()).not.toThrow();
+    } finally {
+      Object.assign(globalThis, saved);
+      vi.useRealTimers();
+    }
+  });
+
   it('Escape puts the item back, and Home and End jump', async () => {
     const onSort = vi.fn();
     const onEnd = vi.fn();
