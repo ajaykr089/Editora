@@ -32,6 +32,7 @@ export function landingPage(origin, meta = {}) {
 <p>Lets an AI assistant find Editora UI components, read their props and events, get their source to copy into a project, and search the Editora docs. Nothing to install: add the address below to your MCP client.</p>
 <pre class="endpoint"><code>${escape(endpoint)}</code></pre>
 <p>Transport: streamable HTTP. No sign-in. Up to 120 requests per minute per address.</p>
+<p>Privacy: the server counts which tools are called and how they went. It keeps no addresses, and nothing you send, except the words of a docs search that found nothing, so missing pages can be written. Emails and long numbers are removed from those words.</p>
 
 <h2>Connect</h2>
 ${snippet("Claude Code", `claude mcp add --transport http editora ${endpoint}`)}

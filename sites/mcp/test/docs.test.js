@@ -40,3 +40,24 @@ test("search ranks the page about the query first and finds pages by address", (
   assert.equal(findPage(index, "https://evil.example/docs/intro"), null);
   assert.equal(index.pages.find((p) => p.title === "Toast").excerpt, "Notifications, promise toasts. Dark backgrounds.");
 });
+
+test("synonyms find pages by the words the docs use, below a page that uses the reader's word", async () => {
+  const { synonymsOf } = await import("../src/docs.js");
+  assert.ok(synonymsOf("wysiwyg").includes("rich"));
+  assert.ok(synonymsOf("yjs").includes("collaboration"));
+  assert.deepEqual(synonymsOf("table"), []);
+
+  const index = buildDocsIndex([
+    { path: "editor.md", text: "---\ntitle: Rich Text Editor\n---\n# Rich Text Editor\n\nA rich text editor for React." },
+    { path: "plugins/collaboration.md", text: "---\ntitle: Collaboration Plugin\n---\n# Collaboration\n\nEdit together through Yjs." },
+    { path: "plugins/track-changes.md", text: "---\ntitle: Track Changes Plugin\n---\n# Track Changes\n\nSuggestions you accept or reject." },
+    { path: "toast.md", text: "---\ntitle: Toast\n---\n# Toast\n\nNotifications." },
+  ]);
+  assert.equal(searchDocs(index, "wysiwyg")[0]?.path, "/docs/editor");
+  assert.equal(searchDocs(index, "realtime multiplayer")[0]?.path, "/docs/plugins/collaboration");
+  assert.equal(searchDocs(index, "redline")[0]?.path, "/docs/plugins/track-changes");
+  // "yjs" is on the collaboration page itself and is also a synonym of collaboration: still one result, first.
+  assert.equal(searchDocs(index, "yjs")[0]?.path, "/docs/plugins/collaboration");
+  // A word with no page and no synonym still finds nothing.
+  assert.deepEqual(searchDocs(index, "kubernetes"), []);
+});

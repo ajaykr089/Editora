@@ -102,6 +102,25 @@ On the free plan (100,000 requests a day, 10 ms CPU per request), a request uses
 (measured in Node). Parsing the indexes and compiling the search code, which takes about 25 ms, happens
 once at isolate startup (`src/env.js` runs one warm-up search). Startup has its own, larger limit.
 
+## Usage
+
+Each answered request writes one data point to Workers Analytics Engine (the `USAGE` binding,
+dataset `editorakit_mcp`): the method, the tool, the outcome and the time taken. For a
+`search_docs` call that found nothing, it also writes the search's words (`src/usage.js`),
+so missing pages can be written and [synonyms](src/docs.js) added. It writes no address.
+Without the binding nothing is written, and a failed write never fails a request.
+`/health` reports `usage: true` when the binding is attached.
+
+To read the counts for the last 7 days (or another number of days, up to 90):
+
+```bash
+CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/usage.mjs 7
+```
+
+The token needs the **Account Analytics: Read** permission. The dataset appears after the
+first request to the deployed server. On the free plan, Analytics Engine takes up to 100,000
+data points a day, the same as the request limit.
+
 ## Security
 
 - The server reads public data only: Editora's own sources and docs. It has no secrets,
@@ -111,5 +130,7 @@ once at isolate startup (`src/env.js` runs one warm-up search). Startup has its 
   `Object.prototype`, and a `dir` must be a relative folder, never an absolute, home or `..` path.
 - Logs record the method, the tool name, the outcome and the time, never arguments or answers.
   A fault inside a tool is logged with its stack and answered with a generic message.
+- Usage counts (below) add one argument: the words of a `search_docs` call that found nothing.
+  Emails and long numbers are replaced before they're written. The landing page says so.
 - `/` is a static page with a `default-src 'none'` content security policy. `/robots.txt` keeps
   crawlers off `/mcp`.

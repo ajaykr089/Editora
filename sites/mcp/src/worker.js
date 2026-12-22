@@ -6,6 +6,7 @@ import { createEnv, getMeta } from "./env.js";
 import { landingPage } from "./landing.js";
 import { MAX_BODY, RATE_LIMIT } from "./constants.js";
 import { createLocalLimiter } from "./limiter.js";
+import { missedSearch, recordUsage } from "./usage.js";
 
 const CORS = {
   // Any origin: the server reads public data only and uses no cookies or credentials, so there is nothing for a
@@ -120,12 +121,15 @@ async function handleMcp(request, env) {
   const started = Date.now();
   const answer = await handle(message);
   // Method, tool and outcome only: never the arguments or the answer.
-  console.log(JSON.stringify({
+  const entry = {
     method: String(message.method).slice(0, 40),
     tool: message.method === "tools/call" ? String(message.params?.name).slice(0, 40) : undefined,
     outcome: answer?.error ? `rpc ${answer.error.code}` : answer?.result?.isError ? "tool error" : "ok",
     ms: Date.now() - started,
-  }));
+  };
+  console.log(JSON.stringify(entry));
+  // The usage count adds one thing the log leaves out: the words of a docs search that found nothing.
+  recordUsage(env, { ...entry, tool: entry.tool || "", missed: missedSearch(message, answer) });
   return respond(answer);
 }
 
@@ -157,6 +161,7 @@ async function route(request, env) {
       commit: meta.commit,
       built: meta.built,
       rateLimit: { perMinute: RATE_LIMIT, binding: Boolean(env.RATE_LIMITER), isolate: true },
+      usage: Boolean(env.USAGE),
     });
   }
   if (url.pathname === "/robots.txt" && read) return text("User-agent: *\nDisallow: /mcp\n", 200, { "Cache-Control": "public, max-age=86400" });
@@ -174,6 +179,7 @@ async function route(request, env) {
     if (by) {
       // Which limit held, so Workers Logs show whether the binding does its share. Never the address.
       console.log(JSON.stringify({ outcome: "rate limited", by }));
+      recordUsage(env, { method: "", outcome: "rate limited" });
       return respond(rpcError(-32000, `Too many requests: this server allows ${RATE_LIMIT} per minute per address. Wait a minute and try again.`), 429, { "Retry-After": "60" });
     }
   }
