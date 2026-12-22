@@ -1,4 +1,6 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { detectPII, isValidIban, redactDetections, type Detection, type PIILocation, type PIIRegexDescriptor } from './detect';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -11,9 +13,8 @@ const PANEL_CLASS = 'rte-pii-redaction-panel';
 const TOOLBAR_GROUP_CLASS = 'pii-redaction';
 const LEGACY_TOOLBAR_GROUP_CLASS = 'piiRedaction';
 const DARK_THEME_SELECTOR = ':is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark)';
-const SHOW_TEXT_NODE_FILTER = typeof NodeFilter !== 'undefined' ? NodeFilter.SHOW_TEXT : 4;
 
-export type PIIRedactionType = 'email' | 'phone' | 'ssn' | 'credit-card' | 'ipv4' | 'api-key' | 'jwt';
+export type PIIRedactionType = 'email' | 'phone' | 'ssn' | 'credit-card' | 'ipv4' | 'api-key' | 'jwt' | 'iban';
 export type PIIRedactionSeverity = 'high' | 'medium' | 'low';
 export type PIIRedactionMode = 'token' | 'mask';
 
@@ -26,6 +27,8 @@ export interface PIIFinding {
   occurrence: number;
   excerpt?: string;
   suggestion?: string;
+  /** `text` is what people read; the others leave with the document although nobody sees them. */
+  location: PIILocation;
 }
 
 export interface PIIRedactionStats {
@@ -54,6 +57,11 @@ export interface PIIRedactionLabels {
   matchLabel?: string;
   maskedLabel?: string;
   excerptLabel?: string;
+  /** What the panel says about what it can and cannot find. */
+  limitsText?: string;
+  linkLocationText?: string;
+  descriptionLocationText?: string;
+  attributeLocationText?: string;
 }
 
 export interface PIIRedactionDetectorConfig {
@@ -77,15 +85,6 @@ export interface PIIRedactionPluginOptions {
   skipInCodeBlocks?: boolean;
 }
 
-interface PIIRegexDescriptor {
-  type: PIIRedactionType;
-  label: string;
-  severity: PIIRedactionSeverity;
-  enabled: boolean;
-  pattern: RegExp;
-  validator?: (match: string) => boolean;
-}
-
 interface ResolvedPIIRedactionOptions {
   enableRealtime: boolean;
   debounceMs: number;
@@ -102,19 +101,12 @@ interface ResolvedPIIRedactionOptions {
   detectorSignature: string;
 }
 
-interface InternalTextMatch {
-  type: PIIRedactionType;
-  severity: PIIRedactionSeverity;
-  value: string;
-  start: number;
-  end: number;
-}
-
 const PII_TYPE_ORDER: PIIRedactionType[] = [
   'email',
   'phone',
   'ssn',
   'credit-card',
+  'iban',
   'ipv4',
   'api-key',
   'jwt',
@@ -130,13 +122,18 @@ const defaultLabels: Required<PIIRedactionLabels> = {
   realtimeOnText: 'Realtime On',
   realtimeOffText: 'Realtime Off',
   closeText: 'Close',
-  noFindingsText: 'No PII detected in the document.',
+  noFindingsText: 'Nothing here matches the patterns.',
   summaryPrefix: 'Findings',
   shortcutText: 'Shortcuts: Ctrl/Cmd+Alt+Shift+I/U/M/Y',
   readonlyRedactionText: 'Editor is read-only. Reopen editable mode to redact.',
   matchLabel: 'Detected',
   maskedLabel: 'Masked',
   excerptLabel: 'Context',
+  limitsText:
+    'Finds emails, phone numbers, card numbers, IBANs, US Social Security numbers, IPv4 addresses, API keys and tokens by their pattern. Names, street addresses and other personal details have no pattern: read the text yourself before you share it.',
+  linkLocationText: 'In a link address',
+  descriptionLocationText: 'In a description or tooltip',
+  attributeLocationText: 'In hidden data of the document',
 };
 
 const defaultDetectors: Record<PIIRedactionType, Omit<PIIRegexDescriptor, 'type' | 'enabled'>> = {
@@ -148,7 +145,8 @@ const defaultDetectors: Record<PIIRedactionType, Omit<PIIRegexDescriptor, 'type'
   phone: {
     label: 'Phone',
     severity: 'medium',
-    pattern: /\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})\b/g,
+    pattern: /(?:\+\d{1,3}[\s.-]?(?:\(?\d{1,4}\)?[\s.-]?){1,5}\d{2,4}|(?:\b1[\s.-]?)?(?:\(\d{3}\)|\b\d{3})[\s.-]?\d{3}[\s.-]?\d{4})(?!\d)/g,
+    validator: (match) => /^\D*(\d\D*){8,15}$/.test(match),
   },
   ssn: {
     label: 'SSN',
@@ -160,6 +158,12 @@ const defaultDetectors: Record<PIIRedactionType, Omit<PIIRegexDescriptor, 'type'
     severity: 'high',
     pattern: /\b(?:\d[ -]*?){13,19}\b/g,
     validator: (match) => isValidCardNumber(match),
+  },
+  iban: {
+    label: 'IBAN',
+    severity: 'high',
+    pattern: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{2,4}){3,8}\b/g,
+    validator: isValidIban,
   },
   ipv4: {
     label: 'IPv4',
@@ -178,7 +182,7 @@ const defaultDetectors: Record<PIIRedactionType, Omit<PIIRegexDescriptor, 'type'
   },
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedPIIRedactionOptions>();
+const optionsByEditor = new EditorOptions<ResolvedPIIRedactionOptions>();
 const findingsByEditor = new WeakMap<HTMLElement, PIIFinding[]>();
 const statsByEditor = new WeakMap<HTMLElement, PIIRedactionStats>();
 const realtimeEnabledByEditor = new WeakMap<HTMLElement, boolean>();
@@ -218,10 +222,6 @@ function defaultNormalizeText(value: string): string {
 function ensureGlobalRegex(pattern: RegExp): RegExp {
   const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
   return new RegExp(pattern.source, flags);
-}
-
-function cloneRegex(pattern: RegExp): RegExp {
-  return new RegExp(pattern.source, pattern.flags);
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -324,7 +324,7 @@ function normalizeOptions(raw: PIIRedactionPluginOptions = {}): ResolvedPIIRedac
     revealEnd: clamp(Number(raw.revealEnd ?? 2), 0, 12),
     redactionMode: raw.redactionMode === 'mask' ? 'mask' : 'token',
     redactionToken: (raw.redactionToken || 'REDACTED').trim() || 'REDACTED',
-    skipInCodeBlocks: raw.skipInCodeBlocks !== false,
+    skipInCodeBlocks: raw.skipInCodeBlocks === true,
     labels: {
       ...defaultLabels,
       ...(raw.labels || {}),
@@ -474,6 +474,7 @@ function createEmptyStats(redactedCount = 0): PIIRedactionStats {
       ipv4: 0,
       'api-key': 0,
       jwt: 0,
+      iban: 0,
     },
   };
 }
@@ -545,7 +546,7 @@ function resolveEditorFromContext(
   if (lastActiveEditor && !lastActiveEditor.isConnected) lastActiveEditor = null;
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function cleanupEditorState(editor: HTMLElement): void {
@@ -671,77 +672,15 @@ function createFindingId(type: PIIRedactionType): string {
   return `pii-${type}-${Date.now().toString(36)}-${findingSequence.toString(36)}`;
 }
 
-function shouldSkipNode(node: Text, options: ResolvedPIIRedactionOptions): boolean {
-  if (!options.skipInCodeBlocks) return false;
-  return Boolean(node.parentElement?.closest('code, pre, kbd, samp'));
+function detect(editor: HTMLElement, options: ResolvedPIIRedactionOptions): Detection[] {
+  return detectPII(editor, options.detectors, { skipCode: options.skipInCodeBlocks });
 }
 
-function intersectsAny(range: { start: number; end: number }, accepted: InternalTextMatch[]): boolean {
-  return accepted.some((item) => range.start < item.end && item.start < range.end);
-}
-
-function collectMatchesForText(
-  text: string,
-  detectors: PIIRegexDescriptor[],
-  maxMatches: number,
-): InternalTextMatch[] {
-  const candidates: InternalTextMatch[] = [];
-  const enabled = detectors.filter((detector) => detector.enabled);
-
-  enabled.forEach((detector) => {
-    const regex = cloneRegex(detector.pattern);
-    let match = regex.exec(text);
-
-    while (match && candidates.length < maxMatches * 5) {
-      const value = match[0] || '';
-      const start = match.index;
-      const end = start + value.length;
-
-      if (value && end > start) {
-        if (!detector.validator || detector.validator(value)) {
-          candidates.push({
-            type: detector.type,
-            severity: detector.severity,
-            value,
-            start,
-            end,
-          });
-        }
-      }
-
-      if (regex.lastIndex === match.index) {
-        regex.lastIndex += 1;
-      }
-      match = regex.exec(text);
-    }
-  });
-
-  candidates.sort((a, b) => {
-    if (a.start !== b.start) return a.start - b.start;
-    return b.end - a.end;
-  });
-
-  const accepted: InternalTextMatch[] = [];
-  for (let index = 0; index < candidates.length; index += 1) {
-    if (accepted.length >= maxMatches) break;
-
-    const candidate = candidates[index];
-    if (intersectsAny({ start: candidate.start, end: candidate.end }, accepted)) continue;
-    accepted.push(candidate);
-  }
-
-  return accepted;
-}
+const occurrenceKey = (detection: Detection): string => `${detection.type}:${detection.value.toLowerCase()}`;
 
 function truncate(value: string, limit = 120): string {
   if (value.length <= limit) return value;
   return `${value.slice(0, limit - 1).trimEnd()}...`;
-}
-
-function buildExcerpt(source: string, start: number, end: number): string {
-  const left = Math.max(0, start - 28);
-  const right = Math.min(source.length, end + 28);
-  return truncate(source.slice(left, right).trim(), 180);
 }
 
 function computeStats(findings: PIIFinding[], redactedCount: number): PIIRedactionStats {
@@ -788,6 +727,9 @@ function applyPanelLabels(panel: HTMLElement, options: ResolvedPIIRedactionOptio
   const redactAll = panel.querySelector<HTMLButtonElement>('[data-action="redact-all"]');
   if (redactAll) redactAll.textContent = options.labels.redactAllText;
 
+  const limits = panel.querySelector<HTMLElement>('.rte-pii-redaction-limits');
+  if (limits) limits.textContent = options.labels.limitsText;
+
   const shortcut = panel.querySelector<HTMLElement>('.rte-pii-redaction-shortcut');
   if (shortcut) shortcut.textContent = options.labels.shortcutText;
 }
@@ -817,7 +759,7 @@ function refreshPanel(editor: HTMLElement): void {
   if (readonly) {
     setPanelLiveMessage(panel, options.labels.readonlyRedactionText);
   } else {
-    setPanelLiveMessage(panel, `${stats.total} PII findings detected.`);
+    setPanelLiveMessage(panel, `${stats.total} ${stats.total === 1 ? 'match' : 'matches'} found.`);
   }
 
   updateRealtimeButtonText(editor, panel, options);
@@ -829,8 +771,12 @@ function refreshPanel(editor: HTMLElement): void {
 
   listEl.innerHTML = findings
     .map((finding) => {
-      const typeName = finding.type.toUpperCase();
-      const suggestion = finding.suggestion || 'Redact this finding before export/share.';
+      const typeName = defaultDetectors[finding.type].label;
+      const place =
+        finding.location === 'link' ? options.labels.linkLocationText
+        : finding.location === 'description' ? options.labels.descriptionLocationText
+        : finding.location === 'attribute' ? options.labels.attributeLocationText
+        : '';
       const locateLabel = `${options.labels.locateText}: ${finding.match}`;
       const redactLabel = `${options.labels.redactText}: ${finding.match}`;
       const disabledAttr = readonly ? 'disabled aria-disabled="true"' : '';
@@ -845,13 +791,13 @@ function refreshPanel(editor: HTMLElement): void {
             data-role="finding-button"
             aria-label="${escapeHtml(locateLabel)}"
           >
-            <span class="rte-pii-redaction-badge">${escapeHtml(finding.severity.toUpperCase())}</span>
+            <span class="rte-pii-redaction-badge">${escapeHtml(finding.severity)}</span>
             <span class="rte-pii-redaction-type">${escapeHtml(typeName)}</span>
           </button>
           <p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.matchLabel)}:</strong> ${escapeHtml(truncate(finding.match, 80))}</p>
           <p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.maskedLabel)}:</strong> ${escapeHtml(truncate(finding.masked, 80))}</p>
           ${finding.excerpt ? `<p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.excerptLabel)}:</strong> ${escapeHtml(finding.excerpt)}</p>` : ''}
-          <p class="rte-pii-redaction-help">${escapeHtml(suggestion)}</p>
+          ${place ? `<p class="rte-pii-redaction-help">${escapeHtml(place)}</p>` : ''}
           <div class="rte-pii-redaction-item-actions">
             <button type="button" class="rte-pii-redaction-btn" data-action="redact-finding" data-finding-id="${escapeHtml(
               finding.id,
@@ -952,6 +898,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
         )}</button>
         <button type="button" class="rte-pii-redaction-btn" data-action="toggle-realtime" aria-pressed="false"></button>
       </div>
+      <p class="rte-pii-redaction-help rte-pii-redaction-limits">${escapeHtml(options.labels.limitsText)}</p>
       <ul class="rte-pii-redaction-list" role="list" aria-label="Detected PII findings"></ul>
       <p class="rte-pii-redaction-shortcut">${escapeHtml(options.labels.shortcutText)}</p>
       <span class="rte-pii-redaction-live" aria-live="polite"></span>
@@ -1065,7 +1012,10 @@ function showPanel(editor: HTMLElement): void {
   setCommandButtonActiveState(editor, 'togglePIIRedactionPanel', true);
   applyThemeClass(panel, editor);
   positionPanel(editor, panel);
-  refreshPanel(editor);
+  // What the panel says has to be about the text as it is now, not about nothing.
+  const options = optionsByEditor.get(editor) || fallbackOptions;
+  if (options) void runPIIScan(editor, options, true);
+  else refreshPanel(editor);
 
   const firstButton = panel.querySelector<HTMLButtonElement>('[data-action="run-scan"]');
   firstButton?.focus();
@@ -1085,80 +1035,31 @@ function getEditorTextSnapshot(editor: HTMLElement, options: ResolvedPIIRedactio
   return `${text.length}:${hashString(text)}:${html.length}:${hashString(html)}:${options.detectorSignature}`;
 }
 
-function runDetectorInText(detector: PIIRegexDescriptor, text: string): Array<{ value: string; start: number; end: number }> {
-  const results: Array<{ value: string; start: number; end: number }> = [];
-  const regex = cloneRegex(detector.pattern);
-  let match = regex.exec(text);
-
-  while (match) {
-    const value = match[0] || '';
-    const start = match.index;
-    const end = start + value.length;
-
-    if (value && end > start) {
-      if (!detector.validator || detector.validator(value)) {
-        results.push({ value, start, end });
-      }
-    }
-
-    if (regex.lastIndex === match.index) {
-      regex.lastIndex += 1;
-    }
-    match = regex.exec(text);
-  }
-
-  return results;
-}
-
-function findFindingRange(
-  editor: HTMLElement,
-  finding: PIIFinding,
-  options: ResolvedPIIRedactionOptions,
-): Range | null {
-  const detector = options.detectors.find((item) => item.type === finding.type && item.enabled);
-  if (!detector) return null;
-
-  const target = finding.match.toLowerCase();
-  let counter = 0;
-  const walker = document.createTreeWalker(editor, SHOW_TEXT_NODE_FILTER, null);
-  let node = walker.nextNode() as Text | null;
-
-  while (node) {
-    if (!shouldSkipNode(node, options)) {
-      const matches = runDetectorInText(detector, node.data);
-      for (let index = 0; index < matches.length; index += 1) {
-        const item = matches[index];
-        if (item.value.toLowerCase() !== target) continue;
-
-        counter += 1;
-        if (counter === finding.occurrence) {
-          const range = document.createRange();
-          range.setStart(node, item.start);
-          range.setEnd(node, item.end);
-          return range;
-        }
-      }
-    }
-
-    node = walker.nextNode() as Text | null;
-  }
-
-  return null;
+/** The place a finding is about, looked up again: the text may have moved since the scan. */
+function findDetection(editor: HTMLElement, finding: PIIFinding, options: ResolvedPIIRedactionOptions): Detection | undefined {
+  const key = `${finding.type}:${finding.match.toLowerCase()}`;
+  return detect(editor, options).filter((detection) => occurrenceKey(detection) === key)[finding.occurrence - 1];
 }
 
 function locateFinding(editor: HTMLElement, finding: PIIFinding, options: ResolvedPIIRedactionOptions): boolean {
-  const range = findFindingRange(editor, finding, options);
-  if (!range) return false;
-
+  const detection = findDetection(editor, finding, options);
   const selection = activeSelection();
-  if (!selection) return false;
+  if (!detection || !selection) return false;
 
+  const range = document.createRange();
+  if (detection.parts?.length) {
+    const last = detection.parts[detection.parts.length - 1];
+    range.setStart(detection.parts[0].node, detection.parts[0].start);
+    range.setEnd(last.node, last.end);
+  } else if (detection.element) {
+    if (detection.element.textContent) range.selectNodeContents(detection.element);
+    else range.selectNode(detection.element);
+  }
+
+  editor.focus({ preventScroll: true });
   selection.removeAllRanges();
   selection.addRange(range);
-
-  const target = getElementFromNode(range.startContainer);
-  target?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-  editor.focus({ preventScroll: true });
+  getElementFromNode(range.startContainer)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return true;
 }
 
@@ -1173,40 +1074,23 @@ async function runPIIScan(editor: HTMLElement, options: ResolvedPIIRedactionOpti
   const version = (scanVersionByEditor.get(editor) || 0) + 1;
   scanVersionByEditor.set(editor, version);
 
-  const nextFindings: PIIFinding[] = [];
-  const occurrenceByKey = new Map<string, number>();
-
-  const walker = document.createTreeWalker(editor, SHOW_TEXT_NODE_FILTER, null);
-  let node = walker.nextNode() as Text | null;
-
-  while (node && nextFindings.length < options.maxFindings) {
-    const text = node.data || '';
-    if (text.trim() && !shouldSkipNode(node, options)) {
-      const matches = collectMatchesForText(text, options.detectors, options.maxFindings - nextFindings.length);
-
-      for (let index = 0; index < matches.length; index += 1) {
-        if (nextFindings.length >= options.maxFindings) break;
-        const match = matches[index];
-
-        const occurrenceKey = `${match.type}:${match.value.toLowerCase()}`;
-        const occurrence = (occurrenceByKey.get(occurrenceKey) || 0) + 1;
-        occurrenceByKey.set(occurrenceKey, occurrence);
-
-        nextFindings.push({
-          id: createFindingId(match.type),
-          type: match.type,
-          severity: match.severity,
-          match: match.value,
-          masked: maskMatchPreview(match.value, match.type, options),
-          occurrence,
-          excerpt: buildExcerpt(text, match.start, match.end),
-          suggestion: 'Review and redact this value before external sharing.',
-        });
-      }
-    }
-
-    node = walker.nextNode() as Text | null;
-  }
+  const occurrences = new Map<string, number>();
+  const detections = detect(editor, options);
+  const nextFindings: PIIFinding[] = detections.slice(0, options.maxFindings).map((detection) => {
+    const occurrence = (occurrences.get(occurrenceKey(detection)) || 0) + 1;
+    occurrences.set(occurrenceKey(detection), occurrence);
+    return {
+      id: createFindingId(detection.type),
+      type: detection.type,
+      severity: detection.severity,
+      match: detection.value,
+      masked: maskMatchPreview(detection.value, detection.type, options),
+      occurrence,
+      excerpt: detection.excerpt,
+      suggestion: 'Review and redact this value before external sharing.',
+      location: detection.location,
+    };
+  });
 
   if (scanVersionByEditor.get(editor) !== version) {
     return findingsByEditor.get(editor) || [];
@@ -1233,28 +1117,6 @@ async function runPIIScan(editor: HTMLElement, options: ResolvedPIIRedactionOpti
   return nextFindings;
 }
 
-function redactTextWithDetectors(
-  text: string,
-  options: ResolvedPIIRedactionOptions,
-): { nextValue: string; count: number } {
-  let nextValue = text;
-  let count = 0;
-
-  const enabledDetectors = options.detectors.filter((detector) => detector.enabled);
-  enabledDetectors.forEach((detector) => {
-    const regex = cloneRegex(detector.pattern);
-    nextValue = nextValue.replace(regex, (match) => {
-      if (detector.validator && !detector.validator(match)) {
-        return match;
-      }
-      count += 1;
-      return buildRedactionReplacement(match, detector.type, options);
-    });
-  });
-
-  return { nextValue, count };
-}
-
 async function redactSingleFinding(
   editor: HTMLElement,
   findingId: string,
@@ -1269,25 +1131,13 @@ async function redactSingleFinding(
   const finding = getFindingById(editor, findingId);
   if (!finding) return false;
 
-  const range = findFindingRange(editor, finding, options);
-  if (!range) return false;
+  const detection = findDetection(editor, finding, options);
+  if (!detection) return false;
 
   const beforeHTML = editor.innerHTML;
-  const replacement = buildRedactionReplacement(finding.match, finding.type, options);
-
-  if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
-    const textNode = range.startContainer as Text;
-    const value = textNode.data;
-    const start = range.startOffset;
-    const end = range.endOffset;
-    textNode.data = `${value.slice(0, start)}${replacement}${value.slice(end)}`;
-  } else {
-    range.deleteContents();
-    range.insertNode(document.createTextNode(replacement));
-  }
-
-  dispatchEditorInput(editor);
+  redactDetections([detection], (item) => buildRedactionReplacement(item.value, item.type, options));
   recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
 
   const previous = statsByEditor.get(editor)?.redactedCount || 0;
   await runPIIScan(editor, options, true);
@@ -1309,42 +1159,17 @@ async function redactAllFindings(editor: HTMLElement, options: ResolvedPIIRedact
     return 0;
   }
 
-  const currentFindings = findingsByEditor.get(editor) || [];
-  if (currentFindings.length === 0) {
-    await runPIIScan(editor, options, true);
-  }
-
   const beforeHTML = editor.innerHTML;
-  let total = 0;
-
-  const walker = document.createTreeWalker(editor, SHOW_TEXT_NODE_FILTER, null);
-  let node = walker.nextNode() as Text | null;
-
-  while (node) {
-    if (shouldSkipNode(node, options)) {
-      node = walker.nextNode() as Text | null;
-      continue;
-    }
-
-    const value = node.data || '';
-    if (!value) {
-      node = walker.nextNode() as Text | null;
-      continue;
-    }
-
-    const result = redactTextWithDetectors(value, options);
-    if (result.count > 0 && result.nextValue !== value) {
-      node.data = result.nextValue;
-      total += result.count;
-    }
-
-    node = walker.nextNode() as Text | null;
+  const detections = detect(editor, options);
+  const total = detections.length;
+  if (total === 0) {
+    await runPIIScan(editor, options, true);
+    return 0;
   }
 
-  if (total === 0) return 0;
-
-  dispatchEditorInput(editor);
+  redactDetections(detections, (item) => buildRedactionReplacement(item.value, item.type, options));
   recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
 
   const previous = statsByEditor.get(editor)?.redactedCount || 0;
   await runPIIScan(editor, options, true);
@@ -1747,6 +1572,7 @@ function ensureStylesInjected(): void {
     }
 
     .rte-pii-redaction-badge {
+      text-transform: capitalize;
       border-radius: 999px;
       border: 1px solid currentColor;
       padding: 1px 8px;
@@ -1846,6 +1672,7 @@ function bindGlobalHandlers(options: ResolvedPIIRedactionOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       const resolved = optionsByEditor.get(editor) || options;
@@ -1871,6 +1698,7 @@ function bindGlobalHandlers(options: ResolvedPIIRedactionOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       scheduleRealtimeScan(editor);
@@ -1888,6 +1716,7 @@ function bindGlobalHandlers(options: ResolvedPIIRedactionOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureEditorState(editor, resolved);
@@ -2016,7 +1845,7 @@ export const PIIRedactionPlugin = (rawOptions: PIIRedactionPluginOptions = {}): 
   const instanceEditors = new Set<HTMLElement>();
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'piiRedaction',
 
     toolbar: [
@@ -2251,12 +2080,11 @@ export const PIIRedactionPlugin = (rawOptions: PIIRedactionPluginOptions = {}): 
           ? normalizeOptions({ ...toRawOptions(options), ...(this.__pluginConfig as PIIRedactionPluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
       if (!editor) return;
 
       lastActiveEditor = editor;
@@ -2286,4 +2114,5 @@ export const PIIRedactionPlugin = (rawOptions: PIIRedactionPluginOptions = {}): 
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };
