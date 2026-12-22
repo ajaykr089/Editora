@@ -826,6 +826,11 @@ export const injectMediaDialogStyles = (): void => {
     .rte-mp-dropzone.is-dragover {
       border-color: var(--rte-media-accent);
       background: var(--rte-media-ring);
+      color: var(--rte-media-text);
+    }
+
+    .rte-mp-dropzone:is(:hover, .is-dragover) .rte-media-hint {
+      color: inherit;
     }
 
     .rte-mp-dropzone:focus-visible {

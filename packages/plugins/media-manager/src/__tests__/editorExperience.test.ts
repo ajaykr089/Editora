@@ -66,6 +66,7 @@ describe('selecting media with a click', () => {
 
   it('is not undone by the browser focusing an editor that had no focus: it puts a caret at the start of the text just after the click', () => {
     make();
+    later(0); // Stop the clock: on a busy machine more than the moment just after the click can pass between the steps.
     click(editor.querySelector('img')!);
     caretIn(editor.querySelector('p')!.firstChild!, 0);
     expect(getMediaController().selection).not.toBeNull();
