@@ -73,8 +73,19 @@ interface StyleInfo {
   firstRow?: boolean;
 }
 
+/** Checklists made with a box as the bullet: how Google Docs writes them, and many Word templates (in Wingdings). */
+function boxBullet(lvl: XElement): boolean | undefined {
+  const text = child(lvl, 'w:lvlText')?.attrs['w:val']?.trim() ?? '';
+  if (/^[☐❏❑]$/.test(text)) return false;
+  if (/^[☑☒]$/.test(text)) return true;
+  if (!/^wingdings$/i.test(find(lvl, 'w:rFonts')?.attrs['w:ascii'] ?? '')) return undefined;
+  return /^[\uf06f\uf071\uf0a8]$/.test(text) ? false : text === '\uf0fe' ? true : undefined;
+}
+
 interface Level {
   ordered: boolean;
+  /** The bullet is an empty or a ticked box. */
+  checked?: boolean;
   start: number;
   /** Where the item's text starts, in twips. */
   left?: number;
@@ -185,7 +196,8 @@ function readNumbering(files: ZipFiles, path: string | undefined): Map<string, N
     const format = child(lvl, 'w:numFmt')?.attrs['w:val'] ?? 'decimal';
     const indent = child(child(lvl, 'w:pPr'), 'w:ind');
     const left = Number(indent?.attrs['w:left'] ?? indent?.attrs['w:start']);
-    return { ordered: format !== 'bullet' && format !== 'none', start: Number(child(lvl, 'w:start')?.attrs['w:val'] ?? 1), ...(Number.isFinite(left) ? { left } : {}) };
+    const checked = format === 'bullet' ? boxBullet(lvl) : undefined;
+    return { ordered: format !== 'bullet' && format !== 'none', ...(checked === undefined ? {} : { checked }), start: Number(child(lvl, 'w:start')?.attrs['w:val'] ?? 1), ...(Number.isFinite(left) ? { left } : {}) };
   };
   const abstracts = new Map<string, Level[]>();
   // List styles: an abstractNum with numStyleLink has no levels of its own; the one with the matching styleLink does.
@@ -905,7 +917,7 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
         } else out.push(list);
         stack.push({ list, key, left: shape.left ?? 720 * (at + 1) });
       }
-      const item: ListItemNode = { children: [paragraphOf(info)] };
+      const item: ListItemNode = { children: [paragraphOf(info)], ...(level.checked === undefined ? {} : { checked: level.checked }) };
       // Word checklists are a symbol at the start of the item.
       const first = info.inlines[0];
       if (first?.type === 'text' && /^[☐☑☒]\s?/.test(first.text)) {
