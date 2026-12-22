@@ -1,5 +1,6 @@
-import { normalize, paragraph, type Block, type Doc, type Inline, type Link, type ListItemNode, type ListNode, type Mark, type TableCellNode } from './ast.js';
-import { base64, imageType } from './media.js';
+import { cleanStyle, normalize, paragraph, type Align, type Block, type Doc, type ImageNode, type Inline, type Link, type ListItemNode, type ListNode, type Mark, type TableCellNode, type TextStyle } from './ast.js';
+import { isUnsafeHref } from './links.js';
+import { base64, imageSize, imageType } from './media.js';
 import type { Report } from './report.js';
 import { child, children, find, findAll, isElement, parseXml, textContent, type XElement } from './xml.js';
 import { DocxError, fromUtf8, openZip, type ZipFiles } from './zip.js';
@@ -20,6 +21,11 @@ export interface ReadOptions {
   image?: (image: DocxImage) => string | Promise<string>;
   /** Tracked changes: keep the document as if they were accepted (default) or rejected. */
   trackedChanges?: 'accept' | 'reject';
+  /**
+   * Keep how text looks: colours, sizes and fonts that differ from the document's body text, alignment, image sizes,
+   * column widths and cell colours. Default true; false keeps only structure and marks.
+   */
+  formatting?: boolean;
   /** Keep empty paragraphs (Word documents often use them for spacing). Default false. */
   keepEmptyParagraphs?: boolean;
   /**
@@ -47,20 +53,43 @@ interface StyleInfo {
   basedOn?: string;
   pPr?: XElement;
   rPr?: XElement;
+  /** Table styles: whether the first row has a look of its own. */
+  firstRow?: boolean;
 }
 
 interface Level {
   ordered: boolean;
   start: number;
+  /** Where the item's text starts, in twips. */
+  left?: number;
+}
+
+interface Numbering {
+  /** Paragraphs with the same key count together, as Word's do when they share a definition. */
+  key: string;
+  levels: Level[];
 }
 
 interface Context {
   files: ZipFiles;
   rels: Map<string, Rel>;
   styles: Map<string, StyleInfo>;
+  chains: Map<string, StyleInfo[]>;
   /** numId -> levels, with level overrides applied. */
-  numbering: Map<string, Level[]>;
-  images: Map<string, string>;
+  numbering: Map<string, Numbering>;
+  /** The last number given out at each level, by numbering key. */
+  counters: Map<string, Array<number | undefined>>;
+  images: Map<string, { src: string; width?: number; height?: number }>;
+  /** Bookmarks that links in the document point at. */
+  targets: Set<string>;
+  /** Bookmark names found since the last paragraph that was kept. */
+  pendingIds: string[];
+  /** Other bookmarks on a paragraph -> the one that became its id. */
+  aliases: Map<string, string>;
+  /** The look of most of the text, which is the page's to decide and not repeated on every run. */
+  body: TextStyle;
+  /** Background of the table cell being read. */
+  cellFill?: string;
   footnotes: Map<string, XElement>;
   endnotes: Map<string, XElement>;
   notes: Array<{ kind: 'footnote' | 'endnote'; id: string }>;
@@ -108,11 +137,9 @@ function readRels(files: ZipFiles, part: string): Map<string, Rel> {
 
 const relOfType = (rels: Map<string, Rel>, suffix: string) => [...rels.values()].find((rel) => rel.type.endsWith(`/${suffix}`));
 
-function readStyles(files: ZipFiles, path: string | undefined): Map<string, StyleInfo> {
+function readStyles(root: XElement | undefined): Map<string, StyleInfo> {
   const styles = new Map<string, StyleInfo>();
-  const data = path && files.get(path);
-  if (!data) return styles;
-  for (const style of findAll(parseXml(fromUtf8(data)), 'w:style')) {
+  for (const style of findAll(root, 'w:style')) {
     const id = style.attrs['w:styleId'];
     if (!id) continue;
     styles.set(id, {
@@ -122,19 +149,22 @@ function readStyles(files: ZipFiles, path: string | undefined): Map<string, Styl
       basedOn: child(style, 'w:basedOn')?.attrs['w:val'],
       pPr: child(style, 'w:pPr'),
       rPr: child(style, 'w:rPr'),
+      ...(children(style, 'w:tblStylePr').some((part) => part.attrs['w:type'] === 'firstRow' && part.children.length) ? { firstRow: true } : {}),
     });
   }
   return styles;
 }
 
-function readNumbering(files: ZipFiles, path: string | undefined): Map<string, Level[]> {
-  const out = new Map<string, Level[]>();
+function readNumbering(files: ZipFiles, path: string | undefined): Map<string, Numbering> {
+  const out = new Map<string, Numbering>();
   const data = path && files.get(path);
   if (!data) return out;
   const root = parseXml(fromUtf8(data));
   const level = (lvl: XElement): Level => {
     const format = child(lvl, 'w:numFmt')?.attrs['w:val'] ?? 'decimal';
-    return { ordered: format !== 'bullet' && format !== 'none', start: Number(child(lvl, 'w:start')?.attrs['w:val'] ?? 1) };
+    const indent = child(child(lvl, 'w:pPr'), 'w:ind');
+    const left = Number(indent?.attrs['w:left'] ?? indent?.attrs['w:start']);
+    return { ordered: format !== 'bullet' && format !== 'none', start: Number(child(lvl, 'w:start')?.attrs['w:val'] ?? 1), ...(Number.isFinite(left) ? { left } : {}) };
   };
   const abstracts = new Map<string, Level[]>();
   // List styles: an abstractNum with numStyleLink has no levels of its own; the one with the matching styleLink does.
@@ -152,8 +182,10 @@ function readNumbering(files: ZipFiles, path: string | undefined): Map<string, L
   }
   for (const [id, style] of linked) if (!abstracts.get(id)?.length) abstracts.set(id, byStyleLink.get(style) ?? []);
   for (const num of findAll(root, 'w:num')) {
-    const levels = [...(abstracts.get(child(num, 'w:abstractNumId')?.attrs['w:val'] ?? '') ?? [])];
-    for (const override of children(num, 'w:lvlOverride')) {
+    const abstractId = child(num, 'w:abstractNumId')?.attrs['w:val'] ?? '';
+    const levels = [...(abstracts.get(abstractId) ?? [])];
+    const overrides = children(num, 'w:lvlOverride');
+    for (const override of overrides) {
       const index = Number(override.attrs['w:ilvl'] ?? 0);
       // An override can replace the whole level, or just restart its numbering.
       const replaced = child(override, 'w:lvl');
@@ -161,7 +193,7 @@ function readNumbering(files: ZipFiles, path: string | undefined): Map<string, L
       const start = child(override, 'w:startOverride')?.attrs['w:val'];
       if (start !== undefined) levels[index] = { ...(levels[index] ?? { ordered: true, start: 1 }), start: Number(start) };
     }
-    out.set(num.attrs['w:numId'], levels);
+    out.set(num.attrs['w:numId'], { key: overrides.length ? `num ${num.attrs['w:numId']}` : `abstract ${linked.get(abstractId) ?? abstractId}`, levels });
   }
   return out;
 }
@@ -179,8 +211,13 @@ function readNotes(files: ZipFiles, path: string | undefined, name: string): Map
 
 // ---- styles -------------------------------------------------------------------------------
 
+/** A style and the ones it is based on. Kept per style: every paragraph and run asks. */
 function styleChain(context: Context, id: string | undefined): StyleInfo[] {
+  const first = id ?? '';
+  const kept = context.chains.get(first);
+  if (kept) return kept;
   const chain: StyleInfo[] = [];
+  context.chains.set(first, chain);
   const seen = new Set<string>();
   while (id && !seen.has(id)) {
     seen.add(id);
@@ -227,6 +264,17 @@ function numberingOf(context: Context, pPr: XElement | undefined): { numId: stri
   return { numId, ilvl: Math.min(8, Number(ilvl ?? 0)) };
 }
 
+/** Count a numbered paragraph and return its number, as Word shows it. */
+function nextNumber(context: Context, key: string, ilvl: number, start: number): number {
+  let counts = context.counters.get(key);
+  if (!counts) context.counters.set(key, (counts = []));
+  const value = counts[ilvl] === undefined ? start : counts[ilvl]! + 1;
+  counts[ilvl] = value;
+  // Deeper levels start over under a new item.
+  counts.length = ilvl + 1;
+  return value;
+}
+
 /** A toggle property: <w:b/> is on, <w:b w:val="0"/> is off. */
 function toggle(rPr: XElement | undefined, name: string): boolean | undefined {
   const element = child(rPr, name);
@@ -242,11 +290,92 @@ function once(context: Context, message: string): void {
   context.report.warn(message);
 }
 
-function runMarks(context: Context, rPr: XElement | undefined): Mark[] {
+const PENS: Record<string, string> = {
+  green: '#00ff00', cyan: '#00ffff', magenta: '#ff00ff', blue: '#0000ff', red: '#ff0000', darkBlue: '#000080', darkCyan: '#008080', darkGreen: '#008000',
+  darkMagenta: '#800080', darkRed: '#800000', darkYellow: '#808000', darkGray: '#808080', lightGray: '#c0c0c0', black: '#000000', white: '#ffffff',
+};
+/** The blues Word, Google Docs and this package colour links with: the link's look, not a colour someone picked. */
+const LINK_BLUE = new Set(['#0563c1', '#0000ff', '#1155cc', '#0b57d0', '#467886']);
+const colorOf = (value: string | undefined) => (value && /^[0-9a-f]{6}$/i.test(value) ? `#${value.toLowerCase()}` : undefined);
+
+const fontOf = (rPr: XElement | undefined): string | undefined => {
+  const fonts = child(rPr, 'w:rFonts');
+  return (fonts?.attrs['w:ascii'] ?? fonts?.attrs['w:hAnsi'])?.trim() || undefined;
+};
+const sizeOf = (rPr: XElement | undefined): number | undefined => {
+  const size = Number(child(rPr, 'w:sz')?.attrs['w:val']);
+  return size > 0 ? size / 2 : undefined;
+};
+
+/** Formatting layers of a run, weakest first: the paragraph's own style (unless it is Normal), character styles, the run. */
+function formattingLayers(context: Context, rPr: XElement | undefined, paragraphStyle: string | undefined): Array<XElement | undefined> {
+  const styles = styleChain(context, paragraphStyle).filter((style) => !/^(normal|body text|list paragraph|no spacing|footnote text|endnote text)$/.test(style.name));
+  const characters = styleChain(context, child(rPr, 'w:rStyle')?.attrs['w:val']).filter((style) => !/^(followed)?\s?hyperlink$|\bcode\b|verbatim|^(strong|emphasis|(footnote|endnote) reference)$/.test(style.name));
+  return [...styles.reverse(), ...characters.reverse()].map((style) => style.rPr).concat(rPr);
+}
+
+/** Colour, background, size and font of a run, where they differ from the body text. */
+function runStyle(context: Context, rPr: XElement | undefined, paragraphStyle: string | undefined, link: boolean): TextStyle | undefined {
+  const style: TextStyle = {};
+  for (const layer of formattingLayers(context, rPr, paragraphStyle)) {
+    const color = child(layer, 'w:color')?.attrs['w:val'];
+    if (color) style.color = colorOf(color);
+    const fill = child(layer, 'w:shd')?.attrs['w:fill'];
+    if (fill) style.background = colorOf(fill);
+    const pen = child(layer, 'w:highlight')?.attrs['w:val'];
+    if (pen && PENS[pen]) style.background = PENS[pen];
+    style.size = sizeOf(layer) ?? style.size;
+    style.font = fontOf(layer) ?? style.font;
+  }
+  if (style.color === (context.body.color ?? '#000000') || style.color === '#000000' || (link && style.color && LINK_BLUE.has(style.color))) delete style.color;
+  if (style.background === '#ffffff') delete style.background;
+  // White text needs the dark colour it was on; without it the text would vanish.
+  if (style.color && /^#f[a-f]f[a-f]f[a-f]$/.test(style.color) && !style.background && !context.cellFill) delete style.color;
+  if (style.size === context.body.size) delete style.size;
+  if (style.font && (style.font === context.body.font || MONOSPACE.test(style.font) || /^(symbol|wingdings.*|webdings|ms gothic)$/i.test(style.font))) delete style.font;
+  return cleanStyle(style);
+}
+
+/** What most of the text is set in: by direct formatting (Google Docs writes it on every run), or else the styles. */
+function bodyStyle(context: Context, body: XElement | undefined, defaults: XElement | undefined, themeFont: string | undefined): TextStyle {
+  const sizes = new Map<number | undefined, number>();
+  const fonts = new Map<string | undefined, number>();
+  for (const p of findAll(body, 'w:p')) {
+    const pPr = child(p, 'w:pPr');
+    if (paragraphKind(context, pPr).kind !== 'normal') continue;
+    const styleId = child(pPr, 'w:pStyle')?.attrs['w:val'];
+    for (const run of findAll(p, 'w:r')) {
+      const length = children(run, 'w:t').reduce((sum, text) => sum + textContent(text).length, 0);
+      if (!length) continue;
+      const layers = formattingLayers(context, child(run, 'w:rPr'), styleId).reverse();
+      const size = layers.map(sizeOf).find((value) => value !== undefined);
+      const font = layers.map(fontOf).find((value) => value !== undefined);
+      sizes.set(size, (sizes.get(size) ?? 0) + length);
+      fonts.set(font, (fonts.get(font) ?? 0) + length);
+    }
+  }
+  const most = <T>(weights: Map<T, number>) => [...weights].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const normal = [...context.styles.values()].find((style) => style.type === 'paragraph' && style.name === 'normal')?.rPr;
+  const own = { size: sizeOf(normal) ?? sizeOf(defaults) ?? 10, font: fontOf(normal) ?? fontOf(defaults) ?? themeFont };
+  const size = most(sizes) ?? own.size;
+  const font = most(fonts) ?? own.font;
+  // Body text formatted by hand, over the document's own Normal style: worth saying that the page decides it now.
+  if (context.options.formatting !== false && ((sizes.size && size !== own.size) || (fonts.size && font && own.font && font !== own.font))) {
+    context.report.warn(`The body text's font (${[font, `${size} pt`].filter(Boolean).join(', ')}) was left to the page's own style`);
+  }
+  return {
+    size,
+    font,
+    color: colorOf(child(normal, 'w:color')?.attrs['w:val']) ?? colorOf(child(defaults, 'w:color')?.attrs['w:val']),
+  };
+}
+
+function runMarks(context: Context, rPr: XElement | undefined, paragraphStyle?: string): Mark[] {
   // Character styles first, then direct formatting on the run.
   // The Hyperlink character style's blue underline is the link's look, not underlined text.
   const characterStyles = styleChain(context, child(rPr, 'w:rStyle')?.attrs['w:val']).filter((style) => !/^(followed)?\s?hyperlink$/.test(style.name));
-  const layers = [...characterStyles.reverse().map((style) => style.rPr), rPr];
+  const styled = context.options.formatting === false || !paragraphStyle ? [] : formattingLayers(context, undefined, paragraphStyle).slice(0, -1);
+  const layers = [...styled, ...characterStyles.reverse().map((style) => style.rPr), rPr];
   const state: Partial<Record<Mark, boolean>> = {};
   for (const style of styleChain(context, child(rPr, 'w:rStyle')?.attrs['w:val'])) {
     if (style.name === 'strong') state.bold = true;
@@ -272,6 +401,7 @@ function runMarks(context: Context, rPr: XElement | undefined): Mark[] {
     const font = fonts?.attrs['w:ascii'] ?? fonts?.attrs['w:hAnsi'];
     if (font) state.code = MONOSPACE.test(font.trim());
   }
+  if (context.options.formatting !== false) return (Object.keys(state) as Mark[]).filter((mark) => state[mark]);
   if (rPr && (child(rPr, 'w:color')?.attrs['w:val'] ?? 'auto') !== 'auto') once(context, 'Text colours were not kept');
   if (child(rPr, 'w:sz') || child(rPr, 'w:szCs')) once(context, 'Font sizes were not kept');
   return (Object.keys(state) as Mark[]).filter((mark) => state[mark]);
@@ -279,45 +409,47 @@ function runMarks(context: Context, rPr: XElement | undefined): Mark[] {
 
 // ---- inline content -----------------------------------------------------------------------
 
-function readRuns(nodes: XElement['children'], context: Context, out: Inline[], link?: Link): void {
+function readRuns(nodes: XElement['children'], context: Context, out: Inline[], link?: Link, style?: string): void {
   for (const node of nodes) {
     if (!isElement(node)) continue;
     switch (node.name) {
       case 'w:r':
-        readRun(node, context, out, link ?? context.field.link);
+        readRun(node, context, out, link ?? context.field.link, style);
         break;
       case 'w:hyperlink': {
         const rel = node.attrs['r:id'] ? context.rels.get(node.attrs['r:id']) : undefined;
-        const href = rel?.target ?? (node.attrs['w:anchor'] ? `#${node.attrs['w:anchor']}` : undefined);
-        readRuns(node.children, context, out, href ? { href } : link);
+        const anchor = node.attrs['w:anchor'];
+        // A link to a place in another file has both.
+        const next = safeLink(rel ? `${rel.target}${anchor && rel.external ? `#${anchor}` : ''}` : anchor ? `#${anchor}` : undefined, context, node.attrs['w:tooltip']);
+        readRuns(node.children, context, out, next ?? link, style);
         break;
       }
       case 'w:fldSimple': {
         const target = hyperlinkTarget(node.attrs['w:instr'] ?? '');
-        readRuns(node.children, context, out, target ? { href: target } : link);
+        readRuns(node.children, context, out, safeLink(target, context) ?? link, style);
         break;
       }
       case 'w:ins':
       case 'w:moveTo':
         once(context, `Tracked changes were ${context.options.trackedChanges === 'reject' ? 'rejected' : 'accepted'}`);
-        if (context.options.trackedChanges !== 'reject') readRuns(node.children, context, out, link);
+        if (context.options.trackedChanges !== 'reject') readRuns(node.children, context, out, link, style);
         break;
       case 'w:del':
       case 'w:moveFrom':
         once(context, `Tracked changes were ${context.options.trackedChanges === 'reject' ? 'rejected' : 'accepted'}`);
-        if (context.options.trackedChanges === 'reject') readRuns(node.children, context, out, link);
+        if (context.options.trackedChanges === 'reject') readRuns(node.children, context, out, link, style);
         break;
       case 'w:sdt':
-        readRuns(child(node, 'w:sdtContent')?.children ?? [], context, out, link);
+        readRuns(child(node, 'w:sdtContent')?.children ?? [], context, out, link, style);
         break;
       case 'w:smartTag':
       case 'w:customXml':
       case 'w:dir':
       case 'w:bdo':
-        readRuns(node.children, context, out, link);
+        readRuns(node.children, context, out, link, style);
         break;
       case 'mc:AlternateContent':
-        readRuns((child(node, 'mc:Fallback') ?? child(node, 'mc:Choice'))?.children ?? [], context, out, link);
+        readRuns((child(node, 'mc:Fallback') ?? child(node, 'mc:Choice'))?.children ?? [], context, out, link, style);
         break;
       case 'm:oMathPara':
       case 'm:oMath':
@@ -325,10 +457,20 @@ function readRuns(nodes: XElement['children'], context: Context, out: Inline[], 
         out.push({ type: 'text', text: textContent(node) });
         break;
       default:
-        // Bookmarks, comment ranges, proofing marks, permissions: no content.
+        // Bookmarks are read with their paragraph. Comment ranges, proofing marks, permissions: no content.
         break;
     }
   }
+}
+
+/** Links that would run a script when clicked are not carried into a web page. */
+function safeLink(href: string | undefined, context: Context, title?: string): Link | undefined {
+  if (!href) return undefined;
+  if (isUnsafeHref(href)) {
+    once(context, 'Links that could run scripts were removed');
+    return undefined;
+  }
+  return { href, ...(title ? { title } : {}) };
 }
 
 function hyperlinkTarget(instr: string): string | undefined {
@@ -337,13 +479,27 @@ function hyperlinkTarget(instr: string): string | undefined {
   return /\\l/.test(instr.split('"')[0]) ? `#${match[1]}` : match[1];
 }
 
-function readRun(run: XElement, context: Context, out: Inline[], link?: Link): void {
+function isHidden(context: Context, rPr: XElement | undefined): boolean {
+  let hidden = toggle(rPr, 'w:vanish');
+  for (const style of styleChain(context, child(rPr, 'w:rStyle')?.attrs['w:val'])) hidden ??= toggle(style.rPr, 'w:vanish');
+  return hidden === true;
+}
+
+function readRun(run: XElement, context: Context, out: Inline[], link?: Link, style?: string): void {
   const rPr = child(run, 'w:rPr');
-  const marks = runMarks(context, rPr);
   const field = context.field;
+  if (isHidden(context, rPr)) {
+    // Fields can sit in hidden runs, so those are still followed.
+    if (run.children.some((node) => isElement(node) && node.name === 'w:t' && textContent(node).trim())) once(context, 'Hidden text was left out');
+    run = { ...run, children: run.children.filter((node) => isElement(node) && /^w:(fldChar|instrText)$/.test(node.name)) };
+  }
+  let marks = runMarks(context, rPr, style);
+  const look = context.options.formatting === false ? undefined : runStyle(context, rPr, style, !!link || !!field.link);
+  // Some tools underline and colour links by hand instead of with the Hyperlink style.
+  if ((link || field.link) && marks.includes('underline') && LINK_BLUE.has(colorOf(child(rPr, 'w:color')?.attrs['w:val']) ?? '')) marks = marks.filter((mark) => mark !== 'underline');
   const push = (text: string) => {
     if (field.phase === 'instr') field.instr += text;
-    else if (text) out.push({ type: 'text', text, ...(marks.length ? { marks } : {}), ...(link ? { link } : {}) });
+    else if (text) out.push({ type: 'text', text, ...(marks.length ? { marks } : {}), ...(look ? { style: look } : {}), ...(link ? { link } : {}) });
   };
   for (const node of run.children) {
     if (!isElement(node)) continue;
@@ -360,12 +516,15 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link): v
       case 'w:fldChar': {
         const type = node.attrs['w:fldCharType'];
         if (type === 'begin') {
+          // Tick boxes of Word's older form fields.
+          const box = child(child(node, 'w:ffData'), 'w:checkBox');
+          if (box) push((toggle(box, 'w:checked') ?? toggle(box, 'w:default')) ? '☒' : '☐');
           field.depth += 1;
           if (field.depth === 1) Object.assign(field, { phase: 'instr', instr: '', link: undefined });
         } else if (type === 'separate' && field.depth === 1) {
           const target = hyperlinkTarget(field.instr);
           field.phase = 'result';
-          field.link = target ? { href: target } : undefined;
+          field.link = safeLink(target, context);
           link = field.link ?? link;
         } else if (type === 'end') {
           field.depth = Math.max(0, field.depth - 1);
@@ -408,7 +567,7 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link): v
         break;
       case 'mc:AlternateContent': {
         const choice = child(node, 'mc:Fallback') ?? child(node, 'mc:Choice');
-        if (choice) readRun({ ...run, children: choice.children }, context, out, link);
+        if (choice) readRun({ ...run, children: choice.children }, context, out, link, style);
         break;
       }
       default:
@@ -417,7 +576,32 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link): v
   }
 }
 
-function readDrawing(node: XElement, context: Context, out: Inline[], link?: Link): void {
+/** The size a picture is shown at, when it is not simply its own. */
+function shownSize(node: XElement, natural: { width?: number; height?: number } | undefined): { width?: number; height?: number } {
+  const extent = find(node, 'wp:extent');
+  let width = Number(extent?.attrs.cx) / 9525;
+  let height = Number(extent?.attrs.cy) / 9525;
+  if (!extent) {
+    // Older markup gives the size as CSS: style="width:120pt;height:80pt".
+    const style = find(node, 'v:shape')?.attrs.style ?? '';
+    const points = (name: string) => Number(new RegExp(`(?:^|;)\\s*${name}:([\\d.]+)pt`).exec(style)?.[1]) / 0.75;
+    width = points('width');
+    height = points('height');
+  }
+  if (!(width >= 1 && height >= 1)) return {};
+  width = Math.round(width);
+  height = Math.round(height);
+  if (natural?.width && natural.height && Math.abs(natural.width - width) <= 1 && Math.abs(natural.height - height) <= 1) return {};
+  return { width, height };
+}
+
+/** A floating picture placed in the centre or on the right. */
+function floatAlign(node: XElement): { align?: Align } {
+  const align = textContent(find(find(node, 'wp:positionH'), 'wp:align') ?? { name: '', attrs: {}, children: [] });
+  return align === 'center' || align === 'right' ? { align } : {};
+}
+
+function readDrawing(node: XElement, context: Context, out: Inline[], link?: Link, style?: string): void {
   // Text boxes: their paragraphs follow the current one.
   for (const box of findAll(node, 'w:txbxContent')) {
     context.report.warn('Text boxes were read as normal paragraphs after the text they sit in');
@@ -435,10 +619,14 @@ function readDrawing(node: XElement, context: Context, out: Inline[], link?: Lin
   const linked = blip?.attrs['r:link'];
   const docPr = find(node, 'wp:docPr');
   const alt = docPr?.attrs.descr || docPr?.attrs.title || find(node, 'v:shape')?.attrs.alt || undefined;
-  const src = embed ? context.images.get(embed) : linked ? context.rels.get(linked)?.target : undefined;
+  const image = embed ? context.images.get(embed) : undefined;
+  const src = image?.src ?? (linked ? context.rels.get(linked)?.target : undefined);
   if (src) {
-    out.push({ type: 'image', src, ...(alt ? { alt } : {}), ...(docPr?.attrs.title && docPr.attrs.descr ? { title: docPr.attrs.title } : {}) });
-    if (link) context.report.warn('Links on images were dropped');
+    const click = child(docPr, 'a:hlinkClick')?.attrs['r:id'];
+    const target = link ?? safeLink(click ? context.rels.get(click)?.target : undefined, context);
+    const picture: ImageNode = { type: 'image', src, ...(alt ? { alt } : {}), ...(docPr?.attrs.title && docPr.attrs.descr ? { title: docPr.attrs.title } : {}), ...(target ? { link: target } : {}) };
+    if (context.options.formatting !== false) Object.assign(picture, shownSize(node, image), floatAlign(node));
+    out.push(picture);
     return;
   }
   const uri = find(node, 'a:graphicData')?.attrs.uri ?? '';
@@ -472,6 +660,10 @@ interface ParagraphInfo {
   typed?: { ordered: boolean; start: number; ilvl: number };
   indented: boolean;
   inlines: Inline[];
+  align?: Align;
+  id?: string;
+  /** Left indent of the paragraph itself, in twips. */
+  left: number;
   rule: boolean;
   /** "Page break before", set on the paragraph or its style. */
   pageBreakBefore: boolean;
@@ -506,7 +698,11 @@ function dropPrefix(inlines: Inline[], length: number): Inline[] {
 function readParagraph(p: XElement, context: Context): ParagraphInfo {
   const pPr = child(p, 'w:pPr');
   const inlines: Inline[] = [];
-  readRuns(p.children, context, inlines);
+  const kind = paragraphKind(context, pPr);
+  const styleId = child(pPr, 'w:pStyle')?.attrs['w:val'];
+  // How headings, quotes and code look is the page's to decide; other styles carry their look with the text.
+  readRuns(p.children, context, inlines, undefined, kind.kind === 'normal' ? styleId : undefined);
+  for (const mark of findAll(p, 'w:bookmarkStart')) if (context.targets.has(mark.attrs['w:name'])) context.pendingIds.push(mark.attrs['w:name']);
   const border = child(child(pPr, 'w:pBdr'), 'w:bottom');
   const hasText = inlines.some((node) => (node.type !== 'text' && !isPageMark(node)) || (node.type === 'text' && node.text.trim()));
   let pageBreakBefore = toggle(pPr, 'w:pageBreakBefore');
@@ -514,7 +710,22 @@ function readParagraph(p: XElement, context: Context): ParagraphInfo {
   const sectPr = child(pPr, 'w:sectPr');
   const sectionType = child(sectPr, 'w:type')?.attrs['w:val'] ?? 'nextPage';
   const justify = child(pPr, 'w:jc')?.attrs['w:val'];
-  if (justify && ['center', 'right', 'end', 'both', 'distribute'].includes(justify) && hasText) once(context, 'Paragraph alignment was not kept');
+  let align: Align | undefined;
+  if (context.options.formatting === false) {
+    if (justify && ['center', 'right', 'end', 'both', 'distribute'].includes(justify) && hasText) once(context, 'Paragraph alignment was not kept');
+  } else {
+    const chain = kind.kind === 'normal' ? styleChain(context, styleId) : [];
+    const value = justify ?? chain.map((style) => child(style.pPr, 'w:jc')?.attrs['w:val']).find((found) => found !== undefined);
+    // In a right-to-left paragraph "left" and "right" mean start and end.
+    const rtl = toggle(pPr, 'w:bidi') ?? chain.map((style) => toggle(style.pPr, 'w:bidi')).find((found) => found !== undefined);
+    align = value === 'center' ? 'center' : value === 'both' || value === 'distribute' ? 'justify' : value === (rtl ? 'nothing' : 'right') || (value === 'end' && !rtl) ? 'right' : undefined;
+  }
+  let id: string | undefined;
+  if (hasText && context.pendingIds.length) {
+    [id] = context.pendingIds;
+    for (const other of context.pendingIds) context.aliases.set(other, id);
+    context.pendingIds = [];
+  }
   const indent = child(pPr, 'w:ind');
   const left = Number(indent?.attrs['w:left'] ?? indent?.attrs['w:start'] ?? 0);
   // Size and boldness of the text, for inferring headings.
@@ -532,9 +743,15 @@ function readParagraph(p: XElement, context: Context): ParagraphInfo {
   }
   const size = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0];
   const list = numberingOf(context, pPr);
+  if (list && kind.kind === 'heading') {
+    // Numbered headings, as in contracts and reports: still headings. They count, because lists can share their numbering.
+    const numbering = context.numbering.get(list.numId);
+    if (numbering) nextNumber(context, numbering.key, list.ilvl, numbering.levels[list.ilvl]?.start ?? 1);
+    if (hasText) once(context, 'Heading numbers were not kept');
+  }
   let typed: ParagraphInfo['typed'];
   let content = inlines;
-  if (!list && context.options.inferStructure !== false) {
+  if (!list && kind.kind === 'normal' && context.options.inferStructure !== false) {
     const first = inlines.map((node) => (node.type === 'text' ? node.text : '\u0000')).join('');
     const match = TYPED_ITEM.exec(first);
     if (match && first.length > match[0].length) {
@@ -544,8 +761,11 @@ function readParagraph(p: XElement, context: Context): ParagraphInfo {
     }
   }
   return {
-    kind: paragraphKind(context, pPr),
-    list,
+    kind,
+    list: kind.kind === 'heading' ? undefined : list,
+    align,
+    id,
+    left,
     typed,
     indented: left > 0,
     inlines: content,
@@ -573,8 +793,8 @@ function inferHeadings(infos: ParagraphInfo[], context: Context): void {
   const sizes = [...new Set(candidates.map((info) => info.size!))].sort((a, b) => b - a);
   for (const info of candidates) {
     info.kind = { kind: 'heading', level: Math.min(6, sizes.indexOf(info.size!) + 1) };
-    // The boldness is the heading's, not a mark on its text.
-    info.inlines = info.inlines.map((node) => (node.type === 'text' && node.marks ? { ...node, marks: node.marks.filter((mark) => mark !== 'bold') } : node));
+    // The boldness and size are the heading's, not the text's.
+    info.inlines = info.inlines.map((node) => (node.type === 'text' ? { ...node, marks: node.marks?.filter((mark) => mark !== 'bold'), style: cleanStyle({ ...node.style, size: undefined }) } : node));
   }
   if (candidates.length) context.report.warn('Headings were inferred from text size (the document has no heading styles)');
 }
@@ -585,7 +805,7 @@ const codeText = (inlines: Inline[]) => inlines.map((node) => (node.type === 'te
 function readBody(nodes: XElement['children'], context: Context, inferTopLevel = false): Block[] {
   const out: Block[] = [];
   // Open lists by level; the numId says which list a paragraph belongs to.
-  let stack: Array<{ list: ListNode; numId: string }> = [];
+  let stack: Array<{ list: ListNode; key: string; left: number }> = [];
   const closeLists = () => {
     stack = [];
   };
@@ -595,6 +815,15 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
     if (out[out.length - 1]?.type !== 'pageBreak') out.push({ type: 'pageBreak' });
   };
 
+  /** The open list item a block indented this far belongs to, if any. Lists nested deeper than that are finished. */
+  const itemAt = (left: number): ListItemNode | undefined => {
+    if (!stack.length || left <= 0) return undefined;
+    while (stack.length > 1 && stack[stack.length - 1].left > left + 60) stack.pop();
+    const { items } = stack[stack.length - 1].list;
+    return items[items.length - 1];
+  };
+  const paragraphOf = (info: ParagraphInfo): Block => ({ ...paragraph(info.inlines), ...(info.align ? { align: info.align } : {}), ...(info.id ? { id: info.id } : {}) });
+
   const addParagraph = (info: ParagraphInfo) => {
     const previous = out[out.length - 1];
     if (info.typed && !info.list) {
@@ -602,36 +831,58 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
       info.list = { numId: info.typed.ordered ? '#typed-ordered' : '#typed-bullet', ilvl: info.typed.ilvl };
     }
     if (info.list) {
-      const level = info.typed ? { ordered: info.typed.ordered, start: info.typed.start } : context.numbering.get(info.list.numId)?.[info.list.ilvl] ?? { ordered: false, start: 1 };
+      const numbering = info.typed ? undefined : context.numbering.get(info.list.numId);
+      const key = numbering?.key ?? info.list.numId;
       const depth = info.list.ilvl;
-      if (stack.length && stack[0].numId !== info.list.numId && depth === 0) closeLists();
+      const level: Level = info.typed ? { ordered: info.typed.ordered, start: info.typed.start } : numbering?.levels[depth] ?? { ordered: false, start: 1 };
+      // The number Word shows: a list goes on counting after a paragraph in between.
+      const number = info.typed ? info.typed.start : nextNumber(context, key, depth, level.start);
       while (stack.length > depth + 1) stack.pop();
+      // Another definition at the same level is another list: bullets after numbers, or numbering that starts over.
+      if (stack.length === depth + 1 && stack[depth].key !== key) stack.pop();
+      if (stack.length && depth === 0 && stack[0].key !== key) closeLists();
       while (stack.length < depth + 1) {
-        const list: ListNode = { type: 'list', ordered: level.ordered, items: [], ...(level.ordered && level.start !== 1 ? { start: level.start } : {}) };
+        const at = stack.length;
+        const own = at === depth;
+        const shape = own ? level : numbering?.levels[at] ?? level;
+        const list: ListNode = { type: 'list', ordered: shape.ordered, items: [], ...(own && shape.ordered && number !== 1 ? { start: number } : {}) };
         const parent = stack[stack.length - 1];
         if (parent) {
           if (!parent.list.items.length) parent.list.items.push({ children: [] });
           parent.list.items[parent.list.items.length - 1].children.push(list);
         } else out.push(list);
-        stack.push({ list, numId: info.list.numId });
+        stack.push({ list, key, left: shape.left ?? 720 * (at + 1) });
       }
-      const item: ListItemNode = { children: [paragraph(info.inlines)] };
+      const item: ListItemNode = { children: [paragraphOf(info)] };
       // Word checklists are a symbol at the start of the item.
       const first = info.inlines[0];
       if (first?.type === 'text' && /^[☐☑☒]\s?/.test(first.text)) {
         item.checked = first.text[0] !== '☐';
         first.text = first.text.replace(/^[☐☑☒]\s?/, '');
+        // Word's checkbox control is a run of its own, with the space or tab in the next one.
+        const next = info.inlines[1];
+        if (!first.text && next?.type === 'text') next.text = next.text.replace(/^[\t ]/, '');
       }
       stack[stack.length - 1].list.items.push(item);
       return;
     }
     // An indented paragraph right after a list item continues that item.
-    if (stack.length && info.indented && info.kind.kind === 'normal') {
-      const items = stack[stack.length - 1].list.items;
-      items[items.length - 1].children.push(paragraph(info.inlines));
-      return;
-    }
     const empty = !info.inlines.some((node) => node.type !== 'text' || node.text.trim());
+    if (stack.length && info.indented && info.kind.kind !== 'heading') {
+      const item = empty && !info.rule ? undefined : itemAt(info.left);
+      if (item) {
+        const last = item.children[item.children.length - 1];
+        if (info.rule) item.children.push({ type: 'rule' });
+        else if (info.kind.kind === 'code') {
+          if (last?.type === 'code') last.text += `\n${codeText(info.inlines)}`;
+          else item.children.push({ type: 'code', text: codeText(info.inlines) });
+        } else if (info.kind.kind === 'quote') {
+          if (last?.type === 'blockquote') last.children.push(paragraphOf(info));
+          else item.children.push({ type: 'blockquote', children: [paragraphOf(info)] });
+        } else item.children.push(paragraphOf(info));
+        return;
+      }
+    }
     if (empty && !info.rule && stack.length) return; // Spacing inside a list.
     closeLists();
     if (info.rule) {
@@ -640,7 +891,7 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
     }
     switch (info.kind.kind) {
       case 'heading':
-        if (!empty) out.push({ type: 'heading', level: info.kind.level as 1, children: info.inlines });
+        if (!empty) out.push({ type: 'heading', level: info.kind.level as 1, children: info.inlines, ...(info.align ? { align: info.align } : {}), ...(info.id ? { id: info.id } : {}) });
         break;
       case 'code':
         if (previous?.type === 'code') previous.text += `\n${codeText(info.inlines)}`;
@@ -648,16 +899,16 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
         break;
       case 'quote':
         if (empty) break;
-        if (previous?.type === 'blockquote') previous.children.push(paragraph(info.inlines));
-        else out.push({ type: 'blockquote', children: [paragraph(info.inlines)] });
+        if (previous?.type === 'blockquote') previous.children.push(paragraphOf(info));
+        else out.push({ type: 'blockquote', children: [paragraphOf(info)] });
         break;
       default:
-        if (!empty || context.options.keepEmptyParagraphs) out.push(paragraph(info.inlines));
+        if (!empty || context.options.keepEmptyParagraphs) out.push(paragraphOf(info));
     }
   };
 
   // Read every paragraph first, so headings can be inferred from the whole body.
-  type Entry = { info: ParagraphInfo; after: Block[] } | { blocks: Block[] };
+  type Entry = { info: ParagraphInfo; after: Block[] } | { blocks: Block[]; indent?: number };
   const entries: Entry[] = [];
   for (const node of nodes) {
     if (!isElement(node)) continue;
@@ -666,7 +917,8 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
       const info = readParagraph(node, context);
       entries.push({ info, after: context.after });
       context.after = [];
-    } else if (node.name === 'w:tbl') entries.push({ blocks: [readTable(node, context)] });
+    } else if (node.name === 'w:tbl') entries.push(readTable(node, context));
+    else if (node.name === 'w:bookmarkStart' && context.targets.has(node.attrs['w:name'])) context.pendingIds.push(node.attrs['w:name']);
     else if (node.name === 'w:sdt') entries.push({ blocks: readBody(child(node, 'w:sdtContent')?.children ?? [], context) });
     else if (node.name === 'w:customXml' || node.name === 'w:ins' || node.name === 'w:moveTo') entries.push({ blocks: readBody(node.children, context) });
     else if (node.name === 'mc:AlternateContent') entries.push({ blocks: readBody((child(node, 'mc:Fallback') ?? child(node, 'mc:Choice'))?.children ?? [], context) });
@@ -674,6 +926,11 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
   if (inferTopLevel) inferHeadings(entries.flatMap((entry) => ('info' in entry ? [entry.info] : [])), context);
   for (const entry of entries) {
     if ('blocks' in entry) {
+      const item = entry.indent ? itemAt(entry.indent) : undefined;
+      if (item) {
+        item.children.push(...entry.blocks);
+        continue;
+      }
       closeLists();
       out.push(...entry.blocks);
       continue;
@@ -704,13 +961,33 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
   return out;
 }
 
-function readTable(table: XElement, context: Context): Block {
+/** Take bold off a header cell whose text is all bold. */
+function unbold(blocks: Block[]): void {
+  const texts = blocks.flatMap((block) => (block.type === 'paragraph' ? block.children.filter((node): node is Extract<Inline, { type: 'text' }> => node.type === 'text') : []));
+  if (!texts.every((node) => !node.text.trim() || node.marks?.includes('bold'))) return;
+  for (const node of texts) if (node.marks) node.marks = node.marks.filter((mark) => mark !== 'bold');
+}
+
+function readTable(table: XElement, context: Context): { blocks: Block[]; indent: number } {
   const rows: Array<{ cells: TableCellNode[] }> = [];
   // Cells that started a vertical merge, by grid column.
   const merging = new Map<number, TableCellNode>();
-  for (const tr of children(table, 'w:tr')) {
+  const tblPr = child(table, 'w:tblPr');
+  const formatting = context.options.formatting !== false;
+  // A header row is one that repeats on each page, or the first row of a table style that sets it apart ("Header Row" in Word).
+  const look = child(tblPr, 'w:tblLook');
+  const firstRow = look?.attrs['w:firstRow'] ?? (parseInt(look?.attrs['w:val'] ?? '0', 16) & 0x20 ? '1' : '0');
+  const styledHeader = ['1', 'true', 'on'].includes(firstRow) && styleChain(context, child(tblPr, 'w:tblStyle')?.attrs['w:val']).some((style) => style.firstRow);
+  const reject = context.options.trackedChanges === 'reject';
+  // Rows can sit in content controls (repeating sections).
+  const trs = children(table).flatMap((node) => (node.name === 'w:tr' ? [node] : node.name === 'w:sdt' ? children(child(node, 'w:sdtContent'), 'w:tr') : []));
+  for (const tr of trs) {
     const trPr = child(tr, 'w:trPr');
-    const header = toggle(trPr, 'w:tblHeader') === true;
+    if (child(trPr, 'w:ins') || child(trPr, 'w:del')) {
+      once(context, `Tracked changes were ${reject ? 'rejected' : 'accepted'}`);
+      if (child(trPr, reject ? 'w:ins' : 'w:del')) continue;
+    }
+    const header = toggle(trPr, 'w:tblHeader') ?? (styledHeader && tr === trs[0] && trs.length > 1);
     let column = Number(child(trPr, 'w:gridBefore')?.attrs['w:val'] ?? 0);
     const cells: TableCellNode[] = [];
     const tcs = children(tr, 'w:tc').concat(children(tr, 'w:sdt').flatMap((sdt) => children(child(sdt, 'w:sdtContent'), 'w:tc')));
@@ -718,7 +995,11 @@ function readTable(table: XElement, context: Context): Block {
       const tcPr = child(tc, 'w:tcPr');
       const span = Number(child(tcPr, 'w:gridSpan')?.attrs['w:val'] ?? 1);
       const vMerge = child(tcPr, 'w:vMerge');
+      const fill = colorOf(child(tcPr, 'w:shd')?.attrs['w:fill']);
+      const outer = context.cellFill;
+      context.cellFill = fill;
       const blocks = readBody(tc.children, context);
+      context.cellFill = outer;
       if (vMerge && vMerge.attrs['w:val'] !== 'restart') {
         const origin = merging.get(column);
         if (origin) {
@@ -730,6 +1011,9 @@ function readTable(table: XElement, context: Context): Block {
       const cell: TableCellNode = { children: blocks.length ? blocks : [paragraph()] };
       if (header) cell.header = true;
       if (span > 1) cell.colspan = span;
+      // Bold and this package's grey are how a header looks; being one says that already.
+      if (header) unbold(blocks);
+      if (formatting && fill && fill !== '#ffffff' && !(header && fill === '#f3f4f6')) cell.background = fill;
       if (vMerge?.attrs['w:val'] === 'restart') merging.set(column, cell);
       else for (let index = column; index < column + span; index += 1) merging.delete(index);
       cells.push(cell);
@@ -737,7 +1021,30 @@ function readTable(table: XElement, context: Context): Block {
     }
     rows.push({ cells });
   }
-  return { type: 'table', rows };
+  if (!rows.some((row) => row.cells.length)) return { blocks: [], indent: 0 };
+  const result: Block = { type: 'table', rows };
+  // Column widths someone set. Equal ones are Word's default, and a table that fills the page is as well left to do that.
+  const widths = children(child(table, 'w:tblGrid'), 'w:gridCol').map((column) => Math.round(Number(column.attrs['w:w'] ?? 0) / 15));
+  const fixed = child(tblPr, 'w:tblLayout')?.attrs['w:type'] === 'fixed';
+  const fills = child(tblPr, 'w:tblW')?.attrs['w:type'] === 'pct' && !fixed;
+  if (formatting && !fills && widths.length > 0 && widths.every((width) => width > 0) && (fixed || Math.max(...widths) - Math.min(...widths) > 2)) result.widths = widths;
+  const indent = child(tblPr, 'w:tblInd');
+  return { blocks: [result], indent: indent?.attrs['w:type'] === 'dxa' ? Number(indent.attrs['w:w'] ?? 0) : 0 };
+}
+
+/** Point links at the id a paragraph got, when it had several bookmarks. */
+function relink(blocks: Block[], aliases: Map<string, string>): void {
+  const fix = (node: { link?: Link }) => {
+    const id = node.link?.href.startsWith('#') ? aliases.get(node.link.href.slice(1)) : undefined;
+    if (id) node.link = { ...node.link!, href: `#${id}` };
+  };
+  for (const block of blocks) {
+    if (block.type === 'paragraph' || block.type === 'heading') block.children.forEach((node) => node.type !== 'break' && fix(node));
+    else if (block.type === 'image') fix(block);
+    else if (block.type === 'blockquote') relink(block.children, aliases);
+    else if (block.type === 'list') block.items.forEach((item) => relink(item.children, aliases));
+    else if (block.type === 'table') block.rows.forEach((row) => row.cells.forEach((cell) => relink(cell.children, aliases)));
+  }
 }
 
 // ---- entry point --------------------------------------------------------------------------
@@ -767,7 +1074,12 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   await load(rootMain);
   await load(relsOf(rootMain));
   for (const rel of readRels(files, rootMain).values()) {
-    if (!rel.external && /\/(styles|numbering|footnotes|endnotes|comments|header|footer|image)$/.test(rel.type)) await load(rel.target);
+    if (!rel.external && /\/(styles|numbering|footnotes|endnotes|comments|header|footer|image|theme)$/.test(rel.type)) await load(rel.target);
+    // Notes have links and images of their own.
+    if (!rel.external && /\/(footnotes|endnotes)$/.test(rel.type)) {
+      await load(relsOf(rel.target));
+      for (const own of readRels(files, rel.target).values()) if (!own.external && own.type.endsWith('/image')) await load(own.target);
+    }
   }
   const rootRels = readRels(files, '');
   const main = relOfType(rootRels, 'officeDocument')?.target ?? 'word/document.xml';
@@ -775,22 +1087,49 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   if (!xml) throw new DocxError(archive.names.some((name) => name.startsWith('xl/')) ? 'This is an Excel file, not a Word document.' : archive.names.some((name) => name.startsWith('ppt/')) ? 'This is a PowerPoint file, not a Word document.' : 'Not a Word document: word/document.xml is missing.', 'not-docx');
   const rels = readRels(files, main);
 
-  const images = new Map<string, string>();
-  for (const [id, rel] of rels) {
-    if (!rel.type.endsWith('/image') || rel.external) continue;
-    const bytes = files.get(rel.target);
-    if (!bytes) continue;
-    const contentType = imageType(rel.target, bytes);
-    if (/emf|wmf/.test(contentType)) report.warn('EMF/WMF images cannot be shown in browsers; convert them to PNG');
-    const image: DocxImage = { path: rel.target, contentType, data: bytes };
-    images.set(id, options.image ? await options.image(image) : `data:${contentType};base64,${base64(bytes)}`);
+  const known = new Map<string, { src: string; width?: number; height?: number }>();
+  const readImages = async (from: Map<string, Rel>): Promise<Context['images']> => {
+    const images: Context['images'] = new Map();
+    for (const [id, rel] of from) {
+      if (!rel.type.endsWith('/image') || rel.external) continue;
+      const bytes = files.get(rel.target);
+      if (!bytes) continue;
+      let entry = known.get(rel.target);
+      if (!entry) {
+        const contentType = imageType(rel.target, bytes);
+        if (/emf|wmf/.test(contentType)) report.warn('EMF/WMF images cannot be shown in browsers; convert them to PNG');
+        if (contentType === 'image/tiff') report.warn('TIFF images only show in Safari; convert them to PNG');
+        const image: DocxImage = { path: rel.target, contentType, data: bytes };
+        entry = { src: options.image ? await options.image(image) : `data:${contentType};base64,${base64(bytes)}`, ...imageSize(bytes) };
+        known.set(rel.target, entry);
+      }
+      images.set(id, entry);
+    }
+    return images;
+  };
+  const images = await readImages(rels);
+
+  const body = find(parseXml(fromUtf8(xml)), 'w:body');
+  const targets = new Set<string>();
+  for (const link of findAll(body, 'w:hyperlink')) if (link.attrs['w:anchor'] && !link.attrs['r:id']) targets.add(link.attrs['w:anchor']);
+  for (const field of findAll(body, 'w:instrText')) {
+    const target = hyperlinkTarget(textContent(field));
+    if (target?.startsWith('#')) targets.add(target.slice(1));
   }
 
+  const stylesPart = files.get(relOfType(rels, 'styles')?.target ?? '');
+  const stylesRoot = stylesPart && parseXml(fromUtf8(stylesPart));
   const context: Context = {
     files,
     rels,
-    styles: readStyles(files, relOfType(rels, 'styles')?.target),
+    styles: readStyles(stylesRoot),
     numbering: readNumbering(files, relOfType(rels, 'numbering')?.target),
+    chains: new Map(),
+    counters: new Map(),
+    targets,
+    pendingIds: [],
+    aliases: new Map(),
+    body: {},
     images,
     footnotes: readNotes(files, relOfType(rels, 'footnotes')?.target, 'w:footnote'),
     endnotes: readNotes(files, relOfType(rels, 'endnotes')?.target, 'w:endnote'),
@@ -802,7 +1141,10 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
     reported: new Set(),
   };
 
-  const body = find(parseXml(fromUtf8(xml)), 'w:body');
+  const defaults = child(find(stylesRoot, 'w:rPrDefault'), 'w:rPr');
+  const theme = files.get(relOfType(rels, 'theme')?.target ?? '');
+  const themeFont = theme && find(find(parseXml(fromUtf8(theme)), 'a:minorFont'), 'a:latin')?.attrs.typeface;
+  context.body = bodyStyle(context, body, defaults, themeFont || undefined);
   const blocks = readBody(body?.children ?? [], context, true);
   // A break before the first block or after the last one (a styled first heading, a final section) is only a blank page.
   while (blocks[0]?.type === 'pageBreak') blocks.shift();
@@ -811,9 +1153,15 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   // Footnotes and endnotes: a numbered list at the end, matching the superscript numbers in the text.
   if (context.notes.length) {
     report.warn('Footnotes and endnotes were moved to a numbered list at the end');
+    const own = async (kind: string) => {
+      const target = relOfType(rels, kind)?.target;
+      const noteRels = target ? readRels(files, target) : new Map<string, Rel>();
+      return { rels: noteRels, images: await readImages(noteRels) };
+    };
+    const parts = { footnote: await own('footnotes'), endnote: await own('endnotes') };
     const items: ListItemNode[] = context.notes.map(({ kind, id }) => {
       const note = (kind === 'footnote' ? context.footnotes : context.endnotes).get(id);
-      const content = note ? readBody(note.children, { ...context, notes: [] }).filter((block) => block.type !== 'pageBreak') : [];
+      const content = note ? readBody(note.children, { ...context, ...parts[kind], notes: [] }).filter((block) => block.type !== 'pageBreak') : [];
       return { children: content.length ? content : [paragraph()] };
     });
     blocks.push({ type: 'rule' }, { type: 'list', ordered: true, items });
@@ -828,5 +1176,6 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
       break;
     }
   }
+  if ([...context.aliases].some(([name, id]) => name !== id)) relink(blocks, context.aliases);
   return normalize({ type: 'doc', children: blocks });
 }

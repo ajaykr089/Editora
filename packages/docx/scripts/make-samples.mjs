@@ -113,8 +113,36 @@ const long = await writeDocx(read(`<h1>Long report</h1>${sections}`, 'html'), { 
 await writeFile(join(out, '05-long-report-a4.docx'), long.data);
 report.push(`05-long-report-a4.docx: ${(long.data.length / 1024).toFixed(1)} KB`);
 
-// A file from another writer, read and written back.
-const library = await readDocx(await readFile(join(here, '..', 'src', '__tests__', 'fixtures', 'docx-library.docx')));
+// What a business document has: page furniture, colours, alignment, sized images, set column widths, links inside the document.
+const business = `<h1 style="text-align: center">Quarterly report</h1>
+<p style="text-align: center"><span style="color: #59636e; font-size: 14pt">Prepared for the board, October 2026</span></p>
+<ul><li><a href="#summary">Summary</a></li><li><a href="#results-by-region">Results by region</a></li><li><a href="#next-steps">Next steps</a></li></ul>
+<h2>Summary</h2>
+<p style="text-align: justify">Revenue grew <strong><span style="color: #1a7f37">12.4%</span></strong> over the last quarter, mostly from renewals. <mark style="background-color: #a5f3fc">Two contracts are still open</mark> and are <span style="font-family: Georgia; font-size: 13pt">not counted here</span>. See <a href="https://example.com/method" title="How we count revenue">how we count revenue</a>, with <code>npm run report</code> for the raw numbers.</p>
+<p><a href="https://example.com/chart"><img src="${banner}" alt="Revenue by month" style="width: 60%; display: block; margin-left: auto; margin-right: auto"></a></p>
+<h2>Results by region</h2>
+<table><colgroup><col style="width: 90px"><col style="width: 90px"><col style="width: 90px"><col style="width: 330px"></colgroup><tbody>
+<tr><th>Region</th><th style="text-align: right">Q3</th><th style="text-align: right">Q4</th><th>Notes</th></tr>
+<tr><td>North</td><td style="text-align: right">1,204</td><td style="text-align: right">1,391</td><td>Renewals came in early, and two new offices opened in the second month of the quarter.</td></tr>
+<tr><td>South</td><td style="text-align: right">980</td><td style="text-align: right; background-color: #ffebe9">902</td><td>One large customer left.</td></tr></tbody></table>
+<p>Without set widths, columns follow their content:</p>
+<table><tbody><tr><th>ID</th><th>Finding</th><th>Owner</th></tr><tr><td>1</td><td>Invoices sent after the 25th are paid a month later on average, so the billing run moves to the 20th.</td><td>Finance</td></tr><tr><td>2</td><td>Support tickets fell by a third.</td><td>Support</td></tr></tbody></table>
+<h2>Next steps</h2>
+<ul data-type="taskList"><li data-checked="true">Close the two open contracts</li><li data-checked="false">Plan the spring release, including the parts that depend on other teams and need dates from them first</li></ul>
+<ol><li><p>Agree the budget.</p><pre><code>npm run budget -- --year 2027</code></pre><p>Send the result to finance.</p></li><li>Publish the plan<ul><li>to the team</li><li>to partners<ol start="3"><li>starting with number three</li></ol></li></ul></li></ol>
+<blockquote><p>Ship it, carefully.</p></blockquote>
+<p>مرحبا بالعالم، هذا نص عربي (123).</p>
+<div class="rte-page-break"></div>
+<h2>Appendix</h2><p>On a page of its own.</p>`;
+const full = await writeDocx(read(business, 'html'), { title: 'Quarterly report', author: 'Finance', page: 'a4', header: { left: 'Example Ltd', right: 'Confidential' }, pageNumbers: true, date: new Date('2026-10-01') });
+await writeFile(join(out, '07-business-report.docx'), full.data);
+report.push(`07-business-report.docx: ${(full.data.length / 1024).toFixed(1)} KB${full.warnings.length ? `, warnings: ${full.warnings.join('; ')}` : ''}`);
+const wide = await writeDocx(read(business, 'html'), { title: 'Landscape', orientation: 'landscape', margin: 36, footer: '{page} / {pages}' });
+await writeFile(join(out, '08-landscape.docx'), wide.data);
+report.push(`08-landscape.docx: ${(wide.data.length / 1024).toFixed(1)} KB`);
+
+// A file from another writer, read and written back (with a picture people can see: the one in it is a damaged 2x1 PNG).
+const library = await readDocx(await readFile(join(here, '..', 'src', '__tests__', 'fixtures', 'docx-library.docx')), { image: () => strip });
 const back = await writeDocx(library.doc, { title: 'Round trip' });
 await writeFile(join(out, '06-round-trip-from-docx-library.docx'), back.data);
 report.push(`06-round-trip-from-docx-library.docx: ${(back.data.length / 1024).toFixed(1)} KB`);

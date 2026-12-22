@@ -41,6 +41,7 @@ export async function writeDocx(doc: Doc, options: WriteOptions = {}): Promise<D
 }
 
 export { DocxError } from './zip.js';
-export type { Block, Doc, Inline, Mark } from './ast.js';
+export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast.js';
 export type { DocxImage, ReadOptions } from './read.js';
-export type { WriteOptions } from './write.js';
+export type { ImageBytes, RasterizedImage } from './media.js';
+export type { PageCorners, PageSize, WriteOptions } from './write.js';
