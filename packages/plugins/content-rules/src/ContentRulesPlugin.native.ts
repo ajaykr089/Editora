@@ -49,7 +49,9 @@ export interface ContentRulesContext {
   html: string;
   wordCount: number;
   sentenceCount: number;
+  /** 100 when the text was not scored: there is none, or it is not English. */
   readabilityScore: number;
+  readabilityScored: boolean;
 }
 
 export interface ContentRuleDefinition {
@@ -85,7 +87,9 @@ interface ResolvedContentRulesOptions {
 }
 
 interface AuditMetrics {
+  /** 100 when the text was not scored: there is none, or it is not English. */
   readabilityScore: number;
+  readabilityScored: boolean;
   wordCount: number;
   sentenceCount: number;
 }
@@ -479,6 +483,7 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
       wordCount,
       sentenceCount,
       readabilityScore,
+      readabilityScored: readability !== null,
     };
 
     for (const rule of options.customRules) {
@@ -509,6 +514,7 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
 
   const metrics: AuditMetrics = {
     readabilityScore,
+    readabilityScored: readability !== null,
     wordCount,
     sentenceCount,
   };
@@ -645,6 +651,7 @@ function refreshPanel(editor: HTMLElement): void {
   const issues = issuesByEditor.get(editor) || [];
   const metrics = auditMetricsByEditor.get(editor) || {
     readabilityScore: 100,
+    readabilityScored: false,
     wordCount: 0,
     sentenceCount: 0,
   };
@@ -659,7 +666,7 @@ function refreshPanel(editor: HTMLElement): void {
   const counts = getSeverityCounts(issues);
   const total = `${issues.length}${issues.length >= options.maxIssues ? '+' : ''}`;
   countEl.textContent = total;
-  summaryEl.textContent = `${options.labels.summaryPrefix}: ${total} | Error ${counts.error} | Warning ${counts.warning} | Info ${counts.info} | Readability ${metrics.readabilityScore.toFixed(1)}`;
+  summaryEl.textContent = `${options.labels.summaryPrefix}: ${total} | Error ${counts.error} | Warning ${counts.warning} | Info ${counts.info} | Readability ${metrics.readabilityScored ? metrics.readabilityScore.toFixed(1) : 'not scored'}`;
   liveEl.textContent = `${total} issues. ${counts.error} errors, ${counts.warning} warnings, ${counts.info} info.`;
 
   if (issues.length === 0) {

@@ -964,7 +964,7 @@ function validateAgainstSchema(
           {
             sectionId: section.id,
             sectionTitle: section.title,
-            suggestion: `Add heading "${section.title}" .`,
+            suggestion: `Add the heading "${section.title}".`,
           },
         ),
       );
@@ -1003,7 +1003,7 @@ function validateAgainstSchema(
               sectionId: entry.section.id,
               sectionTitle: entry.section.title,
               headingText: entry.heading.text,
-              suggestion: `Move it before the sections that come after it.`,
+              suggestion: 'Move it up, to its place in the order of the sections.',
             },
           ),
         );

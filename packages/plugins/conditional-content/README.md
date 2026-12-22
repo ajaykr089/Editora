@@ -105,7 +105,7 @@ Supported examples:
 - `feature.newDashboard` (truthy)
 - `!feature.newDashboard` (falsy)
 
-Join conditions with `&&` or `and`, `||` or `or`, and group them with brackets: `user.role == "admin" and (order.total >= 100 or user.vip)`. A condition with a mistake in it is reported in the dialog.
+Join conditions with `&&` and `||`, turn one around with `!`, and group them with brackets: `user.role == "admin" && (order.total >= 100 || user.vip)`. A condition with a mistake in it is reported in the dialog.
 
 You can override evaluator with `evaluateCondition`.
 

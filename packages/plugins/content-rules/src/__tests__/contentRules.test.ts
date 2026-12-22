@@ -53,6 +53,12 @@ describe('an audit', () => {
     expect(editor.lastElementChild!.contains(getSelection()!.anchorNode)).toBe(true);
   });
 
+  it('does not give a score to text that is not English', async () => {
+    const summary = ({ panel }: Awaited<ReturnType<typeof audit>>) => panel.querySelector('.rte-content-rules-summary')!.textContent;
+    expect(summary(await audit('<p>Der schnelle braune Fuchs springt \u00fcber den faulen Hund, dann geht er in den Wald und kommt erst am Abend wieder nach Hause, um zu schlafen.</p>', {}))).toContain('not scored');
+    expect(summary(await audit('<p>The cat sat on the mat and then it went to the door and out of the house.</p>', {}))).toMatch(/Readability \d/);
+  });
+
   it('leaves code alone', async () => {
     expect((await audit('<pre><code>simply()</code></pre>', { bannedWords: ['simply'] })).issues).toEqual([]);
   });

@@ -150,7 +150,7 @@ document.addEventListener('editora:content-rules-issues', (event) => {
 ## What the checks can and cannot tell
 
 - Banned words match whole words and phrases, in any alphabet, not parts of words: `simply` does not match `simplicity`.
-- The readability score is a formula for English that counts words, sentences and syllables. Text that is not mostly English is not scored. The score says nothing about whether the text is right or clear.
+- The readability score is a formula for English that counts words, sentences and syllables. Other languages are not scored: the plugin goes by the `lang` of the page or the editor, and by the words when there are about twenty of them or more. The score says nothing about whether the text is right or clear.
 - Sentences end at `.`, `!`, `?` and their equivalents in other scripts, and at the end of a paragraph, list item or cell.
 - The checks help the writer. To enforce rules, check the HTML on your server too.
 

@@ -44,12 +44,17 @@ function countSyllables(word: string): number {
   return Math.max(1, groups - silent);
 }
 
+const SMALL_WORDS = new Set('a an and are as at be been but by can could do for from had has have he her his i if is it its not of on or our she should so that the their them there they this to was we were what when which who will with would you your'.split(' '));
+
 /** Flesch reading ease, or null where it says nothing: the formula is for English. */
 export function readingEase(text: string, sentenceCount: number, language: string): number | null {
   if (language && !/^en\b/i.test(language)) return null;
   const words: string[] = text.match(WORD) ?? [];
   const english = words.filter((word) => /^[a-z0-9'’-]+$/i.test(word));
   if (words.length === 0 || english.length < words.length * 0.8) return null;
+  // Other languages use these letters too. A few dozen words of English are never without its small words.
+  const small = english.filter((word) => SMALL_WORDS.has(word.toLowerCase())).length;
+  if (words.length >= 20 && small < words.length * 0.15) return null;
   const syllables = english.reduce((total, word) => total + countSyllables(word), 0);
   const score = 206.835 - 1.015 * (words.length / Math.max(1, sentenceCount)) - 84.6 * (syllables / english.length);
   return Math.max(0, Math.min(120, score));

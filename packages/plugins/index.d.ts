@@ -287,7 +287,9 @@ export interface ContentRulesContext {
   html: string;
   wordCount: number;
   sentenceCount: number;
+  /** 100 when the text was not scored: there is none, or it is not English. */
   readabilityScore: number;
+  readabilityScored: boolean;
 }
 
 export interface ContentRuleDefinition {
