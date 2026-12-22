@@ -33,6 +33,12 @@ const posix = {
   },
 };
 
+/** obj[key] only when obj has key itself: names come from users and AI tools, and "constructor" or "__proto__" must
+ * not find Object.prototype. */
+function own(obj, key) {
+  return obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+}
+
 function toPascal(name) {
   return String(name)
     .replace(/^ui-/, "")
@@ -53,17 +59,17 @@ function toKebab(name) {
 /** The root files for a name: the React component (when React is wanted) and/or the custom element. */
 function rootsFor(index, name, { react }) {
   const blockName = String(name).toLowerCase();
-  const block = (index.blocks || {})[blockName];
+  const block = own(index.blocks, blockName);
   // A page block (block-login). A component whose name starts with block- (BlockControls) is not one.
   if (block) return { roots: [block.file], label: blockName, block: true };
-  if (/^block-/.test(blockName) && !index.react[toPascal(name)] && !index.elements[`ui-${toKebab(name)}`]) {
+  if (/^block-/.test(blockName) && !own(index.react, toPascal(name)) && !own(index.elements, `ui-${toKebab(name)}`)) {
     return { roots: [], label: blockName, block: true };
   }
   const pascal = toPascal(name);
   const kebab = toKebab(name);
   const roots = [];
-  const reactFile = index.react[pascal];
-  const elementFile = index.elements[`ui-${kebab}`];
+  const reactFile = own(index.react, pascal);
+  const elementFile = own(index.elements, `ui-${kebab}`);
   if (react && reactFile) roots.push(reactFile);
   else if (elementFile) roots.push(elementFile);
   else if (reactFile) roots.push(reactFile);
@@ -75,7 +81,7 @@ function closure(index, roots) {
   const queue = [...roots];
   while (queue.length) {
     const file = queue.shift();
-    if (seen.has(file) || !index.files[file]) continue;
+    if (seen.has(file) || !own(index.files, file)) continue;
     seen.add(file);
     queue.push(...index.files[file].imports);
   }
@@ -98,7 +104,7 @@ function transform(file, text, { dir, destination, tags, prefix, index, path = p
   let out = text;
   // 1. `@editora/ui-core/<entry>` (from React wrappers) -> a relative import of the copied file.
   out = out.replace(/(['"])@editora\/ui-core\/([a-z0-9-]+)\1/g, (match, quote, entry) => {
-    const target = [`ui-core/src/standalone/${entry}.ts`, `ui-core/src/${entry}.ts`].find((candidate) => index.files[candidate]);
+    const target = [`ui-core/src/standalone/${entry}.ts`, `ui-core/src/${entry}.ts`].find((candidate) => own(index.files, candidate));
     if (!target) return match;
     let rel = path.relative(path.dirname(destination), destinationOf(target, dir, path)).split(path.sep).join("/");
     rel = rel.replace(/\.tsx?$/, "");
@@ -120,4 +126,4 @@ function transform(file, text, { dir, destination, tags, prefix, index, path = p
   return out;
 }
 
-module.exports = { posix, toPascal, toKebab, rootsFor, closure, destinationOf, transform };
+module.exports = { own, posix, toPascal, toKebab, rootsFor, closure, destinationOf, transform };

@@ -126,6 +126,8 @@ test("docs tools format search results and pages", async () => {
   assert.match((await call(handle, "get_doc_page", { page: "/docs/theming" })).content[0].text, /^# Theming\nSource: .*\n\nBody$/);
   assert.equal((await call(handle, "get_doc_page", { page: "/docs/nope" })).isError, true);
   assert.equal((await call(handle, "search_docs", { query: " " })).isError, true);
+  assert.match((await call(handle, "search_docs", { query: "x".repeat(201) })).content[0].text, /too long/);
+  assert.match((await call(handle, "search_docs", { query: "dark", limit: "5" })).content[0].text, /limit must be a number/);
 });
 
 test("negotiates the protocol version and rejects malformed messages", async () => {
@@ -146,4 +148,47 @@ test("posix path helpers match Node's for the paths copies use", () => {
   const rel = [["src/x/react/components", "src/x/core/standalone/button"], ["a/b", "a/b/c"], ["a", "a"]];
   for (const [from, to] of rel) assert.equal(posix.relative(from, to), path.posix.relative(from, to));
   for (const value of ["a/b/c.ts", "c.ts", "/a"]) assert.equal(posix.dirname(value), path.posix.dirname(value));
+});
+
+test("names never reach Object.prototype, and arguments are checked", async () => {
+  const handle = remote();
+  for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty", "block-constructor"]) {
+    const result = await call(handle, "get_copy_files", { names: [name] });
+    assert.equal(result.isError, true, name);
+    assert.match(result.content[0].text, /Unknown names/, name);
+    assert.equal((await call(handle, "get_component_source", { name })).isError, true, name);
+  }
+  assert.equal((await call(handle, "get_component_docs", { name: "block-__proto__" })).isError, true);
+  const bad = [
+    ["get_component_docs", { name: { a: 1 } }, /name must be a string/],
+    ["get_component_docs", {}, /name is required/],
+    ["get_copy_files", { names: [{}] }, /non-empty strings/],
+    ["get_copy_files", { names: Array.from({ length: 31 }, (_, i) => `n${i}`) }, /at most 30/],
+    ["get_copy_files", { names: ["x".repeat(101)] }, /at most 100 characters/],
+    ["get_copy_files", { names: ["button"], files: "x" }, /files must be a non-empty array/],
+    ["get_copy_files", { names: ["button"], dir: "C:/x" }, /relative folder/],
+    ["get_copy_files", { names: ["button"], dir: "~/x" }, /relative folder/],
+    ["get_copy_files", { names: ["button"], dir: "a//b" }, /relative folder/],
+    ["get_copy_files", { names: ["button"], react: "yes" }, /true or false/],
+    ["list_components", { query: { x: 1 } }, /query must be a string/],
+    ["list_components", { kind: "nope" }, /kind must be/],
+    ["install_command", { names: ["toast"], packageManager: 3 }, /must be a string/],
+  ];
+  for (const [name, args, message] of bad) {
+    const result = await call(handle, name, args);
+    assert.equal(result.isError, true, `${name} ${JSON.stringify(args).slice(0, 60)}`);
+    assert.match(result.content[0].text, message);
+  }
+  // Repeated names count once.
+  const twice = (await call(handle, "get_copy_files", { names: ["spinner", "spinner", " spinner "] })).content[0].text;
+  assert.match(twice, /^Spinner: /);
+});
+
+test("a server fault is reported without its details in remote mode", async () => {
+  const seen = [];
+  const handle = remote({ readSources: async () => { throw new Error("secret path /srv/x"); }, onError: (error, tool) => seen.push([tool, error.message]) });
+  const result = await call(handle, "get_component_source", { name: "spinner" });
+  assert.equal(result.isError, true);
+  assert.doesNotMatch(result.content[0].text, /secret/);
+  assert.deepEqual(seen, [["get_component_source", "secret path /srv/x"]]);
 });

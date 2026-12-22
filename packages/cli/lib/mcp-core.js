@@ -14,7 +14,7 @@
  *   maxFilesPerCall    optional: read at most this many source files per call (the Worker's subrequest budget);
  *                      the rest are listed for a follow-up call
  */
-const { rootsFor, closure, destinationOf, transform, toKebab, toPascal } = require("./copy-graph");
+const { own, rootsFor, closure, destinationOf, transform, toKebab, toPascal } = require("./copy-graph");
 const { resolveTarget, installCommand } = require("./targets");
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -144,6 +144,45 @@ function negotiateVersion(requested) {
   return PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
 }
 
+// Argument limits. Generous for real use; they stop a client from making one call do unbounded work.
+const MAX_NAMES = 30;
+const MAX_NAME = 100;
+const MAX_TEXT = 500;
+const MAX_FILES = 100;
+
+class ArgumentError extends Error {}
+
+/** A string argument, trimmed; undefined when absent and not required. */
+function stringArg(args, key, { required = false, max = MAX_TEXT } = {}) {
+  const value = args[key];
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new ArgumentError(`${key} is required.`);
+    return undefined;
+  }
+  if (typeof value !== "string") throw new ArgumentError(`${key} must be a string.`);
+  if (value.length > max) throw new ArgumentError(`${key} is too long (at most ${max} characters).`);
+  return value.trim();
+}
+
+function booleanArg(args, key) {
+  const value = args[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "boolean") throw new ArgumentError(`${key} must be true or false.`);
+  return value;
+}
+
+/** A non-empty list of names, duplicates dropped. */
+function namesArg(args, key = "names", { max = MAX_NAMES, maxLength = MAX_NAME } = {}) {
+  const value = args[key];
+  if (!Array.isArray(value) || !value.length) throw new ArgumentError(`${key} must be a non-empty array.`);
+  if (value.length > max) throw new ArgumentError(`${key} can hold at most ${max} entries; split the request.`);
+  for (const item of value) {
+    if (typeof item !== "string" || !item.trim()) throw new ArgumentError(`${key} must hold non-empty strings.`);
+    if (item.length > maxLength) throw new ArgumentError(`Each of ${key} is at most ${maxLength} characters.`);
+  }
+  return [...new Set(value.map((item) => item.trim()))];
+}
+
 function packagesFor(names) {
   const packages = [];
   const unknown = [];
@@ -160,8 +199,13 @@ function commandLine(pm, packages) {
   return [cmd, ...args].join(" ");
 }
 
+function validPackageManager(requested) {
+  if (requested !== undefined && !PACKAGE_MANAGERS.includes(requested)) throw new ArgumentError(`packageManager must be one of ${PACKAGE_MANAGERS.join(", ")}.`);
+  return requested;
+}
+
 function pickPackageManager(env, requested) {
-  if (requested !== undefined && !PACKAGE_MANAGERS.includes(requested)) return { error: `packageManager must be one of ${PACKAGE_MANAGERS.join(", ")}.` };
+  if (requested !== undefined && !PACKAGE_MANAGERS.includes(requested)) throw new ArgumentError(`packageManager must be one of ${PACKAGE_MANAGERS.join(", ")}.`);
   return { pm: requested || (env.packageManager ? env.packageManager() : "npm") };
 }
 
@@ -180,7 +224,10 @@ function createMcpCore(env) {
   };
 
   const tools = {
-    async list_components({ query = "", kind } = {}) {
+    async list_components(args) {
+      const query = stringArg(args, "query", { max: MAX_NAME }) || "";
+      const kind = stringArg(args, "kind", { max: 20 });
+      if (kind && !["react", "element", "block"].includes(kind)) throw new ArgumentError("kind must be react, element or block.");
       const { index } = await getIndex();
       const wanted = String(query).toLowerCase().replace(/[^a-z0-9]/g, "");
       const matches = (name) => !wanted || name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(wanted);
@@ -203,11 +250,11 @@ function createMcpCore(env) {
       return text(lines.join("\n\n"));
     },
 
-    async get_component_docs({ name }) {
-      if (!name) return failure("name is required.");
+    async get_component_docs(args) {
+      const name = stringArg(args, "name", { required: true, max: MAX_NAME });
       if (/^block-/i.test(name)) {
         const { index } = await getIndex();
-        const block = (index.blocks || {})[String(name).toLowerCase()];
+        const block = own(index.blocks, String(name).toLowerCase());
         const copyTool = env.mode === "remote" ? "get_copy_files" : "copy_components";
         return block ? text(`${name}: ${block.description}\nCopy it with ${copyTool} (names: ["${name}"]); read it with get_component_source.`) : failure(`No block named ${name}.`);
       }
@@ -216,8 +263,9 @@ function createMcpCore(env) {
       return text(doc.replace(/^---[\s\S]*?---\n/, "").replace(/\{\/\*[\s\S]*?\*\/\}\n?/g, "").trim());
     },
 
-    async get_component_source({ name, react = true }) {
-      if (!name) return failure("name is required.");
+    async get_component_source(args) {
+      const name = stringArg(args, "name", { required: true, max: MAX_NAME });
+      const react = booleanArg(args, "react") ?? true;
       const { index } = await getIndex();
       const found = rootsFor(index, name, { react });
       if (!found.roots.length) return failure(`No component named ${name}.`);
@@ -238,19 +286,30 @@ function createMcpCore(env) {
       return text(parts.join("\n"));
     },
 
-    async copy_components(args = {}) {
-      if (!Array.isArray(args.names) || !args.names.length) return failure("names must be a non-empty array.");
-      return env.copy(args.names, args);
+    async copy_components(args) {
+      const names = namesArg(args);
+      return env.copy(names, {
+        dir: stringArg(args, "dir", { max: 200 }),
+        prefix: stringArg(args, "prefix", { max: 30 }),
+        js: booleanArg(args, "js"),
+        react: booleanArg(args, "react"),
+        dryRun: booleanArg(args, "dryRun"),
+        // Only a package manager the caller named (checked); otherwise the copy finds the project's own.
+        packageManager: validPackageManager(stringArg(args, "packageManager", { max: 10 })),
+      });
     },
 
-    async get_copy_files({ names, dir = "src/components/editora", prefix = "app", react = true, files: only, packageManager } = {}) {
-      if (!Array.isArray(names) || !names.length) return failure("names must be a non-empty array.");
-      const { pm, error } = pickPackageManager(env, packageManager);
-      if (error) return failure(error);
-      prefix = String(prefix).toLowerCase();
+    async get_copy_files(args) {
+      const names = namesArg(args);
+      const { pm } = pickPackageManager(env, stringArg(args, "packageManager", { max: 10 }));
+      const react = booleanArg(args, "react") ?? true;
+      const only = args.files === undefined || args.files === null ? null : namesArg(args, "files", { max: MAX_FILES, maxLength: 200 });
+      const prefix = (stringArg(args, "prefix", { max: 30 }) || "app").toLowerCase();
       if (!/^[a-z][a-z0-9]*$/.test(prefix)) return failure(`prefix must be lowercase letters and digits (got "${prefix}").`);
-      dir = String(dir).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
-      if (!dir || dir.startsWith("/") || dir.split("/").includes("..")) return failure(`dir must be a folder inside the project, like src/components/editora (got "${dir}").`);
+      const dir = (stringArg(args, "dir", { max: 200 }) || "src/components/editora").replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+      if (!dir || dir.startsWith("/") || /^[a-zA-Z]:/.test(dir) || dir.startsWith("~") || dir.split("/").some((part) => part === ".." || part === "." || part === "") || /[\u0000-\u001f<>:"|?*]/.test(dir)) {
+        return failure(`dir must be a relative folder inside the project, like src/components/editora (got "${dir}").`);
+      }
 
       const { index } = await getIndex();
       const unknown = [];
@@ -275,7 +334,7 @@ function createMcpCore(env) {
       const tags = Object.entries(index.elements).filter(([, file]) => all.includes(file)).map(([tag]) => tag);
 
       let wanted = all;
-      if (Array.isArray(only) && only.length) {
+      if (only) {
         const missing = only.filter((file) => !all.includes(file));
         if (missing.length) return failure(`Not part of this copy: ${missing.join(", ")}.`);
         wanted = all.filter((file) => only.includes(file));
@@ -308,26 +367,27 @@ function createMcpCore(env) {
       return text(`${header.join("\n")}\n\n${parts.join("\n\n")}`);
     },
 
-    async install_command({ names, packageManager } = {}) {
-      if (!Array.isArray(names) || !names.length) return failure("names must be a non-empty array.");
-      const { pm, error } = pickPackageManager(env, packageManager);
-      if (error) return failure(error);
+    async install_command(args) {
+      const names = namesArg(args);
+      const { pm } = pickPackageManager(env, stringArg(args, "packageManager", { max: 10 }));
       const { packages, unknown } = packagesFor(names);
       if (unknown.length) return failure(`Unknown names: ${unknown.join(", ")}. Use list_components.`);
       return text(commandLine(pm, packages));
     },
 
-    async search_docs({ query, limit = 8 } = {}) {
-      if (!query || !String(query).trim()) return failure("query is required.");
-      const count = Math.max(1, Math.min(20, Math.floor(Number(limit)) || 8));
-      const results = await env.docs.search(String(query), count);
+    async search_docs(args) {
+      const query = stringArg(args, "query", { required: true, max: 200 });
+      if (!query) throw new ArgumentError("query is required.");
+      if (args.limit !== undefined && args.limit !== null && typeof args.limit !== "number") throw new ArgumentError("limit must be a number.");
+      const count = Math.max(1, Math.min(20, Math.floor(args.limit ?? 8) || 8));
+      const results = await env.docs.search(query, count);
       if (!results.length) return text(`No documentation page matches "${query}". Try other words, or list_components for UI components.`);
       return text(results.map((result, i) => `${i + 1}. ${result.title}\n   ${result.url}\n   ${result.excerpt}`).join("\n\n") + "\n\nRead a page with get_doc_page.");
     },
 
-    async get_doc_page({ page } = {}) {
-      if (!page) return failure("page is required.");
-      const found = await env.docs.page(String(page));
+    async get_doc_page(args) {
+      const page = stringArg(args, "page", { required: true, max: 500 });
+      const found = await env.docs.page(page);
       if (!found) return failure(`No documentation page at ${page}. Use search_docs to find one.`);
       // Most pages open with their own # heading; give the title only to those that do not.
       const heading = /^#\s/.test(found.markdown) ? "" : `# ${found.title}\n`;
@@ -360,11 +420,14 @@ function createMcpCore(env) {
     if (method === "tools/call") {
       const name = params && params.name;
       if (!enabled.has(name)) return error(-32602, `Unknown tool: ${name}`);
-      const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+      const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {};
       try {
         return reply(await tools[name](args));
       } catch (err) {
-        return reply(failure(err && err.message ? err.message : String(err)));
+        if (err instanceof ArgumentError) return reply(failure(err.message));
+        // Anything else is the server's fault: say so without the details, and let the host log it.
+        if (env.onError) env.onError(err, name);
+        return reply(failure(env.mode === "remote" ? `The ${name} tool failed on the server. Try again; if it keeps failing, report it at https://github.com/ajaykr089/Editora/issues.` : (err && err.message ? err.message : String(err))));
       }
     }
     return error(-32601, `Method not found: ${method}`);
