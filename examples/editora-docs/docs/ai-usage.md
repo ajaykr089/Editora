@@ -83,7 +83,7 @@ Editora has a [Model Context Protocol](https://modelcontextprotocol.io) server, 
 | Claude (claude.ai and the desktop app) | Settings → Connectors → Add custom connector, then paste `https://mcp.editorakit.dev/mcp` |
 | Cursor | `.cursor/mcp.json`: `{ "mcpServers": { "editora": { "url": "https://mcp.editorakit.dev/mcp" } } }` |
 | VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "http", "url": "https://mcp.editorakit.dev/mcp" } } }` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json`: `{ "mcpServers": { "editora": { "serverUrl": "https://mcp.editorakit.dev/mcp" } } }` |
+| Windsurf | In Cascade's MCP panel, choose **Open MCP config file** and add `{ "mcpServers": { "editora": { "serverUrl": "https://mcp.editorakit.dev/mcp" } } }`, then refresh |
 | Other clients | Add a remote (HTTP) MCP server with the address `https://mcp.editorakit.dev/mcp` |
 
 It needs no sign-in or API key. It serves the components and docs of one commit of the repository, and allows 120 requests a minute from each address.
@@ -107,7 +107,7 @@ Where that goes in each tool:
 | Claude Code | `claude mcp add editora -- npx -y @editora/cli mcp` |
 | Cursor | `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json`), with the `mcpServers` block above |
 | VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "stdio", "command": "npx", "args": ["-y", "@editora/cli", "mcp"] } } }` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json`, with the `mcpServers` block above |
+| Windsurf | In Cascade's MCP panel, choose **Open MCP config file** and add the `mcpServers` block above, then refresh |
 
 It runs in the folder the tool starts it in, reads the same sources the CLI copies (one commit of the repository, checked by hash), and writes files only through `copy_components`. It needs no API key and sends nothing anywhere except the GitHub requests that fetch sources and docs.
 
