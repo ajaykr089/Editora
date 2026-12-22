@@ -1634,6 +1634,7 @@ export class RichTextEditorElement extends ElementBase {
       }
 
       const emitChange = () => {
+        this.contentChangeDebounceTimer = undefined;
         this.emitContentChange(stripEditorUiArtifacts(html));
       };
 
@@ -1715,10 +1716,7 @@ export class RichTextEditorElement extends ElementBase {
     });
     
     this.contentElement.addEventListener('blur', () => {
-      if (this.contentChangeDebounceTimer) {
-        clearTimeout(this.contentChangeDebounceTimer);
-        this.contentChangeDebounceTimer = undefined;
-      }
+      this.dropPendingChange();
       if (this.contentElement) {
         // Flush an edit that was still waiting for the debounce, or one made without an input event;
         // report nothing when the HTML is what content-change last said.
@@ -1731,6 +1729,15 @@ export class RichTextEditorElement extends ElementBase {
       this.updateFloatingToolbar();
       this.updateStatusBar();
     });
+
+    // A shortcut such as Cmd+S leaves the focus here, and the page may read the content next: report a change that is
+    // still waiting for the debounce before anything handles the key.
+    this.contentElement.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!this.contentChangeDebounceTimer || !this.contentElement) return;
+      if (!event.metaKey && !event.ctrlKey && event.key !== 'Escape') return;
+      this.dropPendingChange();
+      this.emitContentChange(getCleanEditorHTML(this.contentElement));
+    }, true);
 
     this.contentElement.addEventListener('keydown', (event: KeyboardEvent) => {
       const accessibility = this.getAccessibilityConfig();
@@ -1767,6 +1774,11 @@ export class RichTextEditorElement extends ElementBase {
 
     this.selectionChangeHandler = updateSelectionInfo;
     document.addEventListener('selectionchange', this.selectionChangeHandler);
+  }
+
+  private dropPendingChange(): void {
+    if (this.contentChangeDebounceTimer) clearTimeout(this.contentChangeDebounceTimer);
+    this.contentChangeDebounceTimer = undefined;
   }
 
   private emitContentChange(html: string): void {
@@ -2102,10 +2114,7 @@ export class RichTextEditorElement extends ElementBase {
     // Any build still loading plugins is now out of date.
     this.buildGeneration += 1;
 
-    if (this.contentChangeDebounceTimer) {
-      clearTimeout(this.contentChangeDebounceTimer);
-      this.contentChangeDebounceTimer = undefined;
-    }
+    this.dropPendingChange();
 
     if (this.contentElement) {
       this.preservedContent = getCleanEditorHTML(this.contentElement);
@@ -2149,6 +2158,8 @@ export class RichTextEditorElement extends ElementBase {
 
   public setContent(html: string): void {
     if (this.contentElement) {
+      // A change still waiting to be reported was typed into the content this replaces.
+      this.dropPendingChange();
       this.contentElement.innerHTML = this.sanitizeLoadedContent(html);
     } else {
       // Not built yet: the build starts from this instead of the markup.

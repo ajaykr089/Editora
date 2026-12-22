@@ -303,11 +303,36 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const isControlled = value !== undefined;
-  const debounceTimerRef = useRef<NodeJS.Timeout>();
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  /** HTML typed but not reported yet: `onChange` waits for a pause in the typing. */
+  const pendingChangeRef = useRef<string | null>(null);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
   // The last HTML this editor reported through onChange. When it comes back as `value`, it is our
   // own echo: the DOM may already be ahead of it (the report is debounced), so it must not be
   // written back, or the newer characters are lost and the caret jumps to the start.
   const lastEmittedRef = useRef<string | null>(null);
+
+  const dropPendingChange = (): void => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = undefined;
+    pendingChangeRef.current = null;
+  };
+
+  /** Report a waiting change now. */
+  const flushPendingChange = (): void => {
+    const html = pendingChangeRef.current;
+    dropPendingChange();
+    if (html === null) return;
+    lastEmittedRef.current = html;
+    onChangeRef.current?.(html);
+  };
+
+  // An editor that is gone reports nothing: a page that swaps editors by `key` usually gives them the same
+  // onChange, which would write the old document's text into the new one.
+  useEffect(() => dropPendingChange, []);
   const pendingHistorySnapshotRef = useRef<{ beforeHTML: string; inputType: string | null; data: string | null; selectionCollapsed: boolean } | null>(null);
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   const pasteInProgressRef = useRef(false);
@@ -392,6 +417,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       // does not reset the caret.
       if (safeValue !== currentHtml) {
         contentRef.current.innerHTML = safeValue;
+        // Typed into the content this just replaced.
+        dropPendingChange();
       }
     }
     setPlaceholderVisualState(contentRef.current, placeholder);
@@ -573,17 +600,12 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       const outputHtml = stripEditorUiArtifacts(html);
       
       // Debounce onChange if performance config specified
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      pendingChangeRef.current = outputHtml;
       if (performanceConfig?.debounceInputMs) {
-        if (debounceTimerRef.current) {
-          clearTimeout(debounceTimerRef.current);
-        }
-        debounceTimerRef.current = setTimeout(() => {
-          lastEmittedRef.current = outputHtml;
-          onChange(outputHtml);
-        }, performanceConfig.debounceInputMs);
+        debounceTimerRef.current = setTimeout(flushPendingChange, performanceConfig.debounceInputMs);
       } else {
-        lastEmittedRef.current = outputHtml;
-        onChange(outputHtml);
+        flushPendingChange();
       }
     };
 
@@ -690,6 +712,15 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       syncAutoHeight(contentRef.current);
     };
 
+    // The app may act on the content next: a click on Save moves the focus out, a shortcut such as Cmd+S does not.
+    // The ref is already empty while React removes the editor, when Chromium sends a blur too.
+    const handleBlurChange = () => {
+      if (contentRef.current) flushPendingChange();
+    };
+    const handleShortcutChange = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.key === 'Escape') flushPendingChange();
+    };
+
     const el = contentRef.current;
     // Enter makes <p>, not the browser's default <div> (the web component does the same).
     const setParagraphSeparator = () => {
@@ -702,11 +733,13 @@ export const EditorContent: React.FC<EditorContentProps> = ({
     el.addEventListener('contextmenu', handleContextMenu);
     el.addEventListener('focus', handleFocusOrBlur);
     el.addEventListener('blur', handleFocusOrBlur);
+    el.addEventListener('blur', handleBlurChange);
+    el.addEventListener('keydown', handleShortcutChange, true);
 
+    // A waiting change stays: this runs on every render, as `onChange` is usually a new function each time.
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+      el.removeEventListener('blur', handleBlurChange);
+      el.removeEventListener('keydown', handleShortcutChange, true);
       el.removeEventListener('focus', setParagraphSeparator);
       el.removeEventListener('beforeinput', handleBeforeInput as EventListener);
       el.removeEventListener('input', handleInput);
