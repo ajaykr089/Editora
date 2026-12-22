@@ -364,7 +364,8 @@ function writeList(list: ListNode, state: State, place: Place, depth = 0, group?
   for (const item of list.items) {
     const box = item.checked === undefined ? '' : checkbox(item.checked, state);
     // The tab after a box goes to the hanging indent. Google Docs puts the box itself there, so it needs a second stop
-    // just after the box; without one the text starts a whole level further in. Apple's preview needs the first one.
+    // just after the box; without one the text starts a whole level further in. The first stop is where the
+    // hanging indent already is, so nothing moves in Word.
     const marker = { style: 'ListParagraph', numId, ilvl: depth, ...(box ? { tabs: [indent, indent + 300] } : {}) };
     let first = true;
     let numbered = false;
