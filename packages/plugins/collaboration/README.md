@@ -124,6 +124,7 @@ The plugin connects to nothing until you tell it where to: pass `websocketUrl` (
 | `provider`     | `WebsocketProvider`                            | created internally                    | Supply your own provider (e.g. pre-connected, or a different transport) instead of letting the plugin create one. |
 | `token`        | `string \| () => string \| Promise<string>`     | none                                  | Sign-in token for a server that checks permissions ([`@editora/collab-server`](../../collab-server)). A function is called again when the server says the token has run out. |
 | `role`         | `'editor' \| 'reviewer' \| 'viewer'`              | read from `token`, else `editor`      | Only needed without a token, for a server that checks roles another way. |
+| `tokenTransport` | `'protocol' \| 'query'`                        | `'protocol'`                          | How the token reaches the server: in the handshake's `Sec-WebSocket-Protocol` header (kept out of URLs and access logs; the server must answer `editora-collab`), or as the `token` query parameter for a server of your own that reads it there. |
 
 ## Permissions: editors, reviewers and viewers
 

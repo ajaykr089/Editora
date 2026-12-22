@@ -52,10 +52,18 @@ export interface CollaborationPluginOptions {
   userColor?: string;
   /**
    * Sign-in for a server that checks who may do what (`@editora/collab-server`, or the hosted service): a token
-   * your backend signs, or a function that fetches one (called again when it expires). Sent to the server as the
-   * `token` query parameter.
+   * your backend signs, or a function that fetches one (called again when it expires). Sent as described under
+   * `tokenTransport`.
    */
   token?: string | (() => string | Promise<string>);
+  /**
+   * How the token reaches the server. `protocol` (the default) sends it in the WebSocket handshake's
+   * `Sec-WebSocket-Protocol` header (offered as `editora-collab` plus `editora-token.<token>`), which proxies and
+   * access logs do not record the way they record URLs; the server must answer with `editora-collab`, as
+   * `@editora/collab-server` does. `query` sends it as the `token` query parameter, for a server of your own that
+   * reads it there.
+   */
+  tokenTransport?: 'protocol' | 'query';
   /**
    * What this user may do. Defaults to the token's `role`, else `editor`. It shapes this client only (a viewer's
    * editor is read-only; reviewers and viewers never start a room's content); the server enforces the real rule.

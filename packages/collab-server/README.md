@@ -79,7 +79,7 @@ const collab = createCollabServer({
 await collab.listen(1234);
 ```
 
-Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws.
+Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws. `token` is read from the handshake header (or the `token` query parameter) for you.
 
 Storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
 
@@ -130,7 +130,7 @@ With a token, the plugin:
 
 - Each room is one Durable Object (`CollabRoom`). Documents are stored in it.
 - Projects are kept in KV. Each project has its own signing secrets, limits, allowed origins and on/off switch.
-- Clients connect to `wss://<host>/v1/<projectId>/<room>?token=...`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`.
+- Clients connect to `wss://<host>/v1/<projectId>/<room>`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`. The Worker passes the room the token's claims, never the token.
 - The admin API lives at `/admin/projects`. Calls need the `ADMIN_TOKEN` secret as a Bearer token. It creates a project (and returns its secret once), reads and updates projects, rotates and retires secrets, deletes projects and reports room stats.
 
 The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`services/collab-cloud`](../../services/collab-cloud).
@@ -144,4 +144,4 @@ The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`service
 - Presence (cursors, names) cannot be faked: the server rewrites each person's name and role from their token.
 - The server cannot stop an editor from doing anything. Editor is the role for people you trust with the document.
 - A reviewer's change that arrives while someone else restructures the same paragraph can, rarely, be refused. Their editor then reloads and they lose about a second of typing.
-- Tokens travel in the URL's query string, as y-websocket sends them. Keep them short-lived, and keep tokens out of your proxy's access logs.
+- The plugin sends the token in the WebSocket handshake's `Sec-WebSocket-Protocol` header, not the URL, so access logs that record URLs do not record tokens. It offers `editora-collab` and `editora-token.<token>`; the server answers `editora-collab`. A `token` query parameter is still accepted, for clients of your own. Keep tokens short-lived either way: a proxy set to log request headers would record them.

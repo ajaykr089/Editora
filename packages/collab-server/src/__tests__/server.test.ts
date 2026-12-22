@@ -37,11 +37,12 @@ const token = (role: CollabRole, name: string, room = 'doc', expiresIn = 600) =>
   createToken(SECRET, { sub: name.toLowerCase(), name, role, room }, { expiresIn });
 
 /** A client in `room` with `token`: resolves when synced, or with the close code when the server closes it. */
-function join(room: string, tokenValue: string | null) {
+function join(room: string, tokenValue: string | null, via: 'query' | 'protocol' = 'query') {
   const doc = new Y.Doc();
   const provider = new WebsocketProvider(url, room, doc, {
     WebSocketPolyfill: WebSocket as unknown as typeof globalThis.WebSocket,
-    params: tokenValue === null ? {} : { token: tokenValue },
+    params: tokenValue === null || via === 'protocol' ? {} : { token: tokenValue },
+    protocols: tokenValue !== null && via === 'protocol' ? ['editora-collab', `editora-token.${tokenValue}`] : [],
     maxBackoffTime: 60_000,
     // Clients in one process would otherwise sync with each other directly, past the server.
     disableBc: true
@@ -97,6 +98,31 @@ describe('sign-in', () => {
     const client = join('doc', await token('editor', 'Ed', 'doc', 1));
     await client.synced;
     expect(await client.closed).toMatchObject({ code: 4401, reason: 'Token expired' });
+  });
+});
+
+describe('token in the handshake header', () => {
+  it('signs in with the token in Sec-WebSocket-Protocol and answers with editora-collab', async () => {
+    const client = join('doc', await token('editor', 'Ann'), 'protocol');
+    await client.synced;
+    expect((client.provider.ws as unknown as WebSocket).protocol).toBe('editora-collab');
+  });
+
+  it('still closes with 4401 (not a failed handshake) when that token is refused', async () => {
+    const expired = await token('editor', 'Ann', 'doc', -10);
+    expect(await join('doc', expired, 'protocol').closed).toMatchObject({ code: 4401 });
+  });
+
+  it('never answers with the protocol that carries the token', async () => {
+    const value = await token('editor', 'Ann');
+    const socket = new WebSocket(`${url}/doc`, [`editora-token.${value}`]);
+    const outcome = await new Promise<string>((resolve) => {
+      socket.on('open', () => resolve(`open:${socket.protocol}`));
+      socket.on('error', (error) => resolve(`error:${error.message}`));
+    });
+    socket.close();
+    // Offered alone it is not answered (and a client then drops the connection): it is never echoed back.
+    expect(outcome).toBe('error:Server sent no subprotocol');
   });
 });
 

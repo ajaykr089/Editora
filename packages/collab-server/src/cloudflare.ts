@@ -20,7 +20,7 @@
  * - `GET /admin/projects/<id>/rooms/<room>`: connections and size of a room that is open now.
  */
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomLimits, type RoomStorage } from './room';
-import { roomAllowed, TokenError, verifyToken, type CollabClaims } from './token';
+import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims } from './token';
 
 // Only what this module uses of the Workers runtime types, so the package needs no @cloudflare/workers-types.
 interface KVNamespace {
@@ -102,11 +102,16 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 /** Accepts a WebSocket only to close it with a code the client can read (an HTTP error tells it nothing). */
-function closedSocket(code: number, reason: string): Response {
+function closedSocket(code: number, reason: string, protocol: string | null = null): Response {
   const pair = new WebSocketPair();
   pair[1].accept();
   pair[1].close(code, reason);
-  return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+  return new Response(null, { status: 101, webSocket: pair[0], headers: protocolHeaders(protocol) } as ResponseInit);
+}
+
+/** The handshake answer naming the subprotocol the client offered (see `tokenFromHandshake`). */
+function protocolHeaders(protocol: string | null): HeadersInit {
+  return protocol ? { 'Sec-WebSocket-Protocol': protocol } : {};
 }
 
 const publicProject = (project: Project) => {
@@ -218,21 +223,22 @@ async function connect(request: Request, env: CollabEnv, projectId: string, room
   if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
     return new Response('This is a WebSocket endpoint.', { status: 426 });
   }
-  if (!room || room.length > MAX_ROOM_NAME || /[\u0000-\u001f]/.test(room)) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'bad room name');
+  const { token, protocol } = tokenFromHandshake(new URL(request.url), request.headers.get('sec-websocket-protocol'));
+  if (!room || room.length > MAX_ROOM_NAME || /[\u0000-\u001f]/.test(room)) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'bad room name', protocol);
   const project = await loadProject(env, projectId);
-  if (!project) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'no such project');
-  if (project.disabled) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'project is disabled');
+  if (!project) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'no such project', protocol);
+  if (project.disabled) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'project is disabled', protocol);
   const origin = request.headers.get('origin');
   if (project.allowedOrigins?.length && origin && !project.allowedOrigins.includes(origin)) {
     return new Response('Origin not allowed', { status: 403 });
   }
   let claims: CollabClaims;
   try {
-    claims = await verifyToken(new URL(request.url).searchParams.get('token') ?? '', project.secrets);
+    claims = await verifyToken(token, project.secrets);
   } catch (error) {
-    return closedSocket(CLOSE.UNAUTHORIZED, error instanceof TokenError ? error.message : 'not signed in');
+    return closedSocket(CLOSE.UNAUTHORIZED, error instanceof TokenError ? error.message : 'not signed in', protocol);
   }
-  if (!roomAllowed(claims.room, room)) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'token does not open this room');
+  if (!roomAllowed(claims.room, room)) return closedSocket(CLOSE.FORBIDDEN_ROOM, 'token does not open this room', protocol);
 
   const stub = env.ROOMS.get(env.ROOMS.idFromName(`${projectId}/${room}`));
   const headers = new Headers(request.headers);
@@ -240,7 +246,12 @@ async function connect(request: Request, env: CollabEnv, projectId: string, room
   headers.set(CLAIMS_HEADER, JSON.stringify(claims));
   headers.set(ROOM_HEADER, encodeURIComponent(room));
   headers.set(LIMITS_HEADER, JSON.stringify(project.limits ?? {}));
-  return stub.fetch(new Request(request.url, { method: 'GET', headers }));
+  // The room needs the claims, not the token: it goes no further than this Worker.
+  if (protocol) headers.set('sec-websocket-protocol', protocol);
+  else headers.delete('sec-websocket-protocol');
+  const url = new URL(request.url);
+  url.searchParams.delete('token');
+  return stub.fetch(new Request(url.toString(), { method: 'GET', headers }));
 }
 
 const worker = {
@@ -381,6 +392,6 @@ export class CollabRoom {
     socket.addEventListener('close', gone);
     socket.addEventListener('error', gone);
     void room.connect(connection, claims).catch(() => connection.close(1011, 'could not load the document'));
-    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+    return new Response(null, { status: 101, webSocket: pair[0], headers: protocolHeaders(request.headers.get('sec-websocket-protocol') === TOKEN_PROTOCOL ? TOKEN_PROTOCOL : null) } as ResponseInit);
   }
 }

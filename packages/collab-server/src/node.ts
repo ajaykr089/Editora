@@ -14,7 +14,7 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomOptions, type RoomStorage } from './room';
-import { roomAllowed, TokenError, verifyToken, type CollabClaims } from './token';
+import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims } from './token';
 
 export interface CollabServerOptions extends RoomOptions {
   /**
@@ -118,7 +118,13 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       }
       response.writeHead(426, { 'content-type': 'text/plain' }).end('This is a WebSocket endpoint.');
     });
-  const wss = new WebSocketServer({ noServer: true, maxPayload: options.limits?.maxMessageBytes ?? 10 * 1024 * 1024 });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: options.limits?.maxMessageBytes ?? 10 * 1024 * 1024,
+    // A client that sent its token in the handshake is answered with the protocol it asked for (and never with
+    // the one carrying the token).
+    handleProtocols: (protocols) => (protocols.has(TOKEN_PROTOCOL) ? TOKEN_PROTOCOL : false)
+  });
 
   const roomFor = (name: string): Room => {
     const timer = idle.get(name);
@@ -194,7 +200,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       connection.close(CLOSE.FORBIDDEN_ROOM, 'bad room name');
       return;
     }
-    const token = url.searchParams.get('token') ?? '';
+    const { token } = tokenFromHandshake(url, request.headers['sec-websocket-protocol']);
     let claims: CollabClaims;
     try {
       claims = options.authenticate ? await options.authenticate(token, name, request) : await verifyToken(token, secrets);

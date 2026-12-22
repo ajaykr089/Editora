@@ -1,6 +1,7 @@
 // The Cloudflare build's parts that run without the Workers runtime: chunked room storage and the admin API.
 import { describe, expect, it } from 'vitest';
 import worker, { durableStorage, type CollabEnv } from '../cloudflare';
+import { createToken } from '../token';
 
 /** Durable Object storage in memory, with the per-call key limit the real one has. */
 function fakeStorage() {
@@ -136,6 +137,28 @@ describe('admin API', () => {
     expect(patched).toMatchObject({ name: 'Acme 2', disabled: true });
     expect((await call(env, 'DELETE', `/admin/projects/${id}`)).status).toBe(200);
     expect((await call(env, 'GET', `/admin/projects/${id}`)).status).toBe(404);
+  });
+
+  it('takes the token from the handshake header and passes the room the claims, not the token', async () => {
+    const env = fakeEnv();
+    const forwarded: Request[] = [];
+    env.ROOMS = {
+      idFromName: (name: string) => name,
+      get: () => ({ fetch: async (request: Request) => (forwarded.push(request), new Response('room')) })
+    } as never;
+    const project = await (await call(env, 'POST', '/admin/projects', { name: 'Acme' })).json();
+    const value = await createToken(project.secret, { sub: 'ann', name: 'Ann', role: 'editor', room: 'doc' });
+    const response = await worker.fetch(
+      new Request(`https://collab.example.com/v1/${project.id}/doc?token=ignored`, {
+        headers: { upgrade: 'websocket', 'sec-websocket-protocol': `editora-collab, editora-token.${value}` }
+      }),
+      env
+    );
+    expect(await response.text()).toBe('room');
+    const [request] = forwarded;
+    expect(request.headers.get('sec-websocket-protocol')).toBe('editora-collab');
+    expect(new URL(request.url).searchParams.has('token')).toBe(false);
+    expect(JSON.parse(request.headers.get('x-editora-claims') ?? '{}')).toMatchObject({ sub: 'ann', role: 'editor' });
   });
 
   it('answers plain HTTP on the connection path with 426', async () => {
