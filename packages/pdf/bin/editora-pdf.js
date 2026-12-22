@@ -127,8 +127,11 @@ try {
   let doc;
   if (format === 'docx') {
     const { readDocx } = await optional('@editora/docx', 'Reading .docx files');
-    const result = await readDocx(await readFile(input));
+    // Tables, because Node has nothing to turn a drawn chart into a picture a PDF can hold.
+    const result = await readDocx(await readFile(input), { charts: 'table', comments: false });
     doc = result.doc;
+    // The file's own page, header and footer, unless the command line says otherwise.
+    if (result.layout) for (const key of ['page', 'margin', 'header', 'footer']) options[key] ??= result.layout[key];
     warnings.push(...result.warnings);
   } else {
     const source = await readFile(input, 'utf8');
