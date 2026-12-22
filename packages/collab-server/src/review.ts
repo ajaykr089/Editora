@@ -123,6 +123,10 @@ function attributesOf(element: Element): string {
  * placeholder line breaks browsers add to hold an empty line open.
  */
 export function canonicalForm(root: Element, endsDocument = true): string {
+  // Rejecting a suggestion unwraps its marker and leaves the text beside it as separate nodes. Merge them first: what
+  // is trimmed at the end of a block must not depend on where a suggestion used to start, or a reviewer marking the
+  // last word before a trailing space as deleted reads as editing the space away.
+  root.normalize();
   const out: string[] = [];
   let run: { marks: string; text: string } | null = null;
   const flush = () => {

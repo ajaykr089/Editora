@@ -58,6 +58,19 @@ describe('update gate', () => {
     expect(attempt(reviewer, `<p>The ${del('Rita', 'quick ')}fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
   });
 
+  it('lets a reviewer suggest deleting the text before a trailing space', () => {
+    // Found by the load test: the space left after the suggestion was trimmed as a block's trailing whitespace, while
+    // the same space inside "fox. " was kept, so the suggestion read as deleting the space.
+    const { attempt } = setup('<p>The quick fox. </p><p>Second line. </p>');
+    expect(attempt(reviewer, `<p>The quick fo${del('Rita', 'x.')} </p><p>Second line. </p>`)).toEqual({ ok: true });
+    expect(attempt(reviewer, (current) => current.replace('Second line. ', `Second ${del('Rita', 'line.')} `))).toEqual({ ok: true });
+  });
+
+  it('still refuses a reviewer deleting a trailing space directly', () => {
+    const { attempt } = setup('<p>The quick fox.</p><p>Second line. x</p>');
+    expect(attempt(reviewer, '<p>The quick fox.</p><p>Second line.x</p>')).toMatchObject({ ok: false });
+  });
+
   it('refuses a reviewer typing without a suggestion', () => {
     const { attempt, server } = setup();
     expect(attempt(reviewer, '<p>The quick brown fox.</p><p>Second line.</p>')).toEqual({
