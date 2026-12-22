@@ -1,3 +1,5 @@
+import { rangeInBlock, readTextBlocks } from '../../shared/blockText';
+import { countWords, findPhrase, readingEase, splitSentences } from './prose';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
@@ -301,15 +303,6 @@ function isEditorReadonly(editor: HTMLElement): boolean {
   return editor.getAttribute('contenteditable') === 'false' || editor.getAttribute('data-readonly') === 'true';
 }
 
-function getEditorPlainText(editor: HTMLElement, normalizeText: (value: string) => string): string {
-  const source = editor.innerText || editor.textContent || '';
-  return normalizeText(source);
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function hashString(value: string): number {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -317,48 +310,6 @@ function hashString(value: string): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
-}
-
-function countWords(text: string): number {
-  const words = text.match(/\b[\w'-]+\b/g);
-  return words ? words.length : 0;
-}
-
-function countSentences(text: string): number {
-  const matches = text.match(/[^.!?]+[.!?]*/g);
-  if (!matches) return 0;
-  return matches.map((part) => part.trim()).filter(Boolean).length;
-}
-
-function countSyllables(word: string): number {
-  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
-  if (!clean) return 0;
-  if (clean.length <= 3) return 1;
-
-  const vowelGroups = clean.match(/[aeiouy]+/g);
-  let count = vowelGroups ? vowelGroups.length : 1;
-
-  if (clean.endsWith('e')) {
-    count -= 1;
-  }
-
-  return Math.max(1, count);
-}
-
-function computeReadabilityScore(text: string): number {
-  const words: string[] = text.match(/\b[\w'-]+\b/g) || [];
-  const wordCount = words.length;
-  if (wordCount === 0) return 100;
-
-  const sentenceCount = Math.max(1, countSentences(text));
-  const syllableCount = words.reduce((total, word) => total + countSyllables(word), 0);
-
-  const score =
-    206.835 -
-    1.015 * (wordCount / sentenceCount) -
-    84.6 * (syllableCount / Math.max(1, wordCount));
-
-  return Number.isFinite(score) ? Math.max(0, Math.min(120, score)) : 0;
 }
 
 function createIssueId(ruleId: string, index: number): string {
@@ -410,14 +361,16 @@ function collectHeadingSet(editor: HTMLElement, normalizeText: (value: string) =
   return set;
 }
 
-function getSentenceCandidates(text: string): string[] {
-  const candidates = text.match(/[^.!?\n]+[.!?]?/g);
-  if (!candidates) return [];
-  return candidates.map((item) => item.trim()).filter(Boolean);
-}
+/** Where a found issue is. Ranges follow the text while people type. */
+const placeByIssue = new WeakMap<ContentRuleIssue, Range>();
+
+const excerptAround = (text: string, start: number, length: number): string =>
+  text.slice(Math.max(0, start - 40), start + length + 40).replace(/\s+/g, ' ').trim();
 
 async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOptions, force = false): Promise<ContentRuleIssue[]> {
-  const text = getEditorPlainText(editor, options.normalizeText);
+  // Code is not prose.
+  const blocks = readTextBlocks(editor, 'pre');
+  const text = blocks.map((block) => options.normalizeText(block.text)).filter(Boolean).join('\n');
   const html = editor.innerHTML;
   const snapshot = `${text.length}:${hashString(text)}:${html.length}:${hashString(html)}`;
 
@@ -429,38 +382,33 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
   scanVersionByEditor.set(editor, nextVersion);
 
   const wordCount = countWords(text);
-  const sentenceCount = countSentences(text);
-  const readabilityScore = computeReadabilityScore(text);
+  const sentences = blocks.flatMap((block) => splitSentences(block.text).map((sentence) => ({ ...sentence, block })));
+  const sentenceCount = sentences.length;
+  const readability = readingEase(text, sentenceCount, editor.closest('[lang]')?.getAttribute('lang') || '');
+  const readabilityScore = readability ?? 100;
 
   const issues: ContentRuleIssue[] = [];
   const labels = options.labels;
 
   if (options.bannedWords.length > 0) {
     let bannedIndex = 0;
-
-    for (const bannedWord of options.bannedWords) {
-      const regex = new RegExp(`\\b${escapeRegex(bannedWord)}\\b`, 'gi');
-      let match = regex.exec(text);
-      while (match && !limitReached(issues, options.maxIssues)) {
-        const located = match[0];
-        pushIssue(
-          issues,
-          {
-            id: createIssueId('banned-word', bannedIndex),
-            ruleId: 'banned-word',
-            severity: 'error',
-            message: `${labels.bannedWordMessage}: "${located}"`,
-            locateText: located,
-            suggestion: 'Replace or remove banned terms.',
-          },
-          options.maxIssues,
-        );
+    blocks.forEach((block) => {
+      const found = options.bannedWords.flatMap((phrase) => findPhrase(block.text, phrase)).sort((left, right) => left.start - right.start);
+      found.forEach(({ start, value }) => {
+        const issue: ContentRuleIssue = {
+          id: createIssueId('banned-word', bannedIndex),
+          ruleId: 'banned-word',
+          severity: 'error',
+          message: `${labels.bannedWordMessage}: "${value}"`,
+          excerpt: excerptAround(block.text, start, value.length),
+          locateText: value,
+          suggestion: 'Replace or remove it.',
+        };
+        placeByIssue.set(issue, rangeInBlock(block, start, value.length));
+        pushIssue(issues, issue, options.maxIssues);
         bannedIndex += 1;
-        match = regex.exec(text);
-      }
-
-      if (limitReached(issues, options.maxIssues)) break;
-    }
+      });
+    });
   }
 
   if (!limitReached(issues, options.maxIssues) && options.requiredHeadings.length > 0) {
@@ -488,32 +436,27 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
   }
 
   if (!limitReached(issues, options.maxIssues)) {
-    const sentences = getSentenceCandidates(text);
     let longSentenceIndex = 0;
-
-    for (const sentence of sentences) {
-      if (limitReached(issues, options.maxIssues)) break;
-      const sentenceWords = countWords(sentence);
-      if (sentenceWords <= options.maxSentenceWords) continue;
-
-      pushIssue(
-        issues,
-        {
-          id: createIssueId('sentence-length', longSentenceIndex),
-          ruleId: 'sentence-length',
-          severity: 'warning',
-          message: `${labels.sentenceLengthMessage} (${sentenceWords}/${options.maxSentenceWords} words)`,
-          excerpt: truncate(sentence, 200),
-          locateText: sentence.slice(0, 64),
-          suggestion: 'Split into shorter sentences for readability.',
-        },
-        options.maxIssues,
-      );
+    sentences.forEach((sentence) => {
+      const words = countWords(sentence.text);
+      if (words <= options.maxSentenceWords) return;
+      const value = sentence.text.trim();
+      const issue: ContentRuleIssue = {
+        id: createIssueId('sentence-length', longSentenceIndex),
+        ruleId: 'sentence-length',
+        severity: 'warning',
+        message: `${labels.sentenceLengthMessage} (${words}/${options.maxSentenceWords} words)`,
+        excerpt: truncate(value, 200),
+        locateText: value.slice(0, 64),
+        suggestion: 'Split it into shorter sentences.',
+      };
+      placeByIssue.set(issue, rangeInBlock(sentence.block, sentence.start + sentence.text.indexOf(value), value.length));
+      pushIssue(issues, issue, options.maxIssues);
       longSentenceIndex += 1;
-    }
+    });
   }
 
-  if (!limitReached(issues, options.maxIssues) && wordCount > 0 && readabilityScore < options.minReadabilityScore) {
+  if (!limitReached(issues, options.maxIssues) && readability !== null && readabilityScore < options.minReadabilityScore) {
     pushIssue(
       issues,
       {
@@ -553,8 +496,9 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
             options.maxIssues,
           );
         }
-      } catch {
-        // Ignore custom rule failures so base auditing remains stable.
+      } catch (error) {
+        // One broken rule does not stop the others.
+        console.error(`[content-rules] The rule "${rule.id}" failed.`, error);
       }
     }
   }
@@ -641,61 +585,32 @@ function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
   panel.style.top = `${top}px`;
 }
 
-function locateTextInEditor(editor: HTMLElement, text: string): boolean {
-  const targetText = text.trim().toLowerCase();
-  if (!targetText) return false;
-
-  const selection = activeSelection();
-  if (!selection) return false;
-
-  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
-  let node = walker.nextNode() as Text | null;
-
-  while (node) {
-    const value = node.data;
-    const index = value.toLowerCase().indexOf(targetText);
-    if (index !== -1) {
-      const range = document.createRange();
-      range.setStart(node, index);
-      range.setEnd(node, Math.min(node.length, index + targetText.length));
-
-      selection.removeAllRanges();
-      selection.addRange(range);
-
-      const parent = node.parentElement;
-      if (parent) {
-        parent.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-      }
-
-      editor.focus({ preventScroll: true });
-      return true;
-    }
-
-    node = walker.nextNode() as Text | null;
-  }
-
-  return false;
-}
-
 function locateIssue(editor: HTMLElement, issue: ContentRuleIssue): boolean {
-  if (issue.selector) {
-    const target = editor.querySelector(issue.selector) as HTMLElement | null;
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-      target.focus({ preventScroll: true });
-      return true;
+  const target = issue.selector ? editor.querySelector<HTMLElement>(issue.selector) : null;
+  let range = placeByIssue.get(issue);
+  if (target) {
+    range = document.createRange();
+    range.selectNodeContents(target);
+  }
+  if (!range || range.collapsed || !editor.contains(range.commonAncestorContainer)) {
+    range = undefined;
+    const text = issue.locateText || issue.excerpt?.replace(/…$/, '').slice(0, 64) || '';
+    for (const block of text ? readTextBlocks(editor) : []) {
+      const [found] = findPhrase(block.text, text);
+      if (found) range = rangeInBlock(block, found.start, found.value.length);
+      if (range) break;
     }
   }
+  if (!range) return false;
 
-  if (issue.locateText && locateTextInEditor(editor, issue.locateText)) {
-    return true;
-  }
-
-  if (issue.excerpt && locateTextInEditor(editor, issue.excerpt.slice(0, 64))) {
-    return true;
-  }
-
-  return false;
+  const start = range.startContainer;
+  const element = start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement;
+  editor.focus({ preventScroll: true });
+  const selection = activeSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range.cloneRange());
+  element?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  return true;
 }
 
 function getIssueById(editor: HTMLElement, issueId: string): ContentRuleIssue | undefined {
@@ -742,9 +657,10 @@ function refreshPanel(editor: HTMLElement): void {
   if (!countEl || !summaryEl || !listEl || !liveEl) return;
 
   const counts = getSeverityCounts(issues);
-  countEl.textContent = String(issues.length);
-  summaryEl.textContent = `${options.labels.summaryPrefix}: ${issues.length} | Error ${counts.error} | Warning ${counts.warning} | Info ${counts.info} | Readability ${metrics.readabilityScore.toFixed(1)}`;
-  liveEl.textContent = `${issues.length} issues. ${counts.error} errors, ${counts.warning} warnings, ${counts.info} info.`;
+  const total = `${issues.length}${issues.length >= options.maxIssues ? '+' : ''}`;
+  countEl.textContent = total;
+  summaryEl.textContent = `${options.labels.summaryPrefix}: ${total} | Error ${counts.error} | Warning ${counts.warning} | Info ${counts.info} | Readability ${metrics.readabilityScore.toFixed(1)}`;
+  liveEl.textContent = `${total} issues. ${counts.error} errors, ${counts.warning} warnings, ${counts.info} info.`;
 
   if (issues.length === 0) {
     listEl.innerHTML = `<li class="rte-content-rules-empty">${escapeHtml(options.labels.noIssuesText)}</li>`;
@@ -1536,7 +1452,7 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
     commands: {
       contentRules: (_args?: unknown, context?: { editorElement?: unknown; contentElement?: unknown }) => {
         const editor = resolveEditorFromContext(context);
-        if (!editor || isEditorReadonly(editor)) return false;
+        if (!editor) return false;
 
         const resolvedOptions = optionsByEditor.get(editor) || options;
         optionsByEditor.set(editor, resolvedOptions);
@@ -1552,7 +1468,7 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
         context?: { editorElement?: unknown; contentElement?: unknown },
       ) => {
         const editor = resolveEditorFromContext(context);
-        if (!editor || isEditorReadonly(editor)) return false;
+        if (!editor) return false;
 
         lastActiveEditor = editor;
 
