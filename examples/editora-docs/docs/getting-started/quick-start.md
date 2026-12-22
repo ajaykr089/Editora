@@ -1,7 +1,7 @@
 ---
 title: Quick Start
-description: Quick bootstrap for Editora in React and web component apps.
-keywords: [quick start, react, web component]
+description: Add Editora, a free WYSIWYG rich text editor, to a React app or a plain HTML page with the web component, in a few minutes.
+keywords: [quick start, wysiwyg editor, rich text editor, react, web component]
 ---
 
 # Quick Start
