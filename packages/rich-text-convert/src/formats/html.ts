@@ -1,4 +1,4 @@
-import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
+import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type CommentRef, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
 import { cssOf, declarations, imageBox, parseAlign, parseColor, parseFont, parseSize, textStyleOf } from '../css';
 import { escapeAttr, escapeText, parseHtml, type HElement, type HNode } from '../html-parser';
 import type { Report } from '../report';
@@ -97,12 +97,19 @@ function innerStyle(element: HElement, outer?: TextStyle): TextStyle | undefined
 }
 
 /** Inline content of `nodes`; whitespace collapses as a browser would show it. */
-export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], link?: Link, pre = false, style?: TextStyle): Inline[] {
+/** `<span data-comment-id>`: how Editora's comments plugin marks the text a comment is about. */
+function commented(element: HElement, outer?: CommentRef[]): CommentRef[] | undefined {
+  const id = element.attrs['data-comment-id'];
+  if (!id || outer?.some((one) => one.id === id)) return outer;
+  return [...(outer ?? []), { id, ...(element.attrs.id ? { anchor: element.attrs.id } : {}) }];
+}
+
+export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], link?: Link, pre = false, style?: TextStyle, comments?: CommentRef[]): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes) {
     if (!isElement(node)) {
       const value = pre ? node : node.replace(/[\t\n\r ]+/g, ' ');
-      if (value) out.push({ type: 'text', text: value, ...(marks.length ? { marks: [...marks] } : {}), ...(style ? { style } : {}), ...(link ? { link } : {}) });
+      if (value) out.push({ type: 'text', text: value, ...(marks.length ? { marks: [...marks] } : {}), ...(style ? { style } : {}), ...(link ? { link } : {}), ...(comments ? { comments } : {}) });
       continue;
     }
     const tag = node.tag;
@@ -115,10 +122,10 @@ export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], 
       if (node.attrs.src) out.push(readImage(node, link));
     } else if (tag === 'a' && node.attrs.href) {
       const next: Link = { href: node.attrs.href, ...(node.attrs.title ? { title: node.attrs.title } : {}) };
-      out.push(...readInlines(node.children, report, marks, next, pre, innerStyle(node, style)));
+      out.push(...readInlines(node.children, report, marks, next, pre, innerStyle(node, style), comments));
     } else {
       const added = [...(MARK_TAGS[tag] ? [MARK_TAGS[tag]] : []), ...styleMarks(node)];
-      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], link, pre, innerStyle(node, style)));
+      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], link, pre, innerStyle(node, style), commented(node, comments)));
     }
   }
   return out;
@@ -325,6 +332,17 @@ export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {})
   let index = 0;
   while (index < inlines.length) {
     const node = inlines[index];
+    if (node.type === 'text' && node.comments?.length && !options.plainText) {
+      const [comment] = node.comments;
+      // One mark around everything the comment covers here, breaks and images in between included.
+      const covered = (item: Inline) => item.type === 'text' && !!item.comments?.some((one) => one.id === comment.id);
+      let end = index + 1;
+      for (let next = end; next < inlines.length && (inlines[next].type !== 'text' || covered(inlines[next])); next += 1) if (covered(inlines[next])) end = next + 1;
+      const group = inlines.slice(index, end).map((item) => (item.type === 'text' ? { ...item, comments: item.comments?.filter((one) => one.id !== comment.id) } : item));
+      html += `<span id="${escapeAttr(comment.anchor ?? `${comment.id}-anchor`)}" class="rte-comment-anchor" data-comment-id="${escapeAttr(comment.id)}">${writeInlines(group, options)}</span>`;
+      index = end;
+      continue;
+    }
     if (node.type === 'text' && node.link) {
       // Group neighbours that share the link into one <a>.
       const group: Inline[] = [];
@@ -416,5 +434,11 @@ function writeBlock(block: Block): string {
 }
 
 export function writeHtml(doc: Doc): string {
-  return writeBlocks(doc.children);
+  // A comment that runs over several paragraphs has a mark in each; only the first may have the id.
+  const ids = new Set<string>();
+  return writeBlocks(doc.children).replace(/<span id="([^"]*)" (?=class="rte-comment-anchor")/g, (match, id: string) => {
+    if (ids.has(id)) return '<span ';
+    ids.add(id);
+    return match;
+  });
 }

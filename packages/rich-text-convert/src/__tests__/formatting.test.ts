@@ -96,3 +96,22 @@ describe('images and tables', () => {
     expect(write(read(html, 'html'), 'html')).toBe(html);
   });
 });
+
+describe('comments', () => {
+  const html = '<p>See <span id="a1" class="rte-comment-anchor" data-comment-id="c1">this <strong>bold</strong> <a href="https://example.com/">link</a></span>.</p>';
+
+  it('keeps the marks of Editora\'s comments plugin in HTML', () => {
+    const doc = read(html, 'html');
+    expect(doc.children[0]).toMatchObject({ children: [{ text: 'See ' }, { text: 'this ', comments: [{ id: 'c1', anchor: 'a1' }] }, { text: 'bold' }, { text: ' ' }, { text: 'link', link: { href: 'https://example.com/' } }, { text: '.' }] });
+    expect(write(doc, 'html')).toBe(html);
+  });
+
+  it('gives an id to the first mark only when a comment runs over paragraphs', () => {
+    const text = (value: string) => ({ type: 'paragraph' as const, children: [{ type: 'text' as const, text: value, comments: [{ id: 'c1' }] }] });
+    expect(write({ type: 'doc', children: [text('a'), text('b')] }, 'html')).toBe('<p><span id="c1-anchor" class="rte-comment-anchor" data-comment-id="c1">a</span></p><p><span class="rte-comment-anchor" data-comment-id="c1">b</span></p>');
+  });
+
+  it('says when a format has no place for them', () => {
+    expect(convert(html, { from: 'html', to: 'markdown' }).warnings).toEqual(['The marks that show which text a comment is about were not kept']);
+  });
+});

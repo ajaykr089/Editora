@@ -99,9 +99,10 @@ export function read(input: unknown, from: Format = detectFormat(input), report 
 /** Say once what a format has no place for: text colours, sizes and fonts, and paragraph alignment. */
 function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Report): void {
   if (to === 'html' || to === 'ast') return;
-  const seen = { style: false, align: false, image: false, link: false };
+  const seen = { comment: false, style: false, align: false, image: false, link: false };
   const inlines = (nodes: Inline[]) => {
     for (const node of nodes) {
+      if (node.type === 'text' && node.comments?.length) seen.comment = true;
       if (node.type === 'text' && node.style && !(to === 'tiptap' && !node.style.color && !node.style.size && !node.style.font && node.marks?.includes('highlight'))) seen.style = true;
       if (node.type === 'image') image(node);
     }
@@ -121,6 +122,7 @@ function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Rep
     }
   };
   visit(doc.children);
+  if (seen.comment) report.warn('The marks that show which text a comment is about were not kept');
   if (seen.link) report.warn('Links on images were not kept');
   if (to === 'lexical' || to === 'slate' || to === 'plate') return;
   if (seen.style && !(to === 'tiptap' && options.tiptap?.textStyle)) report.warn(`Text colours, sizes and fonts were not kept${to === 'tiptap' ? ' (pass tiptap: { textStyle: true } if your editor has the TextStyle extensions)' : ''}`);
@@ -170,7 +172,7 @@ export function convert<T = unknown>(input: unknown, options: ConvertOptions): C
 
 export { Report } from './report';
 export { normalize } from './ast';
-export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast';
+export type { Align, Block, CommentRef, Doc, Inline, Mark, TextStyle } from './ast';
 export type { EditorJsData, EditorJsWriteOptions } from './formats/editorjs';
 export type { LexicalState, LexicalWriteOptions } from './formats/lexical';
 export type { PTBlock } from './formats/portable-text';
