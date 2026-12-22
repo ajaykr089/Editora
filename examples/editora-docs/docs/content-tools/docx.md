@@ -8,10 +8,10 @@ keywords: [editora, docx, word import, word export, docx to html, html to docx, 
 
 # @editora/docx
 
-Read and write Word `.docx` files in the browser or Node, with **no dependencies** (about 17 kB gzipped, plus 4 kB
+Read and write Word `.docx` files in the browser or Node, with **no dependencies** (about 28 kB gzipped, plus 4 kB
 for the optional import and export UI). Both directions use one document tree, so a Word file comes out as real
-headings, nested numbered lists, links, images and merged table cells, and goes back into Word the same way.
-Anything that cannot be carried over is listed in `warnings`.
+headings, nested numbered lists, links, images, merged table cells, colours, sizes and alignment, and goes back into
+Word the same way. Anything that cannot be carried over is listed in `warnings`.
 
 Until now this took two libraries, one per direction (mammoth to read, docx to write), with an HTML step in the
 middle.
@@ -123,7 +123,7 @@ saveButton.addEventListener('click', () => downloadDocx(read(editor.getContent()
 ```
 
 - **The report says what matters.** Content that could not be kept (charts, comments...) is listed. Formatting
-  that was simplified (font sizes, colours, alignment) and structure that was added (headings, lists) get one
+  that was simplified (the body font, heading numbers) and structure that was added (headings, lists) get one
   short line each, so a clean import of a plain file does not look like a failure.
 - **Errors are plain.** Wrong file types, old `.doc` files, password-protected or damaged files and files that are
   too large each get a sentence that says what to do.
@@ -147,7 +147,10 @@ saveButton.addEventListener('click', () => downloadDocx(read(editor.getContent()
 | Hyperlinks, including `HYPERLINK` fields and links to bookmarks | Links |
 | Quote and code paragraph styles | Quotes and code blocks |
 | Tables with header rows and merged cells | Tables with colspan and rowspan |
-| Inline images, with alt text and title | Images (`data:` URLs, or your own URLs via `image`) |
+| Text colour, shading, size and font, where they differ from the document's body text; alignment | Text styles and alignment |
+| Images, with alt text, title, displayed size, side and link | Images (`data:` URLs, or your own URLs via `image`) |
+| Column widths and cell colours | Kept on the table |
+| Bookmarks that links point at | Ids on the heading or paragraph |
 | Footnotes and endnotes | Superscript numbers, with the notes as a numbered list at the end |
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
 | Text boxes, content controls, smart tags | Their content |
@@ -159,14 +162,16 @@ numbers followed by a tab become real lists, and in a document with no heading s
 larger than the body text become headings. The warnings say when this happened; `inferStructure: false` turns it
 off.
 
-Reported in `warnings` rather than dropped silently: text colours, font sizes and alignment, column breaks,
-charts, SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, and EMF and
-WMF images, which browsers cannot show.
+Reported in `warnings` rather than dropped silently: numbers in front of headings, hidden text, column breaks, charts,
+SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, links that could run
+scripts, and EMF/WMF images, which browsers cannot show. The font of the body text is left to your page's own style, and
+the warning names it.
 
 ```js
 const { doc } = await readDocx(bytes, {
   image: async ({ data, contentType, path }) => (await upload(new Blob([data], { type: contentType }))).url,
   trackedChanges: 'accept',      // or 'reject'
+  formatting: true,              // false keeps structure and marks only: no colours, sizes, alignment or widths
   keepEmptyParagraphs: false,    // Word files often use empty paragraphs for spacing
   inferStructure: true,
   maxSize: 100 * 1024 * 1024,              // largest file accepted
@@ -195,13 +200,16 @@ it safe to read files people upload on a server.
 
 ```js
 const { data, warnings } = await writeDocx(doc, {
-  title: 'Quarterly report',
-  author: 'Finance',
-  page: 'a4',                    // or 'letter' (default)
+  title: 'Quarterly report',     // also author, subject and keywords
+  page: 'a4',                    // letter (default), legal, a3, a4, a5, or { width, height } in points
+  orientation: 'landscape',
+  margin: { top: 54, bottom: 54 },   // points; one number sets all four sides
   font: 'Calibri',
   fontSize: 11,
   lang: 'en-GB',
-  loadImage: async (src) => new Uint8Array(await (await fetch(src)).arrayBuffer()),
+  header: { left: 'Example Ltd', right: 'Confidential' },
+  footer: '{page} / {pages}',    // or pageNumbers: true for "Page 1 of 3"
+  baseUrl: 'https://example.com/',   // makes relative links and images full addresses
 });
 ```
 
@@ -214,9 +222,25 @@ The file uses Word's own built-in styles, so it looks and behaves like a documen
 - Quotes, code and code spans use their own styles, a rule is a bordered paragraph, and a page break is a Word page
   break.
 
-Images are loaded from `data:` URLs, and from http(s) URLs with `fetch`; pass `loadImage` to load them yourself. An
-image that cannot be loaded is written as its alt text, with a warning. SVG images are left out (convert them to
-PNG). Code-block languages are not kept, because Word has nowhere to store them; the warning says so.
+Text colours, sizes, fonts and alignment, image sizes and column widths are written too. Task lists become boxes you can
+tick in Word. Right-to-left paragraphs (Arabic, Hebrew) start on the right. Links to `#a-heading` jump to that heading.
+
+**Images** come from `data:`, `blob:` and http(s) URLs, six at a time; pass `loadImage` to load them yourself. PNG, JPEG,
+GIF, BMP and TIFF are embedded as they are. In a browser, SVG, WebP, AVIF and HEIC are converted to PNG when the browser
+can draw them, and phone photos are turned the right way up. In Node, pass `rasterizeImage` to do that (for example
+with sharp):
+
+```js
+import sharp from 'sharp';
+
+await writeDocx(doc, { rasterizeImage: (data) => sharp(data).rotate().png().toBuffer() });
+```
+
+An image that cannot be loaded is written as its alt text, with a warning; what a file really holds is checked, so an
+error page saved as `photo.png` does not become a broken picture. Code-block languages are not kept, because Word has
+nowhere to store them; the warning says so.
+
+A page size Word cannot open, or margins that leave no room for text, throw a `RangeError`.
 
 The same input always gives the same bytes.
 
@@ -225,26 +249,29 @@ The same input always gives the same bytes.
 ```bash
 npx @editora/docx report.docx --to markdown -o report.md
 npx @editora/docx report.docx --to html --images ./images -o report.html
-npx @editora/docx notes.md -o notes.docx --title "Notes"
+npx @editora/docx notes.md -o notes.docx --title "Notes" --page a4 --page-numbers
 ```
 
-A `.docx` input is converted `--to` a format (default `html`); any other input is written as a `.docx`. Formats
+A `.docx` input is converted `--to` a format (default `html`); any other input is written as a `.docx`, with
+images next to it read from disk. Formats
 other than `ast` need `@editora/rich-text-convert` installed next to it. `--reject-changes` rejects tracked
 changes, warnings go to stderr, and `--strict` exits with code 1 when anything was lost. `--help` lists every
 option.
 
 ## Tested
 
-- **Round trips:** for every block and mark the document tree has, writing a `.docx` and reading it back gives
+- **Microsoft's own validator:** the Open XML SDK finds no error in the files it writes, including 132 real Word files
+  that were read and written back.
+- **LibreOffice** opens all of them, and Apple's Quick Look shows the samples.
+- **Real files in:** of 148 files from the Apache POI and mammoth test collections, 132 are read. The other 16 are
+  password-protected, damaged or cut short on purpose, and are turned away with a `DocxError`.
+- **Round trips:** for every block, mark and style the document tree has, writing a `.docx` and reading it back gives
   the same document.
-- **Schema:** the parts it writes validate against the official ISO/IEC 29500 transitional and OPC schemas.
-- **Other tools:** mammoth and macOS `textutil` read the files it writes; it reads files from the `docx` library
-  and from `textutil`, plus hand-written Word markup for list styles, fields, content controls and bookmarks.
 - **Damaged files:** 150 files with random damage, plus files cut short, either read or throw a `DocxError`.
-- **Size:** a 100-page report is written in about 0.2 s and read in about 0.4 s on a laptop.
+- **Size:** a long document (8,400 blocks) is written in about 0.4 s and read in about 0.7 s on a laptop.
 
-Not yet checked by opening the files in Microsoft Word, LibreOffice or Google Docs. If a file reads or opens wrongly,
-please [open an issue](https://github.com/ajaykr089/Editora/issues) with the file attached.
+Not tested by hand in Microsoft Word itself or in Google Docs. If a file reads or opens wrongly, please
+[open an issue](https://github.com/ajaykr089/Editora/issues) with the file attached.
 
 ## See also
 

@@ -1,10 +1,9 @@
 # @editora/docx
 
-Read and write Word `.docx` files, in the browser or Node, with **no dependencies** (about 17 kB gzipped, plus 4 kB
-for the optional import/export UI). Both
-directions use one document tree, so a Word file comes out as real headings, nested numbered lists, links, images
-and merged table cells, and goes back into Word the same way. Anything that cannot be carried over is listed in
-`warnings`.
+Read and write Word `.docx` files, in the browser or Node, with **no dependencies** (about 28 kB gzipped, plus 4 kB
+for the optional import/export UI). Both directions use one document tree, so a Word file comes out as real headings,
+nested numbered lists, links, images, merged table cells, colours, sizes and alignment, and goes back into Word the
+same way. Anything that cannot be carried over is listed in `warnings`.
 
 Together with [@editora/rich-text-convert](../rich-text-convert) it converts Word files to and from Tiptap,
 ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown.
@@ -44,7 +43,7 @@ saveButton.addEventListener('click', () => downloadDocx(read(editor.getContent()
 ```
 
 - **The report says what matters.** Content that could not be kept (charts, comments...) is listed. Formatting that
-  was simplified (font sizes, colours, alignment) and structure that was added (headings, lists) get one short line
+  was simplified (the body font, heading numbers) and structure that was added (headings, lists) get one short line
   each, so a clean import of a plain file does not look like a failure.
 - **Errors are plain.** Wrong file types, old `.doc` files, password-protected or damaged files and files that are
   too large each get a sentence that says what to do.
@@ -68,12 +67,15 @@ and HTML dropped on the editor still reach it.
 | Bold, italic, underline, strike, subscript, superscript, highlight; Strong/Emphasis styles; monospace fonts | Marks (monospace becomes code) |
 | Hyperlinks, including `HYPERLINK` fields and links to bookmarks | Links |
 | Quote and code paragraph styles | Quotes and code blocks |
-| Tables with header rows, `gridSpan` and vertical merges | Tables with colspan and rowspan |
-| Inline images, with alt text and title | Images (`data:` URLs, or your own URLs via `image`) |
+| Tables with header rows (marked as repeating, or styled as a first row), `gridSpan` and vertical merges | Tables with colspan and rowspan |
+| Text colour, shading, size and font, where they differ from the document's body text; alignment | Text styles and alignment |
+| Images, with alt text, title, displayed size, side and link | Images (`data:` URLs, or your own URLs via `image`) |
+| Column widths and cell colours | Kept on the table |
+| Bookmarks that links point at | Ids on the heading or paragraph |
 | Footnotes and endnotes | Superscript numbers, with the notes as a numbered list at the end |
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
 | Text boxes, content controls, smart tags | Their content |
-| ☐/☑ at the start of list items | Task-list checkboxes |
+| ☐/☑ at the start of list items, and Word's clickable check boxes | Task-list checkboxes |
 | Page breaks, "Page break before" (on a paragraph or its style), next-page section breaks | Page breaks |
 
 Files with no structure at all (from Pages, TextEdit, or written by hand) get it inferred: typed bullets and numbers
@@ -83,14 +85,16 @@ the body text become headings. The warnings say when this happened; `inferStruct
 Lists that use list styles (`numStyleLink`, common in company templates), numbering inherited from paragraph
 styles, and level overrides that restart or reformat a list are all followed.
 
-Reported in `warnings` rather than dropped silently: text colours, font sizes and alignment, column breaks, charts,
-SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, and EMF/WMF images,
-which browsers cannot show.
+Reported in `warnings` rather than dropped silently: numbers in front of headings, hidden text, column breaks, charts,
+SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, links that could run
+scripts, and EMF/WMF images, which browsers cannot show. The font of the body text is left to your page's own style, and
+the warning names it.
 
 ```js
 const { doc } = await readDocx(bytes, {
   image: async ({ data, contentType, path }) => (await upload(new Blob([data], { type: contentType }))).url,
   trackedChanges: 'accept',      // or 'reject'
+  formatting: true,              // false keeps structure and marks only: no colours, sizes, alignment or widths
   keepEmptyParagraphs: false,    // Word files often use empty paragraphs for spacing
   inferStructure: true,
   maxSize: 100 * 1024 * 1024,              // largest file accepted
@@ -117,13 +121,16 @@ embedded files that are not read cost nothing.
 
 ```js
 const { data, warnings } = await writeDocx(doc, {
-  title: 'Quarterly report',
-  author: 'Finance',
-  page: 'a4',                    // or 'letter' (default)
+  title: 'Quarterly report',     // also author, subject and keywords
+  page: 'a4',                    // letter (default), legal, a3, a4, a5, or { width, height } in points
+  orientation: 'landscape',
+  margin: { top: 54, bottom: 54 },   // points; one number sets all four sides
   font: 'Calibri',
   fontSize: 11,
   lang: 'en-GB',
-  loadImage: async (src) => new Uint8Array(await (await fetch(src)).arrayBuffer()),
+  header: { left: 'Example Ltd', right: 'Confidential' },
+  footer: '{page} / {pages}',    // or pageNumbers: true for "Page 1 of 3"
+  baseUrl: 'https://example.com/',   // makes relative links and images full addresses
 });
 ```
 
@@ -133,51 +140,65 @@ that renumbers when items move. Links work, and images are embedded at their rea
 Tables have a repeating header row and merged cells. Quotes, code and code spans use their own styles, a rule is
 a bordered paragraph, and a page break is a Word page break.
 
-Images are loaded from `data:` URLs, and from http(s) URLs with `fetch`; pass `loadImage` to load them yourself. An
-image that cannot be loaded is written as its alt text, with a warning. SVG images are left out (convert them to PNG).
-Code-block languages are not kept, because Word has nowhere to store them; the warning says so.
+Text colours, sizes, fonts and alignment, image sizes and column widths are written too. Task lists become boxes you can
+tick in Word. Right-to-left paragraphs (Arabic, Hebrew) start on the right. Links to `#a-heading` jump to that heading.
+
+**Images** come from `data:`, `blob:` and http(s) URLs, six at a time; pass `loadImage` to load them yourself. PNG, JPEG,
+GIF, BMP and TIFF are embedded as they are. In a browser, SVG, WebP, AVIF and HEIC are converted to PNG when the browser
+can draw them, and phone photos are turned the right way up. In Node, pass `rasterizeImage` to do that (for example
+with sharp):
+
+```js
+import sharp from 'sharp';
+
+await writeDocx(doc, { rasterizeImage: (data) => sharp(data).rotate().png().toBuffer() });
+```
+
+An image that cannot be loaded is written as its alt text, with a warning; what a file really holds is checked, so an
+error page saved as `photo.png` does not become a broken picture. Code-block languages are not kept, because Word has
+nowhere to store them; the warning says so.
+
+A page size Word cannot open, or margins that leave no room for text, throw a `RangeError`.
 
 ## CLI
 
 ```bash
 npx @editora/docx report.docx --to markdown -o report.md
 npx @editora/docx report.docx --to html --images ./images -o report.html
-npx @editora/docx notes.md -o notes.docx --title "Notes"
+npx @editora/docx notes.md -o notes.docx --title "Notes" --page a4 --page-numbers
 ```
 
-Formats other than `ast` need `@editora/rich-text-convert` installed next to it. Warnings go to stderr; `--strict`
+Images next to a Markdown or HTML file are read from disk. `--help` lists every option (page size, landscape, margins,
+header, footer, fonts...). Formats other than `ast` need `@editora/rich-text-convert` installed next to it. Warnings go to stderr; `--strict`
 exits with code 1 when anything was lost.
 
 ## Tested
 
-- **Round trips:** for every block and mark the document tree has, writing a `.docx` and reading it back gives the
+- **Microsoft's own validator:** the Open XML SDK (Microsoft 365 rules) finds no error in the sample files, in 19 awkward
+  documents (empty and nested tables, deep mixed lists, odd characters and links, right-to-left text, oversized images...)
+  or in 132 real Word files that were read and written back. The parts also validate against the ISO/IEC 29500
+  schemas, except the check boxes, which are a Word 2010 extension.
+- **LibreOffice** opens all of those files and turns them into PDF, and **Apple's** Quick Look shows the samples.
+- **Real files in:** of 148 files from the Apache POI and mammoth test collections, 132 are read. The other 16 are
+  password-protected, damaged or cut short on purpose, and are turned away with a `DocxError`.
+- **Round trips:** for every block, mark and style the document tree has, writing a `.docx` and reading it back gives the
   same document. The same input always gives the same bytes.
-- **Schema:** the document, styles, numbering and settings parts, the content types, the relationships and the
-  app properties validate against the official ISO/IEC 29500 transitional and OPC schemas (`xmllint`). That covers
-  drawings, nested tables, merged cells, deep lists, Unicode and emoji. (`core.xml` was not checked, because its
-  schema imports the Dublin Core schemas from the web.)
-- **Other tools reading our files:** mammoth reads them as the same document, except list start numbers, which
-  mammoth never outputs. macOS `textutil` opens all of them.
-- **Our reader on other tools' files:** files from the `docx` library (numbering, footnotes, merges, tracked
-  changes, images) and from macOS `textutil` (no styles at all). Hand-written Word markup covers list styles, level
-  overrides, `HYPERLINK` and other fields, content controls, symbols and bookmarks.
 - **Damaged files:** 150 files with random byte damage, plus files cut short at many points, all either read or
   throw a `DocxError`, never anything else.
-- **Size:** a 100-page report (1,650 blocks) is written in about 0.2 s and read in about 0.4 s on a laptop.
-- **Browser:** the demo imports and exports with a real Editora editor in Chrome, including drag and drop, error
-  cards, Escape to close, dark mode and phone width. The UI also has jsdom tests.
+- **Size:** a long document (8,400 blocks) is written in about 0.4 s and read in about 0.7 s on a laptop.
+- **Browser:** the demo imports and exports with a real Editora editor in Chrome, including drag and drop, image
+  conversion, error cards, Escape to close, dark mode and phone width. The UI also has jsdom tests.
 
-**Not yet done:** opening the files in Microsoft Word, LibreOffice and Google Docs. To check them, run
+**Not tested by hand:** Microsoft Word itself and Google Docs. The validator applies Microsoft's rules for the format, but
+it does not show how a page looks. To look for yourself, run
 
 ```bash
 npm run build -w @editora/docx -w @editora/rich-text-convert
 node packages/docx/scripts/make-samples.mjs
 ```
 
-and open the six files in `packages/docx/samples-out/`. For each one, check that it opens without a repair prompt;
-headings appear in the navigation pane; lists renumber when you add an item; links open; images show at a sensible
-size; and merged table cells and the header row look right. Please report any file that reads or opens wrongly,
-with the file attached.
+and open the eight files in `packages/docx/samples-out/`. If a file reads or opens wrongly, please
+[open an issue](https://github.com/ajaykr089/Editora/issues) with the file attached.
 
 ## Demo
 
