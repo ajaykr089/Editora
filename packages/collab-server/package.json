@@ -1,6 +1,6 @@
 {
   "name": "@editora/collab-server",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Sync server for Editora's collaboration plugin with signed-token sign-in and server-side permissions: viewers read, reviewers can only suggest and comment, editors edit. Runs on Node or Cloudflare Workers.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

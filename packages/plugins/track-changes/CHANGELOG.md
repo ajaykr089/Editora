@@ -1,5 +1,13 @@
 # @editora/track-changes
 
+## 1.1.1
+
+### Patch Changes
+
+- 9745a7f: The README explains how to make the reviewer role enforced, by syncing through `@editora/collab-server` with `author` set to the name in the user's token.
+- Updated dependencies [edf81d3]
+  - @editora/core@1.6.2
+
 ## 1.1.0
 
 ### Minor Changes
