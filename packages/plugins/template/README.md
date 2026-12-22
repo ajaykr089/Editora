@@ -14,11 +14,10 @@ Template plugin for Editora rich text editor.
 
 ## What It Does
 
-- Opens a template picker dialog from the toolbar.
-- Supports category and search filtering.
-- Supports insert mode and replace mode.
-- Sanitizes template HTML with `dompurify` before insertion.
-- Records DOM transactions for undo/redo integration.
+- Opens a template picker with search, categories and a preview.
+- Inserts the template at the cursor, or replaces the document (it asks first when there is something in it).
+- Each of the two is one undo step.
+- Sanitizes template HTML before showing it and before inserting it. Formatting, tables, images, links and alignment are kept.
 
 ## Installation
 
@@ -76,6 +75,7 @@ addCustomTemplate(invoiceTemplate);
 
 ## Notes
 
-- HTML is sanitized before insertion.
-- Script tags and unsafe attributes are stripped.
+- Scripts, event handlers, `javascript:` links, style sheets and form controls are removed from templates.
+- In a list, the template goes after the list; in a table cell, it goes into the cell.
+- `{{ placeholders }}` are inserted as text. Filling them in is up to your app or the merge tag plugin.
 - Template insertion works in both React wrapper and web component editors.

@@ -93,15 +93,16 @@ This plugin does not expose plugin-level runtime config. Template data can be ex
 
 ## Behavior
 
-- Supports category and search filtering
-- Supports insert/replace style content flows
-- Applies sanitization before insertion
+- Search, categories and a preview of the selected template
+- Inserts at the cursor, or replaces the document after asking; each is one undo step
+- In a list the template goes after the list; in a table cell it goes into the cell
+- Sanitizes templates before showing them and before inserting them
 
 ## Security Notes
 
 - Sanitization is DOMPurify-based
-- Script-like content is stripped
-- Keep sanitize flow enabled for untrusted template sources
+- Scripts, event handlers, `javascript:` links, style sheets and form controls are removed; formatting, tables, images and links are kept
+- Sanitization is always on, for the preview as well as for the document, and template names are only shown as text
 
 ## Validation Checklist
 
