@@ -56,7 +56,7 @@ Editora is also **young and has a small community**. If you need a decade of bat
 ## When to choose something else
 
 - **You need a deeply customised, schema-driven editor** such as a Notion-style block editor. Tiptap (on ProseMirror) or Lexical give you finer control over the document model.
-- **You need a hosted collaboration service, AI features, or a support contract.** Commercial vendors sell exactly that. Editora's collaboration plugin uses Yjs and you run the sync server yourself.
+- **You need a hosted collaboration service, AI features, or a support contract.** Commercial vendors sell exactly that. Editora's collaboration plugin uses Yjs and you run the sync server yourself, and its [paid help](../support.md#paid-help-for-your-team) comes from one maintainer rather than a support team.
 - **Your risk tolerance is low.** TinyMCE, CKEditor, Quill and ProseMirror-based editors have years of production history and very large user bases. Editora does not yet.
 - **You already depend on one of them happily.** Switching has a cost, and "free" is not a good enough reason on its own.
 

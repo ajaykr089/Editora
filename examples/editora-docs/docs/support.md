@@ -31,14 +31,16 @@ Please don't open a public issue.
 
 If your team needs someone to do the work, or to answer first, email
 **[support@editorakit.dev](mailto:support@editorakit.dev)**. You get a reply within two working days with a plan and
-a price. This covers:
+a fixed price. There is no price list: every job is quoted on its own, the quote is free, and nothing is owed until
+you accept it. This covers:
 
 - **Integration help:** the editor or the UI kit set up in your React, Next.js, Vue or plain HTML app, with your
   plugins and your theme.
 - **Migration** from TinyMCE, CKEditor, Quill or Tiptap, including your stored content. The
   [editor comparisons](./getting-started/alternatives.md) show how Editora lines up with each.
 - **Custom plugins, components and themes** built to your spec.
-- **Priority support:** a monthly plan, with your questions answered and your bugs fixed first.
+- **Priority support:** a monthly plan, priced for your team, with your questions answered and your bugs fixed
+  first.
 
 Say what you are building, which framework it uses, what you need and by when. Sponsorship and other business
 questions go to the same address. See also the [support page](https://editorakit.dev/support/).

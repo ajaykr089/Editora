@@ -23,7 +23,7 @@ Please don't open a public issue. See [SECURITY.md](SECURITY.md) to report it pr
 
 If your team needs someone to do the work, or to answer first, email
 **[support@editorakit.dev](mailto:support@editorakit.dev)**. We reply within two working days with a plan and a
-price. This covers:
+fixed price. Every job is quoted on its own; the quote is free. This covers:
 
 - integration help: the editor or the UI kit set up in your app, with your plugins and theme
 - migration from TinyMCE, CKEditor, Quill or Tiptap, including stored content

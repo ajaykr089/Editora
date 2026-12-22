@@ -9,21 +9,25 @@ const paid = [
     title: "Integration help",
     body: "Set up the editor or the UI kit in your React, Next.js, Vue or plain HTML app, with your plugins and your theme.",
     subject: "Integration help",
+    price: "Quoted per job",
   },
   {
     title: "Migration",
     body: "Move from TinyMCE, CKEditor, Quill or Tiptap to Editora, including your stored content and custom buttons.",
     subject: "Migration",
+    price: "Quoted per job",
   },
   {
     title: "Custom plugins and components",
     body: "A toolbar button, a content type, a component or a theme built to your spec, for your product.",
     subject: "Custom plugin or component",
+    price: "Quoted per job",
   },
   {
     title: "Priority support",
     body: "A monthly plan: your questions answered first and your bugs fixed first, by email.",
     subject: "Priority support",
+    price: "Monthly, quoted for your team",
   },
 ];
 
@@ -79,13 +83,14 @@ export default function Support() {
       <section className="support-section" aria-labelledby="paid-help">
         <h2 id="paid-help">Paid help for your team</h2>
         <p className="support-intro">
-          Tell us what you need and we reply within two working days with a plan and a price. Write to{" "}
+          There is no price list: every job is quoted on its own, because no two apps are the same. Write to{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, or pick one:
         </p>
         <ul className="support-grid">
           {paid.map((p) => (
-            <li key={p.title} className="support-card">
+            <li key={p.title} className="support-card paid">
               <h3>{p.title}</h3>
+              <p className="support-price">{p.price}</p>
               <p>{p.body}</p>
               <a className="text-link" href={supportMail(p.subject)}>
                 Email about {p.title.toLowerCase()} <ArrowRight />
@@ -93,6 +98,23 @@ export default function Support() {
             </li>
           ))}
         </ul>
+        <ol className="support-steps" aria-label="How a quote works">
+          <li>
+            <span>
+              <strong>You email</strong> what you need.
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Within two working days</strong> you get a plan and a fixed price. The quote is free.
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Work starts</strong> only once you accept it. Nothing is owed before then.
+            </span>
+          </li>
+        </ol>
         <div className="support-note">
           <h3>What to put in your email</h3>
           <ul>

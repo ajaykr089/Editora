@@ -34,7 +34,7 @@ This page is on Editora's own docs, and Editora is one of the options. We say wh
 
 If the reason is "I don't want to build the UI" or "I don't want to pay for comments", [Editora](../intro.md) is the most direct alternative. It is **MIT like Tiptap**, but a **finished editor**: toolbar, dialogs, tables, media manager, [find and replace](../plugins/find-replace.md), [comments](../plugins/comments.md), track changes and version diff all ship in the free [plugin packages](../editor/plugins/index.md). So does [Yjs collaboration](../guide/features.md#collaboration-and-quality), with a sync server you run. [DOCX import and export](../content-tools/docx.md) and [accessible PDF export](../content-tools/pdf.md) are free packages too.
 
-**Migrating from Tiptap**: if you store HTML, it loads as it is. If you store ProseMirror JSON, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts it to HTML and reports anything it could not keep, such as custom nodes.
+**Migrating from Tiptap**: if you store HTML, it loads as it is. If you store ProseMirror JSON, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts it to HTML and reports anything it could not keep, such as custom nodes. The maintainer also does migrations as paid work, [quoted per job](../support.md#paid-help-for-your-team).
 
 **Where Tiptap is better**: custom node types with a strict schema, a much larger extension ecosystem and community, a stable API used by many large products, and a company offering hosted services and support. Editora is young and small (about a thousand npm downloads a week).
 

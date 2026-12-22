@@ -80,7 +80,7 @@ TinyMCE is closer to CKEditor 5 than to Quill: a large, full-featured editor, GP
 <editora-editor plugins="bold italic list link table" toolbar-items="bold italic | bullist numlist | link table"></editora-editor>
 ```
 
-The honest caveat: Quill and CKEditor are both far more widely used. Editora is new, its community is small, and there is no paid support. Try it with your own content before switching.
+The honest caveat: Quill and CKEditor are both far more widely used. Editora is new, its community is small, and paid help comes from one maintainer rather than a support team. Try it with your own content before switching; migration and integration help is [quoted per job](../support.md#paid-help-for-your-team).
 
 ## Related comparisons
 

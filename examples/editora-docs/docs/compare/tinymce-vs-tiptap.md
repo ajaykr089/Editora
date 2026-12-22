@@ -142,7 +142,7 @@ export function PostEditor() {
 }
 ```
 
-To be fair about the trade-off: Editora is **much newer and much smaller** than either (about a thousand npm downloads a week). It has no paid support contract and no hosted collaboration service. If those matter more than the license, TinyMCE or Tiptap is the safer choice. If you are leaving Tiptap, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts ProseMirror JSON to HTML and reports anything it could not keep.
+To be fair about the trade-off: Editora is **much newer and much smaller** than either (about a thousand npm downloads a week). It has no hosted collaboration service, and paid help comes from one maintainer, [quoted per job](../support.md#paid-help-for-your-team), rather than a support contract. If those matter more than the license, TinyMCE or Tiptap is the safer choice. If you are leaving Tiptap, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts ProseMirror JSON to HTML and reports anything it could not keep. Migrations from either editor can also be done for you as paid work.
 
 ## Related comparisons
 
