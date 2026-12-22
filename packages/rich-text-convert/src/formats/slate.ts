@@ -1,4 +1,5 @@
-import { normalizeInlines, paragraph, type Block, type Doc, type Inline, type Link, type Mark, type TableCellNode } from '../ast';
+import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
+import { imageBox, parseAlign, parseColor, parseFont, parseSize } from '../css';
 import type { Report } from '../report';
 
 /**
@@ -34,20 +35,39 @@ const NAMES = {
 
 const isText = (node: SlateNode) => typeof node.text === 'string' && !node.type;
 
+/** Leaf formatting under the keys Plate's font plugins use (Slate itself has no convention). */
+const leafStyle = (node: SlateNode): TextStyle | undefined =>
+  cleanStyle({ color: parseColor(node.color), background: parseColor(node.backgroundColor), size: parseSize(node.fontSize), font: parseFont(node.fontFamily) });
+
+const image = (node: SlateNode, link?: Link): ImageNode => ({
+  type: 'image',
+  src: String(node.url ?? node.src ?? ''),
+  ...(node.alt ? { alt: String(node.alt) } : {}),
+  ...imageBox({}, { width: node.width, height: node.height }),
+  ...alignOf(node),
+  ...(link ? { link } : {}),
+});
+
+function alignOf(node: SlateNode): { align?: Align } {
+  const align = parseAlign(node.align ?? node.textAlign);
+  return align && align !== 'left' ? { align } : {};
+}
+
 function readInlines(nodes: SlateNode[] = [], report: Report, link?: Link): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes) {
     if (isText(node)) {
       const marks = Object.keys(LEAF_MARKS).filter((key) => node[key] === true).map((key) => LEAF_MARKS[key]);
+      const style = leafStyle(node);
       // Soft breaks are newlines inside text.
       String(node.text).split('\n').forEach((part, index) => {
         if (index > 0) out.push({ type: 'break' });
-        out.push({ type: 'text', text: part, ...(marks.length ? { marks: [...new Set(marks)] } : {}), ...(link ? { link } : {}) });
+        out.push({ type: 'text', text: part, ...(marks.length ? { marks: [...new Set(marks)] } : {}), ...(style ? { style } : {}), ...(link ? { link } : {}) });
       });
     } else if (node.type === 'link' || node.type === 'a') {
       out.push(...readInlines(node.children, report, { href: String(node.url ?? node.href ?? ''), ...(node.title ? { title: String(node.title) } : {}) }));
     } else if (node.type === 'image' || node.type === 'img') {
-      out.push({ type: 'image', src: String(node.url ?? node.src ?? ''), ...(node.alt ? { alt: String(node.alt) } : {}) });
+      out.push(image(node, link));
     } else if (node.type === 'mention') {
       out.push({ type: 'text', text: `@${String(node.value ?? node.character ?? '')}` });
     } else if (node.children) {
@@ -70,10 +90,10 @@ function readBlocks(nodes: SlateNode[] = [], report: Report): Block[] {
     }
     if (type === 'paragraph' || type === 'p') {
       const inlines = readInlines(node.children, report);
-      out.push(inlines.length === 1 && inlines[0].type === 'image' ? inlines[0] : paragraph(inlines));
+      out.push(inlines.length === 1 && inlines[0].type === 'image' ? { ...inlines[0], ...alignOf(node) } : { ...paragraph(inlines), ...alignOf(node) });
     } else if (HEADINGS.includes(type) || /^h[1-6]$/.test(type)) {
       const level = HEADINGS.includes(type) ? HEADINGS.indexOf(type) + 1 : Number(type[1]);
-      out.push({ type: 'heading', level: level as 1, children: readInlines(node.children, report) });
+      out.push({ type: 'heading', level: level as 1, children: readInlines(node.children, report), ...alignOf(node) });
     } else if (type === 'block-quote' || type === 'blockquote') {
       const children = node.children ?? [];
       out.push({ type: 'blockquote', children: children.every((child) => isText(child) || ['link', 'a'].includes(String(child.type))) ? [paragraph(readInlines(children, report))] : readBlocks(children, report) });
@@ -115,7 +135,7 @@ function readBlocks(nodes: SlateNode[] = [], report: Report): Block[] {
     } else if (type === 'page-break' || type === 'pageBreak' || type === 'page_break') {
       out.push({ type: 'pageBreak' });
     } else if (type === 'image' || type === 'img') {
-      out.push({ type: 'image', src: String(node.url ?? node.src ?? ''), ...(node.alt ? { alt: String(node.alt) } : {}) });
+      out.push(image(node));
     } else if (type === 'table') {
       out.push({
         type: 'table',
@@ -127,9 +147,14 @@ function readBlocks(nodes: SlateNode[] = [], report: Report): Block[] {
             if (cell.type === 'th' || cell.header === true) result.header = true;
             const colspan = Number(cell.colSpan ?? cell.colspan ?? 1);
             if (colspan > 1) result.colspan = colspan;
+            const rowspan = Number(cell.rowSpan ?? cell.rowspan ?? 1);
+            if (rowspan > 1) result.rowspan = rowspan;
+            const background = parseColor(cell.background ?? cell.backgroundColor);
+            if (background) result.background = background;
             return result;
           }),
         })),
+        ...(Array.isArray(node.colSizes) ? { widths: node.colSizes.map((width) => Math.round(Number(width) || 0)) } : {}),
       });
     } else if (node.children) {
       report.warn(`Unsupported element "${type}" was unwrapped`);
@@ -150,8 +175,15 @@ export function readSlate(input: SlateNode[] | { children: SlateNode[] }, report
 function leaf(node: Extract<Inline, { type: 'text' }>): SlateNode {
   const out: SlateNode = { text: node.text };
   for (const mark of node.marks ?? []) out[WRITE_MARKS[mark]] = true;
+  if (node.style?.color) out.color = node.style.color;
+  if (node.style?.background) out.backgroundColor = node.style.background;
+  if (node.style?.size) out.fontSize = `${node.style.size}pt`;
+  if (node.style?.font) out.fontFamily = node.style.font;
   return out;
 }
+
+const alignProps = (block: { align?: Align }) => (block.align ? { align: block.align } : {});
+const imageProps = (node: ImageNode) => ({ url: node.src, ...(node.alt ? { alt: node.alt } : {}), ...(node.width ? { width: node.width } : {}), ...(node.height ? { height: node.height } : {}) });
 
 function writeInlines(inlines: Inline[], flavor: SlateFlavor): SlateNode[] {
   const names = NAMES[flavor];
@@ -177,7 +209,7 @@ function writeInlines(inlines: Inline[], flavor: SlateFlavor): SlateNode[] {
       const previous = out[out.length - 1];
       if (previous && typeof previous.text === 'string') previous.text += '\n';
       else out.push({ text: '\n' });
-    } else out.push({ type: names.img, url: node.src, ...(node.alt ? { alt: node.alt } : {}), children: [{ text: '' }] });
+    } else out.push({ type: names.img, ...imageProps(node), children: [{ text: '' }] });
   }
   // Every element needs a text child, and inline elements need text around them.
   if (out.length === 0 || out[0].type) out.unshift({ text: '' });
@@ -191,10 +223,10 @@ function writeBlocks(blocks: Block[], flavor: SlateFlavor, report: Report): Slat
   for (const block of blocks) {
     switch (block.type) {
       case 'paragraph':
-        out.push({ type: names.p, children: writeInlines(block.children, flavor) });
+        out.push({ type: names.p, ...alignProps(block), children: writeInlines(block.children, flavor) });
         break;
       case 'heading':
-        out.push({ type: flavor === 'plate' ? `h${block.level}` : HEADINGS[block.level - 1], children: writeInlines(block.children, flavor) });
+        out.push({ type: flavor === 'plate' ? `h${block.level}` : HEADINGS[block.level - 1], ...alignProps(block), children: writeInlines(block.children, flavor) });
         break;
       case 'blockquote':
         out.push({ type: names.quote, children: writeBlocks(block.children, flavor, report) });
@@ -236,11 +268,12 @@ function writeBlocks(blocks: Block[], flavor: SlateFlavor, report: Report): Slat
         report.warn(`Page breaks were dropped; ${flavor === 'plate' ? 'Plate' : 'Slate'} has no built-in page-break element`);
         break;
       case 'image':
-        out.push({ type: names.img, url: block.src, ...(block.alt ? { alt: block.alt } : {}), children: [{ text: '' }] });
+        out.push({ type: names.img, ...imageProps(block), ...alignProps(block), children: [{ text: '' }] });
         break;
       case 'table':
         out.push({
           type: names.table,
+          ...(flavor === 'plate' && block.widths?.every((width) => width > 0) ? { colSizes: block.widths } : {}),
           children: block.rows.map((row) => ({
             type: names.tr,
             children: row.cells.map((cell) => ({
@@ -248,6 +281,7 @@ function writeBlocks(blocks: Block[], flavor: SlateFlavor, report: Report): Slat
               ...(flavor === 'slate' && cell.header ? { header: true } : {}),
               ...(cell.colspan ? { colSpan: cell.colspan } : {}),
               ...(cell.rowspan ? { rowSpan: cell.rowspan } : {}),
+              ...(cell.background ? { background: cell.background } : {}),
               children: writeBlocks(cell.children.length ? cell.children : [paragraph()], flavor, report),
             })),
           })),

@@ -1,4 +1,5 @@
-import { flattenToInlines, normalizeInlines, paragraph, type Block, type Doc, type Inline, type Link, type ListItemNode, type Mark, type TableCellNode } from '../ast';
+import { flattenToInlines, normalizeInlines, paragraph, type Block, type Align, type Doc, type ImageNode, type Inline, type Link, type ListItemNode, type Mark, type TableCellNode, type TextStyle } from '../ast';
+import { cssOf, declarations, imageBox, parseAlign, parseColor, textStyleOf } from '../css';
 import type { Report } from '../report';
 
 /** Lexical's serialized editor state (`editor.getEditorState().toJSON()`). */
@@ -32,6 +33,17 @@ function marksFromFormat(format: unknown): Mark[] {
   return (Object.keys(FORMAT) as Mark[]).filter((mark) => value & FORMAT[mark]);
 }
 
+function image(node: LexicalNode, link?: Link): ImageNode {
+  // Width and height are "inherit" on images that were not resized.
+  return { type: 'image', src: String(node.src ?? ''), ...(node.altText ? { alt: String(node.altText) } : {}), ...imageBox({}, { width: node.width, height: node.height }), ...(link ? { link } : {}) };
+}
+
+/** Alignment of an element: Lexical's `format` is a name on elements (and a bit field on text). */
+function alignOf(node: LexicalNode): { align?: Align } {
+  const align = parseAlign(node.format);
+  return align && align !== 'left' ? { align } : {};
+}
+
 function readInlines(nodes: LexicalNode[] = [], report: Report, link?: Link): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes) {
@@ -39,7 +51,8 @@ function readInlines(nodes: LexicalNode[] = [], report: Report, link?: Link): In
       case 'text':
       case 'code-highlight': {
         const marks = marksFromFormat(node.format);
-        out.push({ type: 'text', text: String(node.text ?? ''), ...(marks.length ? { marks } : {}), ...(link ? { link } : {}) });
+        const style = node.type === 'text' && node.style ? textStyleOf(declarations(String(node.style))) : undefined;
+        out.push({ type: 'text', text: String(node.text ?? ''), ...(marks.length ? { marks } : {}), ...(style ? { style } : {}), ...(link ? { link } : {}) });
         break;
       }
       case 'tab':
@@ -53,7 +66,7 @@ function readInlines(nodes: LexicalNode[] = [], report: Report, link?: Link): In
         out.push(...readInlines(node.children, report, { href: String(node.url ?? ''), ...(node.title ? { title: String(node.title) } : {}) }));
         break;
       case 'image':
-        out.push({ type: 'image', src: String(node.src ?? ''), ...(node.altText ? { alt: String(node.altText) } : {}) });
+        out.push(image(node, link));
         break;
       case 'hashtag':
       case 'mention':
@@ -107,10 +120,10 @@ function readBlocks(nodes: LexicalNode[] = [], report: Report): Block[] {
   for (const node of nodes) {
     switch (node.type) {
       case 'paragraph':
-        out.push(paragraph(readInlines(node.children, report)));
+        out.push({ ...paragraph(readInlines(node.children, report)), ...alignOf(node) });
         break;
       case 'heading':
-        out.push({ type: 'heading', level: Math.min(6, Math.max(1, Number(String(node.tag ?? 'h1').slice(1)))) as 1, children: readInlines(node.children, report) });
+        out.push({ type: 'heading', level: Math.min(6, Math.max(1, Number(String(node.tag ?? 'h1').slice(1)))) as 1, children: readInlines(node.children, report), ...alignOf(node) });
         break;
       case 'quote': {
         const children = node.children ?? [];
@@ -134,7 +147,7 @@ function readBlocks(nodes: LexicalNode[] = [], report: Report): Block[] {
         out.push({ type: 'pageBreak' });
         break;
       case 'image':
-        out.push({ type: 'image', src: String(node.src ?? ''), ...(node.altText ? { alt: String(node.altText) } : {}) });
+        out.push(image(node));
         break;
       case 'table':
         out.push({
@@ -145,9 +158,12 @@ function readBlocks(nodes: LexicalNode[] = [], report: Report): Block[] {
               if (Number(cell.headerState ?? 0) & (ROW_HEADER | COLUMN_HEADER)) result.header = true;
               if (Number(cell.colSpan ?? 1) > 1) result.colspan = Number(cell.colSpan);
               if (Number(cell.rowSpan ?? 1) > 1) result.rowspan = Number(cell.rowSpan);
+              const background = parseColor(cell.backgroundColor);
+              if (background) result.background = background;
               return result;
             }),
           })),
+          ...(Array.isArray(node.colWidths) ? { widths: node.colWidths.map((width) => Math.round(Number(width) || 0)) } : {}),
         });
         break;
       default:
@@ -178,8 +194,17 @@ const element = (type: string, children: LexicalNode[], extra: Record<string, un
   ...extra,
 });
 
-function textNode(value: string, marks: Mark[] = []): LexicalNode {
-  return { detail: 0, format: marks.reduce((bits, mark) => bits | FORMAT[mark], 0), mode: 'normal', style: '', text: value, type: 'text', version: 1 };
+const imageNode = (node: ImageNode): LexicalNode => ({
+  type: 'image',
+  version: 1,
+  src: node.src,
+  altText: node.alt ?? '',
+  ...(typeof node.width === 'number' ? { width: node.width } : {}),
+  ...(node.height ? { height: node.height } : {}),
+});
+
+function textNode(value: string, marks: Mark[] = [], style?: TextStyle): LexicalNode {
+  return { detail: 0, format: marks.reduce((bits, mark) => bits | FORMAT[mark], 0), mode: 'normal', style: cssOf(style), text: value, type: 'text', version: 1 };
 }
 
 function writeInlines(inlines: Inline[], report: Report, options: LexicalWriteOptions): LexicalNode[] {
@@ -192,7 +217,7 @@ function writeInlines(inlines: Inline[], report: Report, options: LexicalWriteOp
       while (index < inlines.length) {
         const next = inlines[index];
         if (next.type !== 'text' || next.link?.href !== node.link.href) break;
-        group.push(textNode(next.text, next.marks));
+        group.push(textNode(next.text, next.marks, next.style));
         index += 1;
       }
       out.push(element('link', group, { rel: null, target: null, title: node.link.title ?? null, url: node.link.href }));
@@ -201,14 +226,14 @@ function writeInlines(inlines: Inline[], report: Report, options: LexicalWriteOp
     index += 1;
     if (node.type === 'break') out.push({ type: 'linebreak', version: 1 });
     else if (node.type === 'image') {
-      if (options.imageNodes) out.push({ type: 'image', version: 1, src: node.src, altText: node.alt ?? '' });
+      if (options.imageNodes) out.push(imageNode(node));
       else report.warn('Lexical has no built-in image node; images were dropped (pass imageNodes: true if your editor registers one)');
-    } else out.push(textNode(node.text, node.marks));
+    } else out.push(textNode(node.text, node.marks, node.style));
   }
   return out;
 }
 
-const paragraphNode = (children: LexicalNode[]) => element('paragraph', children, { textFormat: 0, textStyle: '' });
+const paragraphNode = (children: LexicalNode[], align?: Align) => element('paragraph', children, { textFormat: 0, textStyle: '', ...(align ? { format: align } : {}) });
 
 function writeList(list: Extract<Block, { type: 'list' }>, report: Report, options: LexicalWriteOptions, depth: number): LexicalNode {
   const check = list.items.some((item) => item.checked !== undefined);
@@ -233,10 +258,10 @@ function writeBlocks(blocks: Block[], report: Report, options: LexicalWriteOptio
   for (const block of blocks) {
     switch (block.type) {
       case 'paragraph':
-        out.push(paragraphNode(writeInlines(block.children, report, options)));
+        out.push(paragraphNode(writeInlines(block.children, report, options), block.align));
         break;
       case 'heading':
-        out.push(element('heading', writeInlines(block.children, report, options), { tag: `h${block.level}` }));
+        out.push(element('heading', writeInlines(block.children, report, options), { tag: `h${block.level}`, ...(block.align ? { format: block.align } : {}) }));
         break;
       case 'blockquote': {
         // Lexical's QuoteNode holds inline content.
@@ -265,7 +290,7 @@ function writeBlocks(blocks: Block[], report: Report, options: LexicalWriteOptio
         report.warn('Page breaks were dropped; Lexical has no built-in page-break node');
         break;
       case 'image':
-        if (options.imageNodes) out.push(paragraphNode([{ type: 'image', version: 1, src: block.src, altText: block.alt ?? '' }]));
+        if (options.imageNodes) out.push(paragraphNode([imageNode(block)], block.align));
         else report.warn('Lexical has no built-in image node; images were dropped (pass imageNodes: true if your editor registers one)');
         break;
       case 'table':
@@ -277,7 +302,7 @@ function writeBlocks(blocks: Block[], report: Report, options: LexicalWriteOptio
                 'tablerow',
                 row.cells.map((cell) =>
                   element('tablecell', writeBlocks(cell.children.length ? cell.children : [paragraph()], report, options), {
-                    backgroundColor: null,
+                    backgroundColor: cell.background ?? null,
                     colSpan: cell.colspan ?? 1,
                     headerState: cell.header ? ROW_HEADER : 0,
                     rowSpan: cell.rowspan ?? 1,
@@ -285,6 +310,7 @@ function writeBlocks(blocks: Block[], report: Report, options: LexicalWriteOptio
                 ),
               ),
             ),
+            block.widths?.every((width) => width > 0) ? { colWidths: block.widths } : {},
           ),
         );
         break;

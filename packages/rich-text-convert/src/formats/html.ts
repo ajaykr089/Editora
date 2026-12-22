@@ -1,4 +1,5 @@
-import { normalizeInlines, paragraph, type Block, type Doc, type Inline, type Link, type Mark, type TableCellNode } from '../ast';
+import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
+import { cssOf, declarations, imageBox, parseAlign, parseColor, parseFont, parseSize, textStyleOf } from '../css';
 import { escapeAttr, escapeText, parseHtml, type HElement, type HNode } from '../html-parser';
 import type { Report } from '../report';
 
@@ -45,13 +46,63 @@ function styleMarks(element: HElement): Mark[] {
 
 // ---- reading ----------------------------------------------------------------------------
 
+/** What text takes over from the elements around it. */
+interface Inherited {
+  style?: TextStyle;
+  align?: Align;
+}
+
+function inherit(element: HElement, from: Inherited): Inherited {
+  const css = declarations(element.attrs.style);
+  // A block's background is the block's, not its text's.
+  const own = textStyleOf(css);
+  const style = cleanStyle({ ...from.style, ...own, background: undefined });
+  const align = parseAlign(css['text-align'] ?? element.attrs.align) ?? (element.tag === 'center' ? 'center' : from.align);
+  return { ...(style ? { style } : {}), ...(align ? { align } : {}) };
+}
+
+/** Old markup still pasted from email: <font color="red" size="5" face="Arial">. */
+function fontTagStyle(element: HElement): TextStyle | undefined {
+  if (element.tag !== 'font') return undefined;
+  return cleanStyle({ color: parseColor(element.attrs.color), size: [0, 7.5, 10, 12, 13.5, 18, 24, 36][Number(element.attrs.size)] || undefined, font: parseFont(element.attrs.face) });
+}
+
+/** `<figure data-align="center">` (Editora's media manager), or an image centred with margins or floated. */
+function imageAlign(element: HElement, css: Record<string, string>): Align | undefined {
+  const named = parseAlign(element.attrs['data-align']);
+  if (named) return named;
+  if (css['margin-left'] === 'auto' || /^\S+ auto\b/.test(css.margin ?? '')) return css['margin-right'] && css['margin-right'] !== 'auto' ? 'right' : 'center';
+  return css.float === 'right' ? 'right' : undefined;
+}
+
+function readImage(element: HElement, link?: Link): ImageNode {
+  const css = declarations(element.attrs.style);
+  const align = imageAlign(element, css);
+  return {
+    type: 'image',
+    src: element.attrs.src,
+    ...(element.attrs.alt ? { alt: element.attrs.alt } : {}),
+    ...(element.attrs.title ? { title: element.attrs.title } : {}),
+    ...imageBox(css, element.attrs),
+    ...(align ? { align } : {}),
+    ...(link ? { link } : {}),
+  };
+}
+
+const withAlign = <T extends object>(block: T, align?: Align): T => (align && align !== 'left' ? { ...block, align } : block);
+
+function innerStyle(element: HElement, outer?: TextStyle): TextStyle | undefined {
+  if (!element.attrs.style && element.tag !== 'font') return outer;
+  return cleanStyle({ ...outer, ...fontTagStyle(element), ...textStyleOf(declarations(element.attrs.style)) });
+}
+
 /** Inline content of `nodes`; whitespace collapses as a browser would show it. */
-export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], link?: Link, pre = false): Inline[] {
+export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], link?: Link, pre = false, style?: TextStyle): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes) {
     if (!isElement(node)) {
       const value = pre ? node : node.replace(/[\t\n\r ]+/g, ' ');
-      if (value) out.push({ type: 'text', text: value, ...(marks.length ? { marks: [...marks] } : {}), ...(link ? { link } : {}) });
+      if (value) out.push({ type: 'text', text: value, ...(marks.length ? { marks: [...marks] } : {}), ...(style ? { style } : {}), ...(link ? { link } : {}) });
       continue;
     }
     const tag = node.tag;
@@ -61,14 +112,13 @@ export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], 
     }
     if (tag === 'br') out.push({ type: 'break' });
     else if (tag === 'img') {
-      const src = node.attrs.src ?? '';
-      if (src) out.push({ type: 'image', src, ...(node.attrs.alt ? { alt: node.attrs.alt } : {}), ...(node.attrs.title ? { title: node.attrs.title } : {}) });
+      if (node.attrs.src) out.push(readImage(node, link));
     } else if (tag === 'a' && node.attrs.href) {
       const next: Link = { href: node.attrs.href, ...(node.attrs.title ? { title: node.attrs.title } : {}) };
-      out.push(...readInlines(node.children, report, marks, next, pre));
+      out.push(...readInlines(node.children, report, marks, next, pre, innerStyle(node, style)));
     } else {
       const added = [...(MARK_TAGS[tag] ? [MARK_TAGS[tag]] : []), ...styleMarks(node)];
-      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], link, pre));
+      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], link, pre, innerStyle(node, style)));
     }
   }
   return out;
@@ -92,7 +142,7 @@ function textOf(node: HNode): string {
 }
 
 /** Block content of `nodes`: runs of inline content become paragraphs. */
-export function readBlocks(nodes: HNode[], report: Report): Block[] {
+export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited = {}): Block[] {
   const out: Block[] = [];
   let pending: HNode[] = [];
   // Breaks that meet (one element's "after" and the next one's "before") are one break, as when printed.
@@ -101,12 +151,12 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
   };
   const flush = () => {
     if (pending.length === 0) return;
-    const inlines = trimInlines(readInlines(pending, report));
+    const inlines = trimInlines(readInlines(pending, report, [], undefined, false, inherited.style));
     pending = [];
     if (inlines.length === 0) return;
     // A lone image is a block image.
-    if (inlines.length === 1 && inlines[0].type === 'image') out.push(inlines[0]);
-    else out.push(paragraph(inlines));
+    if (inlines.length === 1 && inlines[0].type === 'image') out.push(withAlign(inlines[0], inlines[0].align ?? inherited.align));
+    else out.push(withAlign(paragraph(inlines), inherited.align));
   };
 
   for (const node of nodes) {
@@ -126,27 +176,29 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
     flush();
     const tag = node.tag;
     const style = node.attrs.style ?? '';
+    const inner = inherit(node, inherited);
+    const id = node.attrs.id ? { id: node.attrs.id } : {};
     if (BREAK_BEFORE.test(style)) pageBreak();
     if (tag === 'p' || tag === 'dt' || tag === 'dd' || tag === 'address' || tag === 'figcaption') {
-      const inlines = trimInlines(readInlines(node.children, report));
-      if (inlines.length === 1 && inlines[0].type === 'image') out.push(inlines[0]);
-      else if (inlines.length) out.push(paragraph(inlines));
+      const inlines = trimInlines(readInlines(node.children, report, [], undefined, false, inner.style));
+      if (inlines.length === 1 && inlines[0].type === 'image') out.push(withAlign(inlines[0], inlines[0].align ?? inner.align));
+      else if (inlines.length) out.push(withAlign({ ...paragraph(inlines), ...id }, inner.align));
     } else if (/^h[1-6]$/.test(tag)) {
-      out.push({ type: 'heading', level: Number(tag[1]) as 1, children: trimInlines(readInlines(node.children, report)) });
+      out.push({ type: 'heading', level: Number(tag[1]) as 1, children: trimInlines(readInlines(node.children, report, [], undefined, false, inner.style)), ...(inner.align && inner.align !== 'left' ? { align: inner.align } : {}), ...id });
     } else if (tag === 'blockquote') {
-      out.push({ type: 'blockquote', children: readBlocks(node.children, report) });
+      out.push({ type: 'blockquote', children: readBlocks(node.children, report, inner) });
     } else if (tag === 'ul' || tag === 'ol') {
       const checks = node.children.filter(isElement).some((item) => item.attrs['data-checked'] !== undefined || item.children.some((child) => isElement(child) && child.tag === 'input'));
       const items = node.children.filter(isElement).filter((item) => item.tag === 'li').map((item) => {
         const box = findInput(item);
         const checked = item.attrs['data-checked'] !== undefined ? item.attrs['data-checked'] === 'true' : box ? 'checked' in box.attrs : undefined;
-        const children = readBlocks(item.children.filter((child) => !(isElement(child) && child.tag === 'input')), report);
+        const children = readBlocks(item.children.filter((child) => !(isElement(child) && child.tag === 'input')), report, inherit(item, inner));
         return { children: children.length ? children : [paragraph()], ...(checks && checked !== undefined ? { checked } : {}) };
       });
       const start = Number(node.attrs.start);
       out.push({ type: 'list', ordered: tag === 'ol', ...(tag === 'ol' && Number.isFinite(start) && start !== 1 ? { start } : {}), items });
     } else if (tag === 'li') {
-      out.push({ type: 'list', ordered: false, items: [{ children: readBlocks(node.children, report) }] });
+      out.push({ type: 'list', ordered: false, items: [{ children: readBlocks(node.children, report, inner) }] });
     } else if (tag === 'pre') {
       const code = node.children.find((child): child is HElement => isElement(child) && child.tag === 'code');
       const language = (code?.attrs.class ?? node.attrs.class ?? '').match(/(?:language|lang)-([\w+#-]+)/)?.[1] ?? code?.attrs['data-language'] ?? node.attrs['data-language'];
@@ -154,11 +206,14 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
     } else if (tag === 'hr') {
       out.push({ type: 'rule' });
     } else if (tag === 'table') {
-      out.push(readTable(node, report));
+      out.push(readTable(node, report, inherited));
     } else {
       // figure, div, section, body...: transparent.
-      for (const block of readBlocks(node.children, report)) {
+      // Editora's media manager aligns the figure, not the image in it.
+      const align = tag === 'figure' ? imageAlign(node, declarations(style)) : undefined;
+      for (const block of readBlocks(node.children, report, inner)) {
         if (block.type === 'pageBreak') pageBreak();
+        else if (align && block.type === 'image') out.push({ ...imageInFigure(block, node), align });
         else out.push(block);
       }
     }
@@ -166,6 +221,12 @@ export function readBlocks(nodes: HNode[], report: Report): Block[] {
   }
   flush();
   return out;
+}
+
+/** A resized figure carries the width; the image inside just fills it. */
+function imageInFigure(image: ImageNode, figure: HElement): ImageNode {
+  const box = imageBox(declarations(figure.attrs.style), {});
+  return box.width && (!image.width || image.width === '100%') ? { ...image, ...box } : image;
 }
 
 function findInput(item: HElement): HElement | undefined {
@@ -180,30 +241,51 @@ function findInput(item: HElement): HElement | undefined {
   return undefined;
 }
 
-function readTable(table: HElement, report: Report): Block {
+function readTable(table: HElement, report: Report, outer: Inherited): Block {
   const rows: Array<{ cells: TableCellNode[] }> = [];
-  const walk = (element: HElement) => {
+  const widths: number[] = [];
+  const pixels = (element: HElement) => {
+    const { width } = imageBox(declarations(element.attrs.style), element.attrs);
+    return typeof width === 'number' ? width : 0;
+  };
+  const walk = (element: HElement, from: Inherited) => {
+    const inherited = inherit(element, from);
     for (const child of element.children) {
       if (!isElement(child)) continue;
-      if (child.tag === 'tr') {
+      if (child.tag === 'colgroup') {
+        for (const col of child.children.filter(isElement)) for (let span = Math.max(1, Math.min(1000, Number(col.attrs.span) || 1)); span > 0; span -= 1) widths.push(pixels(col));
+      } else if (child.tag === 'tr') {
+        const row = inherit(child, inherited);
+        const fill = parseColor(declarations(child.attrs.style)['background-color'] ?? child.attrs.bgcolor);
+        // Column widths can also sit on the cells of the first row (resizing a column in Editora sets them there).
+        if (!rows.length && !widths.some((width) => width > 0)) {
+          widths.length = 0;
+          for (const cell of child.children.filter(isElement)) {
+            const span = Math.max(1, Math.min(1000, Number(cell.attrs.colspan) || 1));
+            for (let index = 0; index < span; index += 1) widths.push(Math.round(pixels(cell) / span));
+          }
+        }
         rows.push({
           cells: child.children.filter(isElement).filter((cell) => cell.tag === 'td' || cell.tag === 'th').map((cell) => {
-            const blocks = readBlocks(cell.children, report);
+            const blocks = readBlocks(cell.children, report, inherit(cell, row));
             const node: TableCellNode = { children: blocks.length ? blocks : [paragraph()] };
             if (cell.tag === 'th') node.header = true;
             const colspan = Number(cell.attrs.colspan);
             const rowspan = Number(cell.attrs.rowspan);
             if (colspan > 1) node.colspan = colspan;
             if (rowspan > 1) node.rowspan = rowspan;
+            const css = declarations(cell.attrs.style);
+            const background = parseColor(css['background-color'] ?? css.background ?? cell.attrs.bgcolor) ?? fill;
+            if (background) node.background = background;
             return node;
           }),
         });
-      } else if (['thead', 'tbody', 'tfoot'].includes(child.tag)) walk(child);
+      } else if (['thead', 'tbody', 'tfoot'].includes(child.tag)) walk(child, inherited);
       else if (child.tag === 'caption') report.warn('Table captions were dropped');
     }
   };
-  walk(table);
-  return { type: 'table', rows };
+  walk(table, outer);
+  return { type: 'table', rows, ...(widths.some((width) => width > 0) ? { widths } : {}) };
 }
 
 export function readHtml(html: string, report: Report): Doc {
@@ -219,7 +301,24 @@ const MARK_HTML: Record<Mark, string> = {
 export interface InlineHtmlOptions {
   /** Tag (and attributes) to use for each mark, e.g. Editor.js uses <b> and <i>. */
   markTags?: Partial<Record<Mark, string>>;
+  /** Leave out colours, sizes and fonts, for formats that have no place for them. */
+  plainText?: boolean;
 }
+
+function imageHtml(image: ImageNode, block = false): string {
+  const css = [
+    image.width && `width: ${typeof image.width === 'number' ? `${image.width}px` : image.width}`,
+    image.width && !image.height && 'height: auto',
+    image.height && `height: ${image.height}px`,
+    block && image.align === 'center' && 'display: block; margin-left: auto; margin-right: auto',
+    block && image.align === 'right' && 'display: block; margin-left: auto; margin-right: 0',
+  ].filter(Boolean).join('; ');
+  const html = `<img src="${escapeAttr(image.src)}" alt="${escapeAttr(image.alt ?? '')}"${image.title ? ` title="${escapeAttr(image.title)}"` : ''}${css ? ` style="${escapeAttr(css)}"` : ''}>`;
+  return image.link ? `<a href="${escapeAttr(image.link.href)}"${image.link.title ? ` title="${escapeAttr(image.link.title)}"` : ''}>${html}</a>` : html;
+}
+
+const blockAttrs = (block: { align?: Align; id?: string }) =>
+  `${block.id ? ` id="${escapeAttr(block.id)}"` : ''}${block.align && block.align !== 'left' ? ` style="text-align: ${block.align}"` : ''}`;
 
 export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {}): string {
   let html = '';
@@ -240,13 +339,18 @@ export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {})
     }
     index += 1;
     if (node.type === 'break') html += '<br>';
-    else if (node.type === 'image') html += `<img src="${escapeAttr(node.src)}" alt="${escapeAttr(node.alt ?? '')}"${node.title ? ` title="${escapeAttr(node.title)}"` : ''}>`;
+    else if (node.type === 'image') html += imageHtml(node);
     else {
       let value = escapeText(node.text);
+      // A highlight's colour goes on the <mark>; without a mark it is the span's background.
+      const highlighted = node.marks?.includes('highlight') && node.style?.background && !options.markTags?.highlight;
+      const css = options.plainText ? '' : cssOf(highlighted ? { ...node.style, background: undefined } : node.style);
+      if (css) value = `<span style="${escapeAttr(css)}">${value}</span>`;
       for (const mark of [...(node.marks ?? [])].reverse()) {
         const tag = options.markTags?.[mark] ?? MARK_HTML[mark];
         const name = tag.split(/\s/)[0];
-        value = `<${tag}>${value}</${name}>`;
+        const fill = mark === 'highlight' && highlighted ? ` style="background-color: ${escapeAttr(node.style!.background!)}"` : '';
+        value = `<${tag}${fill}>${value}</${name}>`;
       }
       html += value;
     }
@@ -255,15 +359,17 @@ export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {})
 }
 
 export function writeBlocks(blocks: Block[]): string {
-  return blocks.map(writeBlock).join('');
+  // Bare images next to each other would share a line, and read back as one paragraph.
+  const image = (index: number) => blocks[index]?.type === 'image';
+  return blocks.map((block, index) => (image(index) && (image(index - 1) || image(index + 1)) ? `<p>${writeBlock(block)}</p>` : writeBlock(block))).join('');
 }
 
 function writeBlock(block: Block): string {
   switch (block.type) {
     case 'paragraph':
-      return `<p>${writeInlines(block.children)}</p>`;
+      return `<p${blockAttrs(block)}>${writeInlines(block.children)}</p>`;
     case 'heading':
-      return `<h${block.level}>${writeInlines(block.children)}</h${block.level}>`;
+      return `<h${block.level}${blockAttrs(block)}>${writeInlines(block.children)}</h${block.level}>`;
     case 'blockquote':
       return `<blockquote>${writeBlocks(block.children)}</blockquote>`;
     case 'list': {
@@ -273,7 +379,7 @@ function writeBlock(block: Block): string {
         .map((item) => {
           const check = item.checked === undefined ? '' : ` data-checked="${item.checked}"`;
           // A single paragraph renders without <p>, as most editors do.
-          const inner = item.children.length === 1 && item.children[0].type === 'paragraph' ? writeInlines(item.children[0].children) : writeBlocks(item.children);
+          const inner = item.children.length === 1 && item.children[0].type === 'paragraph' && !blockAttrs(item.children[0]) ? writeInlines(item.children[0].children) : writeBlocks(item.children);
           return `<li${check}>${inner}</li>`;
         })
         .join('');
@@ -286,17 +392,25 @@ function writeBlock(block: Block): string {
     case 'pageBreak':
       return PAGE_BREAK_HTML;
     case 'image':
-      return `<img src="${escapeAttr(block.src)}" alt="${escapeAttr(block.alt ?? '')}"${block.title ? ` title="${escapeAttr(block.title)}"` : ''}>`;
+      return imageHtml(block, true);
     case 'table': {
-      const rows = block.rows.map((row) => `<tr>${row.cells
-        .map((cell) => {
+      const widths = block.widths?.some((width) => width > 0) ? block.widths : undefined;
+      // Widths go on the first row's cells, as editors themselves write them; many drop <colgroup>. Merged cells there leave no other place.
+      const first = block.rows[0]?.cells ?? [];
+      const onCells = widths && first.length === widths.length && first.every((cell) => !cell.colspan || cell.colspan === 1);
+      const rows = block.rows.map((row, rowIndex) => `<tr>${row.cells
+        .map((cell, index) => {
           const tag = cell.header ? 'th' : 'td';
           const spans = `${cell.colspan ? ` colspan="${cell.colspan}"` : ''}${cell.rowspan ? ` rowspan="${cell.rowspan}"` : ''}`;
-          const inner = cell.children.length === 1 && cell.children[0].type === 'paragraph' ? writeInlines(cell.children[0].children) : writeBlocks(cell.children);
-          return `<${tag}${spans}>${inner}</${tag}>`;
+          const only = cell.children.length === 1 && cell.children[0].type === 'paragraph' && !cell.children[0].id ? cell.children[0] : undefined;
+          const width = onCells && rowIndex === 0 && widths[index] > 0 ? `width: ${widths[index]}px` : '';
+          const css = [width, cell.background && `background-color: ${cell.background}`, only?.align && only.align !== 'left' && `text-align: ${only.align}`].filter(Boolean).join('; ');
+          const inner = only ? writeInlines(only.children) : writeBlocks(cell.children);
+          return `<${tag}${spans}${css ? ` style="${escapeAttr(css)}"` : ''}>${inner}</${tag}>`;
         })
         .join('')}</tr>`);
-      return `<table><tbody>${rows.join('')}</tbody></table>`;
+      const cols = widths && !onCells ? `<colgroup>${widths.map((width) => (width > 0 ? `<col style="width: ${width}px">` : '<col>')).join('')}</colgroup>` : '';
+      return `<table>${cols}<tbody>${rows.join('')}</tbody></table>`;
     }
   }
 }

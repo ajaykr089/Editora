@@ -1,10 +1,10 @@
-import { normalize, type Doc } from './ast';
+import { normalize, type Block, type Doc, type Inline } from './ast';
 import { readEditorJs, writeEditorJs, type EditorJsData, type EditorJsWriteOptions } from './formats/editorjs';
 import { readHtml, writeHtml } from './formats/html';
 import { readLexical, writeLexical, type LexicalState, type LexicalWriteOptions } from './formats/lexical';
 import { readMarkdown, writeMarkdown } from './formats/markdown';
 import { readPortableText, writePortableText, type PTBlock } from './formats/portable-text';
-import { readProseMirror, writeProseMirror, type PMNode } from './formats/prosemirror';
+import { readProseMirror, writeProseMirror, type PMNode, type TiptapWriteOptions } from './formats/prosemirror';
 import { readSlate, writeSlate, type SlateNode } from './formats/slate';
 import { Report } from './report';
 
@@ -20,6 +20,8 @@ export interface WriteOptions {
   lexical?: LexicalWriteOptions;
   /** Editor.js: the list block format. */
   editorjs?: EditorJsWriteOptions;
+  /** Tiptap: write text colours, sizes and fonts. */
+  tiptap?: TiptapWriteOptions;
 }
 
 export interface ConvertOptions extends WriteOptions {
@@ -94,8 +96,42 @@ export function read(input: unknown, from: Format = detectFormat(input), report 
   }
 }
 
+/** Say once what a format has no place for: text colours, sizes and fonts, and paragraph alignment. */
+function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Report): void {
+  if (to === 'html' || to === 'ast') return;
+  const seen = { style: false, align: false, image: false, link: false };
+  const inlines = (nodes: Inline[]) => {
+    for (const node of nodes) {
+      if (node.type === 'text' && node.style && !(to === 'tiptap' && !node.style.color && !node.style.size && !node.style.font && node.marks?.includes('highlight'))) seen.style = true;
+      if (node.type === 'image') image(node);
+    }
+  };
+  const image = (node: { width?: unknown; height?: unknown; link?: unknown }) => {
+    if (node.link) seen.link = true;
+    if (node.width || node.height) seen.image = true;
+  };
+  const visit = (blocks: Block[]) => {
+    for (const block of blocks) {
+      if ('align' in block && block.align) seen.align = true;
+      if (block.type === 'paragraph' || block.type === 'heading') inlines(block.children);
+      else if (block.type === 'image') image(block);
+      else if (block.type === 'blockquote') visit(block.children);
+      else if (block.type === 'list') block.items.forEach((item) => visit(item.children));
+      else if (block.type === 'table') block.rows.forEach((row) => row.cells.forEach((cell) => visit(cell.children)));
+    }
+  };
+  visit(doc.children);
+  if (seen.link) report.warn('Links on images were not kept');
+  if (to === 'lexical' || to === 'slate' || to === 'plate') return;
+  if (seen.style && !(to === 'tiptap' && options.tiptap?.textStyle)) report.warn(`Text colours, sizes and fonts were not kept${to === 'tiptap' ? ' (pass tiptap: { textStyle: true } if your editor has the TextStyle extensions)' : ''}`);
+  if (to === 'tiptap' || to === 'prosemirror') return;
+  if (seen.align) report.warn('Alignment was not kept');
+  if (seen.image) report.warn('Image sizes were not kept');
+}
+
 /** Write the shared document tree to any supported format. */
 export function write(doc: Doc, to: Format, options: WriteOptions = {}, report = new Report()): unknown {
+  warnFormatting(doc, to, options, report);
   switch (to) {
     case 'html':
       return writeHtml(doc);
@@ -103,7 +139,7 @@ export function write(doc: Doc, to: Format, options: WriteOptions = {}, report =
       return writeMarkdown(doc, report);
     case 'tiptap':
     case 'prosemirror':
-      return writeProseMirror(doc, report, to);
+      return writeProseMirror(doc, report, to, options.tiptap);
     case 'lexical':
       return writeLexical(doc, report, options.lexical);
     case 'slate':
@@ -134,9 +170,9 @@ export function convert<T = unknown>(input: unknown, options: ConvertOptions): C
 
 export { Report } from './report';
 export { normalize } from './ast';
-export type { Block, Doc, Inline, Mark } from './ast';
+export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast';
 export type { EditorJsData, EditorJsWriteOptions } from './formats/editorjs';
 export type { LexicalState, LexicalWriteOptions } from './formats/lexical';
 export type { PTBlock } from './formats/portable-text';
-export type { PMNode } from './formats/prosemirror';
+export type { PMNode, TiptapWriteOptions } from './formats/prosemirror';
 export type { SlateNode } from './formats/slate';
