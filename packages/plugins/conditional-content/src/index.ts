@@ -5,3 +5,4 @@ export {
   type ConditionalBlockConfig,
   type ConditionalContentDialogArgs,
 } from './ConditionalContentPlugin.native';
+export { resolveConditionalContent, type ConditionalAudience } from './resolve';

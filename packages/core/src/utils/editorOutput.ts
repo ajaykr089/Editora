@@ -5,7 +5,7 @@
  * table resize handles) and that must never reach saved/emitted HTML.
  */
 const UI_ARTIFACT_SELECTOR = '.resize-handle, .table-resize-handle, [data-rte-media-pending]';
-const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-translation-segment-id/;
+const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-translation-segment-id|rte-data-binding|rte-conditional-|rte-merge-tag-selected/;
 
 /**
  * Bookkeeping attributes plugins put on the author's own elements. The translation workflow plugin numbers every
@@ -14,6 +14,38 @@ const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-tr
  * `data-translation-locked`, which stays.
  */
 const BOOKKEEPING_ATTRIBUTES = ['data-translation-segment-id'];
+
+/** What makes a data token or a conditional block a control while editing. On a published page it is only text. */
+const CONTROL_ATTRIBUTES = ['role', 'tabindex', 'aria-label', 'aria-hidden', 'spellcheck', 'draggable'];
+
+/**
+ * A preview shows one reader's values and branches in place: the document keeps its tokens and both branches.
+ */
+function endPreviews(root: DocumentFragment): void {
+  const plain = (element: Element, ...more: string[]) => [...CONTROL_ATTRIBUTES, ...more].forEach((name) => element.removeAttribute(name));
+
+  root.querySelectorAll<HTMLElement>('.rte-data-binding[data-binding-key]').forEach((token) => {
+    plain(token);
+    if (!token.matches('.rte-data-binding-preview, .rte-data-binding-missing')) return;
+    token.classList.remove('rte-data-binding-preview', 'rte-data-binding-missing');
+    token.textContent = `{{${token.getAttribute('data-binding-key')}}}`;
+  });
+
+  root.querySelectorAll<HTMLElement>('.rte-conditional-block').forEach((block) => {
+    const preview = block.classList.contains('rte-conditional-preview');
+    block.classList.remove('rte-conditional-preview');
+    plain(block);
+    Array.from(block.children).forEach((part) => {
+      plain(part, 'contenteditable');
+      if (preview && (part.getAttribute('data-slot') === 'if' || block.getAttribute('data-has-else') === 'true')) part.classList.remove('rte-conditional-hidden');
+    });
+  });
+
+  root.querySelectorAll('.rte-merge-tag-selected').forEach((tag) => {
+    tag.classList.remove('rte-merge-tag-selected');
+    tag.removeAttribute('data-rte-selected-object');
+  });
+}
 
 /**
  * Remove editing-only elements from editor HTML before it leaves the editor (onChange,
@@ -26,6 +58,8 @@ const BOOKKEEPING_ATTRIBUTES = ['data-translation-segment-id'];
  * The media manager marks what it is still uploading (`data-rte-media-pending`) and makes captioned media
  * (`figure.rte-media`) atomic while editing with `contenteditable`: the first goes, the second is undone, and a
  * caption nobody wrote in is dropped, so none of it reaches saved HTML.
+ *
+ * Data tokens and conditional blocks are saved as they are without a preview (`endPreviews`).
  *
  * Returns the input untouched (no parse) when it contains no such artifact.
  */
@@ -54,6 +88,8 @@ export function stripEditorUiArtifacts(html: string): string {
   BOOKKEEPING_ATTRIBUTES.forEach((name) => {
     template.content.querySelectorAll(`[${name}]`).forEach((element) => element.removeAttribute(name));
   });
+
+  endPreviews(template.content);
 
   template.content.querySelectorAll('figure.rte-media').forEach((figure) => {
     figure.removeAttribute('contenteditable');

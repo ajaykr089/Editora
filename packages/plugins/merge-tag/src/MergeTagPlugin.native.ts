@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
-import { soleEditor } from '../../shared/editorPlugins';
+import { commandContent } from '../../shared/editorPlugins';
+import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -43,9 +44,12 @@ export interface MergeTagDialogOptions {
   title?: string;
   searchPlaceholder?: string;
   emptyStateText?: string;
+  /** Shown when the plugin was given no tags. */
+  notSetUpText?: string;
   cancelText?: string;
   insertText?: string;
   showPreview?: boolean;
+  previewLabel?: string;
 }
 
 export interface MergeTagPluginOptions {
@@ -75,51 +79,12 @@ const DEFAULT_DIALOG_OPTIONS: Required<MergeTagDialogOptions> = {
   title: 'Insert Merge Tag',
   searchPlaceholder: 'Search merge tags...',
   emptyStateText: 'No merge tags found',
+  notSetUpText: 'No merge tags have been set up for this editor.',
   cancelText: 'Cancel',
   insertText: 'Insert',
   showPreview: true,
+  previewLabel: 'Inserts:',
 };
-
-function getDefaultCategories(): MergeTagCategory[] {
-  return [
-    {
-      id: 'USER',
-      name: 'User',
-      tags: [
-        { key: 'first_name', label: 'First Name', category: 'User', preview: 'John' },
-        { key: 'last_name', label: 'Last Name', category: 'User', preview: 'Doe' },
-        { key: 'email', label: 'Email', category: 'User', preview: 'john@example.com' },
-        { key: 'phone', label: 'Phone', category: 'User', preview: '+1-555-1234' },
-        { key: 'full_name', label: 'Full Name', category: 'User', preview: 'John Doe' },
-        { key: 'username', label: 'Username', category: 'User', preview: 'johndoe' },
-      ],
-    },
-    {
-      id: 'COMPANY',
-      name: 'Company',
-      tags: [
-        { key: 'company_name', label: 'Company Name', category: 'Company', preview: 'Acme Corp' },
-        { key: 'company_address', label: 'Company Address', category: 'Company', preview: '123 Main St' },
-        { key: 'company_phone', label: 'Company Phone', category: 'Company', preview: '+1-555-0000' },
-        { key: 'company_email', label: 'Company Email', category: 'Company', preview: 'info@acme.com' },
-      ],
-    },
-    {
-      id: 'DATE',
-      name: 'Date',
-      tags: [
-        { key: 'today', label: 'Today', category: 'Date', preview: new Date().toLocaleDateString() },
-        { key: 'tomorrow', label: 'Tomorrow', category: 'Date', preview: new Date(Date.now() + 86400000).toLocaleDateString() },
-        { key: 'next_week', label: 'Next Week', category: 'Date', preview: new Date(Date.now() + 604800000).toLocaleDateString() },
-      ],
-    },
-    {
-      id: 'CUSTOM',
-      name: 'Custom',
-      tags: [],
-    },
-  ];
-}
 
 function toCategoryKey(input: string, fallbackIndex: number): string {
   const normalized = input.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -127,7 +92,9 @@ function toCategoryKey(input: string, fallbackIndex: number): string {
 }
 
 function toMergeTagKey(tag: MergeTagItem, fallbackIndex: number): string {
-  const source = (tag.key || tag.value || tag.label).trim();
+  // Your own key is what your templates look for: it is kept as it is.
+  if (tag.key?.trim()) return tag.key.trim();
+  const source = (tag.value || tag.label).trim();
   const normalized = source.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   return normalized || `tag_${fallbackIndex + 1}`;
 }
@@ -154,7 +121,7 @@ function buildCatalog(options?: MergeTagPluginOptions): MergeTagCatalog {
         tags,
       }));
     }
-    return getDefaultCategories();
+    return [];
   })();
 
   const categoriesByKey: Record<string, { name: string; tags: IndexedMergeTag[] }> = {};
@@ -208,11 +175,14 @@ function createTokenFormatter(options?: MergeTagPluginOptions): (tag: IndexedMer
     };
   }
   if (typeof tokenTemplate === 'string' && tokenTemplate.trim()) {
-    return (tag) => tokenTemplate
-      .replace(/\{key\}/gi, tag.key)
-      .replace(/\{label\}/gi, tag.label)
-      .replace(/\{category\}/gi, tag.category)
-      .replace(/\{value\}/gi, tag.value ?? '');
+    return (tag) => {
+      const token = tokenTemplate
+      .replace(/\{key\}/gi, () => tag.key)
+      .replace(/\{label\}/gi, () => tag.label)
+      .replace(/\{category\}/gi, () => tag.category)
+      .replace(/\{value\}/gi, () => tag.value ?? '');
+      return token.trim() ? token : `{{ ${tag.label} }}`;
+    };
   }
   return (tag) => tag.value?.trim() || `{{ ${tag.label} }}`;
 }
@@ -229,23 +199,10 @@ function createRuntimeConfig(options?: MergeTagPluginOptions): MergeTagRuntimeCo
 }
 
 let stylesInjected = false;
-let trackingInitialized = false;
-let lastKnownEditorContent: HTMLElement | null = null;
 let activeOverlay: HTMLDivElement | null = null;
 let activeCleanup: (() => void) | null = null;
 let mergeTagInteractionsInitialized = false;
 let selectedMergeTag: HTMLElement | null = null;
-
-function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string): void {
-  if (beforeHTML === editor.innerHTML) return;
-  const executor = (window as any).execEditorCommand || (window as any).executeEditorCommand;
-  if (typeof executor !== 'function') return;
-  try {
-    executor('recordDomTransaction', editor, beforeHTML, editor.innerHTML);
-  } catch {
-    // History plugin may be unavailable.
-  }
-}
 
 function injectMergeTagStyles(): void {
   if (stylesInjected || typeof document === 'undefined') return;
@@ -390,52 +347,6 @@ function injectMergeTagStyles(): void {
   document.head.appendChild(style);
 }
 
-function initializeSelectionTracking(): void {
-  if (trackingInitialized || typeof document === 'undefined') return;
-  trackingInitialized = true;
-
-  document.addEventListener('focusin', (event) => {
-    const target = event.target as HTMLElement | null;
-    const content = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
-    if (content) {
-      lastKnownEditorContent = content;
-    }
-  });
-
-  document.addEventListener('selectionchange', () => {
-    const content = getEditorContentFromSelection();
-    if (content) {
-      lastKnownEditorContent = content;
-    }
-  });
-}
-
-function getEditorContentFromSelection(): HTMLElement | null {
-  const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return null;
-
-  const range = selection.getRangeAt(0);
-  const startNode = range.startContainer;
-  const startElement = startNode.nodeType === Node.ELEMENT_NODE
-    ? (startNode as HTMLElement)
-    : startNode.parentElement;
-
-  return (startElement?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null) || null;
-}
-
-function resolveEditorContent(): HTMLElement | null {
-  const fromSelection = getEditorContentFromSelection();
-  if (fromSelection) return fromSelection;
-
-  const active = document.activeElement as HTMLElement | null;
-  const fromActive = active?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
-  if (fromActive) return fromActive;
-
-  if (lastKnownEditorContent?.isConnected) return lastKnownEditorContent;
-
-  return soleEditor(EDITOR_CONTENT_SELECTOR);
-}
-
 function clearSelectedMergeTag(): void {
   if (!selectedMergeTag) return;
   selectedMergeTag.classList.remove('rte-merge-tag-selected');
@@ -533,7 +444,7 @@ function removeMergeTagNode(tag: HTMLElement, key: 'Backspace' | 'Delete'): bool
   }
 
   if (editorContent) {
-    recordDomHistoryTransaction(editorContent, beforeHTML);
+    recordDomHistory(editorContent, beforeHTML);
     editorContent.dispatchEvent(new Event('input', { bubbles: true }));
   }
   return true;
@@ -621,7 +532,7 @@ function initializeMergeTagInteractions(): void {
     }
 
     const editorContent = tag.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
-    if (!editorContent) return;
+    if (!editorContent || editorContent.getAttribute('contenteditable') === 'false') return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -641,8 +552,8 @@ function initializeMergeTagInteractions(): void {
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
-    const editorContent = resolveEditorContent();
-    if (!editorContent || !editorContent.contains(range.commonAncestorContainer)) return;
+    const editorContent = commandContent();
+    if (!editorContent || editorContent.getAttribute('contenteditable') === 'false' || !editorContent.contains(range.commonAncestorContainer)) return;
 
     let tag = selectedMergeTag?.isConnected ? selectedMergeTag : null;
     if (tag && !editorContent.contains(tag)) {
@@ -759,7 +670,7 @@ function insertMergeTag(
     selection.removeAllRanges();
     selection.addRange(cursorRange);
 
-    recordDomHistoryTransaction(editorContent, beforeHTML);
+    recordDomHistory(editorContent, beforeHTML);
     editorContent.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   } catch (error) {
@@ -769,11 +680,11 @@ function insertMergeTag(
 }
 
 function filterTags(runtimeConfig: MergeTagRuntimeConfig, category: string, searchTerm: string): IndexedMergeTag[] {
-  const allTags = runtimeConfig.catalog.categoriesByKey[category]?.tags || [];
   const normalizedSearch = searchTerm.trim().toLowerCase();
-  if (!normalizedSearch) return allTags;
+  if (!normalizedSearch) return runtimeConfig.catalog.categoriesByKey[category]?.tags || [];
 
-  return allTags.filter((tag) => tag.searchIndex.includes(normalizedSearch));
+  // A search looks through every category: people know the name of a tag, not where it is filed.
+  return runtimeConfig.catalog.categoryKeys.flatMap((key) => runtimeConfig.catalog.categoriesByKey[key].tags).filter((tag) => tag.searchIndex.includes(normalizedSearch));
 }
 
 function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagRuntimeConfig): void {
@@ -806,6 +717,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   overlay.className = 'rte-merge-tag-overlay';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', runtimeConfig.dialog.title);
   if (isDarkThemeContext(editorContent)) {
     overlay.classList.add('rte-ui-theme-dark');
   }
@@ -840,7 +752,12 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   searchInput.type = 'text';
   searchInput.className = 'rte-merge-tag-input';
   searchInput.placeholder = runtimeConfig.dialog.searchPlaceholder;
-  searchInput.setAttribute('aria-label', 'Search merge tags');
+  searchInput.setAttribute('aria-label', runtimeConfig.dialog.searchPlaceholder.replace(/[.…]+$/, ''));
+  searchInput.setAttribute('role', 'combobox');
+  searchInput.setAttribute('aria-expanded', 'true');
+  searchInput.setAttribute('aria-autocomplete', 'list');
+  searchInput.setAttribute('aria-controls', 'rte-merge-tag-list');
+  searchInput.autocomplete = 'off';
 
   const tabs = document.createElement('div');
   tabs.className = 'rte-merge-tag-tabs';
@@ -854,8 +771,14 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     tabs.appendChild(tab);
   });
 
+  // One category needs no tabs.
+  if (runtimeConfig.catalog.categoryKeys.length < 2) tabs.style.display = 'none';
+
   const list = document.createElement('div');
   list.className = 'rte-merge-tag-list';
+  list.id = 'rte-merge-tag-list';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', runtimeConfig.dialog.title);
 
   const preview = document.createElement('div');
   preview.className = 'rte-merge-tag-preview';
@@ -894,6 +817,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     tabButtons.forEach((button) => {
       const isActive = (button as HTMLElement).dataset.category === state.category;
       button.classList.toggle('active', isActive);
+      button.setAttribute('aria-pressed', String(isActive));
     });
   };
 
@@ -924,7 +848,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     }
 
     preview.style.display = 'block';
-    preview.textContent = `Preview: ${runtimeConfig.formatToken(selected)}`;
+    preview.textContent = `${runtimeConfig.dialog.previewLabel} ${runtimeConfig.formatToken(selected)}`;
     insertBtn.disabled = false;
   };
 
@@ -937,9 +861,12 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   const updateSelectionUI = () => {
     const currentSelected = list.querySelector('.rte-merge-tag-item.selected') as HTMLElement | null;
     currentSelected?.classList.remove('selected');
+    currentSelected?.setAttribute('aria-selected', 'false');
     if (state.selectedIndex >= 0) {
       const nextSelected = list.querySelector(`.rte-merge-tag-item[data-index="${state.selectedIndex}"]`) as HTMLElement | null;
       nextSelected?.classList.add('selected');
+      nextSelected?.setAttribute('aria-selected', 'true');
+      if (nextSelected) searchInput.setAttribute('aria-activedescendant', nextSelected.id);
     }
     renderPreview();
     ensureSelectedVisible();
@@ -957,7 +884,9 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     if (state.filteredTags.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'rte-merge-tag-empty';
-      empty.textContent = runtimeConfig.dialog.emptyStateText;
+      empty.setAttribute('role', 'status');
+      empty.textContent = state.searchTerm ? runtimeConfig.dialog.emptyStateText : runtimeConfig.dialog.notSetUpText;
+      searchInput.removeAttribute('aria-activedescendant');
       list.appendChild(empty);
       renderPreview();
       return;
@@ -969,6 +898,9 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
       const item = document.createElement('div');
       item.className = 'rte-merge-tag-item';
       item.setAttribute('data-index', String(index));
+      item.id = `rte-merge-tag-option-${index}`;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
       item.classList.toggle('selected', index === state.selectedIndex);
 
       const label = document.createElement('div');
@@ -1090,7 +1022,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
       return;
     }
 
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && event.target === searchInput && !event.isComposing) {
       event.preventDefault();
       insertSelectedTag();
     }
@@ -1106,7 +1038,6 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   list.addEventListener('click', onListClick);
   list.addEventListener('dblclick', onListDoubleClick);
   searchInput.addEventListener('input', applySearchSoon);
-  searchInput.addEventListener('keydown', onKeyDown);
   overlay.addEventListener('click', onOverlayClick);
   dialog.addEventListener('keydown', onKeyDown);
 
@@ -1119,7 +1050,6 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     list.removeEventListener('click', onListClick);
     list.removeEventListener('dblclick', onListDoubleClick);
     searchInput.removeEventListener('input', applySearchSoon);
-    searchInput.removeEventListener('keydown', onKeyDown);
     overlay.removeEventListener('click', onOverlayClick);
     dialog.removeEventListener('keydown', onKeyDown);
     closeButton?.removeEventListener('click', closeDialog);
@@ -1149,7 +1079,6 @@ export const MergeTagPlugin = (options?: MergeTagPluginOptions): Plugin => ({
 
   init: () => {
     injectMergeTagStyles();
-    initializeSelectionTracking();
     initializeMergeTagInteractions();
   },
 
@@ -1162,12 +1091,11 @@ export const MergeTagPlugin = (options?: MergeTagPluginOptions): Plugin => ({
   ],
 
   commands: {
-    insertMergeTag: () => {
+    insertMergeTag: (_value?: unknown, context?: { editorElement?: unknown; contentElement?: unknown }) => {
       injectMergeTagStyles();
-      initializeSelectionTracking();
       initializeMergeTagInteractions();
-      const editorContent = resolveEditorContent();
-      if (!editorContent) return false;
+      const editorContent = commandContent(context);
+      if (!editorContent || editorContent.getAttribute('contenteditable') === 'false') return false;
 
       showMergeTagDialog(editorContent, createRuntimeConfig(options));
       return true;

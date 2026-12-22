@@ -74,6 +74,8 @@ export interface MergeTagDialogOptions {
   cancelText?: string;
   insertText?: string;
   showPreview?: boolean;
+  notSetUpText?: string;
+  previewLabel?: string;
 }
 
 export interface MergeTagPluginOptions {
@@ -150,6 +152,9 @@ export interface ConditionalContentLabels {
   blockElseLabel?: string;
   allAudiencesText?: string;
   allLocalesText?: string;
+  conditionErrorText?: string;
+  unreadConditionsText?: string;
+  contextErrorText?: string;
 }
 
 export interface ConditionalBlockConfig {
@@ -193,6 +198,7 @@ export interface DataBindingLabels {
   previewOnText?: string;
   previewOffText?: string;
   tokenAriaPrefix?: string;
+  dataErrorText?: string;
 }
 
 export interface DataBindingTokenConfig {
@@ -459,7 +465,7 @@ export interface ApprovalWorkflowPluginOptions {
   normalizeText?: (value: string) => string;
 }
 
-export type PIIRedactionType = "email" | "phone" | "ssn" | "credit-card" | "ipv4" | "api-key" | "jwt";
+export type PIIRedactionType = "email" | "phone" | "ssn" | "credit-card" | "ipv4" | "api-key" | "jwt" | "iban";
 export type PIIRedactionSeverity = "high" | "medium" | "low";
 export type PIIRedactionMode = "token" | "mask";
 
@@ -472,6 +478,7 @@ export interface PIIFinding {
   occurrence: number;
   excerpt?: string;
   suggestion?: string;
+  location: "text" | "link" | "description" | "attribute";
 }
 
 export interface PIIRedactionStats {
@@ -500,6 +507,10 @@ export interface PIIRedactionLabels {
   matchLabel?: string;
   maskedLabel?: string;
   excerptLabel?: string;
+  limitsText?: string;
+  linkLocationText?: string;
+  descriptionLocationText?: string;
+  attributeLocationText?: string;
 }
 
 export interface PIIRedactionDetectorConfig {
@@ -1085,7 +1096,22 @@ export function MentionPlugin(options?: MentionPluginOptions): Plugin;
 export function TrackChangesPlugin(options?: TrackChangesPluginOptions): Plugin;
 export function VersionDiffPlugin(options?: VersionDiffPluginOptions): Plugin;
 export function ConditionalContentPlugin(options?: ConditionalContentPluginOptions): Plugin;
+export interface ConditionalAudience {
+  context?: Record<string, unknown>;
+  audience?: string | string[];
+  locale?: string | string[];
+  evaluateCondition?: (condition: string, context: Record<string, unknown>) => boolean;
+}
+/** The document as one reader gets it: blocks replaced by what applies. On a server pass a `document`. */
+export function resolveConditionalContent(html: string, reader?: ConditionalAudience & { document?: Document }): string;
 export function DataBindingPlugin(options?: DataBindingPluginOptions): Plugin;
+export interface DataBindingFormatOptions {
+  locale?: string;
+  numberFormatOptions?: Intl.NumberFormatOptions;
+  dateFormatOptions?: Intl.DateTimeFormatOptions;
+}
+/** The document with the values filled in. On a server pass a `document`. */
+export function resolveDataBindings(html: string, data: Record<string, unknown>, options?: DataBindingFormatOptions & { document?: Document }): string;
 export function ContentRulesPlugin(options?: ContentRulesPluginOptions): Plugin;
 export function CitationsPlugin(options?: CitationsPluginOptions): Plugin;
 export function ApprovalWorkflowPlugin(options?: ApprovalWorkflowPluginOptions): Plugin;

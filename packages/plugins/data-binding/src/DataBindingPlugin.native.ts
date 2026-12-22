@@ -1,6 +1,8 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { DEFAULT_DATE_FORMAT, formatValue, getPathValue, type DataBindingFormat, type DataBindingTokenConfig } from './values';
+import { notify } from '../../shared/notify';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -10,8 +12,6 @@ const TOKEN_SELECTOR = '.rte-data-binding[data-binding="true"]';
 const STYLE_ID = 'rte-data-binding-styles';
 const DIALOG_OVERLAY_CLASS = 'rte-data-binding-dialog-overlay';
 const DARK_THEME_SELECTOR =':is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark)';
-
-export type DataBindingFormat = 'text' | 'number' | 'currency' | 'date' | 'json';
 
 export interface DataBindingLabels {
   dialogTitleInsert?: string;
@@ -28,13 +28,7 @@ export interface DataBindingLabels {
   previewOnText?: string;
   previewOffText?: string;
   tokenAriaPrefix?: string;
-}
-
-export interface DataBindingTokenConfig {
-  key: string;
-  fallback?: string;
-  format?: DataBindingFormat;
-  currency?: string;
+  dataErrorText?: string;
 }
 
 export interface DataBindingDialogArgs extends Partial<DataBindingTokenConfig> {
@@ -117,6 +111,7 @@ const defaultLabels: Required<DataBindingLabels> = {
   previewOnText: 'Preview On',
   previewOffText: 'Preview Off',
   tokenAriaPrefix: 'Data binding token',
+  dataErrorText: 'The data for the preview could not be loaded.',
 };
 
 const previewEnabledByEditor = new WeakMap<HTMLElement, boolean>();
@@ -130,6 +125,7 @@ let lastActiveEditor: HTMLElement | null = null;
 let pluginInstanceCount = 0;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
+let globalInputHandler: ((event: Event) => void) | null = null;
 let globalTokenClickHandler: ((event: MouseEvent) => void) | null = null;
 let fallbackOptions: ResolvedDataBindingOptions | null = null;
 
@@ -152,7 +148,7 @@ function normalizeOptions(raw: DataBindingPluginOptions = {}): ResolvedDataBindi
     defaultFallback: raw.defaultFallback || '',
     locale,
     numberFormatOptions: raw.numberFormatOptions || {},
-    dateFormatOptions: raw.dateFormatOptions || { year: 'numeric', month: 'short', day: '2-digit' },
+    dateFormatOptions: raw.dateFormatOptions || DEFAULT_DATE_FORMAT,
   };
 }
 
@@ -245,18 +241,6 @@ function setSelectionRange(editor: HTMLElement, range: Range): void {
   selection.removeAllRanges();
   selection.addRange(range);
   editor.focus({ preventScroll: true });
-}
-
-function getPathValue(source: unknown, path: string): unknown {
-  const cleanPath = (path || '').trim();
-  if (!cleanPath) return undefined;
-  return cleanPath
-    .split('.')
-    .filter(Boolean)
-    .reduce<unknown>((current, key) => {
-      if (current == null || typeof current !== 'object') return undefined;
-      return (current as Record<string, unknown>)[key];
-    }, source);
 }
 
 function ensureStylesInjected(): void {
@@ -605,7 +589,7 @@ function extractTokenConfig(token: HTMLElement, options: ResolvedDataBindingOpti
   return normalizeTokenConfig(
     {
       key: token.getAttribute('data-binding-key') || '',
-      fallback: token.getAttribute('data-binding-fallback') || options.defaultFallback,
+      fallback: token.getAttribute('data-binding-fallback') ?? options.defaultFallback,
       format: (token.getAttribute('data-binding-format') as DataBindingFormat) || options.defaultFormat,
       currency: token.getAttribute('data-binding-currency') || 'USD',
     },
@@ -679,54 +663,6 @@ function setPreviewButtonState(
   });
 }
 
-function formatValue(
-  value: unknown,
-  config: DataBindingTokenConfig,
-  options: ResolvedDataBindingOptions,
-): string {
-  const format = config.format || 'text';
-
-  if (value == null) return config.fallback || '';
-
-  if (format === 'json') {
-    if (typeof value === 'string') return value;
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return String(value);
-    }
-  }
-
-  if (format === 'date') {
-    const date = value instanceof Date ? value : new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-    try {
-      return new Intl.DateTimeFormat(options.locale, options.dateFormatOptions).format(date);
-    } catch {
-      return date.toISOString();
-    }
-  }
-
-  if (format === 'number' || format === 'currency') {
-    const numeric = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(numeric)) return String(value);
-
-    const numberOpts = { ...options.numberFormatOptions };
-    if (format === 'currency') {
-      const currency = (config.currency || 'USD').toUpperCase();
-      Object.assign(numberOpts, { style: 'currency', currency });
-    }
-
-    try {
-      return new Intl.NumberFormat(options.locale, numberOpts).format(numeric);
-    } catch {
-      return String(numeric);
-    }
-  }
-
-  return String(value);
-}
-
 function applyTokenDisplay(
   token: HTMLElement,
   options: ResolvedDataBindingOptions,
@@ -745,10 +681,9 @@ function applyTokenDisplay(
   }
 
   const resolved = getPathValue(data, key);
-  const missing = resolved == null;
-  const value = missing ? config.fallback || '' : formatValue(resolved, config, options);
-
-  token.textContent = value || config.fallback || '';
+  const missing = resolved === null || resolved === undefined || resolved === '';
+  // A value that is missing must not leave a gap nobody notices.
+  token.textContent = formatValue(resolved, config, options) || formatTokenLabel(config);
   token.classList.add('rte-data-binding-preview');
   if (missing && !(config.fallback || '').trim()) {
     token.classList.add('rte-data-binding-missing');
@@ -859,10 +794,8 @@ async function fetchDataFromApi(editor: HTMLElement, options: ResolvedDataBindin
 
     return { value: payload };
   } catch (error) {
-    if ((error as any)?.name !== 'AbortError') {
-      api.onError?.(error, ctx);
-    }
-    return {};
+    api.onError?.(error, ctx);
+    throw error;
   } finally {
     if (timeoutHandle !== null) {
       window.clearTimeout(timeoutHandle);
@@ -926,7 +859,17 @@ async function applyPreviewState(editor: HTMLElement, options: ResolvedDataBindi
     return;
   }
 
-  const data = await resolveRuntimeData(editor, options);
+  let data: Record<string, unknown>;
+  try {
+    data = await resolveRuntimeData(editor, options);
+  } catch {
+    // Fallback texts everywhere would look like a preview of real data.
+    if (previewEnabledByEditor.get(editor)) await applyPreviewState(editor, options, false);
+    notify(options.labels.dataErrorText, 'error');
+    return;
+  }
+  // Turned off again while the data was loading.
+  if (!previewEnabledByEditor.get(editor)) return;
   tokens.forEach((token) => applyTokenDisplay(token, options, true, data));
 }
 
@@ -1101,7 +1044,7 @@ function openDataBindingDialog(
     }
   };
 
-  const saveDialog = async () => {
+  const saveDialog = () => {
     const key = (keyInput?.value || '').trim();
     if (!key) {
       keyInput?.focus();
@@ -1122,9 +1065,7 @@ function openDataBindingDialog(
 
     if (targetToken) {
       applyTokenConfig(targetToken, config, labels);
-      const previewEnabled = previewEnabledByEditor.get(editor) === true;
-      const data = previewEnabled ? await resolveRuntimeData(editor, options) : undefined;
-      applyTokenDisplay(targetToken, options, previewEnabled, data);
+      applyTokenDisplay(targetToken, options, false);
     } else {
       if (savedRange) {
         try {
@@ -1136,17 +1077,12 @@ function openDataBindingDialog(
 
       const token = createTokenElement(config, labels);
       insertTokenAtSelection(editor, token);
-
-      const previewEnabled = previewEnabledByEditor.get(editor) === true;
-      if (previewEnabled) {
-        const data = await resolveRuntimeData(editor, options);
-        applyTokenDisplay(token, options, true, data);
-      }
     }
 
-    dispatchEditorInput(editor);
     recordDomHistoryTransaction(editor, beforeHTML);
+    dispatchEditorInput(editor);
     closeDialog();
+    if (previewEnabledByEditor.get(editor)) void applyPreviewState(editor, options, true);
   };
 
   const onDialogKeyDown = (event: KeyboardEvent) => {
@@ -1160,7 +1096,7 @@ function openDataBindingDialog(
 
     if (event.key === 'Enter' && !event.shiftKey && event.target instanceof HTMLInputElement) {
       event.preventDefault();
-      void saveDialog();
+      saveDialog();
     }
   };
 
@@ -1173,7 +1109,7 @@ function openDataBindingDialog(
       return;
     }
     if (action === 'save') {
-      void saveDialog();
+      saveDialog();
     }
   });
 
@@ -1211,6 +1147,18 @@ function bindGlobalHandlers(options: ResolvedDataBindingOptions): void {
     };
 
     document.addEventListener('focusin', globalFocusInHandler, true);
+  }
+
+  if (!globalInputHandler) {
+    // Undo and paste bring tokens back as they were at the time: with a value in place, or without.
+    globalInputHandler = (event: Event) => {
+      const editor = (event.target as HTMLElement | null)?.closest?.(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+      if (!editor || !optionsByEditor.owns(editor)) return;
+      const previewing = previewEnabledByEditor.get(editor) === true;
+      const stale = Array.from(editor.querySelectorAll<HTMLElement>(TOKEN_SELECTOR)).some((token) => token.classList.contains('rte-data-binding-preview') !== previewing);
+      if (stale) void applyPreviewState(editor, optionsByEditor.get(editor) || fallbackOptions || options, previewing);
+    };
+    document.addEventListener('input', globalInputHandler);
   }
 
   if (!globalKeydownHandler) {
@@ -1290,6 +1238,11 @@ function unbindGlobalHandlers(): void {
   if (globalKeydownHandler) {
     document.removeEventListener('keydown', globalKeydownHandler, true);
     globalKeydownHandler = null;
+  }
+
+  if (globalInputHandler) {
+    document.removeEventListener('input', globalInputHandler);
+    globalInputHandler = null;
   }
 
   if (globalTokenClickHandler) {
@@ -1375,15 +1328,9 @@ export const DataBindingPlugin = (rawOptions: DataBindingPluginOptions = {}): Pl
         const beforeHTML = editor.innerHTML;
         const token = createTokenElement(config, resolvedOptions.labels);
         insertTokenAtSelection(editor, token);
-
-        const previewEnabled = previewEnabledByEditor.get(editor) === true;
-        if (previewEnabled) {
-          const data = await resolveRuntimeData(editor, resolvedOptions);
-          applyTokenDisplay(token, resolvedOptions, true, data);
-        }
-
-        dispatchEditorInput(editor);
         recordDomHistoryTransaction(editor, beforeHTML);
+        dispatchEditorInput(editor);
+        if (previewEnabledByEditor.get(editor)) await applyPreviewState(editor, resolvedOptions, true);
         return true;
       },
 
@@ -1407,13 +1354,10 @@ export const DataBindingPlugin = (rawOptions: DataBindingPluginOptions = {}): Pl
 
         const beforeHTML = editor.innerHTML;
         applyTokenConfig(token, next, resolvedOptions.labels);
-
-        const previewEnabled = previewEnabledByEditor.get(editor) === true;
-        const data = previewEnabled ? await resolveRuntimeData(editor, resolvedOptions) : undefined;
-        applyTokenDisplay(token, resolvedOptions, previewEnabled, data);
-
-        dispatchEditorInput(editor);
+        applyTokenDisplay(token, resolvedOptions, false);
         recordDomHistoryTransaction(editor, beforeHTML);
+        dispatchEditorInput(editor);
+        if (previewEnabledByEditor.get(editor)) await applyPreviewState(editor, resolvedOptions, true);
         return true;
       },
 
