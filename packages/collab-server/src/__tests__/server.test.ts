@@ -311,6 +311,32 @@ describe('leaving', () => {
   });
 });
 
+describe('limits', () => {
+  // Found by the load test: y-websocket passes on every presence update it hears, so in a busy room each client sent
+  // back everyone's cursor moves and was closed for sending too many messages.
+  it('does not close clients in a busy room for passing on presence they were sent', async () => {
+    await server.close();
+    await start({ secret: SECRET, limits: { maxMessagesPer10s: 30 } });
+    const clients = await Promise.all(Array.from({ length: 8 }, async (_, i) => join('doc', await token('viewer', `V${i}`))));
+    await Promise.all(clients.map((client) => client.synced));
+    for (let move = 0; move < 6; move++) {
+      clients.forEach((client, i) => client.provider.awareness.setLocalStateField('cursor', { at: move * 10 + i }));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(clients.every((client) => client.provider.wsconnected)).toBe(true);
+  });
+
+  it('still closes a client that floods presence on its own', async () => {
+    await server.close();
+    await start({ secret: SECRET, limits: { maxMessagesPer10s: 30 } });
+    const client = join('doc', await token('viewer', 'Vic'));
+    await client.synced;
+    for (let move = 0; move < 100; move++) client.provider.awareness.setLocalStateField('cursor', { at: move });
+    expect((await client.closed).code).toBe(4430);
+  });
+});
+
 describe('monitoring', () => {
   const metrics = (headers: Record<string, string> = {}) => fetch(`${url.replace('ws:', 'http:')}/metrics`, { headers });
 

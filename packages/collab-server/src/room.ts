@@ -58,7 +58,10 @@ export interface RoomLimits {
   maxDocumentBytes?: number;
   /** Most connections at once. Default 200. */
   maxConnections?: number;
-  /** Most messages per connection in 10 seconds. Default 600 (a fast typist sends about 150). */
+  /**
+   * Most messages per connection in 10 seconds. Default 600 (a fast typist sends about 150). Presence messages are
+   * allowed this many more than the connection was sent, since y-websocket passes on every one it hears.
+   */
   maxMessagesPer10s?: number;
 }
 
@@ -82,7 +85,12 @@ interface Peer {
   claims: CollabClaims;
   /** Awareness client ids this connection speaks for. */
   awarenessIds: Set<number>;
-  window: { start: number; count: number };
+  /**
+   * Messages in the current 10 s: `count` everything but presence, `presence` presence messages, `presenceSent` the
+   * presence messages this connection was sent, and `presenceSentBefore` in the window before (a busy server reads
+   * the echoes late). y-websocket passes on every presence update it hears, see `receive`.
+   */
+  window: { start: number; count: number; presence: number; presenceSent: number; presenceSentBefore: number };
   /** A change that arrived before the items it builds on, waiting for them (see `receiveSync`). */
   early: { update: Uint8Array; timer: ReturnType<typeof setTimeout> } | null;
 }
@@ -90,6 +98,14 @@ interface Peer {
 /** How long a change may wait for the items it builds on, and how large it may grow meanwhile. */
 const EARLY_WAIT_MS = 30_000;
 const EARLY_MAX_BYTES = 4 * 1024 * 1024;
+
+const newWindow = (before = 0): Peer['window'] => ({ start: Date.now(), count: 0, presence: 0, presenceSent: 0, presenceSentBefore: before });
+
+/** The window `peer` counts in now, started again every 10 s. */
+function windowOf(peer: Peer): Peer['window'] {
+  if (Date.now() - peer.window.start > 10_000) peer.window = newWindow(peer.window.presenceSent);
+  return peer.window;
+}
 
 function readUser(state: unknown): Record<string, unknown> | null {
   return state && typeof state === 'object' ? (state as Record<string, unknown>) : null;
@@ -144,7 +160,12 @@ export class Room {
       encoding.writeVarUint(encoder, MESSAGE_AWARENESS);
       encoding.writeVarUint8Array(encoder, awarenessProtocol.encodeAwarenessUpdate(this.awareness, changed));
       const message = encoding.toUint8Array(encoder);
-      for (const connection of this.peers.keys()) this.send(connection, message);
+      for (const [connection, each] of this.peers) {
+        // Its own update goes back to the sender too (alone in a room, that is all y-websocket hears, and it
+        // reconnects after 30 s of silence), but is not something it passes on.
+        if (connection !== origin) windowOf(each).presenceSent++;
+        this.send(connection, message);
+      }
     });
   }
 
@@ -167,7 +188,7 @@ export class Room {
       connection.close(CLOSE.ROOM_FULL, 'room is full');
       return;
     }
-    this.peers.set(connection, { claims, awarenessIds: new Set(), window: { start: Date.now(), count: 0 }, early: null });
+    this.peers.set(connection, { claims, awarenessIds: new Set(), window: newWindow(), early: null });
     try {
       await this.ready;
     } catch (error) {
@@ -198,13 +219,23 @@ export class Room {
     await this.ready;
     if (!this.peers.has(connection)) return;
     if (data.byteLength > this.limits.maxMessageBytes) return this.drop(connection, CLOSE.TOO_LARGE, 'message too large');
-    const now = Date.now();
-    if (now - peer.window.start > 10_000) peer.window = { start: now, count: 0 };
-    if (++peer.window.count > this.limits.maxMessagesPer10s) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
+    let decoder: decoding.Decoder;
+    let type: number;
+    try {
+      decoder = decoding.createDecoder(data);
+      type = decoding.readVarUint(decoder);
+    } catch {
+      return this.drop(connection, 1007, 'malformed message');
+    }
+    // y-websocket passes on every presence update it hears, not only its own: in a busy room each client sends back
+    // all the cursor moves it is sent. Those count against what it was sent, so a big room does not trip the limit,
+    // and only the rest against the limit itself.
+    const window = windowOf(peer);
+    if (type === MESSAGE_AWARENESS) {
+      if (++window.presence > this.limits.maxMessagesPer10s + window.presenceSent + window.presenceSentBefore) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
+    } else if (++window.count > this.limits.maxMessagesPer10s) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
 
     try {
-      const decoder = decoding.createDecoder(data);
-      const type = decoding.readVarUint(decoder);
       if (type === MESSAGE_SYNC) this.receiveSync(connection, peer, decoder);
       else if (type === MESSAGE_AWARENESS) this.receiveAwareness(connection, peer, decoding.readVarUint8Array(decoder));
       else if (type === MESSAGE_QUERY_AWARENESS) {

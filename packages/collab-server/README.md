@@ -271,7 +271,7 @@ Watch `editora_collab_save_errors_total` (storage is failing; changes are kept i
 
 ## Limits
 
-`limits` defaults: messages up to 10 MB, documents up to 50 MB, 200 connections a room, 600 messages a connection every 10 seconds.
+`limits` defaults: messages up to 10 MB, documents up to 50 MB, 200 connections a room, 600 messages a connection every 10 seconds (presence messages: 600 more than the connection was sent, because y-websocket clients pass on every cursor move they hear).
 
 ## Cloudflare
 
