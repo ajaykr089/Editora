@@ -1,3 +1,5 @@
+import { meantRange } from './meantRange';
+
 /** Where new blocks go: next to the block the caret is in, never inside a paragraph or between list items. */
 export function getInsertionBlock(node: Node, editor: HTMLElement): HTMLElement | null {
   let current: Node | null = node;
@@ -17,7 +19,8 @@ export const isEmptyParagraph = (element: HTMLElement): boolean =>
  * The blocks a selection runs over that carry its text: the paragraphs in a quote and not the quote as well, a list
  * item and not the items nested in it.
  */
-export function selectedTextBlocks(editor: HTMLElement, range: Range, tags: string): HTMLElement[] {
+export function selectedTextBlocks(editor: HTMLElement, selected: Range, tags: string): HTMLElement[] {
+  const range = meantRange(selected);
   const own = (element: Element | null | undefined): element is HTMLElement => !!element && element !== editor && editor.contains(element);
   if (range.collapsed) {
     const { startContainer } = range;

@@ -1,3 +1,4 @@
+import { meantRange } from '../../shared/meantRange';
 import { keepSelection } from '../../shared/keepSelection';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
@@ -37,7 +38,7 @@ export const ClearFormattingPlugin = (): Plugin => ({
       const range = selection.getRangeAt(0);
       if (!content.contains(range.commonAncestorContainer)) return false;
 
-      const originalRange = range.cloneRange();
+      const originalRange = meantRange(range).cloneRange();
       const beforeHTML = content.innerHTML;
       content.focus({ preventScroll: true });
 

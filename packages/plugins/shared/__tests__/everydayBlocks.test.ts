@@ -180,3 +180,14 @@ describe('page break', () => {
     expect(editor.innerHTML).toBe('<p>one</p>');
   });
 });
+
+it.each(BLOCK_COMMANDS)('%s after a triple click changes the one paragraph', (command, value, mark) => {
+  const { editor, run } = open('<p>one</p><p>two</p>');
+  const range = document.createRange();
+  range.setStart(editor.firstChild!.firstChild!, 0);
+  range.setEnd(editor.lastChild!, 0);
+  getSelection()!.removeAllRanges();
+  getSelection()!.addRange(range);
+  run(command, value);
+  expect(editor.innerHTML).toBe(`<p ${mark}>one</p><p>two</p>`);
+});

@@ -1,3 +1,4 @@
+import { meantRange } from '../../shared/meantRange';
 import { keepSelection } from '../../shared/keepSelection';
 import type { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
@@ -109,7 +110,7 @@ const getElementFromNode = (node: Node | null): HTMLElement | null => {
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
+  const range = meantRange(selection.getRangeAt(0));
   return editor.contains(range.commonAncestorContainer) ? range : null;
 };
 
