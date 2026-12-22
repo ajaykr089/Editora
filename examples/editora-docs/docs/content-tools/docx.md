@@ -313,7 +313,7 @@ option.
 - **Damaged files:** 150 files with random damage, plus files cut short, either read or throw a `DocxError`.
 - **Size:** a long document (8,400 blocks) is written in about 0.4 s and read in about 0.7 s on a laptop.
 
-Not tested by hand in Microsoft Word itself or in Google Docs. If a file reads or opens wrongly, please
+Three of the sample files were also opened by hand in Microsoft Word without a problem. Google Docs has not been tried. If a file reads or opens wrongly, please
 [open an issue](https://github.com/ajaykr089/Editora/issues) with the file attached.
 
 ## See also

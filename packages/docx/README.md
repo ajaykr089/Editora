@@ -232,8 +232,8 @@ exits with code 1 when anything was lost.
 - **Browser:** files are imported and exported with a real Editora editor and its comments plugin in Chrome, including drag and drop, image
   conversion, error cards, Escape to close, dark mode and phone width. The UI also has jsdom tests.
 
-**Not tested by hand:** Microsoft Word itself and Google Docs. The validator applies Microsoft's rules for the format, but
-it does not show how a page looks. To look for yourself, run
+**By hand:** three of the sample files (a business report, images, and comments with a header and footer) were opened in
+Microsoft Word without a problem. Google Docs has not been tried. To look for yourself, run
 
 ```bash
 npm run build -w @editora/docx -w @editora/rich-text-convert
