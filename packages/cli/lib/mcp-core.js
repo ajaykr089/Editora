@@ -12,11 +12,13 @@
  *   copy(names, opts)  local only: writes a copy into the project, resolves to a tool result
  *   docs               optional { search(query, limit), page(pathOrUrl), list() }: adds search_docs, get_doc_page
  *                      and every docs page as a resource
+ *   docsUrl(path)      optional: the docs.editorakit.dev URL of a docs page path ("plugins/table.md")
  *   maxFilesPerCall    optional: read at most this many source files per call (the Worker's subrequest budget);
  *                      the rest are listed for a follow-up call
  */
 const { own, rootsFor, closure, destinationOf, transform, toKebab, toPascal } = require("./copy-graph");
 const { resolveTarget, installCommand } = require("./targets");
+const { createEditorTools, EDITOR_TOOL_DEFS, EDITOR_OUTPUT_SCHEMAS, EDITOR_TITLES, EDITOR_TOOLS, promptList, promptMessages } = require("./mcp-editor");
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"];
@@ -119,6 +121,7 @@ const OUTPUT_SCHEMAS = {
     properties: { title: { type: "string" }, url: { type: "string" }, markdown: { type: "string" } },
     required: ["title", "url", "markdown"],
   },
+  ...EDITOR_OUTPUT_SCHEMAS,
 };
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -131,6 +134,7 @@ const TITLES = {
   install_command: "Install command",
   search_docs: "Search the Editora docs",
   get_doc_page: "Read an Editora docs page",
+  ...EDITOR_TITLES,
 };
 // Hints for clients deciding what needs the user's approval. Only copy_components changes anything: it writes new
 // files and never overwrites one the user edited.
@@ -226,10 +230,11 @@ const TOOL_DEFS = {
       required: ["page"],
     },
   },
+  ...EDITOR_TOOL_DEFS,
 };
 
-const LOCAL_TOOLS = ["list_components", "get_component_docs", "get_component_source", "copy_components", "install_command"];
-const REMOTE_TOOLS = ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command"];
+const LOCAL_TOOLS = ["list_components", "get_component_docs", "get_component_source", "copy_components", "install_command", ...EDITOR_TOOLS];
+const REMOTE_TOOLS = ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command", ...EDITOR_TOOLS];
 const DOC_TOOLS = ["search_docs", "get_doc_page"];
 
 function failure(message) {
@@ -327,13 +332,16 @@ function pickPackageManager(env, requested) {
 
 const CATALOG_URI = "editora://components";
 const API_TEMPLATE = "editora://components/{name}/api";
+const EDITOR_PLUGINS_URI = "editora://editor/plugins";
+const EDITOR_PROPS_URI = "editora://editor/props";
+const EDITOR_PLUGIN_TEMPLATE = "editora://editor/plugins/{name}";
 const RESOURCES_PER_PAGE = 100;
 
 /**
  * Resources: the component catalog (JSON), each component's API page (a template), and, with docs, every docs page
  * by its docs.editorakit.dev URL. resources/list pages with an opaque cursor.
  */
-function createResources(env, getIndex, apiPage) {
+function createResources(env, getIndex, apiPage, editor) {
   const docsTemplate = env.docs && env.docs.base ? `${env.docs.base}/docs/{+path}` : null;
 
   async function catalog() {
@@ -354,6 +362,18 @@ function createResources(env, getIndex, apiPage) {
         title: "Editora component catalog",
         description: "Every React component, custom element and copyable block, as JSON.",
         mimeType: "application/json",
+      }, {
+        uri: EDITOR_PLUGINS_URI,
+        name: "editor-plugins",
+        title: "Editora editor plugins",
+        description: "Every plugin of the rich-text editor: what it adds, its toolbar items and its import, as JSON.",
+        mimeType: "application/json",
+      }, {
+        uri: EDITOR_PROPS_URI,
+        name: "editor-props",
+        title: "Editora editor props",
+        description: "The props of the React rich-text editor (RichTextEditorProps), as TypeScript.",
+        mimeType: "text/x-typescript",
       }];
       const docs = env.docs ? (await env.docs.list()).map((page) => ({
         uri: page.url,
@@ -379,6 +399,12 @@ function createResources(env, getIndex, apiPage) {
         title: "Component API",
         description: "A component's props, attributes and events, e.g. editora://components/DatePicker/api.",
         mimeType: "text/markdown",
+      }, {
+        uriTemplate: EDITOR_PLUGIN_TEMPLATE,
+        name: "editor-plugin",
+        title: "Editor plugin",
+        description: "One rich-text editor plugin: import, toolbar items and options, e.g. editora://editor/plugins/trackChanges.",
+        mimeType: "text/markdown",
       }];
       if (docsTemplate) {
         resourceTemplates.push({
@@ -394,6 +420,16 @@ function createResources(env, getIndex, apiPage) {
 
     async read(uri) {
       if (uri === CATALOG_URI) return { uri, mimeType: "application/json", text: JSON.stringify(await catalog()) };
+      if (uri === EDITOR_PLUGINS_URI) return { uri, mimeType: "application/json", text: JSON.stringify(await editor.catalog()) };
+      if (uri === EDITOR_PROPS_URI) {
+        const props = await editor.props();
+        return props ? { uri, mimeType: "text/x-typescript", text: props } : null;
+      }
+      const plugin = /^editora:\/\/editor\/plugins\/([A-Za-z0-9_-]{1,100})$/.exec(uri);
+      if (plugin) {
+        const markdown = await editor.pluginMarkdown(plugin[1]);
+        return markdown ? { uri, mimeType: "text/markdown", text: markdown } : null;
+      }
       const api = /^editora:\/\/components\/([^/?#]{1,100})\/api$/.exec(uri);
       if (api) {
         let name;
@@ -439,9 +475,21 @@ function createMcpCore(env) {
     return { name: toPascal(name), slug, markdown };
   };
 
-  const resources = createResources(env, getIndex, apiPage);
+  const editor = createEditorTools({
+    getIndex,
+    pickPackageManager: (requested) => pickPackageManager(env, requested).pm,
+    commandLine,
+    docsUrl: env.docsUrl || ((page) => `https://docs.editorakit.dev/docs/${page.replace(/(\/index)?\.mdx?$/, "")}`),
+    helpers: { stringArg, namesArg, failure, result, ArgumentError },
+  });
+
+  const resources = createResources(env, getIndex, apiPage, editor);
 
   const tools = {
+    list_editor_plugins: (args) => editor.list_editor_plugins(args),
+    get_editor_plugin: (args) => editor.get_editor_plugin(args),
+    get_editor_setup: (args) => editor.get_editor_setup(args),
+
     async list_components(args) {
       const query = stringArg(args, "query", { max: MAX_NAME }) || "";
       const kind = stringArg(args, "kind", { max: 20 });
@@ -650,16 +698,28 @@ function createMcpCore(env) {
     if (method === "initialize") {
       return reply({
         protocolVersion: negotiateVersion(params && params.protocolVersion),
-        capabilities: { tools: {}, resources: {} },
+        capabilities: { tools: {}, resources: {}, prompts: {} },
         serverInfo: { name: "editora", title: "Editora UI", version: env.version },
         instructions: env.mode === "remote"
-          ? "Editora UI components for React and web components, and the Editora docs. Find components with list_components, read their props with get_component_docs, install with install_command or get editable source to write into the project with get_copy_files. Search the docs with search_docs and read a page with get_doc_page."
-          : "Editora UI components for React and web components. Find components with list_components, read their props with get_component_docs, install with install_command or copy editable source with copy_components.",
+          ? "Editora: the rich-text editor and UI components for React and web components, and the Editora docs. For the editor, find plugins with list_editor_plugins, read one with get_editor_plugin and get a full setup with get_editor_setup. For UI components, find components with list_components, read their props with get_component_docs, install with install_command or get editable source to write into the project with get_copy_files. Search the docs with search_docs and read a page with get_doc_page."
+          : "Editora: the rich-text editor and UI components for React and web components. For the editor, find plugins with list_editor_plugins, read one with get_editor_plugin and get a full setup with get_editor_setup. For UI components, find components with list_components, read their props with get_component_docs, install with install_command or copy editable source with copy_components.",
       });
     }
     if (method === "ping") return reply({});
     if (method.startsWith("notifications/")) return null;
     if (method === "tools/list") return reply({ tools: toolDefinitions(env) });
+    if (method === "prompts/list") return reply({ prompts: promptList() });
+    if (method === "prompts/get") {
+      const name = params && params.name;
+      if (typeof name !== "string") return error(-32602, "name must be a string.");
+      try {
+        const prompt = promptMessages(name, params.arguments, ArgumentError);
+        return prompt ? reply(prompt) : error(-32602, `Unknown prompt: ${name}`);
+      } catch (err) {
+        if (err instanceof ArgumentError) return error(-32602, err.message);
+        throw err;
+      }
+    }
     if (method === "resources/list" || method === "resources/templates/list" || method === "resources/read") {
       try {
         if (method === "resources/list") return reply(await resources.list(params && params.cursor));

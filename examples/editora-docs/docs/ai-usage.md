@@ -115,6 +115,9 @@ It runs in the folder the tool starts it in, reads the same sources the CLI copi
 
 | Tool | Server | What it does |
 | --- | --- | --- |
+| `list_editor_plugins` | both | Lists the rich-text editor's plugins: what each adds, its toolbar items and where to import it from. Filter by a word ("table", "comment") or by `lite` / `enterprise`. |
+| `get_editor_plugin` | both | One editor plugin in full: its import, toolbar items, name for `<editora-editor>`, options as TypeScript, and its docs page. |
+| `get_editor_setup` | both | A working editor for React (a component) or the web component (markup), with the plugins you name, a toolbar for them, the install command, and which plugins need options. |
 | `list_components` | both | Lists React components, custom elements and blocks, optionally filtered by a word ("date", "chat") or a kind. |
 | `get_component_docs` | both | The API page of a component: props with types and descriptions, and the attributes and events of its element. |
 | `get_component_source` | both | The files a copy would write: the component and everything it imports. |
@@ -136,7 +139,20 @@ Clients that browse MCP resources (attach them to a chat, for example) can read 
 | --- | --- | --- |
 | `editora://components` | both | The catalog: every React component, custom element and block, as JSON. |
 | `editora://components/{name}/api` | both | A component's API page, e.g. `editora://components/DatePicker/api`. |
+| `editora://editor/plugins` | both | Every editor plugin, as JSON. |
+| `editora://editor/plugins/{name}` | both | One editor plugin, as `get_editor_plugin` returns it, e.g. `editora://editor/plugins/trackChanges`. |
+| `editora://editor/props` | both | The React editor's props (`RichTextEditorProps`), as TypeScript. |
 | `https://docs.editorakit.dev/docs/{path}` | hosted | Every docs page as Markdown, listed in `resources/list`. |
+
+### Prompts
+
+Clients that support MCP prompts show these as ready-made requests (in Claude Code, for example, as slash commands such as `/mcp__editora__add-rich-text-editor`):
+
+| Prompt | Arguments | What it asks for |
+| --- | --- | --- |
+| `add-rich-text-editor` | `features`, `framework` (both optional) | Add the editor with the features you name: it finds the plugins, gets the setup, and fills in the options from your project. |
+| `build-ui-with-editora` | `screen` | Build a page or component from Editora UI components and blocks. |
+| `editora-theming` | `goal` (optional) | Set up colours, dark mode or your brand's look for the editor and the components. |
 
 ## CLI quick add
 
