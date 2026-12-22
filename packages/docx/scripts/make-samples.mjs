@@ -141,6 +141,23 @@ const wide = await writeDocx(read(business, 'html'), { title: 'Landscape', orien
 await writeFile(join(out, '08-landscape.docx'), wide.data);
 report.push(`08-landscape.docx: ${(wide.data.length / 1024).toFixed(1)} KB`);
 
+// Comments with a reply, one resolved, one about the whole document, and one over two paragraphs.
+const commented = '<h1>Contract draft</h1><p>The supplier delivers within <span id="a1" data-comment-id="c1">thirty days</span> of the order.</p><p>Payment is due <span id="a2" data-comment-id="c2">on receipt.</span></p><p><span data-comment-id="c2">Late payments cost 2%.</span></p><table><tr><th>Item</th><th><span id="a3" data-comment-id="c3">Price</span></th></tr><tr><td>Desk</td><td>$400</td></tr></table>';
+const review = await writeDocx(read(commented, 'html'), {
+  title: 'Contract draft',
+  header: { left: 'Contract', right: 'Draft\nNot for signature' },
+  footer: { right: '{page} / {pages}' },
+  date: new Date('2026-10-01'),
+  comments: [
+    { id: 'c1', author: 'Ada Lovelace', text: 'Can we say twenty?\nThe last two were late.', createdAt: '2026-10-01T09:30:00Z', replies: [{ author: 'Bo Chen', text: 'I will ask.', createdAt: '2026-10-01T10:00:00Z' }] },
+    { id: 'c2', author: 'Bo Chen', text: 'Agreed with legal.', createdAt: '2026-10-02T08:00:00Z', resolved: true },
+    { id: 'c3', author: 'Ada Lovelace', text: 'With or without tax?', createdAt: '2026-10-02T09:00:00Z' },
+    { id: 'c4', author: 'Cy Young', text: 'Please finish by Friday.', createdAt: '2026-10-02T11:00:00Z' },
+  ],
+});
+await writeFile(join(out, '09-comments.docx'), review.data);
+report.push(`09-comments.docx: ${(review.data.length / 1024).toFixed(1)} KB`);
+
 // A file from another writer, read and written back (with a picture people can see: the one in it is a damaged 2x1 PNG).
 const library = await readDocx(await readFile(join(here, '..', 'src', '__tests__', 'fixtures', 'docx-library.docx')), { image: () => strip });
 const back = await writeDocx(library.doc, { title: 'Round trip' });

@@ -8,7 +8,7 @@ keywords: [editora, docx, word import, word export, docx to html, html to docx, 
 
 # @editora/docx
 
-Read and write Word `.docx` files in the browser or Node, with **no dependencies** (about 28 kB gzipped, plus 4 kB
+Read and write Word `.docx` files in the browser or Node, with **no dependencies** (about 33 kB gzipped, plus 8 kB when a file has charts and 4 kB
 for the optional import and export UI). Both directions use one document tree, so a Word file comes out as real
 headings, nested numbered lists, links, images, merged table cells, colours, sizes and alignment, and goes back into
 Word the same way. Anything that cannot be carried over is listed in `warnings`.
@@ -122,9 +122,10 @@ importButton.addEventListener('click', () => importer.open());
 saveButton.addEventListener('click', () => downloadDocx(read(editor.getContent(), 'html'), 'Report.docx', { title: 'Report' }));
 ```
 
-- **The report says what matters.** Content that could not be kept (charts, comments...) is listed. Formatting
+- **The report says what matters.** Content that could not be kept (shapes, embedded objects...) is listed. Formatting
   that was simplified (the body font, heading numbers) and structure that was added (headings, lists) get one
-  short line each, so a clean import of a plain file does not look like a failure.
+  short line each, so a clean import of a plain file does not look like a failure. A header, footer or comments
+  in the file are mentioned too, because they are not in the text.
 - **Errors are plain.** Wrong file types, old `.doc` files, password-protected or damaged files and files that are
   too large each get a sentence that says what to do.
 - **Accessible.** Errors are announced as alerts and results as status messages. Every card closes with its button
@@ -150,6 +151,9 @@ saveButton.addEventListener('click', () => downloadDocx(read(editor.getContent()
 | Text colour, shading, size and font, where they differ from the document's body text; alignment | Text styles and alignment |
 | Images, with alt text, title, displayed size, side and link | Images (`data:` URLs, or your own URLs via `image`) |
 | Column widths and cell colours | Kept on the table |
+| Charts: column, bar, line, area, pie, doughnut, scatter, bubble, radar, stock | Pictures (SVG) drawn from the numbers in the file, with the numbers as alt text; or tables |
+| Comments, with replies, authors, dates and what is resolved | `comments`, and marks on the text they are about |
+| Page size, margins, header and footer | `layout` |
 | Bookmarks that links point at | Ids on the heading or paragraph |
 | Footnotes and endnotes | Superscript numbers, with the notes as a numbered list at the end |
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
@@ -162,10 +166,10 @@ numbers followed by a tab become real lists, and in a document with no heading s
 larger than the body text become headings. The warnings say when this happened; `inferStructure: false` turns it
 off.
 
-Reported in `warnings` rather than dropped silently: numbers in front of headings, hidden text, column breaks, charts,
-SmartArt, shapes, embedded objects, equations (kept as text), comments, headers and footers, links that could run
-scripts, and EMF/WMF images, which browsers cannot show. The font of the body text is left to your page's own style, and
-the warning names it.
+Reported in `warnings` rather than dropped silently: numbers in front of headings, hidden text, column breaks, the newer
+kinds of chart (sunburst, waterfall, box plot...), SmartArt, shapes, embedded objects, equations (kept as text), links
+that could run scripts, and EMF/WMF images, which browsers cannot show. The font of the body text is left to your page's
+own style, and the warning names it.
 
 ```js
 const { doc } = await readDocx(bytes, {
@@ -174,12 +178,50 @@ const { doc } = await readDocx(bytes, {
   formatting: true,              // false keeps structure and marks only: no colours, sizes, alignment or widths
   keepEmptyParagraphs: false,    // Word files often use empty paragraphs for spacing
   inferStructure: true,
+  charts: 'image',               // or 'table', or false
+  comments: true,
   maxSize: 100 * 1024 * 1024,              // largest file accepted
   maxUncompressedSize: 500 * 1024 * 1024,  // most it may expand to
 });
 ```
 
 By default images become `data:` URLs; pass `image` to upload them and keep a URL instead.
+
+### Headers, comments and charts
+
+`readDocx` also returns what a Word file keeps outside its text:
+
+```js
+const { doc, layout, comments, warnings } = await readDocx(bytes);
+
+// Write the file again with its own page, header, footer and comments
+await writeDocx(editedDoc, { ...layout, comments });
+```
+
+- **`layout`** has `page` and `margin` in points, and `header` and `footer` as text on the left, in the middle and on the
+  right, with `{page}` and `{pages}` where Word has page numbers. `writeDocx` and `@editora/pdf` take it as it is.
+  Pictures and text styles in headers are left out, and so are a different first-page or even-page header and the
+  headers of later sections. The warnings say so.
+- **`comments`** are threads in the shape that Editora's comments plugin uses:
+
+  ```js
+  import { setCommentThreads, getCommentThreads } from '@editora/plugins';
+
+  editor.setContent(convert(doc, { from: 'ast', to: 'html' }).output);
+  setCommentThreads(editor, comments);
+
+  // and back to Word
+  await writeDocx(read(editor.getContent(), 'html'), { comments: getCommentThreads(editor) });
+  ```
+
+  The text a comment is about is marked in HTML with `data-comment-id`. Other formats have no place for the marks, and
+  say so. A comment whose text is no longer in the document goes to the start of the Word file. `comments: false` leaves
+  comments out. These calls need the plugin from `@editora/plugins`; the copy inside the standalone `<editora-editor>`
+  bundle is out of their reach ([more](../plugins/comments.md)).
+- **Charts** become pictures, because an editor has no charts of its own: they look much like they do in Word, but they
+  are not charts any more when written back. `charts: 'table'` gives you the numbers as a table instead, and
+  `charts: false` leaves them out. Pictures go through `image` like any other. In Node, `writeDocx` needs
+  `rasterizeImage` to write them, because Word needs a PNG.
 
 ### Errors and limits
 
@@ -192,7 +234,7 @@ Files that cannot be read throw a `DocxError` with a message you can show, and a
 | `too-large` | Over `maxSize`, or expanding past `maxUncompressedSize` |
 | `corrupt` | Damaged or cut short; the original error is kept as `cause` |
 
-Only the parts that are read get decompressed (the document, styles, numbering, notes and images), and each stops
+Only the parts that are read get decompressed (the document, styles, numbering, notes, comments, headers, charts and images), and each stops
 as soon as the total passes `maxUncompressedSize`, so a "zip bomb" is rejected without filling memory. That makes
 it safe to read files people upload on a server.
 
@@ -209,6 +251,7 @@ const { data, warnings } = await writeDocx(doc, {
   lang: 'en-GB',
   header: { left: 'Example Ltd', right: 'Confidential' },
   footer: '{page} / {pages}',    // or pageNumbers: true for "Page 1 of 3"
+  comments,                      // threads from readDocx or your editor; replies and resolved ones too
   baseUrl: 'https://example.com/',   // makes relative links and images full addresses
 });
 ```

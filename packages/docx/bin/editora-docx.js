@@ -31,6 +31,7 @@ const USAGE = `Usage: editora-docx <file> [options]
   --base-url <url>      full address for relative links, and for images that are not on disk
   --images <folder>     when reading: save images to files in this folder instead of data: URLs
   --no-formatting       when reading: leave out colours, sizes, fonts, alignment and widths
+  --charts <how>        when reading: image (default), table or none
   --reject-changes      when reading: reject tracked changes instead of accepting them
   --strict              exit with code 1 when anything could not be carried over
   --quiet               do not print warnings
@@ -67,7 +68,10 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--footer') writeOptions.footer = next();
   else if (arg === '--page-numbers') writeOptions.pageNumbers = true;
   else if (arg === '--base-url') writeOptions.baseUrl = next();
-  else if (arg === '--no-formatting') readOptions.formatting = false;
+  else if (arg === '--charts') {
+    const how = next();
+    readOptions.charts = how === 'none' ? false : how;
+  } else if (arg === '--no-formatting') readOptions.formatting = false;
   else if (arg === '--images') imageFolder = next();
   else if (arg === '--reject-changes') readOptions.trackedChanges = 'reject';
   else if (arg === '--strict') strict = true;
@@ -103,8 +107,11 @@ try {
         return file;
       };
     }
-    const result = await readDocx(await readFile(input), readOptions);
+    const result = await readDocx(await readFile(input), { ...readOptions, comments: to !== 'html' && to !== 'ast' ? false : undefined });
     warnings = result.warnings;
+    // They come back apart from the document, so this output has no place for them.
+    if (result.layout.header || result.layout.footer) warnings.push('Headers and footers are not in the output');
+    if (result.comments.length) warnings.push(`Comments are not in the output (${result.comments.length})`);
     let text;
     if (to === 'ast') text = `${JSON.stringify(result.doc, null, 2)}\n`;
     else {

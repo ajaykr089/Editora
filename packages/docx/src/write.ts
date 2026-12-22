@@ -2,18 +2,13 @@ import type { Align, Block, Doc, ImageNode, Inline, Link, ListItemNode, ListNode
 import { collectAnchors, linkTarget, type Anchors } from './links.js';
 import { canvasRasterize, EXTENSIONS, fromBase64, imageSize, jpegOrientation, sniff, type ImageBytes, type RasterizedImage } from './media.js';
 import type { Report } from './report.js';
+import { hasCommentRefs, writeComments, type CommentThreadInput, type CommentsWritten } from './comments.js';
+import type { PageCorners } from './layout.js';
 import { stylesXml, TABLE_BORDERS } from './styles.js';
 import { el, escapeXml } from './xml.js';
 import { utf8, zip } from './zip.js';
 
 export type PageSize = 'letter' | 'legal' | 'a3' | 'a4' | 'a5' | { width: number; height: number };
-
-/** Text for the left, centre and right of a header or footer. */
-export interface PageCorners {
-  left?: string;
-  center?: string;
-  right?: string;
-}
 
 export interface WriteOptions {
   title?: string;
@@ -41,6 +36,11 @@ export interface WriteOptions {
   pageNumbers?: boolean;
   /** Relative links and images (`/pricing`, `images/a.png`) are resolved against this. Default in browsers: the page's address. */
   baseUrl?: string;
+  /**
+   * Comments, as `readDocx` returns them or as `@editora/comments` stores them. Each is put on the text marked with its id
+   * (`data-comment-id` in HTML); one with no text of its own goes at the start of the document.
+   */
+  comments?: readonly CommentThreadInput[];
   /** Stored as the document's created and modified time. Default: now. */
   date?: Date;
   /**
@@ -68,6 +68,7 @@ interface State {
   links: Map<string, string>;
   media: Map<string, Media | null>;
   anchors: Anchors;
+  comments: CommentsWritten;
   baseUrl?: string;
   abstracts: string[];
   nums: string[];
@@ -220,7 +221,8 @@ function drawing(media: Media, image: ImageNode, state: State, place: Place): st
 const sameLink = (a: Link, b: Link | undefined) => a.href === b?.href && a.title === b.title;
 
 function writeInlines(inlines: Inline[], state: State, place: Place): string {
-  const run = (node: Inline, linked: boolean): string => {
+  const run = (node: Inline, linked: boolean): string => (state.comments.before.get(node) ?? '') + bare(node, linked) + (state.comments.after.get(node) ?? '');
+  const bare = (node: Inline, linked: boolean): string => {
     if (node.type === 'break') return `<w:r>${el('w:br')}</w:r>`;
     if (node.type === 'text') return textRuns(node.text, node.marks, node.style, linked);
     const media = state.media.get(node.src);
@@ -283,7 +285,8 @@ const plainText = (inlines: Inline[]) => inlines.map((node) => (node.type === 't
 
 /** A paragraph or heading: its text, direction, alignment and the bookmarks links point at. */
 function textBlock(block: Extract<Block, { type: 'paragraph' | 'heading' }>, state: State, place: Place, props: ParagraphProps, before = ''): string {
-  let content = before + writeInlines(block.children, state, place);
+  let content = before + writeInlines(block.children, state, place) + state.comments.loose;
+  state.comments.loose = '';
   for (const name of state.anchors.marks.get(block) ?? []) {
     const id = (state.bookmarkId += 1);
     content = el('w:bookmarkStart', { 'w:id': id, 'w:name': name }) + content + el('w:bookmarkEnd', { 'w:id': id });
@@ -501,7 +504,7 @@ function writeTable(table: TableNode, state: State, place: Place): string {
       if (slot?.start) {
         const { cell } = slot;
         if (cell.header && !header) state.report.warn('Header cells outside a header row were written as bold text');
-        body = writeBlocks(cell.header ? boldBlocks(cell.children) : cell.children, state, { width: Math.max(200, width - CELL_PADDING * 2), indent: 0 });
+        body = writeBlocks(cell.header ? boldBlocks(cell.children, state) : cell.children, state, { width: Math.max(200, width - CELL_PADDING * 2), indent: 0 });
       }
       // A cell must end with a paragraph.
       if (!body.endsWith('</w:p>') && !body.endsWith('<w:p/>')) body += '<w:p/>';
@@ -526,8 +529,14 @@ function writeTable(table: TableNode, state: State, place: Place): string {
   return `<w:tbl>${tblPr}${el('w:tblGrid', null, ...widths.map((width) => el('w:gridCol', { 'w:w': width })))}${rows.join('')}</w:tbl>`;
 }
 
-function boldBlocks(blocks: Block[]): Block[] {
-  return blocks.map((block) => (block.type === 'paragraph' ? { ...block, children: block.children.map((node) => (node.type === 'text' ? { ...node, marks: [...new Set([...(node.marks ?? []), 'bold' as Mark])] } : node)) } : block));
+function boldBlocks(blocks: Block[], { comments }: State): Block[] {
+  const bold = (node: Inline): Inline => {
+    if (node.type !== 'text') return node;
+    const copy = { ...node, marks: [...new Set([...(node.marks ?? []), 'bold' as Mark])] };
+    for (const map of [comments.before, comments.after]) if (map.has(node)) map.set(copy, map.get(node)!);
+    return copy;
+  };
+  return blocks.map((block) => (block.type === 'paragraph' ? { ...block, children: block.children.map(bold) } : block));
 }
 
 // ---- blocks -------------------------------------------------------------------------------
@@ -710,10 +719,12 @@ function fieldRuns(text: string): string {
 
 function pageText(kind: 'header' | 'footer', text: string | PageCorners, width: number): string {
   const corners = typeof text === 'string' ? { center: text } : text;
-  const content = [corners.left, corners.center, corners.right].map((part) => fieldRuns(part ?? '')).join(`<w:r>${el('w:tab')}</w:r>`);
   const tabs = el('w:tabs', null, el('w:tab', { 'w:val': 'center', 'w:pos': Math.round(width / 2) }), el('w:tab', { 'w:val': 'right', 'w:pos': width }));
   const style = val('w:pStyle', kind === 'header' ? 'Header' : 'Footer');
-  return `${XML}${el(kind === 'header' ? 'w:hdr' : 'w:ftr', { 'xmlns:w': W_NS }, `<w:p>${el('w:pPr', null, style, tabs)}${content}</w:p>`)}`;
+  // The first line of each corner shares a line on the page, and so on.
+  const parts = [corners.left, corners.center, corners.right].map((part) => (part ?? '').split(/\r\n|[\r\n]/));
+  const lines = Array.from({ length: Math.max(...parts.map((part) => part.length)) }, (_, line) => `<w:p>${el('w:pPr', null, style, tabs)}${parts.map((part) => fieldRuns(part[line] ?? '')).join(`<w:r>${el('w:tab')}</w:r>`)}</w:p>`);
+  return `${XML}${el(kind === 'header' ? 'w:hdr' : 'w:ftr', { 'xmlns:w': W_NS }, ...lines)}`;
 }
 
 const hasText = (text: string | PageCorners | undefined): text is string | PageCorners => (typeof text === 'string' ? !!text : !!text && !!(text.left || text.center || text.right));
@@ -738,12 +749,16 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
   const fontSize = options.fontSize ?? 11;
   if (!(fontSize >= 1 && fontSize <= 1638)) throw new RangeError('fontSize must be between 1 and 1638 points.');
   const relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const date = (options.date ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const comments = writeComments(options.comments ?? [], doc.children, date);
+  if (!options.comments && hasCommentRefs(doc.children)) report.warn('The document has comments that were not written; pass them as `comments`');
   const state: State = {
     report,
     rels: ['styles', 'numbering', 'settings'].map((part, index) => el('Relationship', { Id: `rId${index + 1}`, Type: `${relationships}/${part}`, Target: `${part}.xml` })),
     links: new Map(),
     media: new Map(),
     anchors: collectAnchors(doc.children),
+    comments,
     baseUrl: options.baseUrl ?? (typeof document !== 'undefined' && /^https?:/.test(document.baseURI) ? document.baseURI : undefined),
     abstracts: [],
     nums: [],
@@ -758,6 +773,7 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
 
   const textWidth = page.width - page.left - page.right;
   let body = writeBlocks(doc.children, state, { width: textWidth, indent: 0 });
+  if (comments.loose) body += `<w:p>${comments.loose}</w:p>`;
   // The last thing in a document is a paragraph; Word adds one after a table that ends it.
   if (!body.endsWith('</w:p>') && !body.endsWith('<w:p/>')) body += '<w:p/>';
 
@@ -774,6 +790,7 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
     state.rels.push(el('Relationship', { Id: id, Type: `${relationships}/${kind}`, Target: `${kind}1.xml` }));
     extras.push({ kind, id, xml: pageText(kind, text, textWidth) });
   }
+  for (const { name, type } of comments.parts) state.rels.push(el('Relationship', { Id: `rId${state.rels.length + 1}`, Type: type, Target: `${name}.xml` }));
   const sectPr = el(
     'w:sectPr',
     null,
@@ -785,7 +802,6 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
   const documentXml = `${XML}${el('w:document', NAMESPACES, el('w:body', null, body, sectPr))}`;
 
   const lang = options.lang ?? 'en-US';
-  const date = (options.date ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const types = new Set(mediaFiles.map(([path]) => path.split('.').pop()!));
   const contentTypes = `${XML}${el(
     'Types',
@@ -797,6 +813,7 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
     el('Override', { PartName: '/word/styles.xml', ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml' }),
     el('Override', { PartName: '/word/numbering.xml', ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml' }),
     el('Override', { PartName: '/word/settings.xml', ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml' }),
+    ...comments.parts.map(({ name, contentType }) => el('Override', { PartName: `/word/${name}.xml`, ContentType: contentType })),
     ...extras.map(({ kind }) => el('Override', { PartName: `/word/${kind}1.xml`, ContentType: `application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}+xml` })),
     el('Override', { PartName: '/docProps/core.xml', ContentType: 'application/vnd.openxmlformats-package.core-properties+xml' }),
     el('Override', { PartName: '/docProps/app.xml', ContentType: 'application/vnd.openxmlformats-officedocument.extended-properties+xml' }),
@@ -825,6 +842,7 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
     ['word/settings.xml', utf8(settings)],
     ['word/_rels/document.xml.rels', utf8(documentRels)],
     ...extras.map(({ kind, xml }): [string, Uint8Array] => [`word/${kind}1.xml`, utf8(xml)]),
+    ...comments.parts.map(({ name, xml }): [string, Uint8Array] => [`word/${name}.xml`, utf8(XML + xml)]),
     ...mediaFiles,
   ]);
 }

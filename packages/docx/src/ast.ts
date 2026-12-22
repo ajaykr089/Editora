@@ -22,6 +22,12 @@ export interface TextStyle {
   font?: string;
 }
 
+/** A comment on some text: the id of its thread, and of the element that marks the text when that is not `<id>-anchor`. */
+export interface CommentRef {
+  id: string;
+  anchor?: string;
+}
+
 export type Align = 'left' | 'center' | 'right' | 'justify';
 
 export interface TextNode {
@@ -31,6 +37,8 @@ export interface TextNode {
   style?: TextStyle;
   /** Links are a property of text, so a link can span text with different marks. */
   link?: Link;
+  /** Comments on this text. The comments themselves are kept apart from the document. */
+  comments?: CommentRef[];
 }
 
 export interface BreakNode {
@@ -154,6 +162,7 @@ export function cleanStyle(style?: TextStyle): TextStyle | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+const sameComments = (a?: CommentRef[], b?: CommentRef[]) => (a ?? []).map((one) => one.id).join('\n') === (b ?? []).map((one) => one.id).join('\n');
 const sameMarks = (a?: Mark[], b?: Mark[]) => (a ?? []).join() === (b ?? []).join();
 
 /** Merge neighbouring text with the same formatting and drop empty text. */
@@ -163,7 +172,7 @@ export function normalizeInlines(inlines: Inline[]): Inline[] {
     if (node.type === 'text') {
       if (!node.text) continue;
       const previous = out[out.length - 1];
-      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameStyle(previous.style, node.style) && sameLink(previous.link, node.link)) {
+      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameStyle(previous.style, node.style) && sameLink(previous.link, node.link) && sameComments(previous.comments, node.comments)) {
         previous.text += node.text;
         continue;
       }
@@ -172,6 +181,7 @@ export function normalizeInlines(inlines: Inline[]): Inline[] {
       const style = cleanStyle(node.style);
       if (style) copy.style = style;
       if (node.link) copy.link = { ...node.link };
+      if (node.comments?.length) copy.comments = node.comments.map(({ id, anchor }) => (anchor && anchor !== `${id}-anchor` ? { id, anchor } : { id }));
       out.push(copy);
     } else {
       out.push({ ...node });

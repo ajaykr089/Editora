@@ -1,9 +1,12 @@
 import { cleanStyle, normalize, paragraph, type Align, type Block, type Doc, type ImageNode, type Inline, type Link, type ListItemNode, type ListNode, type Mark, type TableCellNode, type TextStyle } from './ast.js';
+import type { Chart } from './charts.js';
+import { anchorThreads, partOf, readComments, type CommentThread } from './comments.js';
+import { readLayout, type PageLayout } from './layout.js';
 import { isUnsafeHref } from './links.js';
 import { base64, imageSize, imageType } from './media.js';
 import type { Report } from './report.js';
 import { child, children, find, findAll, isElement, parseXml, textContent, type XElement } from './xml.js';
-import { DocxError, fromUtf8, openZip, type ZipFiles } from './zip.js';
+import { DocxError, fromUtf8, openZip, utf8, type ZipFiles } from './zip.js';
 
 export interface DocxImage {
   /** Path inside the .docx, e.g. `word/media/image1.png`. */
@@ -11,6 +14,12 @@ export interface DocxImage {
   contentType: string;
   data: Uint8Array;
   alt?: string;
+}
+
+export interface DocxRead {
+  doc: Doc;
+  layout: PageLayout;
+  comments: CommentThread[];
 }
 
 export interface ReadOptions {
@@ -26,6 +35,13 @@ export interface ReadOptions {
    * column widths and cell colours. Default true; false keeps only structure and marks.
    */
   formatting?: boolean;
+  /**
+   * Charts: `image` (default) draws them as SVG pictures from the numbers in the file, `table` gives the numbers as a
+   * table, and `false` leaves them out.
+   */
+  charts?: 'image' | 'table' | false;
+  /** Read comments and mark the text they are about. Default true. */
+  comments?: boolean;
   /** Keep empty paragraphs (Word documents often use them for spacing). Default false. */
   keepEmptyParagraphs?: boolean;
   /**
@@ -80,6 +96,11 @@ interface Context {
   /** The last number given out at each level, by numbering key. */
   counters: Map<string, Array<number | undefined>>;
   images: Map<string, { src: string; width?: number; height?: number }>;
+  charts: Map<string, { src?: string; alt: string; width: number; height: number; table?: Block[] }>;
+  /** Word's id of each comment that starts a thread -> the thread. */
+  commentIds: Map<string, string>;
+  /** Threads whose text is being read now. */
+  openComments: Set<string>;
   /** Bookmarks that links in the document point at. */
   targets: Set<string>;
   /** Bookmark names found since the last paragraph that was kept. */
@@ -449,7 +470,11 @@ function readRuns(nodes: XElement['children'], context: Context, out: Inline[], 
         readRuns(node.children, context, out, link, style);
         break;
       case 'mc:AlternateContent':
-        readRuns((child(node, 'mc:Fallback') ?? child(node, 'mc:Choice'))?.children ?? [], context, out, link, style);
+        readRuns(alternate(node, context)?.children ?? [], context, out, link, style);
+        break;
+      case 'w:commentRangeStart':
+      case 'w:commentRangeEnd':
+        commentRange(node, context);
         break;
       case 'm:oMathPara':
       case 'm:oMath':
@@ -457,10 +482,27 @@ function readRuns(nodes: XElement['children'], context: Context, out: Inline[], 
         out.push({ type: 'text', text: textContent(node) });
         break;
       default:
-        // Bookmarks are read with their paragraph. Comment ranges, proofing marks, permissions: no content.
+        // Bookmarks are read with their paragraph. Proofing marks, permissions: no content.
         break;
     }
   }
+}
+
+/** Content written twice: for the newest Word, and for everything else. */
+function alternate(node: XElement, context: Context): XElement | undefined {
+  // Sunburst, waterfall, box plot and the like. Their stand-in only says that the chart cannot be shown.
+  if (/chartex/i.test(find(child(node, 'mc:Choice'), 'a:graphicData')?.attrs.uri ?? '')) {
+    context.report.warn('Charts of the newer kinds (sunburst, waterfall, box plot...) were left out');
+    return undefined;
+  }
+  return child(node, 'mc:Fallback') ?? child(node, 'mc:Choice');
+}
+
+function commentRange(node: XElement, context: Context): void {
+  const thread = context.commentIds.get(node.attrs['w:id']);
+  if (!thread) return;
+  if (node.name === 'w:commentRangeStart') context.openComments.add(thread);
+  else context.openComments.delete(thread);
 }
 
 /** Links that would run a script when clicked are not carried into a web page. */
@@ -493,13 +535,14 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link, st
     if (run.children.some((node) => isElement(node) && node.name === 'w:t' && textContent(node).trim())) once(context, 'Hidden text was left out');
     run = { ...run, children: run.children.filter((node) => isElement(node) && /^w:(fldChar|instrText)$/.test(node.name)) };
   }
+  const comments = context.openComments.size ? [...context.openComments].map((id) => ({ id })) : undefined;
   let marks = runMarks(context, rPr, style);
   const look = context.options.formatting === false ? undefined : runStyle(context, rPr, style, !!link || !!field.link);
   // Some tools underline and colour links by hand instead of with the Hyperlink style.
   if ((link || field.link) && marks.includes('underline') && LINK_BLUE.has(colorOf(child(rPr, 'w:color')?.attrs['w:val']) ?? '')) marks = marks.filter((mark) => mark !== 'underline');
   const push = (text: string) => {
     if (field.phase === 'instr') field.instr += text;
-    else if (text) out.push({ type: 'text', text, ...(marks.length ? { marks } : {}), ...(look ? { style: look } : {}), ...(link ? { link } : {}) });
+    else if (text) out.push({ type: 'text', text, ...(marks.length ? { marks } : {}), ...(look ? { style: look } : {}), ...(link ? { link } : {}), ...(comments ? { comments } : {}) });
   };
   for (const node of run.children) {
     if (!isElement(node)) continue;
@@ -566,7 +609,7 @@ function readRun(run: XElement, context: Context, out: Inline[], link?: Link, st
         readDrawing(node, context, out, link);
         break;
       case 'mc:AlternateContent': {
-        const choice = child(node, 'mc:Fallback') ?? child(node, 'mc:Choice');
+        const choice = alternate(node, context);
         if (choice) readRun({ ...run, children: choice.children }, context, out, link, style);
         break;
       }
@@ -630,6 +673,15 @@ function readDrawing(node: XElement, context: Context, out: Inline[], link?: Lin
     return;
   }
   const uri = find(node, 'a:graphicData')?.attrs.uri ?? '';
+  const chart = context.charts.get(find(node, 'c:chart')?.attrs['r:id'] ?? '');
+  if (chart?.table) {
+    context.after.push(...chart.table);
+    return;
+  }
+  if (chart?.src) {
+    out.push({ type: 'image', src: chart.src, alt: alt ?? chart.alt, ...(context.options.formatting === false ? {} : { width: chart.width, height: chart.height, ...floatAlign(node) }), ...(link ? { link } : {}) });
+    return;
+  }
   if (/chart/.test(uri)) context.report.warn('Charts were dropped');
   else if (/diagram/.test(uri)) context.report.warn('SmartArt was dropped');
   else if (node.name === 'w:object') context.report.warn('Embedded objects were dropped');
@@ -919,9 +971,10 @@ function readBody(nodes: XElement['children'], context: Context, inferTopLevel =
       context.after = [];
     } else if (node.name === 'w:tbl') entries.push(readTable(node, context));
     else if (node.name === 'w:bookmarkStart' && context.targets.has(node.attrs['w:name'])) context.pendingIds.push(node.attrs['w:name']);
+    else if (/^w:commentRange(Start|End)$/.test(node.name)) commentRange(node, context);
     else if (node.name === 'w:sdt') entries.push({ blocks: readBody(child(node, 'w:sdtContent')?.children ?? [], context) });
     else if (node.name === 'w:customXml' || node.name === 'w:ins' || node.name === 'w:moveTo') entries.push({ blocks: readBody(node.children, context) });
-    else if (node.name === 'mc:AlternateContent') entries.push({ blocks: readBody((child(node, 'mc:Fallback') ?? child(node, 'mc:Choice'))?.children ?? [], context) });
+    else if (node.name === 'mc:AlternateContent') entries.push({ blocks: readBody(alternate(node, context)?.children ?? [], context) });
   }
   if (inferTopLevel) inferHeadings(entries.flatMap((entry) => ('info' in entry ? [entry.info] : [])), context);
   for (const entry of entries) {
@@ -1049,7 +1102,7 @@ function relink(blocks: Block[], aliases: Map<string, string>): void {
 
 // ---- entry point --------------------------------------------------------------------------
 
-export async function readDocxDoc(data: Uint8Array | ArrayBuffer, report: Report, options: ReadOptions = {}): Promise<Doc> {
+export async function readDocxDoc(data: Uint8Array | ArrayBuffer, report: Report, options: ReadOptions = {}): Promise<DocxRead> {
   try {
     return await readPackage(data, report, options);
   } catch (error) {
@@ -1059,7 +1112,7 @@ export async function readDocxDoc(data: Uint8Array | ArrayBuffer, report: Report
   }
 }
 
-async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, options: ReadOptions): Promise<Doc> {
+async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, options: ReadOptions): Promise<DocxRead> {
   const archive = openZip(data instanceof Uint8Array ? data : new Uint8Array(data), options);
   // Expand only the parts that are read: relationships first, then what they point at.
   const files: ZipFiles = new Map();
@@ -1072,9 +1125,11 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   await load(relsOf(''));
   const rootMain = relOfType(readRels(files, ''), 'officeDocument')?.target ?? 'word/document.xml';
   await load(rootMain);
+  const coreRel = relOfType(readRels(files, ''), 'core-properties');
+  if (coreRel) await load(coreRel.target);
   await load(relsOf(rootMain));
   for (const rel of readRels(files, rootMain).values()) {
-    if (!rel.external && /\/(styles|numbering|footnotes|endnotes|comments|header|footer|image|theme)$/.test(rel.type)) await load(rel.target);
+    if (!rel.external && /\/(styles|numbering|settings|footnotes|endnotes|comments\w*|header|footer|image|theme|chart)$/.test(rel.type)) await load(rel.target);
     // Notes have links and images of their own.
     if (!rel.external && /\/(footnotes|endnotes)$/.test(rel.type)) {
       await load(relsOf(rel.target));
@@ -1110,6 +1165,10 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   const images = await readImages(rels);
 
   const body = find(parseXml(fromUtf8(xml)), 'w:body');
+  const part = partOf(files, [...rels.values()].filter((rel) => !rel.external));
+  const themeRoot = part('theme');
+  const charts = await readCharts(body, rels, files, themeRoot, report, options);
+  const { threads, starts } = options.comments === false ? { threads: [], starts: new Map<string, string>() } : readComments(part, savedDate(files.get(coreRel?.target ?? '')), report);
   const targets = new Set<string>();
   for (const link of findAll(body, 'w:hyperlink')) if (link.attrs['w:anchor'] && !link.attrs['r:id']) targets.add(link.attrs['w:anchor']);
   for (const field of findAll(body, 'w:instrText')) {
@@ -1131,6 +1190,9 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
     aliases: new Map(),
     body: {},
     images,
+    charts,
+    commentIds: starts,
+    openComments: new Set(),
     footnotes: readNotes(files, relOfType(rels, 'footnotes')?.target, 'w:footnote'),
     endnotes: readNotes(files, relOfType(rels, 'endnotes')?.target, 'w:endnote'),
     notes: [],
@@ -1142,10 +1204,11 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
   };
 
   const defaults = child(find(stylesRoot, 'w:rPrDefault'), 'w:rPr');
-  const theme = files.get(relOfType(rels, 'theme')?.target ?? '');
-  const themeFont = theme && find(find(parseXml(fromUtf8(theme)), 'a:minorFont'), 'a:latin')?.attrs.typeface;
+  const themeFont = find(find(themeRoot, 'a:minorFont'), 'a:latin')?.attrs.typeface;
   context.body = bodyStyle(context, body, defaults, themeFont || undefined);
   const blocks = readBody(body?.children ?? [], context, true);
+  // A range that never ends must not run on into the footnotes.
+  context.openComments.clear();
   // A break before the first block or after the last one (a styled first heading, a final section) is only a blank page.
   while (blocks[0]?.type === 'pageBreak') blocks.shift();
   while (blocks[blocks.length - 1]?.type === 'pageBreak') blocks.pop();
@@ -1167,15 +1230,65 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
     blocks.push({ type: 'rule' }, { type: 'list', ordered: true, items });
   }
 
-  if (findAll(parseXml(fromUtf8(files.get(relOfType(rels, 'comments')?.target ?? '') ?? new Uint8Array())), 'w:comment').length) report.warn('Comments were dropped');
-  for (const rel of rels.values()) {
-    if (!/\/(header|footer)$/.test(rel.type)) continue;
-    const part = files.get(rel.target);
-    if (part && findAll(parseXml(fromUtf8(part)), 'w:t').some((t) => textContent(t).trim())) {
-      report.warn('Headers and footers were not read');
-      break;
-    }
-  }
+  if (options.comments === false && findAll(part('comments'), 'w:comment').length) report.warn('Comments were dropped');
   if ([...context.aliases].some(([name, id]) => name !== id)) relink(blocks, context.aliases);
-  return normalize({ type: 'doc', children: blocks });
+  const doc = normalize({ type: 'doc', children: blocks });
+  anchorThreads(threads, doc.children);
+  const layout = readLayout({
+    body,
+    settings: part('settings'),
+    part: (id) => {
+      const bytes = files.get(rels.get(id)?.target ?? '');
+      return bytes && children(parseXml(fromUtf8(bytes)))[0];
+    },
+    styled: (pPr, name) => styleChain(context, child(pPr, 'w:pStyle')?.attrs['w:val']).map((style) => child(style.pPr, name)).find(Boolean),
+    report,
+  });
+  return { doc, layout, comments: threads };
+}
+
+/** When the file was last saved, for comments that do not say when they were written. */
+function savedDate(core: Uint8Array | undefined): string {
+  const text = core ? /<dcterms:(?:modified|created)[^>]*>([^<]+)</.exec(fromUtf8(core))?.[1] : undefined;
+  const date = new Date(text ?? '');
+  return (Number.isNaN(date.getTime()) ? new Date() : date).toISOString();
+}
+
+/** Every chart in the document, drawn at the size it has on the page, by relationship id. */
+async function readCharts(body: XElement | undefined, rels: Map<string, Rel>, files: ZipFiles, theme: XElement | undefined, report: Report, options: ReadOptions): Promise<Context['charts']> {
+  const out: Context['charts'] = new Map();
+  if (options.charts === false) return out;
+  const drawings = findAll(body, 'w:drawing').filter((drawing) => find(drawing, 'c:chart'));
+  if (!drawings.length) return out;
+  // A file of its own in the build: most documents have no chart.
+  const { chartTable, describeChart, drawChart, readChart, themeColors } = await import('./charts.js');
+  const colors = themeColors(theme);
+  for (const drawing of drawings) {
+    const id = find(drawing, 'c:chart')?.attrs['r:id'];
+    const rel = id ? rels.get(id) : undefined;
+    const bytes = rel && !rel.external ? files.get(rel.target) : undefined;
+    if (!id || !rel || !bytes || out.has(id)) continue;
+    const extent = find(drawing, 'wp:extent')?.attrs;
+    const size = (value: string | undefined, fallback: number) => Math.max(80, Math.min(4000, Math.round(Number(value) / 9525) || fallback));
+    const width = size(extent?.cx, 576);
+    const height = size(extent?.cy, 336);
+    let chart: Chart;
+    try {
+      chart = readChart(parseXml(fromUtf8(bytes)), colors);
+    } catch {
+      // One damaged chart is no reason to lose the document.
+      continue;
+    }
+    const alt = describeChart(chart);
+    if (options.charts === 'table' || !chart.known) {
+      const table = chartTable(chart);
+      if (table.length) out.set(id, { alt, width, height, table });
+      if (options.charts !== 'table' && table.length) report.warn('Charts of a kind that cannot be drawn were read as tables');
+      continue;
+    }
+    const data = utf8(drawChart(chart, width, height));
+    const image: DocxImage = { path: rel.target.replace(/\.xml$/, '.svg'), contentType: 'image/svg+xml', data };
+    out.set(id, { src: options.image ? await options.image(image) : `data:image/svg+xml;base64,${base64(data)}`, alt, width, height });
+  }
+  return out;
 }
