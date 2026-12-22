@@ -3,6 +3,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
+      "@editora/content-a11y": ["../content-a11y/dist/index.d.ts"],
       "@editora/core": ["../core/index.d.ts"],
       "@editora/light-code-editor": ["../light-code-editor/dist/index.d.ts"],
       "@editora/paste-cleaner": ["../paste-cleaner/dist/index.d.ts"],

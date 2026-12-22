@@ -716,6 +716,8 @@ function focusEditorText(state: CommentsEditorState): void {
 function setPanelVisibility(state: CommentsEditorState, visible: boolean): void {
   state.panelVisible = visible;
   if (visible) {
+    // Another panel beside the text (the accessibility checker) is in the same place.
+    state.root.querySelector<HTMLElement>('.rte-docked-close')?.click();
     ensurePanelStyles();
     ensurePanel(state);
     state.root.setAttribute('data-rte-comments-open', 'true');

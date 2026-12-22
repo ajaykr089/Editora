@@ -40,7 +40,7 @@ Functional grouping and engineering guidelines for the Editora plugin ecosystem.
 
 - Comments
 - Spell check
-- Accessibility checker
+- [Accessibility checker](./a11y-checker.md)
 
 ## Engineering Guidelines
 

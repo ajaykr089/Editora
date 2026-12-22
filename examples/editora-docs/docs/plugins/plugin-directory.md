@@ -15,6 +15,7 @@ Catalog of major Editora plugins and recommended integration stacks.
 - `CodeSamplePlugin`: code blocks with language labels
 - `ChecklistPlugin`: interactive checklist items
 - `TemplatePlugin`: reusable content templates
+- `A11yCheckerPlugin`: finds and fixes accessibility problems in the content
 - `CommentsPlugin`: in-editor comments panel
 - `LinkPlugin`: link dialog and actions
 - `MarkdownShortcutsPlugin`: format as you type with Markdown (`## `, `- `, `**bold**`)
