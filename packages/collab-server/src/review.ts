@@ -47,6 +47,53 @@ export function renderFragment(fragment: Y.XmlFragment): HTMLElement {
 
 const author = (marker: Element): string => marker.getAttribute('data-track-author')?.trim() || 'system';
 
+/** A tracked insertion (checked by hand: the server DOM compiles a selector on every `matches`). */
+const isInsertion = (element: Element): boolean =>
+  element.getAttribute('data-track-change') === 'insert' && (element.getAttribute('class') || '').split(/\s+/).includes('rte-track-insert');
+
+/**
+ * The text a suggestion covers, without what someone else inserted inside it. Two people suggesting on the same
+ * words at once can land one's insertion inside the other's suggestion (after the server put them in order): that
+ * splits the suggestion but changes nothing it says.
+ */
+function coveredText(marker: Element, root: Element): string {
+  const own = author(marker);
+  for (let up = marker.parentElement; up && up !== root; up = up.parentElement) {
+    if (isInsertion(up) && author(up) !== own) return '';
+  }
+  let text = '';
+  const walk = (node: Node) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) text += (child as Text).data;
+      else if (child.nodeType === 1 && !(isInsertion(child as Element) && author(child as Element) !== own)) walk(child);
+    }
+  };
+  walk(marker);
+  return text.replace(/[\u200B\uFEFF]/g, '');
+}
+
+/** One piece of a suggestion: who made it, which suggestion it belongs to, what it covers and the markup it replaced. */
+type SuggestionPiece = [author: string, key: string, text: string, before: string];
+
+/**
+ * Other people's suggestions, each as all the text its pieces cover and the markup they replaced. A suggestion split
+ * in two by someone else's insertion reads the same as before: its text joined, the same earlier markup once.
+ */
+function collectOthers(pieces: Iterable<SuggestionPiece>, me: string): Map<string, string> {
+  const texts = new Map<string, string>();
+  const befores = new Map<string, string[]>();
+  for (const [who, key, text, before] of pieces) {
+    if (who === me) continue;
+    texts.set(key, (texts.get(key) ?? '') + text);
+    const list = befores.get(key) ?? [];
+    if (list[list.length - 1] !== before) list.push(before);
+    befores.set(key, list);
+  }
+  const others = new Map<string, string>();
+  for (const [key, text] of texts) others.set(key, `${text}\u0002${(befores.get(key) ?? []).join('\u0003')}`);
+  return others;
+}
+
 function kindOf(marker: Element): string {
   const change = marker.getAttribute('data-track-change') || '';
   return change === 'block' && marker.hasAttribute('data-track-before') ? 'block-head' : change;
@@ -59,8 +106,23 @@ function unwrap(element: Element): void {
   parent.removeChild(element);
 }
 
+/**
+ * Whether anything under `root` may be a suggestion or comment marker (every one has a class starting with `rte-`).
+ * Most blocks have none: they skip the selector queries, which the server DOM compiles again on every call.
+ */
+function hasReviewMarkup(root: Element): boolean {
+  const stack: Element[] = [root];
+  while (stack.length) {
+    const element = stack.pop() as Element;
+    if ((element.getAttribute('class') || '').includes('rte-')) return true;
+    for (let child = element.firstElementChild; child; child = child.nextElementSibling) stack.push(child);
+  }
+  return false;
+}
+
 /** Every suggestion in `root` is rejected, in place: what the document says without any of them. */
 export function rejectAll(root: HTMLElement): void {
+  if (!hasReviewMarkup(root)) return;
   // The track-changes code skips markers that are not in a document.
   const host = root.isConnected ? null : root.ownerDocument.body;
   host?.appendChild(root);
@@ -123,6 +185,10 @@ function attributesOf(element: Element): string {
  * placeholder line breaks browsers add to hold an empty line open.
  */
 export function canonicalForm(root: Element, endsDocument = true): string {
+  // Rejecting a suggestion unwraps its marker and leaves the text beside it as separate nodes. Merge them first: what
+  // is trimmed at the end of a block must not depend on where a suggestion used to start, or a reviewer marking the
+  // last word before a trailing space as deleted reads as editing the space away.
+  root.normalize();
   const out: string[] = [];
   let run: { marks: string; text: string } | null = null;
   const flush = () => {
@@ -182,7 +248,7 @@ export function canonicalForm(root: Element, endsDocument = true): string {
 export function baseForm(fragment: Y.XmlFragment): string {
   const root = renderFragment(fragment);
   rejectAll(root);
-  root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  if (hasReviewMarkup(root)) root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
   return canonicalForm(root);
 }
 
@@ -196,15 +262,13 @@ export interface Suggestions {
 /** The suggestions and comment highlights in the document that a reviewer called `me` may not change. */
 export function suggestionsOf(fragment: Y.XmlFragment, me: string): Suggestions {
   const root = renderFragment(fragment);
-  const others = new Map<string, string>();
+  const pieces: SuggestionPiece[] = [];
   root.querySelectorAll(ALL_CHANGES).forEach((marker) => {
     const who = author(marker);
-    if (who === me) return;
     const key = [kindOf(marker), who, marker.getAttribute('data-track-time') || '', marker.getAttribute('data-track-group') || ''].join('\u0001');
-    // Text a collaborator typed inside it at the same moment can split it in two: compare what it covers in all.
-    const value = `${(marker.textContent || '').replace(/[\u200B\uFEFF]/g, '')}\u0002${marker.getAttribute('data-track-before') || ''}`;
-    others.set(key, (others.get(key) ?? '') + value);
+    pieces.push([who, key, coveredText(marker, root), marker.getAttribute('data-track-before') || '']);
   });
+  const others = collectOthers(pieces, me);
   const anchors = new Map<string, number>();
   root.querySelectorAll(COMMENT_ANCHOR).forEach((anchor) => {
     const id = anchor.getAttribute('id') || '';
@@ -254,7 +318,7 @@ export interface BlockReading {
   /** Holds a block change: rejecting one can restore or remove the blocks around it, so it is read with both neighbours. */
   blockChange: boolean;
   /** Every suggestion, in document order: author, key and what it covers (as `Suggestions.others` keys them). */
-  entries: Array<[author: string, key: string, value: string]>;
+  entries: SuggestionPiece[];
   /** Comment highlight ids, in document order. */
   anchors: string[];
   /** Its base form, read on its own. */
@@ -268,6 +332,9 @@ export function readBlock(child: Y.XmlElement | Y.XmlText): BlockReading {
   holder.appendChild(renderYChild(child, document));
   const node = holder.firstChild as ChildNode;
   const block = node.nodeType === 1 && BLOCKS.has((node as Element).localName);
+  if (!hasReviewMarkup(holder)) {
+    return { child, block, splitsFromPrevious: false, groups: [], blockChange: false, entries: [], anchors: [], base: canonicalForm(holder) };
+  }
   let splitsFromPrevious = false;
   let blockChange = false;
   const groups = new Set<string>();
@@ -279,8 +346,7 @@ export function readBlock(child: Y.XmlElement | Y.XmlText): BlockReading {
     if (marker.matches(SPLIT_SELECTOR) && marker.parentElement === node) splitsFromPrevious = true;
     if (marker.matches(BLOCK_CHANGE_SELECTOR)) blockChange = true;
     const key = [kindOf(marker), who, marker.getAttribute('data-track-time') || '', group].join('\u0001');
-    const value = `${(marker.textContent || '').replace(/[\u200B\uFEFF]/g, '')}\u0002${marker.getAttribute('data-track-before') || ''}`;
-    entries.push([who, key, value]);
+    entries.push([who, key, coveredText(marker, holder), marker.getAttribute('data-track-before') || '']);
   });
   const anchors: string[] = [];
   holder.querySelectorAll(COMMENT_ANCHOR).forEach((anchor) => {
@@ -300,7 +366,7 @@ function baseOfRun(readings: BlockReading[], endsDocument: boolean): string {
   const root = document.createElement('div');
   for (const reading of readings) root.appendChild(renderYChild(reading.child, document));
   rejectAll(root);
-  root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  if (hasReviewMarkup(root)) root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
   return canonicalForm(root, endsDocument);
 }
 
@@ -335,11 +401,11 @@ export function reviewBlocks(readings: BlockReading[], me: string): FragmentRevi
     start = i;
   }
 
-  const others = new Map<string, string>();
+  const others = collectOthers(
+    readings.flatMap((reading) => reading.entries),
+    me
+  );
   const anchors = new Map<string, number>();
-  for (const reading of readings) {
-    for (const [who, key, value] of reading.entries) if (who !== me) others.set(key, (others.get(key) ?? '') + value);
-    for (const id of reading.anchors) anchors.set(id, (anchors.get(id) ?? 0) + 1);
-  }
+  for (const reading of readings) for (const id of reading.anchors) anchors.set(id, (anchors.get(id) ?? 0) + 1);
   return { base: bases.join(''), suggestions: { others, anchors } };
 }

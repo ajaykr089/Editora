@@ -8,7 +8,8 @@ import { WebsocketProvider } from 'y-websocket';
 import WebSocket from 'ws';
 import { createCollabServer, fileStorage, memoryStorage, type CollabServer } from '../node';
 import { createToken, type CollabRole } from '../token';
-import { edit, html, ins } from './helpers';
+import { edit, fakePostgres, html, ins } from './helpers';
+import { postgresStorage } from '../storage';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 
@@ -182,6 +183,79 @@ describe('roles', () => {
     expect(refused).toEqual(['edits the document directly instead of suggesting']);
   });
 
+  // Found by the load test: a reconnecting client always sends all of its deletions, which the server already has.
+  it('lets a viewer reconnect to a document something was deleted from', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>One two three.</p>');
+    write(ed, '<p>One three.</p>');
+    const viewer = join('doc', await token('viewer', 'Vic'));
+    await viewer.synced;
+    await until(() => html(viewer.doc) === '<p>One three.</p>');
+    viewer.provider.disconnect();
+    const resynced = new Promise<void>((resolve) => viewer.provider.on('sync', (state: boolean) => state && resolve()));
+    viewer.provider.connect();
+    await resynced;
+    write(ed, '<p>One three four.</p>');
+    await until(() => html(viewer.doc) === '<p>One three four.</p>');
+    expect(refused).toEqual([]);
+  });
+
+  // Found by the load test: y-websocket sends a change made right after reconnecting before the changes made offline.
+  it("keeps a reviewer's offline suggestions when they suggest more right after reconnecting", async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>The fox.</p>');
+    const rita = join('doc', await token('reviewer', 'Rita'));
+    await rita.synced;
+    await until(() => html(rita.doc) === '<p>The fox.</p>');
+    rita.provider.disconnect();
+    write(rita, `<p>The ${ins('Rita', 'red ')}fox.</p>`);
+    rita.provider.on('status', ({ status }: { status: string }) => {
+      if (status === 'connected') write(rita, `<p>The ${ins('Rita', 'red ')}${ins('Rita', 'quick ')}fox.</p>`);
+    });
+    rita.provider.connect();
+    await until(() => html(ed.doc).includes('red') && html(ed.doc).includes('quick'));
+    expect(html(ed.doc)).toBe(html(rita.doc));
+    expect(refused).toEqual([]);
+  });
+
+  it('holds a change that arrives before what it builds on, and never applies it alone', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>The fox.</p>');
+    const rita = join('doc', await token('reviewer', 'Rita'));
+    await rita.synced;
+    // Changes the server never sees, then one built on them, sent on its own.
+    const offline = new Y.Doc();
+    Y.applyUpdate(offline, Y.encodeStateAsUpdate(rita.doc));
+    edit(offline, `<p>The ${ins('Rita', 'red ')}fox.</p>`);
+    const middle = Y.encodeStateVector(offline);
+    edit(offline, `<p>The ${ins('Rita', 'red ')}${ins('Rita', 'quick ')}fox.</p>`);
+    const late = Y.encodeStateAsUpdate(offline, middle);
+    const raw = new WebSocket(`${url}/doc?token=${await token('reviewer', 'Rita')}`);
+    await new Promise((resolve) => raw.once('open', resolve));
+    const closed = new Promise<number>((resolve) => raw.once('close', (code) => resolve(code)));
+    // y-websocket framing: message type 0 (sync), step 2 (update), then the update.
+    const frame = new Uint8Array(late.length + 8);
+    let at = 0;
+    frame[at++] = 0;
+    frame[at++] = 2;
+    let length = late.length;
+    while (length > 127) {
+      frame[at++] = (length & 127) | 128;
+      length >>>= 7;
+    }
+    frame[at++] = length;
+    frame.set(late, at);
+    raw.send(frame.subarray(0, at + late.length));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(refused).toEqual([]);
+    raw.close();
+    await closed;
+    expect(html(ed.doc)).toBe('<p>The fox.</p>');
+  });
+
   it('shows everyone under the name and role their token gives', async () => {
     const a = join('doc', await token('reviewer', 'Rita'));
     const b = join('doc', await token('editor', 'Ed'));
@@ -193,6 +267,74 @@ describe('roles', () => {
     });
     const state = b.provider.awareness.getStates().get(a.doc.clientID) as { user: Record<string, string> };
     expect(state.user).toMatchObject({ name: 'Rita', id: 'rita', role: 'reviewer', color: '#f00' });
+  });
+});
+
+/** A y-websocket sync message (step 2 / update) carrying `update`. */
+function syncFrame(update: Uint8Array): Uint8Array {
+  const frame = new Uint8Array(update.length + 8);
+  let at = 0;
+  frame[at++] = 0;
+  frame[at++] = 2;
+  let length = update.length;
+  while (length > 127) {
+    frame[at++] = (length & 127) | 128;
+    length >>>= 7;
+  }
+  frame[at++] = length;
+  frame.set(update, at);
+  return frame.subarray(0, at + update.length);
+}
+
+describe('leaving', () => {
+  // A busy server reads a change and the close right after it together: the change still counts.
+  it('keeps the changes a client sent just before it closed', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Start.</p>');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (let round = 0; round < 5; round++) {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(ed.doc));
+      const update = edit(doc, `<p>Start.</p><p>Last words ${round}.</p>`);
+      const raw = new WebSocket(`${url}/doc?token=${await token('editor', `Leaver${round}`)}`);
+      await new Promise((resolve) => raw.once('open', resolve));
+      // Let the token check finish, then send and close while the server is busy: both are read in one go.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      raw.send(syncFrame(update));
+      raw.close();
+      const busy = Date.now() + 100;
+      while (Date.now() < busy) {
+        // The server's event loop is held here, as under load.
+      }
+      await until(() => html(ed.doc).includes(`Last words ${round}.`));
+    }
+  });
+});
+
+describe('limits', () => {
+  // Found by the load test: y-websocket passes on every presence update it hears, so in a busy room each client sent
+  // back everyone's cursor moves and was closed for sending too many messages.
+  it('does not close clients in a busy room for passing on presence they were sent', async () => {
+    await server.close();
+    await start({ secret: SECRET, limits: { maxMessagesPer10s: 30 } });
+    const clients = await Promise.all(Array.from({ length: 8 }, async (_, i) => join('doc', await token('viewer', `V${i}`))));
+    await Promise.all(clients.map((client) => client.synced));
+    for (let move = 0; move < 6; move++) {
+      clients.forEach((client, i) => client.provider.awareness.setLocalStateField('cursor', { at: move * 10 + i }));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(clients.every((client) => client.provider.wsconnected)).toBe(true);
+  });
+
+  it('still closes a client that floods presence on its own', async () => {
+    await server.close();
+    await start({ secret: SECRET, limits: { maxMessagesPer10s: 30 } });
+    const client = join('doc', await token('viewer', 'Vic'));
+    await client.synced;
+    for (let move = 0; move < 100; move++) client.provider.awareness.setLocalStateField('cursor', { at: move });
+    expect((await client.closed).code).toBe(4430);
   });
 });
 
@@ -215,6 +357,10 @@ describe('monitoring', () => {
     const stats = server.stats();
     expect(stats).toMatchObject({ rooms: 1, connections: { editor: 1, reviewer: 0, viewer: 0 }, connectionsTotal: 2, signInsRefused: 1, changesRefused: 1, saveErrors: 0 });
     expect(stats.messages).toBeGreaterThan(2);
+    expect(stats.checks).toBeGreaterThan(0);
+    expect(stats.checkSeconds).toBeGreaterThan(0);
+    expect(stats.process.rssBytes).toBeGreaterThan(0);
+    expect(stats.process.cpuSeconds).toBeGreaterThan(0);
   });
 
   it('serves no metrics unless asked to', async () => {
@@ -233,11 +379,118 @@ describe('monitoring', () => {
     expect(text).toContain('# TYPE editora_collab_connections gauge');
     expect(text).toContain('editora_collab_connections{role="reviewer"} 1');
     expect(text).toContain('editora_collab_rooms 1');
+    expect(text).toContain('# TYPE editora_collab_event_loop_delay_p99_seconds gauge');
+    expect(text).toMatch(/editora_collab_process_resident_memory_bytes \d+/);
     expect(text).not.toContain('Rita');
   });
 });
 
 describe('storage', () => {
+  /** Another server beside `server`, closed after the test. */
+  const others: CollabServer[] = [];
+  afterEach(async () => {
+    await Promise.all(others.splice(0).map((other) => other.close()));
+  });
+  const another = async (options: Parameters<typeof createCollabServer>[0]) => {
+    const other = createCollabServer({
+      ...options,
+      onRefused: (_room, _claims, reason) => refused.push(reason)
+    });
+    others.push(other);
+    return `ws://127.0.0.1:${await other.listen(0, '127.0.0.1')}`;
+  };
+  /** Sends a client to the server at `to`, as when its server goes away and it reconnects elsewhere. */
+  const moveTo = async (client: ReturnType<typeof join>, to: string) => {
+    client.provider.disconnect();
+    client.provider.serverUrl = to;
+    const synced = new Promise<void>((resolve) => client.provider.once('sync', (state: boolean) => state && resolve()));
+    client.provider.connect();
+    await synced;
+  };
+
+  it('loses nothing anyone was sent when the server dies before saving', async () => {
+    await server.close();
+    const dir = mkdtempSync(pathJoin(tmpdir(), 'collab-'));
+    try {
+      // Saves far off: everything here is unsaved when the first server "dies" (it is left running, unsaved, and
+      // everyone moves to a second one reading the same files, as a restarted server would).
+      await start({
+        secret: SECRET,
+        storage: fileStorage(dir),
+        saveDelay: 60_000
+      });
+      const ed = join('doc', await token('editor', 'Ed'));
+      const ann = join('doc', await token('editor', 'Ann'));
+      const rita = join('doc', await token('reviewer', 'Rita'));
+      const vic = join('doc', await token('viewer', 'Vic'));
+      await Promise.all([ed.synced, ann.synced, rita.synced, vic.synced]);
+      write(ed, '<p>One by Ed.</p>');
+      await until(() => html(ann.doc) === '<p>One by Ed.</p>');
+      write(ann, '<p>One by Ed.</p><p>Two by Ann.</p>');
+      await until(() => [ed, rita, vic].every((client) => html(client.doc) === '<p>One by Ed.</p><p>Two by Ann.</p>'));
+
+      const restarted = await another({
+        secret: SECRET,
+        storage: fileStorage(dir)
+      });
+      for (const client of [vic, rita, ann, ed]) await moveTo(client, restarted);
+      // Each sends back what it has, others' changes included: all of it was kept, so none of it is refused.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(refused).toEqual([]);
+      expect(html(vic.doc)).toBe('<p>One by Ed.</p><p>Two by Ann.</p>');
+      write(ed, '<p>One by Ed.</p><p>Two by Ann.</p><p>Three.</p>');
+      await until(() => html(vic.doc) === '<p>One by Ed.</p><p>Two by Ann.</p><p>Three.</p>');
+    } finally {
+      // Both servers save as they close: close them before their folder goes.
+      open.splice(0).forEach((provider) => provider.destroy());
+      await Promise.all([...others.splice(0), server].map((each) => each.close()));
+      await start();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a room open on two servers in step through Postgres, and lets clients move between them', async () => {
+    await server.close();
+    const db = fakePostgres();
+    await start({
+      secret: SECRET,
+      storage: postgresStorage(db),
+      saveDelay: 50
+    });
+    const second = await another({
+      secret: SECRET,
+      storage: postgresStorage(db),
+      saveDelay: 50
+    });
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Start.</p>');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Ann and Vic reach the other server (a proxy that sent the room there).
+    const first = url;
+    url = second;
+    const ann = join('doc', await token('editor', 'Ann'));
+    const vic = join('doc', await token('viewer', 'Vic'));
+    url = first;
+    await Promise.all([ann.synced, vic.synced]);
+    await until(() => html(vic.doc) === '<p>Start.</p>', 5000);
+    write(ed, '<p>Start.</p><p>From the first.</p>');
+    await until(() => html(ann.doc) === '<p>Start.</p><p>From the first.</p>', 5000);
+    write(ann, '<p>Start.</p><p>From the first.</p><p>From the second.</p>');
+    await until(() => html(ed.doc) === '<p>Start.</p><p>From the first.</p><p>From the second.</p>', 5000);
+    // Ed types and at once moves to the second server, carrying a change it may not have read yet.
+    write(ed, '<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>');
+    await moveTo(ed, second);
+    await until(() => html(vic.doc) === '<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>', 5000);
+    expect(refused).toEqual([]);
+    // Both servers' saves end up merged in the one row.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const stored = await postgresStorage(db).load('doc');
+    const check = new Y.Doc();
+    Y.applyUpdate(check, stored!.update);
+    expect(html(check)).toBe('<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>');
+  });
+
   it('keeps documents and who wrote them across a restart', async () => {
     await server.close();
     const dir = mkdtempSync(pathJoin(tmpdir(), 'collab-'));
