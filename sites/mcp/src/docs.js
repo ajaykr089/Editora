@@ -5,6 +5,65 @@ import { cleanMarkdown, stem, terms } from "./text.js";
 const prepared = new WeakMap();
 const MAX_WORDS = 8;
 const MAX_PREFIX_TERMS = 10;
+// A synonym match counts a little less than the word itself, so a page that uses the reader's own word ranks first.
+const SYNONYM_WEIGHT = 0.8;
+
+// Words people search with that the docs don't use, mapped to words they do. Keys and values go through terms(), so
+// write them as plain words. Measured against realistic queries in test/docs.test.js.
+const SYNONYM_WORDS = {
+  wysiwyg: "rich text editor",
+  wysiwig: "rich text editor",
+  rte: "rich text editor",
+  richtext: "rich text editor",
+  ssr: "server rendering nextjs",
+  nextjs: "next",
+  suggestion: "track changes",
+  suggest: "track changes",
+  redline: "track changes",
+  redlining: "track changes",
+  revision: "track changes",
+  collab: "collaboration",
+  realtime: "collaboration",
+  multiplayer: "collaboration",
+  coauthoring: "collaboration",
+  yjs: "collaboration",
+  websocket: "collaboration",
+  spellcheck: "spell check",
+  spellchecker: "spell check",
+  grammar: "spell check",
+  modal: "dialog",
+  popup: "dialog popover",
+  lightbox: "dialog",
+  night: "dark",
+  mention: "mentions",
+  tag: "mentions",
+  slash: "slash commands",
+  a11y: "accessibility",
+  wcag: "accessibility",
+  i18n: "translation localization",
+  l10n: "translation localization",
+  rtl: "direction",
+  toast: "toast notification",
+  snackbar: "toast",
+  datepicker: "date picker",
+  calendar: "date picker calendar",
+  dnd: "sortable drag",
+  draggable: "sortable drag",
+  kanban: "sortable board",
+  upload: "media upload",
+  docx: "word",
+};
+const SYNONYMS = new Map();
+for (const [word, alternatives] of Object.entries(SYNONYM_WORDS)) {
+  const [key] = terms(word);
+  const values = terms(alternatives).filter((term) => term !== key);
+  if (key && values.length) SYNONYMS.set(key, [...new Set([...(SYNONYMS.get(key) || []), ...values])]);
+}
+
+/** The other terms that stand for `term` (a stemmed query word), for tests and the search. */
+export function synonymsOf(term) {
+  return SYNONYMS.get(term) || [];
+}
 
 function prepare(index) {
   let state = prepared.get(index);
@@ -60,6 +119,7 @@ export function searchDocs(index, query, limit = 8) {
     };
     if (Object.prototype.hasOwnProperty.call(index.terms, word)) take(word, 1);
     if (word.length >= 3) for (const term of withPrefix(state.vocabulary, word, MAX_PREFIX_TERMS)) take(term, 0.5);
+    for (const term of synonymsOf(word)) if (Object.prototype.hasOwnProperty.call(index.terms, term)) take(term, SYNONYM_WEIGHT);
     for (const [page, value] of matched) {
       scores.set(page, (scores.get(page) || 0) + value);
       hits.set(page, (hits.get(page) || 0) + 1);
