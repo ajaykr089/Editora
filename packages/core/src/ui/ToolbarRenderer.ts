@@ -187,7 +187,11 @@ export class ToolbarRenderer {
       if (item.command) itemMap.set(item.command, item);
       if (item.type === "group" && item.label) itemMap.set(item.label, item);
     });
-
+    // And by id, which is the name plugins document ("versionDiff" for the command "openVersionDiff"). Commands
+    // and labels come first, so no name that already worked changes its meaning.
+    allToolbarItems.forEach((item) => {
+      if (item.id && !itemMap.has(item.id)) itemMap.set(item.id, item);
+    });
 
     sections.forEach((section) => {
       const buttons: ToolbarButton[] = [];
