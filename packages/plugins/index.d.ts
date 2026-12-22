@@ -1290,7 +1290,28 @@ export interface ShareCommentThreadsOptions {
 }
 /** Shares an editor's comment threads (replies, resolved state) through a Yjs document, both ways, until the returned function is called. A thread leaves the document only when someone deletes it. */
 export function shareCommentThreads(editor: Element, doc: SharedCommentsDoc, options?: ShareCommentThreadsOptions): () => void;
-export function SpellCheckPlugin(): Plugin;
+/** What the spell checker asks of a dictionary. */
+export interface SpellCheckDictionary {
+  /** True when the word is spelled correctly. The word comes as it is written, with "'" for any apostrophe. */
+  has(word: string): boolean;
+  /** Words to offer instead, best first. */
+  suggest?(word: string): string[];
+}
+/** A dictionary, or just its words with the commonest first. */
+export type SpellCheckDictionarySource = SpellCheckDictionary | Iterable<string>;
+export interface SpellCheckPluginOptions {
+  /** Words to accept as well: product names, terms of the trade. */
+  words?: Iterable<string>;
+  /** Another dictionary in place of the built-in English one, or a function that loads it. */
+  dictionary?: SpellCheckDictionarySource | (() => SpellCheckDictionarySource | Promise<SpellCheckDictionarySource>);
+  /** The language of the dictionary. Text marked with another `lang` is not checked. Default `'en'`. */
+  language?: string;
+  /** Where "Add to dictionary" keeps words in localStorage; `null` to keep them only until the page is reloaded. */
+  storageKey?: string | null;
+  /** Called with each word added to the dictionary. */
+  onAddWord?: (word: string) => void;
+}
+export function SpellCheckPlugin(options?: SpellCheckPluginOptions): Plugin;
 /** Options for the accessibility checker; the same as `checkContent` in `@editora/content-a11y`. */
 export interface A11yCheckerPluginOptions {
   /** Turn rules off, or change how serious they are: `{ 'heading-long': 'off', 'link-url-text': 'error' }`. */

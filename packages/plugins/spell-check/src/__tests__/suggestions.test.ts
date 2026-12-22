@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { COMMON_ENGLISH_WORDS } from '../englishDictionary';
+import { decodeWords } from '../dictionary';
+import { ENGLISH_WORDS } from '../dictionary.en';
 import { allowedDistance, editDistance, getSuggestions } from '../suggestions';
 
-const DICTIONARY = new Set(COMMON_ENGLISH_WORDS.map((word: string) => word.toLowerCase()));
+const DICTIONARY = new Set(decodeWords(ENGLISH_WORDS).suggestable);
 const suggest = (word: string, max = 5) => getSuggestions(word, DICTIONARY, max);
 
 describe('editDistance', () => {
@@ -61,8 +62,7 @@ describe('suggestions for common slips', () => {
   for (const [wrong, right] of cases) {
     it(`offers "${right}" for "${wrong}", among the first three`, () => {
       const list = suggest(wrong);
-      // Not every word is in a list of the 10,000 commonest; when it is, it has to be near the top.
-      if (DICTIONARY.has(right)) expect(list.slice(0, 3)).toContain(right);
+      expect(list.slice(0, 3)).toContain(right);
     });
   }
 
@@ -75,7 +75,7 @@ describe('suggestions for common slips', () => {
 
   it('does not offer words that are not close, for a short word', () => {
     const list = suggest('tset');
-    for (const word of list) expect(editDistance('tset', word)).toBeLessThanOrEqual(1);
+    for (const word of list) expect(editDistance('tset', word.toLowerCase())).toBeLessThanOrEqual(1);
     expect(list).not.toContain('etc');
     expect(list).not.toContain('net');
   });

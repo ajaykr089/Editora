@@ -493,7 +493,8 @@
     "index.d.ts",
     "!dist/**/*.map",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "DICTIONARY-LICENSE"
   ],
   "scripts": {
     "build": "vite build",

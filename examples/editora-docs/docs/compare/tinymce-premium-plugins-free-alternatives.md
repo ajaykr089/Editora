@@ -16,7 +16,7 @@ The plugin list and plans are from TinyMCE's own [plugin list](https://www.tiny.
 ## The short answer
 
 - **Free in Editora with a full equivalent:** comments, suggested edits (track changes), mentions, Word import and export, PDF export, cleaning pasted Word and Google Docs content, email-ready HTML, an accessibility checker, case change, format painter, math, merge tags, templates, checklists, footnotes, image editing, page embeds and AI review.
-- **Free but smaller:** revision history (Editora compares two versions, it doesn't keep a history) and spell checking (a lightweight dictionary checker).
+- **Free but smaller:** revision history (Editora compares two versions, it doesn't keep a history) and spell checking (an English dictionary is built in; for other languages you supply one).
 - **No equivalent in Editora:** sortable tables with row numbers, table of contents, link checker, advanced typography, spelling autocorrect, permanent pen, full-page HTML editing and the hosted file managers.
 
 The editor itself costs nothing either: no license key, no editor-load metering and no "Powered by" link.
@@ -48,7 +48,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 | TinyMCE premium plugin | TinyMCE plan | Free in Editora |
 | --- | --- | --- |
 | Accessibility Checker | Professional, Enterprise | ✅ [Accessibility checker plugin](../plugins/a11y-checker.md) with fixes; [`@editora/content-a11y`](../content-tools/content-a11y.md) runs the same checks on a server or in CI |
-| Spell Checker | Professional, Enterprise | ⚠️ [Spell check plugin](../plugins/spell-check.md): a lightweight dictionary checker with a custom dictionary; the browser's own spell check also works |
+| Spell Checker | Professional, Enterprise | ⚠️ [Spell check plugin](../plugins/spell-check.md): runs in the browser with a built-in English dictionary and a personal one; for other languages you supply the dictionary. The browser's own spell check also works |
 | Spelling Autocorrect | Professional, Enterprise | ❌ |
 | Advanced Typography | Professional, Enterprise | ❌ |
 | Link Checker | Essential+ | ❌ |

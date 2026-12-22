@@ -1,0 +1,55 @@
+# Words in ordinary use that the en_US dictionary of 2020 does not have. One entry per form; '#' starts a comment.
+# Run scripts/build-spell-dictionary.mjs after a change; it lists entries that are not needed.
+
+# Work and business
+onboarding onboarded onboards offboarding offboarded workstream workstreams roadmap roadmaps roadmapping upsell
+upsells upselling upskill upskilling reskilling standup standups coworking crowdsourced crowdsourcing fintech fintechs
+scaleup scaleups gamification gamified incentivize incentivized incentivizing incentivise incentivised operationalize
+operationalized operationalise offsites timeframe timeframes timesheet timesheets chatbot chatbots changelog
+changelogs signup signups checkboxes dropdown dropdowns tooltip tooltips rebrand rebranded rebranding ecommerce
+telehealth telemedicine cybersecurity cyberattack cyberattacks stablecoin stablecoins influencer influencers podcaster
+podcasters livestream livestreams livestreaming livestreamed vlog vlogs vlogger blogpost blogposts paywalled
+geolocation geotagged doxxing esports wellbeing preorder preorders preordered autopay copays decluttering declutter
+staycation superfood superfoods hygge glamping rideshare ridesharing
+
+# Software
+microservice microservices middleware middlewares serverless backend backends frontend frontends fullstack codebase
+codebases linter linters repo repos namespace namespaces namespaced webhook webhooks addon addons workspaces datastore
+datastores dataflow autoscaling autoscale autoscaled autosave autosaved autosaves autosaving autocomplete
+autocompleted autocompletion autofill autofilled autocorrect autocorrected filesystem filesystems hostname hostnames
+localhost subfolder subfolders subdirectory subdirectories submenu submenus sublist sublists subtask subtasks navbar
+navbars scrollbar scrollbars statusbar titlebar viewport viewports breakpoint wireframe wireframes wireframing mockup
+mockups prototyped draggable droppable resizable scrollable uneditable sortable customizable customisable composable
+pluggable embeddable zoomable dismissible validator validators parsers tokenizer tokenizers tokenize tokenized
+tokenizing serializer serializers deserialize deserialized deserialization sanitization param params config configs
+enum enums booleans async regexes changeset changesets monorepo monorepos multithreaded multithreading idempotency
+upsert upserts failover failovers uptime downtimes latencies throughputs cron sandboxed sandboxing runtimes transpile
+transpiled transpiler transpilers bundler bundlers minify minified minifies minification polyfill polyfills hotfix
+hotfixes bugfix bugfixes virtualized virtualised orchestrator orchestrators observability unformatted reformats
+preformatted screencast screencasts trackpad trackpads touchpad touchpads wearables wifi hotspot hotspots decrypt
+decrypts decrypted decrypting authenticator authenticators passcode passcodes passwordless biometric biometrics
+captcha captchas geofencing chatops devops keyframe keyframes grayscale greyscale favicon favicons uploader uploaders
+downloader reupload reuploaded resync resynced prefetch prefetched prefetching preload preloaded preloading preloads
+rerender rerenders rerendered rerendering allowlist allowlists allowlisted denylist denylists blocklist blocklists
+uncheck unchecks unselect unselected unarchive unarchived unpublish unpublishes unpublishing unmute unmuted unfollow
+unfollowed undoable undelete undeleted superset supersets subprocess subprocesses hackathon hackathons geospatial
+neuromorphic inlined inlines stylesheet stylesheets
+
+# Names of things, with their own capitals
+Kubernetes Dockerfile Webpack Postgres Laravel Symfony Vite Nginx Fedora Figma Trello Asana Airbnb Uber Spotify Reddit
+Pinterest Snapchat Gmail Zoom Slack Azure Atlassian Jira Confluence Shopify Stripe Zendesk Alexa Siri Huawei Xiaomi
+Lenovo Covid Zapier Tiktok Bitcoin Ethereum Chromium Safari Bengaluru Kolkata Pune Noida Gurugram Kyiv
+
+# Found missing when checking documentation
+dialogs lifecycle lifecycles integrations theming selectable debounce debounced debouncing callouts strikethrough
+typings fullscreen focusable runnable glyphs teardown teardowns iframe iframes affordance affordances monospace
+monospaced renderer renderers websocket websockets frontmatter readonly scalable copyable codemod codemods formatter
+formatters memoize memoized memoization typeahead splitter splitters textarea textareas cancelable cancellable
+fallbacks blockquote blockquotes outdent outdents outdented discoverability enablement reflow reflows handoff handoffs
+rescale rescales rescaled declaratively natively clearable fieldset fieldsets kanban dropzone dropzones streamable
+chainable iterable iterables colspan rowspan endnote endnotes schemas stateful realtime backoff revalidate revalidated
+revalidation typecheck typechecks entrypoint entrypoints whitespace prefill prefilled prefills hardcoded hardcode
+lookups misspelt syntaxes customizations benchmarked benchmarking dismissable keycap keycaps subtree subtrees
+automations directionality passthrough assignees durations shorthands reprioritization reprioritize reprioritized
+scannable sparkline sparklines styleable minimap px rebalance rebalances rebalanced stderr stdout auth href keymap
+keymaps combobox comboboxes listbox listboxes Vue WebSocket Gantt
