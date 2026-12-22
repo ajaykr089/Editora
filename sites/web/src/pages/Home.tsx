@@ -19,9 +19,10 @@ export default function Home() {
             <mark className="sweep">see working</mark> before you install it.
           </h1>
           <p className="lede">
-            A framework-agnostic editor with 58 plugins, and more than 150 React
-            components built on the same tokens. MIT licensed, typed, and small
-            enough to ship.
+            A framework-agnostic editor with 58 plugins, including comments,
+            track changes and Word and PDF export that other editors charge for,
+            and more than 150 React components built on the same tokens. MIT
+            licensed: no license key, no editor-load limits.
           </p>
           <div className="actions">
             <a

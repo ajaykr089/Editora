@@ -4,7 +4,8 @@
   <h1>Editora</h1>
 
   <p><strong>Open-source building blocks for writing apps: an accessible rich text editor, document tools and a UI kit.</strong><br>
-  React and plain JavaScript. Word, PDF and email output, AI review, light and dark themes. MIT licensed.</p>
+  Comments, track changes, Word import and export, PDF export and Word paste cleanup are free here, not paid add-ons.<br>
+  React, Vue, Angular, Svelte or plain HTML. MIT licensed: no license key, no editor-load limits.</p>
 
   <p>
     <a href="https://www.npmjs.com/package/@editora/core"><img alt="npm version" src="https://img.shields.io/npm/v/@editora/core?label=%40editora%2Fcore&color=cb3837"></a>
@@ -103,14 +104,27 @@ The editor is where Editora started, but it is one part of the project now. Ever
 | **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) |
 | **Tooling** | [`cli`](packages/cli/README.md) · [`ui-testing`](packages/ui-testing/README.md) · [`codemods`](packages/codemods/README.md) |
 
-## 🚀 Why Editora? (Free Premium Features)
+## 🚀 Why Editora? Free where other editors charge
+
+The features teams usually end up paying for in an editor are free plugins and packages here, under the MIT license:
+
+| You need | Other editors (December 2026) | Editora |
+|---|---|---|
+| Comments on the text | TinyMCE Professional plan, CKEditor collaboration add-on, Tiptap paid plans | Free [comments plugin](https://docs.editorakit.dev/docs/plugins/comments) |
+| Track changes (suggested edits) | TinyMCE Enterprise or add-on, CKEditor collaboration add-on | Free track changes plugin |
+| Word import and export | TinyMCE add-on from $39 a month, Tiptap paid plans | Free [`@editora/docx`](packages/docx/README.md) |
+| PDF export | TinyMCE add-on from $29 a month | Free [`@editora/pdf`](packages/pdf/README.md), tagged for accessibility |
+| Clean pastes from Word and Google Docs | TinyMCE PowerPaste (Professional plan) | Free [`@editora/paste-cleaner`](packages/paste-cleaner/README.md) |
+| No license key or load metering | TinyMCE and CKEditor 5 meter editor loads on paid plans | None |
+
+All 36 TinyMCE premium plugins, with what Editora has and doesn't have: [TinyMCE premium plugins, free alternatives](https://docs.editorakit.dev/docs/compare/tinymce-premium-plugins-free-alternatives). Guides: [Next.js](https://docs.editorakit.dev/docs/tutorials/nextjs-rich-text-editor), [Vue](https://docs.editorakit.dev/docs/tutorials/vue-rich-text-editor), [HTML forms (Laravel, Django, Rails)](https://docs.editorakit.dev/docs/tutorials/html-rich-text-editor), [comments and track changes in React](https://docs.editorakit.dev/docs/tutorials/react-editor-comments-track-changes).
 
 ### ✨ Best Free Features
-- **30+ Free Plugins**: Table editor, code highlighting, accessibility checker, media manager, and more
+- **58 Free Plugins**: Tables, comments, track changes, media manager, accessibility checker, math, mentions and more
 - **33+ Keyboard Shortcuts**: Professional editing speed
-- **Enterprise-Grade**: Security, performance, accessibility (WCAG compliant)
-- **Open Source**: MIT licensed, completely free forever
-- **No Subscriptions**: No paywalls, no limitations, no hidden costs
+- **Accessible**: keyboard navigation, screen reader labels and an accessibility checker
+- **Open Source**: MIT licensed
+- **No Subscriptions**: no paywalls, no license key, no editor-load limits
 
 ### Core Editing
 - ✅ **Rich Text Formatting**: Bold, italic, underline, strikethrough

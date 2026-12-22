@@ -318,6 +318,7 @@ const config: Config = {
             { label: "Editor alternatives", to: "/docs/getting-started/alternatives" },
             { label: "TinyMCE vs Tiptap", to: "/docs/compare/tinymce-vs-tiptap" },
             { label: "TinyMCE alternatives", to: "/docs/compare/tinymce-alternatives" },
+            { label: "TinyMCE premium plugins, free", to: "/docs/compare/tinymce-premium-plugins-free-alternatives" },
             { label: "Tiptap alternatives", to: "/docs/compare/tiptap-alternatives" },
             { label: "CKEditor alternatives", to: "/docs/compare/ckeditor-alternatives" },
             { label: "UI kit alternatives", to: "/docs/getting-started/ui-alternatives" },
