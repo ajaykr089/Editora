@@ -72,14 +72,27 @@ curl -s -X POST https://mcp.editorakit.dev/mcp -H 'Content-Type: application/jso
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Requests per address | 120 a minute, then `429` with `Retry-After: 60` | `ratelimits` in `wrangler.jsonc`, `RATE_LIMIT` in `src/constants.js` |
+| Requests per address | 120 a minute, then `429` with `Retry-After: 60` | `ratelimits` in `wrangler.jsonc`, `src/limiter.js`, `RATE_LIMIT` in `src/constants.js` |
 | Message size | 64 KB, also when the body is streamed without `Content-Length` (`413`) | `MAX_BODY` |
 | Source files read per call | 40, the rest listed for a follow-up call | `MAX_FILES_PER_CALL` in `src/env.js` |
 | Answer size | About 180,000 characters; longer copies come in parts | `OUTPUT_LIMIT` in `mcp-core.js` |
 | Names per call | 30; strings 100 to 500 characters depending on the field | `mcp-core.js` |
 
-Cloudflare's rate limiting binding counts per Cloudflare location, and its counts settle
-over a few seconds. It's there to stop scraping and runaway agents, not as an exact quota.
+Two limits apply, and a request must pass both:
+
+- **Per isolate** (`src/limiter.js`): an exact count for the requests one Worker isolate
+  serves, kept in memory. It costs no I/O.
+- **The binding**: Cloudflare's rate limiter, shared across a location. It counts per machine
+  and syncs in the background, so on its own it lets bursts through. At launch, 450 pings
+  from one address in under a minute were all allowed against a limit of 120.
+
+Together they stop scraping and runaway agents. They're still not an exact global quota:
+traffic spread over many isolates or locations can pass more than 120. A strict limit would
+need a Durable Object, which adds a round trip and a billed request to every call.
+
+`/health` reports `rateLimit.binding`: `false` means the binding isn't attached, and the log
+warns once per isolate. Every refused request logs `{"outcome":"rate limited","by":"isolate"}`
+or `"by":"binding"`, so Workers Logs show which limit is doing the work.
 
 The 40-file cap keeps a call under the free plan's 50 subrequests, in case reads through the
 `ASSETS` binding count toward that limit. Files read once stay in memory for the life of the isolate.
