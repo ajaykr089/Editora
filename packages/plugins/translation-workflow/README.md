@@ -79,7 +79,7 @@ Scenario: your product release notes are authored in English and translated to F
 3. Click `Capture Source` once when source text is finalized.
 4. Translate content in the editor.
 5. Select completed segments and click `Lock Selected`.
-6. Run `Validate Locale` or use shortcut `Ctrl/Cmd + Alt + Shift + V`.
+6. Run `Validate Locale`.
 7. Fix reported issues:
    - missing target content
    - token mismatch (for example `{{name}}`, `%ORDER_ID%`, `${count}`)
@@ -95,7 +95,7 @@ Why it helps:
 
 ## Manual Verification Playbook (Real Use Case)
 
-Use this as a deterministic QA run before production rollout.
+Steps to try the workflow by hand.
 
 ### Scenario A: Release Notes Localization Gate
 
@@ -111,7 +111,7 @@ Use this as a deterministic QA run before production rollout.
 2. Open Translation Workflow panel with `Ctrl/Cmd + Alt + Shift + L`.
 3. Click `Capture Source`.
 4. Replace the first paragraph with `Welcome to release notes.` (remove both placeholders).
-5. Click `Validate Locale` (or `Ctrl/Cmd + Alt + Shift + V`).
+5. Click `Validate Locale`.
 6. Verify at least one issue indicates placeholder/token mismatch.
 7. In the segment list, pick a segment and click `Lock Selected`.
 8. Confirm the segment has lock styling and cannot be edited.
@@ -149,20 +149,6 @@ Expected output:
 - Locked segment content is restored to its locked snapshot.
 - Live region communicates that locked content is readonly.
 
-### Run Local E2E for this Scenario
-
-```bash
-cd e2e-local
-npm test -- tests/translation-workflow.scenario.spec.ts
-```
-
-This test automates:
-
-- source capture
-- token mismatch detection
-- lock -> unlock flow
-- post-unlock editability check
-
 ## Toolbar Commands
 
 - `toggleTranslationWorkflowPanel`
@@ -178,7 +164,6 @@ This test automates:
 ## Keyboard Shortcuts
 
 - `Ctrl/Cmd + Alt + Shift + L` -> toggle workflow panel
-- `Ctrl/Cmd + Alt + Shift + V` -> run locale validation
 - `Ctrl/Cmd + Alt + Shift + K` -> lock/unlock selected segment
 
 ## Advanced Usage
@@ -232,6 +217,20 @@ execute?.('toggleTranslationSegmentLock', { segmentId: 'translation-segment-8', 
   console.log(state.targetLocale, state.issues.length, state.lockedSegmentCount);
 });
 ```
+
+### 5. Compare with the source document
+
+Without `sourceHtml` the source is the text the editor opens with, which is right when you translate over a copy of the original. When the editor opens with a translation that was started before, pass the original:
+
+```ts
+TranslationWorkflowPlugin({ sourceLocale: 'en-US', targetLocale: 'fr-FR', sourceHtml: originalHtml });
+```
+
+Segments are matched one by one in order, so the translation must keep the paragraphs of the original.
+
+### What it does not do
+
+It does not translate, and it cannot judge a translation: it finds empty and untranslated segments, missing placeholders and suspicious lengths. A locked segment is protected in the editor; to protect it from everyone, check it on your server as well (`data-translation-locked` is saved with the document).
 
 ## Edge Cases Covered
 

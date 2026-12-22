@@ -84,6 +84,8 @@ export default function App() {
 
 Accepted aliases: `blocksLibrary`, `blocks-library`, `blockslibrary`.
 
+There are no blocks until you give some (`blocks`, or `getBlocks` for a list from your server); the panel says so. A block goes in after the paragraph, list or table with the caret, or takes the place of an empty line. A snippet without block tags (`Kind regards,`) goes into the text at the caret. The HTML is cleaned when it is inserted.
+
 ## Step-by-Step Scenario (Policy Team)
 
 Scenario: your compliance team repeatedly inserts standardized policy sections (security notice, escalation matrix, legal disclaimer, incident footer).
@@ -94,7 +96,7 @@ Scenario: your compliance team repeatedly inserts standardized policy sections (
 4. Narrow by category (for example `Operations`).
 5. Move with `ArrowUp`/`ArrowDown`.
 6. Press `Enter` to insert selected block at caret.
-7. Reuse previous block quickly with `Ctrl/Cmd + Alt + Shift + L`.
+7. Insert the same block again with `Insert Last` in the toolbar.
 
 Why it helps:
 
@@ -115,7 +117,6 @@ Why it helps:
 ## Keyboard Shortcuts
 
 - `Ctrl/Cmd + Alt + Shift + B` -> toggle Blocks Library panel
-- `Ctrl/Cmd + Alt + Shift + L` -> insert last block
 - `ArrowUp / ArrowDown` -> move selection in panel
 - `Enter` -> insert selected block
 - `Esc` -> close panel

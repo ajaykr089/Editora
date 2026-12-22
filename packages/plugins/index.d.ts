@@ -628,6 +628,8 @@ export interface BlocksLibraryLabels {
   readonlyMessage?: string;
   shortcutText?: string;
   helperText?: string;
+  /** Shown when the editor has no blocks at all. */
+  notSetUpText?: string;
   lastInsertedPrefix?: string;
   resultsListLabel?: string;
 }
@@ -831,6 +833,8 @@ export interface TranslationWorkflowPluginOptions {
   segmentSelector?: string;
   labels?: TranslationWorkflowLabels;
   normalizeText?: (value: string) => string;
+  /** The document in the source language, matched segment by segment. Default: the text the editor opens with. */
+  sourceHtml?: string;
 }
 
 export interface TranslationWorkflowRuntimeState {
@@ -894,6 +898,8 @@ export interface MentionPluginOptions {
   noResultsText?: string;
   loadingText?: string;
   insertSpaceAfterMention?: boolean;
+  /** Shown when `search` or `api` fails. */
+  errorText?: string;
 }
 
 export interface SlashCommandActionContext {

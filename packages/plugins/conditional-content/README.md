@@ -88,10 +88,8 @@ Accepted aliases: `conditionalContent`, `conditional-content`, `conditionalconte
 
 ## Keyboard Shortcuts
 
-- `Ctrl/Cmd + Alt + Shift + C` → open conditional dialog
-- `Ctrl/Cmd + Alt + Shift + P` → toggle conditional preview
-- `F9` → open conditional dialog (fallback)
-- `F10` → toggle preview (fallback)
+- `Ctrl/Cmd + Alt + Shift + N` or `F9` → open conditional dialog
+- `F10` → toggle preview
 - `Esc` → close conditional dialog
 
 ## Condition Syntax (default evaluator)
@@ -107,7 +105,26 @@ Supported examples:
 - `feature.newDashboard` (truthy)
 - `!feature.newDashboard` (falsy)
 
+Join conditions with `&&` or `and`, `||` or `or`, and group them with brackets: `user.role == "admin" and (order.total >= 100 or user.vip)`. A condition with a mistake in it is reported in the dialog.
+
 You can override evaluator with `evaluateCondition`.
+
+## Publishing: choose the branch for a reader
+
+The saved document holds every branch. Choose the right one on your server before you send the page: hiding a branch with CSS would still send it to the reader.
+
+```ts
+import { resolveConditionalContent } from '@editora/plugins/enterprise';
+
+const html = resolveConditionalContent(savedHtml, {
+  context: { user: { role: 'admin' } },
+  audience: 'internal',
+  locale: 'en-US',
+  // On a server: document: new JSDOM('').window.document
+});
+```
+
+A preview is never saved: the document keeps all its branches while one is shown.
 
 ## Advanced Usage
 

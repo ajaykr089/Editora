@@ -21,7 +21,7 @@
   - banned words
   - required headings/sections
   - maximum sentence length
-  - readability threshold (Flesch-style score)
+  - readability threshold (Flesch reading ease, for English text)
 - Accessible rules panel (`role="dialog"`, keyboard navigation, `aria-live` updates)
 - Multi-instance safe (state isolated per editor)
 - Light/dark theme support
@@ -91,8 +91,6 @@ Accepted aliases: `contentRules`, `content-rules`, `contentrules`.
 ## Keyboard Shortcuts
 
 - `Ctrl/Cmd + Alt + Shift + R` -> open/close content rules panel
-- `Ctrl/Cmd + Alt + Shift + L` -> run content rules audit
-- `Ctrl/Cmd + Alt + Shift + T` -> toggle realtime auditing
 - `Esc` -> close panel when focused
 
 ## Advanced Usage
@@ -148,6 +146,13 @@ document.addEventListener('editora:content-rules-issues', (event) => {
   console.log('issues from event', issues);
 });
 ```
+
+## What the checks can and cannot tell
+
+- Banned words match whole words and phrases, in any alphabet, not parts of words: `simply` does not match `simplicity`.
+- The readability score is a formula for English that counts words, sentences and syllables. Text that is not mostly English is not scored. The score says nothing about whether the text is right or clear.
+- Sentences end at `.`, `!`, `?` and their equivalents in other scripts, and at the end of a paragraph, list item or cell.
+- The checks help the writer. To enforce rules, check the HTML on your server too.
 
 ## Edge Cases Covered
 
