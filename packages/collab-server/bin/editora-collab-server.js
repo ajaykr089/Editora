@@ -6,6 +6,8 @@
 //   DATA_DIR               folder to keep documents in (default: memory only, lost on restart)
 //   DATABASE_URL           keep documents in Postgres instead (needs the `pg` package installed beside this one)
 //   ALLOWED_ORIGINS        comma-separated browser origins allowed to connect (default: any)
+//   METRICS_TOKEN          serve Prometheus metrics at /metrics to requests with "Authorization: Bearer <token>"
+//   METRICS=on             serve them to anyone who can reach the port (for a private network)
 import { createCollabServer, fileStorage, postgresStorage } from '../dist/node.js';
 
 const args = process.argv.slice(2);
@@ -50,6 +52,7 @@ const server = createCollabServer({
   secret,
   storage: pool ? postgresStorage(pool) : dataDir ? fileStorage(dataDir) : null,
   allowedOrigins: origins.length ? origins : undefined,
+  metrics: process.env.METRICS_TOKEN ? { token: process.env.METRICS_TOKEN } : process.env.METRICS === 'on',
   log: (line) => console.log(`[${new Date().toISOString()}] ${line}`)
 });
 const actual = await server.listen(port, host);

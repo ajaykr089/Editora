@@ -10,11 +10,12 @@
  * `websocketUrl` + `roomName` + `token` options produce.
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomOptions, type RoomStorage } from './room';
-import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims } from './token';
+import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims, type CollabRole } from './token';
 
 export interface CollabServerOptions extends RoomOptions {
   /**
@@ -36,6 +37,33 @@ export interface CollabServerOptions extends RoomOptions {
   idleTimeout?: number;
   /** Writes a line for each connection, refusal and error. Default: none. */
   log?: (message: string) => void;
+  /**
+   * Serves Prometheus metrics at `GET <path>metrics` (on the server this creates; with `server`, read `stats()`).
+   * `true` serves them to anyone who can reach the port; `{ token }` only with `Authorization: Bearer <token>`.
+   * Default off.
+   */
+  metrics?: boolean | { token: string };
+}
+
+/** What the server is doing, for monitoring. Counts are since the server started. */
+export interface CollabServerStats {
+  uptimeSeconds: number;
+  /** Rooms in memory now. */
+  rooms: number;
+  /** Open connections now, by role. */
+  connections: Record<CollabRole, number>;
+  /** Connections signed in. */
+  connectionsTotal: number;
+  /** Connections refused at sign-in (bad, expired or wrong-room token). */
+  signInsRefused: number;
+  /** Messages received from signed-in connections. */
+  messages: number;
+  /** Changes refused (a viewer's edit, a reviewer's direct edit...). */
+  changesRefused: number;
+  /** Documents saved, saves that failed, and the time spent saving. */
+  saves: number;
+  saveErrors: number;
+  saveSeconds: number;
 }
 
 export interface CollabServer {
@@ -47,9 +75,39 @@ export interface CollabServer {
   listen(port?: number, host?: string): Promise<number>;
   /** Closes every connection, saves every room and stops listening. */
   close(): Promise<void>;
+  /** Counts for monitoring (also served as Prometheus metrics with the `metrics` option). */
+  stats(): CollabServerStats;
+}
+
+/** Stats in the Prometheus text format. */
+export function prometheusMetrics(stats: CollabServerStats): string {
+  const lines: string[] = [];
+  const metric = (name: string, type: 'gauge' | 'counter', help: string, values: Array<[string, number]>) => {
+    lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
+    for (const [labels, value] of values) lines.push(`${name}${labels} ${value}`);
+  };
+  metric('editora_collab_uptime_seconds', 'gauge', 'Seconds since the server started.', [['', Math.round(stats.uptimeSeconds)]]);
+  metric('editora_collab_rooms', 'gauge', 'Rooms in memory.', [['', stats.rooms]]);
+  metric('editora_collab_connections', 'gauge', 'Open connections, by role.',
+    (Object.entries(stats.connections) as Array<[string, number]>).map(([role, count]) => [`{role="${role}"}`, count]));
+  metric('editora_collab_connections_total', 'counter', 'Connections signed in.', [['', stats.connectionsTotal]]);
+  metric('editora_collab_signins_refused_total', 'counter', 'Connections refused at sign-in.', [['', stats.signInsRefused]]);
+  metric('editora_collab_messages_total', 'counter', 'Messages received.', [['', stats.messages]]);
+  metric('editora_collab_changes_refused_total', 'counter', 'Changes refused for the sender\'s role.', [['', stats.changesRefused]]);
+  metric('editora_collab_saves_total', 'counter', 'Documents saved.', [['', stats.saves]]);
+  metric('editora_collab_save_errors_total', 'counter', 'Saves that failed.', [['', stats.saveErrors]]);
+  metric('editora_collab_save_seconds_total', 'counter', 'Time spent saving.', [['', Number(stats.saveSeconds.toFixed(3))]]);
+  return `${lines.join('\n')}\n`;
 }
 
 const MAX_ROOM_NAME = 512;
+
+/** Compares two strings in time that does not depend on where they differ. */
+function sameText(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 /** Keeps each room in two files in `dir`: the document and who wrote under which client id. */
 export function fileStorage(dir: string): RoomStorage {
@@ -108,12 +166,44 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   const rooms = new Map<string, Room>();
   const idle = new Map<string, ReturnType<typeof setTimeout>>();
   const ownServer = !options.server;
+  const started = Date.now();
+  const counts = { connectionsTotal: 0, signInsRefused: 0, messages: 0, changesRefused: 0, saves: 0, saveErrors: 0, saveSeconds: 0 };
+  const open: Record<CollabRole, number> = { editor: 0, reviewer: 0, viewer: 0 };
+  const stats = (): CollabServerStats => ({ uptimeSeconds: (Date.now() - started) / 1000, rooms: rooms.size, connections: { ...open }, ...counts });
+  const metricsToken = typeof options.metrics === 'object' ? options.metrics.token : null;
+  // Saves are counted and timed on the way through.
+  const storage: RoomStorage | null = options.storage
+    ? {
+        load: (room) => options.storage!.load(room),
+        async store(room, state) {
+          const begun = performance.now();
+          try {
+            await options.storage!.store(room, state);
+            counts.saves++;
+          } catch (error) {
+            counts.saveErrors++;
+            throw error;
+          } finally {
+            counts.saveSeconds += (performance.now() - begun) / 1000;
+          }
+        }
+      }
+    : null;
   const httpServer =
     options.server ??
     createServer((request, response) => {
       const url = new URL(request.url ?? '/', 'http://localhost');
       if (request.method === 'GET' && url.pathname === `${prefix}health`) {
         response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === `${prefix}metrics` && options.metrics) {
+        const given = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+        if (metricsToken && !sameText(given, metricsToken)) {
+          response.writeHead(401, { 'content-type': 'text/plain', 'www-authenticate': 'Bearer' }).end('Unauthorized');
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(prometheusMetrics(stats()));
         return;
       }
       response.writeHead(426, { 'content-type': 'text/plain' }).end('This is a WebSocket endpoint.');
@@ -136,7 +226,9 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     if (!room) {
       room = new Room(name, {
         ...options,
+        storage,
         onRefused: (roomName, claims, reason) => {
+          counts.changesRefused++;
           log(`refused ${claims.role} ${claims.sub} in ${roomName}: ${reason}`);
           options.onRefused?.(roomName, claims, reason);
         },
@@ -205,11 +297,13 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     try {
       claims = options.authenticate ? await options.authenticate(token, name, request) : await verifyToken(token, secrets);
     } catch (error) {
+      counts.signInsRefused++;
       log(`sign-in refused for ${name}: ${error instanceof TokenError ? error.message : String(error)}`);
       connection.close(CLOSE.UNAUTHORIZED, error instanceof TokenError ? error.message : 'not signed in');
       return;
     }
     if (!roomAllowed(claims.room, name)) {
+      counts.signInsRefused++;
       connection.close(CLOSE.FORBIDDEN_ROOM, 'token does not open this room');
       return;
     }
@@ -226,7 +320,12 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       alive = false;
       ws.ping();
     }, 30_000);
+    counts.connectionsTotal++;
+    // A role your own `authenticate` made up is counted with nobody's.
+    const counted = Object.prototype.hasOwnProperty.call(open, claims.role) ? claims.role : null;
+    if (counted) open[counted]++;
     ws.on('close', () => {
+      if (counted) open[counted]--;
       clearInterval(ping);
       clearTimeout(expiry);
       room.disconnect(connection);
@@ -236,7 +335,10 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     // Room.receive waits for the room to load, so messages handed over now are handled after the connection's own
     // sync step 1 has gone out, in the order they came.
     const connected = room.connect(connection, claims);
-    deliver = (bytes) => void room.receive(connection, bytes).catch((error) => log(String(error)));
+    deliver = (bytes) => {
+      counts.messages++;
+      void room.receive(connection, bytes).catch((error) => log(String(error)));
+    };
     early.splice(0).forEach(deliver);
     try {
       await connected;
@@ -250,6 +352,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   return {
     httpServer,
     rooms,
+    stats,
     listen(port = 1234, host) {
       return new Promise((resolve, reject) => {
         httpServer.once('error', reject);

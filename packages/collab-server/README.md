@@ -61,8 +61,29 @@ EDITORA_COLLAB_SECRET=... DATA_DIR=./collab-data npx editora-collab-server --por
 | `DATA_DIR` | `--data` | Folder for documents. Without it (or `DATABASE_URL`), documents live in memory and are lost on restart. |
 | `DATABASE_URL` | `--database` | Keep documents in Postgres instead, for example `postgres://user:pass@db:5432/app`. Needs the `pg` package beside the server (`npm install @editora/collab-server pg`, or `npx -p @editora/collab-server -p pg editora-collab-server`). The table `editora_rooms` is created on first use. |
 | `ALLOWED_ORIGINS` | `--origins` | Comma-separated browser origins allowed to connect, for example `https://app.example.com`. |
+| `METRICS_TOKEN` | | Serve Prometheus metrics at `/metrics` to requests with `Authorization: Bearer <token>`. |
+| `METRICS` | | `on` serves `/metrics` to anyone who can reach the port. Only on a private network. |
 
 `GET /health` answers `ok`. Put it behind TLS (`wss://`) in production. The server stops cleanly on SIGINT and SIGTERM and saves every open room first.
+
+### Docker
+
+[`docker/Dockerfile`](docker/Dockerfile) builds an image from npm. [`docker/compose.yaml`](docker/compose.yaml) runs it with Postgres:
+
+```bash
+cd docker
+printf 'EDITORA_COLLAB_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' $(openssl rand -hex 32) $(openssl rand -hex 16) > .env
+docker compose up -d
+```
+
+Without compose, keep documents on a volume:
+
+```bash
+docker build -t editora-collab docker/
+docker run -d -p 1234:1234 -e EDITORA_COLLAB_SECRET=... -v editora-data:/data editora-collab
+```
+
+The image runs as a non-root user, has a health check on `/health`, and saves every open room when `docker stop` sends SIGTERM.
 
 ### In your own Node server
 
@@ -175,6 +196,12 @@ With a token, the plugin:
 | 4429 | Room is full | Stops with an error |
 | 4430 | Too many messages too fast | Reconnects |
 | 1001 | Server shutting down | Reconnects |
+
+## Monitoring
+
+`collab.stats()` returns what the server is doing: rooms in memory, open connections by role, and since start the connections signed in, sign-ins refused, messages, changes refused, saves, failed saves and time spent saving. With `metrics: true` (or `metrics: { token }`) the server also serves them at `GET <path>metrics` in the Prometheus format, for example `editora_collab_connections{role="reviewer"} 3`. Metrics name no rooms or people.
+
+Watch `editora_collab_save_errors_total` (storage is failing; changes are kept in memory and saved again with the next change) and `editora_collab_changes_refused_total` (a jump usually means a client is out of date).
 
 ## Limits
 
