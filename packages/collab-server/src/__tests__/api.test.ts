@@ -14,7 +14,8 @@ import { prepareServerDom } from '../dom';
 import { del, edit, fakePostgres, FRAGMENT, html, ins } from './helpers';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
-const KEY = 'api-key-0123456789abcdef0123456789abcdef';
+// Made up for the tests, long enough to be accepted (and not shaped like any provider's real key).
+const KEY = 'document-api-test-value-' + 'x'.repeat(16);
 
 let server: CollabServer;
 let base: string;
