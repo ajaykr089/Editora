@@ -58,6 +58,26 @@ Every call needs `authorization: Bearer <ADMIN_TOKEN>`.
 
 `GET /health` answers `ok`.
 
+## Going live
+
+A checklist for the first deploy to a real domain:
+
+1. **Deploy** with `./scripts/deploy.sh` (above), and keep `ADMIN_TOKEN` in a password manager: it is the only way into the admin API.
+2. **Domain.** Add a custom domain for the Worker, for example `collab.example.com`, so the editor connects to `wss://collab.example.com/v1/<projectId>`. `curl https://collab.example.com/health` should answer `ok`.
+3. **One project per app**, with `allowedOrigins` set to the app's own origins. Without it, any web page that gets hold of a token can use it.
+4. **Store the project's secret only in the app's backend**, and sign short-lived tokens there (`expiresIn` of 10 to 60 minutes; the editor asks for a new one when it runs out). Give each person the role they should have: `viewer` and `reviewer` are enforced by the server, not by the editor.
+5. **Limits.** Set `limits.maxConnections` to the most people you expect in one document. The other defaults (10 MB messages, 50 MB documents, 600 messages a connection every 10 seconds) suit most apps.
+6. **Try it** with two browsers on one document: an editor's change appears for a viewer, the viewer's editor is read-only, and a reviewer's typing shows as suggestions. Then run the load test against it for a minute, from this repository:
+
+   ```bash
+   cd packages/collab-server && npm run build
+   EDITORA_COLLAB_SECRET=<project secret> npm run load -- --url wss://collab.example.com/v1/<projectId> --rooms 5 --duration 60
+   ```
+
+   It should end with `OK`. Use a test project for this and delete it afterwards: its rooms keep the test documents.
+7. **Watch** the Worker and its Durable Objects in the Cloudflare dashboard (requests, errors, CPU time). There is no `/metrics` endpoint on Cloudflare; `GET /admin/projects/<id>/rooms/<room>` shows a room's connections.
+8. **Rotating a secret:** `POST /admin/projects/<id>/secrets`, deploy the new secret to the app's backend, and once tokens signed with the old one have expired, `DELETE /admin/projects/<id>/secrets/previous`.
+
 ## Run it locally
 
 ```bash

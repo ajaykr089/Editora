@@ -253,13 +253,15 @@ upstream collab {
 
 Use `proxy_pass http://collab;` in the location above. All servers need the same secret and the same storage (Postgres or a key-value store, not each its own disk). On Kubernetes, put the same hashing in your ingress (ingress-nginx: `nginx.ingress.kubernetes.io/upstream-hash-by: "$request_uri"`).
 
-When a server is added or removed, some rooms move to another server: their clients reconnect there, the room is loaded from storage, and each client sends what the stored copy lacks, so nothing typed is lost. Avoid having one room open on two servers at once (two proxies that hash differently, say): each server saves its own copy over the other's, and the clients on one server do not see the others' changes until they reconnect.
+When a server stops, its rooms move to the others: their clients reconnect there, the room is loaded from storage, and nothing typed is lost (measured: a server stopped mid-run with 20 busy rooms). When a server is added or comes back, though, the hash sends some rooms to it while their clients already connected stay where they are, and the room is open on two servers at once: each saves its own copy over the other's, the two groups do not see each other's changes, and changes can be lost. Until the server can hand a room over by itself, bring a server back (or add one) when its rooms are quiet, or restart the other servers right after it so every client reconnects to the right one. The same happens with two proxies that hash differently.
 
 With `tokenTransport: 'query'` the token is part of the URL, and every person in a room would be sent to a different server. Hash on the path instead (`hash $uri consistent;`).
 
 ### Shutting down and backups
 
-On SIGTERM the server closes every connection and saves every open room before it exits, which takes moments. Give it a few seconds (Kubernetes `terminationGracePeriodSeconds` of 15 or more). Clients reconnect on their own.
+On SIGTERM the server closes every connection and saves every open room before it exits, which takes moments. Give it a few seconds (Kubernetes `terminationGracePeriodSeconds` of 15 or more). Clients reconnect on their own, and nothing is lost.
+
+A server that dies without that (a crash, `kill -9`, the machine losing power) loses the changes it had not saved yet: rooms are saved about 2 seconds after a change, and at most 10 seconds after the first unsaved one. The clients still have those changes, but the server cannot tell them from someone writing in another person's name, so it refuses them: every client of a room that had unsaved changes is disconnected once (close code 4409) and the editor loads the saved document again.
 
 Back up the storage: `pg_dump -t editora_rooms`, or a copy of `DATA_DIR`. To rotate the signing secret, set `EDITORA_COLLAB_SECRET=new,old`, move your backend to the new secret, and drop the old one once the last tokens it signed have run out.
 
@@ -272,6 +274,24 @@ Watch `editora_collab_save_errors_total` (storage is failing; changes are kept i
 ## Limits
 
 `limits` defaults: messages up to 10 MB, documents up to 50 MB, 200 connections a room, 600 messages a connection every 10 seconds (presence messages: 600 more than the connection was sent, because y-websocket clients pass on every cursor move they hear).
+
+## Capacity
+
+Measured with the [load test](load/README.md) on one machine (Intel Core i7-9750H, 6 cores, Node 24), the clients and the server sharing it. Editors type 5 characters a second, reviewers suggest twice a second, and everyone's cursor moves with each change. Latency is from a change to another client seeing it.
+
+| Load | Changes a second | Latency p50 / p99 | Server CPU | Server memory |
+| --- | --- | --- | --- | --- |
+| 100 documents, 5 people each (2 editors, 1 reviewer, 2 viewers) | 1,200 | 1–2 ms / 10–50 ms | 75% of one core | 0.7 GB |
+| One document of 3,000 paragraphs, 2 editors, 10 reviewers, 5 viewers | 30 | 2–8 ms / 25 ms | 17% | 0.3 GB |
+| One document with 200 people (40 editors, 10 reviewers, 150 viewers) | 60–80 | 0.5 s / 2 s | 55% | 0.2 GB |
+
+- **The server runs on one core.** 1,200 changes a second, the most measured here, used three-quarters of it; plan on about that much per server, and beyond it add servers (rooms spread across them, see [Running more than one server](#running-more-than-one-server)). Memory is about 2 MB per open document of 100 paragraphs, held until 30 seconds after its last person leaves.
+- **Big rooms cost more per change**: each change goes to everyone in the room. In the 200-person room the clients, on the same machine, could not keep up; the server was at about half a core, so the latency above is the clients', not the server's limit.
+- **Reviewers cost more than editors**: each suggestion is checked against the document, about 1 to 3 ms in a long document (the slowest check is in the metrics, `editora_collab_check_max_seconds`).
+- **Presence**: plain y-websocket clients send back every cursor move they hear, which multiplies the traffic of a busy room by its size. The Editora plugin sends only its user's own. With plain y-websocket clients, the 100-document load above had a p99 latency of 2 to 3 seconds instead of 50 ms.
+- **In Docker with Postgres** (Docker Desktop on the same Mac, 2 CPUs for the server), about 480 changes a second stayed under 100 ms p99. A Linux host without the Docker Desktop VM does better.
+
+What was checked to lose nothing, in Docker with Postgres: a restart in the middle of typing (`docker restart`), Postgres paused for 40 seconds (saves wait and retry; editing goes on), people dropping their connection and typing offline, and a server of two stopping behind nginx. What loses changes: a crash (see [Shutting down](#shutting-down-and-backups)), and a server coming back behind a proxy (see [Running more than one server](#running-more-than-one-server)).
 
 ## Cloudflare
 
