@@ -359,8 +359,8 @@ class SpellPanel {
     }
     const row = el('div', 'rte-spell-row');
     row.append(
-      button('rte-spell-button', 'Ignore', () => this.ignore(word)),
-      button('rte-spell-button', 'Add to dictionary', () => this.addWord(word)),
+      button('rte-spell-button', 'Ignore', () => this.ignore(word, true)),
+      button('rte-spell-button', 'Add to dictionary', () => this.addWord(word, true)),
     );
     details.append(row);
   }
@@ -378,16 +378,16 @@ class SpellPanel {
       recordDomHistory(this.content, before);
       this.content.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    this.next(index, `Replaced with ${replacement}.`);
+    this.next(index, `Replaced with ${replacement}.`, !only);
   }
 
-  private ignore(word: string): void {
+  private ignore(word: string, fromPanel: boolean): void {
     const index = this.mistakes.findIndex((mistake) => mistake.word === word);
     this.accepted.add(lower(word));
-    this.next(index, `${word} ignored.`);
+    this.next(index, `${word} ignored.`, fromPanel);
   }
 
-  private addWord(word: string): void {
+  private addWord(word: string, fromPanel: boolean): void {
     const index = this.mistakes.findIndex((mistake) => mistake.word === word);
     const plain = lower(word).replace(/'s$/, '');
     addedFor(this.storageKey).add(plain);
@@ -397,14 +397,16 @@ class SpellPanel {
     } catch (error) {
       console.error('[SpellCheckPlugin] onAddWord failed:', error);
     }
-    this.next(index, `${word} added to the dictionary.`);
+    this.next(index, `${word} added to the dictionary.`, fromPanel);
     // The other editors on the page know the word now too.
     openPanels.forEach((panel) => panel !== this && panel.recheck());
   }
 
-  /** On to the word that took this one's place, so the list can be worked through from the keyboard. */
-  private next(index: number, message: string): void {
-    const fromPanel = this.panel.element.contains(deepActiveElement());
+  /**
+   * On to the word that took this one's place, so the list can be worked through from the keyboard. The focus is not
+   * looked up: Safari does not give it to a clicked button, and track changes moves it to the suggestion it makes.
+   */
+  private next(index: number, message: string, fromPanel: boolean): void {
     this.open = null;
     this.recheck();
     this.status.textContent = `${message} ${this.summaryText()}.`;
@@ -446,8 +448,8 @@ class SpellPanel {
     const suggestions = this.editable ? this.suggest(word) : [];
     suggestions.forEach((suggestion) => item(suggestion, () => this.replace(word, suggestion, range), true));
     if (suggestions.length > 0) menu.append(el('hr'));
-    item('Ignore', () => this.ignore(word));
-    item('Add to dictionary', () => this.addWord(word));
+    item('Ignore', () => this.ignore(word, false));
+    item('Add to dictionary', () => this.addWord(word, false));
 
     menu.addEventListener('keydown', (event) => {
       event.stopPropagation();
