@@ -77,7 +77,7 @@ interface CommentsEditorState {
   instance: PluginInstance | null;
   /** The instance was picked because it was the next one waiting, not because one of its commands ran here. */
   instanceAssumed: boolean;
-  orphanIds: string[];
+  orphanSelectors: string[];
   /** Which threads, resolved or not, the panel was last drawn for: it is only redrawn when that changes. */
   renderedKey: string;
   watchedContent: HTMLElement | null;
@@ -426,7 +426,7 @@ function getOrCreateState(root: HTMLElement, instance?: PluginInstance): Comment
     root,
     instance: null,
     instanceAssumed: false,
-    orphanIds: [],
+    orphanSelectors: [],
     renderedKey: '',
     watchedContent: null,
     contentObserver: null,
@@ -494,13 +494,14 @@ function updateOrphans(state: CommentsEditorState): void {
   const content = getContentElement(state.root);
   const known = new Set<string>();
   state.comments.forEach((comment) => comment.anchorId && known.add(comment.anchorId));
-  state.orphanIds = content
+  state.orphanSelectors = content
     ? Array.from(content.querySelectorAll<HTMLElement>('.rte-comment-anchor'))
-        .filter((anchor) => !known.has(anchor.id) && isSafeId(anchor.id))
-        .map((anchor) => anchor.id)
+        .filter((anchor) => !known.has(anchor.id) && !state.comments.has(anchor.getAttribute('data-comment-id') ?? ''))
+        .map((anchor) => (isSafeId(anchor.id) ? `[id="${anchor.id}"]` : isSafeId(anchor.getAttribute('data-comment-id') ?? '') ? `[data-comment-id="${anchor.getAttribute('data-comment-id')}"]` : ''))
+        .filter(Boolean)
     : [];
 
-  if (state.orphanIds.length) orphanStates.add(state);
+  if (state.orphanSelectors.length) orphanStates.add(state);
   else orphanStates.delete(state);
 
   const selectors: string[] = [];
@@ -509,7 +510,7 @@ function updateOrphans(state: CommentsEditorState): void {
       orphanStates.delete(item);
       return;
     }
-    item.orphanIds.forEach((id) => selectors.push(`.rte-comment-anchor[id="${id}"]`));
+    item.orphanSelectors.forEach((selector) => selectors.push(`.rte-comment-anchor${selector}`));
   });
 
   let style = document.getElementById(ORPHAN_STYLE_ID);
@@ -585,7 +586,23 @@ function cloneActiveSelection(root: HTMLElement): Range | null {
 
 function findAnchor(state: CommentsEditorState, comment: Comment): HTMLElement | null {
   if (!comment.anchorId) return null;
-  return state.root.querySelector(`[id="${comment.anchorId}"]`) as HTMLElement | null;
+  // With the first part of a longer highlight deleted, the rest still carries the comment.
+  return (state.root.querySelector(`[id="${comment.anchorId}"]`) as HTMLElement | null) ?? markedParts(state, comment)[0] ?? null;
+}
+
+/** Every highlight that names this comment. Text that runs over paragraphs (from a Word file) has one in each. */
+function markedParts(state: CommentsEditorState, comment: Comment): HTMLElement[] {
+  const content = getContentElement(state.root);
+  if (!content || !isSafeId(comment.id)) return [];
+  return Array.from(content.querySelectorAll<HTMLElement>(`.rte-comment-anchor[data-comment-id="${comment.id}"]`));
+}
+
+/** The highlight with the comment's id and any others that belong to it, in document order. */
+function findAnchors(state: CommentsEditorState, comment: Comment): HTMLElement[] {
+  const anchor = findAnchor(state, comment);
+  if (!anchor) return [];
+  const parts = markedParts(state, comment);
+  return parts.includes(anchor) ? parts : [anchor, ...parts];
 }
 
 /**
@@ -604,7 +621,7 @@ function syncAnchoredComments(state: CommentsEditorState): Comment[] {
       comment.deleted = false; // its highlight is back (the document's Undo): so is the thread
       if (comment.aligned === false) {
         // Data from the host says whether it is resolved; the document has to agree before it can be the truth.
-        anchor.classList.toggle('rte-comment-anchor-resolved', comment.resolved);
+        findAnchors(state, comment).forEach((part) => part.classList.toggle('rte-comment-anchor-resolved', comment.resolved));
         comment.aligned = true;
       } else {
         comment.resolved = anchor.classList.contains('rte-comment-anchor-resolved');
@@ -633,10 +650,7 @@ function withDocumentEdit<T>(state: CommentsEditorState, edit: () => T): T {
 }
 
 function updateAnchorVisualState(state: CommentsEditorState, comment: Comment): void {
-  const anchor = findAnchor(state, comment);
-  if (!anchor) return;
-
-  anchor.classList.toggle('rte-comment-anchor-resolved', comment.resolved);
+  findAnchors(state, comment).forEach((part) => part.classList.toggle('rte-comment-anchor-resolved', comment.resolved));
 }
 
 /**
@@ -657,15 +671,17 @@ function updateEmphasis(state: CommentsEditorState): void {
   });
 
   const rules: string[] = [];
-  const anchorIdOf = (state_: CommentsEditorState, commentId: string | null) => {
+  const anchorOf = (state_: CommentsEditorState, commentId: string | null) => {
     const comment = commentId ? state_.comments.get(commentId) : null;
-    return comment?.anchorId ? comment.anchorId.replace(/["\\]/g, '') : '';
+    if (!comment?.anchorId) return '';
+    const byId = `[id="${comment.anchorId.replace(/["\\]/g, '')}"]`;
+    return `.rte-comment-anchor${isSafeId(comment.id) ? `:is(${byId}, [data-comment-id="${comment.id}"])` : byId}`;
   };
   emphasisStates.forEach((item) => {
-    const hover = anchorIdOf(item, item.hoverId);
-    const active = anchorIdOf(item, item.activeId);
-    if (hover) rules.push(`.rte-comment-anchor[id="${hover}"] { outline: 2px solid color-mix(in srgb, var(--rte-color-primary, #2563eb) 55%, transparent); outline-offset: 2px; }`);
-    if (active) rules.push(`.rte-comment-anchor[id="${active}"] { outline: 2px solid var(--rte-color-primary, #2563eb); outline-offset: 2px; background: rgba(250, 204, 21, 0.55); }`);
+    const hover = anchorOf(item, item.hoverId);
+    const active = anchorOf(item, item.activeId);
+    if (hover) rules.push(`${hover} { outline: 2px solid color-mix(in srgb, var(--rte-color-primary, #2563eb) 55%, transparent); outline-offset: 2px; }`);
+    if (active) rules.push(`${active} { outline: 2px solid var(--rte-color-primary, #2563eb); outline-offset: 2px; background: rgba(250, 204, 21, 0.55); }`);
   });
 
   let style = document.getElementById(EMPHASIS_STYLE_ID);
@@ -2094,26 +2110,30 @@ function deleteThread(state: CommentsEditorState, commentId: string): UndoEntry 
 
   let entry: UndoEntry | null = null;
   if (comment.anchorId) {
-    const anchor = findAnchor(state, comment);
-    if (anchor) {
-      const nodes = Array.from(anchor.childNodes);
-      const attributes = Array.from(anchor.attributes).map((attribute) => [attribute.name, attribute.value]);
-      withDocumentEdit(state, () => unwrapNode(anchor));
+    const parts = findAnchors(state, comment).map((anchor) => ({
+      anchor,
+      nodes: Array.from(anchor.childNodes),
+      attributes: Array.from(anchor.attributes).map((attribute) => [attribute.name, attribute.value]),
+    }));
+    if (parts.length) {
+      withDocumentEdit(state, () => parts.forEach(({ anchor }) => unwrapNode(anchor)));
       comment.deleted = true;
       entry = {
         message: 'Comment deleted',
         undo: () => {
           if (findAnchor(state, comment)) return true; // the document's Undo got there first
-          const first = nodes[0];
-          const parent = first?.parentNode;
-          const intact =
-            !!first && first.isConnected && !!parent && nodes.every((node, i) => node.parentNode === parent && (i === 0 || nodes[i - 1].nextSibling === node));
-          if (!intact || !first || !parent) return false;
-          const restored = document.createElement('span');
-          attributes.forEach(([name, value]) => restored.setAttribute(name, value));
+          const intact = parts.every(({ nodes }) => {
+            const parent = nodes[0]?.parentNode;
+            return !!parent && nodes[0].isConnected && nodes.every((node, i) => node.parentNode === parent && (i === 0 || nodes[i - 1].nextSibling === node));
+          });
+          if (!intact) return false;
           withDocumentEdit(state, () => {
-            parent.insertBefore(restored, first);
-            nodes.forEach((node) => restored.appendChild(node));
+            parts.forEach(({ nodes, attributes }) => {
+              const restored = document.createElement('span');
+              attributes.forEach(([name, value]) => restored.setAttribute(name, value));
+              nodes[0].parentNode!.insertBefore(restored, nodes[0]);
+              nodes.forEach((node) => restored.appendChild(node));
+            });
           });
           comment.deleted = false;
           renderPanel(state);

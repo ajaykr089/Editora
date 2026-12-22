@@ -7,7 +7,7 @@
 //
 // Formats other than the document tree (ast) need @editora/rich-text-convert.
 import { readFile, writeFile } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { readDocx, writeDocx } from '../dist/index.js';
 
 const USAGE = `Usage: editora-docx <file> [options]
@@ -20,8 +20,18 @@ const USAGE = `Usage: editora-docx <file> [options]
   --from <format>       input format when writing a .docx (detected when left out)
   -o, --output <file>   write to a file instead of stdout (needed for .docx output)
   --title <text>        document title when writing
-  --page <letter|a4>    page size when writing (default letter)
+  --page <size>         letter (default), legal, a3, a4 or a5
+  --landscape           turn the page on its side
+  --margin <points>     page margins (default 72, one inch)
+  --font <name>         body font (default Calibri)
+  --font-size <points>  body text size (default 11)
+  --header <text>       text at the top of every page; {page} and {pages} become page numbers
+  --footer <text>       the same, at the bottom
+  --page-numbers        "Page 1 of 3" at the bottom of every page
+  --base-url <url>      full address for relative links, and for images that are not on disk
   --images <folder>     when reading: save images to files in this folder instead of data: URLs
+  --no-formatting       when reading: leave out colours, sizes, fonts, alignment and widths
+  --charts <how>        when reading: image (default), table or none
   --reject-changes      when reading: reject tracked changes instead of accepting them
   --strict              exit with code 1 when anything could not be carried over
   --quiet               do not print warnings
@@ -50,6 +60,18 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--from') from = next();
   else if (arg === '--title') writeOptions.title = next();
   else if (arg === '--page') writeOptions.page = next();
+  else if (arg === '--landscape') writeOptions.orientation = 'landscape';
+  else if (arg === '--margin') writeOptions.margin = Number(next());
+  else if (arg === '--font') writeOptions.font = next();
+  else if (arg === '--font-size') writeOptions.fontSize = Number(next());
+  else if (arg === '--header') writeOptions.header = next();
+  else if (arg === '--footer') writeOptions.footer = next();
+  else if (arg === '--page-numbers') writeOptions.pageNumbers = true;
+  else if (arg === '--base-url') writeOptions.baseUrl = next();
+  else if (arg === '--charts') {
+    const how = next();
+    readOptions.charts = how === 'none' ? false : how;
+  } else if (arg === '--no-formatting') readOptions.formatting = false;
   else if (arg === '--images') imageFolder = next();
   else if (arg === '--reject-changes') readOptions.trackedChanges = 'reject';
   else if (arg === '--strict') strict = true;
@@ -85,8 +107,11 @@ try {
         return file;
       };
     }
-    const result = await readDocx(await readFile(input), readOptions);
+    const result = await readDocx(await readFile(input), { ...readOptions, comments: to !== 'html' && to !== 'ast' ? false : undefined });
     warnings = result.warnings;
+    // They come back apart from the document, so this output has no place for them.
+    if (result.layout.header || result.layout.footer) warnings.push('Headers and footers are not in the output');
+    if (result.comments.length) warnings.push(`Comments are not in the output (${result.comments.length})`);
     let text;
     if (to === 'ast') text = `${JSON.stringify(result.doc, null, 2)}\n`;
     else {
@@ -113,6 +138,19 @@ try {
       doc = read(source, format, report);
       warnings = report.warnings;
     }
+    // Images next to the file (![](images/a.png)) are read from disk; everything else is loaded as usual.
+    writeOptions.loadImage = async (src) => {
+      if (!/^([a-z][a-z\d+.-]*:|\/\/)/i.test(src)) {
+        const path = src.replace(/[?#].*$/, '');
+        for (const name of new Set([path, decodeURI(path)])) {
+          const bytes = await readFile(resolve(dirname(input), name)).catch(() => undefined);
+          if (bytes) return bytes;
+        }
+        if (!writeOptions.baseUrl) return undefined;
+      }
+      const response = await fetch(new URL(src.startsWith('//') ? `https:${src}` : src, writeOptions.baseUrl), { signal: AbortSignal.timeout(20_000) });
+      return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
+    };
     const result = await writeDocx(doc, writeOptions);
     warnings = [...(warnings ?? []), ...result.warnings];
     await writeFile(output, result.data);

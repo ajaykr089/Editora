@@ -1,5 +1,15 @@
 # @editora/pdf
 
+## 0.1.2
+
+### Patch Changes
+
+- 800494d: The command line keeps the page size, margins, header and footer of a `.docx` file, unless you pass your own. Charts in it are written as tables. This needs `@editora/docx` 0.3 or later.
+- Updated dependencies [b37e00a]
+- Updated dependencies [a4b0224]
+  - @editora/rich-text-convert@0.3.0
+  - @editora/docx@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

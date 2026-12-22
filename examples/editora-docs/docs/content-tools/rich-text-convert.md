@@ -10,7 +10,7 @@ keywords: [editora, convert, migration, tiptap, prosemirror, lexical, slate, por
 
 Move content between rich-text editors. Converts **Tiptap / ProseMirror JSON, Lexical, Slate, Plate, Portable Text
 (Sanity), Editor.js, HTML and Markdown** in any direction, and tells you exactly what could not be carried over
-instead of silently dropping it. No dependencies, runs in Node and the browser, about 18 kB gzipped.
+instead of silently dropping it. No dependencies, runs in Node and the browser, about 24 kB gzipped.
 
 ## Install
 
@@ -59,14 +59,18 @@ and each difference becomes a warning:
 | Portable Text | Checkboxes, list start numbers, inline images; rules, images and tables become blocks your schema must define | `Portable Text lists have no start number...` |
 | Editor.js | Code language; merged cells; mixed bullet/numbered nesting. Editor.js strips inline tags no tool allows: underline, highlight and inline code need the Underline, Marker and InlineCode tools, and strike, sub and superscript have no official tool | `Editor.js keeps "underline" only when the Underline (@editorjs/underline) inline tool is registered` |
 | Slate / Plate | List start numbers; Plate checkboxes | `Slate lists have no start number...` |
+| Markdown, Portable Text, Editor.js | Text colours, sizes and fonts; alignment; image sizes. HTML, Lexical, Slate and Plate keep them | `Text colours, sizes and fonts were not kept` |
+| Tiptap | Text colours, sizes and fonts, unless you pass `tiptap: { textStyle: true }`; alignment and image sizes are kept | `...pass tiptap: { textStyle: true }...` |
 | Any | Unknown nodes (mentions, callouts, embeds...) are unwrapped to their text or dropped | `Unsupported block "callout" was unwrapped` |
+
+Text styles are kept as `#rrggbb` colours, sizes in points and one font name, so they mean the same in every format.
 
 Repeated warnings are collapsed (`... (12 times)`), so the list stays readable for a whole site migration.
 
 ## API
 
 ```ts
-convert(input, { from?, to, lexical?, editorjs? }): { output, warnings: string[] }
+convert(input, { from?, to, tiptap?, lexical?, editorjs? }): { output, warnings: string[] }
 detectFormat(input): Format
 read(input, from?): Doc            // to the shared tree
 write(doc, to, options?): unknown  // from the shared tree
@@ -74,6 +78,7 @@ write(doc, to, options?): unknown  // from the shared tree
 
 | Option | | |
 | --- | --- | --- |
+| `tiptap.textStyle` | `false` | Write `textStyle` marks for colour, size and font. Turn it on when your editor has the TextStyle extensions; without them Tiptap rejects the content |
 | `lexical.imageNodes` | `false` | Write `{ type: 'image', src, altText }` nodes |
 | `lexical.horizontalRules` | `true` | Write `horizontalrule` nodes (HorizontalRuleNode from @lexical/react) |
 | `editorjs.lists` | `'nested'` | `'strings'` writes @editorjs/list 1.x string items and a separate checklist block |

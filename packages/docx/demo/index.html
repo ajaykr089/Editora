@@ -88,10 +88,12 @@ editor.setConfig({
 });
 
 let title = 'Project update';
+let imported = {}; // the page, header, footer and comments of the last file, written again on export
 const importer = createDocxImport({
   dropTarget: document.getElementById('editor-card'),
-  onImport: ({ doc, file }) => {
+  onImport: ({ doc, layout, comments, file }) => {
     editor.setContent(convert(doc, { from: 'ast', to: 'html' }).output);
+    imported = { ...layout, comments };
     title = file.name.replace(/\.docx$/i, '');
     showConverted();
   },
@@ -100,7 +102,7 @@ document.getElementById('import').addEventListener('click', () => importer.open(
 
 document.getElementById('export').addEventListener('click', async () => {
   const doc = read(editor.getContent(), 'html');
-  window.lastExport = await downloadDocx(doc, `${title}.docx`, { title });
+  window.lastExport = await downloadDocx(doc, `${title}.docx`, { ...imported, title });
 });
 
 document.getElementById('sample').addEventListener('change', async (event) => {

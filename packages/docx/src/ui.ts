@@ -5,7 +5,9 @@
  * custom properties (--docx-ui-*), or left out with `injectStyles: false`.
  */
 import type { Doc } from './ast.js';
+import type { CommentThread } from './comments.js';
 import { readDocx, writeDocx } from './index.js';
+import type { PageLayout } from './layout.js';
 import type { ReadOptions } from './read.js';
 import type { WriteOptions } from './write.js';
 import { DocxError } from './zip.js';
@@ -18,6 +20,8 @@ export interface DocxUiLabels {
   allKept: string;
   changed: (count: number) => string;
   formatting: (items: string[]) => string;
+  /** Things the file has outside its text: header and footer, comments. */
+  alsoInFile: (items: string[]) => string;
   inferred: (items: string[]) => string;
   onlyAdjusted: string;
   failed: (name: string) => string;
@@ -35,6 +39,7 @@ export const defaultLabels: DocxUiLabels = {
   changed: (count) => (count === 1 ? '1 thing could not be kept:' : `${count} things could not be kept:`),
   formatting: (items) => `Formatting simplified: ${items.join(', ')}.`,
   inferred: (items) => `Structure added: ${items.join(' and ')}.`,
+  alsoInFile: (items) => `Also in the file: ${items.join(', ')}.`,
   onlyAdjusted: 'All content came through.',
   failed: (name) => `Could not import ${name}`,
   notWord: (name) => `${name} is not a Word (.docx) file.`,
@@ -44,6 +49,10 @@ export const defaultLabels: DocxUiLabels = {
 
 export interface ImportResult {
   doc: Doc;
+  /** Page size, margins, header and footer: `downloadDocx(doc, name, { ...layout })` writes them again. */
+  layout: PageLayout;
+  /** For `setCommentThreads` of `@editora/comments`, or a panel of your own. */
+  comments: CommentThread[];
   warnings: string[];
   file: File;
 }
@@ -225,6 +234,8 @@ const FORMATTING: Array<[RegExp, string]> = [
   [/^Text colours were not kept/, 'text colours'],
   [/^Paragraph alignment was not kept/, 'alignment'],
   [/^Column breaks were dropped/, 'column breaks'],
+  [/^The body text's font/, 'the body font'],
+  [/^Heading numbers were not kept/, 'heading numbers'],
 ];
 const INFERRED: Array<[RegExp, string]> = [
   [/^Headings were inferred/, 'headings from text size'],
@@ -281,10 +292,13 @@ export function createDocxImport(options: DocxImportOptions): DocxImporter {
     const card = showReport ? showDocxReport({ kind: 'busy', title: labels.importing(file.name) }, { labels, injectStyles: false }) : undefined;
     try {
       if (!isDocx(file)) throw new DocxError(labels.notWord(file.name), 'not-docx');
-      const { doc, warnings } = await readDocx(await fileBytes(file), options.readOptions);
-      const result = { doc, warnings, file };
+      const { doc, layout, comments, warnings } = await readDocx(await fileBytes(file), options.readOptions);
+      const result = { doc, layout, comments, warnings, file };
       await options.onImport(result);
-      card?.update({ title: labels.imported(file.name), ...summary(warnings, labels) });
+      const content = summary(warnings, labels);
+      // Not in the text itself, so say that they were there.
+      const also = [layout.header || layout.footer ? 'header and footer' : '', comments.length ? `${comments.length} comment${comments.length === 1 ? '' : 's'}` : ''].filter(Boolean);
+      card?.update({ title: labels.imported(file.name), ...content, notes: [...(content.notes ?? []), ...(also.length ? [labels.alsoInFile(also)] : [])] });
       return result;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));

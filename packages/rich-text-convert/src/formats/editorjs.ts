@@ -43,7 +43,7 @@ function usedMarks(blocks: Block[], out = new Set<Mark>()): Set<Mark> {
 }
 
 const fromHtml = (html: unknown, report: Report): Inline[] => readInlines(parseHtml(String(html ?? '')).children, report);
-const toHtml = (inlines: Inline[]) => writeInlines(inlines, { markTags: MARK_TAGS });
+const toHtml = (inlines: Inline[]) => writeInlines(inlines, { markTags: MARK_TAGS, plainText: true });
 
 // ---- reading ----------------------------------------------------------------------------
 
