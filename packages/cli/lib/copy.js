@@ -15,27 +15,15 @@ const https = require("https");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { buildIndex, sha256, SCHEMA } = require("./copy-index");
+const graph = require("./copy-graph");
+
+const { toPascal, toKebab, rootsFor, closure } = graph;
+const destinationOf = (file, dir) => graph.destinationOf(file, dir, path);
+const transform = (file, text, options) => graph.transform(file, text, { ...options, path });
 
 const CONFIG_FILE = "editora.json";
 const DEFAULT_PREFIX = "app";
 const RUNTIME_PACKAGES = new Set(["react", "react-dom"]);
-
-function toPascal(name) {
-  return String(name)
-    .replace(/^ui-/, "")
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join("");
-}
-
-function toKebab(name) {
-  return String(name)
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replace(/([A-Z])([A-Z][a-z])/g, "$1-$2")
-    .toLowerCase()
-    .replace(/^ui-/, "");
-}
 
 function isUrl(value) {
   return /^https?:\/\//i.test(String(value || ""));
@@ -79,49 +67,6 @@ async function loadIndex(options = {}) {
   const index = JSON.parse(fs.readFileSync(file, "utf8"));
   if (index.schema !== SCHEMA) throw new Error(`Unsupported copy index (schema ${index.schema}).`);
   return { index, packagesDir: null };
-}
-
-/** The root files for a name: the React component (when React is wanted) and/or the custom element. */
-function rootsFor(index, name, { react }) {
-  const blockName = String(name).toLowerCase();
-  const block = (index.blocks || {})[blockName];
-  // A page block (block-login). A component whose name starts with block- (BlockControls) is not one.
-  if (block) return { roots: [block.file], label: blockName, block: true };
-  if (/^block-/.test(blockName) && !index.react[toPascal(name)] && !index.elements[`ui-${toKebab(name)}`]) {
-    return { roots: [], label: blockName, block: true };
-  }
-  const pascal = toPascal(name);
-  const kebab = toKebab(name);
-  const roots = [];
-  const reactFile = index.react[pascal];
-  const elementFile = index.elements[`ui-${kebab}`];
-  if (react && reactFile) roots.push(reactFile);
-  else if (elementFile) roots.push(elementFile);
-  else if (reactFile) roots.push(reactFile);
-  return { roots, label: react && reactFile ? pascal : elementFile ? `ui-${kebab}` : pascal };
-}
-
-function closure(index, roots) {
-  const seen = new Set();
-  const queue = [...roots];
-  while (queue.length) {
-    const file = queue.shift();
-    if (seen.has(file) || !index.files[file]) continue;
-    seen.add(file);
-    queue.push(...index.files[file].imports);
-  }
-  return [...seen].sort();
-}
-
-function destinationOf(file, dir) {
-  // ui-core/src/components/ui-button.ts -> <dir>/core/components/ui-button.ts
-  // ui-react/blocks/block-login.tsx    -> <dir>/blocks/block-login.tsx
-  // Any other registry's file keeps its own path:   components/Button.tsx -> <dir>/components/Button.tsx
-  const [pkg, root, ...rest] = file.split("/");
-  if (pkg === "ui-react" && root === "blocks") return path.join(dir, "blocks", ...rest);
-  if (pkg === "ui-core" && root === "src") return path.join(dir, "core", ...rest);
-  if (pkg === "ui-react" && root === "src") return path.join(dir, "react", ...rest);
-  return path.join(dir, ...file.split("/"));
 }
 
 function download(url, timeoutMs = 20000) {
@@ -171,33 +116,6 @@ async function readSources(index, packagesDir, files, options = {}) {
   });
   await Promise.all(workers);
   return contents;
-}
-
-/** Rewrites one file for its new home: @editora/ui-core imports become relative, element names get the prefix. */
-function transform(file, text, { dir, destination, tags, prefix, index }) {
-  let out = text;
-  // 1. `@editora/ui-core/<entry>` (from React wrappers) -> a relative import of the copied file.
-  out = out.replace(/(['"])@editora\/ui-core\/([a-z0-9-]+)\1/g, (match, quote, entry) => {
-    const target = [`ui-core/src/standalone/${entry}.ts`, `ui-core/src/${entry}.ts`].find((candidate) => index.files[candidate]);
-    if (!target) return match;
-    let rel = path.relative(path.dirname(destination), destinationOf(target, dir)).split(path.sep).join("/");
-    rel = rel.replace(/\.tsx?$/, "");
-    if (!rel.startsWith(".")) rel = `./${rel}`;
-    return `${quote}${rel}${quote}`;
-  });
-  // 2. Element names. Module specifiers are set aside first: files stay named ui-*.ts, so their paths must not change.
-  if (prefix !== "ui" && tags.length) {
-    const held = [];
-    out = out.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\2/g, (match) => {
-      held.push(match);
-      return `\u0000${held.length - 1}\u0000`;
-    });
-    const names = tags.map((tag) => tag.slice(3)).sort((a, b) => b.length - a.length).map((name) => name.replace(/[-]/g, "\\-"));
-    const pattern = new RegExp(`(?<![\\w-])ui-(${names.join("|")})(?![\\w-])`, "g");
-    out = out.replace(pattern, `${prefix}-$1`);
-    out = out.replace(/\u0000(\d+)\u0000/g, (_, n) => held[Number(n)]);
-  }
-  return out;
 }
 
 function readConfig(projectDir) {

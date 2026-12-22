@@ -1,0 +1,366 @@
+/* The Editora MCP server without a transport: tool definitions and JSON-RPC dispatch, shared by `editora mcp` (stdio,
+ * lib/mcp.js) and the hosted server at mcp.editorakit.dev (streamable HTTP, sites/mcp). No Node imports: everything
+ * that touches files or the network comes in through `env`.
+ *
+ * env:
+ *   version            server version, reported on initialize
+ *   mode               "local" (can write into the project) or "remote" (returns files instead)
+ *   getIndex()         resolves to { index } (the copy index, dist/copy-index.json format)
+ *   readSources(index, files)  resolves to { [file]: text }
+ *   readDoc(path)      a docs page by its path under examples/editora-docs/docs ("ui-react/api/button.md"), or null
+ *   packageManager()   local only: the project's package manager (the remote default is npm)
+ *   copy(names, opts)  local only: writes a copy into the project, resolves to a text result
+ *   docs               optional { search(query, limit), page(pathOrUrl) }: adds search_docs and get_doc_page
+ */
+const { rootsFor, closure, destinationOf, transform, toKebab, toPascal } = require("./copy-graph");
+const { resolveTarget, installCommand } = require("./targets");
+
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"];
+const RUNTIME_PACKAGES = new Set(["react", "react-dom"]);
+// About 45k tokens: clients cut or refuse much larger tool results (Claude Code warns past 25k tokens by default).
+const OUTPUT_LIMIT = 180000;
+
+const packageManagerProperty = {
+  type: "string",
+  enum: PACKAGE_MANAGERS,
+  description: "The project's package manager (default: the one its lock file belongs to locally, npm on the hosted server).",
+};
+
+const TOOL_DEFS = {
+  list_components: {
+    description: "List Editora UI components (React components, custom elements and copyable page blocks), optionally filtered by a search word.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words to match in the name, e.g. \"date\", \"chat\", \"select\"." },
+        kind: { type: "string", enum: ["react", "element", "block"], description: "Only this kind." },
+      },
+    },
+  },
+  get_component_docs: {
+    description: "The API reference of an Editora React component: its props with types and descriptions, and the attributes and events of the custom element it renders.",
+    inputSchema: {
+      type: "object",
+      properties: { name: { type: "string", description: "Component name, e.g. \"Button\", \"message-scroller\", \"DataList\"." } },
+      required: ["name"],
+    },
+  },
+  get_component_source: {
+    description: "The source files a copy of the component would write (the component and everything it imports), to read before using or changing it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Component, element (ui-*) or block (block-*) name." },
+        react: { type: "boolean", description: "The React component (default) or only the custom element (false)." },
+      },
+      required: ["name"],
+    },
+  },
+  copy_components: {
+    description: "Copy components or blocks into the project as editable source (like `npx @editora/cli add <names> --copy`). Writes files; does not install packages (returns the command).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        names: { type: "array", items: { type: "string" }, description: "Component, element or block names." },
+        dir: { type: "string", description: "Folder inside the project (default src/components/editora)." },
+        prefix: { type: "string", description: "Custom element prefix (default app)." },
+        js: { type: "boolean", description: "Write JavaScript instead of TypeScript." },
+        react: { type: "boolean", description: "Copy React components (default when the project uses React)." },
+        dryRun: { type: "boolean", description: "Only report what would be written." },
+        packageManager: packageManagerProperty,
+      },
+      required: ["names"],
+    },
+  },
+  get_copy_files: {
+    description: "The files to write to copy components or blocks into a project as editable source, each with its path and full content, plus the install command for the packages they import. This server cannot write files: write each one yourself, exactly as given. TypeScript only (convert it yourself if the project has no TypeScript).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        names: { type: "array", items: { type: "string" }, description: "Component, element or block names, e.g. [\"DatePicker\", \"block-login\"]." },
+        dir: { type: "string", description: "Folder in the project the files go in (default src/components/editora)." },
+        prefix: { type: "string", description: "Custom element prefix: app-button instead of ui-button (default app)." },
+        react: { type: "boolean", description: "Copy the React components (default) or only the custom elements (false)." },
+        files: { type: "array", items: { type: "string" }, description: "Only these files (the repository paths a previous answer listed as not shown)." },
+        packageManager: packageManagerProperty,
+      },
+      required: ["names"],
+    },
+  },
+  install_command: {
+    description: "The command that installs the packages for the given names instead of copying them (e.g. `npm install @editora/ui-react`), for the project's package manager.",
+    inputSchema: {
+      type: "object",
+      properties: { names: { type: "array", items: { type: "string" } }, packageManager: packageManagerProperty },
+      required: ["names"],
+    },
+  },
+  search_docs: {
+    description: "Search the Editora documentation (docs.editorakit.dev): editors, plugins, UI components, theming, toast, workflow, content tools, guides and tutorials. Returns the best pages with their URLs and a short excerpt; read one with get_doc_page.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "What to look for, e.g. \"track changes\", \"dark theme\", \"next.js ssr\"." },
+        limit: { type: "number", description: "How many pages (default 8, at most 20)." },
+      },
+      required: ["query"],
+    },
+  },
+  get_doc_page: {
+    description: "One page of the Editora documentation as Markdown, by its URL (https://docs.editorakit.dev/docs/...) or path (/docs/... or a search_docs result's path).",
+    inputSchema: {
+      type: "object",
+      properties: { page: { type: "string", description: "The page's URL or path." } },
+      required: ["page"],
+    },
+  },
+};
+
+const LOCAL_TOOLS = ["list_components", "get_component_docs", "get_component_source", "copy_components", "install_command"];
+const REMOTE_TOOLS = ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command"];
+const DOC_TOOLS = ["search_docs", "get_doc_page"];
+
+function text(value) {
+  return { content: [{ type: "text", text: value }] };
+}
+
+function failure(message) {
+  return { content: [{ type: "text", text: message }], isError: true };
+}
+
+function toolNames(env) {
+  return [...(env.mode === "remote" ? REMOTE_TOOLS : LOCAL_TOOLS), ...(env.docs ? DOC_TOOLS : [])];
+}
+
+/** The tool list for tools/list. */
+function toolDefinitions(env) {
+  return toolNames(env).map((name) => ({ name, ...TOOL_DEFS[name] }));
+}
+
+function negotiateVersion(requested) {
+  return PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
+}
+
+function packagesFor(names) {
+  const packages = [];
+  const unknown = [];
+  for (const name of names) {
+    const resolved = resolveTarget(name);
+    if (!resolved) unknown.push(name);
+    else for (const pkg of resolved.entry.packages) if (!packages.includes(pkg)) packages.push(pkg);
+  }
+  return { packages, unknown };
+}
+
+function commandLine(pm, packages) {
+  const [cmd, args] = installCommand(pm, packages);
+  return [cmd, ...args].join(" ");
+}
+
+function pickPackageManager(env, requested) {
+  if (requested !== undefined && !PACKAGE_MANAGERS.includes(requested)) return { error: `packageManager must be one of ${PACKAGE_MANAGERS.join(", ")}.` };
+  return { pm: requested || (env.packageManager ? env.packageManager() : "npm") };
+}
+
+/**
+ * @param {object} env see the top of this file
+ * @returns {(message: object) => Promise<object | null>} handles one JSON-RPC message; null for a notification
+ */
+function createMcpCore(env) {
+  let indexPromise = null;
+  const getIndex = () => {
+    if (!indexPromise) indexPromise = Promise.resolve(env.getIndex()).catch((error) => {
+      indexPromise = null;
+      throw error;
+    });
+    return indexPromise;
+  };
+
+  const tools = {
+    async list_components({ query = "", kind } = {}) {
+      const { index } = await getIndex();
+      const wanted = String(query).toLowerCase().replace(/[^a-z0-9]/g, "");
+      const matches = (name) => !wanted || name.toLowerCase().replace(/[^a-z0-9]/g, "").includes(wanted);
+      const lines = [];
+      if (!kind || kind === "react") {
+        const names = Object.keys(index.react).filter((name) => !/^(Headless)$/.test(name) && matches(name)).sort();
+        if (names.length) lines.push(`React components (@editora/ui-react): ${names.join(", ")}`);
+      }
+      if (!kind || kind === "element") {
+        const tags = Object.keys(index.elements).filter(matches).sort();
+        if (tags.length) lines.push(`Custom elements (@editora/ui-core, any framework): ${tags.join(", ")}`);
+      }
+      if (!kind || kind === "block") {
+        const blocks = Object.entries(index.blocks || {}).filter(([name, block]) => matches(name) || matches(block.description || ""));
+        if (blocks.length) lines.push(`Blocks (page sections, copied):\n${blocks.map(([name, block]) => `- ${name}: ${block.description}`).join("\n")}`);
+      }
+      if (!lines.length) return text(`No component matches "${query}".`);
+      const copyTool = env.mode === "remote" ? "get_copy_files" : "copy_components";
+      lines.push(`Read one with get_component_docs; install with install_command, or copy the source with ${copyTool}.`);
+      return text(lines.join("\n\n"));
+    },
+
+    async get_component_docs({ name }) {
+      if (!name) return failure("name is required.");
+      if (/^block-/i.test(name)) {
+        const { index } = await getIndex();
+        const block = (index.blocks || {})[String(name).toLowerCase()];
+        const copyTool = env.mode === "remote" ? "get_copy_files" : "copy_components";
+        return block ? text(`${name}: ${block.description}\nCopy it with ${copyTool} (names: ["${name}"]); read it with get_component_source.`) : failure(`No block named ${name}.`);
+      }
+      const doc = await env.readDoc(`ui-react/api/${toKebab(toPascal(name))}.md`);
+      if (!doc) return failure(`No API page for ${name}. Use list_components to find the right name.`);
+      return text(doc.replace(/^---[\s\S]*?---\n/, "").replace(/\{\/\*[\s\S]*?\*\/\}\n?/g, "").trim());
+    },
+
+    async get_component_source({ name, react = true }) {
+      if (!name) return failure("name is required.");
+      const { index } = await getIndex();
+      const found = rootsFor(index, name, { react });
+      if (!found.roots.length) return failure(`No component named ${name}.`);
+      const files = closure(index, found.roots);
+      const sources = await env.readSources(index, files);
+      let total = 0;
+      const parts = [`${found.label}: ${files.length} files (paths in the Editora repository, packages/…)`];
+      for (const file of files) {
+        const body = sources[file];
+        if (total + body.length > OUTPUT_LIMIT) {
+          const copyTool = env.mode === "remote" ? "get_copy_files" : "copy_components";
+          parts.push(`\n… ${files.length - parts.length + 1} more files not shown (output limit); ${copyTool} ${env.mode === "remote" ? "returns" : "writes"} them all.`);
+          break;
+        }
+        total += body.length;
+        parts.push(`\n===== ${file} =====\n${body}`);
+      }
+      return text(parts.join("\n"));
+    },
+
+    async copy_components(args = {}) {
+      if (!Array.isArray(args.names) || !args.names.length) return failure("names must be a non-empty array.");
+      return env.copy(args.names, args);
+    },
+
+    async get_copy_files({ names, dir = "src/components/editora", prefix = "app", react = true, files: only, packageManager } = {}) {
+      if (!Array.isArray(names) || !names.length) return failure("names must be a non-empty array.");
+      const { pm, error } = pickPackageManager(env, packageManager);
+      if (error) return failure(error);
+      prefix = String(prefix).toLowerCase();
+      if (!/^[a-z][a-z0-9]*$/.test(prefix)) return failure(`prefix must be lowercase letters and digits (got "${prefix}").`);
+      dir = String(dir).replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+      if (!dir || dir.startsWith("/") || dir.split("/").includes("..")) return failure(`dir must be a folder inside the project, like src/components/editora (got "${dir}").`);
+
+      const { index } = await getIndex();
+      const unknown = [];
+      const labels = [];
+      const roots = [];
+      for (const name of names) {
+        const found = rootsFor(index, name, { react });
+        if (!found.roots.length) unknown.push(name);
+        else {
+          labels.push(found.label);
+          roots.push(...found.roots);
+        }
+      }
+      if (unknown.length) return failure(`Unknown names: ${unknown.join(", ")}. Use list_components.`);
+
+      const all = closure(index, roots);
+      const packages = new Set();
+      for (const file of all) for (const pkg of index.files[file].packages) if (!RUNTIME_PACKAGES.has(pkg)) packages.add(pkg);
+      if (packages.has("@editora/ui-core")) return failure("These components import the whole @editora/ui-core catalogue; copy them one by one instead.");
+      const ranges = index.dependencyRanges || {};
+      const install = [...packages].sort().map((pkg) => (ranges[pkg] && !/^@editora\/ui-(core|react)$/.test(pkg) ? `${pkg}@${ranges[pkg]}` : pkg));
+      const tags = Object.entries(index.elements).filter(([, file]) => all.includes(file)).map(([tag]) => tag);
+
+      let wanted = all;
+      if (Array.isArray(only) && only.length) {
+        const missing = only.filter((file) => !all.includes(file));
+        if (missing.length) return failure(`Not part of this copy: ${missing.join(", ")}.`);
+        wanted = all.filter((file) => only.includes(file));
+      }
+      const sources = await env.readSources(index, wanted);
+      const parts = [];
+      const left = [];
+      let total = 0;
+      for (const file of wanted) {
+        const destination = destinationOf(file, dir);
+        const content = transform(file, sources[file], { dir, destination, tags, prefix, index });
+        if (left.length || total + content.length > OUTPUT_LIMIT) {
+          left.push(file);
+          continue;
+        }
+        total += content.length;
+        parts.push(`===== ${destination} =====\n${content}`);
+      }
+      const header = [
+        `${labels.join(", ")}: ${all.length} files${wanted.length < all.length ? ` (${wanted.length} asked for here)` : ""}, from Editora commit ${index.commit ? index.commit.slice(0, 12) : "unknown"}.`,
+        `Write each file below at the path shown (relative to the project root), with exactly the content shown. Custom elements are renamed ${prefix}-*.`,
+        install.length ? `Then install what they import: ${commandLine(pm, install)}` : "They import no packages beyond React.",
+        left.length ? `${left.length} files are not shown (output limit). Ask for them with get_copy_files and the same names, dir and prefix plus files: ${JSON.stringify(left)}` : "",
+        "To keep copies updatable (editora diff / editora update), copy with the CLI instead: npx @editora/cli add <names> --copy.",
+      ].filter(Boolean);
+      return text(`${header.join("\n")}\n\n${parts.join("\n\n")}`);
+    },
+
+    async install_command({ names, packageManager } = {}) {
+      if (!Array.isArray(names) || !names.length) return failure("names must be a non-empty array.");
+      const { pm, error } = pickPackageManager(env, packageManager);
+      if (error) return failure(error);
+      const { packages, unknown } = packagesFor(names);
+      if (unknown.length) return failure(`Unknown names: ${unknown.join(", ")}. Use list_components.`);
+      return text(commandLine(pm, packages));
+    },
+
+    async search_docs({ query, limit = 8 } = {}) {
+      if (!query || !String(query).trim()) return failure("query is required.");
+      const count = Math.max(1, Math.min(20, Math.floor(Number(limit)) || 8));
+      const results = await env.docs.search(String(query), count);
+      if (!results.length) return text(`No documentation page matches "${query}". Try other words, or list_components for UI components.`);
+      return text(results.map((result, i) => `${i + 1}. ${result.title}\n   ${result.url}\n   ${result.excerpt}`).join("\n\n") + "\n\nRead a page with get_doc_page.");
+    },
+
+    async get_doc_page({ page } = {}) {
+      if (!page) return failure("page is required.");
+      const found = await env.docs.page(String(page));
+      if (!found) return failure(`No documentation page at ${page}. Use search_docs to find one.`);
+      return text(`# ${found.title}\nSource: ${found.url}\n\n${found.markdown}`);
+    },
+  };
+
+  const enabled = new Set(toolNames(env));
+
+  return async function handle(message) {
+    const { id, method, params } = message || {};
+    const isNotification = id === undefined;
+    const reply = (result) => (isNotification ? null : { jsonrpc: "2.0", id, result });
+    const error = (code, msg) => (isNotification ? null : { jsonrpc: "2.0", id, error: { code, message: msg } });
+    if (!message || typeof message !== "object" || Array.isArray(message)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
+    if (!method) return isNotification ? null : error(-32600, "Invalid request");
+    if (method === "initialize") {
+      return reply({
+        protocolVersion: negotiateVersion(params && params.protocolVersion),
+        capabilities: { tools: {} },
+        serverInfo: { name: "editora", title: "Editora UI", version: env.version },
+        instructions: env.mode === "remote"
+          ? "Editora UI components for React and web components, and the Editora docs. Find components with list_components, read their props with get_component_docs, install with install_command or get editable source to write into the project with get_copy_files. Search the docs with search_docs and read a page with get_doc_page."
+          : "Editora UI components for React and web components. Find components with list_components, read their props with get_component_docs, install with install_command or copy editable source with copy_components.",
+      });
+    }
+    if (method === "ping") return reply({});
+    if (method.startsWith("notifications/")) return null;
+    if (method === "tools/list") return reply({ tools: toolDefinitions(env) });
+    if (method === "tools/call") {
+      const name = params && params.name;
+      if (!enabled.has(name)) return error(-32602, `Unknown tool: ${name}`);
+      const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
+      try {
+        return reply(await tools[name](args));
+      } catch (err) {
+        return reply(failure(err && err.message ? err.message : String(err)));
+      }
+    }
+    return error(-32601, `Method not found: ${method}`);
+  };
+}
+
+module.exports = { createMcpCore, toolDefinitions, negotiateVersion, PROTOCOL_VERSIONS, TOOL_DEFS };
