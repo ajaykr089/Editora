@@ -9,7 +9,7 @@ const MAX_PREFIX_TERMS = 10;
 const SYNONYM_WEIGHT = 0.8;
 
 // Words people search with that the docs don't use, mapped to words they do. Keys and values go through terms(), so
-// write them as plain words. Measured against realistic queries in test/docs.test.js.
+// write them as plain words. Add one when a search people make finds nothing (scripts/usage.mjs lists them).
 const SYNONYM_WORDS = {
   wysiwyg: "rich text editor",
   wysiwig: "rich text editor",

@@ -19,5 +19,7 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
+  // Usage counts (see src/usage.js and scripts/usage.mjs). The dataset is created on the first write.
+  "analytics_engine_datasets": [{ "binding": "USAGE", "dataset": "editorakit_mcp" }],
   "observability": { "enabled": true }
 }
