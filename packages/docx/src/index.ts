@@ -1,11 +1,17 @@
 import type { Doc } from './ast.js';
 import { readDocxDoc, type ReadOptions } from './read.js';
+import type { CommentThread } from './comments.js';
+import type { PageLayout } from './layout.js';
 import { Report } from './report.js';
 import { writeDocxDoc, type WriteOptions } from './write.js';
 
 export interface DocxReadResult {
   /** The document tree; give it to @editora/rich-text-convert (`from: 'ast'`) for any other format. */
   doc: Doc;
+  /** Page size, margins, header and footer: `writeDocx(doc, { ...layout })` writes them again. */
+  layout: PageLayout;
+  /** Comment threads, in the shape `@editora/comments` takes. The text they are about is marked in `doc`. */
+  comments: CommentThread[];
   /** What could not be carried over. */
   warnings: string[];
 }
@@ -24,8 +30,8 @@ export interface DocxWriteResult {
  */
 export async function readDocx(data: Uint8Array | ArrayBuffer, options: ReadOptions = {}): Promise<DocxReadResult> {
   const report = new Report();
-  const doc = await readDocxDoc(data, report, options);
-  return { doc, warnings: report.warnings };
+  const { doc, layout, comments } = await readDocxDoc(data, report, options);
+  return { doc, layout, comments, warnings: report.warnings };
 }
 
 /**
@@ -41,6 +47,9 @@ export async function writeDocx(doc: Doc, options: WriteOptions = {}): Promise<D
 }
 
 export { DocxError } from './zip.js';
-export type { Block, Doc, Inline, Mark } from './ast.js';
+export type { Align, Block, CommentRef, Doc, Inline, Mark, TextStyle } from './ast.js';
 export type { DocxImage, ReadOptions } from './read.js';
-export type { WriteOptions } from './write.js';
+export type { ImageBytes, RasterizedImage } from './media.js';
+export type { CommentAuthor, CommentReply, CommentThread, CommentThreadInput } from './comments.js';
+export type { PageCorners, PageLayout } from './layout.js';
+export type { PageSize, WriteOptions } from './write.js';

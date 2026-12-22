@@ -172,7 +172,8 @@ npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Int
 ```
 
 The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or `--from`. Inputs other than `ast`
-need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`. Local images are read
+need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`; the
+file's page size, margins, header and footer are used unless you pass your own. Local images are read
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
 `--strict` exits with code 1 when anything was lost. `--help` lists every option.
 

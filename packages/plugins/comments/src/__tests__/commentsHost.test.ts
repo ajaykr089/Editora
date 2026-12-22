@@ -682,3 +682,44 @@ describe('the panel and changes in the document', () => {
     expect(cards(root)).toHaveLength(1);
   });
 });
+
+describe('a comment whose text runs over paragraphs, as in an imported Word file', () => {
+  const html = '<p>Payment <span id="a-w1" class="rte-comment-anchor" data-comment-id="w1">on receipt.</span></p><p><span class="rte-comment-anchor" data-comment-id="w1">Late <b>payments</b></span> cost 2%.</p>';
+  const thread = { ...anchored('w1', 'on receipt.').thread, anchorId: 'a-w1' };
+  const parts = (root: HTMLElement) => [...contentOf(root).querySelectorAll('.rte-comment-anchor')];
+  const resolvedParts = (root: HTMLElement) => parts(root).map((part) => part.classList.contains('rte-comment-anchor-resolved'));
+
+  const open = (threads: CommentThread[]) => {
+    const root = editor(html);
+    const plugin = make();
+    setCommentThreads(root, threads);
+    plugin.commands!.toggleComments(ctx(root), undefined);
+    return root;
+  };
+  const button = (root: HTMLElement, action: string) => root.querySelector<HTMLButtonElement>(`.rte-comment-item [data-action="${action}"]`)!;
+
+  it('is resolved in every part', () => {
+    expect(resolvedParts(open([{ ...thread, resolved: true }]))).toEqual([true, true]);
+    const root = open([thread]);
+    button(root, 'resolve').click();
+    expect(resolvedParts(root)).toEqual([true, true]);
+  });
+
+  it('is deleted in every part, and undo brings every part back', () => {
+    const root = open([thread]);
+    const before = contentOf(root).innerHTML;
+    button(root, 'delete').click();
+    expect(parts(root)).toHaveLength(0);
+    expect(contentOf(root).textContent).toBe('Payment on receipt.Late payments cost 2%.');
+    ([...document.querySelectorAll('button')].find((one) => one.textContent === 'Undo') as HTMLButtonElement).click();
+    expect(contentOf(root).innerHTML).toBe(before);
+  });
+
+  it('stays while any part of its text is there, and is not shown as a highlight without a comment', async () => {
+    const root = open([thread]);
+    expect(document.getElementById('rte-comments-orphans')?.textContent ?? '').not.toContain('w1');
+    contentOf(root).querySelector('p')!.remove();
+    await settle();
+    expect(root.querySelectorAll('.rte-comment-item')).toHaveLength(1);
+  });
+});

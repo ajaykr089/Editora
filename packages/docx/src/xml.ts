@@ -30,6 +30,11 @@ const PREFIXES: Record<string, string> = {
   'http://schemas.openxmlformats.org/officeDocument/2006/math': 'm',
   'http://schemas.microsoft.com/office/word/2010/wordml': 'w14',
   'http://schemas.microsoft.com/office/word/2010/wordprocessingShape': 'wps',
+  'http://schemas.microsoft.com/office/word/2012/wordml': 'w15',
+  'http://schemas.microsoft.com/office/word/2016/wordml/cid': 'w16cid',
+  'http://schemas.microsoft.com/office/word/2018/wordml/cex': 'w16cex',
+  'http://schemas.openxmlformats.org/drawingml/2006/chart': 'c',
+  'http://purl.oclc.org/ooxml/drawingml/chart': 'c',
 };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -46,8 +51,9 @@ export function decodeXml(value: string): string {
 
 export function escapeXml(value: string): string {
   // XML 1.0 cannot hold most control characters at all.
+  // One of these anywhere makes the whole file unreadable, so they are dropped: controls, U+FFFE, U+FFFF, half of a surrogate pair.
   // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udfff]/gu, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 const ATTR = /([^\s=/>]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
@@ -58,7 +64,7 @@ export function parseXml(xml: string): XElement {
   const pattern = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<(\/?)([^\s/>]+)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
   let position = 0;
   let match: RegExpExecArray | null;
-  const resolve = (qualified: string, ns: Record<string, string>, attribute: boolean) => {
+  const lookup = (qualified: string, ns: Record<string, string>, attribute: boolean) => {
     const colon = qualified.indexOf(':');
     if (colon < 0) {
       if (attribute) return qualified;
@@ -69,6 +75,16 @@ export function parseXml(xml: string): XElement {
     if (prefix === 'xmlns' || prefix === 'xml') return qualified;
     const uri = ns[prefix];
     return `${(uri && PREFIXES[uri]) ?? prefix}:${qualified.slice(colon + 1)}`;
+  };
+  // A document has millions of names but only a few hundred different ones, and one set of prefixes for nearly all of it.
+  const known = new WeakMap<Record<string, string>, [Map<string, string>, Map<string, string>]>();
+  const resolve = (qualified: string, ns: Record<string, string>, attribute: boolean) => {
+    let names = known.get(ns);
+    if (!names) known.set(ns, (names = [new Map(), new Map()]));
+    const cache = names[attribute ? 1 : 0];
+    let name = cache.get(qualified);
+    if (name === undefined) cache.set(qualified, (name = lookup(qualified, ns, attribute)));
+    return name;
   };
   while ((match = pattern.exec(xml))) {
     const top = stack[stack.length - 1];
@@ -87,18 +103,22 @@ export function parseXml(xml: string): XElement {
       if (stack.length > 1) stack.pop();
       continue;
     }
-    const rawAttrs: Record<string, string> = {};
-    const ns = { ...top.ns };
-    let attr: RegExpExecArray | null;
-    ATTR.lastIndex = 0;
-    while ((attr = ATTR.exec(match[4]))) {
-      const value = decodeXml(attr[3] ?? attr[4] ?? '');
-      if (attr[1] === 'xmlns') ns[''] = value;
-      else if (attr[1].startsWith('xmlns:')) ns[attr[1].slice(6)] = value;
-      rawAttrs[attr[1]] = value;
-    }
     const attrs: Record<string, string> = {};
-    for (const [name, value] of Object.entries(rawAttrs)) if (!name.startsWith('xmlns')) attrs[resolve(name, ns, true)] = value;
+    let ns = top.ns;
+    if (match[4]) {
+      const own: Array<[string, string]> = [];
+      if (match[4].includes('xmlns')) ns = { ...ns };
+      let attr: RegExpExecArray | null;
+      ATTR.lastIndex = 0;
+      while ((attr = ATTR.exec(match[4]))) {
+        const raw = attr[3] ?? attr[4] ?? '';
+        const value = raw.includes('&') ? decodeXml(raw) : raw;
+        if (attr[1] === 'xmlns') ns[''] = value;
+        else if (attr[1].startsWith('xmlns:')) ns[attr[1].slice(6)] = value;
+        else own.push([attr[1], value]);
+      }
+      for (const [name, value] of own) attrs[resolve(name, ns, true)] = value;
+    }
     const element: XElement = { name: resolve(tag, ns, false), attrs, children: [] };
     top.element.children.push(element);
     if (match[5] !== '/') stack.push({ element, ns });
