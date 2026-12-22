@@ -185,3 +185,33 @@ test("tool results carry structured content", async () => {
   assert.ok(copy.structuredContent.files.length > 3);
   assert.deepEqual(copy.structuredContent.remaining, []);
 });
+
+test("the per-isolate limit holds one address to the limit even when the binding lets everything through", async () => {
+  const env = makeEnv(); // binding never refuses, as in a busy location before counts sync
+  const from = (ip) => ({ "CF-Connecting-IP": ip });
+  const statuses = [];
+  for (let i = 0; i < 125; i++) statuses.push((await post(worker, env, { jsonrpc: "2.0", id: i, method: "ping" }, from("203.0.113.7"))).status);
+  assert.equal(statuses.filter((s) => s === 200).length, 120);
+  assert.deepEqual(statuses.slice(120), [429, 429, 429, 429, 429]);
+  // Another address is counted on its own; GET pages are not counted.
+  assert.equal((await post(worker, env, { jsonrpc: "2.0", id: 1, method: "ping" }, from("203.0.113.8"))).status, 200);
+  assert.equal((await worker.fetch(new Request("https://mcp.editorakit.dev/health", { headers: from("203.0.113.7") }), env)).status, 200);
+});
+
+test("without the binding the server still limits, warns once and says so on /health", async () => {
+  const env = makeEnv();
+  delete env.RATE_LIMITER;
+  const health = await (await worker.fetch(new Request("https://mcp.editorakit.dev/health"), env)).json();
+  assert.deepEqual(health.rateLimit, { perMinute: 120, binding: false, isolate: true });
+  assert.equal((await (await worker.fetch(new Request("https://mcp.editorakit.dev/health"), makeEnv())).json()).rateLimit.binding, true);
+  const warnings = [];
+  const original = console.warn;
+  console.warn = (line) => warnings.push(line);
+  try {
+    for (let i = 0; i < 121; i++) await post(worker, env, { jsonrpc: "2.0", id: i, method: "ping" }, { "CF-Connecting-IP": "198.51.100.9" });
+  } finally {
+    console.warn = original;
+  }
+  assert.ok(warnings.length <= 1);
+  assert.equal((await post(worker, env, { jsonrpc: "2.0", id: 1, method: "ping" }, { "CF-Connecting-IP": "198.51.100.9" })).status, 429);
+});

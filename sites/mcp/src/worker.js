@@ -5,6 +5,7 @@ import { createMcpCore, PROTOCOL_VERSIONS } from "../../../packages/cli/lib/mcp-
 import { createEnv, getMeta } from "./env.js";
 import { landingPage } from "./landing.js";
 import { MAX_BODY, RATE_LIMIT } from "./constants.js";
+import { createLocalLimiter } from "./limiter.js";
 
 const CORS = {
   // Any origin: the server reads public data only and uses no cookies or credentials, so there is nothing for a
@@ -128,12 +129,35 @@ async function handleMcp(request, env) {
   return respond(answer);
 }
 
+const localLimiter = createLocalLimiter({ limit: RATE_LIMIT, periodMs: 60_000 });
+let warnedNoBinding = false;
+
+/** Which limit stopped this request: "isolate", "binding", or null when it may go ahead. */
+async function limitedBy(request, env) {
+  const address = request.headers.get("CF-Connecting-IP");
+  // Cloudflare always sets the address; without one (local tests) there is nothing to count by.
+  if (address && !localLimiter.take(address)) return "isolate";
+  if (!env.RATE_LIMITER) {
+    if (!warnedNoBinding) console.warn(JSON.stringify({ warning: "RATE_LIMITER binding missing: only the per-isolate limit applies" }));
+    warnedNoBinding = true;
+    return null;
+  }
+  const { success } = await env.RATE_LIMITER.limit({ key: address || "unknown" });
+  return success ? null : "binding";
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const read = request.method === "GET" || request.method === "HEAD";
   if (url.pathname === "/health" && read) {
     const meta = getMeta();
-    return respond({ ok: true, version: meta.version, commit: meta.commit, built: meta.built });
+    return respond({
+      ok: true,
+      version: meta.version,
+      commit: meta.commit,
+      built: meta.built,
+      rateLimit: { perMinute: RATE_LIMIT, binding: Boolean(env.RATE_LIMITER), isolate: true },
+    });
   }
   if (url.pathname === "/robots.txt" && read) return text("User-agent: *\nDisallow: /mcp\n", 200, { "Cache-Control": "public, max-age=86400" });
   if (url.pathname === "/" && read) {
@@ -145,10 +169,11 @@ async function route(request, env) {
   }
   if (url.pathname !== "/mcp" && url.pathname !== "/mcp/") return text("Not found. The MCP endpoint is /mcp.", 404);
 
-  if (env.RATE_LIMITER && request.method === "POST") {
-    const key = request.headers.get("CF-Connecting-IP") || "unknown";
-    const { success } = await env.RATE_LIMITER.limit({ key });
-    if (!success) {
+  if (request.method === "POST") {
+    const by = await limitedBy(request, env);
+    if (by) {
+      // Which limit held, so Workers Logs show whether the binding does its share. Never the address.
+      console.log(JSON.stringify({ outcome: "rate limited", by }));
       return respond(rpcError(-32000, `Too many requests: this server allows ${RATE_LIMIT} per minute per address. Wait a minute and try again.`), 429, { "Retry-After": "60" });
     }
   }
