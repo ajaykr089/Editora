@@ -880,11 +880,11 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     clampSelectedIndex();
 
     list.innerHTML = '';
+    list.setAttribute('role', state.filteredTags.length > 0 ? 'listbox' : 'status');
 
     if (state.filteredTags.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'rte-merge-tag-empty';
-      empty.setAttribute('role', 'status');
       empty.textContent = state.searchTerm ? runtimeConfig.dialog.emptyStateText : runtimeConfig.dialog.notSetUpText;
       searchInput.removeAttribute('aria-activedescendant');
       list.appendChild(empty);

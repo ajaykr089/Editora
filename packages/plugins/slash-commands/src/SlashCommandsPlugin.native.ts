@@ -242,6 +242,7 @@ function ensurePanel(state: SlashState, options: Required<SlashCommandsPluginOpt
   panel.style.display = 'none';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'false');
+  panel.setAttribute('aria-label', options.panelLabel);
 
   const list = document.createElement('div');
   list.className = 'rte-slash-list';
@@ -308,6 +309,8 @@ function renderList(state: SlashState, options: Required<SlashCommandsPluginOpti
 
   const list = state.list;
   list.innerHTML = '';
+  // A message is not something to choose.
+  list.setAttribute('role', state.filteredItems.length > 0 ? 'listbox' : 'status');
 
   if (state.filteredItems.length === 0) {
     const empty = document.createElement('div');
@@ -581,8 +584,8 @@ async function selectItemAtIndex(
   closePanel(state);
 
   if (executed) {
-    dispatchEditorInput(editor);
     recordDomHistoryTransaction(editor, beforeHTML);
+    dispatchEditorInput(editor);
   } else if (invocationText) {
     // Keep user input intact when a command cannot execute in current setup.
     insertTextAtSelection(editor, invocationText);
