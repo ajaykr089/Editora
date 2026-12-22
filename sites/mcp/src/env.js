@@ -1,11 +1,21 @@
-/* The MCP core's environment on Cloudflare: everything is read from the Worker's static assets (scripts/build.mjs).
- * Parsed indexes and read files stay in memory for the life of the isolate, so most calls read nothing at all. */
-import { createDocs } from "./docs.js";
+/* The MCP core's environment on Cloudflare.
+ *
+ * The copy index, the docs search index and the build's metadata are bundled into the Worker (dist/data, written by
+ * scripts/build.mjs), so they are parsed once when an isolate starts, outside any request's CPU budget. The component
+ * sources and docs pages are static assets, read through the ASSETS binding when a tool needs them and then kept in
+ * memory for the life of the isolate. */
+import copyIndex from "../dist/data/copy-index.json" with { type: "json" };
+import docsIndex from "../dist/data/docs-index.json" with { type: "json" };
+import meta from "../dist/data/meta.json" with { type: "json" };
+import { createDocs, searchDocs } from "./docs.js";
 
 // The free plan allows 50 subrequests per request; asset reads may count, so a call reads at most this many files.
 export const MAX_FILES_PER_CALL = 40;
 
-const cache = { index: null, docsIndex: null, files: new Map() };
+// Compile the search path now, at startup, instead of in the first search (about 20 ms the first time, 1-3 ms after).
+searchDocs(docsIndex, "editor theme component", 3);
+
+const files = new Map();
 
 async function asset(env, path) {
   const response = await env.ASSETS.fetch(`https://assets.local/${path.split("/").map(encodeURIComponent).join("/")}`);
@@ -17,48 +27,37 @@ async function asset(env, path) {
   return response.text();
 }
 
-async function json(env, path) {
-  const text = await asset(env, path);
-  if (text == null) throw new Error(`${path} is missing from this deployment.`);
-  return JSON.parse(text);
+/** What scripts/build.mjs recorded: the CLI version the tools come from, the commit, the build time. */
+export function getMeta() {
+  return meta;
 }
 
-function once(key, load) {
-  if (!cache[key]) cache[key] = load().catch((error) => {
-    cache[key] = null;
-    throw error;
-  });
-  return cache[key];
-}
-
-export function createEnv(env, version) {
-  const getDocsIndex = () => once("docsIndex", () => json(env, "docs-index.json"));
+export function createEnv(env) {
   return {
-    version,
+    version: meta.version,
     mode: "remote",
     maxFilesPerCall: MAX_FILES_PER_CALL,
-    getIndex: () => once("index", async () => ({ index: await json(env, "copy-index.json") })),
-    async readSources(index, files) {
+    onError: (error, tool) => console.error(JSON.stringify({ tool, error: String(error && error.stack ? error.stack : error).slice(0, 2000) })),
+    getIndex: () => ({ index: copyIndex }),
+    async readSources(index, wanted) {
       const out = {};
-      await Promise.all(files.map(async (file) => {
-        if (!index.files[file]) throw new Error(`${file} is not in the copy index.`);
-        if (!cache.files.has(file)) {
+      await Promise.all(wanted.map(async (file) => {
+        if (!Object.prototype.hasOwnProperty.call(index.files, file)) throw new Error(`${file} is not in the copy index.`);
+        if (!files.has(file)) {
           const text = await asset(env, `sources/${file}`);
           if (text == null) throw new Error(`${file} is missing from this deployment.`);
-          cache.files.set(file, text);
+          files.set(file, text);
         }
-        out[file] = cache.files.get(file);
+        out[file] = files.get(file);
       }));
       return out;
     },
     readDoc: (path) => asset(env, `docs/${path}`),
-    docs: createDocs({ getDocsIndex, readPage: (path) => asset(env, `docs/${path}`) }),
+    docs: createDocs({ getDocsIndex: () => docsIndex, readPage: (path) => asset(env, `docs/${path}`) }),
   };
 }
 
-/** For tests: forget everything read so far. */
+/** For tests: forget the files read so far. */
 export function resetCache() {
-  cache.index = null;
-  cache.docsIndex = null;
-  cache.files.clear();
+  files.clear();
 }

@@ -1,7 +1,7 @@
 /* The page at / : what the server is and how to connect a client to it. */
 const escape = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-export function landingPage(origin) {
+export function landingPage(origin, meta = {}) {
   const endpoint = `${origin}/mcp`;
   const snippet = (title, code) => `<h3>${title}</h3><pre><code>${escape(code)}</code></pre>`;
   return `<!doctype html>
@@ -51,6 +51,7 @@ ${snippet("VS Code (.vscode/mcp.json)", JSON.stringify({ servers: { editora: { t
 <li><code>search_docs</code> and <code>get_doc_page</code>: the Editora documentation.</li>
 </ul>
 <p>This server can't write to your disk, and it returns TypeScript only. To have files written for you, or to get JavaScript, run the local server instead: <code>npx -y @editora/cli mcp</code>.</p>
+<p>Serving Editora ${escape(meta.version || "")} components and docs${meta.commit ? `, commit <code>${escape(String(meta.commit).slice(0, 12))}</code>` : ""}${meta.built ? `, built ${escape(String(meta.built).slice(0, 10))}` : ""}.</p>
 <p><a href="https://docs.editorakit.dev/docs/ai-usage">AI usage docs</a> · <a href="https://editorakit.dev">editorakit.dev</a> · <a href="https://github.com/ajaykr089/Editora">GitHub</a></p>
 </main>
 </body>

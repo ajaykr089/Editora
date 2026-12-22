@@ -2,9 +2,9 @@
  * HTTP transport, stateless. Every POST carries one JSON-RPC message and gets its answer as JSON; there are no
  * sessions and no server-to-client stream, so GET and DELETE on /mcp answer 405. */
 import { createMcpCore, PROTOCOL_VERSIONS } from "../../../packages/cli/lib/mcp-core.js";
-import { createEnv } from "./env.js";
+import { createEnv, getMeta } from "./env.js";
 import { landingPage } from "./landing.js";
-import { MAX_BODY, VERSION } from "./constants.js";
+import { MAX_BODY, RATE_LIMIT } from "./constants.js";
 
 const CORS = {
   // Any origin: the server reads public data only and uses no cookies or credentials, so there is nothing for a
@@ -12,50 +12,90 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Retry-After",
   "Access-Control-Max-Age": "86400",
 };
+
+const SECURITY = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+};
+
+const PAGE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 function respond(body, status = 200, headers = {}) {
   const isJson = body !== null && typeof body === "object";
   return new Response(isJson ? JSON.stringify(body) : body, {
     status,
-    headers: { ...CORS, ...(isJson ? { "Content-Type": "application/json" } : {}), ...headers },
+    headers: { ...CORS, ...SECURITY, "Cache-Control": "no-store", ...(isJson ? { "Content-Type": "application/json" } : {}), ...headers },
   });
 }
 
+const text = (body, status, headers = {}) => respond(body, status, { "Content-Type": "text/plain; charset=utf-8", ...headers });
 const rpcError = (code, message, id = null) => ({ jsonrpc: "2.0", id, error: { code, message } });
+const allowPost = { Allow: "POST, OPTIONS" };
 
 let handler = null;
 let handlerEnv = null;
 function getHandler(env) {
   // One core per isolate (env is the same object for every request of a deployment).
   if (!handler || handlerEnv !== env) {
-    handler = createMcpCore(createEnv(env, VERSION));
+    handler = createMcpCore(createEnv(env));
     handlerEnv = env;
   }
   return handler;
 }
 
+/** The body as text, refused past `limit` bytes even when the client sent no Content-Length. */
+async function readBody(request, limit) {
+  if (Number(request.headers.get("Content-Length") || 0) > limit) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function handleMcp(request, env) {
   if (request.method === "OPTIONS") return respond(null, 204);
-  if (request.method === "GET") {
+  if (request.method === "GET" || request.method === "HEAD") {
     const accept = request.headers.get("Accept") || "";
     // Someone opened the address in a browser: show them how to connect.
-    if (accept.includes("text/html") && !accept.includes("text/event-stream")) return Response.redirect(new URL("/", request.url).toString(), 302);
-    return respond(rpcError(-32000, "This server does not open a stream: send JSON-RPC messages with POST."), 405, { Allow: "POST, OPTIONS" });
+    if (accept.includes("text/html") && !accept.includes("text/event-stream")) return respond(null, 302, { Location: new URL("/", request.url).toString() });
+    return respond(rpcError(-32000, "This server does not open a stream: send JSON-RPC messages with POST."), 405, allowPost);
   }
-  if (request.method === "DELETE") return respond(rpcError(-32000, "This server keeps no sessions."), 405, { Allow: "POST, OPTIONS" });
-  if (request.method !== "POST") return respond(rpcError(-32000, "Method not allowed."), 405, { Allow: "POST, OPTIONS" });
+  if (request.method === "DELETE") return respond(rpcError(-32000, "This server keeps no sessions."), 405, allowPost);
+  if (request.method !== "POST") return respond(rpcError(-32000, "Method not allowed."), 405, allowPost);
 
   const version = request.headers.get("MCP-Protocol-Version");
   if (version && !PROTOCOL_VERSIONS.includes(version)) {
     return respond(rpcError(-32600, `Unsupported MCP-Protocol-Version ${version}; supported: ${PROTOCOL_VERSIONS.join(", ")}.`), 400);
   }
+  const accept = request.headers.get("Accept");
+  if (accept && !/application\/json|application\/\*|\*\/\*/i.test(accept)) {
+    return respond(rpcError(-32600, "This server answers with application/json: accept it."), 406);
+  }
   const type = request.headers.get("Content-Type") || "";
   if (!/^application\/json\b/i.test(type)) return respond(rpcError(-32700, "Send Content-Type: application/json."), 415);
-  if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) return respond(rpcError(-32600, "Message too large."), 413);
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return respond(rpcError(-32600, "Message too large."), 413);
+  const raw = await readBody(request, MAX_BODY);
+  if (raw === null) return respond(rpcError(-32600, "Message too large."), 413);
 
   let message;
   try {
@@ -70,37 +110,57 @@ async function handleMcp(request, env) {
   }
   if (!message || typeof message !== "object" || message.jsonrpc !== "2.0") return respond(rpcError(-32600, "Invalid request"), 400);
 
+  const handle = getHandler(env);
   // Responses and notifications from the client get no answer.
   if (!("method" in message) || message.id === undefined) {
-    await getHandler(env)(message);
+    await handle(message);
     return respond(null, 202);
   }
   const started = Date.now();
-  const answer = await getHandler(env)(message);
-  console.log(JSON.stringify({ method: message.method, tool: message.method === "tools/call" ? message.params?.name : undefined, error: answer?.error?.code || (answer?.result?.isError ? "tool" : undefined), ms: Date.now() - started }));
+  const answer = await handle(message);
+  // Method, tool and outcome only: never the arguments or the answer.
+  console.log(JSON.stringify({
+    method: String(message.method).slice(0, 40),
+    tool: message.method === "tools/call" ? String(message.params?.name).slice(0, 40) : undefined,
+    outcome: answer?.error ? `rpc ${answer.error.code}` : answer?.result?.isError ? "tool error" : "ok",
+    ms: Date.now() - started,
+  }));
   return respond(answer);
+}
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const read = request.method === "GET" || request.method === "HEAD";
+  if (url.pathname === "/health" && read) {
+    const meta = getMeta();
+    return respond({ ok: true, version: meta.version, commit: meta.commit, built: meta.built });
+  }
+  if (url.pathname === "/robots.txt" && read) return text("User-agent: *\nDisallow: /mcp\n", 200, { "Cache-Control": "public, max-age=86400" });
+  if (url.pathname === "/" && read) {
+    return respond(landingPage(url.origin, getMeta()), 200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+      "Content-Security-Policy": PAGE_POLICY,
+    });
+  }
+  if (url.pathname !== "/mcp" && url.pathname !== "/mcp/") return text("Not found. The MCP endpoint is /mcp.", 404);
+
+  if (env.RATE_LIMITER && request.method === "POST") {
+    const key = request.headers.get("CF-Connecting-IP") || "unknown";
+    const { success } = await env.RATE_LIMITER.limit({ key });
+    if (!success) {
+      return respond(rpcError(-32000, `Too many requests: this server allows ${RATE_LIMIT} per minute per address. Wait a minute and try again.`), 429, { "Retry-After": "60" });
+    }
+  }
+  return handleMcp(request, env);
 }
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === "/health") return respond("ok", 200, { "Content-Type": "text/plain; charset=utf-8" });
-    if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-      return respond(landingPage(url.origin), 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" });
-    }
-    if (url.pathname !== "/mcp" && url.pathname !== "/mcp/") return respond("Not found. The MCP endpoint is /mcp.", 404, { "Content-Type": "text/plain; charset=utf-8" });
-
-    if (env.RATE_LIMITER && request.method === "POST") {
-      const key = request.headers.get("CF-Connecting-IP") || "unknown";
-      const { success } = await env.RATE_LIMITER.limit({ key });
-      if (!success) {
-        return respond(rpcError(-32000, "Too many requests: this server allows 120 per minute per address. Wait a minute and try again."), 429, { "Retry-After": "60" });
-      }
-    }
     try {
-      return await handleMcp(request, env);
+      return await route(request, env);
     } catch (error) {
-      console.error(JSON.stringify({ error: String(error && error.stack ? error.stack : error) }));
+      console.error(JSON.stringify({ error: String(error && error.stack ? error.stack : error).slice(0, 2000) }));
       return respond(rpcError(-32603, "Internal error"), 500);
     }
   },

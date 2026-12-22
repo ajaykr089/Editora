@@ -5,7 +5,7 @@ import worker from "../src/worker.js";
 import { resetCache, MAX_FILES_PER_CALL } from "../src/env.js";
 import { assets, makeEnv, post, tool } from "./helpers.js";
 
-if (!fs.existsSync(`${assets}/copy-index.json`)) throw new Error("Run `npm run build` in sites/mcp before the tests.");
+if (!fs.existsSync(`${assets}/../data/copy-index.json`)) throw new Error("Run `npm run build` in sites/mcp before the tests.");
 
 test("initialize, tools/list and a notification", async () => {
   const env = makeEnv();
@@ -56,7 +56,15 @@ test("landing page, health and 404", async () => {
   assert.equal(home.status, 200);
   const html = await home.text();
   assert.match(html, /claude mcp add --transport http editora https:\/\/mcp\.editorakit\.dev\/mcp/);
-  assert.equal(await (await worker.fetch(new Request("https://mcp.editorakit.dev/health"), env)).text(), "ok");
+  const health = await (await worker.fetch(new Request("https://mcp.editorakit.dev/health"), env)).json();
+  assert.equal(health.ok, true);
+  assert.match(health.version, /^\d+\.\d+\.\d+/);
+  assert.match(String(health.commit), /^[0-9a-f]{40}/);
+  assert.match(html, new RegExp(`Serving Editora ${health.version.replace(/\./g, "\\.")}`));
+  assert.match(home.headers.get("Content-Security-Policy"), /default-src 'none'/);
+  assert.equal(home.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.match(await (await worker.fetch(new Request("https://mcp.editorakit.dev/robots.txt"), env)).text(), /Disallow: \/mcp/);
+  assert.equal((await worker.fetch(new Request("https://mcp.editorakit.dev/.well-known/oauth-protected-resource"), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://mcp.editorakit.dev/copy-index.json"), env)).status, 404);
 });
 
@@ -107,4 +115,41 @@ test("docs tools", async () => {
   assert.doesNotMatch(page, /^---$/m);
   assert.equal((await tool(worker, env, "get_doc_page", { page: "/docs/no-such-page" })).isError, true);
   assert.equal((await tool(worker, env, "get_doc_page", { page: "https://example.com/docs/theming/dark-mode" })).isError, true);
+});
+
+test("hardened transport: Accept, streamed bodies, headers, server version", async () => {
+  const env = makeEnv();
+  assert.equal((await post(worker, env, { jsonrpc: "2.0", id: 1, method: "ping" }, { Accept: "text/event-stream" })).status, 406);
+  assert.equal((await post(worker, env, { jsonrpc: "2.0", id: 1, method: "ping" }, { Accept: "*/*" })).status, 200);
+  // A body with no Content-Length (streamed) is still capped.
+  const big = new TextEncoder().encode(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", pad: "x".repeat(80000) }));
+  const stream = new ReadableStream({ start(controller) { for (let i = 0; i < big.length; i += 8192) controller.enqueue(big.slice(i, i + 8192)); controller.close(); } });
+  const streamed = await worker.fetch(new Request("https://mcp.editorakit.dev/mcp", { method: "POST", headers: { "Content-Type": "application/json" }, body: stream, duplex: "half" }), env);
+  assert.equal(streamed.status, 413);
+  const ok = await post(worker, env, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
+  assert.equal(ok.headers.get("Cache-Control"), "no-store");
+  assert.equal(ok.headers.get("X-Content-Type-Options"), "nosniff");
+  const meta = JSON.parse(fs.readFileSync(`${assets}/../data/meta.json`, "utf8"));
+  assert.equal((await ok.json()).result.serverInfo.version, meta.version);
+  assert.equal((await worker.fetch(new Request("https://mcp.editorakit.dev/mcp", { method: "HEAD" }), env)).status, 405);
+  assert.equal((await worker.fetch(new Request("https://mcp.editorakit.dev/mcp", { method: "PUT", body: "x" }), env)).status, 405);
+});
+
+test("a tool that breaks on the server says so without details", async () => {
+  resetCache();
+  const env = makeEnv();
+  const broken = { ...env, ASSETS: { fetch: async (input) => (String(input.url || input).includes("/sources/") ? new Response("boom", { status: 500 }) : env.ASSETS.fetch(input)) } };
+  const errors = [];
+  const original = console.error;
+  console.error = (line) => errors.push(line);
+  try {
+    const result = await tool(worker, broken, "get_component_source", { name: "spinner" });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /failed on the server/);
+    assert.doesNotMatch(result.content[0].text, /HTTP 500/);
+  } finally {
+    console.error = original;
+  }
+  assert.ok(errors.some((line) => /HTTP 500/.test(line)));
+  resetCache();
 });

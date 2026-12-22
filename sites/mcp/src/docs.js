@@ -1,35 +1,65 @@
 /* search_docs and get_doc_page over the docs index (dist/assets/docs-index.json) and the pages next to it. */
 import { cleanMarkdown, stem, terms } from "./text.js";
 
-const vocabularies = new WeakMap();
+// Per index (one per isolate): the sorted vocabulary, and each term's postings once parsed.
+const prepared = new WeakMap();
+const MAX_WORDS = 8;
+const MAX_PREFIX_TERMS = 10;
+
+function prepare(index) {
+  let state = prepared.get(index);
+  if (!state) {
+    state = { vocabulary: Object.keys(index.terms).sort(), postings: new Map() };
+    prepared.set(index, state);
+  }
+  return state;
+}
+
+function postingsOf(index, state, term) {
+  let list = state.postings.get(term);
+  if (!list) {
+    list = index.terms[term].split(" ").map((pair) => {
+      const colon = pair.indexOf(":");
+      return [Number(pair.slice(0, colon)), Number(pair.slice(colon + 1))];
+    });
+    state.postings.set(term, list);
+  }
+  return list;
+}
+
+/** Terms that start with `prefix` (other than itself), by binary search in the sorted vocabulary. */
+function withPrefix(vocabulary, prefix, max) {
+  let low = 0;
+  let high = vocabulary.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (vocabulary[mid] < prefix) low = mid + 1;
+    else high = mid;
+  }
+  const out = [];
+  for (let i = low; i < vocabulary.length && out.length < max && vocabulary[i].startsWith(prefix); i++) {
+    if (vocabulary[i] !== prefix) out.push(vocabulary[i]);
+  }
+  return out;
+}
 
 /** Pages ranked for a query: exact terms first, then terms that start with a query word, whole-title matches on top. */
 export function searchDocs(index, query, limit = 8) {
-  const words = [...new Set(terms(query))];
+  const words = [...new Set(terms(query))].slice(0, MAX_WORDS);
   if (!words.length) return [];
+  const state = prepare(index);
   const scores = new Map();
   const hits = new Map();
-  if (!vocabularies.has(index)) vocabularies.set(index, Object.keys(index.terms));
-  const vocabulary = vocabularies.get(index);
   for (const word of words) {
     const matched = new Map();
     const take = (term, factor) => {
-      for (const pair of index.terms[term].split(" ")) {
-        const [page, score] = pair.split(":");
-        const value = Number(score) * factor;
+      for (const [page, score] of postingsOf(index, state, term)) {
+        const value = score * factor;
         if (value > (matched.get(page) || 0)) matched.set(page, value);
       }
     };
-    if (index.terms[word]) take(word, 1);
-    if (word.length >= 3) {
-      let extra = 0;
-      for (const term of vocabulary) {
-        if (term !== word && term.startsWith(word)) {
-          take(term, 0.5);
-          if (++extra >= 25) break;
-        }
-      }
-    }
+    if (Object.prototype.hasOwnProperty.call(index.terms, word)) take(word, 1);
+    if (word.length >= 3) for (const term of withPrefix(state.vocabulary, word, MAX_PREFIX_TERMS)) take(term, 0.5);
     for (const [page, value] of matched) {
       scores.set(page, (scores.get(page) || 0) + value);
       hits.set(page, (hits.get(page) || 0) + 1);
@@ -37,7 +67,7 @@ export function searchDocs(index, query, limit = 8) {
   }
   const phrase = String(query).trim().toLowerCase();
   const ranked = [...scores].map(([page, score]) => {
-    const entry = index.pages[Number(page)];
+    const entry = index.pages[page];
     let value = score * (hits.get(page) / words.length) ** 2;
     if (phrase.length > 2 && entry.title.toLowerCase().includes(phrase)) value *= 2;
     return [entry, value];
