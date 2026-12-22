@@ -13,9 +13,11 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { promises as fs } from 'node:fs';
-import { join } from 'node:path';
+import type { FileHandle } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomOptions, type RoomStorage } from './room';
+import { mergeRooms, packRoom, serially, unpackRoom } from './storage';
 import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims, type CollabRole } from './token';
 
 export interface CollabServerOptions extends RoomOptions {
@@ -124,12 +126,59 @@ function sameText(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-/** Keeps each room in two files in `dir`: the document and who wrote under which client id. */
+/**
+ * Keeps each room in files in `dir`: the document, who wrote under which client id, and the changes made since the
+ * document was last written (appended one by one, so a server process that dies loses none of them).
+ */
 export function fileStorage(dir: string): RoomStorage {
   const base = (room: string) => join(dir, Buffer.from(room, 'utf8').toString('base64url'));
   let made: Promise<unknown> | null = null;
+  const ready = () => (made ??= fs.mkdir(dir, { recursive: true }));
+  // Changes go to `<room>.changes.<n>`. A save moves the room on to the next n, writes the document, then removes
+  // the earlier files: appends never wait for a save, and a save holds every change appended before it began.
+  const files = new Map<string, { n: number; handle: Promise<FileHandle> | null }>();
+  // One room's appends, and the moment a save moves it on, run in turn.
+  const inTurn = serially();
+  const changeFiles = async (room: string): Promise<Array<{ path: string; n: number }>> => {
+    const prefix = `${basename(base(room))}.changes.`;
+    let names: string[];
+    try {
+      names = await fs.readdir(dir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+    return names
+      .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
+      .map((name) => ({ path: join(dir, name), n: Number(name.slice(prefix.length)) }))
+      .sort((x, y) => x.n - y.n);
+  };
+  const readChanges = async (path: string): Promise<PersistedRoom[]> => {
+    const bytes = await fs.readFile(path);
+    const changes: PersistedRoom[] = [];
+    // Each change: its length (4 bytes), then the change packed as a stored room. A change cut short by a crash
+    // mid-write was never acknowledged, and is left out.
+    for (let at = 0; at + 4 <= bytes.length; ) {
+      const length = bytes.readUInt32BE(at);
+      if (at + 4 + length > bytes.length) break;
+      try {
+        changes.push(unpackRoom(new Uint8Array(bytes.buffer, bytes.byteOffset + at + 4, length)));
+      } catch {
+        break;
+      }
+      at += 4 + length;
+    }
+    return changes;
+  };
+  const closeFile = async (room: string) => {
+    const file = files.get(room);
+    const handle = file?.handle;
+    if (file) file.handle = null;
+    if (handle) await (await handle).close().catch(() => {});
+  };
   return {
     async load(room) {
+      let stored: PersistedRoom | null = null;
       try {
         const update = await fs.readFile(`${base(room)}.ydoc`);
         let owners: PersistedRoom['owners'] = [];
@@ -138,15 +187,39 @@ export function fileStorage(dir: string): RoomStorage {
         } catch {
           owners = [];
         }
-        return { update: new Uint8Array(update), owners };
+        stored = { update: new Uint8Array(update), owners };
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-        throw error;
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
+      const found = await changeFiles(room);
+      await closeFile(room);
+      files.set(room, { n: (found.at(-1)?.n ?? 0) + 1, handle: null });
+      const changes = (await Promise.all(found.map((file) => readChanges(file.path)))).flat();
+      if (!changes.length) return stored;
+      return mergeRooms(stored ? [stored, ...changes] : changes);
     },
+    append: (room, change) =>
+      inTurn(room, async () => {
+        await ready();
+        let file = files.get(room);
+        if (!file) files.set(room, (file = { n: ((await changeFiles(room)).at(-1)?.n ?? 0) + 1, handle: null }));
+        file.handle ??= fs.open(`${base(room)}.changes.${file.n}`, 'a');
+        const packed = packRoom(change);
+        const record = Buffer.alloc(4 + packed.length);
+        record.writeUInt32BE(packed.length, 0);
+        record.set(packed, 4);
+        await (await file.handle).write(record);
+      }),
     async store(room, state) {
-      made ??= fs.mkdir(dir, { recursive: true });
-      await made;
+      await ready();
+      // Every change appended before now is in `state`: later ones go to a new file, kept.
+      const done = await inTurn(room, async () => {
+        const file = files.get(room);
+        const before = await changeFiles(room);
+        await closeFile(room);
+        files.set(room, { n: Math.max(file?.n ?? 0, before.at(-1)?.n ?? 0) + 1, handle: null });
+        return before;
+      });
       // Written beside, then renamed over: a crash mid-write never leaves half a document.
       const write = async (path: string, data: string | Uint8Array) => {
         const temporary = `${path}.${process.pid}.tmp`;
@@ -155,6 +228,7 @@ export function fileStorage(dir: string): RoomStorage {
       };
       await write(`${base(room)}.owners.json`, JSON.stringify(state.owners ?? []));
       await write(`${base(room)}.ydoc`, state.update);
+      await Promise.all(done.map((file) => fs.rm(file.path, { force: true })));
     }
   };
 }
@@ -217,14 +291,18 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   };
   const metricsToken = typeof options.metrics === 'object' ? options.metrics.token : null;
   // Saves are counted and timed on the way through.
-  const storage: RoomStorage | null = options.storage
+  const given = options.storage ?? null;
+  const storage: RoomStorage | null = given
     ? {
-        load: (room) => options.storage!.load(room),
+        load: (room) => given.load(room),
+        ...(given.append && { append: (room: string, change: PersistedRoom) => given.append!(room, change) }),
+        ...(given.poll && { poll: (names: string[]) => given.poll!(names) }),
         async store(room, state) {
           const begun = performance.now();
           try {
-            await options.storage!.store(room, state);
+            const merged = await given.store(room, state);
             counts.saves++;
+            return merged;
           } catch (error) {
             counts.saveErrors++;
             throw error;
@@ -234,6 +312,21 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
         }
       }
     : null;
+  // Rooms open on more than one server stay in step through the storage: read what the others kept, about once a
+  // second, and whenever a change seems to relay something this server lacks (see Room's catchUp).
+  let polling: Promise<void> | null = null;
+  const catchUp = (): Promise<void> =>
+    (polling ??= (async () => {
+      try {
+        for (const { room, change } of await storage!.poll!(Array.from(rooms.keys()))) rooms.get(room)?.absorb(change);
+      } catch (error) {
+        log(`reading other servers' changes failed: ${String(error)}`);
+      } finally {
+        polling = null;
+      }
+    })());
+  const pollTimer = storage?.poll ? setInterval(() => void catchUp(), 1000) : null;
+  pollTimer?.unref();
   const httpServer =
     options.server ??
     createServer((request, response) => {
@@ -272,6 +365,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       room = new Room(name, {
         ...options,
         storage,
+        catchUp: storage?.poll ? catchUp : undefined,
         onRefused: (roomName, claims, reason) => {
           counts.changesRefused++;
           log(`refused ${claims.role} ${claims.sub} in ${roomName}: ${reason}`);
@@ -416,6 +510,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     },
     async close() {
       clearInterval(windowTimer);
+      if (pollTimer) clearInterval(pollTimer);
       loopDelay.disable();
       httpServer.off('upgrade', onUpgrade);
       idle.forEach((timer) => clearTimeout(timer));
@@ -428,5 +523,5 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   };
 }
 
-export { memoryStorage, keyValueStorage, postgresStorage } from './storage';
+export { memoryStorage, keyValueStorage, postgresStorage, mergeRooms } from './storage';
 export type { KeyValueStore, KeyValueStorageOptions, SqlQueryable, PostgresStorageOptions } from './storage';

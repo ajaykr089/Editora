@@ -8,7 +8,8 @@ import { WebsocketProvider } from 'y-websocket';
 import WebSocket from 'ws';
 import { createCollabServer, fileStorage, memoryStorage, type CollabServer } from '../node';
 import { createToken, type CollabRole } from '../token';
-import { edit, html, ins } from './helpers';
+import { edit, fakePostgres, html, ins } from './helpers';
+import { postgresStorage } from '../storage';
 
 const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 
@@ -385,6 +386,111 @@ describe('monitoring', () => {
 });
 
 describe('storage', () => {
+  /** Another server beside `server`, closed after the test. */
+  const others: CollabServer[] = [];
+  afterEach(async () => {
+    await Promise.all(others.splice(0).map((other) => other.close()));
+  });
+  const another = async (options: Parameters<typeof createCollabServer>[0]) => {
+    const other = createCollabServer({
+      ...options,
+      onRefused: (_room, _claims, reason) => refused.push(reason)
+    });
+    others.push(other);
+    return `ws://127.0.0.1:${await other.listen(0, '127.0.0.1')}`;
+  };
+  /** Sends a client to the server at `to`, as when its server goes away and it reconnects elsewhere. */
+  const moveTo = async (client: ReturnType<typeof join>, to: string) => {
+    client.provider.disconnect();
+    client.provider.serverUrl = to;
+    const synced = new Promise<void>((resolve) => client.provider.once('sync', (state: boolean) => state && resolve()));
+    client.provider.connect();
+    await synced;
+  };
+
+  it('loses nothing anyone was sent when the server dies before saving', async () => {
+    await server.close();
+    const dir = mkdtempSync(pathJoin(tmpdir(), 'collab-'));
+    try {
+      // Saves far off: everything here is unsaved when the first server "dies" (it is left running, unsaved, and
+      // everyone moves to a second one reading the same files, as a restarted server would).
+      await start({
+        secret: SECRET,
+        storage: fileStorage(dir),
+        saveDelay: 60_000
+      });
+      const ed = join('doc', await token('editor', 'Ed'));
+      const ann = join('doc', await token('editor', 'Ann'));
+      const rita = join('doc', await token('reviewer', 'Rita'));
+      const vic = join('doc', await token('viewer', 'Vic'));
+      await Promise.all([ed.synced, ann.synced, rita.synced, vic.synced]);
+      write(ed, '<p>One by Ed.</p>');
+      await until(() => html(ann.doc) === '<p>One by Ed.</p>');
+      write(ann, '<p>One by Ed.</p><p>Two by Ann.</p>');
+      await until(() => [ed, rita, vic].every((client) => html(client.doc) === '<p>One by Ed.</p><p>Two by Ann.</p>'));
+
+      const restarted = await another({
+        secret: SECRET,
+        storage: fileStorage(dir)
+      });
+      for (const client of [vic, rita, ann, ed]) await moveTo(client, restarted);
+      // Each sends back what it has, others' changes included: all of it was kept, so none of it is refused.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(refused).toEqual([]);
+      expect(html(vic.doc)).toBe('<p>One by Ed.</p><p>Two by Ann.</p>');
+      write(ed, '<p>One by Ed.</p><p>Two by Ann.</p><p>Three.</p>');
+      await until(() => html(vic.doc) === '<p>One by Ed.</p><p>Two by Ann.</p><p>Three.</p>');
+    } finally {
+      // Both servers save as they close: close them before their folder goes.
+      open.splice(0).forEach((provider) => provider.destroy());
+      await Promise.all([...others.splice(0), server].map((each) => each.close()));
+      await start();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a room open on two servers in step through Postgres, and lets clients move between them', async () => {
+    await server.close();
+    const db = fakePostgres();
+    await start({
+      secret: SECRET,
+      storage: postgresStorage(db),
+      saveDelay: 50
+    });
+    const second = await another({
+      secret: SECRET,
+      storage: postgresStorage(db),
+      saveDelay: 50
+    });
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Start.</p>');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Ann and Vic reach the other server (a proxy that sent the room there).
+    const first = url;
+    url = second;
+    const ann = join('doc', await token('editor', 'Ann'));
+    const vic = join('doc', await token('viewer', 'Vic'));
+    url = first;
+    await Promise.all([ann.synced, vic.synced]);
+    await until(() => html(vic.doc) === '<p>Start.</p>', 5000);
+    write(ed, '<p>Start.</p><p>From the first.</p>');
+    await until(() => html(ann.doc) === '<p>Start.</p><p>From the first.</p>', 5000);
+    write(ann, '<p>Start.</p><p>From the first.</p><p>From the second.</p>');
+    await until(() => html(ed.doc) === '<p>Start.</p><p>From the first.</p><p>From the second.</p>', 5000);
+    // Ed types and at once moves to the second server, carrying a change it may not have read yet.
+    write(ed, '<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>');
+    await moveTo(ed, second);
+    await until(() => html(vic.doc) === '<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>', 5000);
+    expect(refused).toEqual([]);
+    // Both servers' saves end up merged in the one row.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const stored = await postgresStorage(db).load('doc');
+    const check = new Y.Doc();
+    Y.applyUpdate(check, stored!.update);
+    expect(html(check)).toBe('<p>Start.</p><p>From the first.</p><p>From the second.</p><p>Moved.</p>');
+  });
+
   it('keeps documents and who wrote them across a restart', async () => {
     await server.close();
     const dir = mkdtempSync(pathJoin(tmpdir(), 'collab-'));

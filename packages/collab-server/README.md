@@ -105,12 +105,14 @@ Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(
 
 ### Where documents are kept
 
-| Storage | Use it for |
-| --- | --- |
-| `fileStorage(dir)` | One server with a disk that survives restarts (a VM, a Docker volume). |
-| `postgresStorage(pool)` | Postgres through a [`pg`](https://www.npmjs.com/package/pg) `Pool` (or a driver with the same `query`), one row a room. |
-| `keyValueStorage(store)` | Redis, S3, R2, Upstash or any key-value store: you pass `get(key)` and `set(key, bytes)`. |
-| `memoryStorage()` | Tests and demos. Lost on restart. |
+| Storage | Use it for | A crash loses | More than one server |
+| --- | --- | --- | --- |
+| `fileStorage(dir)` | One server with a disk that survives restarts (a VM, a Docker volume). | Nothing | No |
+| `postgresStorage(pool)` | Postgres through a [`pg`](https://www.npmjs.com/package/pg) `Pool` (or a driver with the same `query`). | Nothing | Yes |
+| `keyValueStorage(store)` | Redis, S3, R2, Upstash or any key-value store: you pass `get(key)` and `set(key, bytes)`. | The last 2–10 s | Not well (see below) |
+| `memoryStorage()` | Tests and demos. | Everything | No |
+
+"A crash loses nothing": file and Postgres storage keep each change the moment the server accepts it, and the server sends it on to everyone else only once it is kept. A server that dies (a crash, `kill -9`, an out-of-memory kill) therefore never held a change anyone else had seen without it being stored, and its clients reconnect to a new one without losing anything or being refused. Writing each change costs a few milliseconds before others see it (about 1.5–2 ms on a local disk with 100 busy rooms). If storage stops answering, changes go on after 2 seconds anyway, and at once after that until storage answers again; they are then saved with the document, as with key-value storage. File storage writes without `fsync`: it survives the server process dying, not the machine losing power mid-write.
 
 ```ts
 import pg from 'pg';
@@ -118,9 +120,22 @@ import { createCollabServer, postgresStorage } from '@editora/collab-server/node
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 createCollabServer({ secret, storage: postgresStorage(pool) });
-// Table: editora_rooms (name text primary key, doc bytea, owners jsonb, updated_at timestamptz), created on first
-// use. Pass { table: 'collab.rooms' } for another name, { createTable: false } to create it in your migrations.
+// Tables editora_rooms and editora_rooms_changes, created on first use. Pass { table: 'collab.rooms' } for another
+// name, { createTable: false } to create them in your migrations.
 ```
+
+The tables, if you create them yourself (a table made by version 0.1 gets its `version` column on first use, or add it as below):
+
+```sql
+CREATE TABLE editora_rooms (name text PRIMARY KEY, doc bytea NOT NULL, owners jsonb NOT NULL DEFAULT '[]',
+  version bigint NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now());
+-- From 0.1: ALTER TABLE editora_rooms ADD COLUMN version bigint NOT NULL DEFAULT 0;
+CREATE TABLE editora_rooms_changes (id bigserial PRIMARY KEY, name text NOT NULL, server text NOT NULL,
+  doc bytea NOT NULL, owners jsonb NOT NULL DEFAULT '[]', at timestamptz NOT NULL DEFAULT clock_timestamp());
+CREATE INDEX editora_rooms_changes_at ON editora_rooms_changes (at);
+```
+
+`editora_rooms_changes` holds changes until the room they belong to is saved, and then a minute more, so it stays small.
 
 ```ts
 // Redis, with ioredis
@@ -154,11 +169,16 @@ const storage = keyValueStorage(
 );
 ```
 
-Each room is written as one value, so a store writes it whole or not at all. For stores that keep only strings, pass `{ encoding: 'base64' }`.
+Each room is written as one value, so a store writes it whole or not at all. For stores that keep only strings, pass `{ encoding: 'base64' }`. A save that finds a value another server wrote merges with it instead of writing over it, but two saves at the same moment can still miss each other, and changes are not kept one by one: for more than one server, use Postgres.
 
-Your own storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+Your own storage is two calls, and two more if you want changes kept as they happen:
 
-The server saves a room about two seconds after its last change (at most ten seconds after the first unsaved one), when it closes an empty room and when the server stops. A room is open on one server at a time; see [Running more than one server](#running-more-than-one-server).
+- `load(room)` returns `{ update, owners }` or `null`: `update` is the Yjs document as one update, and `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+- `store(room, { update, owners })` saves both. If another server may have saved the room meanwhile, merge with what it saved and return the merged room (`mergeRooms` does the merging).
+- `append(room, change)`, optional: keep one change (`{ update, owners }`) and resolve once it is safe. `load` must then return the stored room merged with every change appended since; `store` may drop the changes appended before it was called.
+- `poll(rooms)`, optional, for storage several servers share: return `[{ room, change }]`, the changes other servers appended to those rooms since the last call. The server asks once a second.
+
+The server saves a room about two seconds after its last change (at most ten seconds after the first unsaved one), when it closes an empty room and when the server stops.
 
 ## 3. Connect the editor
 
@@ -253,7 +273,7 @@ upstream collab {
 
 Use `proxy_pass http://collab;` in the location above. All servers need the same secret and the same storage (Postgres or a key-value store, not each its own disk). On Kubernetes, put the same hashing in your ingress (ingress-nginx: `nginx.ingress.kubernetes.io/upstream-hash-by: "$request_uri"`).
 
-When a server stops, its rooms move to the others: their clients reconnect there, the room is loaded from storage, and nothing typed is lost (measured: a server stopped mid-run with 20 busy rooms). When a server is added or comes back, though, the hash sends some rooms to it while their clients already connected stay where they are, and the room is open on two servers at once: each saves its own copy over the other's, the two groups do not see each other's changes, and changes can be lost. Until the server can hand a room over by itself, bring a server back (or add one) when its rooms are quiet, or restart the other servers right after it so every client reconnects to the right one. The same happens with two proxies that hash differently.
+When a server stops, its rooms move to the others: their clients reconnect there, the room is loaded from storage, and nothing typed is lost. When a server is added or comes back, the hash sends some rooms to it while the clients already connected elsewhere stay where they are: the room is open on two servers for a while. With Postgres that is safe. Each server reads the changes the other keeps, about once a second, and passes them on, so everyone still sees everyone's typing (up to a second later across the two). Saves merge instead of writing over each other. A client that moves from one to the other is not refused for what it brings along. Measured: two servers behind nginx, 20 busy rooms with people dropping their connection, one server stopped and brought back: nothing lost, nothing refused. With key-value storage, saves merge but changes are not passed between servers: avoid having a room on two servers (bring servers back when their rooms are quiet).
 
 With `tokenTransport: 'query'` the token is part of the URL, and every person in a room would be sent to a different server. Hash on the path instead (`hash $uri consistent;`).
 
@@ -261,7 +281,7 @@ With `tokenTransport: 'query'` the token is part of the URL, and every person in
 
 On SIGTERM the server closes every connection and saves every open room before it exits, which takes moments. Give it a few seconds (Kubernetes `terminationGracePeriodSeconds` of 15 or more). Clients reconnect on their own, and nothing is lost.
 
-A server that dies without that (a crash, `kill -9`, the machine losing power) loses the changes it had not saved yet: rooms are saved about 2 seconds after a change, and at most 10 seconds after the first unsaved one. The clients still have those changes, but the server cannot tell them from someone writing in another person's name, so it refuses them: every client of a room that had unsaved changes is disconnected once (close code 4409) and the editor loads the saved document again.
+A server that dies without that (a crash, `kill -9`) loses nothing with file or Postgres storage: every change was kept before anyone else was sent it (measured: `kill -9` in the middle of typing, 20 busy rooms, nothing lost, nothing refused). With key-value storage it loses the changes not saved yet, from the last 2 to 10 seconds; the clients still have them, but the server cannot tell them from someone writing in another person's name, so every client of such a room is disconnected once (close code 4409) and loads the saved document again.
 
 Back up the storage: `pg_dump -t editora_rooms`, or a copy of `DATA_DIR`. To rotate the signing secret, set `EDITORA_COLLAB_SECRET=new,old`, move your backend to the new secret, and drop the old one once the last tokens it signed have run out.
 
@@ -291,7 +311,7 @@ Measured with the [load test](load/README.md) on one machine (Intel Core i7-9750
 - **Presence**: plain y-websocket clients send back every cursor move they hear, which multiplies the traffic of a busy room by its size. The Editora plugin sends only its user's own. With plain y-websocket clients, the 100-document load above had a p99 latency of 2 to 3 seconds instead of 50 ms.
 - **In Docker with Postgres** (Docker Desktop on the same Mac, 2 CPUs for the server), about 480 changes a second stayed under 100 ms p99. A Linux host without the Docker Desktop VM does better.
 
-What was checked to lose nothing, in Docker with Postgres: a restart in the middle of typing (`docker restart`), Postgres paused for 40 seconds (saves wait and retry; editing goes on), people dropping their connection and typing offline, and a server of two stopping behind nginx. What loses changes: a crash (see [Shutting down](#shutting-down-and-backups)), and a server coming back behind a proxy (see [Running more than one server](#running-more-than-one-server)).
+What was checked to lose nothing, in Docker with Postgres: a restart in the middle of typing (`docker restart`), `kill -9` in the middle of typing, Postgres paused for 40 seconds (editing goes on, 3 ms p50; saves wait and retry), people dropping their connection and typing offline, and two servers behind nginx with one stopping and coming back. The figures above are without storage; keeping each change adds a write per change (see [Where documents are kept](#where-documents-are-kept)).
 
 ## Cloudflare
 
