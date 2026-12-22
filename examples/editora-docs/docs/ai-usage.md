@@ -64,7 +64,33 @@ const Modal = (props) => <Dialog {...props} />;
 
 ## MCP server
 
-`@editora/cli` includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI coding tool can look up Editora components, read their API and copy them into your project while it works. Add it to the tool's MCP settings as a stdio server:
+Editora has a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can look up Editora components, read their API, get their source and search these docs while it works. There are two ways to run it:
+
+| | Hosted server | Local server |
+| --- | --- | --- |
+| Address | `https://mcp.editorakit.dev/mcp` (streamable HTTP) | `npx -y @editora/cli mcp` (stdio) |
+| Install | Nothing | Node.js |
+| Works in | Any client that adds remote servers, including claude.ai and other web assistants | Coding tools on your computer |
+| Copies components | Returns the files for the assistant to write (`get_copy_files`) | Writes them into the project (`copy_components`) |
+| JavaScript copies | No, TypeScript only | Yes, with the project's TypeScript |
+| Docs search | Yes (`search_docs`, `get_doc_page`) | No |
+
+### Hosted server (no install)
+
+| Client | Setup |
+| --- | --- |
+| Claude Code | `claude mcp add --transport http editora https://mcp.editorakit.dev/mcp` |
+| Claude (claude.ai and the desktop app) | Settings → Connectors → Add custom connector, then paste `https://mcp.editorakit.dev/mcp` |
+| Cursor | `.cursor/mcp.json`: `{ "mcpServers": { "editora": { "url": "https://mcp.editorakit.dev/mcp" } } }` |
+| VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "http", "url": "https://mcp.editorakit.dev/mcp" } } }` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json`: `{ "mcpServers": { "editora": { "serverUrl": "https://mcp.editorakit.dev/mcp" } } }` |
+| Other clients | Add a remote (HTTP) MCP server with the address `https://mcp.editorakit.dev/mcp` |
+
+It needs no sign-in or API key. It serves the components and docs of one commit of the repository, and allows 120 requests a minute from each address.
+
+### Local server (writes files)
+
+`@editora/cli` runs the same tools on your computer, and can write copies straight into the project. Add it to the tool's MCP settings as a stdio server:
 
 ```json
 {
@@ -83,15 +109,34 @@ Where that goes in each tool:
 | VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "stdio", "command": "npx", "args": ["-y", "@editora/cli", "mcp"] } } }` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json`, with the `mcpServers` block above |
 
-| Tool | What it does |
-| --- | --- |
-| `list_components` | Lists React components, custom elements and blocks, optionally filtered by a word ("date", "chat") or a kind. |
-| `get_component_docs` | The API page of a component: props with types and descriptions, and the attributes and events of its element. |
-| `get_component_source` | The files a copy would write: the component and everything it imports. |
-| `copy_components` | Copies components or blocks into the project as editable source (as `editora add --copy`); returns the install command for the packages they need. |
-| `install_command` | The command that installs the packages instead, for the project's package manager. |
-
 It runs in the folder the tool starts it in, reads the same sources the CLI copies (one commit of the repository, checked by hash), and writes files only through `copy_components`. It needs no API key and sends nothing anywhere except the GitHub requests that fetch sources and docs.
+
+### Tools
+
+| Tool | Server | What it does |
+| --- | --- | --- |
+| `list_components` | both | Lists React components, custom elements and blocks, optionally filtered by a word ("date", "chat") or a kind. |
+| `get_component_docs` | both | The API page of a component: props with types and descriptions, and the attributes and events of its element. |
+| `get_component_source` | both | The files a copy would write: the component and everything it imports. |
+| `install_command` | both | The command that installs the packages instead, for npm, pnpm, yarn or bun. |
+| `copy_components` | local | Copies components or blocks into the project as editable source (as `editora add --copy`); returns the install command for the packages they need. |
+| `get_copy_files` | hosted | Every file a copy would write, with its path and content, and the install command. Large copies come in parts: the answer lists the files left for a follow-up call. |
+| `search_docs` | hosted | Searches these docs and returns the best pages with their URLs. |
+| `get_doc_page` | hosted | One docs page as Markdown, by its URL or path. |
+
+Every tool also returns its answer as JSON (`structuredContent`, described by the tool's `outputSchema`), so an agent can read file paths, contents and install commands without parsing text. Every tool is marked read-only except `copy_components`, which writes new files and never overwrites one you edited. Clients use these marks to decide which calls need your approval.
+
+To keep copies up to date later with `editora diff` and `editora update`, copy with the CLI or the local server: they record what they wrote in `editora.json`.
+
+### Resources
+
+Clients that browse MCP resources (attach them to a chat, for example) can read these without calling a tool:
+
+| Resource | Server | What it is |
+| --- | --- | --- |
+| `editora://components` | both | The catalog: every React component, custom element and block, as JSON. |
+| `editora://components/{name}/api` | both | A component's API page, e.g. `editora://components/DatePicker/api`. |
+| `https://docs.editorakit.dev/docs/{path}` | hosted | Every docs page as Markdown, listed in `resources/list`. |
 
 ## CLI quick add
 

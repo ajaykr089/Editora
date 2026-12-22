@@ -24,7 +24,7 @@ test("initializes, lists its tools and ignores notifications", async () => {
   const handle = handler();
   const init = await handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } });
   assert.equal(init.result.serverInfo.name, "editora");
-  assert.deepEqual(init.result.capabilities, { tools: {} });
+  assert.deepEqual(init.result.capabilities, { tools: {}, resources: {} });
   assert.equal(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }), null);
   const list = await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" });
   assert.deepEqual(list.result.tools.map((tool) => tool.name), ["list_components", "get_component_docs", "get_component_source", "copy_components", "install_command"]);

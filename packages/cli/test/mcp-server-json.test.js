@@ -17,4 +17,5 @@ test("server.json matches the npm package and the registry's rules", () => {
   assert.match(entry.version, /^\d+\.\d+\.\d+(-[\w.]+)?$/, "an exact version, never a range or a dist-tag");
   assert.deepEqual(entry.transport, { type: "stdio" });
   assert.deepEqual(entry.packageArguments, [{ type: "positional", value: "mcp" }], "npx -y @editora/cli mcp");
+  assert.deepEqual(server.remotes, [{ type: "streamable-http", url: "https://mcp.editorakit.dev/mcp" }], "the hosted server (sites/mcp)");
 });

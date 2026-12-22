@@ -74,6 +74,11 @@ jobs:
       - name: Test release scripts
         run: npm run test:scripts
 
+      # The hosted MCP server (mcp.editorakit.dev): builds its assets from this checkout and runs its tests. Needs
+      # no install: the tests call the Worker's fetch handler in Node.
+      - name: Test the hosted MCP server
+        run: node sites/mcp/scripts/build.mjs && node --test sites/mcp/test/*.test.js
+
       - name: Generate plugin typings
         run: npm run build:types
 
