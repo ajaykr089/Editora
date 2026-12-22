@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-sortable",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Drag-and-drop for the web: the <ui-sortable> board and list component, or sortable behaviour for your own markup (createSortable and a React useSortable hook), with keyboard, touch, screen-reader announcements and lists that exchange items.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react/interactive/sortable",
   "bugs": {

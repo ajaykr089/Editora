@@ -1,5 +1,11 @@
 # Change Log
 
+## 1.8.1
+
+### Patch Changes
+
+- bcd0557: Comments: a comment whose text runs over several paragraphs, as in an imported Word file, is now lit, resolved and deleted in all of them, not only in the first.
+
 ## 1.8.0
 
 ### Minor Changes
