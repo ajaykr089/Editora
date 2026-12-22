@@ -74,7 +74,7 @@ What the toolbar items do:
 | --- | --- |
 | `addComment` | Opens a new comment in the side panel. With text selected, the comment quotes that text and stays anchored to it. |
 | `toggleComments` | Shows or hides the comments panel: open, resolved and all threads, with replies. |
-| `trackChanges` | One group with **Track Changes** (on or off), **Accept All Changes** and **Reject All Changes**. |
+| `trackChanges` | One group with **Track Changes** (on or off), **Previous Change**, **Next Change**, **Accept All Changes** and **Reject All Changes**. |
 
 ## 3. How it behaves
 
@@ -84,8 +84,8 @@ What the toolbar items do:
 A suggestion is stored in the HTML like this:
 
 ```html
-<span class="rte-track-insert" data-track-change="insert" data-track-author="Priya Shah"
-      data-track-time="2026-12-16T10:50:16.251Z"> Legal signed off.</span>
+<span class="rte-track-insert" data-track-change="insert" contenteditable="false"
+      data-track-author="Priya Shah" data-track-time="2026-12-16T10:50:16.251Z"> Legal signed off.</span>
 ```
 
 ## 4. Save the comments with the document
@@ -106,7 +106,7 @@ To keep comments in the browser for a demo, without a backend, use `CommentsPlug
 
 Comments and suggestions are signed with the user you pass in, so pass the signed-in user from your app. Your server decides who can open a document and who can save it.
 
-These plugins don't send anything anywhere: Editora has no cloud service and no account. For several people editing at the same time, add the `collaboration` plugin with your own server.
+These plugins don't send anything anywhere: Editora has no cloud service and no account. For several people editing at the same time, add the `collaboration` plugin and run [`@editora/collab-server`](https://github.com/ajaykr089/Editora/blob/main/packages/collab-server/README.md), which also checks on the server who may edit, suggest or only read.
 
 ## Next steps
 

@@ -122,8 +122,8 @@ export default async function EditPost({ params }: { params: Promise<{ id: strin
 }
 ```
 
-:::caution Inside a `<form>`
-In `@editora/react` 1.2.1 and earlier, the toolbar buttons have no `type`, so inside a `<form>` a click on Bold also submits the form. Save with a button and a server action, as above, or keep the editor outside the `<form>` until a release fixes this.
+:::tip Inside a `<form>`
+The editor can sit inside a `<form>`: its toolbar buttons don't submit it. That needs `@editora/react` 1.3.0 or later; in earlier versions a click on Bold also submitted the form.
 :::
 
 ## Show the saved HTML
