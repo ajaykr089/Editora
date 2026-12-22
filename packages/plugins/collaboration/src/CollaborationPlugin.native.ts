@@ -261,6 +261,34 @@ const CLOSE_REFUSED = 4409;
 const CLOSE_TOO_LARGE = 4413;
 const CLOSE_ROOM_FULL = 4429;
 
+/** The subprotocol a server that reads the token from the handshake answers with. */
+export const TOKEN_PROTOCOL = 'editora-collab';
+/** Prefix of the offered subprotocol that carries the token (a JWT is made of characters a subprotocol may hold). */
+export const TOKEN_PROTOCOL_PREFIX = 'editora-token.';
+
+/** The URL parameters and subprotocols that carry `token`, added to the ones a connection already has. */
+export function tokenOptions(
+  token: string,
+  transport: 'protocol' | 'query' = 'protocol',
+  params: Record<string, string> = {},
+  protocols: string[] = []
+): { params: Record<string, string>; protocols: string[] } {
+  const keep = protocols.filter((p) => p !== TOKEN_PROTOCOL && !p.startsWith(TOKEN_PROTOCOL_PREFIX));
+  const rest: Record<string, string> = { ...params };
+  delete rest.token;
+  return transport === 'query'
+    ? { params: { ...rest, token }, protocols: keep }
+    : { params: rest, protocols: [...keep, TOKEN_PROTOCOL, `${TOKEN_PROTOCOL_PREFIX}${token}`] };
+}
+
+/** Has the provider's next connection carry `token`, in the handshake header or the URL. */
+function sendToken(provider: WebsocketProvider, token: string, transport?: 'protocol' | 'query'): void {
+  const ws = provider as WebsocketProvider & { protocols?: string[] };
+  const next = tokenOptions(token, transport, provider.params ?? {}, ws.protocols ?? []);
+  provider.params = next.params;
+  ws.protocols = next.protocols;
+}
+
 /** The role a token gives, read without checking it (the server checks it): only to shape this client. */
 function roleFromToken(token: string | undefined): CollaborationRole | undefined {
   if (!token) return undefined;
@@ -337,13 +365,14 @@ function startCollaboration(contentElement: HTMLElement, options: CollaborationP
   // Only reachable through hasConfiguredTransport(), so the demo server is here by explicit choice.
   const serverUrl = configuredServerUrl(options) ?? PUBLIC_DEMO_WEBSOCKET_URL;
   if (ownsProvider && isPublicDemoServer(serverUrl)) warnAboutPublicServer(room, serverUrl);
+  // The provider connects as it is made, so the token goes in with it.
   const provider = options.provider ?? new WebsocketProvider(serverUrl, room, doc, {
-      params: token ? { token } : {},
+      ...(token ? tokenOptions(token, options.tokenTransport, {}, []) : {}),
       // Tabs of one browser sync with each other directly unless told not to. A server that checks roles has to
       // see every change, so with a token everything goes through it.
       disableBc: !!token
     });
-  if (options.provider && token) provider.params = { ...provider.params, token };
+  if (options.provider && token) sendToken(provider, token, options.tokenTransport);
 
   // The server's answers that this connection should not simply try again.
   let refreshing = false;
@@ -364,7 +393,7 @@ function startCollaboration(contentElement: HTMLElement, options: CollaborationP
         (fresh) => {
           refreshing = false;
           if (!fresh || !stateOrPending(contentElement, provider)) return;
-          provider.params = { ...provider.params, token: fresh };
+          sendToken(provider, fresh, options.tokenTransport);
           provider.connect();
         },
         (error: unknown) => {

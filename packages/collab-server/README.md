@@ -58,10 +58,32 @@ EDITORA_COLLAB_SECRET=... DATA_DIR=./collab-data npx editora-collab-server --por
 | `EDITORA_COLLAB_SECRET` | | Signing secret. To rotate, give two separated by a comma: new, then old. |
 | `PORT` | `--port` | Default 1234. |
 | `HOST` | `--host` | Default: all addresses. |
-| `DATA_DIR` | `--data` | Folder for documents. Without it, documents live in memory and are lost on restart. |
+| `DATA_DIR` | `--data` | Folder for documents. Without it (or `DATABASE_URL`), documents live in memory and are lost on restart. |
+| `DATABASE_URL` | `--database` | Keep documents in Postgres instead, for example `postgres://user:pass@db:5432/app`. Needs the `pg` package beside the server (`npm install @editora/collab-server pg`, or `npx -p @editora/collab-server -p pg editora-collab-server`). The table `editora_rooms` is created on first use. |
 | `ALLOWED_ORIGINS` | `--origins` | Comma-separated browser origins allowed to connect, for example `https://app.example.com`. |
+| `METRICS_TOKEN` | | Serve Prometheus metrics at `/metrics` to requests with `Authorization: Bearer <token>`. |
+| `METRICS` | | `on` serves `/metrics` to anyone who can reach the port. Only on a private network. |
 
 `GET /health` answers `ok`. Put it behind TLS (`wss://`) in production. The server stops cleanly on SIGINT and SIGTERM and saves every open room first.
+
+### Docker
+
+[`docker/Dockerfile`](docker/Dockerfile) builds an image from npm. [`docker/compose.yaml`](docker/compose.yaml) runs it with Postgres:
+
+```bash
+cd docker
+printf 'EDITORA_COLLAB_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' $(openssl rand -hex 32) $(openssl rand -hex 16) > .env
+docker compose up -d
+```
+
+Without compose, keep documents on a volume:
+
+```bash
+docker build -t editora-collab docker/
+docker run -d -p 1234:1234 -e EDITORA_COLLAB_SECRET=... -v editora-data:/data editora-collab
+```
+
+The image runs as a non-root user, has a health check on `/health`, and saves every open room when `docker stop` sends SIGTERM.
 
 ### In your own Node server
 
@@ -79,9 +101,64 @@ const collab = createCollabServer({
 await collab.listen(1234);
 ```
 
-Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws.
+Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws. `token` is read from the handshake header (or the `token` query parameter) for you.
 
-Storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+### Where documents are kept
+
+| Storage | Use it for |
+| --- | --- |
+| `fileStorage(dir)` | One server with a disk that survives restarts (a VM, a Docker volume). |
+| `postgresStorage(pool)` | Postgres through a [`pg`](https://www.npmjs.com/package/pg) `Pool` (or a driver with the same `query`), one row a room. |
+| `keyValueStorage(store)` | Redis, S3, R2, Upstash or any key-value store: you pass `get(key)` and `set(key, bytes)`. |
+| `memoryStorage()` | Tests and demos. Lost on restart. |
+
+```ts
+import pg from 'pg';
+import { createCollabServer, postgresStorage } from '@editora/collab-server/node';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+createCollabServer({ secret, storage: postgresStorage(pool) });
+// Table: editora_rooms (name text primary key, doc bytea, owners jsonb, updated_at timestamptz), created on first
+// use. Pass { table: 'collab.rooms' } for another name, { createTable: false } to create it in your migrations.
+```
+
+```ts
+// Redis, with ioredis
+import Redis from 'ioredis';
+import { keyValueStorage } from '@editora/collab-server/node';
+
+const redis = new Redis(process.env.REDIS_URL);
+const storage = keyValueStorage({ get: (key) => redis.getBuffer(key), set: (key, value) => redis.set(key, Buffer.from(value)) });
+```
+
+```ts
+// S3 (or R2, MinIO: anything the AWS SDK talks to)
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { keyValueStorage } from '@editora/collab-server/node';
+
+const s3 = new S3Client({});
+const storage = keyValueStorage(
+  {
+    async get(key) {
+      try {
+        const object = await s3.send(new GetObjectCommand({ Bucket: 'my-docs', Key: key }));
+        return object.Body!.transformToByteArray();
+      } catch (error) {
+        if ((error as { name?: string }).name === 'NoSuchKey') return null;
+        throw error;
+      }
+    },
+    set: (key, value) => s3.send(new PutObjectCommand({ Bucket: 'my-docs', Key: key, Body: value })),
+  },
+  { prefix: 'rooms/' }
+);
+```
+
+Each room is written as one value, so a store writes it whole or not at all. For stores that keep only strings, pass `{ encoding: 'base64' }`.
+
+Your own storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+
+The server saves a room about two seconds after its last change (at most ten seconds after the first unsaved one), when it closes an empty room and when the server stops. A room is open on one server at a time; see [Running more than one server](#running-more-than-one-server).
 
 ## 3. Connect the editor
 
@@ -120,6 +197,78 @@ With a token, the plugin:
 | 4430 | Too many messages too fast | Reconnects |
 | 1001 | Server shutting down | Reconnects |
 
+## Running it in production
+
+### TLS
+
+Browsers on an `https://` page only connect to `wss://`. Put the server behind a proxy that holds the certificate.
+
+Caddy gets a certificate on its own and passes WebSockets through as they are:
+
+```
+collab.example.com {
+	reverse_proxy 127.0.0.1:1234
+}
+```
+
+nginx needs the upgrade headers, and timeouts longer than the server's 30-second ping:
+
+```nginx
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+  listen 443 ssl;
+  server_name collab.example.com;
+  # ssl_certificate ... ssl_certificate_key ...
+
+  location / {
+    proxy_pass http://127.0.0.1:1234;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+  }
+}
+```
+
+Then point the editor at `wss://collab.example.com`. Set `ALLOWED_ORIGINS` to your app's origin, so other sites cannot open connections from their visitors' browsers.
+
+### Keeping tokens out of logs
+
+The plugin sends the token in the `Sec-WebSocket-Protocol` header, not the URL, so ordinary access logs (which record the URL) never contain it. If your proxy logs request headers, leave that one out. Tokens should still be short-lived (`expiresIn`, default 1 hour). When the plugin's `token` option is a function, it fetches a new one when the server says the old one has run out.
+
+### Running more than one server
+
+A room lives in the memory of one server: everyone editing a document must reach the same one. Send each room to the same server by its URL. The room is the URL's path and the token is not in the URL, so the path alone picks the server:
+
+```nginx
+upstream collab {
+  hash $request_uri consistent;
+  server 10.0.0.11:1234;
+  server 10.0.0.12:1234;
+}
+```
+
+Use `proxy_pass http://collab;` in the location above. All servers need the same secret and the same storage (Postgres or a key-value store, not each its own disk). On Kubernetes, put the same hashing in your ingress (ingress-nginx: `nginx.ingress.kubernetes.io/upstream-hash-by: "$request_uri"`).
+
+When a server is added or removed, some rooms move to another server: their clients reconnect there, the room is loaded from storage, and each client sends what the stored copy lacks, so nothing typed is lost. Avoid having one room open on two servers at once (two proxies that hash differently, say): each server saves its own copy over the other's, and the clients on one server do not see the others' changes until they reconnect.
+
+With `tokenTransport: 'query'` the token is part of the URL, and every person in a room would be sent to a different server. Hash on the path instead (`hash $uri consistent;`).
+
+### Shutting down and backups
+
+On SIGTERM the server closes every connection and saves every open room before it exits, which takes moments. Give it a few seconds (Kubernetes `terminationGracePeriodSeconds` of 15 or more). Clients reconnect on their own.
+
+Back up the storage: `pg_dump -t editora_rooms`, or a copy of `DATA_DIR`. To rotate the signing secret, set `EDITORA_COLLAB_SECRET=new,old`, move your backend to the new secret, and drop the old one once the last tokens it signed have run out.
+
+## Monitoring
+
+`collab.stats()` returns what the server is doing: rooms in memory, open connections by role, and since start the connections signed in, sign-ins refused, messages, changes refused, saves, failed saves and time spent saving. With `metrics: true` (or `metrics: { token }`) the server also serves them at `GET <path>metrics` in the Prometheus format, for example `editora_collab_connections{role="reviewer"} 3`. Metrics name no rooms or people.
+
+Watch `editora_collab_save_errors_total` (storage is failing; changes are kept in memory and saved again with the next change) and `editora_collab_changes_refused_total` (a jump usually means a client is out of date).
+
 ## Limits
 
 `limits` defaults: messages up to 10 MB, documents up to 50 MB, 200 connections a room, 600 messages a connection every 10 seconds.
@@ -130,7 +279,7 @@ With a token, the plugin:
 
 - Each room is one Durable Object (`CollabRoom`). Documents are stored in it.
 - Projects are kept in KV. Each project has its own signing secrets, limits, allowed origins and on/off switch.
-- Clients connect to `wss://<host>/v1/<projectId>/<room>?token=...`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`.
+- Clients connect to `wss://<host>/v1/<projectId>/<room>`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`. The Worker passes the room the token's claims, never the token.
 - The admin API lives at `/admin/projects`. Calls need the `ADMIN_TOKEN` secret as a Bearer token. It creates a project (and returns its secret once), reads and updates projects, rotates and retires secrets, deletes projects and reports room stats.
 
 The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`services/collab-cloud`](../../services/collab-cloud).
@@ -144,4 +293,4 @@ The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`service
 - Presence (cursors, names) cannot be faked: the server rewrites each person's name and role from their token.
 - The server cannot stop an editor from doing anything. Editor is the role for people you trust with the document.
 - A reviewer's change that arrives while someone else restructures the same paragraph can, rarely, be refused. Their editor then reloads and they lose about a second of typing.
-- Tokens travel in the URL's query string, as y-websocket sends them. Keep them short-lived, and keep tokens out of your proxy's access logs.
+- The plugin sends the token in the WebSocket handshake's `Sec-WebSocket-Protocol` header, not the URL, so access logs that record URLs do not record tokens. It offers `editora-collab` and `editora-token.<token>`; the server answers `editora-collab`. A `token` query parameter is still accepted, for clients of your own. Keep tokens short-lived either way: a proxy set to log request headers would record them.

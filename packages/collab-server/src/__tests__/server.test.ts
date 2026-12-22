@@ -6,7 +6,7 @@ import { join as pathJoin } from 'node:path';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import WebSocket from 'ws';
-import { createCollabServer, fileStorage, type CollabServer } from '../node';
+import { createCollabServer, fileStorage, memoryStorage, type CollabServer } from '../node';
 import { createToken, type CollabRole } from '../token';
 import { edit, html, ins } from './helpers';
 
@@ -37,11 +37,12 @@ const token = (role: CollabRole, name: string, room = 'doc', expiresIn = 600) =>
   createToken(SECRET, { sub: name.toLowerCase(), name, role, room }, { expiresIn });
 
 /** A client in `room` with `token`: resolves when synced, or with the close code when the server closes it. */
-function join(room: string, tokenValue: string | null) {
+function join(room: string, tokenValue: string | null, via: 'query' | 'protocol' = 'query') {
   const doc = new Y.Doc();
   const provider = new WebsocketProvider(url, room, doc, {
     WebSocketPolyfill: WebSocket as unknown as typeof globalThis.WebSocket,
-    params: tokenValue === null ? {} : { token: tokenValue },
+    params: tokenValue === null || via === 'protocol' ? {} : { token: tokenValue },
+    protocols: tokenValue !== null && via === 'protocol' ? ['editora-collab', `editora-token.${tokenValue}`] : [],
     maxBackoffTime: 60_000,
     // Clients in one process would otherwise sync with each other directly, past the server.
     disableBc: true
@@ -97,6 +98,31 @@ describe('sign-in', () => {
     const client = join('doc', await token('editor', 'Ed', 'doc', 1));
     await client.synced;
     expect(await client.closed).toMatchObject({ code: 4401, reason: 'Token expired' });
+  });
+});
+
+describe('token in the handshake header', () => {
+  it('signs in with the token in Sec-WebSocket-Protocol and answers with editora-collab', async () => {
+    const client = join('doc', await token('editor', 'Ann'), 'protocol');
+    await client.synced;
+    expect((client.provider.ws as unknown as WebSocket).protocol).toBe('editora-collab');
+  });
+
+  it('still closes with 4401 (not a failed handshake) when that token is refused', async () => {
+    const expired = await token('editor', 'Ann', 'doc', -10);
+    expect(await join('doc', expired, 'protocol').closed).toMatchObject({ code: 4401 });
+  });
+
+  it('never answers with the protocol that carries the token', async () => {
+    const value = await token('editor', 'Ann');
+    const socket = new WebSocket(`${url}/doc`, [`editora-token.${value}`]);
+    const outcome = await new Promise<string>((resolve) => {
+      socket.on('open', () => resolve(`open:${socket.protocol}`));
+      socket.on('error', (error) => resolve(`error:${error.message}`));
+    });
+    socket.close();
+    // Offered alone it is not answered (and a client then drops the connection): it is never echoed back.
+    expect(outcome).toBe('error:Server sent no subprotocol');
   });
 });
 
@@ -167,6 +193,47 @@ describe('roles', () => {
     });
     const state = b.provider.awareness.getStates().get(a.doc.clientID) as { user: Record<string, string> };
     expect(state.user).toMatchObject({ name: 'Rita', id: 'rita', role: 'reviewer', color: '#f00' });
+  });
+});
+
+describe('monitoring', () => {
+  const metrics = (headers: Record<string, string> = {}) => fetch(`${url.replace('ws:', 'http:')}/metrics`, { headers });
+
+  it('counts connections by role, refusals, messages and saves', async () => {
+    await server.close();
+    await start({ secret: SECRET, storage: memoryStorage(), saveDelay: 10 });
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Hello.</p>');
+    const viewer = join('doc', await token('viewer', 'Vic'));
+    await viewer.synced;
+    await join('doc', null).closed;
+    await until(() => server.stats().saves > 0);
+    write(viewer, '<p>No.</p>');
+    await viewer.closed;
+    await until(() => server.stats().connections.viewer === 0);
+    const stats = server.stats();
+    expect(stats).toMatchObject({ rooms: 1, connections: { editor: 1, reviewer: 0, viewer: 0 }, connectionsTotal: 2, signInsRefused: 1, changesRefused: 1, saveErrors: 0 });
+    expect(stats.messages).toBeGreaterThan(2);
+  });
+
+  it('serves no metrics unless asked to', async () => {
+    expect((await metrics()).status).toBe(426);
+  });
+
+  it('serves Prometheus metrics, behind a token when given one', async () => {
+    await server.close();
+    await start({ secret: SECRET, metrics: { token: 'metrics-token' } });
+    await join('doc', await token('reviewer', 'Rita')).synced;
+    expect((await metrics()).status).toBe(401);
+    expect((await metrics({ authorization: 'Bearer wrong' })).status).toBe(401);
+    const response = await metrics({ authorization: 'Bearer metrics-token' });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain('# TYPE editora_collab_connections gauge');
+    expect(text).toContain('editora_collab_connections{role="reviewer"} 1');
+    expect(text).toContain('editora_collab_rooms 1');
+    expect(text).not.toContain('Rita');
   });
 });
 

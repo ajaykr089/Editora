@@ -181,6 +181,24 @@ export async function verifyToken(token: string, secrets: string | string[], opt
   return claims;
 }
 
+/** The WebSocket subprotocol the server answers with when the client sent its token in the handshake. */
+export const TOKEN_PROTOCOL = 'editora-collab';
+/** The offered subprotocol that carries the token: this prefix, then the token. */
+export const TOKEN_PROTOCOL_PREFIX = 'editora-token.';
+
+/**
+ * Where a connection's token is: the `Sec-WebSocket-Protocol` header (as the collaboration plugin sends it, so it
+ * stays out of URLs that proxies and access logs record), else the `token` query parameter. `protocol` is what to
+ * answer in the handshake: a browser that offered subprotocols drops a connection whose answer names none.
+ */
+export function tokenFromHandshake(url: URL, protocolHeader: string | null | undefined): { token: string; protocol: string | null } {
+  const offered = (protocolHeader ?? '').split(',').map((part) => part.trim()).filter(Boolean);
+  const carried = offered.find((part) => part.startsWith(TOKEN_PROTOCOL_PREFIX));
+  const protocol = offered.includes(TOKEN_PROTOCOL) ? TOKEN_PROTOCOL : null;
+  if (carried) return { token: carried.slice(TOKEN_PROTOCOL_PREFIX.length), protocol };
+  return { token: url.searchParams.get('token') ?? '', protocol };
+}
+
 /** Whether a token's `room` claim covers `room`. */
 export function roomAllowed(pattern: string, room: string): boolean {
   if (pattern === '*') return true;

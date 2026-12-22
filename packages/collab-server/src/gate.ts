@@ -13,7 +13,7 @@
 import * as Y from 'yjs';
 import { serverDocument } from './dom';
 import type { CollabClaims } from './token';
-import { compareFragments, reviewFragment, type FragmentReview } from './review';
+import { compareFragments, readBlock, reviewBlocks, type BlockReading, type FragmentReview } from './review';
 
 export const DEFAULT_FRAGMENT = 'editora-content';
 export const DEFAULT_COMMENTS_MAP = 'editora-comments';
@@ -120,6 +120,8 @@ export class UpdateGate {
   private cached: { version: number; me: string; review: FragmentReview } | null = null;
   /** Counts changes to the document, so a cached reading is used only while it is current. */
   private version = 0;
+  /** What each top-level node of the shadow's fragment contributes to a review, dropped when it changes. */
+  private readings = new WeakMap<object, BlockReading>();
 
   constructor(private readonly doc: Y.Doc, private readonly options: GateOptions = {}) {
     this.fragmentName = options.fragmentName ?? DEFAULT_FRAGMENT;
@@ -133,6 +135,23 @@ export class UpdateGate {
 
   private copy(): Y.Doc {
     const shadow = new Y.Doc({ gc: this.doc.gc });
+    this.readings = new WeakMap();
+    shadow.on('afterTransaction', (tr: Y.Transaction) => {
+      const fragment = shadow.share.get(this.fragmentName);
+      if (!fragment) return;
+      tr.changed.forEach((_keys, type) => {
+        // The top-level node the change is inside: its reading is out of date.
+        let node: Y.AbstractType<unknown> | null = type as Y.AbstractType<unknown>;
+        while (node && node._item) {
+          const parent = node._item.parent as Y.AbstractType<unknown> | null;
+          if (parent === fragment) {
+            this.readings.delete(node);
+            break;
+          }
+          node = parent;
+        }
+      });
+    });
     Y.applyUpdate(shadow, Y.encodeStateAsUpdate(this.doc));
     return shadow;
   }
@@ -155,6 +174,19 @@ export class UpdateGate {
 
   private claimClients(update: Uint8Array, claims: CollabClaims): void {
     for (const client of clientsIn(update)) if (!this.owners.has(client)) this.owners.set(client, claims.sub);
+  }
+
+  /**
+   * Reads the document for a reviewer ahead of their first change, so that change is checked from readings already
+   * made instead of reading a long document whole while they type.
+   */
+  prepareFor(claims: CollabClaims): void {
+    if (claims.role !== 'reviewer' || !this.shadow.share.has(this.fragmentName)) return;
+    try {
+      this.cached = { version: this.version, me: claims.name, review: this.reviewNow(this.shadow, claims.name) };
+    } catch {
+      // Read again, and refused if need be, when a change comes.
+    }
   }
 
   /**
@@ -190,7 +222,17 @@ export class UpdateGate {
   }
 
   private reviewNow(doc: Y.Doc, me: string): FragmentReview {
-    return reviewFragment(doc.getXmlFragment(this.fragmentName), me);
+    const readings: BlockReading[] = [];
+    for (const child of doc.getXmlFragment(this.fragmentName).toArray()) {
+      if (!(child instanceof Y.XmlElement) && !(child instanceof Y.XmlText)) continue;
+      let reading = this.readings.get(child);
+      if (!reading) {
+        reading = readBlock(child);
+        this.readings.set(child, reading);
+      }
+      readings.push(reading);
+    }
+    return reviewBlocks(readings, me);
   }
 
   private checkReviewer(update: Uint8Array, claims: CollabClaims): Verdict {

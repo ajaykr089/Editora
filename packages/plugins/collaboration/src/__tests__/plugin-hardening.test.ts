@@ -3,6 +3,8 @@ import * as Y from 'yjs';
 
 type FakeProvider = {
   url: string;
+  params: Record<string, string>;
+  protocols: string[];
   room: string;
   doc: Y.Doc;
   synced: boolean;
@@ -21,7 +23,11 @@ vi.mock('y-websocket', async () => {
     synced = true;
     wsconnected = true;
     private handlers: Record<string, Array<(...args: unknown[]) => void>> = {};
-    constructor(public url: string, public room: string, public doc: Y.Doc) {
+    params: Record<string, string>;
+    protocols: string[];
+    constructor(public url: string, public room: string, public doc: Y.Doc, options: { params?: Record<string, string>; protocols?: string[] } = {}) {
+      this.params = options.params ?? {};
+      this.protocols = options.protocols ?? [];
       this.awareness = new Awareness(doc);
       created.push(this);
     }
@@ -406,5 +412,46 @@ describe('teardown with caller-supplied objects', () => {
     expect(doc.getXmlFragment('editora-content').length).toBeGreaterThan(0);
     expect(content.textContent).toBe('seed');
     plugin.destroy?.();
+  });
+});
+
+describe('sending the token', () => {
+  // A token whose payload says role: editor; the plugin reads it only to shape the client.
+  const TOKEN = `e30.${btoa(JSON.stringify({ role: 'editor' })).replace(/=+$/, '')}.sig`;
+
+  it('puts the token in the handshake header by default, never in the URL', async () => {
+    const { CollaborationPlugin } = await freshPluginModule();
+    makeEditor('token-header');
+    const plugin = CollaborationPlugin({ websocketUrl: TEST_SERVER, token: TOKEN });
+    (plugin.init as () => void)();
+    await tick();
+    const provider = providers().at(-1)!;
+    expect(provider.params).toEqual({});
+    expect(provider.protocols).toEqual(['editora-collab', `editora-token.${TOKEN}`]);
+    plugin.destroy?.();
+  });
+
+  it("tokenTransport: 'query' sends it as the token parameter instead", async () => {
+    const { CollaborationPlugin } = await freshPluginModule();
+    makeEditor('token-query');
+    const plugin = CollaborationPlugin({ websocketUrl: TEST_SERVER, token: TOKEN, tokenTransport: 'query' });
+    (plugin.init as () => void)();
+    await tick();
+    const provider = providers().at(-1)!;
+    expect(provider.params).toEqual({ token: TOKEN });
+    expect(provider.protocols).toEqual([]);
+    plugin.destroy?.();
+  });
+
+  it('a new token replaces the old one rather than adding to it', async () => {
+    const { tokenOptions } = await freshPluginModule();
+    const first = tokenOptions('one.two.three', 'protocol', { other: 'x' }, ['mine']);
+    expect(first).toEqual({ params: { other: 'x' }, protocols: ['mine', 'editora-collab', 'editora-token.one.two.three'] });
+    const second = tokenOptions('four.five.six', 'protocol', first.params, first.protocols);
+    expect(second.protocols).toEqual(['mine', 'editora-collab', 'editora-token.four.five.six']);
+    expect(tokenOptions('a.b.c', 'query', { token: 'old', other: 'x' }, second.protocols)).toEqual({
+      params: { other: 'x', token: 'a.b.c' },
+      protocols: ['mine']
+    });
   });
 });

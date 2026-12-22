@@ -1073,6 +1073,11 @@ function yElementToDom(yEl: Y.XmlElement, document: Document): HTMLElement {
   return el;
 }
 
+/** One top-level node of a shared document, rendered on its own (the same as it renders among its siblings). */
+export function renderYChild(child: Y.XmlElement | Y.XmlText, document: Document): ChildNode {
+  return yChildToDom(child, document);
+}
+
 function yChildToDom(child: YChild, document: Document): ChildNode {
   if (child instanceof Y.XmlText) {
     // A text outside a text holder is plain in documents this binding writes; drop formatting a peer

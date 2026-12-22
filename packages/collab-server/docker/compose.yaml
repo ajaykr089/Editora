@@ -1,0 +1,38 @@
+# The sync server with Postgres for documents. Put it behind TLS (see the self-hosting guide).
+# In a .env file beside this one (hex values: they go in a URL unescaped):
+#   EDITORA_COLLAB_SECRET=<openssl rand -hex 32>
+#   POSTGRES_PASSWORD=<openssl rand -hex 16>
+# then: docker compose up -d
+services:
+  collab:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "1234:1234"
+    environment:
+      EDITORA_COLLAB_SECRET: ${EDITORA_COLLAB_SECRET:?set EDITORA_COLLAB_SECRET (32+ characters)}
+      DATABASE_URL: postgres://editora:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/editora
+      DATA_DIR: ""
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: editora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: editora
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U editora"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
