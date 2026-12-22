@@ -1,4 +1,5 @@
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { soleEditor } from '../../shared/editorPlugins';
 import type { Plugin } from '@editora/core';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -107,7 +108,7 @@ function getEditableContentFromNode(node: Node): HTMLElement | null {
 
   return (
     (element?.closest('[contenteditable="true"]') as HTMLElement | null) ||
-    (document.querySelector('[contenteditable="true"]') as HTMLElement | null)
+    soleEditor('.rte-content, .editora-content')
   );
 }
 

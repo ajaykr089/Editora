@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -75,7 +76,7 @@ interface ConditionalDialogState {
 
 const previewEnabledByEditor = new WeakMap<HTMLElement, boolean>();
 const overrideContextByEditor = new WeakMap<HTMLElement, Record<string, unknown>>();
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedConditionalContentPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedConditionalContentPluginOptions>();
 const floatingToolbarByEditor = new Map<HTMLElement, HTMLDivElement>();
 const floatingToolbarBlockByEditor = new Map<HTMLElement, HTMLElement | null>();
 let activeDialogState: ConditionalDialogState | null = null;
@@ -243,7 +244,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
@@ -1914,6 +1915,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       lastActiveEditor = editor;
       if (!optionsByEditor.has(editor)) {
         optionsByEditor.set(editor, options);
@@ -1939,6 +1941,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const editorFromTarget = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       const editor = editorFromTarget || resolveEditorFromContext(undefined, false) || lastActiveEditor;
       if (!editor || isEditorReadonly(editor)) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
 
@@ -2081,6 +2084,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
     globalSelectionChangeHandler = () => {
       const editor = resolveEditorFromContext(undefined, false) || lastActiveEditor;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       if (!editor.isConnected) return;
       updateFloatingToolbarForEditor(editor);
     };
@@ -2092,6 +2096,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
       normalizeConditionalBlocks(editor, resolvedOptions.labels);
       updateFloatingToolbarForEditor(editor);
@@ -2159,7 +2164,7 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'conditionalContent',
 
     toolbar: [
@@ -2362,4 +2367,5 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
       }
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

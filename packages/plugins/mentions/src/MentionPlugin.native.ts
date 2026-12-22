@@ -1,6 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
-import { findOwnInstance } from '../../shared/editorPlugins';
+import { findOwnInstance, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
@@ -234,7 +234,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content) return content;
   }
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function escapeHtml(text: string): string {

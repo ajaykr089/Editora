@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -146,7 +147,7 @@ const resolveActiveEditorContent = (): HTMLElement | null => {
   const fromActive = active?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
   if (fromActive) return fromActive;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 };
 
 const getContainingBlock = (node: Node, editorContent: HTMLElement): HTMLElement | null => {

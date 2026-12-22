@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -154,8 +155,8 @@ const defaultLabels: Required<BlocksLibraryLabels> = {
   resultsListLabel: 'Block results',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedBlocksLibraryOptions>();
-const rawOptionsByEditor = new WeakMap<HTMLElement, BlocksLibraryPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedBlocksLibraryOptions>();
+const rawOptionsByEditor = new EditorOptions<BlocksLibraryPluginOptions>();
 const stateByEditor = new WeakMap<HTMLElement, BlocksLibraryEditorState>();
 const blocksByEditor = new WeakMap<HTMLElement, ResolvedBlocksLibraryItem[]>();
 const blocksCacheTimeByEditor = new WeakMap<HTMLElement, number>();
@@ -529,7 +530,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | null {
@@ -1543,6 +1544,7 @@ function bindGlobalHandlers(options: ResolvedBlocksLibraryOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       ensureState(editor, resolved);
@@ -1582,6 +1584,7 @@ function bindGlobalHandlers(options: ResolvedBlocksLibraryOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureState(editor, resolved);
@@ -2079,7 +2082,7 @@ export const BlocksLibraryPlugin = (rawOptions: BlocksLibraryPluginOptions = {})
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'blocksLibrary',
 
     toolbar: [
@@ -2286,13 +2289,12 @@ export const BlocksLibraryPlugin = (rawOptions: BlocksLibraryPluginOptions = {})
           : rawOptions;
 
       const runtimeConfig = normalizeOptions(runtimeRaw);
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
+      if (this && typeof this === 'object') rawOptionsByEditor.register(this, runtimeRaw);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
@@ -2317,4 +2319,6 @@ export const BlocksLibraryPlugin = (rawOptions: BlocksLibraryPluginOptions = {})
       unbindGlobalHandlers();
     },
   };
+  rawOptionsByEditor.register(plugin, rawOptions);
+  return optionsByEditor.register(plugin, options);
 };

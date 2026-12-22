@@ -1,4 +1,5 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { soleEditor } from '../../shared/editorPlugins';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -137,7 +138,7 @@ function resolveEditorElement(context?: any): HTMLElement | null {
     if (root instanceof HTMLElement) return root;
   }
 
-  return document.querySelector('[data-editora-editor], .rte-editor, .editora-editor, editora-editor') as HTMLElement | null;
+  return soleEditor('[data-editora-editor], .rte-editor, .editora-editor, editora-editor');
 }
 
 function resolveContentElement(editorElement: HTMLElement): HTMLElement | null {
@@ -448,11 +449,6 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
     if (focusedElement && focusedElement.closest('[data-editora-editor]')) {
       editorElement = focusedElement.closest('[data-editora-editor]') as HTMLElement;
     }
-  }
-
-  // Fallback to any editor if none found
-  if (!editorElement) {
-    editorElement = document.querySelector('[data-editora-editor]') as HTMLElement;
   }
 
   if (!editorElement) {

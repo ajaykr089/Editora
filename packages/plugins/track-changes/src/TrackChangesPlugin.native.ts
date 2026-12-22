@@ -5,7 +5,7 @@ import {
   createTrackInsertMarker,
 } from '../../shared/trackChangesMarkup';
 import type { Plugin } from '@editora/core';
-import { findEditorPlugins } from '../../shared/editorPlugins';
+import { findEditorPlugins, soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 import {
@@ -195,7 +195,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
 
   if (lastActiveEditor?.isConnected) return lastActiveEditor;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): EditorTrackState {

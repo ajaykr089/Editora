@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -209,7 +210,7 @@ const defaultProfileOptions: Record<SmartPasteProfile, ResolvedSmartPasteProfile
   },
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedSmartPasteOptions>();
+const optionsByEditor = new EditorOptions<ResolvedSmartPasteOptions>();
 const stateByEditor = new WeakMap<HTMLElement, SmartPasteRuntimeState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -387,7 +388,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | null {
@@ -1479,6 +1480,7 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       ensureEditorState(editor, resolved);
@@ -1507,6 +1509,7 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureEditorState(editor, resolved);
@@ -1965,7 +1968,7 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'smartPaste',
 
     toolbar: [
@@ -2163,13 +2166,11 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
           ? normalizeOptions({ ...toRawOptions(options), ...(this.__pluginConfig as SmartPastePluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
@@ -2192,4 +2193,5 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -103,7 +104,7 @@ const defaultLabels: Required<ContentRulesLabels> = {
   readabilityMessage: 'Readability score is below threshold',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedContentRulesOptions>();
+const optionsByEditor = new EditorOptions<ResolvedContentRulesOptions>();
 const issuesByEditor = new WeakMap<HTMLElement, ContentRuleIssue[]>();
 const auditMetricsByEditor = new WeakMap<HTMLElement, AuditMetrics>();
 const realtimeEnabledByEditor = new WeakMap<HTMLElement, boolean>();
@@ -293,7 +294,7 @@ function resolveEditorFromContext(
   }
   if (!allowFirstMatch) return null;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function isEditorReadonly(editor: HTMLElement): boolean {
@@ -1360,6 +1361,7 @@ function bindGlobalHandlers(options: ResolvedContentRulesOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
 
@@ -1394,6 +1396,7 @@ function bindGlobalHandlers(options: ResolvedContentRulesOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       scheduleRealtimeAudit(editor);
@@ -1419,6 +1422,7 @@ function bindGlobalHandlers(options: ResolvedContentRulesOptions): void {
 
       const editor = resolveEditorFromContext(undefined, false);
       if (!editor || isEditorReadonly(editor)) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
       optionsByEditor.set(editor, resolvedOptions);
@@ -1496,7 +1500,7 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'contentRules',
 
     toolbar: [
@@ -1684,14 +1688,11 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
           ? normalizeOptions({ ...options, ...(this.__pluginConfig as ContentRulesPluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context && context.editorElement
-          ? { editorElement: context.editorElement }
-          : undefined,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
@@ -1720,4 +1721,5 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

@@ -1,4 +1,5 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { soleEditor } from '../../shared/editorPlugins';
 import type { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -432,7 +433,7 @@ function resolveEditorContent(): HTMLElement | null {
 
   if (lastKnownEditorContent?.isConnected) return lastKnownEditorContent;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function clearSelectedMergeTag(): void {

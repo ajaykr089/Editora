@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content, [contenteditable="true"]';
@@ -38,7 +39,7 @@ function resolveEditorContent(context?: any): HTMLElement | null {
   const activeContent = activeElement?.closest(EDITOR_CONTENT_SELECTOR);
   if (activeContent instanceof HTMLElement) return activeContent;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {

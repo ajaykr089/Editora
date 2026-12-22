@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../shared/escapeHtml';
+import { soleEditor } from '../../shared/editorPlugins';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
@@ -67,7 +68,7 @@ const findActiveEditor = (): HTMLElement | null => {
     if (editor) return editor as HTMLElement;
   }
   
-  return document.querySelector('[contenteditable="true"]');
+  return soleEditor('.rte-content, .editora-content');
 };
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 

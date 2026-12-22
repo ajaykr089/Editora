@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -94,7 +95,7 @@ const findActiveEditor = (): HTMLElement | null => {
   }
   
   // Fallback to first editor
-  return document.querySelector('[contenteditable="true"]');
+  return soleEditor('.rte-content, .editora-content');
 };
 
 const getElementFromNode = (node: Node | null): HTMLElement | null => {

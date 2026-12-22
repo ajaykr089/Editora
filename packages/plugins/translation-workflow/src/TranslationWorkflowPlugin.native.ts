@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -261,8 +262,8 @@ const defaultLabels: Required<TranslationWorkflowLabels> = {
   lengthOutOfRangeMessage: 'Translation length is outside expected locale range.',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedTranslationWorkflowOptions>();
-const rawOptionsByEditor = new WeakMap<HTMLElement, TranslationWorkflowPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedTranslationWorkflowOptions>();
+const rawOptionsByEditor = new EditorOptions<TranslationWorkflowPluginOptions>();
 const stateByEditor = new WeakMap<HTMLElement, TranslationWorkflowEditorState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -598,7 +599,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  const firstMatch = document.querySelector(EDITOR_CONTENT_SELECTOR);
+  const firstMatch = soleEditor(EDITOR_CONTENT_SELECTOR);
   return firstMatch instanceof HTMLElement ? firstMatch : null;
 }
 
@@ -1702,6 +1703,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       const state = ensureState(editor, resolved);
@@ -1731,6 +1733,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions;
       if (!resolved) return;
@@ -1763,6 +1766,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       const target = inputEvent.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const lockedSegment = getLockedSegmentFromTarget(target);
       if (!lockedSegment || !editor.contains(lockedSegment)) return;
@@ -1801,6 +1805,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureState(editor, resolved);
@@ -2515,7 +2520,7 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'translationWorkflow',
 
     toolbar: [
@@ -2765,13 +2770,12 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
           : rawOptions;
 
       const runtimeConfig = normalizeOptions(runtimeRaw);
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
+      if (this && typeof this === 'object') rawOptionsByEditor.register(this, runtimeRaw);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
       if (!editor) return;
 
       lastActiveEditor = editor;
@@ -2796,4 +2800,6 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
       unbindGlobalHandlers();
     },
   };
+  rawOptionsByEditor.register(plugin, rawOptions);
+  return optionsByEditor.register(plugin, options);
 };

@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -169,8 +170,8 @@ const defaultLabels: Required<DocSchemaLabels> = {
   insertedSummaryPrefix: 'Inserted missing sections',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedDocSchemaOptions>();
-const rawOptionsByEditor = new WeakMap<HTMLElement, DocSchemaPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedDocSchemaOptions>();
+const rawOptionsByEditor = new EditorOptions<DocSchemaPluginOptions>();
 const stateByEditor = new WeakMap<HTMLElement, DocSchemaEditorState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -581,7 +582,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  const firstMatch = document.querySelector(EDITOR_CONTENT_SELECTOR);
+  const firstMatch = soleEditor(EDITOR_CONTENT_SELECTOR);
   return firstMatch instanceof HTMLElement ? firstMatch : null;
 }
 
@@ -1523,6 +1524,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       ensureState(editor, resolved);
@@ -1547,6 +1549,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions;
       if (!resolved) return;
@@ -1569,6 +1572,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureState(editor, resolved);
@@ -2048,7 +2052,7 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'docSchema',
 
     toolbar: [
@@ -2268,13 +2272,12 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
           : rawOptions;
 
       const runtimeConfig = normalizeOptions(runtimeRaw);
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
+      if (this && typeof this === 'object') rawOptionsByEditor.register(this, runtimeRaw);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
       if (!editor) return;
 
       lastActiveEditor = editor;
@@ -2297,4 +2300,6 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
       unbindGlobalHandlers();
     },
   };
+  rawOptionsByEditor.register(plugin, rawOptions);
+  return optionsByEditor.register(plugin, options);
 };

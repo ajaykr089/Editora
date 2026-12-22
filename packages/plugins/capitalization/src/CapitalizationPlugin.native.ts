@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -76,7 +77,7 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
     : null;
   if (activeContent instanceof HTMLElement) return activeContent;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 };
 
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {

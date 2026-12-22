@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../shared/escapeHtml';
+import { soleEditor } from '../../shared/editorPlugins';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
@@ -319,7 +320,7 @@ function getActiveEditorContent(): HTMLElement | null {
     return active;
   }
   // Fallback: first editor content in DOM
-  return document.querySelector('.editora-content, .rte-content') as HTMLElement | null;
+  return soleEditor('.rte-content, .editora-content');
 }
 
 function isDarkThemeContext(editorContent?: HTMLElement | null): boolean {

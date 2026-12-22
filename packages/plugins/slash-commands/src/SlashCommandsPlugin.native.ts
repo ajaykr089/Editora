@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { normalizeOptions } from './SlashCommandsOptions';
 import { ensureStylesInjected } from './SlashCommandsStyles';
 import { keepCaretBlockSelectable } from './emptyBlock';
@@ -83,7 +84,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content) return content;
   }
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function escapeHtml(text: string): string {

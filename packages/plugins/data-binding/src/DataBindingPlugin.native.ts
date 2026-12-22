@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -120,7 +121,7 @@ const defaultLabels: Required<DataBindingLabels> = {
 
 const previewEnabledByEditor = new WeakMap<HTMLElement, boolean>();
 const overrideDataByEditor = new WeakMap<HTMLElement, Record<string, unknown>>();
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedDataBindingOptions>();
+const optionsByEditor = new EditorOptions<ResolvedDataBindingOptions>();
 const dataCacheByEditor = new WeakMap<HTMLElement, DataCacheEntry>();
 const pendingFetchByEditor = new WeakMap<HTMLElement, Promise<Record<string, unknown>>>();
 
@@ -223,7 +224,7 @@ function resolveEditorFromContext(
 
   if (lastActiveEditor && lastActiveEditor.isConnected) return lastActiveEditor;
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function isEditorReadonly(editor: HTMLElement): boolean {
@@ -1192,6 +1193,7 @@ function bindGlobalHandlers(options: ResolvedDataBindingOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       if (!optionsByEditor.has(editor)) {
@@ -1220,6 +1222,7 @@ function bindGlobalHandlers(options: ResolvedDataBindingOptions): void {
 
       const editor = resolveEditorFromContext(undefined, false);
       if (!editor || isEditorReadonly(editor)) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
       const focusedToken = target?.closest(TOKEN_SELECTOR) as HTMLElement | null;
@@ -1261,6 +1264,7 @@ function bindGlobalHandlers(options: ResolvedDataBindingOptions): void {
 
       const editor = token.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor || isEditorReadonly(editor)) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
       optionsByEditor.set(editor, resolvedOptions);
@@ -1301,7 +1305,7 @@ export const DataBindingPlugin = (rawOptions: DataBindingPluginOptions = {}): Pl
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'dataBinding',
 
     toolbar: [
@@ -1484,14 +1488,11 @@ export const DataBindingPlugin = (rawOptions: DataBindingPluginOptions = {}): Pl
         ? normalizeOptions({ ...options, ...(this.__pluginConfig as DataBindingPluginOptions) })
         : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context && context.editorElement
-          ? { editorElement: context.editorElement }
-          : undefined,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (editor) {
         lastActiveEditor = editor;
@@ -1510,4 +1511,5 @@ export const DataBindingPlugin = (rawOptions: DataBindingPluginOptions = {}): Pl
       }
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

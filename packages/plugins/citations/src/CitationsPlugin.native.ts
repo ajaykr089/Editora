@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -101,7 +102,7 @@ const defaultLabels: Required<CitationsLabels> = {
   invalidMessage: 'Author and title are required.',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedCitationsOptions>();
+const optionsByEditor = new EditorOptions<ResolvedCitationsOptions>();
 const styleByEditor = new WeakMap<HTMLElement, CitationStyle>();
 const snapshotByEditor = new WeakMap<HTMLElement, string>();
 const recentCitationsByEditor = new WeakMap<HTMLElement, CitationRecord[]>();
@@ -257,7 +258,7 @@ function resolveEditorFromContext(
   if (lastActiveEditor && !lastActiveEditor.isConnected) lastActiveEditor = null;
   if (!allowFirstMatch) return null;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function isEditorReadonly(editor: HTMLElement): boolean {
@@ -1511,6 +1512,7 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
 
@@ -1538,6 +1540,7 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       scheduleRefresh(editor);
@@ -1555,6 +1558,7 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
 
       const editor = resolveEditorFromContext(undefined, false);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       if (isEditorReadonly(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
@@ -2139,7 +2143,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'citations',
 
     toolbar: [
@@ -2392,14 +2396,11 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
           ? normalizeOptions({ ...options, ...(this.__pluginConfig as CitationsPluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context && context.editorElement
-          ? { editorElement: context.editorElement }
-          : undefined,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
@@ -2425,4 +2426,5 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

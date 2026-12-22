@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -201,10 +202,7 @@ function resolveActiveEditor(): HTMLElement | null {
   const fromActive = active ? resolveEditorFromNode(active) : null;
   if (fromActive) return fromActive;
 
-  const explicitEditor = document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
-  if (explicitEditor) return explicitEditor;
-
-  return document.querySelector('[contenteditable="true"]') as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function createFootnoteContainer(): HTMLElement {
@@ -710,11 +708,6 @@ export const renumberAllFootnotes = (): void => {
   if (editors.length > 0) {
     editors.forEach((editor) => renumberEditorFootnotes(editor));
     return;
-  }
-
-  const fallback = document.querySelector('[contenteditable="true"]') as HTMLElement | null;
-  if (fallback) {
-    renumberEditorFootnotes(fallback);
   }
 };
 
