@@ -110,11 +110,15 @@ describe('suggestions for common slips', () => {
     expect(suggest('TSET')[0]).toBe('test');
   });
 
-  it('is not slow: 200 lookups of misspelled words finish in a few seconds even on a busy machine', () => {
+  it('is not slow: ten lookups of misspelled words', () => {
     const words = ['tset', 'recieve', 'wrods', 'definately', 'adress', 'seperate', 'becuase', 'freind', 'thier', 'wich'];
-    const start = performance.now();
-    for (let i = 0; i < 20; i++) for (const word of words) suggest(word);
-    // About 0.8 s on a quiet laptop; the budget guards against a pathological slowdown, not a benchmark.
-    expect(performance.now() - start).toBeLessThan(6000);
+    let fastest = Infinity;
+    for (let i = 0; i < 20; i++) {
+      const start = performance.now();
+      for (const word of words) suggest(word);
+      fastest = Math.min(fastest, performance.now() - start);
+    }
+    // About 40 ms on a quiet laptop. The fastest round, because the others also measure what else the machine is doing.
+    expect(fastest).toBeLessThan(300);
   });
 });
