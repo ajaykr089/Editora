@@ -63,6 +63,8 @@ EDITORA_COLLAB_SECRET=... DATA_DIR=./collab-data npx editora-collab-server --por
 | `ALLOWED_ORIGINS` | `--origins` | Comma-separated browser origins allowed to connect, for example `https://app.example.com`. |
 | `METRICS_TOKEN` | | Serve Prometheus metrics at `/metrics` to requests with `Authorization: Bearer <token>`. |
 | `METRICS` | | `on` serves `/metrics` to anyone who can reach the port. Only on a private network. |
+| `EDITORA_COLLAB_API_KEY` | | Turns on the [document API](#reading-and-changing-documents-from-your-backend) for `Authorization: Bearer <key>`. 32+ characters. Two, comma-separated, while rotating. |
+| `WEBHOOK_URL`, `WEBHOOK_SECRET` | | Send [webhooks](#webhooks) to this URL, signed with this secret (16+ characters). `WEBHOOK_EVENTS` picks events (comma-separated; default all). |
 
 `GET /health` answers `ok`. Put it behind TLS (`wss://`) in production. The server stops cleanly on SIGINT and SIGTERM and saves every open room first.
 
@@ -205,12 +207,83 @@ With a token, the plugin:
 - reloads the shared copy when the server refuses a change, at most three times a minute, then stops with an error.
 - fires `editora:collaboration-refused` (`detail.reason`) for each refused change, and `editora:collaboration-error` (`detail.code`, `detail.reason`) when it stops for good.
 
+## Reading and changing documents from your backend
+
+A backend can read a document, replace its content, or suggest changes to it without joining the room as a client: for search indexing, previews, email digests, imports, and edits by AI or other automation that a person should approve. The server reads and writes the document with the editor's own code, so the HTML you get is what an editor shows, and a change you make reaches everyone connected as an ordinary edit.
+
+Turn on the HTTP API with an API key (never one of the token secrets):
+
+```ts
+createCollabServer({ secret, storage, apiKey: process.env.EDITORA_COLLAB_API_KEY });
+```
+
+Every call needs `Authorization: Bearer <key>`. `<room>` is the room name with `encodeURIComponent`, so a name with `/` in it is one path segment.
+
+| Call | Does |
+| --- | --- |
+| `GET /api/rooms/<room>` | `{ html, text, version }`, or 404. `text` is one line per block, with suggested insertions left out and suggested deletions kept: what the document says until someone accepts. |
+| `PUT /api/rooms/<room>` | `{ html, author?, version? }`: makes the document hold `html`. Only what differs is rewritten, so text that stays keeps its comments, and people's cursors stay where they were. `author` (`{ id, name }`, default `{ id: 'api', name: 'API' }`) is who the change is recorded as. Answers `{ changed, version }`. |
+| `POST /api/rooms/<room>/suggest` | `{ html, author, version? }`: the same change as tracked suggestions in `author`'s name (insertions, deletions, formatting and paragraph changes), for an editor to accept or reject. Start from the `html` a `GET` returned: suggestions already in the document are kept. The server checks it as it checks a reviewer, so a suggestion that drops or changes someone else's is refused (422). |
+| `DELETE /api/rooms/<room>` | Removes the document from storage, and closes its connections with code 4403 so the editors stop instead of uploading it again. 204. |
+| `GET /api/rooms?prefix=&after=&limit=` | `{ rooms, next? }`: stored rooms by name, in order, `limit` (1-1000, default 100) at a time. Pass `next` as `after` for the next page. |
+
+Pass the `version` from a read to change the document only if nobody changed it since: otherwise the answer is 409 with the current `version`, and nothing changes. HTML you send is cleaned the way the editor cleans what other clients send (no scripts, event handlers or `javascript:` links), and loose text at the top level goes into paragraphs. The body can be up to `limits.maxMessageBytes` (10 MB).
+
+The same calls are on the server object, with no API key needed:
+
+```ts
+const server = createCollabServer({ secret, storage });
+const { html, text, version } = (await server.documents.get('doc-123'))!;
+await server.documents.set('doc-123', '<h1>Imported</h1><p>…</p>', { author: { id: 'import-job', name: 'Importer' } });
+await server.documents.suggest('doc-123', newHtml, { id: 'assistant', name: 'Writing assistant' }, { version });
+await server.documents.delete('doc-123');
+const { rooms, next } = await server.documents.list({ prefix: 'team-7/' });
+```
+
+A document nobody has open is loaded for the call and saved at once afterwards. Listing and deleting need storage that can do them: all the built-in ones can (key-value storage when your store passes `list(prefix)` and `delete(key)`). With more than one server, a room deleted on one server stays open on the others until its people leave.
+
+With your own HTTP server (the `server` option, or Express), pass requests to `server.handleRequest(request, response)`: it answers `/health`, `/metrics` and the API, and returns false for anything else.
+
+## Webhooks
+
+The server can tell your backend what happens in rooms with a signed `POST`:
+
+```ts
+createCollabServer({
+  secret,
+  storage,
+  webhooks: [{ url: 'https://app.example.com/hooks/editora', secret: process.env.WEBHOOK_SECRET, events: ['document.changed'] }]
+});
+```
+
+| Event | Sent when | Fields |
+| --- | --- | --- |
+| `document.changed` | Someone changed the document. At most once per room every 5 seconds (`webhookOptions.changedInterval`), naming everyone since the last one. | `users: [{ id, name, role }]` |
+| `document.saved` | The document was saved to storage. | |
+| `change.refused` | A change was refused for the sender's role. | `users`, `reason` |
+| `room.empty` | The last person left the room. | |
+
+Every event also has `id` (the same on every retry: drop repeats), `type`, `room` and `at`. The body is JSON, and the headers are `Editora-Event`, `Editora-Delivery` (the id) and `Editora-Signature`. Check the signature on the raw body before you trust it:
+
+```ts
+import { verifyWebhook } from '@editora/collab-server';
+
+app.post('/hooks/editora', express.text({ type: 'application/json' }), async (req, res) => {
+  if (!(await verifyWebhook(req.body, req.get('editora-signature'), process.env.WEBHOOK_SECRET))) return res.sendStatus(401);
+  const event = JSON.parse(req.body);
+  // ...
+  res.sendStatus(204);
+});
+```
+
+`Editora-Signature` is `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. `verifyWebhook` refuses deliveries more than 5 minutes old (`{ tolerance }` in seconds), and takes a list of secrets while you rotate. Any 2xx answer counts as delivered. Other answers, and network errors, are retried 5 more times over about 6 minutes (after 1 s, 5 s, 25 s, then about 2 and 3 minutes). A 4xx other than 408, 409, 425 and 429 is not retried. Delivery never holds up a room: events queue (1,000 at most) and go out in the background. Failures that give up reach `webhookOptions.onError`, and the `log`.
+
 ## Close codes
 
 | Code | Meaning | What the plugin does |
 | --- | --- | --- |
 | 4401 | No token, a bad one, or it expired | Gets a new token (when `token` is a function) and reconnects. Stops with an error if the server refuses the new token too, or if `token` is a string |
-| 4403 | The token does not open this room (on Cloudflare also: no such project, or the project is disabled) | Stops with an error |
+| 4403 | The token does not open this room, or the document was deleted (on Cloudflare also: no such project, or the project is disabled) | Stops with an error |
 | 4409 | A change this role may not make | Reloads the shared copy |
 | 4413 | Message or document over the size limit | Stops with an error |
 | 4429 | Room is full | Stops with an error |

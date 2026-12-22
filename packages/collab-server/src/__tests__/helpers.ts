@@ -142,6 +142,23 @@ export function fakePostgres() {
         }
         return { rows };
       }
+      if ((m = /^DELETE FROM (\S+) WHERE name = \$1$/.exec(sql))) {
+        if (changeTables.has(m[1])) {
+          const list = changesOf(m[1]);
+          list.splice(0, list.length, ...list.filter((row) => row.name !== values[0]));
+        } else rooms(m[1]).delete(values[0] as string);
+        return { rows: [] };
+      }
+      if ((m = /^SELECT name FROM \(SELECT name FROM (\S+) UNION SELECT name FROM (\S+)\) names/.exec(sql))) {
+        const [prefix, after, limit] = values as [string, string | null, number];
+        const names = new Set([...rooms(m[1]).keys(), ...changesOf(m[2]).map((row) => row.name)]);
+        const rows = Array.from(names)
+          .filter((name) => name.startsWith(prefix) && (after === null || name > after))
+          .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+          .slice(0, limit)
+          .map((name) => ({ name }));
+        return { rows };
+      }
       if ((m = /^DELETE FROM (\S+) WHERE name = \$1/.exec(sql))) {
         const [name, server, ownUpTo, before, keepSeconds] = values as [string, string, number, Date | null, number];
         const list = changesOf(m[1]);
