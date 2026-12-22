@@ -43,7 +43,8 @@ test("search ranks the page about the query first and finds pages by address", (
 
 test("synonyms find pages by the words the docs use, below a page that uses the reader's word", async () => {
   const { synonymsOf } = await import("../src/docs.js");
-  assert.ok(synonymsOf("wysiwyg").includes("rich"));
+  assert.ok(synonymsOf("rte").includes("rich"));
+  assert.deepEqual(synonymsOf("wysiwyg"), [], "the docs use the word itself");
   assert.ok(synonymsOf("yjs").includes("collaboration"));
   assert.deepEqual(synonymsOf("table"), []);
 
@@ -53,7 +54,7 @@ test("synonyms find pages by the words the docs use, below a page that uses the 
     { path: "plugins/track-changes.md", text: "---\ntitle: Track Changes Plugin\n---\n# Track Changes\n\nSuggestions you accept or reject." },
     { path: "toast.md", text: "---\ntitle: Toast\n---\n# Toast\n\nNotifications." },
   ]);
-  assert.equal(searchDocs(index, "wysiwyg")[0]?.path, "/docs/editor");
+  assert.equal(searchDocs(index, "rte")[0]?.path, "/docs/editor");
   assert.equal(searchDocs(index, "realtime multiplayer")[0]?.path, "/docs/plugins/collaboration");
   assert.equal(searchDocs(index, "redline")[0]?.path, "/docs/plugins/track-changes");
   // "yjs" is on the collaboration page itself and is also a synonym of collaboration: still one result, first.
