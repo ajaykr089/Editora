@@ -200,6 +200,61 @@ describe('roles', () => {
     expect(refused).toEqual([]);
   });
 
+  // Found by the load test: y-websocket sends a change made right after reconnecting before the changes made offline.
+  it("keeps a reviewer's offline suggestions when they suggest more right after reconnecting", async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>The fox.</p>');
+    const rita = join('doc', await token('reviewer', 'Rita'));
+    await rita.synced;
+    await until(() => html(rita.doc) === '<p>The fox.</p>');
+    rita.provider.disconnect();
+    write(rita, `<p>The ${ins('Rita', 'red ')}fox.</p>`);
+    rita.provider.on('status', ({ status }: { status: string }) => {
+      if (status === 'connected') write(rita, `<p>The ${ins('Rita', 'red ')}${ins('Rita', 'quick ')}fox.</p>`);
+    });
+    rita.provider.connect();
+    await until(() => html(ed.doc).includes('red') && html(ed.doc).includes('quick'));
+    expect(html(ed.doc)).toBe(html(rita.doc));
+    expect(refused).toEqual([]);
+  });
+
+  it('holds a change that arrives before what it builds on, and never applies it alone', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>The fox.</p>');
+    const rita = join('doc', await token('reviewer', 'Rita'));
+    await rita.synced;
+    // Changes the server never sees, then one built on them, sent on its own.
+    const offline = new Y.Doc();
+    Y.applyUpdate(offline, Y.encodeStateAsUpdate(rita.doc));
+    edit(offline, `<p>The ${ins('Rita', 'red ')}fox.</p>`);
+    const middle = Y.encodeStateVector(offline);
+    edit(offline, `<p>The ${ins('Rita', 'red ')}${ins('Rita', 'quick ')}fox.</p>`);
+    const late = Y.encodeStateAsUpdate(offline, middle);
+    const raw = new WebSocket(`${url}/doc?token=${await token('reviewer', 'Rita')}`);
+    await new Promise((resolve) => raw.once('open', resolve));
+    const closed = new Promise<number>((resolve) => raw.once('close', (code) => resolve(code)));
+    // y-websocket framing: message type 0 (sync), step 2 (update), then the update.
+    const frame = new Uint8Array(late.length + 8);
+    let at = 0;
+    frame[at++] = 0;
+    frame[at++] = 2;
+    let length = late.length;
+    while (length > 127) {
+      frame[at++] = (length & 127) | 128;
+      length >>>= 7;
+    }
+    frame[at++] = length;
+    frame.set(late, at);
+    raw.send(frame.subarray(0, at + late.length));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(refused).toEqual([]);
+    raw.close();
+    await closed;
+    expect(html(ed.doc)).toBe('<p>The fox.</p>');
+  });
+
   it('shows everyone under the name and role their token gives', async () => {
     const a = join('doc', await token('reviewer', 'Rita'));
     const b = join('doc', await token('editor', 'Ed'));
@@ -211,6 +266,48 @@ describe('roles', () => {
     });
     const state = b.provider.awareness.getStates().get(a.doc.clientID) as { user: Record<string, string> };
     expect(state.user).toMatchObject({ name: 'Rita', id: 'rita', role: 'reviewer', color: '#f00' });
+  });
+});
+
+/** A y-websocket sync message (step 2 / update) carrying `update`. */
+function syncFrame(update: Uint8Array): Uint8Array {
+  const frame = new Uint8Array(update.length + 8);
+  let at = 0;
+  frame[at++] = 0;
+  frame[at++] = 2;
+  let length = update.length;
+  while (length > 127) {
+    frame[at++] = (length & 127) | 128;
+    length >>>= 7;
+  }
+  frame[at++] = length;
+  frame.set(update, at);
+  return frame.subarray(0, at + update.length);
+}
+
+describe('leaving', () => {
+  // A busy server reads a change and the close right after it together: the change still counts.
+  it('keeps the changes a client sent just before it closed', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Start.</p>');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (let round = 0; round < 5; round++) {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(ed.doc));
+      const update = edit(doc, `<p>Start.</p><p>Last words ${round}.</p>`);
+      const raw = new WebSocket(`${url}/doc?token=${await token('editor', `Leaver${round}`)}`);
+      await new Promise((resolve) => raw.once('open', resolve));
+      // Let the token check finish, then send and close while the server is busy: both are read in one go.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      raw.send(syncFrame(update));
+      raw.close();
+      const busy = Date.now() + 100;
+      while (Date.now() < busy) {
+        // The server's event loop is held here, as under load.
+      }
+      await until(() => html(ed.doc).includes(`Last words ${round}.`));
+    }
   });
 });
 

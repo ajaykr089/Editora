@@ -9,7 +9,7 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { prepareServerDom } from './dom';
-import { UpdateGate, type GateOptions } from './gate';
+import { UpdateGate, waitsForMissing, type GateOptions } from './gate';
 import type { CollabClaims } from './token';
 
 const MESSAGE_SYNC = 0;
@@ -83,7 +83,13 @@ interface Peer {
   /** Awareness client ids this connection speaks for. */
   awarenessIds: Set<number>;
   window: { start: number; count: number };
+  /** A change that arrived before the items it builds on, waiting for them (see `receiveSync`). */
+  early: { update: Uint8Array; timer: ReturnType<typeof setTimeout> } | null;
 }
+
+/** How long a change may wait for the items it builds on, and how large it may grow meanwhile. */
+const EARLY_WAIT_MS = 30_000;
+const EARLY_MAX_BYTES = 4 * 1024 * 1024;
 
 function readUser(state: unknown): Record<string, unknown> | null {
   return state && typeof state === 'object' ? (state as Record<string, unknown>) : null;
@@ -161,7 +167,7 @@ export class Room {
       connection.close(CLOSE.ROOM_FULL, 'room is full');
       return;
     }
-    this.peers.set(connection, { claims, awarenessIds: new Set(), window: { start: Date.now(), count: 0 } });
+    this.peers.set(connection, { claims, awarenessIds: new Set(), window: { start: Date.now(), count: 0 }, early: null });
     try {
       await this.ready;
     } catch (error) {
@@ -223,15 +229,29 @@ export class Room {
       return;
     }
     if (step !== syncProtocol.messageYjsSyncStep2 && step !== syncProtocol.messageYjsUpdate) throw new Error('unknown sync step');
-    const update = decoding.readVarUint8Array(decoder);
+    let update = decoding.readVarUint8Array(decoder);
+    // After a reconnect, y-websocket sends new changes at once and what it changed while offline only once the server
+    // answers: a change can arrive before the items it builds on. Hold it, with whatever this connection sends next,
+    // until they are here, and check it whole (part of a change cannot be checked, and Yjs would apply the rest later
+    // unchecked).
+    if (peer.early) {
+      clearTimeout(peer.early.timer);
+      update = Y.mergeUpdates([peer.early.update, update]);
+      peer.early = null;
+    }
+    if (waitsForMissing(update, this.doc)) {
+      if (update.byteLength > EARLY_MAX_BYTES) return this.refuse(connection, peer, 'arrives out of order');
+      const timer = setTimeout(() => {
+        if (this.peers.get(connection)?.early?.timer === timer) this.refuse(connection, peer, 'arrives out of order');
+      }, EARLY_WAIT_MS);
+      (timer as { unref?: () => void }).unref?.();
+      peer.early = { update, timer };
+      return;
+    }
     const started = performance.now();
     const verdict = this.gate.check(update, peer.claims);
     this.options.onChecked?.(this.name, peer.claims, (performance.now() - started) / 1000);
-    if (!verdict.ok) {
-      this.options.onRefused?.(this.name, peer.claims, verdict.reason);
-      this.drop(connection, CLOSE.REFUSED, verdict.reason);
-      return;
-    }
+    if (!verdict.ok) return this.refuse(connection, peer, verdict.reason);
     Y.applyUpdate(this.doc, update, connection);
     if (++this.updatesSinceSizeCheck >= 100 || update.byteLength > 64 * 1024) {
       this.updatesSinceSizeCheck = 0;
@@ -290,6 +310,11 @@ export class Room {
     }
   }
 
+  private refuse(connection: Connection, peer: Peer, reason: string): void {
+    this.options.onRefused?.(this.name, peer.claims, reason);
+    this.drop(connection, CLOSE.REFUSED, reason);
+  }
+
   private drop(connection: Connection, code: number, reason: string): void {
     this.disconnect(connection);
     try {
@@ -304,6 +329,7 @@ export class Room {
     const peer = this.peers.get(connection);
     if (!peer) return;
     this.peers.delete(connection);
+    if (peer.early) clearTimeout(peer.early.timer);
     if (peer.awarenessIds.size) awarenessProtocol.removeAwarenessStates(this.awareness, Array.from(peer.awarenessIds), null);
     if (this.peers.size === 0) void this.flush();
   }

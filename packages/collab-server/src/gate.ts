@@ -83,6 +83,39 @@ export function addsNothing(update: Uint8Array, doc: Y.Doc): boolean {
   return true;
 }
 
+/**
+ * Whether `update` builds on items `doc` does not have yet, so it could not be applied whole. y-websocket sends new
+ * changes as soon as it reconnects, before the changes it made while offline (those follow once the server answers
+ * its first message): a change like that is not wrong, only early.
+ */
+export function waitsForMissing(update: Uint8Array, doc: Y.Doc): boolean {
+  const { structs, ds } = Y.decodeUpdate(update);
+  const known = new Map<number, number>();
+  const state = (client: number) => known.get(client) ?? Y.getState(doc.store, client);
+  const has = (id: Y.ID | null | undefined) => !id || id.clock < state(id.client);
+  let waiting = structs.filter((struct) => !(struct instanceof Y.Skip));
+  // Items may depend on items of other clients later in the same update: settle until nothing more can be placed.
+  for (let progress = true; waiting.length && progress; ) {
+    progress = false;
+    const next: typeof waiting = [];
+    for (const struct of waiting) {
+      const { client, clock } = struct.id;
+      const parent = struct instanceof Y.Item && struct.parent && typeof struct.parent === 'object' && 'client' in struct.parent ? (struct.parent as Y.ID) : null;
+      const ready = clock <= state(client) && (!(struct instanceof Y.Item) || (has(struct.origin) && has(struct.rightOrigin) && has(parent)));
+      if (ready) {
+        known.set(client, Math.max(state(client), clock + struct.length));
+        progress = true;
+      } else next.push(struct);
+    }
+    waiting = next;
+  }
+  if (waiting.length) return true;
+  for (const [client, ranges] of ds.clients as DeleteRanges) {
+    for (const range of ranges) if (range.clock + range.len > state(client)) return true;
+  }
+  return false;
+}
+
 function rootNameOf(type: Y.AbstractType<unknown>, names: Map<Y.AbstractType<unknown>, string>): string | null {
   let current: Y.AbstractType<unknown> = type;
   for (let guard = 0; guard < 10_000; guard++) {

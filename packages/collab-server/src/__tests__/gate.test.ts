@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { UpdateGate } from '../gate';
+import { UpdateGate, waitsForMissing } from '../gate';
 import { claims, client, del, edit, html, ins } from './helpers';
 
 const editor = claims('editor', 'Ed');
@@ -218,5 +218,32 @@ describe('update gate', () => {
       expect(write((m) => m.set('r/3/x', { id: 'x', author: { id: 'rita', name: 'Rita' }, text: 'reply', createdAt: '' }))).toEqual({ ok: true });
       expect(write((m) => m.set('t/1', thread('1', { id: 'rita', name: 'Rita' }, { text: 'edited' })))).toEqual({ ok: true });
     });
+  });
+});
+
+describe('waitsForMissing', () => {
+  it('tells a change that builds on items the server lacks from one it can apply', () => {
+    const server = new Y.Doc();
+    const ed = client(server);
+    Y.applyUpdate(server, edit(ed, '<p>The fox.</p>'));
+    const first = edit(ed, '<p>The red fox.</p>');
+    const second = edit(ed, '<p>The red quick fox.</p>');
+    expect(waitsForMissing(first, server)).toBe(false);
+    expect(waitsForMissing(second, server)).toBe(true);
+    expect(waitsForMissing(Y.mergeUpdates([first, second]), server)).toBe(false);
+    expect(waitsForMissing(Y.mergeUpdates([second, first]), server)).toBe(false);
+  });
+
+  it('waits for deletions of items the server lacks', () => {
+    const server = new Y.Doc();
+    const ed = client(server);
+    Y.applyUpdate(server, edit(ed, '<p>The fox.</p>'));
+    const added = edit(ed, '<p>The red fox.</p>');
+    const before = Y.encodeStateVector(ed);
+    edit(ed, '<p>The fox.</p>');
+    const deletion = Y.encodeStateAsUpdate(ed, before);
+    expect(waitsForMissing(deletion, server)).toBe(true);
+    Y.applyUpdate(server, added);
+    expect(waitsForMissing(deletion, server)).toBe(false);
   });
 });
