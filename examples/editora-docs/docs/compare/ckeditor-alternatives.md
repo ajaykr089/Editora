@@ -32,9 +32,9 @@ This page is on Editora's own docs, and Editora is one of the options. We say wh
 
 [Editora](../intro.md) matches CKEditor's "complete editor" approach under an **MIT license, with no key, no logo and no editor-load pricing**. The features CKEditor sells in its Collaboration add-on are free here: [comments](../plugins/comments.md), track changes, version diff and approvals ([plugin list](../editor/plugins/index.md)), plus real-time co-editing over Yjs through the [collaboration plugin](../guide/features.md#collaboration-and-quality) with a server you run. [Word import and export](../content-tools/docx.md) and [PDF/UA export](../content-tools/pdf.md) are free packages too. It works in React and, as a web component, anywhere.
 
-**Migrating from CKEditor 5**: CKEditor stores HTML, so content loads as it is. Map each CKEditor plugin you use to an Editora plugin from the [plugin directory](../plugins/plugin-directory.md).
+**Migrating from CKEditor 5**: CKEditor stores HTML, so content loads as it is. Map each CKEditor plugin you use to an Editora plugin from the [plugin directory](../plugins/plugin-directory.md). If you would rather have it done for you, the maintainer takes on migrations as paid work, [quoted per job](../support.md#paid-help-for-your-team).
 
-**Where CKEditor is better**: a hosted collaboration backend, mature co-editing with conflict handling built over many years, enterprise support, and very large adoption. Editora is young, and its community is small.
+**Where CKEditor is better**: a hosted collaboration backend, mature co-editing with conflict handling built over many years, enterprise support, and very large adoption. Editora is young, its community is small, and paid help comes from one maintainer rather than a support team.
 
 ## TinyMCE
 

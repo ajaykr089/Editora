@@ -1,0 +1,23 @@
+// Cloudflare Workers settings for mcp.editorakit.dev, the hosted Editora MCP server.
+// Build: npm ci && npm run build (in sites/mcp). Deploy: npx wrangler deploy.
+{
+  "name": "editorakit-mcp",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // Built by scripts/build.mjs: the copy index, component sources and docs. The Worker reads them through
+    // the binding; run_worker_first keeps them from being served at their own addresses.
+    "directory": "./dist/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      // Any number unique to this account; it names the counter.
+      "namespace_id": "4101",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": true }
+}

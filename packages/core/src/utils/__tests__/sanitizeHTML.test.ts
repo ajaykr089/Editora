@@ -67,6 +67,12 @@ describe('sanitizeHTML', () => {
     expect(sanitizeHTML(html)).toBe(html);
   });
 
+  it("keeps a list item's own number and an item that only holds a deeper list", () => {
+    const html = '<ol><li style="list-style-type: none"><ol><li>deep</li></ol></li><li value="1">next</li></ol>';
+    expect(sanitizeHTML(html)).toBe(html);
+    expect(sanitizeInputHTML(html)).toBe(html);
+  });
+
   it('passes html through unmodified when sanitize is explicitly disabled', () => {
     const html = '<script>alert(1)</script>';
     const result = sanitizeHTML(html, { sanitize: false });
@@ -220,5 +226,42 @@ describe('media manager output', () => {
     expect(result).toContain('class="rte-media rte-gallery"');
     expect(result).toContain('grid-template-columns');
     expect(result).toContain('<figcaption');
+  });
+});
+
+describe('formulas', () => {
+  it('keeps them only on the editor input path: sanitizeHTML() and paste still remove SVG and MathML', () => {
+    const html = '<p>a<svg><path d="M0 0"></path></svg><math><mi>x</mi></math></p>';
+    expect(sanitizeHTML(html)).not.toMatch(/<svg|<math|<path/);
+    expect(sanitizePastedHTML(html)).not.toMatch(/<svg|<math|<path/);
+    expect(sanitizeInputHTML(html)).toMatch(/<svg/);
+    // A page's own allowlist is used as given.
+    expect(sanitizeInputHTML(html, { allowedTags: ['p'] })).not.toMatch(/<svg|<math/);
+  });
+
+  it('keeps a MathML formula through the input sanitizer', () => {
+    const html =
+      '<p><span class="math-formula" data-math-format="mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow></math></span></p>';
+    const out = sanitizeInputHTML(html);
+    expect(out).toContain('<mfrac><mi>a</mi><mi>b</mi></mfrac>');
+    expect(out).toContain('display="inline"');
+  });
+
+  it('keeps everything KaTeX writes for a LaTeX formula', async () => {
+    const katex = (await import('katex')).default;
+    const rendered = katex.renderToString('\\sqrt{x} + \\overrightarrow{AB}', { throwOnError: false });
+    const out = sanitizeInputHTML(`<p><span class="math-formula">${rendered}</span></p>`);
+    expect(out).toContain('<annotation encoding="application/x-tex">');
+    expect(out).toMatch(/<svg[^>]*viewBox=/);
+    expect(out).toMatch(/<path d="M/);
+    expect(out.match(/<svg/g)?.length).toBe(rendered.match(/<svg/g)?.length);
+  });
+
+  it('still drops scripts and handlers inside math and svg', () => {
+    const html =
+      '<math><mi onclick="alert(1)">x</mi><mtext><img src=x onerror="alert(1)"></mtext></math>' +
+      '<svg><script>alert(1)</script><foreignObject><p>x</p></foreignObject><use href="#a"></use><path d="M0 0" onload="alert(1)"></path></svg>';
+    const out = sanitizeInputHTML(html);
+    expect(out).not.toMatch(/onclick|onerror|onload|<script|foreignObject|<use/i);
   });
 });

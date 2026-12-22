@@ -1,5 +1,11 @@
 # @editora/media-manager
 
+## 1.1.6
+
+### Patch Changes
+
+- df380f3: The README and homepage shown on npm point at the current sites: editorakit.dev, docs.editorakit.dev and storybook.editorakit.dev. npm shows a package's README and homepage as they were when it was last published, so these still linked to the old Netlify addresses. No code changes.
+
 ## 1.1.5
 
 ### Patch Changes

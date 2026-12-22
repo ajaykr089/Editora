@@ -2,6 +2,9 @@ import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { COMMON_ENGLISH_WORDS } from './englishDictionary';
 import { getSuggestions as rankSuggestions } from './suggestions';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Spell Check Plugin - Native Implementation
@@ -124,7 +127,7 @@ function consumeCommandEditorContextEditor(): HTMLElement | null {
 function ensureSpellCheckStyles(): void {
   let style = document.getElementById(SPELLCHECK_STYLE_ID) as HTMLStyleElement | null;
   if (!style) {
-    style = document.createElement('style');
+    style = createStyleElement();
     style.id = SPELLCHECK_STYLE_ID;
     document.head.appendChild(style);
   }
@@ -795,7 +798,7 @@ const findActiveEditor = (): HTMLElement | null => {
   }
 
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -1087,7 +1090,7 @@ function showSpellCheckContextMenu(x: number, y: number, word: string, suggestio
   };
   menu.appendChild(addToDict);
   
-  document.body.appendChild(menu);
+  mountOverlay(menu);
 
   const menuRect = menu.getBoundingClientRect();
   const maxLeft = window.innerWidth - menuRect.width - 8;
@@ -1184,7 +1187,7 @@ function updateSidePanel(precomputedIssues?: SpellCheckIssue[]): void {
         <h3 class="rte-spellcheck-title">Spell Check</h3>
         <p class="rte-spellcheck-subtitle">Review suggestions and resolve issues quickly</p>
       </div>
-      <button class="rte-spellcheck-close" aria-label="Close spell check panel">✕</button>
+      <button type="button" class="rte-spellcheck-close" aria-label="Close spell check panel">✕</button>
     </div>
     
     <div class="rte-spellcheck-stats">

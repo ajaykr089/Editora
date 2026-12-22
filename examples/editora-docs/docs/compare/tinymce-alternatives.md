@@ -33,7 +33,7 @@ This page is on Editora's own docs, and Editora is one of the options. We say wh
 
 [Editora](../intro.md) is the closest like-for-like swap: a **finished editor with a toolbar**, but **MIT with no key and no load limits**. Tables, media manager, find and replace, [comments](../plugins/comments.md), track changes, version diff, approval workflow and PII redaction are free [plugins](../editor/plugins/index.md). See [each TinyMCE premium plugin and its free equivalent](./tinymce-premium-plugins-free-alternatives.md). [Word import and export](../content-tools/docx.md), [PDF export](../content-tools/pdf.md) and [Word paste cleanup](../content-tools/paste-cleaner.md) are free packages. It works in React and, as a web component, in any framework or plain HTML.
 
-**Weaker than TinyMCE at**: maturity, community size (about a thousand npm downloads a week compared with TinyMCE's 1.6 million), third-party integrations and paid support. **Moving from TinyMCE**: both use HTML, so stored content loads as it is. Start with the [quick start](../getting-started/quick-start.md).
+**Weaker than TinyMCE at**: maturity, community size (about a thousand npm downloads a week compared with TinyMCE's 1.6 million), third-party integrations and a vendor support team. **Moving from TinyMCE**: both use HTML, so stored content loads as it is. Start with the [quick start](../getting-started/quick-start.md), or have the move done for you as paid work, [quoted per job](../support.md#paid-help-for-your-team).
 
 ## CKEditor 5
 

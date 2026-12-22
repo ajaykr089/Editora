@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Text Alignment Plugin - Native Implementation
@@ -156,7 +157,7 @@ export const setTextAlignmentCommand = (alignment?: string) => {
   if (!validAlignments.includes(alignment)) return false;
 
   // Get current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0).cloneRange();
@@ -233,7 +234,7 @@ export const TextAlignmentPlugin = (): Plugin => ({
         { label: 'Right', value: 'right' },
         { label: 'Justify', value: 'justify' }
       ],
-      icon: '<svg width="24" height="24" focusable="false"><path d="M5 5h14c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 1 1 0-2Zm0 4h8c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 1 1 0-2Zm0 8h8c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 0 1 0-2Zm0-4h14c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 0 1 0-2Z" fill-rule="evenodd"></path></svg>'
+      icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M5 5h14c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 1 1 0-2Zm0 4h8c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 1 1 0-2Zm0 8h8c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 0 1 0-2Zm0-4h14c.6 0 1 .4 1 1s-.4 1-1 1H5a1 1 0 0 1 0-2Z" fill-rule="evenodd"></path></svg>'
     }
   ],
 

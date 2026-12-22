@@ -2,6 +2,9 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Code Sample Plugin - Native Implementation
@@ -41,7 +44,7 @@ function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement
 
 // ===== Multi-Instance Helper =====
 const findActiveEditor = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -72,7 +75,7 @@ const isDarkThemeContext = (): boolean => {
   const editor = findActiveEditor();
   if (editor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -181,7 +184,7 @@ function createCodeSampleDialog(
     align-items: center;
     justify-content: center;
     z-index: 10000;
-    animation: fadeIn 160ms ease-out;
+    animation: rte-code-sample-fade-in 160ms ease-out;
   `;
 
   const dialog = document.createElement('div');
@@ -196,7 +199,7 @@ function createCodeSampleDialog(
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    animation: slideUp 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+    animation: rte-code-sample-slide-up 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
   `;
 
   // Header
@@ -213,7 +216,7 @@ function createCodeSampleDialog(
     <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};">
       ${isEditing ? 'Edit Code Sample' : 'Insert Code Sample'}
     </h2>
-    <button class="rte-code-close-btn" style="background: none; border: none; font-size: 28px; color: ${palette.mutedText}; cursor: pointer; padding: 0; width: 32px; height: 32px;">×</button>
+    <button type="button" class="rte-code-close-btn" style="background: none; border: none; font-size: 28px; color: ${palette.mutedText}; cursor: pointer; padding: 0; width: 32px; height: 32px;">×</button>
   `;
 
   // Body
@@ -290,7 +293,7 @@ function createCodeSampleDialog(
     gap: 12px;
   `;
   footer.innerHTML = `
-    <button class="rte-code-cancel-btn" style="
+    <button type="button" class="rte-code-cancel-btn" style="
       padding: 10px 16px;
       border: none;
       border-radius: 4px;
@@ -300,7 +303,7 @@ function createCodeSampleDialog(
       background: ${palette.cancelBg};
       color: ${palette.cancelText};
     ">Cancel</button>
-    <button class="rte-code-save-btn" style="
+    <button type="button" class="rte-code-save-btn" style="
       padding: 10px 16px;
       border: none;
       border-radius: 4px;
@@ -396,14 +399,14 @@ function createCodeSampleDialog(
 
   // Add keyframe animations
   if (!document.getElementById('rte-code-sample-animations')) {
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = 'rte-code-sample-animations';
     style.textContent = `
-      @keyframes fadeIn {
+      @keyframes rte-code-sample-fade-in {
         from { opacity: 0; }
         to { opacity: 1; }
       }
-      @keyframes slideUp {
+      @keyframes rte-code-sample-slide-up {
         from { transform: translateY(20px); opacity: 0; }
         to { transform: translateY(0); opacity: 1; }
       }
@@ -412,7 +415,7 @@ function createCodeSampleDialog(
   }
 
   activeDialog = overlay;
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   setTimeout(() => textarea.focus(), 100);
 
   return overlay;
@@ -430,7 +433,7 @@ const CODE_BLOCK_SELECTOR = 'pre.rte-code-block, pre[data-type="code-block"]';
 function injectCodeBlockStyles(): void {
   if (document.getElementById('rte-code-sample-block-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-code-sample-block-styles';
   style.textContent = `
     pre.rte-code-block[data-lang]::after {
@@ -590,9 +593,9 @@ async function copyToClipboard(text: string): Promise<boolean> {
   textarea.value = text;
   textarea.setAttribute('readonly', '');
   textarea.style.cssText = 'position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none;';
-  document.body.appendChild(textarea);
+  mountOverlay(textarea);
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
   textarea.select();
 
@@ -638,7 +641,7 @@ function ensureCopyButton(): HTMLButtonElement {
     }, 2000);
   });
 
-  document.body.appendChild(button);
+  mountOverlay(button);
   copyButton = button;
   return button;
 }
@@ -710,7 +713,7 @@ function insertCodeBlock() {
 
   // Save the current selection range before opening the dialog
   let savedRange: Range | null = null;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0 && editor.contains(selection.getRangeAt(0).commonAncestorContainer)) {
     savedRange = selection.getRangeAt(0).cloneRange();
   }
@@ -754,7 +757,7 @@ function insertCodeBlock() {
     const newRange = document.createRange();
     newRange.setStartAfter(pre);
     newRange.collapse(true);
-    const liveSelection = window.getSelection();
+    const liveSelection = activeSelection();
     liveSelection?.removeAllRanges();
     liveSelection?.addRange(newRange);
 
@@ -791,7 +794,7 @@ export const CodeSamplePlugin = (): Plugin => ({
     {
       label: "Insert Code",
       command: "insertCodeBlock",
-      icon: '<svg width="24" height="26" focusable="false"><path d="M7.1 11a2.8 2.8 0 0 1-.8 2 2.8 2.8 0 0 1 .8 2v1.7c0 .3.1.6.4.8.2.3.5.4.8.4.3 0 .4.2.4.4v.8c0 .2-.1.4-.4.4-.7 0-1.4-.3-2-.8-.5-.6-.8-1.3-.8-2V15c0-.3-.1-.6-.4-.8-.2-.3-.5-.4-.8-.4a.4.4 0 0 1-.4-.4v-.8c0-.2.2-.4.4-.4.3 0 .6-.1.8-.4.3-.2.4-.5.4-.8V9.3c0-.7.3-1.4.8-2 .6-.5 1.3-.8 2-.8.3 0 .4.2.4.4v.8c0 .2-.1.4-.4.4-.3 0-.6.1-.8.4-.3.2-.4.5-.4.8V11Zm9.8 0V9.3c0-.3-.1-.6-.4-.8-.2-.3-.5-.4-.8-.4a.4.4 0 0 1-.4-.4V7c0-.2.1-.4.4-.4.7 0 1.4.3 2 .8.5.6.8 1.3.8 2V11c0 .3.1.6.4.8.2.3.5.4.8.4.2 0 .4.2.4.4v.8c0 .2-.2.4-.4.4-.3 0-.6.1-.8.4-.3.2-.4.5-.4.8v1.7c0 .7-.3 1.4-.8 2-.6.5-1.3.8-2 .8a.4.4 0 0 1-.4-.4v-.8c0-.2.1-.4.4-.4.3 0 .6-.1.8-.4.3-.2.4-.5.4-.8V15a2.8 2.8 0 0 1 .8-2 2.8 2.8 0 0 1-.8-2Zm-3.3-.4c0 .4-.1.8-.5 1.1-.3.3-.7.5-1.1.5-.4 0-.8-.2-1.1-.5-.4-.3-.5-.7-.5-1.1 0-.5.1-.9.5-1.2.3-.3.7-.4 1.1-.4.4 0 .8.1 1.1.4.4.3.5.7.5 1.2ZM12 13c.4 0 .8.1 1.1.5.4.3.5.7.5 1.1 0 1-.1 1.6-.5 2a3 3 0 0 1-1.1 1c-.4.3-.8.4-1.1.4a.5.5 0 0 1-.5-.5V17a3 3 0 0 0 1-.2l.6-.6c-.6 0-1-.2-1.3-.5-.2-.3-.3-.7-.3-1 0-.5.1-1 .5-1.2.3-.4.7-.5 1.1-.5Z" fill-rule="evenodd"></path></svg>',
+      icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M7.1 11a2.8 2.8 0 0 1-.8 2 2.8 2.8 0 0 1 .8 2v1.7c0 .3.1.6.4.8.2.3.5.4.8.4.3 0 .4.2.4.4v.8c0 .2-.1.4-.4.4-.7 0-1.4-.3-2-.8-.5-.6-.8-1.3-.8-2V15c0-.3-.1-.6-.4-.8-.2-.3-.5-.4-.8-.4a.4.4 0 0 1-.4-.4v-.8c0-.2.2-.4.4-.4.3 0 .6-.1.8-.4.3-.2.4-.5.4-.8V9.3c0-.7.3-1.4.8-2 .6-.5 1.3-.8 2-.8.3 0 .4.2.4.4v.8c0 .2-.1.4-.4.4-.3 0-.6.1-.8.4-.3.2-.4.5-.4.8V11Zm9.8 0V9.3c0-.3-.1-.6-.4-.8-.2-.3-.5-.4-.8-.4a.4.4 0 0 1-.4-.4V7c0-.2.1-.4.4-.4.7 0 1.4.3 2 .8.5.6.8 1.3.8 2V11c0 .3.1.6.4.8.2.3.5.4.8.4.2 0 .4.2.4.4v.8c0 .2-.2.4-.4.4-.3 0-.6.1-.8.4-.3.2-.4.5-.4.8v1.7c0 .7-.3 1.4-.8 2-.6.5-1.3.8-2 .8a.4.4 0 0 1-.4-.4v-.8c0-.2.1-.4.4-.4.3 0 .6-.1.8-.4.3-.2.4-.5.4-.8V15a2.8 2.8 0 0 1 .8-2 2.8 2.8 0 0 1-.8-2Zm-3.3-.4c0 .4-.1.8-.5 1.1-.3.3-.7.5-1.1.5-.4 0-.8-.2-1.1-.5-.4-.3-.5-.7-.5-1.1 0-.5.1-.9.5-1.2.3-.3.7-.4 1.1-.4.4 0 .8.1 1.1.4.4.3.5.7.5 1.2ZM12 13c.4 0 .8.1 1.1.5.4.3.5.7.5 1.1 0 1-.1 1.6-.5 2a3 3 0 0 1-1.1 1c-.4.3-.8.4-1.1.4a.5.5 0 0 1-.5-.5V17a3 3 0 0 0 1-.2l.6-.6c-.6 0-1-.2-1.3-.5-.2-.3-.3-.7-.3-1 0-.5.1-1 .5-1.2.3-.4.7-.5 1.1-.5Z" fill-rule="evenodd"></path></svg>',
       shortcut: "Mod-Alt-e",
     },
   ],

@@ -52,8 +52,10 @@
 }
 /* Rich Text Editor - Base Theme Variables and Styles */
 
-/* CSS Custom Properties for Theming */
-:root {
+/* CSS Custom Properties for Theming. :host as well, for a stylesheet in a shadow root (an editor inside a web
+   component): :root matches nothing there, so every rule built on these properties lost its value. */
+:root,
+:host {
   /* Colors */
   --rte-color-primary: #007bff;
   --rte-color-primary-hover: #0056b3;
@@ -188,6 +190,12 @@
   transition: background-color var(--rte-transition-fast), color var(--rte-transition-fast);
   font-size: 14px;
   line-height: 1;
+}
+
+/* Grouped buttons stay 2px shorter than a lone one, as in default.css, so a group's 1px frame lines up
+   with the 2rem buttons beside it. */
+.rte-toolbar-group-items .rte-toolbar-button {
+  height: calc(2rem - 2px);
 }
 
 .rte-toolbar-button[data-command="setBlockType"] {

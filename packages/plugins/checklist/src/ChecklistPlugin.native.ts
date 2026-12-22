@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * ChecklistPlugin - Native implementation for interactive todo lists
@@ -68,7 +69,7 @@ const findActiveEditor = (): HTMLElement | null => {
   }
 
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -104,7 +105,7 @@ const getElementFromNode = (node: Node | null): HTMLElement | null => {
 };
 
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   return editor.contains(range.commonAncestorContainer) ? range : null;
@@ -133,7 +134,7 @@ const placeCaretAtEnd = (element: HTMLElement, editor: HTMLElement): void => {
     return;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -195,7 +196,7 @@ const placeCaretAtStart = (element: HTMLElement, editor: HTMLElement): void => {
     return;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -445,7 +446,7 @@ const wrapLooseRootContent = (editor: HTMLElement, range: Range): void => {
     // Offsets no longer valid; leave the range as the DOM adjusted it.
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     selection.removeAllRanges();
     selection.addRange(range);
@@ -553,7 +554,7 @@ export const ChecklistPlugin = (): Plugin => {
           if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
           if (event.defaultPrevented) return;
 
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (!selection || selection.rangeCount === 0) return;
 
           const range = selection.getRangeAt(0);

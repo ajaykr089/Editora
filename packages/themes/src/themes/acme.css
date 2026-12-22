@@ -252,8 +252,8 @@
   color: #0f4f4a;
 }
 
-[data-theme="acme"] .floating-toolbar,
-.editora-theme-acme .floating-toolbar {
+[data-theme="acme"] .rte-floating-toolbar,
+.editora-theme-acme .rte-floating-toolbar {
   --rte-floating-toolbar-bg: #ffffff;
   --rte-floating-toolbar-border: #c3d3e5;
   --rte-floating-toolbar-text: #334155;

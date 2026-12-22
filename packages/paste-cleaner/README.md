@@ -2,12 +2,16 @@
 
 Clean what people paste into your editor. Content from Word, Google Docs, Google Sheets, Excel, Pages, TextEdit,
 web pages and VS Code comes out as plain semantic HTML with **real lists, headings and tables**, and Markdown or plain
-text gets structure too. Works with any editor; no dependencies; about 11 kB gzipped.
+text gets structure too. Works with any editor; no dependencies; about 13 kB gzipped.
 
 ```js
 import { cleanPaste } from '@editora/paste-cleaner';
 
-const { html, source, warnings } = cleanPaste({ html: clipboardHtml, text: clipboardText });
+const { html, source, warnings } = cleanPaste({
+  html: clipboardData.getData('text/html'),
+  text: clipboardData.getData('text/plain'),
+  rtf: clipboardData.getData('text/rtf'), // optional: gives Word's pictures their data
+});
 // source: 'word' | 'word-online' | 'google-docs' | 'google-sheets' | 'excel' | 'apple' | 'web' | 'vscode' | 'markdown' | 'plain' ...
 ```
 
@@ -15,9 +19,10 @@ const { html, source, warnings } = cleanPaste({ html: clipboardHtml, text: clipb
 
 | From | Problem | Result |
 | --- | --- | --- |
-| Word | Lists are flat paragraphs with `mso-list` styles and fake `·` bullets | Nested `<ul>`/`<ol>`, with bullet vs number from Word's own list definitions |
+| Word | Lists are flat paragraphs with `mso-list` styles and fake `·` bullets | Nested `<ul>`/`<ol>`, with bullet vs number from Word's own list definitions, the numbers Word showed (`start`), paragraphs that continue an item kept in it, and skipped levels kept as depth |
 | Word | `<o:p>`, `Mso*` classes, VML shapes, blank-line paragraphs, tracked changes | Removed; tracked changes accepted |
-| Word | Images point at `file:///C:/.../clip_image001.png` | Dropped and reported in `warnings` / `images` |
+| Word | Images point at `file:///C:/.../clip_image001.png` | With `rtf` given: the pictures themselves, read from the clipboard's RTF copy. Without it: dropped and reported in `warnings` / `images` |
+| Word | `<b style="mso-bidi-font-weight:normal">` (bold, marked normal only for right-to-left text) | Kept bold |
 | Word for the web | Every list item is its own list | One nested list |
 | Google Docs | The whole paste is wrapped in `<b style="font-weight:normal">`; bold and italic are inline styles | Wrapper removed; `<strong>`, `<em>`, `<u>`, `<s>`, `<sup>`, `<sub>` |
 | Google Docs | Nested lists sit directly inside the parent list; links go through `google.com/url?q=` | Proper nesting; the real link |
@@ -28,8 +33,12 @@ const { html, source, warnings } = cleanPaste({ html: clipboardHtml, text: clipb
 | Markdown | `## Heading`, `- lists`, tables, code fences shown as literal text | Headings, nested lists, task lists, tables, code blocks, links, images |
 
 Everything is sanitized against an allow-list: no scripts, event handlers, `javascript:`/`data:` links, frames, forms,
-SVG or style sheets get through. Only `href`, `src`, `alt`, `width`/`height`, `colspan`/`rowspan`, `start` and (when
-kept) `text-align` and colours survive.
+SVG or style sheets get through. Only `href`, `src`, `alt`, `width`/`height`, `colspan`/`rowspan`, `start`, `value` (on
+list items), `list-style-type: none` (on an item that only holds a deeper list) and (when kept) `text-align` and
+colours survive.
+
+The paste handlers below (`attachPasteCleaner`, the Editora plugin) read the RTF themselves, and only when the HTML
+points at local files.
 
 ## Any contenteditable
 

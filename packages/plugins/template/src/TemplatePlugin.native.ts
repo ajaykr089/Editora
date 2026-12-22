@@ -2,6 +2,9 @@ import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import DOMPurify from 'dompurify';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Template Plugin - Native Implementation
@@ -264,7 +267,7 @@ function createTemplateDialog(editorContent?: HTMLElement | null): void {
   renderDialogContent();
 
   overlayElement.appendChild(dialogElement);
-  document.body.appendChild(overlayElement);
+  mountOverlay(overlayElement);
   attachDialogKeyboardListeners();
   injectTemplateDialogStyles();
 }
@@ -291,7 +294,7 @@ function removeDialogKeyboardListeners(): void {
 // Include `.dark` when it's applied inside the editor root (e.g. React)
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const anchorNode = selection.anchorNode;
   const anchorElement =
@@ -329,7 +332,7 @@ function renderDialogContent(): void {
   dialogElement.innerHTML = `
     <div class="rte-dialog-header">
       <h2>Insert Template</h2>
-      <button class="rte-dialog-close" aria-label="Close">✕</button>
+      <button type="button" class="rte-dialog-close" aria-label="Close">✕</button>
     </div>
 
     <div class="rte-dialog-body">
@@ -345,7 +348,7 @@ function renderDialogContent(): void {
       <!-- Category Tabs -->
       <div class="rte-tabs">
         ${categories.map(cat => `
-          <button class="rte-tab ${selectedCategory === cat ? 'active' : ''}" data-category="${cat}">
+          <button type="button" class="rte-tab ${selectedCategory === cat ? 'active' : ''}" data-category="${cat}">
             ${cat}
           </button>
         `).join('')}
@@ -386,8 +389,8 @@ function renderDialogContent(): void {
     </div>
 
     <div class="rte-dialog-footer">
-      <button class="rte-button-secondary rte-cancel-btn">Cancel</button>
-      <button class="rte-button-primary rte-insert-btn" ${!selectedTemplate ? 'disabled' : ''}>
+      <button type="button" class="rte-button-secondary rte-cancel-btn">Cancel</button>
+      <button type="button" class="rte-button-primary rte-insert-btn" ${!selectedTemplate ? 'disabled' : ''}>
         ${insertMode === 'insert' ? 'Insert' : 'Replace'}
       </button>
     </div>
@@ -410,8 +413,8 @@ function renderWarningDialog(): void {
       <p>This will replace your current document content. Continue?</p>
     </div>
     <div class="rte-dialog-footer">
-      <button class="rte-button-secondary rte-cancel-warning-btn">Cancel</button>
-      <button class="rte-button-primary rte-confirm-replace-btn">Replace</button>
+      <button type="button" class="rte-button-secondary rte-cancel-warning-btn">Cancel</button>
+      <button type="button" class="rte-button-primary rte-confirm-replace-btn">Replace</button>
     </div>
   `;
 
@@ -601,7 +604,7 @@ function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement
 }
 
 function insertTemplateAtCursor(template: Template): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const editor = resolveEditorForTemplate();
@@ -704,7 +707,7 @@ function closeDialog(): void {
  */
 function openTemplateDialog(context?: any): void {
   // Save current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     savedRange = selection.getRangeAt(0).cloneRange();
   } else {
@@ -734,7 +737,7 @@ function injectTemplateDialogStyles() {
   if (typeof document === 'undefined') return;
   const styleId = 'template-plugin-dialog-styles';
   if (document.getElementById(styleId)) return;
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
     .rte-dialog-overlay {

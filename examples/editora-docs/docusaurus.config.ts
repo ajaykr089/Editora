@@ -333,6 +333,7 @@ const config: Config = {
             { label: "Releases", href: "https://github.com/ajaykr089/Editora/releases" },
             { label: "Why try Editora (dev.to)", href: "https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag" },
             { label: "Contributing", to: "/docs/contributing/overview" },
+            { label: "Getting help", to: "/docs/support" },
             { label: "npm", href: "https://www.npmjs.com/org/editora" },
             { label: "Storybook", href: storybookUrl },
           ],

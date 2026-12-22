@@ -1,0 +1,20 @@
+{
+  "name": "editora-mcp-worker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "mcp.editorakit.dev: the hosted Editora MCP server (Cloudflare Worker).",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev",
+    "test": "node --test test/*.test.js",
+    "check:bundle": "npm run build && wrangler deploy --dry-run --outdir dist/bundle",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

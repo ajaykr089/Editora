@@ -1,5 +1,13 @@
 # @editora/ui-testing
 
+## 0.1.2
+
+### Patch Changes
+
+- df380f3: The README and homepage shown on npm point at the current sites: editorakit.dev, docs.editorakit.dev and storybook.editorakit.dev. npm shows a package's README and homepage as they were when it was last published, so these still linked to the old Netlify addresses. No code changes.
+- Updated dependencies [df380f3]
+  - @editora/ui-core@0.13.2
+
 ## 0.1.1
 
 ### Patch Changes

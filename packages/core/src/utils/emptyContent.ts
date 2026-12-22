@@ -1,3 +1,4 @@
+import { activeSelection } from '../ui/shadowSelection';
 /**
  * The editor's empty state. An editor with a placeholder is kept truly empty (no <p><br></p>) so the
  * `:empty::before` placeholder shows, which means the first keystroke has no block to type into.
@@ -24,7 +25,7 @@ export function ensureParagraphForTyping(root: HTMLElement): void {
   const paragraph = document.createElement('p');
   paragraph.appendChild(document.createElement('br'));
   root.replaceChildren(paragraph);
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   const range = document.createRange();
   range.setStart(paragraph, 0);

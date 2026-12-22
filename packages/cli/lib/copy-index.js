@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { buildEditorIndex } = require("./editor-index");
 
 const SCHEMA = 1;
 const ROOTS = ["ui-core/src", "ui-react/src", "ui-react/blocks"];
@@ -132,6 +133,8 @@ function buildIndex(packagesDir, meta = {}) {
     react,
     blocks,
     files,
+    // The editor's plugins, their options and the editor props, for the MCP editor tools (lib/editor-index.js).
+    editor: buildEditorIndex(packagesDir),
   };
 }
 

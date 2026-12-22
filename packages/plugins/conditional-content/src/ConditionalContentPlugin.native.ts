@@ -1,5 +1,8 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const BLOCK_SELECTOR = '.rte-conditional-block[data-conditional-content="true"]';
@@ -220,7 +223,7 @@ function resolveEditorFromContext(
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -244,7 +247,7 @@ function resolveEditorFromContext(
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!editor.contains(range.commonAncestorContainer)) return null;
@@ -252,7 +255,7 @@ function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
 }
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -378,7 +381,7 @@ function defaultEvaluateCondition(condition: string, context: Record<string, unk
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-conditional-block {
@@ -1046,7 +1049,7 @@ function normalizeOrphanNodesIntoIfBody(block: HTMLElement): void {
 }
 
 function findSelectedConditionalBlock(editor: HTMLElement): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -1566,7 +1569,7 @@ function ensureFloatingToolbar(editor: HTMLElement): HTMLDivElement {
     }
   });
 
-  document.body.appendChild(toolbar);
+  mountOverlay(toolbar, editor);
   floatingToolbarByEditor.set(editor, toolbar);
   return toolbar;
 }
@@ -1751,7 +1754,7 @@ function openConditionalDialog(
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 
   const conditionInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-condition');
   const audienceInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-audience');
@@ -1977,7 +1980,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       }
 
       if ((event.key === 'Backspace' || event.key === 'Delete') && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        const selection = window.getSelection();
+        const selection = activeSelection();
         if (!selection || selection.rangeCount === 0) return;
         const range = selection.getRangeAt(0);
         if (!range.collapsed || !editor.contains(range.commonAncestorContainer)) return;

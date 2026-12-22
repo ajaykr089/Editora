@@ -8,6 +8,8 @@ import type {
   SlashCommandItem,
   SlashCommandsPluginOptions,
 } from './SlashCommands.types';
+import { mountOverlay } from '../../shared/overlayHost';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark';
@@ -66,7 +68,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content instanceof HTMLElement) return content;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement;
@@ -99,7 +101,7 @@ function isBoundaryChar(ch: string | undefined): boolean {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
   if (!editor.contains(range.commonAncestorContainer)) return null;
@@ -107,7 +109,7 @@ function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
 }
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
   selection.removeAllRanges();
   selection.addRange(range);
@@ -246,7 +248,7 @@ function ensurePanel(state: SlashState, options: Required<SlashCommandsPluginOpt
   list.setAttribute('aria-label', options.panelLabel);
 
   panel.appendChild(list);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   state.panel = panel;
   state.list = list;
@@ -377,7 +379,7 @@ function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
     // Fallback below.
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -411,7 +413,7 @@ function insertTextAtSelection(editor: HTMLElement, text: string): boolean {
     // Fallback below.
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -556,7 +558,7 @@ async function selectItemAtIndex(
   const beforeHTML = editor.innerHTML;
   const invocationText = `${state.trigger}${state.query}`;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const replaceRange = state.replaceRange.cloneRange();
@@ -911,7 +913,7 @@ export const SlashCommandsPlugin = (rawOptions: SlashCommandsPluginOptions = {})
         id: 'slashCommands',
         label: 'Slash Commands',
         command: 'openSlashCommands',
-        icon: '<svg width="24" height="24" focusable="false" aria-hidden="true"><path d="M8.7 20a1 1 0 0 1-.7-.3c-.4-.4-.4-1 0-1.4L15.6 5a1 1 0 0 1 1.4 1.4L9.4 19.7a1 1 0 0 1-.7.3Zm7.8 0c-.3 0-.5 0-.7-.3l-1.8-1.8a1 1 0 1 1 1.4-1.4l1.8 1.8a1 1 0 0 1-.7 1.7Zm-9-12a1 1 0 0 1-.7-1.7L8.6 4.5A1 1 0 1 1 10 6L8.2 7.8a1 1 0 0 1-.7.3Z"></path></svg>',
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M8.7 20a1 1 0 0 1-.7-.3c-.4-.4-.4-1 0-1.4L15.6 5a1 1 0 0 1 1.4 1.4L9.4 19.7a1 1 0 0 1-.7.3Zm7.8 0c-.3 0-.5 0-.7-.3l-1.8-1.8a1 1 0 1 1 1.4-1.4l1.8 1.8a1 1 0 0 1-.7 1.7Zm-9-12a1 1 0 0 1-.7-1.7L8.6 4.5A1 1 0 1 1 10 6L8.2 7.8a1 1 0 0 1-.7.3Z"></path></svg>',
       },
     ],
 

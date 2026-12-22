@@ -1,6 +1,9 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Preview Plugin - Native Implementation
@@ -26,7 +29,7 @@ const injectStyles = (): void => {
   const styleId = 'rte-preview-plugin-styles';
   if (document.getElementById(styleId)) return;
   
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
     /* Preview Editor Dialog Styles */
@@ -257,7 +260,7 @@ const injectStyles = (): void => {
  */
 const findActiveEditor = (): HTMLElement | null => {
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -361,7 +364,7 @@ const showPreviewDialog = (): void => {
   header.innerHTML = `
     <h2 id="preview-editor-title">Preview Editor</h2>
     <div class="rte-preview-editor-header-actions">
-      <button class="rte-preview-editor-close-btn" aria-label="Close preview editor">
+      <button type="button" class="rte-preview-editor-close-btn" aria-label="Close preview editor">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
@@ -430,7 +433,7 @@ const showPreviewDialog = (): void => {
   document.addEventListener('keydown', handleEscape);
 
   // Add to DOM
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
 };
 
 export const PreviewPlugin = (): Plugin => ({

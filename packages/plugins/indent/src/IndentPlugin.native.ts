@@ -1,4 +1,5 @@
 import { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Indent Plugin - Native Implementation
@@ -37,7 +38,7 @@ const isBlockElement = (element: HTMLElement): boolean => {
  */
 const findActiveEditor = (): HTMLElement | null => {
   // Try to find editor from current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     let node: Node | null = selection.getRangeAt(0).startContainer;
     while (node && node !== document.body) {
@@ -191,7 +192,7 @@ export const increaseIndent = (): boolean => {
   const editor = findActiveEditor();
   if (!editor) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -223,7 +224,7 @@ export const decreaseIndent = (): boolean => {
   const editor = findActiveEditor();
   if (!editor) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);

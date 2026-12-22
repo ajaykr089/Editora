@@ -59,6 +59,8 @@
   --ifm-global-radius: 7px;
   --ifm-code-border-radius: 5px;
   --ifm-navbar-height: 60px;
+  /* editorakit.dev's content column (its --content); the header and doc pages use it too. */
+  --et-frame-content: 1200px;
   --ifm-table-stripe-background: var(--et-gray-50);
 
   /* ── Custom tokens used across components ─────────────────── */
@@ -107,6 +109,42 @@ html[data-theme="dark"]:not(#\#):not(#\#) {
   backdrop-filter: none;
 }
 
+/* The same header as editorakit.dev: its content in the site's 1200px column instead of across the whole
+   window, on a see-through bar that blurs what scrolls under it. Not while the mobile menu is open: a
+   backdrop-filter makes the navbar the containing block of that fixed panel, which then gets cut to the bar. */
+.navbar__inner {
+  max-width: var(--et-frame-content);
+  margin-inline: auto;
+}
+/* Infima's navbar rule is boosted with :not(#\#):not(#\#), so its colour and shadow are set through its variables. */
+.navbar {
+  --ifm-navbar-shadow: none;
+}
+.navbar:not(.navbar-sidebar--show) {
+  --ifm-navbar-background-color: rgb(247 248 250 / 0.82);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+html[data-theme="dark"] .navbar:not(.navbar-sidebar--show) {
+  --ifm-navbar-background-color: rgb(14 16 21 / 0.8);
+}
+
+/* Doc pages sit in the same column, so the sidebar starts under the logo rather than at the window's edge.
+   Docusaurus marks a doc page on <html>, and sets the sidebar width on :root (this selector outranks it).
+   Only where the sidebar shows (Docusaurus's 997px breakpoint): below it the page already has its own gutter. */
+@media (min-width: 997px) {
+  html.docs-wrapper {
+    --doc-sidebar-width: 260px;
+  }
+  html.docs-wrapper .main-wrapper {
+    width: 100%;
+    max-width: calc(var(--et-frame-content) + 2 * var(--ifm-navbar-padding-horizontal));
+    margin-inline: auto;
+    padding-inline: var(--ifm-navbar-padding-horizontal);
+    box-sizing: border-box;
+  }
+}
+
 .navbar__brand {
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -127,6 +165,29 @@ html[data-theme="dark"]:not(#\#):not(#\#) {
 
 .navbar__search {
   width: 240px;
+}
+
+/* Between the mobile breakpoint and a full-width header the links, the search box and the logo did not fit on
+   one line: the "Editora" title shrank to nothing and Playground wrapped onto a second line. */
+@media (min-width: 997px) and (max-width: 1199px) {
+  .navbar__search {
+    width: 130px;
+  }
+  /* The search plugin sizes its input on its own; at this width it ran under the version menu, and the ⌘K keys
+     would cover the placeholder. The shortcut still works. Infima's width rule is boosted with :not(#\#):not(#\#). */
+  .navbar__search-input:not(#\#):not(#\#) {
+    width: 100%;
+  }
+  .navbar__search [class*="searchHintContainer"] {
+    display: none;
+  }
+  .navbar__item {
+    padding-inline: 0.4rem;
+    white-space: nowrap;
+  }
+  .navbar__brand {
+    flex-shrink: 0;
+  }
 }
 
 .navbar__search-input {

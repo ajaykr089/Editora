@@ -1,5 +1,8 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * EmbedIframePlugin - Native implementation for embedding external content
@@ -121,7 +124,7 @@ function resolveEditorElement(context?: any): HTMLElement | null {
   const commandRoot = (window as any).__editoraCommandEditorRoot;
   if (commandRoot instanceof HTMLElement) return commandRoot;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const root = selectedElement?.closest('[data-editora-editor], .rte-editor, .editora-editor, editora-editor');
@@ -148,7 +151,7 @@ function getContentElementForNode(node: Node | null): HTMLElement | null {
 }
 
 function getSelectionRangeInContent(contentEl: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -246,7 +249,7 @@ function selectIframeObject(object: HTMLElement): void {
     : object.querySelector('iframe');
   iframe?.setAttribute('data-rte-selected-object', 'true');
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -256,7 +259,7 @@ function selectIframeObject(object: HTMLElement): void {
 }
 
 function placeCaretNearRemovedObject(contentEl: HTMLElement, referenceNode: ChildNode | null): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -308,7 +311,7 @@ function deleteSelectedIframeObject(): boolean {
 function injectEmbedObjectSelectionStyles(): void {
   if (document.getElementById('embed-iframe-object-selection-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'embed-iframe-object-selection-styles';
   style.textContent = `
     .rte-selected-embed-object {
@@ -417,7 +420,7 @@ export const EmbedIframePlugin = (): Plugin => {
       {
         label: 'Embed Content',
         command: 'openEmbedIframeDialog',
-        icon: '<svg width="24" height="24" focusable="false"><path d="M19 6V5H5v14h2A13 13 0 0 1 19 6Zm0 1.4c-.8.8-1.6 2.4-2.2 4.6H19V7.4Zm0 5.6h-2.4c-.4 1.8-.6 3.8-.6 6h3v-6Zm-4 6c0-2.2.2-4.2.6-6H13c-.7 1.8-1.1 3.8-1.1 6h3Zm-4 0c0-2.2.4-4.2 1-6H9.6A12 12 0 0 0 8 19h3ZM4 3h16c.6 0 1 .4 1 1v16c0 .6-.4 1-1 1H4a1 1 0 0 1-1-1V4c0-.6.4-1 1-1Zm11.8 9c.4-1.9 1-3.4 1.8-4.5a9.2 9.2 0 0 0-4 4.5h2.2Zm-3.4 0a12 12 0 0 1 2.8-4 12 12 0 0 0-5 4h2.2Z" fill-rule="nonzero"></path></svg>',
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M19 6V5H5v14h2A13 13 0 0 1 19 6Zm0 1.4c-.8.8-1.6 2.4-2.2 4.6H19V7.4Zm0 5.6h-2.4c-.4 1.8-.6 3.8-.6 6h3v-6Zm-4 6c0-2.2.2-4.2.6-6H13c-.7 1.8-1.1 3.8-1.1 6h3Zm-4 0c0-2.2.4-4.2 1-6H9.6A12 12 0 0 0 8 19h3ZM4 3h16c.6 0 1 .4 1 1v16c0 .6-.4 1-1 1H4a1 1 0 0 1-1-1V4c0-.6.4-1 1-1Zm11.8 9c.4-1.9 1-3.4 1.8-4.5a9.2 9.2 0 0 0-4 4.5h2.2Zm-3.4 0a12 12 0 0 1 2.8-4 12 12 0 0 0-5 4h2.2Z" fill-rule="nonzero"></path></svg>',
         shortcut: 'Mod-Shift-e',
         type: 'button'
       }
@@ -503,8 +506,8 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
     <div class="rte-dialog-body">
       <div class="rte-vertical-tabs">
         <div class="rte-tab-buttons">
-          <button class="rte-tab-button active" data-tab="general">General</button>
-          <button class="rte-tab-button" data-tab="advanced">Advanced</button>
+          <button type="button" class="rte-tab-button active" data-tab="general">General</button>
+          <button type="button" class="rte-tab-button" data-tab="advanced">Advanced</button>
         </div>
         <div class="rte-tab-content">
           <div class="rte-tab-panel" data-panel="general" style="display: block;">
@@ -574,7 +577,7 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   state.dialogElement = overlay;
   state.escapeHandler = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
@@ -855,7 +858,7 @@ function insertIframe(editorElement: HTMLElement, data: {
   const nextRange = document.createRange();
   nextRange.setStartAfter(wrapper);
   nextRange.collapse(true);
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     selection.removeAllRanges();
     selection.addRange(nextRange);
@@ -890,7 +893,7 @@ function injectEmbedDialogStyles(): void {
   injectEmbedObjectSelectionStyles();
   if (document.getElementById('embed-iframe-dialog-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'embed-iframe-dialog-styles';
   style.textContent = `
     /* Embed Iframe Dialog Styles */

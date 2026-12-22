@@ -384,6 +384,11 @@ It only reads: `package.json`, `node_modules` and your source files. It exits wi
 
 Tools: `list_components`, `get_component_docs`, `get_component_source`, `copy_components`, `install_command`.
 
+No Node.js where the assistant runs (claude.ai, other web assistants)? Use the hosted server instead:
+`https://mcp.editorakit.dev/mcp` (streamable HTTP). It has the same tools, except that it returns copies for the
+assistant to write (`get_copy_files`), and adds docs search. Setup for each client:
+[AI usage → MCP server](https://docs.editorakit.dev/docs/ai-usage#mcp-server).
+
 ## Several at once
 
 Give as many names as you like. The packages are installed with one command, a package that two names share is

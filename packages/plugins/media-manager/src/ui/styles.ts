@@ -1,3 +1,4 @@
+import { createStyleElement } from '../../../shared/injectedStyles';
 /** The stylesheet for the media dialogs, the selection frame and the floating toolbar. Injected once, on first use. */
 
 export const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
@@ -5,7 +6,7 @@ export const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-d
 export const injectMediaDialogStyles = (): void => {
   if (typeof document === 'undefined' || document.getElementById('rte-media-dialog-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-media-dialog-styles';
   style.textContent = `
     .rte-media-overlay {

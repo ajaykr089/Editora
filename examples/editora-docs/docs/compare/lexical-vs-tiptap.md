@@ -91,7 +91,7 @@ Tiptap's `StarterKit` bundles headings, lists, quotes, code, history and more in
 
 Both frameworks expect you to build the editor UI. [Editora](../intro.md) is the **finished-editor option with the same MIT license**: toolbar, dialogs, tables, media manager, [comments](../plugins/comments.md), track changes and [Yjs collaboration](../guide/features.md#collaboration-and-quality) are included and free, in React or any framework through a web component. You get less low-level control over the document model than with Lexical or Tiptap. That is the trade.
 
-If you already have content in either, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts Tiptap/ProseMirror and Lexical JSON (and Slate, Portable Text, Editor.js) to HTML or Markdown, with a report of anything it could not keep. Editora is far newer and smaller than both, so try it against your real documents first.
+If you already have content in either, [@editora/rich-text-convert](../content-tools/rich-text-convert.md) converts Tiptap/ProseMirror and Lexical JSON (and Slate, Portable Text, Editor.js) to HTML or Markdown, with a report of anything it could not keep. Editora is far newer and smaller than both, so try it against your real documents first. If you want the move done for you, the maintainer takes it on as paid work, [quoted per job](../support.md#paid-help-for-your-team).
 
 ## Related comparisons
 

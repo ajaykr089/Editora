@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 type CommandHandler = (...args: any[]) => any;
 
@@ -129,7 +130,7 @@ function resolveActiveEditor(): HTMLElement | null {
     return explicitContextEditor;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = resolveEditorFromNode(selection.getRangeAt(0).startContainer);
     if (fromSelection) return fromSelection;
@@ -222,7 +223,7 @@ function changedRegion(beforeHTML: string, afterHTML: string): { start: number; 
 
 /** Puts the caret at a text offset of the editor's content (setting innerHTML had left it at the start). */
 function placeCaretAtTextOffset(editor: HTMLElement, offset: number): void {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
@@ -520,6 +521,30 @@ export const autoFixA11y = (issue: any): void => {
   dispatchEditorInput(editor);
 };
 
+const TRANSACTION_FILTERS = Symbol.for('editora.domTransactionFilters');
+type TransactionFilter = (editor: HTMLElement, beforeHTML: string, afterHTML: string, options?: DomTransactionOptions) => unknown;
+
+/**
+ * Runs the filters plugins registered on `window[Symbol.for('editora.domTransactionFilters')]` over a change about to
+ * be recorded. A filter may change the content and return the new HTML. A registry on window rather than a module,
+ * because each plugin package can carry its own copy of this file.
+ */
+function applyTransactionFilters(editor: HTMLElement, beforeHTML: string, afterHTML: string, options?: DomTransactionOptions): string {
+  if (typeof window === 'undefined') return afterHTML;
+  const filters = (window as unknown as Record<symbol, TransactionFilter[] | undefined>)[TRANSACTION_FILTERS];
+  if (!Array.isArray(filters)) return afterHTML;
+  let result = afterHTML;
+  for (const filter of filters) {
+    try {
+      const next = filter(editor, beforeHTML, result, options);
+      if (typeof next === 'string') result = next;
+    } catch (error) {
+      console.error('[History] A change filter failed:', error);
+    }
+  }
+  return result;
+}
+
 export const recordDomTransaction = (
   editor: HTMLElement,
   beforeHTML: string,
@@ -528,7 +553,10 @@ export const recordDomTransaction = (
 ): boolean => {
   if (!(editor instanceof HTMLElement)) return false;
 
-  const finalAfter = typeof afterHTML === 'string' ? afterHTML : editor.innerHTML;
+  let finalAfter = typeof afterHTML === 'string' ? afterHTML : editor.innerHTML;
+  if (beforeHTML === finalAfter) return false;
+  // Other plugins may rework a change before it is recorded: track changes turns it into a suggestion.
+  finalAfter = applyTransactionFilters(editor, beforeHTML, finalAfter, options);
   if (beforeHTML === finalAfter) return false;
 
   // A plugin that records explicitly and the host's native-input recorder can
@@ -659,14 +687,14 @@ export const HistoryPlugin = (): Plugin => {
         label: 'Undo',
         command: 'undo',
         type: 'button',
-        icon: '<svg width="24" height="24" focusable="false"><path d="M6.4 8H12c3.7 0 6.2 2 6.8 5.1.6 2.7-.4 5.6-2.3 6.8a1 1 0 0 1-1-1.8c1.1-.6 1.8-2.7 1.4-4.6-.5-2.1-2.1-3.5-4.9-3.5H6.4l3.3 3.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 1.4L6.4 8Z" fill-rule="nonzero"></path></svg>',
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M6.4 8H12c3.7 0 6.2 2 6.8 5.1.6 2.7-.4 5.6-2.3 6.8a1 1 0 0 1-1-1.8c1.1-.6 1.8-2.7 1.4-4.6-.5-2.1-2.1-3.5-4.9-3.5H6.4l3.3 3.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 1.4L6.4 8Z" fill-rule="nonzero"></path></svg>',
         shortcut: 'Mod-z',
       },
       {
         label: 'Redo',
         command: 'redo',
         type: 'button',
-        icon: '<svg width="24" height="24" focusable="false"><path d="M17.6 10H12c-2.8 0-4.4 1.4-4.9 3.5-.4 2 .3 4 1.4 4.6a1 1 0 1 1-1 1.8c-2-1.2-2.9-4.1-2.3-6.8.6-3 3-5.1 6.8-5.1h5.6l-3.3-3.3a1 1 0 1 1 1.4-1.4l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4l3.3-3.3Z" fill-rule="nonzero"></path></svg>',
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M17.6 10H12c-2.8 0-4.4 1.4-4.9 3.5-.4 2 .3 4 1.4 4.6a1 1 0 1 1-1 1.8c-2-1.2-2.9-4.1-2.3-6.8.6-3 3-5.1 6.8-5.1h5.6l-3.3-3.3a1 1 0 1 1 1.4-1.4l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4-1.4l3.3-3.3Z" fill-rule="nonzero"></path></svg>',
         shortcut: 'Mod-y',
       },
     ],

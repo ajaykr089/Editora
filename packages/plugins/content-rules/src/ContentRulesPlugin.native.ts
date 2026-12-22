@@ -1,4 +1,7 @@
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -269,7 +272,7 @@ function resolveEditorFromContext(
   const explicitContext = consumeCommandEditorContext();
   if (explicitContext) return explicitContext;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = getElementFromNode(node);
@@ -641,7 +644,7 @@ function locateTextInEditor(editor: HTMLElement, text: string): boolean {
   const targetText = text.trim().toLowerCase();
   if (!targetText) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
@@ -892,7 +895,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   applyThemeClass(panel, editor);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -969,7 +972,7 @@ function isOpenPanelShortcut(event: KeyboardEvent): boolean {
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-toolbar-group-items.content-rules,

@@ -1,5 +1,14 @@
 # @editora/pdf
 
+## 0.1.1
+
+### Patch Changes
+
+- df380f3: The README and homepage shown on npm point at the current sites: editorakit.dev, docs.editorakit.dev and storybook.editorakit.dev. npm shows a package's README and homepage as they were when it was last published, so these still linked to the old Netlify addresses. No code changes.
+- Updated dependencies [df380f3]
+  - @editora/docx@0.2.1
+  - @editora/rich-text-convert@0.2.1
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @editora/pii-redaction
 
+## 1.0.6
+
+### Patch Changes
+
+- df380f3: The README and homepage shown on npm point at the current sites: editorakit.dev, docs.editorakit.dev and storybook.editorakit.dev. npm shows a package's README and homepage as they were when it was last published, so these still linked to the old Netlify addresses. No code changes.
+
 ## 1.0.5
 
 ### Patch Changes

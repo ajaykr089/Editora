@@ -5,6 +5,7 @@
 
 import { EditorExtension, EditorAPI, SearchResult, SearchOptions, Position, Range } from '../types';
 import { expandSearchReplacement } from '../searchReplacement';
+import { createStyleElement } from '../injectedStyles';
 
 type IndexedTextNode = {
   node: Text;
@@ -1092,7 +1093,7 @@ export class SearchExtension implements EditorExtension {
   private ensureHighlightStyles(): void {
     if (document.getElementById(this.highlightStyleId)) return;
 
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = this.highlightStyleId;
     style.textContent = `
       ::highlight(${this.highlightMatchName}) {

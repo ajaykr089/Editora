@@ -1,4 +1,7 @@
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -506,7 +509,7 @@ function resolveEditorFromContext(
   const explicit = consumeCommandEditorContext();
   if (explicit) return explicit;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const fromSelection = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -536,7 +539,7 @@ function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | nul
     if (fromTarget) return fromTarget;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const fromSelection = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -647,7 +650,7 @@ function bindEditorSelectionCapture(editor: HTMLElement): void {
   if (selectionCaptureHandlerByEditor.has(editor)) return;
 
   const syncSelection = () => {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
 
     const range = selection.getRangeAt(0);
@@ -1093,7 +1096,7 @@ function togglePanel(editor: HTMLElement, explicit?: boolean): boolean {
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -1104,7 +1107,7 @@ function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
 
 function setSelectionRange(editor: HTMLElement, range: Range): void {
   if (!editor.isConnected) return;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   selection.removeAllRanges();
@@ -1419,7 +1422,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   applyThemeClass(panel, editor);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1665,7 +1668,7 @@ function unbindGlobalHandlers(): void {
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},

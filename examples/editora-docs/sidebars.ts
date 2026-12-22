@@ -23,6 +23,7 @@ const sidebars: SidebarsConfig = {
   docsSidebar: [
     "intro",
     "whats-new",
+    "support",
 
     {
       type: "category",

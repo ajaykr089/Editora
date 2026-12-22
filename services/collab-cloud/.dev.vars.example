@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+ADMIN_TOKEN=change-me-to-a-long-random-string-of-32-plus-characters

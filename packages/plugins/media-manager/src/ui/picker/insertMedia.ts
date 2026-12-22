@@ -4,6 +4,7 @@ import type { EmbedSpec } from '../../embeds/providers';
 import { buildEmbedFigure } from '../../model/embed';
 import { adoptFigure, buildFigure, captionStyleFor, type Align, type MediaElement } from '../../model/figure';
 import { resolveDialogContext } from '../dialogKit';
+import { activeSelection } from '../../../../shared/shadowSelection';
 
 export interface MediaSpec {
   src: string;
@@ -170,7 +171,7 @@ export const insertAtSelection = (
   if (!last.isConnected) return false;
 
   host.focus({ preventScroll: true });
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection) {
     const after = document.createRange();
     if (tail) after.setStart(tail, 0);

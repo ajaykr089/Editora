@@ -1,5 +1,6 @@
 import { initDialogOverlay } from '../../../shared/dialogHelpers';
 import { DARK_THEME_SELECTOR, injectMediaDialogStyles } from './styles';
+import { activeSelection } from '../../../shared/shadowSelection';
 
 /** Closes on Escape, ahead of anything else listening. Returns the function that stops listening. */
 export const attachEscapeCloseHandler = (overlay: HTMLElement, closeDialog: () => void): (() => void) => {
@@ -20,7 +21,7 @@ export const attachEscapeCloseHandler = (overlay: HTMLElement, closeDialog: () =
 };
 
 const getSelectionEditor = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const anchor = selection.anchorNode;
   const anchorElement = anchor instanceof HTMLElement ? anchor : anchor?.parentElement;

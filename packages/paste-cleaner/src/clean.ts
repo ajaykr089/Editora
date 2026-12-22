@@ -1,6 +1,7 @@
 import { detectSource, type PasteSource } from './detect.js';
 import { textToHtml } from './text.js';
-import { fontSizeInPoints, ownStyle, parseStyleSheets, type StyleSheetInfo } from './styles.js';
+import { extractRtfPictures, pictureDataUrl } from './rtf.js';
+import { fontSizeInPoints, ownStyle, parseDeclarations, parseStyleSheets, type StyleSheetInfo } from './styles.js';
 
 export interface CleanPasteOptions {
   /** Keep text and highlight colours as inline styles (default false). */
@@ -51,7 +52,15 @@ export interface CleanPasteResult {
   warnings: string[];
 }
 
-export type PasteInput = string | { html?: string | null; text?: string | null };
+export type PasteInput = string | {
+  html?: string | null;
+  text?: string | null;
+  /**
+   * The clipboard's `text/rtf`. Word's HTML points its pictures at local files a page cannot read; its RTF holds
+   * the pictures themselves, which then replace those paths.
+   */
+  rtf?: string | null;
+};
 
 const REMOVED_TAGS = new Set([
   'script', 'style', 'meta', 'link', 'title', 'head', 'xml', 'template', 'noscript', 'iframe', 'frame', 'frameset',
@@ -159,6 +168,8 @@ export function cleanPaste(input: PasteInput, options: CleanPasteOptions = {}): 
     return finish(root.innerHTML, source, images, warnings, options, doc);
   }
 
+  const rtf = typeof input === 'string' ? '' : input.rtf ?? '';
+  if (rtf) restoreWordPictures(root, rtf, warnings);
   removeComments(root);
   removeJunk(root, sheet);
   convertWordLists(root, sheet);
@@ -166,11 +177,12 @@ export function cleanPaste(input: PasteInput, options: CleanPasteOptions = {}): 
     if (/mso-list:\s*ignore/i.test(element.getAttribute('style') ?? '')) element.remove();
   });
   unwrapGoogleDocs(root);
-  if (options.inferHeadings !== false) inferHeadings(root, sheet);
+  if (options.inferHeadings !== false) inferHeadings(root, sheet, source);
   applyFormatting(root, sheet, options);
   renameTags(root, source);
   normalizeDivs(root);
   normalizeLists(root);
+  renumberAfterHolders(root);
   if (options.keepTables === false) flattenTables(root);
   else cleanTables(root, options);
   sanitize(root, options, images, warnings);
@@ -212,6 +224,98 @@ function finish(
 
 // ---- removal ----------------------------------------------------------------
 
+const LOCAL_SOURCE = /^(file:|cid:|ms-|webkit-fake-url:)|^[a-z]:\\/i;
+
+/**
+ * Gives Word's pictures their data from the RTF copy. Word's HTML has an <img> per picture (or, in some browsers,
+ * only the VML shape), and an <img> for each drawing (shapes, text boxes) that has no picture data: those go, then
+ * the pictures and the RTF's are matched in order. When the counts differ nothing is matched, rather than giving a
+ * picture another's data.
+ */
+function restoreWordPictures(root: Element, rtf: string, warnings: string[]): void {
+  const doc = root.ownerDocument;
+  const pictureShapes = new Map<string, { src: string; width: string | null; height: string | null }>();
+  const shapeComments: Array<{ comment: Comment; ids: string[] }> = [];
+  const walker = doc.createTreeWalker(root, 128 /* NodeFilter.SHOW_COMMENT */);
+  while (walker.nextNode()) {
+    const comment = walker.currentNode as Comment;
+    const data = comment.data;
+    if (!/^\[if gte vml 1\]/i.test(data)) continue;
+    const ids: string[] = [];
+    const shapes = /<v:shape\b([^>]*)>([\s\S]*?)<\/v:shape>/gi;
+    let shape: RegExpExecArray | null;
+    while ((shape = shapes.exec(data))) {
+      const id = shape[1].match(/\bid="([^"]+)"/i)?.[1];
+      const image = shape[2].match(/<v:imagedata\b[^>]*\bsrc="([^"]+)"/i)?.[1];
+      if (!id || !image) continue;
+      const style = shape[1].match(/\bstyle='([^']*)'|\bstyle="([^"]*)"/i);
+      const css = style ? style[1] ?? style[2] : '';
+      pictureShapes.set(id, { src: image, width: shapeSize(css, 'width'), height: shapeSize(css, 'height') });
+      ids.push(id);
+    }
+    if (ids.length) shapeComments.push({ comment, ids });
+  }
+  // Without conditional comments (Chrome drops them) the VML is in the document as elements.
+  const shapeElements: Array<{ shape: Element; id: string }> = [];
+  Array.from(root.getElementsByTagName('v:shape')).forEach((shape) => {
+    const id = shape.getAttribute('id');
+    const image = shape.getElementsByTagName('v:imagedata')[0]?.getAttribute('src');
+    if (!id || !image) return;
+    const css = shape.getAttribute('style') ?? '';
+    pictureShapes.set(id, { src: image, width: shapeSize(css, 'width'), height: shapeSize(css, 'height') });
+    shapeElements.push({ shape, id });
+  });
+
+  const shapesOf = (image: Element) => (image.getAttribute('v:shapes') ?? '').split(/\s+/).filter(Boolean);
+  const images = Array.from(root.querySelectorAll('img'));
+  // A picture shown only as VML (no <img> stands for it): an <img> in its place.
+  const shown = new Set(images.flatMap(shapesOf));
+  const imageFor = (id: string) => {
+    const shape = pictureShapes.get(id)!;
+    const image = doc.createElement('img');
+    image.setAttribute('src', shape.src);
+    if (shape.width) image.setAttribute('width', shape.width);
+    if (shape.height) image.setAttribute('height', shape.height);
+    image.setAttribute('v:shapes', id);
+    return image;
+  };
+  shapeComments.forEach(({ comment, ids }) => {
+    ids.filter((id) => !shown.has(id)).forEach((id) => comment.parentNode?.insertBefore(imageFor(id), comment));
+  });
+  shapeElements.forEach(({ shape, id }) => {
+    if (!shown.has(id)) shape.replaceWith(imageFor(id));
+  });
+
+  const local = Array.from(root.querySelectorAll('img')).filter((image) => LOCAL_SOURCE.test((image.getAttribute('src') ?? '').trim()));
+  // An <img> drawn for shapes that are not pictures (a group of rectangles, a text box) has no data in the RTF.
+  const drawings = local.filter((image) => {
+    const ids = shapesOf(image);
+    return ids.length > 0 && pictureShapes.size > 0 && !ids.some((id) => pictureShapes.has(id));
+  });
+  drawings.forEach((image) => image.remove());
+  if (!local.some((image) => !drawings.includes(image))) return;
+  // The RTF has every Word picture, also those the HTML already carries as data: all of them line up in order.
+  const pictures = Array.from(root.querySelectorAll('img')).filter((image) =>
+    LOCAL_SOURCE.test((image.getAttribute('src') ?? '').trim()) || shapesOf(image).some((id) => pictureShapes.has(id)) ||
+    image.hasAttribute('v:shapes'));
+  const data = extractRtfPictures(rtf);
+  if (data.length !== pictures.length) {
+    warnings.push(`Word pictures not matched: ${pictures.length} in the HTML, ${data.length} in the RTF.`);
+    return;
+  }
+  pictures.forEach((image, index) => {
+    if (!LOCAL_SOURCE.test((image.getAttribute('src') ?? '').trim())) return;
+    const url = pictureDataUrl(data[index]);
+    if (url) image.setAttribute('src', url);
+  });
+}
+
+/** A VML shape's width or height (in points in its style) in pixels. */
+function shapeSize(css: string, name: 'width' | 'height'): string | null {
+  const value = css.match(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([\\d.]+)pt`, 'i'))?.[1];
+  return value ? String(Math.round(parseFloat(value) * (4 / 3))) : null;
+}
+
 function removeComments(root: Element): void {
   const walker = root.ownerDocument.createTreeWalker(root, 128 /* NodeFilter.SHOW_COMMENT */);
   const comments: Node[] = [];
@@ -251,6 +355,52 @@ interface WordListItem {
   list: string;
   level: number;
   ordered: boolean;
+  /** Word's number format for the level: decimal, lower-alpha, upper-roman... */
+  format: string;
+  /** The number or bullet Word shows, as text ("3.", "b)"). */
+  marker: string;
+  /** A paragraph that carries on the item before it at this level rather than starting one. */
+  continuation?: boolean;
+}
+
+/** A CSS length in points, or null. */
+function lengthInPoints(value: string | undefined): number | null {
+  const match = value?.trim().match(/^(-?[\d.]+)(pt|cm|mm|in|px|pc)?$/i);
+  if (!match) return null;
+  const number = parseFloat(match[1]);
+  const unit = (match[2] ?? 'px').toLowerCase();
+  const factor = { pt: 1, cm: 28.3465, mm: 2.83465, in: 72, px: 0.75, pc: 12 }[unit] ?? 1;
+  return number * factor;
+}
+
+function marginLeft(element: Element, sheet: StyleSheetInfo): number | null {
+  const style = ownStyle(element, sheet);
+  const own = style.get('margin-left');
+  if (own !== undefined) return lengthInPoints(own);
+  const parts = style.get('margin')?.trim().split(/\s+/);
+  if (!parts) return null;
+  return lengthInPoints(parts.length === 4 ? parts[3] : parts.length >= 2 ? parts[1] : parts[0]);
+}
+
+/** The number a Word list marker shows ("3.", "c)", "iv."), for a list that does not start at one. */
+function markerNumber(marker: string, format: string): number | null {
+  const text = marker.replace(/[.)(\s]/g, '');
+  if (!text) return null;
+  if (/^\d+$/.test(text)) return parseInt(text, 10);
+  if (/roman/.test(format) && /^[ivxlcdm]+$/i.test(text)) {
+    const values: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+    let total = 0;
+    const chars = text.toLowerCase().split('');
+    chars.forEach((char, index) => {
+      const value = values[char];
+      total += index + 1 < chars.length && values[chars[index + 1]] > value ? -value : value;
+    });
+    return total;
+  }
+  if (/alpha|letter/.test(format) && /^[a-z]+$/i.test(text)) {
+    return text.toLowerCase().split('').reduce((sum, char) => sum * 26 + (char.charCodeAt(0) - 96), 0);
+  }
+  return null;
 }
 
 function wordListInfo(element: Element, sheet: StyleSheetInfo): WordListItem | null {
@@ -265,13 +415,48 @@ function wordListInfo(element: Element, sheet: StyleSheetInfo): WordListItem | n
     const marker = element.querySelector('[style*="mso-list" i]')?.textContent?.replace(/[\s\u00a0]/g, '') ?? '';
     format = /^[(]?[0-9a-zA-Z]{1,4}[.)]$/.test(marker) ? 'decimal' : 'bullet';
   }
-  return { element, list, level, ordered: format !== 'bullet' && format !== 'image' };
+  const marker = Array.from(element.querySelectorAll('[style*="mso-list" i]'))
+    .find((candidate) => /mso-list:\s*ignore/i.test(candidate.getAttribute('style') ?? ''))
+    ?.textContent?.replace(/[\s\u00a0]/g, '') ?? '';
+  return { element, list, level, ordered: format !== 'bullet' && format !== 'image', format, marker };
 }
 
 /** Word pastes lists as flat paragraphs tagged `mso-list: l0 level2 lfo1`; rebuild real nested lists. */
 function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
   const doc = root.ownerDocument;
-  const paragraphs = Array.from(root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div'));
+  // A numbered heading ("1. Introduction" in a Heading 1 style) stays a heading: making it a list item lost the
+  // heading. Its number is kept as text, since the list that numbered it is not kept.
+  const headings = new Set<Element>();
+  root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
+    if (!wordListInfo(heading, sheet)) return;
+    const marker = Array.from(heading.querySelectorAll('[style*="mso-list" i]')).find((element) =>
+      /mso-list:\s*ignore/i.test(element.getAttribute('style') ?? ''),
+    );
+    const number = marker?.textContent?.replace(/[\s\u00a0]+/g, ' ').trim() ?? '';
+    if (marker) marker.replaceWith(doc.createTextNode(number && /[0-9a-zA-Z]/.test(number) ? `${number} ` : ''));
+    headings.add(heading);
+  });
+
+  // Word writes some lists as real <ul>/<ol> whose items still carry mso-list (a list it took from HTML), between
+  // list paragraphs. Read back as paragraphs, they nest with the paragraphs around them by their levels.
+  Array.from(root.querySelectorAll('ul, ol'))
+    .filter((list) => !list.parentElement?.closest('ul, ol'))
+    .forEach((list) => {
+      const items = Array.from(list.querySelectorAll('li'));
+      if (items.length === 0 || !items.every((item) => wordListInfo(item, sheet))) return;
+      items.forEach((item) => {
+        Array.from(item.querySelectorAll(':scope > ul, :scope > ol')).forEach((nested) => nested.remove());
+        const paragraph = doc.createElement('p');
+        Array.from(item.attributes).forEach((attribute) => paragraph.setAttribute(attribute.name, attribute.value));
+        while (item.firstChild) paragraph.appendChild(item.firstChild);
+        list.before(paragraph);
+      });
+      list.remove();
+    });
+
+  const paragraphs = Array.from(root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, div')).filter(
+    (element) => !headings.has(element),
+  );
   const processed = new Set<Element>();
 
   for (const first of paragraphs) {
@@ -279,14 +464,28 @@ function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
     const firstInfo = wordListInfo(first, sheet);
     if (!firstInfo) continue;
 
-    // Consecutive siblings that are list paragraphs form one run.
+    // Consecutive siblings that are list paragraphs form one run, with the paragraphs indented to an item's text
+    // between them: Word's second paragraph of a list item (Shift+Enter is a line; Enter, then removing the number,
+    // is a paragraph of the same item).
     const run: WordListItem[] = [firstInfo];
+    const margins = new Map<number, number>();
+    const noteMargin = (item: WordListItem) => {
+      const margin = marginLeft(item.element, sheet);
+      if (margin !== null) margins.set(item.level, margin);
+    };
+    noteMargin(firstInfo);
     processed.add(first);
     let next = nextElementSkippingBlank(first);
     while (next) {
-      const info = wordListInfo(next, sheet);
-      if (!info) break;
-      run.push(info);
+      const info = headings.has(next) ? null : wordListInfo(next, sheet);
+      if (info) {
+        run.push(info);
+        noteMargin(info);
+      } else {
+        const level = continuationLevel(next, sheet, margins);
+        if (level === null) break;
+        run.push({ element: next, list: '', level, ordered: false, format: '', marker: '', continuation: true });
+      }
       processed.add(next);
       next = nextElementSkippingBlank(next);
     }
@@ -294,6 +493,19 @@ function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
     const stack: Array<{ list: Element; level: number; li: Element | null }> = [];
     let topList: Element | null = null;
     for (const item of run) {
+      if (item.continuation) {
+        while (stack.length > 1 && stack[stack.length - 1].level > item.level) stack.pop();
+        const host = stack[stack.length - 1]?.li;
+        if (!host) continue;
+        const content = Array.from(item.element.childNodes);
+        const hasText = content.some((node) => (node.textContent ?? '').replace(/[\s\u00a0]/g, '') || (isElement(node) && node.querySelector('img')));
+        // After a nested list the text starts its own line anyway; after text it needs a line break.
+        const last = host.lastChild;
+        if (!(isElement(last) && /^(ul|ol)$/.test(tagOf(last)))) host.appendChild(doc.createElement('br'));
+        if (hasText) content.forEach((node) => host.appendChild(node));
+        item.element.remove();
+        continue;
+      }
       const tag = item.ordered ? 'ol' : 'ul';
       while (stack.length > 0 && stack[stack.length - 1].level > item.level) stack.pop();
       let current = stack[stack.length - 1];
@@ -303,14 +515,31 @@ function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
         current = stack[stack.length - 1];
       }
       if (!current || current.level < item.level) {
+        // A level Word skipped (level 1 straight to level 3) gets an unnumbered item to hold it, so the depth stays.
+        let holder: Element | null = current?.li ?? null;
+        if (current) {
+          for (let level = current.level + 1; level < item.level; level += 1) {
+            const list = doc.createElement(tag);
+            const li = doc.createElement('li');
+            li.setAttribute('data-paste-style', HOLDER_STYLE);
+            list.appendChild(li);
+            if (holder) holder.appendChild(list);
+            else current.list.appendChild(list);
+            stack.push({ list, level, li });
+            holder = li;
+          }
+        }
         const list = doc.createElement(tag);
-        if (current?.li) current.li.appendChild(list);
+        if (holder) holder.appendChild(list);
         else if (current) current.list.appendChild(list);
         else if (topList) topList.after(list);
         else item.element.before(list);
         if (!current) topList = list;
         stack.push({ list, level: item.level, li: null });
         current = stack[stack.length - 1];
+        // A numbered list that carries on from an earlier one (after a paragraph between them) keeps its numbers.
+        const number = item.ordered ? markerNumber(item.marker, item.format) : null;
+        if (number !== null && number > 1) list.setAttribute('start', String(number));
       }
       const li = doc.createElement('li');
       while (item.element.firstChild) li.appendChild(item.element.firstChild);
@@ -321,9 +550,31 @@ function convertWordLists(root: Element, sheet: StyleSheetInfo): void {
   }
 }
 
+/** The list level whose item text `element` lines up with, when it is a paragraph inside a list item. */
+function continuationLevel(element: Element, sheet: StyleSheetInfo, margins: Map<number, number>): number | null {
+  if (!/^(p|div)$/.test(tagOf(element))) return null;
+  const listClass = /MsoListParagraph/i.test(element.getAttribute('class') ?? '');
+  const ownMargin = /margin-left/i.test(element.getAttribute('style') ?? '');
+  if (!listClass && !ownMargin) return null;
+  const margin = marginLeft(element, sheet);
+  if (margin === null || (!listClass && margin <= 0)) return null;
+  let found: number | null = null;
+  margins.forEach((itemMargin, level) => {
+    if (Math.abs(itemMargin - margin) < 0.6 && (found === null || level > found)) found = level;
+  });
+  return found;
+}
+
 function nextElementSkippingBlank(element: Element): Element | null {
   let node = element.nextSibling;
-  while (node && node.nodeType === 3 && !(node.textContent ?? '').trim()) node = node.nextSibling;
+  // Blank text, and the empty inline elements Word leaves between paragraphs (bookmark ends).
+  while (
+    node &&
+    ((node.nodeType === 3 && !(node.textContent ?? '').trim()) ||
+      (isElement(node) && /^(span|a|o:p|font)$/.test(tagOf(node)) && !(node.textContent ?? '').trim() && !node.querySelector('img')))
+  ) {
+    node = node.nextSibling;
+  }
   return isElement(node) ? node : null;
 }
 
@@ -331,7 +582,13 @@ function nextElementSkippingBlank(element: Element): Element | null {
 
 function unwrapGoogleDocs(root: Element): void {
   // The whole paste is wrapped in <b style="font-weight:normal" id="docs-internal-guid-...">.
-  root.querySelectorAll('b[id^="docs-internal-guid"], b[style*="font-weight:normal" i], b[style*="font-weight: normal" i]').forEach(unwrap);
+  // Only a font-weight of its own: Word's bold carries `mso-bidi-font-weight:normal`, which is still bold.
+  root.querySelectorAll('b[id^="docs-internal-guid"], b[style]').forEach((element) => {
+    const weight = element.id.startsWith('docs-internal-guid')
+      ? 'normal'
+      : parseDeclarations(element.getAttribute('style') ?? '').get('font-weight');
+    if (weight && /^(normal|[1-4]00)$/i.test(weight.trim())) unwrap(element);
+  });
   root.querySelectorAll('[id^="docs-internal-guid"]').forEach((element) => element.removeAttribute('id'));
   // Links are rewritten to https://www.google.com/url?q=<real url>&sa=...
   root.querySelectorAll('a[href]').forEach((link) => {
@@ -366,7 +623,7 @@ function dominantFontSize(block: Element, sheet: StyleSheetInfo): number | null 
 }
 
 /** Sources that style headings by size only (Pages, TextEdit, a Google Docs "Title") get real headings. */
-function inferHeadings(root: Element, sheet: StyleSheetInfo): void {
+function inferHeadings(root: Element, sheet: StyleSheetInfo, source: string): void {
   root.querySelectorAll('p.MsoTitle, p.msotitle').forEach((title) => rename(title, 'h1'));
   root.querySelectorAll('p.MsoSubtitle, p.msosubtitle').forEach((subtitle) => rename(subtitle, 'h2'));
 
@@ -384,6 +641,9 @@ function inferHeadings(root: Element, sheet: StyleSheetInfo): void {
 
   for (const { block, size, length } of measured) {
     if (size === null || length > 160 || /[.!?:;,]$/.test((block.textContent ?? '').trim())) continue;
+    // Word writes its heading styles as <h1>-<h6>. A paragraph in Word's default size (from its Normal style) is body
+    // text, even when most of the copy is set smaller by hand; only a size set by hand can make a heading.
+    if (source === 'word' && !block.matches('[style*="font-size" i]') && !block.querySelector('[style*="font-size" i]')) continue;
     const ratio = size / body;
     const level = ratio >= 1.8 ? 1 : ratio >= 1.4 ? 2 : ratio >= 1.15 ? 3 : 0;
     if (level) rename(block, `h${level}`);
@@ -485,6 +745,26 @@ function levelOf(li: Element): number | null {
   return Number.isFinite(level) && level > 0 ? level : null;
 }
 
+const HOLDER_STYLE = 'list-style-type: none';
+
+/** Items after a marker-less holder item keep the numbers they had: the holder is not counted. */
+function renumberAfterHolders(root: Element): void {
+  for (const list of Array.from(root.querySelectorAll('ol'))) {
+    const start = parseInt(list.getAttribute('start') ?? '1', 10) || 1;
+    let shown = 0;
+    let holders = 0;
+    Array.from(list.children).forEach((child) => {
+      if (tagOf(child) !== 'li') return;
+      if (child.getAttribute('data-paste-style') === HOLDER_STYLE) {
+        holders += 1;
+        return;
+      }
+      if (holders > 0 && !child.hasAttribute('value')) child.setAttribute('value', String(start + shown));
+      shown += 1;
+    });
+  }
+}
+
 function normalizeLists(root: Element): void {
   const doc = root.ownerDocument;
 
@@ -492,7 +772,9 @@ function normalizeLists(root: Element): void {
   for (const nested of Array.from(root.querySelectorAll('ul > ul, ul > ol, ol > ul, ol > ol'))) {
     let previous = nested.previousElementSibling;
     if (!previous || tagOf(previous) !== 'li') {
+      // A level the source skipped: an item with no marker holds the deeper list, so its depth shows.
       previous = doc.createElement('li');
+      previous.setAttribute('data-paste-style', HOLDER_STYLE);
       nested.before(previous);
     }
     previous.appendChild(nested);
@@ -660,6 +942,9 @@ function sanitize(root: Element, options: CleanPasteOptions, images: PastedImage
     } else if (tag === 'ol') {
       const start = element.getAttribute('start');
       if (start && /^-?\d{1,6}$/.test(start) && start !== '1') keep.start = start;
+    } else if (tag === 'li') {
+      const value = element.getAttribute('value');
+      if (value && /^-?\d{1,6}$/.test(value) && element.parentElement && tagOf(element.parentElement) === 'ol') keep.value = value;
     }
     if (kept && (BLOCK_TAGS.has(tag) || tag === 'span')) keep.style = kept;
 

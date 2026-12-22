@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * DirectionPlugin - Native implementation for text direction (LTR/RTL)
@@ -79,7 +80,7 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
     if (commandRoot.getAttribute('contenteditable') === 'true') return commandRoot;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const content = selectedElement?.closest(EDITOR_CONTENT_SELECTOR);
@@ -100,7 +101,7 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
 };
 
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);

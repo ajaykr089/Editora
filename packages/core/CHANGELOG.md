@@ -1,5 +1,140 @@
 # Change Log
 
+## 1.6.2
+
+### Patch Changes
+
+- edf81d3: Collaboration takes a `token` option (a string, or a function that returns one) for servers that check permissions, such as `@editora/collab-server`. The plugin reads the person's role from the token:
+
+  - The token travels in the WebSocket handshake's `Sec-WebSocket-Protocol` header, so it stays out of URLs and access logs. `tokenTransport: 'query'` sends it as a `token` query parameter instead, for a server of your own.
+  - A viewer's editor is read-only.
+  - Reviewers and viewers never write starting content into an empty room.
+  - When the token runs out, the plugin asks for a new one and reconnects.
+  - When the server refuses a change, the editor drops it and reloads the shared copy.
+  - `editora:collaboration-refused` and `editora:collaboration-error` events report what happened.
+
+  A formatting suggestion made by one collaborator now reaches the others wrapped around the formatting it changed. Before, rejecting a collaborator's "bold this" suggestion on another screen kept the bold.
+
+  A collaborator who joins no longer shows up briefly as running an older version, which logged a needless "update every client" warning.
+
+## 1.6.1
+
+### Patch Changes
+
+- 6a65dc9: Edits two people make to the same place while out of sync now merge instead of repeating or losing text.
+
+  - **Formatting.** "The fox ran." with "The" bolded on one side and "ran" italicised on the other merged as "The fox ran.ran."; it now merges as "**The** fox _ran_.". Tracked-change suggestions made at the same time merge the same way. Formatting inside a block is now stored as formatting on that block's text instead of as separate nodes.
+  - **Structure.** Adding or removing a paragraph or list item while someone edits the next one no longer rewrites that next one and drops their edit: blocks are matched by content. Indenting or outdenting a list item, or turning a paragraph into a heading, while someone types into it keeps their words. Nested lists are stored as one flat list of items with depths, and a block's type change is recorded on the same element.
+  - **Caret.** Your caret and remote cursors stay on the same character when a collaborator's change re-renders the paragraph you are in, and follow a list item that moves to another level.
+  - **Input methods.** Remote changes to the paragraph you are composing in (Japanese, Chinese, Korean input) wait until the composition ends and are then merged, instead of breaking the composition.
+  - **Opening a room.** Two people opening the same empty room at the same moment with the same starting content no longer get it twice. The starting content is no longer undoable.
+  - **Moving text.** Splitting a paragraph with Enter, joining two, dragging text to another block, or cutting and pasting it while a collaborator types inside that text no longer leaves their words behind or loses them: their words, deletions and formatting follow the text to its new place. Two people pressing Enter or Backspace in the same place at once get one result instead of lost or doubled lines; pressing Enter in one paragraph at different places at once keeps both splits, in the right order; and undoing words that were carried over removes them where they are now.
+  - **Typing at the edge of formatting.** Text typed right next to words someone is formatting at the same moment keeps the formatting it was typed with, the same on every screen.
+  - **Different starting content.** Two people opening the same empty room at once with different starting content now end up with one of them, the same for everyone, instead of both one after the other.
+
+  Two places changed in one go (autocorrect, replace all) no longer re-type the text between them.
+
+  Documents saved by earlier versions load as before. A paragraph or list switches to the new shape the first time its formatting or structure changes; no migration is needed. Everyone in a room should update: an older client shows a paragraph saved in the new shape as its markup and a nested list as a flat list, and logs no warning. Newer clients warn once when they see one.
+
+  What remains is listed under Limitations in the README: a typist who closes the page within about one network round trip of a collaborator's move cannot have their words carried over; mixes of many edits are checked by 40,000 randomized runs (all correct), not proven; clients before this version write no move log; and typing into starting content that loses to another client's is removed with it.
+
+- 7725d90: The sanitizer keeps `value` on `<li>`, the number a list item shows. Without it, a list pasted from Word whose numbering skips an item that only holds a deeper list was renumbered.
+- cbcbd02: Pasting several paragraphs (`paste.keepFormatting`) into the middle of a paragraph put them inside it; the browser then left the rest of the line outside any paragraph, with an empty one after it. The paragraph is now split at the caret, the first pasted paragraph joins the text before it and the last the text after it. A single pasted paragraph goes inline, and paragraphs pasted into a list item or table cell become lines.
+- d6b8442: Edits a plugin makes and records itself are no longer rewritten or recorded twice.
+
+  - A plugin that cancels a keystroke (track changes) and makes the edit itself left the keystroke's undo snapshot pending: the next unrelated edit was recorded with the wrong starting point.
+  - An input event a plugin marks `editoraRecorded` is not sanitized again. Sanitizing only reordered attributes, but the rewrite replaced every node and put the caret back by character count, which could not tell the end of one paragraph from the start of the next: after a tracked Enter, typing went into the paragraph above.
+
+- 9e3ad18: Joining two paragraphs no longer leaves a `font-family` style in the content.
+
+  In Chromium (and WebKit), pressing Backspace at the start of a paragraph, or Delete at the end of one, wrapped the moved text in `<span style="font-family: -apple-system, BlinkMacSystemFont, …">` and wrote the same style onto any bold or link in it. Nothing changed on screen, but the saved HTML pinned the editor's font on that text, so a later theme or font change skipped it. The browser compares the font list as written with the computed one, and `BlinkMacSystemFont` computes as `system-ui`, so it thought the font differed.
+
+  The editor now notes the inline styles of the blocks around the caret before such an edit and, after it, removes each style the edit wrote that computes the same as on its parent (unwrapping a span left with no attributes). Styles you set yourself, and spans with a class or other attributes, are kept; the caret stays where it was. Core also exports `JOIN_INPUT_TYPE`, `rememberInlineStyles` and `removeJoinStyles` for custom editors built on it.
+
+- fcc70f3: Track changes: suggestions now hold up when the text around them is edited, and each one can be decided on its own.
+
+  Fixed:
+  - Text typed in the middle of a word went into the nearest suggestion in the paragraph instead of at the caret, and text typed right after another reviewer's suggestion was added to theirs. It now goes at the caret, as a change by whoever typed it.
+  - Deleting across two paragraphs wrapped both paragraphs in one deletion span, which rejecting then nested inside the first paragraph. Deletions are now marked in place, inside each paragraph and its formatting, and rejecting restores the original markup.
+  - A deletion that covered another reviewer's deletion, or sat next to it, took it over under the new author. Each reviewer's deletions now keep their author.
+  - Deleting your own pending insertion marked it deleted instead of removing it; Backspace next to another reviewer's insertion removed their text untracked.
+  - A paste was tracked as plain text only, skipping the editor's paste cleaning; formatting was lost. It now goes through the editor's paste handling and what it added is marked, in one Undo step.
+  - IME composition (Chinese, Japanese, Korean, dictation) inserted the composed text twice; autocorrect and spelling replacements, and drag and drop, were not tracked.
+  - Enter and Backspace across paragraphs were not tracked: the paragraph split or join happened untracked.
+  - In WebKit, Enter re-entered the plugin hundreds of times, and Shift+Enter made a new paragraph.
+  - Undo took typed suggestions back one character at a time.
+
+  Added:
+  - A review card: click a change, or use the new Previous Change / Next Change buttons, to see who made it and when, and accept or reject that change alone.
+  - `acceptTrackChange`, `rejectTrackChange`, `nextTrackChange` and `previousTrackChange` commands.
+  - A `role` option: `'reviewer'` always tracks edits and can only withdraw their own suggestions. This shapes the UI; the server storing the document still has to enforce permissions.
+  - An `editora:track-change-resolved` event for each decided change.
+  - Paragraph breaks are tracked: an added or removed break shows as a ¶ at the start of the second paragraph, and is accepted or rejected like any other change.
+  - In a read-only editor, the review card shows who changed what, without buttons.
+
+## 1.6.0
+
+### Minor Changes
+
+- 7657fd5: The editor now works on pages with a strict Content-Security-Policy, and inside shadow roots.
+
+  - **CSP nonce.** On a page whose policy has no `'unsafe-inline'` for styles, every `<style>` the editor and its plugins added was blocked, so dialogs and panels showed unstyled. They now carry the policy's nonce. Pass it in any of these ways:
+    - `<editora-editor nonce="...">`;
+    - the React `nonce` prop;
+    - `setStyleNonce()` from `@editora/core`;
+    - a `<meta property="csp-nonce" nonce="...">` tag, which Vite also reads.
+
+    Styles added before the nonce was known are added again with it.
+
+  - **Inline style attributes.** Such a policy also blocks `style="..."` attributes, which the editor's own dialogs use (an element meant to be hidden showed, for example). While a nonce is in use, or once the browser reports a blocked attribute, the editor applies the declarations of its own interface through the CSSOM, which the policy allows. Style attributes in the text being edited are left to the page's policy.
+  - **Shadow roots.** Styles added to the page's `<head>` did not reach an editor inside a web component, so panels such as comments showed unstyled there. An editor in a shadow root now gets a copy of them, including ones plugins add later. `shareStylesWithRootOf()` from `@editora/core` does the same for your own elements.
+  - The character, math and emoji dialogs in core no longer put a `<style>` inside their markup.
+
+### Patch Changes
+
+- fdbf047: Dialogs and popups now close when their editor is removed from the page (a React unmount, a removed `<editora-editor>`). Before, a dialog left open covered the page until Escape was pressed. Some plugins also kept a listener that ate every Escape on the page, so the page's own Escape handling (closing its modal, for example) stopped working.
+
+  An open popup is closed the way a person would close it: with its own close or Cancel button, or with Escape, so its plugin tidies up after itself. The page's own handlers never see that click or key. A dialog nothing closes is removed. A reused popup, such as the table toolbar, is hidden until it is next opened.
+
+- 763bebe: Every button core draws now has `type="button"`. The exported `ColorPicker`'s preset swatches, the dialog close button, and the buttons of the math, emoji and special character dialogs had no `type`, and a button without one submits the `<form>` it sits in. That bit apps that place a `ColorPicker` inside a form: picking a colour submitted it. The dialogs open on the page body, outside any form, so they now simply match. The link, image and table dialogs keep their Insert buttons as `type="submit"`, which submits only the dialog's own form.
+- e26aff5: `<editora-editor>` now builds each plugin with its `pluginConfig` entry as the plugin's options. Before, the web component created every built-in plugin with no options and only stored the entry on the instance, which only ten plugins (collaboration, citations, smart paste and a few more) read. So `pluginConfig: { mentions: { items } }`, the example in the docs, still showed the demo people John Doe and Sarah Lee; comments were signed "User" whatever `currentUser` said; and the settings of merge tags, track changes, find & replace, slash commands, format painter, markdown shortcuts, the image manager and the others were ignored. When `setConfig()` changes a plugin's entry, that plugin is built again with the new options; an entry with the same values keeps the existing instance.
+- 54c6de4: A read-only `<editora-editor>` can no longer be changed from its toolbar. `readonly` stopped typing, but every toolbar button stayed enabled, and the commands plugins run (lists, blockquote, tables, clear formatting, undo and redo, page breaks, footnotes, and the inserts of the link, image, emoji and other dialogs) still changed the content. Read-only now disables the toolbar buttons that edit and refuses those commands from `execCommand()` too; print, preview, fullscreen and export keep working. `disabled` is unchanged.
+- 8f12f31: Editor dialogs and popups now work when the editor is inside a modal. They used to be added to `document.body`, so:
+
+  - in a native `<dialog>` opened with `showModal()` they were behind the dialog and could not be clicked or focused;
+  - in a modal that keeps the focus inside itself (Bootstrap, MUI, Headless UI, Radix and shadcn, `ui-drawer`, `ui-alert-dialog`) you could not type in them, because the modal took the focus back.
+
+  When the editor is inside a modal (`<dialog>` opened as modal, `aria-modal="true"`, or `role="dialog"`), its dialogs, menus, suggestion lists and toolbars now open inside that modal. They show in the top layer, so a modal panel that clips its content does not cut them off. Outside a modal nothing changes. Escape in an editor dialog closes that dialog and leaves the modal open.
+
+- ea114fc: Popups use the editor's font. Side panels (document schema, translation, content rules, citations, approvals, PII, smart paste, blocks library), the mention list and the slash menu took the host page's font, which on a page without its own body font meant Times. A popup now takes the font of the editor it was opened from, unless it sets one of its own.
+- db9e51e: Math formulas no longer lose their content on the next edit. The editor's default sanitizer, which runs on every input, had no MathML or SVG on its allowlist:
+  - a formula entered as MathML went blank as soon as anything else was typed;
+  - a LaTeX formula lost the MathML copy KaTeX writes for screen readers, and the SVG it uses for root signs, arrows and braces.
+
+  While the editor uses the default allowlist, its input sanitizing now keeps presentation MathML and the three SVG shapes KaTeX uses (`svg`, `path`, `line`). Scripts, event handlers, `foreignObject` and `use` are still removed. `sanitizeHTML()` and paste are unchanged: they still remove MathML and SVG.
+
+- abb4ee5: The editor's CSS no longer styles elements of the page it is on. Rules for generic class names reached any element on the page with that class: an element with `class="resize-handle"` became invisible, `.floating-toolbar` was restyled, and `.editor-container` turned into a dark monospace box. The same went for `.table-toolbar`, `.toolbar-section`, `.toolbar-divider`, `.toolbar-icon-btn`, `.search-match`, `.fold-indicator`, `.unsaved-changes`, `.new-comment-textarea` and the character dialog's `.char-*` classes. Generic animation names (`fadeIn`, `fadeInUp`, `slideUp`, `slideDown`, `spin`) could also replace, or be replaced by, the page's own animations with the same name.
+
+  - Editora's own elements keep their old classes, so your CSS that targets them still applies. Each also gets a prefixed class (`rte-table-toolbar`, `rte-table-toolbar-btn`, `rte-table-col-resize-handle`, `rte-floating-toolbar`, `rte-comment-new-textarea`, ...), and the shipped CSS now uses only the prefixed classes.
+  - Light code editor rules that matched none of its own elements (`.editor-container`, `.editor-line`, `.search-match`, `.fold-indicator`, `.bracket-match`, `.syntax-html-*`) are removed.
+  - The animation names are prefixed.
+
+- aeec84b: Editors inside a shadow root (a web component) now see their own selection in Chrome. `window.getSelection()` reports only the shadow host there, so commands that read the selection acted as if nothing was selected. Mentions never opened its list, and a comment on selected text became a comment on the whole document. Editora now reads the shadow root's selection when the focus is in an editor inside one. On a page without shadow roots nothing changes. Mentions also notices focus inside a shadow root, so it works there.
+
+  In Safari the selection inside a shadow root is still not seen.
+
+- 2e88000: The editor keeps its spacing and colours inside a shadow root. The theme's custom properties were declared on `:root` only, which matches nothing in a stylesheet linked inside a web component, so every rule built on them lost its value there (the content area had no padding, for one). They are declared on `:host` as well now.
+- 516df24: Toolbar rows line up. Button groups were 2px taller than single buttons and stuck out above and below their row; they now match, and a group's last button no longer doubles the group's right border. Web component text buttons ("P", "{{ }}") are as wide as icon buttons.
+- 2948914: Toolbar icons are no longer cut off. 33 built-in icons had a width and height but no viewBox, so the 20px toolbar style cropped them instead of scaling them: the Word and PDF export arrows lost their bottom edge, and Bold, Undo, Link and the rest sat off-centre. They now carry a viewBox, and both toolbars add one to any plugin icon that leaves it out.
+- 5e75585: Saved HTML no longer carries `data-translation-segment-id` on every paragraph. The translation workflow plugin numbers paragraphs as soon as it is loaded, so this happened with `plugins="all"` even when nobody used translation. The numbers only mean something while the page is open. A locked segment keeps its lock in saved HTML through `data-translation-locked`.
+- 2ff683f: Two editors on one page no longer use each other's plugins. With two `<EditoraEditor>`s, a toolbar command ran the plugin instance of whichever editor registered that command last, so a comment added in the first editor was signed with the second editor's `currentUser` and reached its `onChange`, and the merge tag dialog listed the second editor's tags. Commands now run with the plugin instance of the editor they were clicked in, and keyboard shortcuts with the editor they were pressed in.
+
+  Plugins that listen to the whole page now tell editors apart too. Each editor root lists its plugins (React and `<editora-editor>` both do), and:
+
+  - mentions suggests each editor's own `items`, stays out of editors that don't use it, and destroying one editor's plugin no longer switches mentions off in the others;
+  - track changes records each editor's own `author`, turns on `enabledByDefault` only in the editors that use it, and destroying one editor's plugin no longer stops tracking in the others;
+  - comments pairs each editor with its own plugin instance (user, callbacks, storage key) instead of guessing by order.
+
 ## 1.5.3
 
 ### Patch Changes

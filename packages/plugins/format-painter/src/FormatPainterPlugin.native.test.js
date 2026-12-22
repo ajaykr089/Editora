@@ -71,14 +71,22 @@ function selectContents(element) {
   selection.addRange(range);
 }
 
+// Runs under jest (npm run test:format-painter), and still on its own with node.
 function runCase(name, fn) {
-  const dom = setupDom();
-  try {
-    fn();
-    console.log(`ok - ${name}`);
-  } finally {
-    teardownDom(dom);
+  const body = () => {
+    const dom = setupDom();
+    try {
+      fn();
+    } finally {
+      teardownDom(dom);
+    }
+  };
+  if (typeof test === 'function') {
+    test(name, body);
+    return;
   }
+  body();
+  console.log(`ok - ${name}`);
 }
 
 runCase('copies inline and block formatting while preserving target metadata', () => {

@@ -8,6 +8,8 @@ import {
   type FindOptions,
   type TextMatch,
 } from './search';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 export interface FindReplaceLabels {
   panel: string;
@@ -188,7 +190,7 @@ const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad|ipod/i.test(
 
 function ensureStyles(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
-  const style = doc.createElement('style');
+  const style = doc === document ? createStyleElement() : doc.createElement('style');
   style.id = STYLE_ID;
   style.textContent = STYLES;
   doc.head.appendChild(style);
@@ -246,7 +248,7 @@ function resolveContent(context?: CommandContext): HTMLElement | null {
   if (typeof window === 'undefined') return null;
   const fromCommandRoot = getEditableFromElement((window as any).__editoraCommandEditorRoot);
   if (fromCommandRoot) return fromCommandRoot;
-  const selection = window.getSelection();
+  const selection = activeSelection();
   const anchor = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).startContainer : null;
   const anchorElement = anchor ? (anchor.nodeType === 1 ? (anchor as Element) : anchor.parentElement) : null;
   const fromSelection = anchorElement?.closest(EDITOR_CONTENT_SELECTOR);
@@ -474,7 +476,7 @@ class FindSession {
     if (restoreFocus && this.content.isConnected) {
       this.content.focus({ preventScroll: true });
       if (target && target.startContainer.isConnected) {
-        const selection = window.getSelection();
+        const selection = activeSelection();
         selection?.removeAllRanges();
         selection?.addRange(target.cloneRange());
       }
@@ -500,7 +502,7 @@ class FindSession {
   }
 
   private selectionInContent(): Range | null {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return null;
     const range = selection.getRangeAt(0);
     return this.content.contains(range.commonAncestorContainer) ? range.cloneRange() : null;

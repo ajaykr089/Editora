@@ -253,7 +253,7 @@ function ReferenceNavigation(props: React.ComponentProps<typeof NavigationMenu>)
         </NavigationMenu.Item>
 
         <NavigationMenu.Item>
-          <NavigationMenu.Link href="https://editora-free.netlify.app/">Github</NavigationMenu.Link>
+          <NavigationMenu.Link href="https://editorakit.dev/">Website</NavigationMenu.Link>
         </NavigationMenu.Item>
       </NavigationMenu.List>
       <NavigationMenu.Indicator />

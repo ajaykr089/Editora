@@ -1,4 +1,7 @@
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content';
 const EDITOR_HOST_SELECTOR = '[data-editora-editor], .rte-editor, .editora-editor, editora-editor';
@@ -524,7 +527,7 @@ function resolveEditorFromContext(
   const explicitContext = consumeCommandEditorContext();
   if (explicitContext) return explicitContext;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const element = getElementFromNode(selection.getRangeAt(0).startContainer);
     const content = element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
@@ -1027,7 +1030,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   applyThemeClass(panel, editor);
-  document.body.appendChild(panel);
+  mountOverlay(panel);
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
   refreshPanel(editor);
@@ -1147,7 +1150,7 @@ function locateFinding(editor: HTMLElement, finding: PIIFinding, options: Resolv
   const range = findFindingRange(editor, finding, options);
   if (!range) return false;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return false;
 
   selection.removeAllRanges();
@@ -1417,7 +1420,7 @@ function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | nul
     }
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const fromSelection = getElementFromNode(selection.getRangeAt(0).startContainer)?.closest(
       EDITOR_CONTENT_SELECTOR,
@@ -1431,7 +1434,7 @@ function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | nul
 function ensureStylesInjected(): void {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
     .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},

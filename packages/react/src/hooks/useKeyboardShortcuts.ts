@@ -31,8 +31,11 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions = {}) 
           onCommandRef.current(command, params);
         }
 
-        // Also execute via global command system
+        // Also execute via global command system, in the editor the key was pressed in
         if (typeof window !== 'undefined' && (window as any).executeEditorCommand) {
+          const keyTarget = event.target as Element | null;
+          const editorRoot = keyTarget?.closest?.('[data-editora-editor]');
+          if (editorRoot) (window as any).__editoraCommandEditorRoot = editorRoot;
           (window as any).executeEditorCommand(command, params);
         }
       });

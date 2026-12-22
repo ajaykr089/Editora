@@ -1,0 +1,26 @@
+# Editora hosted sync service: one Worker, one Durable Object per room, projects in KV.
+# Deploy steps are in README.md. Fill in the KV namespace ids after `wrangler kv namespace create PROJECTS`.
+name = "editora-collab"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+# Rooms: each document is one Durable Object, so every connection to it meets in one place.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "CollabRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CollabRoom"]
+
+# Projects: id -> { name, secrets, limits, allowedOrigins, disabled }.
+[[kv_namespaces]]
+binding = "PROJECTS"
+id = "REPLACE_WITH_PROJECTS_KV_ID"
+preview_id = "REPLACE_WITH_PROJECTS_KV_PREVIEW_ID"
+
+[observability]
+enabled = true
+
+# Secrets (not in this file): ADMIN_TOKEN, 32+ characters, for the admin API.
+#   npx wrangler secret put ADMIN_TOKEN

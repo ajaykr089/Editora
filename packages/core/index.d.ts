@@ -380,6 +380,20 @@ export class RichTextEditorElement extends HTMLElement {
 }
 
 export function initWebComponent(): void;
+
+/**
+ * Sets the nonce of the page's Content-Security-Policy for the <style> elements Editora adds, for a policy without
+ * 'unsafe-inline' for styles. Styles added before it was set are added again with it. `<editora-editor nonce="...">`,
+ * the React `nonce` prop and a `<meta property="csp-nonce" nonce="...">` tag set it too.
+ */
+export function setStyleNonce(nonce: string | null | undefined): void;
+/** The nonce Editora's styles carry, if any. */
+export function getStyleNonce(): string | undefined;
+/**
+ * Copies the styles Editora adds to the page's head into the shadow root `node` is in (if any), now and as more
+ * are added. Editors do this themselves; returns the function that stops it.
+ */
+export function shareStylesWithRootOf(node: globalThis.Node | null | undefined): () => void;
 export function createEditor(options: unknown): VanillaAdapter;
 export function createPluginManager(): PluginManager;
 
@@ -448,3 +462,16 @@ export function sanitizeInputHTML(
 export function stripEditorUiArtifacts(html: string): string;
 /** `el.innerHTML` without editing-only artifacts. */
 export function getCleanEditorHTML(el: Element | null | undefined): string;
+
+/**
+ * Joining two blocks, Chromium and WebKit write the styles the moved text inherits onto it
+ * (`<span style="font-family: …">`) even when they change nothing. Call `rememberInlineStyles` on
+ * `beforeinput` for an input type matching `JOIN_INPUT_TYPE`, and `removeJoinStyles` with its result on
+ * `input`: the styles that edit wrote and that compute the same as on the parent are removed.
+ */
+export const JOIN_INPUT_TYPE: RegExp;
+/** The `style` attribute of each element in the blocks an edit can change, from before it. */
+export type InlineStyles = WeakMap<Element, string | null>;
+export function rememberInlineStyles(root: HTMLElement): InlineStyles;
+/** Returns true when it changed the content. The selection stays on the same characters. */
+export function removeJoinStyles(root: HTMLElement, before: InlineStyles | null): boolean;

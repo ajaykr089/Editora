@@ -56,4 +56,22 @@ describe('the link dialog', () => {
     submitDialog({ newTab: false });
     expect(root.innerHTML).toBe('<p>read the <a href="https://example.com/docs">docs</a></p>');
   });
+
+  it('focuses the URL when the text is already filled in, and the text when it is empty', async () => {
+    const root = setUp('<p>read the docs</p>');
+    selectText(root, 'docs');
+    openLinkDialog();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(document.activeElement?.id).toBe('link-url');
+    document.body.innerHTML = '';
+
+    const empty = setUp('<p>read the docs</p>');
+    const caret = document.createRange();
+    caret.setStart(empty.querySelector('p')!.firstChild!, 4);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(caret);
+    openLinkDialog();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(document.activeElement?.id).toBe('link-text');
+  });
 });

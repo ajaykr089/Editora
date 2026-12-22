@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts } from '@editora/core';
+import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, type InlineStyles } from '@editora/core';
 import { useAutosave } from '../hooks/useAutosave';
 
 const isStructurallyEmpty = (el: HTMLElement): boolean => {
@@ -311,6 +311,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
   const pendingHistorySnapshotRef = useRef<{ beforeHTML: string; inputType: string | null; data: string | null; selectionCollapsed: boolean } | null>(null);
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   const pasteInProgressRef = useRef(false);
+  /** Style spans already in the blocks the current edit can change (see joinStyles in core). */
+  const spansBeforeInputRef = useRef<InlineStyles | null>(null);
   const autoHeightEnabled = contentConfig?.autoHeight === true;
   const minEditorHeight = typeof contentConfig?.minHeight === 'number' ? contentConfig.minHeight : 200;
   const maxEditorHeight = typeof contentConfig?.maxHeight === 'number' ? contentConfig.maxHeight : 0;
@@ -478,8 +480,15 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
     const handleBeforeInput = (event: InputEvent) => {
       if (!contentRef.current || readonly) return;
+      // A plugin that cancelled the keystroke makes the edit itself and records it: nothing native to wait for.
+      if (event.defaultPrevented) {
+        pendingHistorySnapshotRef.current = null;
+        return;
+      }
 
       const inputType = event.inputType || null;
+      // A join can wrap the moved text in a style span that changes nothing.
+      spansBeforeInputRef.current = inputType && JOIN_INPUT_TYPE.test(inputType) ? rememberInlineStyles(contentRef.current) : null;
       // Typing into an empty editor (kept empty so the placeholder shows) put bare text at the
       // root, and Enter then added <div>s: "Hello<div>Second line</div>". Start a paragraph
       // first, with the caret in it, so the browser types into <p>.
@@ -504,6 +513,9 @@ export const EditorContent: React.FC<EditorContentProps> = ({
     const handleInput = (event?: Event) => {
       if (!contentRef.current) return;
       if (readonly) return;
+
+      removeJoinStyles(contentRef.current, spansBeforeInputRef.current);
+      spansBeforeInputRef.current = null;
 
       if (placeholder && isStructurallyEmpty(contentRef.current)) {
         contentRef.current.innerHTML = '';
@@ -547,7 +559,12 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
       setPlaceholderVisualState(contentRef.current, placeholder);
       syncAutoHeight(contentRef.current);
-      recordNativeInputHistory(contentRef.current, html);
+      // A plugin that made an edit itself and recorded it (track changes) marks its input event `editoraRecorded`;
+      // a snapshot left by the keystroke it cancelled would record the edit a second time.
+      const pluginReported =
+        !pasteInProgressRef.current && (event as (Event & { editoraRecorded?: boolean }) | undefined)?.editoraRecorded === true;
+      if (pluginReported) pendingHistorySnapshotRef.current = null;
+      else recordNativeInputHistory(contentRef.current, html);
 
       if (!onChange) return;
 

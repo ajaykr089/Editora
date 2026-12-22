@@ -5,6 +5,9 @@ import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * TextColorPlugin - Native Implementation
@@ -41,7 +44,7 @@ const PRESET_COLORS = [
  * Supports both web component and React editor roots.
  */
 function getActiveEditorRoot(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
 
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
@@ -123,7 +126,7 @@ function getToolbarButton(command: string): HTMLElement | null {
 function isDarkThemeContext(anchor?: HTMLElement | null): boolean {
   if (anchor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -157,7 +160,7 @@ function applyTextColor(color: string): boolean {
   });
 }
 function getCurrentTextColor(): string {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return '#000000';
 
   const range = selection.getRangeAt(0);
@@ -203,7 +206,7 @@ function rgbToHex(rgb: string): string {
  */
 function createColorPicker(button: HTMLElement): void {
   // Save current selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     savedRange = selection.getRangeAt(0).cloneRange();
   }
@@ -223,7 +226,7 @@ function createColorPicker(button: HTMLElement): void {
   colorPickerElement.innerHTML = `
     <div class="rte-color-picker-header">
       <span class="rte-color-picker-title">Text Color</span>
-      <button class="rte-color-picker-close" aria-label="Close">×</button>
+      <button type="button" class="rte-color-picker-close" aria-label="Close">×</button>
     </div>
     
     <div class="rte-color-picker-body">
@@ -239,6 +242,7 @@ function createColorPicker(button: HTMLElement): void {
         <div class="rte-color-palette">
           ${PRESET_COLORS.map(color => `
             <button
+              type="button"
               class="rte-color-swatch ${selectedColor === color ? 'selected' : ''}"
               style="background-color: ${color}; ${color === '#ffffff' ? 'border: 1px solid #ccc;' : ''}"
               data-color="${color}"
@@ -272,7 +276,7 @@ function createColorPicker(button: HTMLElement): void {
     </div>
   `;
 
-  document.body.appendChild(colorPickerElement);
+  mountOverlay(colorPickerElement);
 
   if (popoverHandle) {
     popoverHandle.destroy();
@@ -454,7 +458,7 @@ function initTextColorPlugin(): void {
 
   // Add CSS styles
   if (!document.getElementById('text-color-plugin-styles')) {
-    const styleElement = document.createElement('style');
+    const styleElement = createStyleElement();
     styleElement.id = 'text-color-plugin-styles';
     styleElement.textContent = `
       .rte-inline-color-picker {
@@ -766,7 +770,7 @@ export const TextColorPlugin = (): Plugin => ({
     {
       label: 'Text Color',
       command: 'openTextColorPicker',
-      icon: '<svg width="24" height="24" focusable="false"><g fill-rule="evenodd"><path class="tox-icon-text-color__color" d="M3 18h18v3H3z" fill="currentColor"></path><path d="M8.7 16h-.8a.5.5 0 0 1-.5-.6l2.7-9c.1-.3.3-.4.5-.4h2.8c.2 0 .4.1.5.4l2.7 9a.5.5 0 0 1-.5.6h-.8a.5.5 0 0 1-.4-.4l-.7-2.2c0-.3-.3-.4-.5-.4h-3.4c-.2 0-.4.1-.5.4l-.7 2.2c0 .3-.2.4-.4.4Zm2.6-7.6-.6 2a.5.5 0 0 0 .5.6h1.6a.5.5 0 0 0 .5-.6l-.6-2c0-.3-.3-.4-.5-.4h-.4c-.2 0-.4.1-.5.4Z"></path></g></svg>'
+      icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><g fill-rule="evenodd"><path class="tox-icon-text-color__color" d="M3 18h18v3H3z" fill="currentColor"></path><path d="M8.7 16h-.8a.5.5 0 0 1-.5-.6l2.7-9c.1-.3.3-.4.5-.4h2.8c.2 0 .4.1.5.4l2.7 9a.5.5 0 0 1-.5.6h-.8a.5.5 0 0 1-.4-.4l-.7-2.2c0-.3-.3-.4-.5-.4h-3.4c-.2 0-.4.1-.5.4l-.7 2.2c0 .3-.2.4-.4.4Zm2.6-7.6-.6 2a.5.5 0 0 0 .5.6h1.6a.5.5 0 0 0 .5-.6l-.6-2c0-.3-.3-.4-.5-.4h-.4c-.2 0-.4.1-.5.4Z"></path></g></svg>'
     }
   ],
 

@@ -1,5 +1,27 @@
 # @editora/comments
 
+## 1.2.1
+
+### Patch Changes
+
+- f52a378: Comments: posting or editing a comment no longer runs the submit handler of a `<form>` the editor sits in. The comment box is a small form of its own inside the editor, and its submit event bubbled up to the page's form, so a page that saves on submit saved (or navigated) every time someone posted a comment. The event now stops at the comment form.
+- Updated dependencies [fdbf047]
+- Updated dependencies [763bebe]
+- Updated dependencies [e26aff5]
+- Updated dependencies [54c6de4]
+- Updated dependencies [8f12f31]
+- Updated dependencies [ea114fc]
+- Updated dependencies [db9e51e]
+- Updated dependencies [abb4ee5]
+- Updated dependencies [aeec84b]
+- Updated dependencies [7657fd5]
+- Updated dependencies [2e88000]
+- Updated dependencies [516df24]
+- Updated dependencies [2948914]
+- Updated dependencies [5e75585]
+- Updated dependencies [2ff683f]
+  - @editora/core@1.6.0
+
 ## 1.2.0
 
 ### Minor Changes

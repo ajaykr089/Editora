@@ -99,6 +99,27 @@ export const TOOLBAR_ITEM_ALIASES: Readonly<Record<string, string>> = {
   codeBlock: "insertCodeBlock",
 };
 
+/**
+ * Wraps an SVG icon string for a toolbar control. The stylesheet draws every toolbar icon at 20px; an
+ * icon with width/height but no viewBox is not scaled to that box but cropped by it, losing its right
+ * and bottom edges (the Word and PDF arrows) and sitting off-centre. Such an icon gets the viewBox its
+ * own width and height imply, so plugins that leave it out still fit.
+ */
+function createIconWrapper(icon: string): HTMLSpanElement {
+  const iconWrapper = document.createElement("span");
+  iconWrapper.className = "editora-toolbar-icon";
+  iconWrapper.innerHTML = icon;
+  const svg = iconWrapper.firstElementChild;
+  if (svg && svg.tagName.toLowerCase() === "svg" && !svg.hasAttribute("viewBox")) {
+    const width = parseFloat(svg.getAttribute("width") || "");
+    const height = parseFloat(svg.getAttribute("height") || "");
+    if (width > 0 && height > 0) {
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    }
+  }
+  return iconWrapper;
+}
+
 export class ToolbarRenderer {
   private config: ToolbarConfig;
   private plugins: Plugin[];
@@ -488,9 +509,7 @@ export class ToolbarRenderer {
     // Optionally add a label or icon for the group itself
     if (button.icon) {
       if (button.icon.startsWith("<svg") && button.icon.endsWith("</svg>")) {
-        const iconWrapper = document.createElement("span");
-        iconWrapper.className = "editora-toolbar-icon";
-        iconWrapper.innerHTML = button.icon;
+        const iconWrapper = createIconWrapper(button.icon);
         el.appendChild(iconWrapper);
       } else {
         el.innerHTML = button.icon;
@@ -567,10 +586,7 @@ export class ToolbarRenderer {
     if (button.icon) {
       // Check if it's an SVG icon
       if (button.icon.startsWith("<svg") && button.icon.endsWith("</svg>")) {
-        // Create a wrapper span for the SVG with proper styling
-        const iconWrapper = document.createElement("span");
-        iconWrapper.className = "editora-toolbar-icon";
-        iconWrapper.innerHTML = button.icon;
+        const iconWrapper = createIconWrapper(button.icon);
         el.appendChild(iconWrapper);
       } else {
         // Plain text icon or HTML
@@ -811,9 +827,7 @@ export class ToolbarRenderer {
     // Add icon if available
     if (button.icon) {
       if (button.icon.startsWith("<svg") && button.icon.endsWith("</svg>")) {
-        const iconWrapper = document.createElement("span");
-        iconWrapper.className = "editora-toolbar-icon";
-        iconWrapper.innerHTML = button.icon;
+        const iconWrapper = createIconWrapper(button.icon);
         trigger.appendChild(iconWrapper);
       } else {
         trigger.innerHTML = button.icon;

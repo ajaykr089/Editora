@@ -1,3 +1,4 @@
+import { activeSelection } from './shadowSelection';
 /**
  * Utility functions for plugins to access the editor container in a multi-instance safe way
  * 
@@ -12,7 +13,7 @@
  * @returns The editor container div or null if no selection or editor not found
  */
 export function findEditorContainerFromSelection(): HTMLDivElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || !selection.rangeCount) {
     return null;
   }
@@ -177,7 +178,7 @@ export function isInEditor(element: HTMLElement | null): boolean {
  * @returns Selection if it's within this editor, or null otherwise
  */
 export function getEditorSelection(editorContainer: HTMLDivElement | null): Selection | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || !editorContainer) return null;
   
   const contentElement = getContentElement(editorContainer);

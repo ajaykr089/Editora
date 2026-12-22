@@ -41,7 +41,7 @@ export class ColorPicker {
       </div>
       <div class="editora-color-picker-presets">
         ${this.config.presetColors?.map(color => `
-          <button 
+          <button type="button" 
             class="editora-color-preset" 
             style="background-color: ${color};" 
             data-color="${color}"

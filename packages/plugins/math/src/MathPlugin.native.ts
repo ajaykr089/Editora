@@ -1,6 +1,9 @@
 import { escapeHtml } from '../../shared/escapeHtml';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * MathPlugin - Native implementation for mathematical equations
@@ -30,7 +33,7 @@ const MATH_TEMPLATES = {
     { name: 'Square Root', formula: '<msqrt><mi>x</mi></msqrt>', description: 'Square root' },
     { name: 'Power', formula: '<msup><mi>x</mi><mn>2</mn></msup>', description: 'Exponent/power' },
     { name: 'Subscript', formula: '<msub><mi>x</mi><mi>sub</mi></msub>', description: 'Subscript' },
-    { name: 'Parentheses', formula: '<mfenced open="(" close=")"><mi>a</mi><mo>+</mo><mi>b</mi></mfenced>', description: 'Grouped expression' },
+    { name: 'Parentheses', formula: '<mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow>', description: 'Grouped expression' },
   ],
 };
 
@@ -66,8 +69,41 @@ const MATHML_ATTRIBUTES = new Set([
  * "MathML" would otherwise run. Parsing happens in an inert DOMParser document so nothing
  * executes while it is being inspected.
  */
+/**
+ * `<mfenced>` is not part of MathML Core: Chrome and Edge draw its contents without the fences, so `(a+b)` showed as
+ * `a+b`. It is written out as the `<mrow>` with `<mo>` fences and separators it stands for, which every browser draws.
+ */
+const expandMfenced = (doc: Document, fenced: Element): void => {
+  const ns = fenced.namespaceURI || 'http://www.w3.org/1998/Math/MathML';
+  const operator = (text: string): Element => {
+    const mo = doc.createElementNS(ns, 'mo');
+    mo.textContent = text;
+    return mo;
+  };
+  const open = fenced.getAttribute('open') ?? '(';
+  const close = fenced.getAttribute('close') ?? ')';
+  const items = Array.from(fenced.children);
+  // By the definition a comma goes between every two items, but this plugin's own template used to write
+  // <mfenced><mi>a</mi><mo>+</mo><mi>b</mi></mfenced> for (a+b): items that bring their own operators get none.
+  const defaultSeparators = items.some((item) => item.localName === 'mo') ? '' : ',';
+  const separators = Array.from((fenced.getAttribute('separators') ?? defaultSeparators).replace(/\s+/g, ''));
+  const row = doc.createElementNS(ns, 'mrow');
+  if (open) row.appendChild(operator(open));
+  // With several items they are grouped in an inner row, as the MathML 3 definition of <mfenced> does.
+  const inner = items.length > 1 ? doc.createElementNS(ns, 'mrow') : row;
+  items.forEach((item, index) => {
+    if (index > 0 && separators.length) inner.appendChild(operator(separators[Math.min(index - 1, separators.length - 1)]));
+    inner.appendChild(item);
+  });
+  if (inner !== row) row.appendChild(inner);
+  if (close) row.appendChild(operator(close));
+  fenced.replaceWith(row);
+};
+
 const sanitizeMathMl = (markup: string): string => {
   const doc = new DOMParser().parseFromString(`<body>${markup}</body>`, 'text/html');
+  // Innermost first, so a fence inside a fence is expanded before the one around it moves it.
+  Array.from(doc.body.querySelectorAll('mfenced')).reverse().forEach((fenced) => expandMfenced(doc, fenced));
 
   const clean = (node: Node): void => {
     Array.from(node.childNodes).forEach((child) => {
@@ -99,28 +135,66 @@ declare global {
   }
 }
 
+/**
+ * The format a formula is plainly written in when it is not the selected one: MathML markup (it starts with a
+ * MathML tag) in LaTeX mode, or LaTeX (a command and no markup at all) in MathML mode. Null when it may well be
+ * the selected format.
+ */
+const looksLikeOtherFormat = (formula: string, format: 'latex' | 'mathml'): 'latex' | 'mathml' | null => {
+  const text = formula.trim();
+  if (format === 'latex') {
+    const tag = /^<\s*([a-z][a-z0-9]*)/i.exec(text);
+    return tag && MATHML_ELEMENTS.has(tag[1].toLowerCase()) ? 'mathml' : null;
+  }
+  return !text.includes('<') && /\\[a-zA-Z]+|[\^_]\{/.test(text) ? 'latex' : null;
+};
+
 const getKatex = (): any => (window as any).katex ?? katexInstance;
+
+export interface MathPluginOptions {
+  /**
+   * Where KaTeX's font files come from: the URL of a folder holding them (KaTeX's `dist/fonts`, served by you), or
+   * `false` to load none. With none the formulas are laid out correctly in the page's own serif font. By default
+   * they come from jsDelivr, for the installed KaTeX version, and only when a formula is shown.
+   */
+  fonts?: string | false;
+}
+
+let fontsOption: string | false | undefined;
+
+/** The base URL of the font files, or null for none. A URL that cannot sit in url("...") is refused. */
+const resolveFontsBase = (version: string): string | null => {
+  if (fontsOption === false) return null;
+  const base =
+    typeof fontsOption === 'string' && fontsOption.trim()
+      ? fontsOption.trim()
+      : `https://cdn.jsdelivr.net/npm/katex@${version}/dist/fonts`;
+  if (/["'\\()\s]/.test(base)) return null;
+  return base.replace(/\/+$/, '');
+};
 
 /**
  * KaTeX's stylesheet. Without it a formula shows twice (KaTeX writes an accessible MathML copy next to the visual
- * one and hides it with CSS) and fractions and superscripts lose their layout. The layout rules come with the
- * package, so they work with no network. Its font files are the one thing taken from a CDN, and only for looks: with
- * that blocked the formula is laid out correctly in the page's own serif font.
+ * one and hides it with CSS) and fractions and superscripts lose their layout. The rules come with the package and
+ * go into the page as a <style> (with the page's CSP nonce), so they work with no network. Only its font files are
+ * fetched, from the `fonts` option's folder, and only when a formula uses them; a page's own KaTeX stylesheet wins.
+ * The whole stylesheet used to be linked from a CDN, which a strict style-src blocked and which every page that
+ * loaded the plugin requested.
  */
 const ensureKatexStyles = (css: string | null, version: string): void => {
-  if (css && !document.getElementById('rte-katex-layout')) {
-    const style = document.createElement('style');
+  if (!css) return;
+  const pageHasKatexStylesheet = Boolean(document.querySelector('link[href*="katex"][rel="stylesheet"]'));
+  const base = pageHasKatexStylesheet ? null : resolveFontsBase(version);
+  const text = base
+    ? css.replace(/url\(fonts\/([A-Za-z0-9_.-]+)\)/g, (_match, file: string) => `url("${base}/${file}")`)
+    : css.replace(/@font-face\s*\{[^}]*\}/g, '');
+  let style = document.getElementById('rte-katex-layout') as HTMLStyleElement | null;
+  if (!style) {
+    style = createStyleElement();
     style.id = 'rte-katex-layout';
-    // The @font-face rules point at font files next to the original stylesheet; they cannot resolve from here.
-    style.textContent = css.replace(/@font-face\s*\{[^}]*\}/g, '');
     document.head.appendChild(style);
   }
-  if (document.querySelector('link[data-rte-katex-css], link[href*="katex"][rel="stylesheet"]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = `https://cdn.jsdelivr.net/npm/katex@${version}/dist/katex.min.css`;
-  link.setAttribute('data-rte-katex-css', '');
-  document.head.appendChild(link);
+  if (style.textContent !== text) style.textContent = text;
 };
 
 let katexCss: string | null = null;
@@ -159,7 +233,7 @@ const loadKaTeX = (): Promise<any> => {
 };
 
 const getEditorContentFromSelection = (): HTMLElement | null => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const node = selection.getRangeAt(0).startContainer;
   const element = node.nodeType === Node.ELEMENT_NODE
@@ -215,7 +289,7 @@ const selectMathElement = (mathElement: HTMLElement): void => {
   mathElement.classList.add('math-object-selected');
   mathElement.setAttribute('data-rte-selected-object', 'true');
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -225,7 +299,7 @@ const selectMathElement = (mathElement: HTMLElement): void => {
 };
 
 const placeCaretAfterMathDeletion = (editorContent: HTMLElement, referenceNode: ChildNode | null): void => {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection) return;
 
   const range = document.createRange();
@@ -277,7 +351,7 @@ const deleteSelectedMathElement = (): boolean => {
 const injectMathObjectSelectionStyles = (): void => {
   if (document.getElementById('math-object-selection-styles')) return;
 
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'math-object-selection-styles';
   style.textContent = `
     .math-object-selected {
@@ -329,7 +403,7 @@ const isDarkThemeContext = (editorContent?: HTMLElement | null): boolean => {
   const source = editorContent || getEditorContentFromSelection();
   if (source?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -357,7 +431,7 @@ const showMathDialog = async (
     activeMathEditorContent;
   activeMathEditorContent = editorContent || null;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
     savedSelection = editorContent && editorContent.contains(range.commonAncestorContainer)
@@ -423,6 +497,9 @@ const showMathDialog = async (
 
   let currentFormat: 'latex' | 'mathml' = initialData?.format || 'latex';
   let currentFormula = initialData?.formula || '';
+  // What was typed in each format: switching format shows that format's own formula, not the other's text.
+  const formulaByFormat: Record<'latex' | 'mathml', string> = { latex: '', mathml: '' };
+  formulaByFormat[currentFormat] = currentFormula;
   const currentInline = initialData?.inline !== false;
   let previewRaf: number | null = null;
   let lastPreviewSignature = '';
@@ -430,7 +507,7 @@ const showMathDialog = async (
   dialog.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid ${palette.border}; background: ${palette.panelBg};">
       <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};">${initialData ? 'Edit' : 'Insert'} Math Formula</h2>
-      <button class="close-btn" style="background: none; border: none; font-size: 28px; cursor: pointer; color: ${palette.muted}; padding: 0; width: 30px; height: 30px; line-height: 1;">×</button>
+      <button type="button" class="close-btn" style="background: none; border: none; font-size: 28px; cursor: pointer; color: ${palette.muted}; padding: 0; width: 30px; height: 30px; line-height: 1;">×</button>
     </div>
     
     <div style="padding: 20px; overflow-y: auto; flex: 1;">
@@ -463,13 +540,23 @@ const showMathDialog = async (
     </div>
 
     <div style="display: flex; justify-content: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid ${palette.border}; background: ${palette.panelBg};">
-      <button class="cancel-btn" style="padding: 10px 20px; background: ${palette.cancelBg}; color: ${palette.cancelText}; border: 1px solid ${palette.cancelBorder}; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
-      <button id="insert-btn" style="padding: 10px 20px; background: ${palette.insertBg}; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;" disabled>${initialData ? 'Update' : 'Insert'}</button>
+      <button type="button" class="cancel-btn" style="padding: 10px 20px; background: ${palette.cancelBg}; color: ${palette.cancelText}; border: 1px solid ${palette.cancelBorder}; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
+      <button type="button" id="insert-btn" style="padding: 10px 20px; background: ${palette.insertBg}; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;" disabled>${initialData ? 'Update' : 'Insert'}</button>
     </div>
   `;
 
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
+  // The dialog opens centred, then keeps its top edge where it is. Its height changes as it is used (MathML has
+  // fewer templates than LaTeX, a formula makes the preview taller), and a centred dialog moved everything in it:
+  // after a click on MathML the LaTeX option was no longer under the pointer.
+  requestAnimationFrame(() => {
+    if (!overlay.isConnected) return;
+    const top = Math.max(0, dialog.getBoundingClientRect().top - overlay.getBoundingClientRect().top);
+    overlay.style.alignItems = 'flex-start';
+    overlay.style.paddingTop = `${top}px`;
+    dialog.style.maxHeight = `calc(100% - ${top}px - 16px)`;
+  });
 
   const formulaInput = dialog.querySelector('#formula-input') as HTMLTextAreaElement;
   const previewArea = dialog.querySelector('#preview-area') as HTMLDivElement;
@@ -477,6 +564,12 @@ const showMathDialog = async (
   const formatRadios = dialog.querySelectorAll('input[name="format"]') as NodeListOf<HTMLInputElement>;
   const inlineCb = dialog.querySelector('#inline-cb') as HTMLInputElement;
   const insertBtn = dialog.querySelector('#insert-btn') as HTMLButtonElement;
+  // A disabled Insert looked exactly like an enabled one.
+  const setInsertEnabled = (enabled: boolean) => {
+    insertBtn.disabled = !enabled;
+    insertBtn.style.opacity = enabled ? '' : '0.5';
+    insertBtn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+  };
   const closeBtn = dialog.querySelector('.close-btn') as HTMLButtonElement;
   const cancelBtn = dialog.querySelector('.cancel-btn') as HTMLButtonElement;
 
@@ -494,7 +587,7 @@ const showMathDialog = async (
     templatesGrid.innerHTML = templates.map(t => `
       <button type="button" data-formula="${encodeFormulaAttr(t.formula)}" title="${t.description}" style="padding: 8px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; cursor: pointer; text-align: left; transition: background-color 0.16s ease;">
         <div style="font-weight: 600; font-size: 12px; color: ${palette.templateBtnText};">${t.name}</div>
-        <div style="font-size: 10px; color: ${palette.templateSubText}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${t.formula.substring(0, 20)}...</div>
+        <div style="font-size: 10px; color: ${palette.templateSubText}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(t.formula.length > 20 ? `${t.formula.substring(0, 20)}…` : t.formula)}</div>
       </button>
     `).join('');
   };
@@ -507,11 +600,21 @@ const showMathDialog = async (
     
     if (!formula) {
       previewArea.innerHTML = `<span style="color: ${palette.previewText};">Enter a formula to see preview</span>`;
-      insertBtn.disabled = true;
+      setInsertEnabled(false);
       return;
     }
 
-    insertBtn.disabled = false;
+    // MathML typed (or left over) in LaTeX mode was rendered as a LaTeX string of tag names, and LaTeX in
+    // MathML mode as plain text; either could be inserted as such.
+    const otherFormat = looksLikeOtherFormat(formula, currentFormat);
+    if (otherFormat) {
+      setInsertEnabled(false);
+      const otherName = otherFormat === 'mathml' ? 'MathML' : 'LaTeX';
+      previewArea.innerHTML = `<span style="color: ${palette.previewText};">This looks like ${otherName}.</span><button type="button" data-switch-format="${otherFormat}" style="margin-left: 8px; padding: 4px 10px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; color: ${palette.templateBtnText}; cursor: pointer; font-size: 13px;">Switch to ${otherName}</button>`;
+      return;
+    }
+
+    setInsertEnabled(true);
 
     try {
       if (currentFormat === 'latex') {
@@ -602,12 +705,13 @@ const showMathDialog = async (
     if (!button) return;
     formulaInput.value = decodeFormulaAttr(button.getAttribute('data-formula') || '');
     currentFormula = formulaInput.value;
+    formulaByFormat[currentFormat] = currentFormula;
     schedulePreview();
   });
 
   const insertMath = () => {
     const formula = formulaInput.value.trim();
-    if (!formula) return;
+    if (!formula || looksLikeOtherFormat(formula, currentFormat)) return;
 
     const mathData = { formula, format: currentFormat, inline: inlineCb.checked };
     const mathEl = mathData.inline ? document.createElement('span') : document.createElement('div');
@@ -659,6 +763,18 @@ const showMathDialog = async (
     targetEditor?.dispatchEvent(new Event('input', { bubbles: true }));
 
     closeDialog();
+    // Typing goes on after the formula. The caret used to land at the start of the editor, so the next word went
+    // there.
+    const placed = mathEl.isConnected ? mathEl : null;
+    if (placed && targetEditor) {
+      targetEditor.focus({ preventScroll: true });
+      const after = document.createRange();
+      after.setStartAfter(placed);
+      after.collapse(true);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(after);
+    }
   };
 
   closeBtn.addEventListener('click', closeDialog);
@@ -667,17 +783,38 @@ const showMathDialog = async (
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDialog(); });
   document.addEventListener('keydown', handleEscape, true);
 
+  const setFormat = (format: 'latex' | 'mathml', keepFormula: boolean) => {
+    if (format === currentFormat) return;
+    formulaByFormat[currentFormat] = formulaInput.value;
+    currentFormat = format;
+    formatRadios.forEach((radio) => {
+      radio.checked = radio.value === format;
+    });
+    // Switching to the format a formula was recognised as keeps it; a plain switch shows that format's own.
+    if (keepFormula) formulaByFormat[format] = formulaInput.value;
+    formulaInput.value = formulaByFormat[format];
+    currentFormula = formulaInput.value;
+    lastPreviewSignature = '';
+    updateTemplates();
+    schedulePreview();
+  };
+
   formatRadios.forEach(radio => {
     radio.addEventListener('change', (e) => {
-      currentFormat = (e.target as HTMLInputElement).value as 'latex' | 'mathml';
-      lastPreviewSignature = '';
-      updateTemplates();
-      schedulePreview();
+      setFormat((e.target as HTMLInputElement).value as 'latex' | 'mathml', false);
     });
+  });
+
+  previewArea.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest('button[data-switch-format]') as HTMLButtonElement | null;
+    if (!button) return;
+    setFormat(button.getAttribute('data-switch-format') as 'latex' | 'mathml', true);
+    formulaInput.focus();
   });
 
   formulaInput.addEventListener('input', () => {
     currentFormula = formulaInput.value;
+    formulaByFormat[currentFormat] = currentFormula;
     schedulePreview();
   });
 
@@ -688,6 +825,7 @@ const showMathDialog = async (
     }
   });
 
+  setInsertEnabled(false);
   updateTemplates();
   schedulePreview();
   formulaInput.focus();
@@ -726,30 +864,33 @@ if (typeof window !== 'undefined' && !window.__mathPluginDoubleClickInitialized)
   }
 }
 
-export const MathPlugin = (): Plugin => ({
-  name: "math",
-  init: initializeMathObjectSelection,
+export const MathPlugin = (options: MathPluginOptions = {}): Plugin => {
+  fontsOption = options?.fonts;
+  return {
+    name: "math",
+    init: initializeMathObjectSelection,
 
-  toolbar: [
-    {
-      label: "Insert Math",
-      command: "insertMath",
-      icon: '<svg width="24" height="24" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M9 4.8c.1-.5.5-.8 1-.8h10a1 1 0 1 1 0 2h-9.2L8.3 19.2a1 1 0 0 1-1.7.4l-3.4-4.2a1 1 0 0 1 1.6-1.2l2 2.5L9 4.8Zm9.7 5.5c.4.4.4 1 0 1.4L17 13.5l1.8 1.8a1 1 0 0 1-1.4 1.4L15.5 15l-1.8 1.8a1 1 0 0 1-1.4-1.4l1.8-1.8-1.8-1.8a1 1 0 0 1 1.4-1.4l1.8 1.8 1.8-1.8a1 1 0 0 1 1.4 0Z"></path></svg>',
+    toolbar: [
+      {
+        label: "Insert Math",
+        command: "insertMath",
+        icon: '<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M9 4.8c.1-.5.5-.8 1-.8h10a1 1 0 1 1 0 2h-9.2L8.3 19.2a1 1 0 0 1-1.7.4l-3.4-4.2a1 1 0 0 1 1.6-1.2l2 2.5L9 4.8Zm9.7 5.5c.4.4.4 1 0 1.4L17 13.5l1.8 1.8a1 1 0 0 1-1.4 1.4L15.5 15l-1.8 1.8a1 1 0 0 1-1.4-1.4l1.8-1.8-1.8-1.8a1 1 0 0 1 1.4-1.4l1.8 1.8 1.8-1.8a1 1 0 0 1 1.4 0Z"></path></svg>',
+      },
+    ],
+
+    commands: {
+      insertMath: (_args: unknown, context: any) => {
+        const editorContent =
+          context?.contentElement instanceof HTMLElement
+            ? context.contentElement
+            : null;
+        showMathDialog(undefined, editorContent);
+        return true;
+      },
     },
-  ],
 
-  commands: {
-    insertMath: (_args: unknown, context: any) => {
-      const editorContent =
-        context?.contentElement instanceof HTMLElement
-          ? context.contentElement
-          : null;
-      showMathDialog(undefined, editorContent);
-      return true;
+    keymap: {
+      "Mod-Shift-m": "insertMath",
     },
-  },
-
-  keymap: {
-    "Mod-Shift-m": "insertMath",
-  },
-});
+  };
+};

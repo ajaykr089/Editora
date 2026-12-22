@@ -2,6 +2,9 @@ import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { notify } from '../../shared/notify';
 import type { Plugin } from '@editora/core';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * AnchorPlugin - Native implementation with complete UI/UX dialog
@@ -131,7 +134,7 @@ function isDarkThemeContext(savedRange?: Range): boolean {
     if (startElement?.closest(DARK_THEME_SELECTOR)) return true;
   }
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -243,7 +246,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   
   // Add animation keyframes
   if (!document.getElementById('rte-anchor-dialog-styles')) {
-    const style = document.createElement('style');
+    const style = createStyleElement();
     style.id = 'rte-anchor-dialog-styles';
     style.textContent = `
       @keyframes rte-anchor-dialog-appear {
@@ -275,6 +278,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   title.textContent = mode === 'add' ? 'Add Anchor' : 'Edit Anchor';
   
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.textContent = '✕';
   closeBtn.style.cssText = `
     background: none;
@@ -358,6 +362,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   `;
   
   const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
   cancelBtn.textContent = 'Cancel';
   cancelBtn.style.cssText = `
     padding: 8px 16px;
@@ -374,6 +379,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   cancelBtn.onmouseout = () => cancelBtn.style.background = palette.cancelBg;
   
   const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
   saveBtn.textContent = mode === 'add' ? 'Add Anchor' : 'Save Changes';
   saveBtn.style.cssText = `
     padding: 8px 16px;
@@ -515,7 +521,7 @@ function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (
   dialog.appendChild(body);
   dialog.appendChild(footer);
   overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
+  mountOverlay(overlay);
   
   // Auto-focus input
   setTimeout(() => input.focus(), 100);
@@ -530,7 +536,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
   if (savedRange) {
     range = savedRange;
   } else {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) return;
     range = selection.getRangeAt(0);
   }
@@ -570,7 +576,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
   // Move cursor after anchor
   range.setStart(anchor.nextSibling || anchor.parentNode!, 0);
   range.collapse(true);
-  const sel = window.getSelection();
+  const sel = activeSelection();
   if (sel) {
     sel.removeAllRanges();
     sel.addRange(range);
@@ -600,7 +606,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
 function addAnchorStyles() {
   if (document.getElementById('rte-anchor-styles')) return;
   
-  const style = document.createElement('style');
+  const style = createStyleElement();
   style.id = 'rte-anchor-styles';
   style.textContent = `
     .rte-anchor {
@@ -706,7 +712,7 @@ export const AnchorPlugin = (): Plugin => {
     commands: {
       insertAnchor: () => {
         try {
-          const selection = window.getSelection();
+          const selection = activeSelection();
           if (!selection || selection.rangeCount === 0) {
             notify('Please place your cursor where you want to insert the anchor.');
             return false;

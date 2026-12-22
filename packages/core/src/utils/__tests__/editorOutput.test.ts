@@ -79,3 +79,16 @@ describe('stripEditorUiArtifacts and the media manager', () => {
     expect(stripEditorUiArtifacts(html)).toBe(html);
   });
 });
+
+describe('stripEditorUiArtifacts and the translation workflow', () => {
+  it('drops the segment numbers the plugin puts on every paragraph', () => {
+    const html = '<p data-translation-segment-id="translation-segment-1">a</p><h2 data-translation-segment-id="translation-segment-2">b</h2>';
+    expect(stripEditorUiArtifacts(html)).toBe('<p>a</p><h2>b</h2>');
+  });
+
+  it('keeps a lock the author set', () => {
+    const html =
+      '<p data-translation-segment-id="translation-segment-1" data-translation-locked="true" contenteditable="false">a</p>';
+    expect(stripEditorUiArtifacts(html)).toBe('<p data-translation-locked="true" contenteditable="false">a</p>');
+  });
+});

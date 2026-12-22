@@ -1,2 +1,2 @@
 export { CollaborationPlugin } from './CollaborationPlugin.native';
-export type { CollaborationPluginOptions, CollaborationUser } from './types';
+export type { CollaborationPluginOptions, CollaborationRole, CollaborationUser } from './types';

@@ -79,7 +79,7 @@
    TABLE TOOLBAR STYLES - INLINE DESIGN
    ============================================ */
 
-.table-toolbar {
+.rte-table-toolbar {
   background: white;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
@@ -92,13 +92,13 @@
   min-width: max-content;
 }
 
-.toolbar-section {
+.rte-table-toolbar-section {
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
-.toolbar-divider {
+.rte-table-toolbar-divider {
   width: 1px;
   height: 20px;
   background: #e0e0e0;
@@ -106,7 +106,7 @@
 }
 
 /* Icon Button Styling */
-.toolbar-icon-btn {
+.rte-table-toolbar-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -124,77 +124,77 @@
   line-height: 1;
 }
 
-.toolbar-icon-btn svg {
+.rte-table-toolbar-btn svg {
   width: 16px;
   height: 16px;
 }
 
-.toolbar-icon-btn:hover:not(:disabled) {
+.rte-table-toolbar-btn:hover:not(:disabled) {
   background: #f0f0f0;
   border-color: #d0d0d0;
   color: #0066cc;
 }
 
-.toolbar-icon-btn:active:not(:disabled) {
+.rte-table-toolbar-btn:active:not(:disabled) {
   background: #e8f0ff;
   border-color: #0066cc;
   transform: scale(0.95);
 }
 
-.toolbar-icon-btn:disabled {
+.rte-table-toolbar-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
   color: #ccc;
 }
 
 /* Danger buttons */
-.toolbar-icon-btn-danger {
+.rte-table-toolbar-btn-danger {
   color: #d32f2f;
 }
 
-.toolbar-icon-btn-danger:hover:not(:disabled) {
+.rte-table-toolbar-btn-danger:hover:not(:disabled) {
   background: #fff3f3;
   border-color: #ffcccc;
   color: #d32f2f;
 }
 
-.toolbar-icon-btn-danger:active:not(:disabled) {
+.rte-table-toolbar-btn-danger:active:not(:disabled) {
   background: #ffebee;
 }
 
 /* Delete button styling */
-.toolbar-icon-btn-delete {
+.rte-table-toolbar-btn-delete {
   color: #d32f2f;
 }
 
-.toolbar-icon-btn-delete:hover:not(:disabled) {
+.rte-table-toolbar-btn-delete:hover:not(:disabled) {
   background: #fff3f3;
   border-color: #ffcccc;
   color: #d32f2f;
 }
 
-.toolbar-icon-btn-delete:active:not(:disabled) {
+.rte-table-toolbar-btn-delete:active:not(:disabled) {
   background: #ffebee;
 }
 
 /* Resize Handle Styling */
-.resize-handle {
+.rte-table-col-resize-handle {
   opacity: 0;
   transition: all 0.15s ease;
 }
 
-.resize-handle:hover {
+.rte-table-col-resize-handle:hover {
   opacity: 1;
 }
 
 /* Show resize handle on table cell hover */
-td:hover > .resize-handle,
-th:hover > .resize-handle {
+td:hover > .rte-table-col-resize-handle,
+th:hover > .rte-table-col-resize-handle {
   opacity: 1;
 }
 
 /* Table resize handle (for table-level resizing) */
-.table-resize-handle {
+.rte-table-resize-handle {
   position: absolute;
   bottom: -4px;
   right: -4px;
@@ -206,7 +206,7 @@ th:hover > .resize-handle {
   transition: background 0.15s ease;
 }
 
-.table-resize-handle::after {
+.rte-table-resize-handle::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -221,12 +221,12 @@ th:hover > .resize-handle {
   transition: opacity 0.15s ease;
 }
 
-.table-resize-handle:hover::after {
+.rte-table-resize-handle:hover::after {
   opacity: 1;
 }
 
-.rte-table:hover .table-resize-handle::after,
-:where(.rte-content, .editora-content) table:hover .table-resize-handle::after {
+.rte-table:hover .rte-table-resize-handle::after,
+:where(.rte-content, .editora-content) table:hover .rte-table-resize-handle::after {
   opacity: 1;
 }
 
@@ -263,32 +263,32 @@ th:hover > .resize-handle {
   color: var(--editora-page-text-muted, #94a3b8);
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .table-toolbar {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar {
   background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
   border-color: var(--editora-page-border, #4d596b);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
-.table-toolbar.rte-theme-dark {
+.rte-table-toolbar.rte-theme-dark {
   background: linear-gradient(180deg, var(--editora-page-button, #2f3844) 0%, var(--editora-page-button, #2a323c) 100%);
   border-color: var(--editora-page-border, #4d596b);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-divider {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-divider {
   background: #4d596b;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-divider {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-divider {
   background: #4d596b;
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn {
   color: var(--editora-page-text, #d7deea);
   border-color: transparent;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn {
   color: var(--editora-page-text, #d7deea);
   border-color: transparent;
 }
@@ -299,67 +299,67 @@ th:hover > .resize-handle {
  * root overrides that fill="none" and, since fill inherits, turns every
  * fill-less outline shape solid. The attribute-selector rules below already
  * handle the icons that DO need their hardcoded black adapted for dark mode. */
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg {
   color: currentColor;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg {
   color: currentColor;
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="#000" i],
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="#000000" i],
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [stroke="black" i] {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="#000" i],
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="#000000" i],
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [stroke="black" i] {
   stroke: currentColor !important;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="#000" i],
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="#000000" i],
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [stroke="black" i] {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="#000" i],
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="#000000" i],
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [stroke="black" i] {
   stroke: currentColor !important;
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="#000" i],
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="#000000" i],
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn svg [fill="black" i] {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="#000" i],
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="#000000" i],
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn svg [fill="black" i] {
   fill: currentColor !important;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="#000" i],
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="#000000" i],
-.table-toolbar.rte-theme-dark .toolbar-icon-btn svg [fill="black" i] {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="#000" i],
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="#000000" i],
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn svg [fill="black" i] {
   fill: currentColor !important;
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:hover:not(:disabled) {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:hover:not(:disabled) {
   background: var(--editora-page-button-hover, #3a4554);
   border-color: var(--editora-page-field-border, #607088);
   color: var(--editora-page-text, #f3f8ff);
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn:hover:not(:disabled) {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:hover:not(:disabled) {
   background: var(--editora-page-button-hover, #3a4554);
   border-color: var(--editora-page-field-border, #607088);
   color: var(--editora-page-text, #f3f8ff);
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:active:not(:disabled) {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:active:not(:disabled) {
   background: #4a95de;
   border-color: #67adf4;
   color: #0f1b2a;
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn:active:not(:disabled) {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:active:not(:disabled) {
   background: #4a95de;
   border-color: #67adf4;
   color: #0f1b2a;
 }
 
-:is([data-theme="dark"], .dark, .editora-theme-dark) .toolbar-icon-btn:disabled {
+:is([data-theme="dark"], .dark, .editora-theme-dark) .rte-table-toolbar-btn:disabled {
   color: var(--editora-page-text-muted, #7f8ca1);
 }
 
-.table-toolbar.rte-theme-dark .toolbar-icon-btn:disabled {
+.rte-table-toolbar.rte-theme-dark .rte-table-toolbar-btn:disabled {
   color: var(--editora-page-text-muted, #7f8ca1);
 }
 
@@ -377,19 +377,19 @@ th:hover > .resize-handle {
     min-width: 60px;
   }
 
-  .table-toolbar {
+  .rte-table-toolbar {
     padding: 3px;
     gap: 0;
     max-width: 90vw;
     overflow-x: auto;
   }
 
-  .toolbar-icon-btn {
+  .rte-table-toolbar-btn {
     width: 26px;
     height: 26px;
   }
 
-  .toolbar-divider {
+  .rte-table-toolbar-divider {
     height: 18px;
   }
 }
@@ -408,7 +408,7 @@ th:hover > .resize-handle {
     padding: 4px;
   }
 
-  .table-toolbar {
+  .rte-table-toolbar {
     display: none;
   }
 }

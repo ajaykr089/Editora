@@ -6,6 +6,9 @@ import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
 } from '../../src/utils/anchoredPopover';
+import { mountOverlay } from '../../shared/overlayHost';
+import { createStyleElement } from '../../shared/injectedStyles';
+import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * BackgroundColorPlugin - Native implementation with inline color picker
@@ -48,7 +51,7 @@ const PRESET_COLORS = [
  * Supports both web component and React editor roots.
  */
 function getActiveEditorRoot(): HTMLElement | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
 
   if (selection && selection.rangeCount > 0) {
     const range = selection.getRangeAt(0);
@@ -130,7 +133,7 @@ function getToolbarButton(command: string): HTMLElement | null {
 function isDarkThemeContext(anchor?: HTMLElement | null): boolean {
   if (anchor?.closest(DARK_THEME_SELECTOR)) return true;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const node = selection.getRangeAt(0).startContainer;
     const element = node.nodeType === Node.ELEMENT_NODE
@@ -153,7 +156,7 @@ function injectStyles() {
     return; // Already injected
   }
 
-  const styleElement = document.createElement('style');
+  const styleElement = createStyleElement();
   styleElement.id = 'rte-bg-color-picker-styles';
   styleElement.textContent = `
     .rte-bg-color-picker {
@@ -626,7 +629,7 @@ function updateSelectedSwatch() {
  */
 function getCurrentBackgroundColor(): string {
   try {
-    const selection = window.getSelection();
+    const selection = activeSelection();
     if (!selection || selection.rangeCount === 0) {
       return '#ffff00'; // Default yellow highlight
     }
@@ -744,7 +747,7 @@ function openBackgroundColorPicker(): boolean {
   }
 
   // Check if there's a selection
-  const selection = window.getSelection();
+  const selection = activeSelection();
   
   if (!selection || selection.isCollapsed) {
     notify('Please select text to apply background color');
@@ -761,7 +764,7 @@ function openBackgroundColorPicker(): boolean {
 
   // Create and show picker
   colorPickerElement = createColorPicker();
-  document.body.appendChild(colorPickerElement);
+  mountOverlay(colorPickerElement);
 
   currentButton = button;
   if (popoverHandle) {
@@ -844,7 +847,7 @@ export const BackgroundColorPlugin = (): Plugin => {
       {
         label: "Background Color",
         command: "openBackgroundColorPicker",
-        icon: `<svg width="24" height="24" focusable="false"><g fill-rule="evenodd"><path class="tox-icon-highlight-bg-color__color" d="M3 18h18v3H3z" fill="#000000"></path><path fill-rule="nonzero" d="M7.7 16.7H3l3.3-3.3-.7-.8L10.2 8l4 4.1-4 4.2c-.2.2-.6.2-.8 0l-.6-.7-1.1 1.1zm5-7.5L11 7.4l3-2.9a2 2 0 0 1 2.6 0L18 6c.7.7.7 2 0 2.7l-2.9 2.9-1.8-1.8-.5-.6"></path></g></svg>`,
+        icon: `<svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><g fill-rule="evenodd"><path class="tox-icon-highlight-bg-color__color" d="M3 18h18v3H3z" fill="#000000"></path><path fill-rule="nonzero" d="M7.7 16.7H3l3.3-3.3-.7-.8L10.2 8l4 4.1-4 4.2c-.2.2-.6.2-.8 0l-.6-.7-1.1 1.1zm5-7.5L11 7.4l3-2.9a2 2 0 0 1 2.6 0L18 6c.7.7.7 2 0 2.7l-2.9 2.9-1.8-1.8-.5-.6"></path></g></svg>`,
         shortcut: "Mod-Shift-h",
       },
     ],

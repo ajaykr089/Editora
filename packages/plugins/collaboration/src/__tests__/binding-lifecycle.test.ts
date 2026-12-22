@@ -57,3 +57,36 @@ describe('binding lifecycle', () => {
     expect(Y.encodeStateVector(doc)).toEqual(before);
   });
 });
+
+describe('clients that may not start a room (reviewers and viewers, with a server that checks roles)', () => {
+  it('show an empty room as empty instead of writing their own starting content into it', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>Placeholder the page rendered.</p>';
+    document.body.appendChild(root);
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment('content');
+    const writes: Uint8Array[] = [];
+    doc.on('update', (update: Uint8Array) => writes.push(update));
+    const binding = new YjsDomBinding(root, doc, fragment, { canSeed: false, repairsOthers: false });
+    expect(fragment.length).toBe(0);
+    expect(writes).toHaveLength(0);
+    expect(root.textContent).toBe('');
+    binding.destroy();
+    root.remove();
+  });
+
+  it('adopt a room that has content like any client', () => {
+    const source = new Y.Doc();
+    const sourceRoot = document.createElement('div');
+    sourceRoot.innerHTML = '<p>Shared.</p>';
+    const seeding = new YjsDomBinding(sourceRoot, source, source.getXmlFragment('content'));
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(source));
+    const root = document.createElement('div');
+    root.innerHTML = '<p>Placeholder.</p>';
+    const binding = new YjsDomBinding(root, doc, doc.getXmlFragment('content'), { canSeed: false, repairsOthers: false });
+    expect(root.innerHTML).toBe('<p>Shared.</p>');
+    binding.destroy();
+    seeding.destroy();
+  });
+});
