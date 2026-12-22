@@ -18,8 +18,17 @@
  *   tokens signed with it keep working while you switch; `DELETE /admin/projects/<id>/secrets/previous` ends that.
  * - `DELETE /admin/projects/<id>` deletes the project: its rooms can no longer be opened.
  * - `GET /admin/projects/<id>/rooms/<room>`: connections and size of a room that is open now.
+ * - `POST /admin/projects/<id>/api-keys` adds a document API key (returned once), keeping the previous one valid;
+ *   `DELETE /admin/projects/<id>/api-keys/previous` ends that. A new project gets its first key with it.
+ * - `PATCH /admin/projects/<id>` `{ "webhooks": [{ "url", "secret", "events"? }] }` sets where events are sent.
+ *
+ * Document API (send `Authorization: Bearer <project API key>`), as on the Node server:
+ * `GET /api/<projectId>/rooms?prefix=&after=&limit=`, `GET|PUT|DELETE /api/<projectId>/rooms/<room>`,
+ * `POST /api/<projectId>/rooms/<room>/suggest`.
  */
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomLimits, type RoomStorage } from './room';
+import { answerRoomRequest, ApiError, apiErrorAnswer, readBody, routeApi } from './api';
+import { checkWebhooks, WebhookSender, type Webhook } from './webhooks';
 import { mergeRooms, packRoom, unpackRoom } from './storage';
 import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims } from './token';
 
@@ -28,6 +37,7 @@ interface KVNamespace {
   get(key: string, type: 'json'): Promise<unknown>;
   put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
+  list(options: { prefix?: string; limit?: number; cursor?: string }): Promise<{ keys: Array<{ name: string }>; list_complete: boolean; cursor?: string }>;
 }
 interface DurableObjectStub {
   fetch(request: Request): Promise<Response>;
@@ -42,9 +52,11 @@ interface DurableObjectStorage {
   put(entries: Record<string, unknown>): Promise<void>;
   delete(keys: string[]): Promise<number>;
   list<T = unknown>(options: { prefix?: string }): Promise<Map<string, T>>;
+  deleteAll(): Promise<void>;
 }
 interface DurableObjectState {
   storage: DurableObjectStorage;
+  waitUntil?(promise: Promise<unknown>): void;
   blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
 }
 interface CfWebSocket {
@@ -77,9 +89,18 @@ export interface Project {
   limits?: ProjectLimits;
   /** Browser origins allowed to connect. Default: any. */
   allowedOrigins?: string[];
+  /** Keys for the document API, newest first. */
+  apiKeys?: string[];
+  /** Where events about the project's rooms are POSTed. */
+  webhooks?: Webhook[];
 }
 
 const PROJECT_KEY = (id: string) => `project:${id}`;
+/** A room that has been saved, for the document API's list: `room:<projectId>:<room>`. */
+const ROOM_INDEX = (projectId: string, room: string) => `room:${projectId}:${room}`;
+const HOOKS_HEADER = 'x-editora-webhooks';
+const API_HEADER = 'x-editora-api';
+const MAX_WEBHOOKS = 10;
 const CLAIMS_HEADER = 'x-editora-claims';
 const ROOM_HEADER = 'x-editora-room';
 const LIMITS_HEADER = 'x-editora-limits';
@@ -117,9 +138,31 @@ function protocolHeaders(protocol: string | null): HeadersInit {
 }
 
 const publicProject = (project: Project) => {
-  const { secrets, ...rest } = project;
-  return { ...rest, secrets: secrets.length };
+  const { secrets, apiKeys, webhooks, ...rest } = project;
+  return {
+    ...rest,
+    secrets: secrets.length,
+    apiKeys: apiKeys?.length ?? 0,
+    // Their secrets are not shown again.
+    webhooks: (webhooks ?? []).map(({ url, events }) => ({ url, ...(events && { events }) }))
+  };
 };
+
+function cleanWebhooks(value: unknown): Webhook[] {
+  if (!Array.isArray(value)) throw new ApiError(400, 'webhooks must be a list of { url, secret, events? }');
+  if (value.length > MAX_WEBHOOKS) throw new ApiError(400, `at most ${MAX_WEBHOOKS} webhooks`);
+  const hooks = value.map((each) => {
+    const hook = (each ?? {}) as Partial<Webhook>;
+    return { url: String(hook.url ?? ''), secret: String(hook.secret ?? ''), ...(Array.isArray(hook.events) && { events: hook.events }) };
+  });
+  try {
+    checkWebhooks(hooks);
+  } catch (error) {
+    throw new ApiError(400, (error as Error).message);
+  }
+  if (hooks.some((hook) => !hook.url.startsWith('https://'))) throw new ApiError(400, 'webhook urls must be https');
+  return hooks;
+}
 
 function cleanLimits(value: unknown): ProjectLimits | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -173,12 +216,29 @@ async function admin(request: Request, env: CollabEnv, parts: string[]): Promise
       secrets: [randomHex(32)],
       createdAt: new Date().toISOString(),
       limits: cleanLimits(input.limits),
-      allowedOrigins: cleanOrigins(input.allowedOrigins)
+      allowedOrigins: cleanOrigins(input.allowedOrigins),
+      apiKeys: [`ek_${randomHex(32)}`]
     };
+    if ('webhooks' in input) {
+      try {
+        project.webhooks = cleanWebhooks(input.webhooks);
+      } catch (error) {
+        return json(apiErrorAnswer(error).body, 400);
+      }
+    }
     await saveProject(env, project);
     const { host, protocol } = new URL(request.url);
     const scheme = protocol === 'http:' ? 'ws' : 'wss';
-    return json({ ...publicProject(project), secret: project.secrets[0], websocketUrl: `${scheme}://${host}/v1/${project.id}` }, 201);
+    return json(
+      {
+        ...publicProject(project),
+        secret: project.secrets[0],
+        apiKey: project.apiKeys![0],
+        websocketUrl: `${scheme}://${host}/v1/${project.id}`,
+        apiUrl: `${protocol}//${host}/api/${project.id}`
+      },
+      201
+    );
   }
 
   const id = parts[1];
@@ -194,6 +254,13 @@ async function admin(request: Request, env: CollabEnv, parts: string[]): Promise
     if ('limits' in input) project.limits = cleanLimits(input.limits);
     if ('allowedOrigins' in input) project.allowedOrigins = cleanOrigins(input.allowedOrigins);
     if (typeof input.disabled === 'boolean') project.disabled = input.disabled;
+    if ('webhooks' in input) {
+      try {
+        project.webhooks = cleanWebhooks(input.webhooks);
+      } catch (error) {
+        return json(apiErrorAnswer(error).body, 400);
+      }
+    }
     await saveProject(env, project);
     return json(publicProject(project));
   }
@@ -212,6 +279,17 @@ async function admin(request: Request, env: CollabEnv, parts: string[]): Promise
     project.secrets = project.secrets.slice(0, 1);
     await saveProject(env, project);
     return json({ valid: project.secrets.length });
+  }
+  if (parts.length === 3 && parts[2] === 'api-keys' && request.method === 'POST') {
+    const key = `ek_${randomHex(32)}`;
+    project.apiKeys = [key, project.apiKeys?.[0]].filter((each): each is string => !!each);
+    await saveProject(env, project);
+    return json({ apiKey: key, valid: project.apiKeys.length });
+  }
+  if (parts.length === 4 && parts[2] === 'api-keys' && parts[3] === 'previous' && request.method === 'DELETE') {
+    project.apiKeys = (project.apiKeys ?? []).slice(0, 1);
+    await saveProject(env, project);
+    return json({ valid: project.apiKeys.length });
   }
   if (parts.length >= 4 && parts[2] === 'rooms' && request.method === 'GET') {
     const room = parts.slice(3).join('/');
@@ -248,6 +326,7 @@ async function connect(request: Request, env: CollabEnv, projectId: string, room
   headers.set(CLAIMS_HEADER, JSON.stringify(claims));
   headers.set(ROOM_HEADER, encodeURIComponent(room));
   headers.set(LIMITS_HEADER, JSON.stringify(project.limits ?? {}));
+  headers.set(HOOKS_HEADER, JSON.stringify(project.webhooks ?? []));
   // The room needs the claims, not the token: it goes no further than this Worker.
   if (protocol) headers.set('sec-websocket-protocol', protocol);
   else headers.delete('sec-websocket-protocol');
@@ -256,12 +335,66 @@ async function connect(request: Request, env: CollabEnv, projectId: string, room
   return stub.fetch(new Request(url.toString(), { method: 'GET', headers }));
 }
 
+/** The document API: `/api/<projectId>/rooms...`, with one of the project's API keys. */
+async function documentApi(request: Request, env: CollabEnv, projectId: string, rest: string, query: URLSearchParams): Promise<Response> {
+  try {
+    const project = await loadProject(env, projectId);
+    if (!project) throw new ApiError(404, 'no such project');
+    const auth = request.headers.get('authorization') ?? '';
+    const given = auth.replace(/^Bearer\s+/i, '');
+    if (!given || !(project.apiKeys ?? []).some((key) => sameSecret(given, key))) {
+      return new Response(JSON.stringify({ error: 'a valid API key is needed: Authorization: Bearer <key>' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }
+      });
+    }
+    if (project.disabled) throw new ApiError(403, 'project is disabled');
+    const route = routeApi(request.method, rest, query);
+    if (!route) throw new ApiError(404, 'no such endpoint');
+    if (route.kind === 'list') {
+      // Rooms are listed from the index each room writes when it is first saved (KV: may lag by up to a minute).
+      const prefix = ROOM_INDEX(projectId, route.prefix);
+      const page = await env.PROJECTS.list({ prefix, limit: route.limit, ...(route.after && { cursor: route.after }) });
+      const rooms = page.keys.map((key) => key.name.slice(ROOM_INDEX(projectId, '').length));
+      return json({ rooms, ...(!page.list_complete && page.cursor && { next: page.cursor }) });
+    }
+    const limit = project.limits?.maxMessageBytes ?? 10 * 1024 * 1024;
+    const body = route.kind === 'put' || route.kind === 'suggest' ? await request.text() : '';
+    if (body.length > limit) throw new ApiError(413, 'the body is too large');
+    if (body) readBody(body); // fails here, before the room is woken, when it is not JSON
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(`${projectId}/${route.room}`));
+    const response = await stub.fetch(
+      new Request('https://room/_api', {
+        method: 'POST',
+        headers: {
+          [API_HEADER]: route.kind,
+          [ROOM_HEADER]: encodeURIComponent(route.room),
+          [LIMITS_HEADER]: JSON.stringify(project.limits ?? {}),
+          [HOOKS_HEADER]: JSON.stringify(project.webhooks ?? []),
+          'x-editora-project': projectId
+        },
+        body: body || '{}'
+      })
+    );
+    if (request.method === 'HEAD') return new Response(null, { status: response.status, headers: response.headers });
+    return response;
+  } catch (error) {
+    const failure = apiErrorAnswer(error);
+    return json(failure.body, failure.status);
+  }
+}
+
 const worker = {
   async fetch(request: Request, env: CollabEnv): Promise<Response> {
     const url = new URL(request.url);
     const parts = url.pathname.split('/').filter(Boolean);
     if (url.pathname === '/health') return new Response('ok');
     if (parts[0] === 'admin') return admin(request, env, parts.slice(1).map(decodeURIComponent));
+    if (parts[0] === 'api' && parts.length >= 3) {
+      // The rest of the path as sent: a room name's encoded slashes stay encoded.
+      const rest = url.pathname.split('/').slice(3).join('/');
+      return documentApi(request, env, parts[1], rest, url.searchParams);
+    }
     if (parts[0] === 'v1' && parts.length >= 3) {
       let room: string;
       try {
@@ -403,12 +536,93 @@ function join(parts: Uint8Array[]): Uint8Array {
 /** One room. Durable Object class: bind it as `ROOMS` with class name `CollabRoom`. */
 export class CollabRoom {
   private room: Room | null = null;
+  private hooks: WebhookSender | null = null;
+  private hooksConfig = '[]';
+  /** Whether this object has put its room in the list index since it woke. */
+  private indexed = false;
 
-  constructor(private readonly state: DurableObjectState, _env: CollabEnv) {}
+  constructor(private readonly state: DurableObjectState, private readonly env: CollabEnv) {}
 
-  private open(name: string, limits: ProjectLimits): Room {
-    if (!this.room) this.room = new Room(name, { storage: durableStorage(this.state.storage), limits });
+  /** Takes the project's webhooks from the Worker's request (they change rarely; each request carries them). */
+  private useHooks(request: Request): void {
+    const config = request.headers.get(HOOKS_HEADER) ?? '[]';
+    if (config === this.hooksConfig) return;
+    let hooks: Webhook[] = [];
+    try {
+      hooks = JSON.parse(config) as Webhook[];
+      checkWebhooks(hooks);
+    } catch {
+      hooks = [];
+    }
+    this.hooksConfig = config;
+    void this.hooks?.close(0);
+    this.hooks = hooks.length ? new WebhookSender(hooks, {}, (promise) => this.state.waitUntil?.(promise)) : null;
+  }
+
+  private open(name: string, limits: ProjectLimits, projectId: string | null): Room {
+    if (!this.room) {
+      const stored = durableStorage(this.state.storage);
+      // The room goes in the list index once something of it is kept. Best effort: a name too long for a KV key is
+      // left out of the list, and the room is kept all the same.
+      const index = async (room: string) => {
+        if (this.indexed || !projectId || !this.env.PROJECTS) return;
+        this.indexed = true;
+        await this.env.PROJECTS.put(ROOM_INDEX(projectId, room), '1').catch(() => (this.indexed = false));
+      };
+      const storage: RoomStorage = {
+        ...stored,
+        append: async (room, change) => {
+          await stored.append!(room, change);
+          await index(room);
+        },
+        store: async (room, state) => {
+          const merged = await stored.store(room, state);
+          await index(room);
+          return merged;
+        }
+      };
+      const user = (claims: CollabClaims) => ({ id: claims.sub, name: claims.name, role: claims.role });
+      this.room = new Room(name, {
+        storage,
+        limits,
+        onChanged: (room, claims) => this.hooks?.changedBy(room, user(claims)),
+        onSaved: (room) => this.hooks?.send('document.saved', room),
+        onRefused: (room, claims, reason) => this.hooks?.send('change.refused', room, { users: [user(claims)], reason })
+      });
+    }
     return this.room;
+  }
+
+  private async api(request: Request, name: string): Promise<Response> {
+    const kind = request.headers.get(API_HEADER);
+    const projectId = request.headers.get('x-editora-project');
+    let limits: ProjectLimits = {};
+    try {
+      limits = JSON.parse(request.headers.get(LIMITS_HEADER) ?? '{}');
+    } catch {
+      limits = {};
+    }
+    try {
+      if (kind === 'delete') {
+        const room = this.room;
+        this.room = null;
+        if (room) await room.close(CLOSE.FORBIDDEN_ROOM, 'the document was deleted', { save: false });
+        await this.state.storage.deleteAll();
+        if (projectId) await this.env.PROJECTS.delete(ROOM_INDEX(projectId, name));
+        this.indexed = false;
+        return new Response(null, { status: 204 });
+      }
+      if (kind !== 'get' && kind !== 'put' && kind !== 'suggest') throw new ApiError(404, 'no such endpoint');
+      const body = kind === 'get' ? null : readBody(await request.text());
+      const room = this.open(name, limits, projectId);
+      const result = await answerRoomRequest(room, kind, body);
+      // A room nobody is in is saved at once.
+      if (kind !== 'get' && room.size === 0) await room.flush();
+      return json(result.body, result.status);
+    } catch (error) {
+      const failure = apiErrorAnswer(error);
+      return json(failure.body, failure.status);
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -417,6 +631,8 @@ export class CollabRoom {
     if (url.pathname === '/_stats') {
       return json({ room: name, open: !!this.room, connections: this.room?.size ?? 0 });
     }
+    this.useHooks(request);
+    if (url.pathname === '/_api') return this.api(request, name);
     const rawClaims = request.headers.get(CLAIMS_HEADER);
     if (!rawClaims || request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Forbidden', { status: 403 });
     const claims = JSON.parse(rawClaims) as CollabClaims;
@@ -426,7 +642,7 @@ export class CollabRoom {
     } catch {
       limits = {};
     }
-    const room = this.open(name, limits);
+    const room = this.open(name, limits, url.pathname.split('/').filter(Boolean)[1] ?? null);
 
     const pair = new WebSocketPair();
     const socket = pair[1];
@@ -465,7 +681,12 @@ export class CollabRoom {
     });
     const gone = () => {
       clearTimeout(expiry);
+      const was = room.size;
       room.disconnect(connection);
+      if (was > 0 && room.size === 0) {
+        this.hooks?.flushChanged(name);
+        this.hooks?.send('room.empty', name);
+      }
     };
     socket.addEventListener('close', gone);
     socket.addEventListener('error', gone);

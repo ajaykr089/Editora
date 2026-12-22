@@ -8,3 +8,4 @@ Reading and changing documents from a backend, and webhooks.
 - The same calls in code: `server.documents.get/set/suggest/delete/list`, and `Room.read`/`Room.change` for your own integrations. `server.handleRequest(request, response)` serves health, metrics and the API from your own HTTP server.
 - Webhooks: `webhooks: [{ url, secret, events }]` (or `WEBHOOK_URL`/`WEBHOOK_SECRET`) for `document.changed` (at most once per room every 5 s, naming who), `document.saved`, `change.refused` and `room.empty`. Signed with HMAC-SHA256 in `Editora-Signature`; check it with `verifyWebhook`. Retried with backoff, and never hold up a room.
 - Storage can implement optional `list` and `delete`: memory, file and Postgres storage do, and key-value storage does when your store passes `list(prefix)` and `delete(key)`.
+- The Cloudflare build: each project gets a document API key (rotated like its secrets) and webhooks, at `/api/<projectId>/rooms/...`.

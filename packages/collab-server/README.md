@@ -393,7 +393,8 @@ What was checked to lose nothing, in Docker with Postgres: a restart in the midd
 - Each room is one Durable Object (`CollabRoom`). Documents are stored in it.
 - Projects are kept in KV. Each project has its own signing secrets, limits, allowed origins and on/off switch.
 - Clients connect to `wss://<host>/v1/<projectId>/<room>`. The plugin adds the room and token itself, so set `websocketUrl: 'wss://<host>/v1/<projectId>'`. The Worker passes the room the token's claims, never the token.
-- The admin API lives at `/admin/projects`. Calls need the `ADMIN_TOKEN` secret as a Bearer token. It creates a project (and returns its secret once), reads and updates projects, rotates and retires secrets, deletes projects and reports room stats.
+- The admin API lives at `/admin/projects`. Calls need the `ADMIN_TOKEN` secret as a Bearer token. It creates a project (and returns its secret and API key once), reads and updates projects, rotates and retires secrets and API keys, sets webhooks, deletes projects and reports room stats.
+- The document API is at `https://<host>/api/<projectId>/rooms/...`, with the same calls as above and one of the project's API keys. Rooms are listed from an index in KV, which can lag by up to a minute. Webhooks are set per project, must be `https`, and are sent from the room's Durable Object: a delivery that keeps failing is retried for as long as the room stays loaded.
 
 The ready-to-deploy service, with its `wrangler.toml` and steps, is in [`services/collab-cloud`](../../services/collab-cloud).
 
