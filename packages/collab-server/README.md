@@ -197,6 +197,72 @@ With a token, the plugin:
 | 4430 | Too many messages too fast | Reconnects |
 | 1001 | Server shutting down | Reconnects |
 
+## Running it in production
+
+### TLS
+
+Browsers on an `https://` page only connect to `wss://`. Put the server behind a proxy that holds the certificate.
+
+Caddy gets a certificate on its own and passes WebSockets through as they are:
+
+```
+collab.example.com {
+	reverse_proxy 127.0.0.1:1234
+}
+```
+
+nginx needs the upgrade headers, and timeouts longer than the server's 30-second ping:
+
+```nginx
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+  listen 443 ssl;
+  server_name collab.example.com;
+  # ssl_certificate ... ssl_certificate_key ...
+
+  location / {
+    proxy_pass http://127.0.0.1:1234;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+  }
+}
+```
+
+Then point the editor at `wss://collab.example.com`. Set `ALLOWED_ORIGINS` to your app's origin, so other sites cannot open connections from their visitors' browsers.
+
+### Keeping tokens out of logs
+
+The plugin sends the token in the `Sec-WebSocket-Protocol` header, not the URL, so ordinary access logs (which record the URL) never contain it. If your proxy logs request headers, leave that one out. Tokens should still be short-lived (`expiresIn`, default 1 hour). When the plugin's `token` option is a function, it fetches a new one when the server says the old one has run out.
+
+### Running more than one server
+
+A room lives in the memory of one server: everyone editing a document must reach the same one. Send each room to the same server by its URL. The room is the URL's path and the token is not in the URL, so the path alone picks the server:
+
+```nginx
+upstream collab {
+  hash $request_uri consistent;
+  server 10.0.0.11:1234;
+  server 10.0.0.12:1234;
+}
+```
+
+Use `proxy_pass http://collab;` in the location above. All servers need the same secret and the same storage (Postgres or a key-value store, not each its own disk). On Kubernetes, put the same hashing in your ingress (ingress-nginx: `nginx.ingress.kubernetes.io/upstream-hash-by: "$request_uri"`).
+
+When a server is added or removed, some rooms move to another server: their clients reconnect there, the room is loaded from storage, and each client sends what the stored copy lacks, so nothing typed is lost. Avoid having one room open on two servers at once (two proxies that hash differently, say): each server saves its own copy over the other's, and the clients on one server do not see the others' changes until they reconnect.
+
+With `tokenTransport: 'query'` the token is part of the URL, and every person in a room would be sent to a different server. Hash on the path instead (`hash $uri consistent;`).
+
+### Shutting down and backups
+
+On SIGTERM the server closes every connection and saves every open room before it exits, which takes moments. Give it a few seconds (Kubernetes `terminationGracePeriodSeconds` of 15 or more). Clients reconnect on their own.
+
+Back up the storage: `pg_dump -t editora_rooms`, or a copy of `DATA_DIR`. To rotate the signing secret, set `EDITORA_COLLAB_SECRET=new,old`, move your backend to the new secret, and drop the old one once the last tokens it signed have run out.
+
 ## Monitoring
 
 `collab.stats()` returns what the server is doing: rooms in memory, open connections by role, and since start the connections signed in, sign-ins refused, messages, changes refused, saves, failed saves and time spent saving. With `metrics: true` (or `metrics: { token }`) the server also serves them at `GET <path>metrics` in the Prometheus format, for example `editora_collab_connections{role="reviewer"} 3`. Metrics name no rooms or people.

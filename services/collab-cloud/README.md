@@ -8,6 +8,8 @@
 
 Billing is not included. Limits are per project (connections per room, message and document size, message rate).
 
+Not on Cloudflare? The same server runs anywhere Node does, alone or in Docker with Postgres: see [Running it in production](../../packages/collab-server/README.md#running-it-in-production).
+
 ## Deploy
 
 You need a Cloudflare account with Workers (Durable Objects with SQLite storage are on the free plan).
