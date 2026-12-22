@@ -1,3 +1,4 @@
+import { keepSelection } from '../../shared/keepSelection';
 import { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -229,8 +230,11 @@ function recordDomTransaction(editor: HTMLElement, beforeHTML: string, afterHTML
 
 function toggleSelectedBlockquote(context?: any): boolean {
   const editor = resolveEditorContent(context);
-  if (!editor) return false;
+  if (!editor || editor.getAttribute('contenteditable') === 'false') return false;
+  return keepSelection(editor, () => toggleQuotes(editor));
+}
 
+function toggleQuotes(editor: HTMLElement): boolean {
   const range = getSelectionRangeInEditor(editor);
   if (!range) return false;
 
