@@ -192,3 +192,115 @@ test("a server fault is reported without its details in remote mode", async () =
   assert.doesNotMatch(result.content[0].text, /secret/);
   assert.deepEqual(seen, [["get_component_source", "secret path /srv/x"]]);
 });
+
+// A minimal JSON Schema check for what output schemas use: type (and type lists), properties, required, items, enum.
+function conforms(value, schema, at = "$") {
+  const types = [].concat(schema.type || []);
+  const kind = value === null ? "null" : Array.isArray(value) ? "array" : Number.isInteger(value) ? "integer" : typeof value;
+  if (types.length && !types.includes(kind) && !(kind === "integer" && types.includes("number"))) throw new Error(`${at}: ${kind} is not ${types.join("|")}`);
+  if (schema.enum && !schema.enum.includes(value)) throw new Error(`${at}: ${value} not in enum`);
+  if (kind === "object") {
+    for (const key of schema.required || []) if (!(key in value)) throw new Error(`${at}.${key} is required`);
+    for (const [key, sub] of Object.entries(schema.properties || {})) if (key in value) conforms(value[key], sub, `${at}.${key}`);
+  }
+  if (kind === "array" && schema.items) value.forEach((item, i) => conforms(item, schema.items, `${at}[${i}]`));
+}
+
+test("every tool has a title, annotations and an output schema, and its results conform", async () => {
+  const docs = {
+    base: "https://docs.editorakit.dev",
+    list: async () => [{ path: "theming/dark-mode.md", url: "https://docs.editorakit.dev/docs/theming/dark-mode", title: "Dark Mode", excerpt: "Dark." }],
+    search: async () => [{ title: "Dark Mode", url: "https://docs.editorakit.dev/docs/theming/dark-mode", path: "/docs/theming/dark-mode", excerpt: "Dark." }],
+    page: async (page) => (String(page).includes("dark-mode") ? { title: "Dark Mode", url: "https://docs.editorakit.dev/docs/theming/dark-mode", markdown: "# Dark Mode\n\nBody" } : null),
+  };
+  const handle = remote({ docs });
+  const { tools } = (await handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result;
+  const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+  for (const tool of tools) {
+    assert.ok(tool.title, tool.name);
+    assert.equal(tool.outputSchema.type, "object", tool.name);
+    assert.equal(tool.annotations.readOnlyHint, true, tool.name);
+    assert.equal(tool.annotations.openWorldHint, false, tool.name);
+  }
+  const calls = {
+    list_components: [{ query: "date" }, { query: "zzzz-none" }],
+    get_component_docs: [{ name: "Button" }, { name: "block-login" }],
+    get_component_source: [{ name: "spinner" }],
+    get_copy_files: [{ names: ["spinner"], packageManager: "pnpm" }],
+    install_command: [{ names: ["toast"] }],
+    search_docs: [{ query: "dark" }],
+    get_doc_page: [{ page: "/docs/theming/dark-mode" }],
+  };
+  for (const [name, list] of Object.entries(calls)) {
+    for (const args of list) {
+      const answer = await call(handle, name, args);
+      assert.ok(!answer.isError, `${name}: ${answer.content[0].text}`);
+      assert.ok(answer.structuredContent, name);
+      conforms(answer.structuredContent, byName[name].outputSchema, name);
+    }
+  }
+  const copy = (await call(handle, "get_copy_files", { names: ["spinner"], prefix: "acme" })).structuredContent;
+  assert.ok(copy.files.every((file) => file.path.startsWith("src/components/editora/") && file.source && file.content));
+  assert.deepEqual(copy.remaining, []);
+  assert.equal((await call(handle, "get_component_docs", { name: "block-login" })).structuredContent.kind, "block");
+  assert.equal((await call(handle, "install_command", { names: ["toast"], packageManager: "bun" })).structuredContent.command, "bun add @editora/toast");
+});
+
+test("copy_components is the one tool that writes, and says so; its result has structured content", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "editora-mcp-structured-"));
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "p", dependencies: { react: "^18.3.1" } }));
+  const local = createMcpHandler({ cwd: dir, source: repo, version: "test", cli: { findProject: cli.findProject, findPackageManager: cli.findPackageManager } });
+  const { tools } = (await local({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result;
+  const copyTool = tools.find((tool) => tool.name === "copy_components");
+  assert.deepEqual(copyTool.annotations, { title: copyTool.title, readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  const answer = await call(local, "copy_components", { names: ["spinner"], dryRun: true });
+  conforms(answer.structuredContent, copyTool.outputSchema);
+  assert.equal(answer.structuredContent.dryRun, true);
+  assert.ok(answer.structuredContent.files.length > 1);
+});
+
+test("resources: catalog, component API template, docs pages with paging", async () => {
+  const pages = Array.from({ length: 150 }, (_, i) => ({ path: `p${i}.md`, url: `https://docs.editorakit.dev/docs/p${i}`, title: `Page ${i}`, excerpt: "x" }));
+  const docs = {
+    base: "https://docs.editorakit.dev",
+    list: async () => pages,
+    search: async () => [],
+    page: async (page) => (page === "https://docs.editorakit.dev/docs/p7" ? { title: "Page 7", url: page, markdown: "# Page 7" } : null),
+  };
+  const handle = remote({ docs });
+  const rpc = async (method, params) => handle({ jsonrpc: "2.0", id: 3, method, params });
+  const first = (await rpc("resources/list")).result;
+  assert.equal(first.resources.length, 100);
+  assert.equal(first.resources[0].uri, "editora://components");
+  assert.equal(first.nextCursor, "100");
+  const second = (await rpc("resources/list", { cursor: first.nextCursor })).result;
+  assert.equal(second.resources.length, 51);
+  assert.equal(second.nextCursor, undefined);
+  assert.equal((await rpc("resources/list", { cursor: "abc" })).error.code, -32602);
+
+  const templates = (await rpc("resources/templates/list")).result.resourceTemplates.map((t) => t.uriTemplate);
+  assert.deepEqual(templates, ["editora://components/{name}/api", "https://docs.editorakit.dev/docs/{+path}"]);
+
+  const catalog = JSON.parse((await rpc("resources/read", { uri: "editora://components" })).result.contents[0].text);
+  assert.ok(catalog.react.includes("Button") && catalog.elements.includes("ui-button") && catalog.blocks.some((b) => b.name === "block-login"));
+  const api = (await rpc("resources/read", { uri: "editora://components/DatePicker/api" })).result.contents[0];
+  assert.equal(api.mimeType, "text/markdown");
+  assert.match(api.text, /^# DatePicker API/);
+  assert.match((await rpc("resources/read", { uri: "editora://components/date-picker/api" })).result.contents[0].text, /^# DatePicker API/);
+  assert.equal((await rpc("resources/read", { uri: "https://docs.editorakit.dev/docs/p7" })).result.contents[0].text, "# Page 7");
+
+  for (const name of ["../../../README", "a/../../intro", "..", "x.md"]) {
+    assert.equal((await call(handle, "get_component_docs", { name })).isError, true, name);
+  }
+  for (const uri of ["editora://components/%2E%2E%2F%2E%2E%2Fintro/api", "editora://components/constructor/api", "editora://components/NoSuch/api", "https://docs.editorakit.dev/docs/nope", "file:///etc/passwd", "editora://components/%E0%A4%A/api"]) {
+    const missing = await rpc("resources/read", { uri });
+    assert.equal(missing.error.code, -32002, uri);
+  }
+  assert.equal((await rpc("resources/read", {})).error.code, -32602);
+  // Locally there are no docs: the catalog and the API template only.
+  const local = remote({ mode: "local" });
+  const localList = (await local({ jsonrpc: "2.0", id: 1, method: "resources/list" })).result;
+  assert.deepEqual(localList.resources.map((r) => r.uri), ["editora://components"]);
+  const init = (await local({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).result;
+  assert.deepEqual(init.capabilities, { tools: {}, resources: {} });
+});

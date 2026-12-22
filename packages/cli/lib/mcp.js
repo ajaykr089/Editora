@@ -67,20 +67,31 @@ function createMcpHandler(options) {
         if (report.unknown) return failure(`Unknown names: ${report.unknown.join(", ")}. Use list_components.`);
         const pm = packageManager || options.cli.findPackageManager({ cwd: project.dir }).name;
         const [cmd, args] = installCommand(pm, report.packages);
-        return text([
-          `${dryRun ? "Would copy" : "Copied"} ${report.labels.join(", ")} into ${report.dir} (custom elements prefixed ${report.prefix}-):`,
-          ...report.files.map((file) => `${file.status.padEnd(9)} ${file.file}`),
-          report.packages.length ? `\nThey need: ${[cmd, ...args].join(" ")}` : "",
-        ].join("\n"));
+        const command = report.packages.length ? [cmd, ...args].join(" ") : null;
+        return {
+          content: [{
+            type: "text",
+            text: [
+              `${dryRun ? "Would copy" : "Copied"} ${report.labels.join(", ")} into ${report.dir} (custom elements prefixed ${report.prefix}-):`,
+              ...report.files.map((file) => `${file.status.padEnd(9)} ${file.file}`),
+              command ? `\nThey need: ${command}` : "",
+            ].join("\n"),
+          }],
+          structuredContent: {
+            names: report.labels,
+            dir: report.dir,
+            prefix: report.prefix,
+            dryRun: Boolean(dryRun),
+            files: report.files.map((file) => ({ path: file.file, status: file.status })),
+            packages: report.packages,
+            installCommand: command,
+          },
+        };
       } catch (error) {
         return failure(`Could not copy: ${error.message}`);
       }
     },
   });
-}
-
-function text(value) {
-  return { content: [{ type: "text", text: value }] };
 }
 
 function failure(message) {

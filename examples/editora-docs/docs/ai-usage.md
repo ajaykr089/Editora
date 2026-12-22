@@ -124,7 +124,19 @@ It runs in the folder the tool starts it in, reads the same sources the CLI copi
 | `search_docs` | hosted | Searches these docs and returns the best pages with their URLs. |
 | `get_doc_page` | hosted | One docs page as Markdown, by its URL or path. |
 
+Every tool also returns its answer as JSON (`structuredContent`, described by the tool's `outputSchema`), so an agent can read file paths, contents and install commands without parsing text. Every tool is marked read-only except `copy_components`, which writes new files and never overwrites one you edited. Clients use these marks to decide which calls need your approval.
+
 To keep copies up to date later with `editora diff` and `editora update`, copy with the CLI or the local server: they record what they wrote in `editora.json`.
+
+### Resources
+
+Clients that browse MCP resources (attach them to a chat, for example) can read these without calling a tool:
+
+| Resource | Server | What it is |
+| --- | --- | --- |
+| `editora://components` | both | The catalog: every React component, custom element and block, as JSON. |
+| `editora://components/{name}/api` | both | A component's API page, e.g. `editora://components/DatePicker/api`. |
+| `https://docs.editorakit.dev/docs/{path}` | hosted | Every docs page as Markdown, listed in `resources/list`. |
 
 ## CLI quick add
 
