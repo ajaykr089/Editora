@@ -67,6 +67,8 @@ export interface RoomEvents {
   onRefused?(room: string, claims: CollabClaims, reason: string): void;
   /** Saving failed (it is retried with the next change). */
   onStoreError?(room: string, error: unknown): void;
+  /** A change was checked against the sender's role, taking `seconds` (for monitoring). */
+  onChecked?(room: string, claims: CollabClaims, seconds: number): void;
 }
 
 export interface RoomOptions extends GateOptions, RoomEvents {
@@ -222,7 +224,9 @@ export class Room {
     }
     if (step !== syncProtocol.messageYjsSyncStep2 && step !== syncProtocol.messageYjsUpdate) throw new Error('unknown sync step');
     const update = decoding.readVarUint8Array(decoder);
+    const started = performance.now();
     const verdict = this.gate.check(update, peer.claims);
+    this.options.onChecked?.(this.name, peer.claims, (performance.now() - started) / 1000);
     if (!verdict.ok) {
       this.options.onRefused?.(this.name, peer.claims, verdict.reason);
       this.drop(connection, CLOSE.REFUSED, verdict.reason);

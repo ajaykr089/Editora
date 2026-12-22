@@ -11,6 +11,7 @@
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -64,6 +65,12 @@ export interface CollabServerStats {
   saves: number;
   saveErrors: number;
   saveSeconds: number;
+  /** Changes checked against the sender's role, the time spent checking, and the longest check in the last 10 s. */
+  checks: number;
+  checkSeconds: number;
+  checkMaxSeconds: number;
+  /** The process: memory, CPU time, and how late the event loop ran in the last 10 s (a busy server answers late). */
+  process: { rssBytes: number; heapUsedBytes: number; cpuSeconds: number; eventLoopDelayP99Seconds: number; eventLoopDelayMaxSeconds: number };
 }
 
 export interface CollabServer {
@@ -97,6 +104,14 @@ export function prometheusMetrics(stats: CollabServerStats): string {
   metric('editora_collab_saves_total', 'counter', 'Documents saved.', [['', stats.saves]]);
   metric('editora_collab_save_errors_total', 'counter', 'Saves that failed.', [['', stats.saveErrors]]);
   metric('editora_collab_save_seconds_total', 'counter', 'Time spent saving.', [['', Number(stats.saveSeconds.toFixed(3))]]);
+  metric('editora_collab_checks_total', 'counter', "Changes checked against the sender's role.", [['', stats.checks]]);
+  metric('editora_collab_check_seconds_total', 'counter', 'Time spent checking changes.', [['', Number(stats.checkSeconds.toFixed(3))]]);
+  metric('editora_collab_check_max_seconds', 'gauge', 'Longest check in the last 10 seconds.', [['', Number(stats.checkMaxSeconds.toFixed(4))]]);
+  metric('editora_collab_process_resident_memory_bytes', 'gauge', 'Resident memory.', [['', stats.process.rssBytes]]);
+  metric('editora_collab_process_heap_used_bytes', 'gauge', 'JavaScript heap in use.', [['', stats.process.heapUsedBytes]]);
+  metric('editora_collab_process_cpu_seconds_total', 'counter', 'CPU time used.', [['', Number(stats.process.cpuSeconds.toFixed(3))]]);
+  metric('editora_collab_event_loop_delay_p99_seconds', 'gauge', 'How late the event loop ran, 99th percentile over the last 10 seconds.', [['', Number(stats.process.eventLoopDelayP99Seconds.toFixed(4))]]);
+  metric('editora_collab_event_loop_delay_max_seconds', 'gauge', 'How late the event loop ran at most in the last 10 seconds.', [['', Number(stats.process.eventLoopDelayMaxSeconds.toFixed(4))]]);
   return `${lines.join('\n')}\n`;
 }
 
@@ -167,9 +182,39 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   const idle = new Map<string, ReturnType<typeof setTimeout>>();
   const ownServer = !options.server;
   const started = Date.now();
-  const counts = { connectionsTotal: 0, signInsRefused: 0, messages: 0, changesRefused: 0, saves: 0, saveErrors: 0, saveSeconds: 0 };
+  const counts = { connectionsTotal: 0, signInsRefused: 0, messages: 0, changesRefused: 0, saves: 0, saveErrors: 0, saveSeconds: 0, checks: 0, checkSeconds: 0 };
   const open: Record<CollabRole, number> = { editor: 0, reviewer: 0, viewer: 0 };
-  const stats = (): CollabServerStats => ({ uptimeSeconds: (Date.now() - started) / 1000, rooms: rooms.size, connections: { ...open }, ...counts });
+  // Measured in 10-second windows: the last whole window is reported.
+  const loopDelay = monitorEventLoopDelay({ resolution: 10 });
+  loopDelay.enable();
+  let checkMax = 0;
+  let recent = { loopP99: 0, loopMax: 0, checkMax: 0 };
+  const windowTimer = setInterval(() => {
+    // The figures include the 10 ms sampling interval itself: what is left is how late the loop ran.
+    const late = (ns: number) => (Number.isFinite(ns) ? Math.max(0, ns / 1e9 - 0.01) : 0);
+    recent = { loopP99: late(loopDelay.percentile(99)), loopMax: late(loopDelay.max), checkMax };
+    loopDelay.reset();
+    checkMax = 0;
+  }, 10_000);
+  windowTimer.unref();
+  const stats = (): CollabServerStats => {
+    const memory = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    return {
+      uptimeSeconds: (Date.now() - started) / 1000,
+      rooms: rooms.size,
+      connections: { ...open },
+      ...counts,
+      checkMaxSeconds: recent.checkMax,
+      process: {
+        rssBytes: memory.rss,
+        heapUsedBytes: memory.heapUsed,
+        cpuSeconds: (cpu.user + cpu.system) / 1e6,
+        eventLoopDelayP99Seconds: recent.loopP99,
+        eventLoopDelayMaxSeconds: recent.loopMax
+      }
+    };
+  };
   const metricsToken = typeof options.metrics === 'object' ? options.metrics.token : null;
   // Saves are counted and timed on the way through.
   const storage: RoomStorage | null = options.storage
@@ -231,6 +276,12 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
           counts.changesRefused++;
           log(`refused ${claims.role} ${claims.sub} in ${roomName}: ${reason}`);
           options.onRefused?.(roomName, claims, reason);
+        },
+        onChecked: (roomName, claims, seconds) => {
+          counts.checks++;
+          counts.checkSeconds += seconds;
+          if (seconds > checkMax) checkMax = seconds;
+          options.onChecked?.(roomName, claims, seconds);
         },
         onStoreError: (roomName, error) => {
           log(`saving ${roomName} failed: ${String(error)}`);
@@ -364,6 +415,8 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       });
     },
     async close() {
+      clearInterval(windowTimer);
+      loopDelay.disable();
       httpServer.off('upgrade', onUpgrade);
       idle.forEach((timer) => clearTimeout(timer));
       idle.clear();

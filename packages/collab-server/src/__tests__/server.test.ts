@@ -215,6 +215,10 @@ describe('monitoring', () => {
     const stats = server.stats();
     expect(stats).toMatchObject({ rooms: 1, connections: { editor: 1, reviewer: 0, viewer: 0 }, connectionsTotal: 2, signInsRefused: 1, changesRefused: 1, saveErrors: 0 });
     expect(stats.messages).toBeGreaterThan(2);
+    expect(stats.checks).toBeGreaterThan(0);
+    expect(stats.checkSeconds).toBeGreaterThan(0);
+    expect(stats.process.rssBytes).toBeGreaterThan(0);
+    expect(stats.process.cpuSeconds).toBeGreaterThan(0);
   });
 
   it('serves no metrics unless asked to', async () => {
@@ -233,6 +237,8 @@ describe('monitoring', () => {
     expect(text).toContain('# TYPE editora_collab_connections gauge');
     expect(text).toContain('editora_collab_connections{role="reviewer"} 1');
     expect(text).toContain('editora_collab_rooms 1');
+    expect(text).toContain('# TYPE editora_collab_event_loop_delay_p99_seconds gauge');
+    expect(text).toMatch(/editora_collab_process_resident_memory_bytes \d+/);
     expect(text).not.toContain('Rita');
   });
 });
