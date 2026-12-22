@@ -24,7 +24,7 @@ test("initialize, tools/list and a notification", async () => {
   assert.equal(await note.text(), "");
 
   const list = await (await post(worker, env, { jsonrpc: "2.0", id: 2, method: "tools/list" }, { "MCP-Protocol-Version": "2025-06-18" })).json();
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command", "search_docs", "get_doc_page"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command", "list_editor_plugins", "get_editor_plugin", "get_editor_setup", "search_docs", "get_doc_page"]);
 });
 
 test("transport errors", async () => {
@@ -166,7 +166,7 @@ test("resources over HTTP: every docs page, the catalog and component API pages"
     cursor = page.nextCursor;
   } while (cursor);
   const docsIndex = JSON.parse(fs.readFileSync(`${assets}/../data/docs-index.json`, "utf8"));
-  assert.equal(uris.length, docsIndex.pages.length + 1);
+  assert.equal(uris.length, docsIndex.pages.length + 3);
   assert.equal(new Set(uris).size, uris.length);
   const page = (await rpc("resources/read", { uri: "https://docs.editorakit.dev/docs/theming/dark-mode" })).result.contents[0];
   assert.equal(page.mimeType, "text/markdown");
@@ -174,7 +174,7 @@ test("resources over HTTP: every docs page, the catalog and component API pages"
   assert.match((await rpc("resources/read", { uri: "editora://components/Button/api" })).result.contents[0].text, /^# Button API/);
   assert.equal((await rpc("resources/read", { uri: "https://docs.editorakit.dev/docs/nope" })).error.code, -32002);
   const templates = (await rpc("resources/templates/list")).result.resourceTemplates;
-  assert.equal(templates.length, 2);
+  assert.equal(templates.length, 3);
 });
 
 test("tool results carry structured content", async () => {
@@ -214,4 +214,23 @@ test("without the binding the server still limits, warns once and says so on /he
   }
   assert.ok(warnings.length <= 1);
   assert.equal((await post(worker, env, { jsonrpc: "2.0", id: 1, method: "ping" }, { "CF-Connecting-IP": "198.51.100.9" })).status, 429);
+});
+
+test("editor tools over HTTP: every plugin's docs link is a page the server can read", async () => {
+  const env = makeEnv();
+  const plugins = (await tool(worker, env, "list_editor_plugins", {})).structuredContent.plugins;
+  assert.ok(plugins.length >= 50);
+  let withDocs = 0;
+  for (const p of plugins) {
+    const detail = (await tool(worker, env, "get_editor_plugin", { name: p.export })).structuredContent;
+    if (!detail.docsUrl) continue;
+    withDocs++;
+    const page = await tool(worker, env, "get_doc_page", { page: detail.docsUrl });
+    assert.ok(!page.isError, `${p.export}: ${detail.docsUrl}`);
+  }
+  assert.ok(withDocs >= 15);
+  const setup = await tool(worker, env, "get_editor_setup", { plugins: ["bold", "comments"] });
+  assert.match(setup.structuredContent.code, /CommentsPlugin\(\)/);
+  const prompts = (await (await post(worker, env, { jsonrpc: "2.0", id: 1, method: "prompts/list" })).json()).result.prompts;
+  assert.equal(prompts.length, 3);
 });

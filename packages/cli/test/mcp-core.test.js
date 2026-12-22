@@ -35,7 +35,7 @@ const files = (body) => Object.fromEntries(body.split("\n\n===== ").slice(1).map
 
 test("remote mode lists get_copy_files instead of copy_components, and docs tools only with docs", async () => {
   const names = async (handle) => (await handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((tool) => tool.name);
-  assert.deepEqual(await names(remote()), ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command"]);
+  assert.deepEqual(await names(remote()), ["list_components", "get_component_docs", "get_component_source", "get_copy_files", "install_command", "list_editor_plugins", "get_editor_plugin", "get_editor_setup"]);
   const docs = { search: async () => [], page: async () => null };
   assert.deepEqual((await names(remote({ docs }))).slice(-2), ["search_docs", "get_doc_page"]);
   const refused = await remote()({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "copy_components", arguments: { names: ["button"] } } });
@@ -230,6 +230,9 @@ test("every tool has a title, annotations and an output schema, and its results 
     install_command: [{ names: ["toast"] }],
     search_docs: [{ query: "dark" }],
     get_doc_page: [{ page: "/docs/theming/dark-mode" }],
+    list_editor_plugins: [{}, { query: "table" }, { query: "zzzz-none" }, { entry: "enterprise" }],
+    get_editor_plugin: [{ name: "TrackChangesPlugin" }, { name: "bold" }, { name: "media-manager" }],
+    get_editor_setup: [{}, { framework: "web-component", plugins: ["mentions", "link"] }, { plugins: ["all"], packageManager: "pnpm" }],
   };
   for (const [name, list] of Object.entries(calls)) {
     for (const args of list) {
@@ -274,12 +277,12 @@ test("resources: catalog, component API template, docs pages with paging", async
   assert.equal(first.resources[0].uri, "editora://components");
   assert.equal(first.nextCursor, "100");
   const second = (await rpc("resources/list", { cursor: first.nextCursor })).result;
-  assert.equal(second.resources.length, 51);
+  assert.equal(second.resources.length, 53);
   assert.equal(second.nextCursor, undefined);
   assert.equal((await rpc("resources/list", { cursor: "abc" })).error.code, -32602);
 
   const templates = (await rpc("resources/templates/list")).result.resourceTemplates.map((t) => t.uriTemplate);
-  assert.deepEqual(templates, ["editora://components/{name}/api", "https://docs.editorakit.dev/docs/{+path}"]);
+  assert.deepEqual(templates, ["editora://components/{name}/api", "editora://editor/plugins/{name}", "https://docs.editorakit.dev/docs/{+path}"]);
 
   const catalog = JSON.parse((await rpc("resources/read", { uri: "editora://components" })).result.contents[0].text);
   assert.ok(catalog.react.includes("Button") && catalog.elements.includes("ui-button") && catalog.blocks.some((b) => b.name === "block-login"));
@@ -300,7 +303,95 @@ test("resources: catalog, component API template, docs pages with paging", async
   // Locally there are no docs: the catalog and the API template only.
   const local = remote({ mode: "local" });
   const localList = (await local({ jsonrpc: "2.0", id: 1, method: "resources/list" })).result;
-  assert.deepEqual(localList.resources.map((r) => r.uri), ["editora://components"]);
+  assert.deepEqual(localList.resources.map((r) => r.uri), ["editora://components", "editora://editor/plugins", "editora://editor/props"]);
   const init = (await local({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).result;
-  assert.deepEqual(init.capabilities, { tools: {}, resources: {} });
+  assert.deepEqual(init.capabilities, { tools: {}, resources: {}, prompts: {} });
+});
+
+test("editor tools: find plugins by any name, show options, and set up React or the web component", async () => {
+  const handle = remote();
+  const plugin = async (name) => (await call(handle, "get_editor_plugin", { name })).structuredContent;
+  for (const name of ["TrackChangesPlugin", "trackChanges", "track-changes", "trackchanges", "Track Changes"]) assert.equal((await plugin(name)).export, "TrackChangesPlugin", name);
+  assert.equal((await plugin("bullist")).export, "ListPlugin");
+  assert.equal((await plugin("undo")).export, "HistoryPlugin");
+  const track = await plugin("trackChanges");
+  assert.equal(track.import, "@editora/plugins/enterprise");
+  assert.equal(track.imports.subpath, "@editora/plugins/track-changes");
+  assert.match(track.options, /export interface TrackChangesPluginOptions \{[\s\S]*author\?: string/);
+  const bold = await plugin("bold");
+  assert.equal(bold.hasOptions, false);
+  assert.equal(bold.options, null);
+  assert.equal((await plugin("table")).docsUrl, "https://docs.editorakit.dev/docs/plugins/table");
+  for (const name of ["constructor", "__proto__", "nope", "../../x"]) assert.equal((await call(handle, "get_editor_plugin", { name })).isError, true, name);
+  assert.equal((await call(handle, "get_editor_plugin", {})).isError, true);
+
+  const all = (await call(handle, "list_editor_plugins", {})).structuredContent.plugins;
+  assert.ok(all.length >= 50);
+  assert.ok(all.every((p) => p.import.startsWith("@editora/plugins/")));
+  assert.ok((await call(handle, "list_editor_plugins", { entry: "lite" })).structuredContent.plugins.every((p) => p.import === "@editora/plugins/lite"));
+  assert.equal((await call(handle, "list_editor_plugins", { entry: "pro" })).isError, true);
+  assert.deepEqual((await call(handle, "list_editor_plugins", { query: "track changes" })).structuredContent.plugins.map((p) => p.export), ["TrackChangesPlugin"]);
+
+  const react = (await call(handle, "get_editor_setup", { plugins: ["bold", "table", "trackChanges", "history", "math"], packageManager: "yarn" })).structuredContent;
+  assert.equal(react.installCommand, "yarn add @editora/core @editora/react @editora/plugins @editora/themes");
+  assert.match(react.code, /import \{ BoldPlugin, TablePlugin, HistoryPlugin \} from '@editora\/plugins\/lite';/);
+  assert.match(react.code, /import \{ TrackChangesPlugin \} from '@editora\/plugins\/enterprise';/);
+  assert.match(react.code, /import \{ MathPlugin \} from '@editora\/plugins\/math';/);
+  assert.match(react.code, /TrackChangesPlugin\(\{ \/\* author: … \*\/ \}\)/);
+  assert.equal(react.toolbar, "undo redo | bold table trackchanges math");
+  assert.deepEqual(react.needsOptions, ["TrackChangesPlugin"]);
+  assert.match(react.props, /export interface RichTextEditorProps/);
+  // Every plugin's import names a real export of that entry point (lite.ts, enterprise.ts or its subpath).
+  for (const p of all) {
+    const from = p.import.replace("@editora/plugins/", "");
+    const file = ["lite", "enterprise"].includes(from) ? `packages/plugins/src/${from}.ts` : `packages/plugins/${from}/src/index.ts`;
+    assert.match(fs.readFileSync(path.join(repo, file), "utf8"), new RegExp(`\\b${p.export}\\b`), `${p.export} from ${p.import}`);
+  }
+
+  const wc = (await call(handle, "get_editor_setup", { framework: "web-component", plugins: ["bold", "mentions", "trackChanges"] })).structuredContent;
+  assert.equal(wc.installCommand, "npm install @editora/core @editora/plugins @editora/themes");
+  assert.match(wc.code, /<editora-editor name="body" plugins="bold mentions trackChanges"/);
+  assert.match(wc.code, /pluginConfig: \{ mentions: \{ \/\* items: … \*\/ \}, trackChanges: \{ \/\* author: … \*\/ \} \}/);
+  assert.equal(wc.props, null);
+  const everything = (await call(handle, "get_editor_setup", { plugins: ["all"] })).structuredContent;
+  assert.ok(everything.plugins.length >= 50 && !everything.plugins.includes("CollaborationPlugin"));
+  assert.deepEqual((await call(handle, "get_editor_setup", {})).structuredContent.plugins, ["HeadingPlugin", "BoldPlugin", "ItalicPlugin", "UnderlinePlugin", "ListPlugin", "LinkPlugin", "HistoryPlugin"]);
+  for (const args of [{ framework: "vue" }, { plugins: ["bold", "nope"] }, { plugins: "bold" }, { plugins: Array(41).fill("bold") }]) {
+    assert.equal((await call(handle, "get_editor_setup", args)).isError, true, JSON.stringify(args).slice(0, 60));
+  }
+});
+
+test("editor resources and prompts", async () => {
+  const handle = remote();
+  const rpc = async (method, params) => handle({ jsonrpc: "2.0", id: 4, method, params });
+  const catalog = JSON.parse((await rpc("resources/read", { uri: "editora://editor/plugins" })).result.contents[0].text);
+  assert.ok(catalog.plugins.some((p) => p.export === "TablePlugin") && catalog.versions["@editora/plugins"]);
+  assert.match((await rpc("resources/read", { uri: "editora://editor/props" })).result.contents[0].text, /RichTextEditorProps/);
+  assert.match((await rpc("resources/read", { uri: "editora://editor/plugins/track-changes" })).result.contents[0].text, /^# TrackChangesPlugin/);
+  for (const uri of ["editora://editor/plugins/nope", "editora://editor/plugins/constructor", "editora://editor/plugins/a/b"]) assert.equal((await rpc("resources/read", { uri })).error.code, -32002, uri);
+
+  const prompts = (await rpc("prompts/list")).result.prompts;
+  assert.deepEqual(prompts.map((p) => p.name), ["add-rich-text-editor", "build-ui-with-editora", "editora-theming"]);
+  const editor = (await rpc("prompts/get", { name: "add-rich-text-editor", arguments: { features: "tables", framework: "react" } })).result;
+  assert.equal(editor.messages[0].role, "user");
+  assert.match(editor.messages[0].content.text, /with tables[\s\S]*get_editor_setup with framework "react"/);
+  assert.match((await rpc("prompts/get", { name: "add-rich-text-editor" })).result.messages[0].content.text, /^Add the Editora rich-text editor to this project\./);
+  assert.equal((await rpc("prompts/get", { name: "build-ui-with-editora", arguments: {} })).error.code, -32602);
+  assert.equal((await rpc("prompts/get", { name: "build-ui-with-editora", arguments: { screen: 5 } })).error.code, -32602);
+  assert.equal((await rpc("prompts/get", { name: "constructor" })).error.code, -32602);
+  assert.equal((await rpc("prompts/get", {})).error.code, -32602);
+});
+
+test("an index without editor data says so instead of failing", async () => {
+  const handle = createMcpCore({
+    version: "t",
+    mode: "remote",
+    getIndex: async () => ({ index: { schema: 1, files: {}, elements: {}, react: {}, blocks: {} } }),
+    readSources: async () => ({}),
+    readDoc: async () => null,
+  });
+  const answer = await call(handle, "list_editor_plugins", {});
+  assert.equal(answer.isError, true);
+  assert.match(answer.content[0].text, /no editor data/);
+  assert.equal((await handle({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: "editora://editor/plugins" } })).error.code, -32602);
 });

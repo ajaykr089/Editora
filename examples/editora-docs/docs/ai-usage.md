@@ -83,7 +83,7 @@ Editora has a [Model Context Protocol](https://modelcontextprotocol.io) server, 
 | Claude (claude.ai and the desktop app) | Settings → Connectors → Add custom connector, then paste `https://mcp.editorakit.dev/mcp` |
 | Cursor | `.cursor/mcp.json`: `{ "mcpServers": { "editora": { "url": "https://mcp.editorakit.dev/mcp" } } }` |
 | VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "http", "url": "https://mcp.editorakit.dev/mcp" } } }` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json`: `{ "mcpServers": { "editora": { "serverUrl": "https://mcp.editorakit.dev/mcp" } } }` |
+| Windsurf | In Cascade's MCP panel, choose **Open MCP config file** and add `{ "mcpServers": { "editora": { "serverUrl": "https://mcp.editorakit.dev/mcp" } } }`, then refresh |
 | Other clients | Add a remote (HTTP) MCP server with the address `https://mcp.editorakit.dev/mcp` |
 
 It needs no sign-in or API key. It serves the components and docs of one commit of the repository, and allows 120 requests a minute from each address.
@@ -107,7 +107,7 @@ Where that goes in each tool:
 | Claude Code | `claude mcp add editora -- npx -y @editora/cli mcp` |
 | Cursor | `.cursor/mcp.json` in the project (or `~/.cursor/mcp.json`), with the `mcpServers` block above |
 | VS Code | `.vscode/mcp.json`: `{ "servers": { "editora": { "type": "stdio", "command": "npx", "args": ["-y", "@editora/cli", "mcp"] } } }` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json`, with the `mcpServers` block above |
+| Windsurf | In Cascade's MCP panel, choose **Open MCP config file** and add the `mcpServers` block above, then refresh |
 
 It runs in the folder the tool starts it in, reads the same sources the CLI copies (one commit of the repository, checked by hash), and writes files only through `copy_components`. It needs no API key and sends nothing anywhere except the GitHub requests that fetch sources and docs.
 
@@ -115,6 +115,9 @@ It runs in the folder the tool starts it in, reads the same sources the CLI copi
 
 | Tool | Server | What it does |
 | --- | --- | --- |
+| `list_editor_plugins` | both | Lists the rich-text editor's plugins: what each adds, its toolbar items and where to import it from. Filter by a word ("table", "comment") or by `lite` / `enterprise`. |
+| `get_editor_plugin` | both | One editor plugin in full: its import, toolbar items, name for `<editora-editor>`, options as TypeScript, and its docs page. |
+| `get_editor_setup` | both | A working editor for React (a component) or the web component (markup), with the plugins you name, a toolbar for them, the install command, and which plugins need options. |
 | `list_components` | both | Lists React components, custom elements and blocks, optionally filtered by a word ("date", "chat") or a kind. |
 | `get_component_docs` | both | The API page of a component: props with types and descriptions, and the attributes and events of its element. |
 | `get_component_source` | both | The files a copy would write: the component and everything it imports. |
@@ -136,7 +139,20 @@ Clients that browse MCP resources (attach them to a chat, for example) can read 
 | --- | --- | --- |
 | `editora://components` | both | The catalog: every React component, custom element and block, as JSON. |
 | `editora://components/{name}/api` | both | A component's API page, e.g. `editora://components/DatePicker/api`. |
+| `editora://editor/plugins` | both | Every editor plugin, as JSON. |
+| `editora://editor/plugins/{name}` | both | One editor plugin, as `get_editor_plugin` returns it, e.g. `editora://editor/plugins/trackChanges`. |
+| `editora://editor/props` | both | The React editor's props (`RichTextEditorProps`), as TypeScript. |
 | `https://docs.editorakit.dev/docs/{path}` | hosted | Every docs page as Markdown, listed in `resources/list`. |
+
+### Prompts
+
+Clients that support MCP prompts show these as ready-made requests (in Claude Code, for example, as slash commands such as `/mcp__editora__add-rich-text-editor`):
+
+| Prompt | Arguments | What it asks for |
+| --- | --- | --- |
+| `add-rich-text-editor` | `features`, `framework` (both optional) | Add the editor with the features you name: it finds the plugins, gets the setup, and fills in the options from your project. |
+| `build-ui-with-editora` | `screen` | Build a page or component from Editora UI components and blocks. |
+| `editora-theming` | `goal` (optional) | Set up colours, dark mode or your brand's look for the editor and the components. |
 
 ## CLI quick add
 
