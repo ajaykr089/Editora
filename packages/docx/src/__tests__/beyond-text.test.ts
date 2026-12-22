@@ -195,3 +195,21 @@ describe('charts', () => {
     expect([formatNumber(1234567.891, '#,##0.00'), formatNumber(0.125, '0.0%'), formatNumber(-5, '0'), formatNumber(-0.2, '0'), formatNumber(12, '#,##0 "€"'), formatNumber(0.1 + 0.2), formatNumber(1.5, '0.##')]).toEqual(['1,234,567.89', '12.5%', '-5', '0', '12 €', '0.3', '1.5']);
   });
 });
+
+describe('checklists with a box as the bullet', () => {
+  it('are written with tab stops on the indent and after the box (for Google Docs), and only on the items with a box', async () => {
+    const doc: Doc = docOf({ type: 'list', ordered: false, items: [{ checked: true, children: [para(t('Done')), { type: 'list', ordered: false, items: [{ checked: false, children: [para(t('Open'))] }, { checked: false, children: [para(t('Later'))] }] }] }] }, { type: 'list', ordered: false, items: [{ children: [para(t('Plain'))] }] });
+    const { data } = await writeDocx(doc);
+    const xml = fromUtf8((await unzip(data)).get('word/document.xml')!);
+    expect([...xml.matchAll(/<w:tab w:val="left" w:pos="(\d+)"\/>/g)].map((match) => match[1])).toEqual(['720', '1020', '1440', '1740', '1440', '1740']);
+    expect((await readDocx(data)).doc).toEqual(doc);
+  });
+
+  it('are task lists: from Google Docs, and with the Wingdings boxes of Word', async () => {
+    const level = (id: number, text: string, font = 'Noto Sans Symbols') => `<w:abstractNum w:abstractNumId="${id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${text}"/><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}"/></w:rPr></w:lvl></w:abstractNum>`;
+    const kinds: Array<[string, string?]> = [['❏'], ['☐'], ['☑'], ['\uf0a8', 'Wingdings'], ['\uf0fe', 'Wingdings'], ['●'], ['\uf0a7', 'Wingdings'], ['\uf0a8', 'Symbol']];
+    const numbering = `<w:numbering ${NS}>${kinds.map(([text, font], id) => level(id, text, font)).join('')}${kinds.map((_, id) => `<w:num w:numId="${id + 1}"><w:abstractNumId w:val="${id}"/></w:num>`).join('')}</w:numbering>`;
+    const { doc } = await word(kinds.map((_, id) => p(run(`Item ${id}`), `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${id + 1}"/></w:numPr>`)).join(''), [['n', 'numbering', 'numbering.xml', numbering]]);
+    expect(doc.children.flatMap((block) => (block.type === 'list' ? block.items.map((item) => item.checked) : []))).toEqual([false, false, true, false, true, undefined, undefined, undefined]);
+  });
+});

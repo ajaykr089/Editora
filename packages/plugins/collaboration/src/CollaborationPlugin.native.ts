@@ -232,6 +232,26 @@ function createPresenceIndicator(): HTMLElement {
   return bar;
 }
 
+/**
+ * y-websocket sends the server every presence update it hears, other people's included, though the server already
+ * sent those to everyone. In a room of 50 that is 50 copies of each cursor move. Only the user's own go out (a
+ * provider the app passes in is left as it is).
+ */
+function forwardOwnPresenceOnly(provider: WebsocketProvider): void {
+  type Handler = (changes: unknown, origin: unknown) => void;
+  const internals = provider as unknown as { _awarenessUpdateHandler?: Handler };
+  const forward = internals._awarenessUpdateHandler;
+  if (typeof forward !== 'function') return;
+  const own: Handler = (changes, origin) => {
+    // Updates from the server (or another tab) arrive with the provider as their origin.
+    if (origin !== provider) forward(changes, origin);
+  };
+  provider.awareness.off('update', forward);
+  provider.awareness.on('update', own);
+  // The provider removes this handler when it is destroyed.
+  internals._awarenessUpdateHandler = own;
+}
+
 function updatePresenceIndicator(bar: HTMLElement, status: string, awareness: WebsocketProvider['awareness']): void {
   const dot = bar.querySelector<HTMLElement>('.editora-collab-presence__dot');
   if (dot) dot.dataset.status = status;
@@ -373,6 +393,7 @@ function startCollaboration(contentElement: HTMLElement, options: CollaborationP
       disableBc: !!token
     });
   if (options.provider && token) sendToken(provider, token, options.tokenTransport);
+  if (!options.provider) forwardOwnPresenceOnly(provider);
 
   // The server's answers that this connection should not simply try again.
   let refreshing = false;

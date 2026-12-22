@@ -25,10 +25,16 @@ vi.mock('y-websocket', async () => {
     private handlers: Record<string, Array<(...args: unknown[]) => void>> = {};
     params: Record<string, string>;
     protocols: string[];
+    /** Presence updates passed on to the server, by origin (y-websocket's own handler passes on every one). */
+    forwarded: unknown[] = [];
+    _awarenessUpdateHandler = (_changes: unknown, origin: unknown) => {
+      this.forwarded.push(origin);
+    };
     constructor(public url: string, public room: string, public doc: Y.Doc, options: { params?: Record<string, string>; protocols?: string[] } = {}) {
       this.params = options.params ?? {};
       this.protocols = options.protocols ?? [];
       this.awareness = new Awareness(doc);
+      this.awareness.on('update', this._awarenessUpdateHandler);
       created.push(this);
     }
     on(event: string, handler: (...args: unknown[]) => void) {
@@ -453,5 +459,28 @@ describe('sending the token', () => {
       params: { other: 'x', token: 'a.b.c' },
       protocols: ['mine']
     });
+  });
+});
+
+describe('presence traffic', () => {
+  it("passes on the user's own presence, not other people's it hears from the server", async () => {
+    const { CollaborationPlugin } = await freshPluginModule();
+    makeEditor('presence-doc');
+    const plugin = CollaborationPlugin({ websocketUrl: TEST_SERVER });
+    (plugin.init as () => void)();
+    await tick();
+    const provider = providers()[0] as FakeProvider & { forwarded: unknown[] };
+    provider.forwarded.length = 0;
+
+    const { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } = await import('y-protocols/awareness');
+    const peer = new Awareness(new Y.Doc());
+    peer.setLocalStateField('user', { name: 'Peer', color: '#00f' });
+    applyAwarenessUpdate(provider.awareness, encodeAwarenessUpdate(peer, [peer.clientID]), provider);
+    expect(provider.awareness.getStates().has(peer.clientID)).toBe(true);
+    expect(provider.forwarded).toEqual([]);
+
+    provider.awareness.setLocalStateField('cursor', { anchor: 1 });
+    expect(provider.forwarded).toEqual(['local']);
+    plugin.destroy?.();
   });
 });

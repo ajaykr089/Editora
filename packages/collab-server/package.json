@@ -49,7 +49,8 @@
     "build": "vite build && node scripts/build-types.mjs",
     "clean": "rm -rf dist",
     "test": "vitest run",
-    "bench": "vitest run --config vitest.bench.config.ts"
+    "bench": "vitest run --config vitest.bench.config.ts",
+    "load": "node load/run.mjs"
   },
   "dependencies": {
     "lib0": "^0.2.99",
