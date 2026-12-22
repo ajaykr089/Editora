@@ -197,6 +197,14 @@ describe('charts', () => {
 });
 
 describe('checklists with a box as the bullet', () => {
+  it('are written with tab stops on the indent and after the box (for Google Docs), and only on the items with a box', async () => {
+    const doc: Doc = docOf({ type: 'list', ordered: false, items: [{ checked: true, children: [para(t('Done')), { type: 'list', ordered: false, items: [{ checked: false, children: [para(t('Open'))] }, { checked: false, children: [para(t('Later'))] }] }] }] }, { type: 'list', ordered: false, items: [{ children: [para(t('Plain'))] }] });
+    const { data } = await writeDocx(doc);
+    const xml = fromUtf8((await unzip(data)).get('word/document.xml')!);
+    expect([...xml.matchAll(/<w:tab w:val="left" w:pos="(\d+)"\/>/g)].map((match) => match[1])).toEqual(['720', '1020', '1440', '1740', '1440', '1740']);
+    expect((await readDocx(data)).doc).toEqual(doc);
+  });
+
   it('are task lists: from Google Docs, and with the Wingdings boxes of Word', async () => {
     const level = (id: number, text: string, font = 'Noto Sans Symbols') => `<w:abstractNum w:abstractNumId="${id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${text}"/><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}"/></w:rPr></w:lvl></w:abstractNum>`;
     const kinds: Array<[string, string?]> = [['❏'], ['☐'], ['☑'], ['\uf0a8', 'Wingdings'], ['\uf0fe', 'Wingdings'], ['●'], ['\uf0a7', 'Wingdings'], ['\uf0a8', 'Symbol']];

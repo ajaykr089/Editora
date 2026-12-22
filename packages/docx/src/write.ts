@@ -259,6 +259,8 @@ interface ParagraphProps {
   numId?: number;
   ilvl?: number;
   indent?: number;
+  /** Tab stops, in twips. */
+  tabs?: number[];
   border?: boolean;
   align?: Align;
   rtl?: boolean;
@@ -273,6 +275,7 @@ function paragraphXml(content: string, props: ParagraphProps = {}): string {
     props.style ? val('w:pStyle', props.style) : '',
     props.numId !== undefined ? el('w:numPr', null, val('w:ilvl', props.ilvl ?? 0), val('w:numId', props.numId)) : '',
     props.border ? el('w:pBdr', null, el('w:bottom', { 'w:val': 'single', 'w:sz': 6, 'w:space': 1, 'w:color': 'auto' })) : '',
+    props.tabs ? el('w:tabs', null, ...props.tabs.map((at) => el('w:tab', { 'w:val': 'left', 'w:pos': at }))) : '',
     props.rtl ? el('w:bidi') : '',
     props.before ? el('w:spacing', { 'w:before': props.before }) : '',
     props.indent ? el('w:ind', { 'w:left': props.indent }) : '',
@@ -359,8 +362,10 @@ function writeList(list: ListNode, state: State, place: Place, depth = 0, group?
   const inside: Place = { width: Math.max(STEP, place.width - STEP * (depth + 1)), indent, item: true };
   let out = '';
   for (const item of list.items) {
-    const marker = { style: 'ListParagraph', numId, ilvl: depth };
     const box = item.checked === undefined ? '' : checkbox(item.checked, state);
+    // The tab after a box goes to the hanging indent. Google Docs puts the box itself there, so it needs a second stop
+    // just after the box; without one the text starts a whole level further in. Apple's preview needs the first one.
+    const marker = { style: 'ListParagraph', numId, ilvl: depth, ...(box ? { tabs: [indent, indent + 300] } : {}) };
     let first = true;
     let numbered = false;
     for (const child of item.children) {
