@@ -49,6 +49,40 @@ export function isEmptyUpdate(update: Uint8Array): boolean {
   return structs.length === 0 && ds.clients.size === 0;
 }
 
+type DeleteRanges = Map<number, Array<{ clock: number; len: number }>>;
+
+/** Whether `ranges` (sorted by clock) delete everything from `clock` for `len`. */
+function covers(ranges: Array<{ clock: number; len: number }> | undefined, clock: number, len: number): boolean {
+  if (!ranges) return false;
+  let at = clock;
+  for (const range of ranges) {
+    if (range.clock > at) break;
+    at = Math.max(at, range.clock + range.len);
+    if (at >= clock + len) return true;
+  }
+  return at >= clock + len;
+}
+
+/**
+ * Whether applying `update` to `doc` would change nothing: every item in it is already there and every deletion
+ * already done. A client that reconnects sends what the server lacks, and always all of its deletions, which the
+ * server already has: such a message is not an edit, whoever sends it.
+ */
+export function addsNothing(update: Uint8Array, doc: Y.Doc): boolean {
+  const { structs, ds } = Y.decodeUpdate(update);
+  if (!structs.length && !ds.clients.size) return true;
+  for (const struct of structs) {
+    if (struct instanceof Y.Skip) continue;
+    if (struct.id.clock + struct.length > Y.getState(doc.store, struct.id.client)) return false;
+  }
+  if (!ds.clients.size) return true;
+  const done = Y.createDeleteSetFromStructStore(doc.store).clients as DeleteRanges;
+  for (const [client, ranges] of ds.clients as DeleteRanges) {
+    for (const range of ranges) if (!covers(done.get(client), range.clock, range.len)) return false;
+  }
+  return true;
+}
+
 function rootNameOf(type: Y.AbstractType<unknown>, names: Map<Y.AbstractType<unknown>, string>): string | null {
   let current: Y.AbstractType<unknown> = type;
   for (let guard = 0; guard < 10_000; guard++) {
@@ -194,7 +228,7 @@ export class UpdateGate {
    * then: the gate follows the document, not the other way round).
    */
   check(update: Uint8Array, claims: CollabClaims): Verdict {
-    if (claims.role === 'viewer') return isEmptyUpdate(update) ? OK : refuse('viewers cannot edit');
+    if (claims.role === 'viewer') return addsNothing(update, this.shadow) ? OK : refuse('viewers cannot edit');
     if (this.foreignClient(update, claims)) return refuse("writes as another user's client");
     if (claims.role === 'editor') {
       this.claimClients(update, claims);
@@ -202,7 +236,7 @@ export class UpdateGate {
     }
     // A reviewer's change is read through the DOM: without one this throws, rather than refusing every change.
     serverDocument();
-    if (isEmptyUpdate(update)) return OK;
+    if (addsNothing(update, this.shadow)) return OK;
     const verdict = this.checkReviewer(update, claims);
     if (verdict.ok) this.claimClients(update, claims);
     return verdict;

@@ -47,6 +47,21 @@ describe('update gate', () => {
     expect(gate.check(Y.encodeStateAsUpdate(new Y.Doc()), viewer)).toEqual({ ok: true });
   });
 
+  it('lets a viewer send back what the server already has, deletions included', () => {
+    const { attempt, gate, server } = setup();
+    expect(attempt(editor, '<p>The fox.</p><p>Second line.</p>')).toEqual({ ok: true });
+    const copy = client(server);
+    expect(gate.check(Y.encodeStateAsUpdate(copy), viewer)).toEqual({ ok: true });
+    expect(gate.check(Y.encodeStateAsUpdate(copy, Y.encodeStateVector(server)), viewer)).toEqual({ ok: true });
+  });
+
+  it('refuses a viewer deleting what the server still has', () => {
+    const { gate, server } = setup();
+    const copy = client(server);
+    const update = edit(copy, '<p>The fox.</p><p>Second line.</p>');
+    expect(gate.check(update, viewer)).toMatchObject({ ok: false });
+  });
+
   it('lets a reviewer suggest an insertion', () => {
     const { attempt, server } = setup();
     expect(attempt(reviewer, `<p>The quick ${ins('Rita', 'brown ')}fox.</p><p>Second line.</p>`)).toEqual({ ok: true });

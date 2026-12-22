@@ -182,6 +182,24 @@ describe('roles', () => {
     expect(refused).toEqual(['edits the document directly instead of suggesting']);
   });
 
+  // Found by the load test: a reconnecting client always sends all of its deletions, which the server already has.
+  it('lets a viewer reconnect to a document something was deleted from', async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>One two three.</p>');
+    write(ed, '<p>One three.</p>');
+    const viewer = join('doc', await token('viewer', 'Vic'));
+    await viewer.synced;
+    await until(() => html(viewer.doc) === '<p>One three.</p>');
+    viewer.provider.disconnect();
+    const resynced = new Promise<void>((resolve) => viewer.provider.on('sync', (state: boolean) => state && resolve()));
+    viewer.provider.connect();
+    await resynced;
+    write(ed, '<p>One three four.</p>');
+    await until(() => html(viewer.doc) === '<p>One three four.</p>');
+    expect(refused).toEqual([]);
+  });
+
   it('shows everyone under the name and role their token gives', async () => {
     const a = join('doc', await token('reviewer', 'Rita'));
     const b = join('doc', await token('editor', 'Ed'));
