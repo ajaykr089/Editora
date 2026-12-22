@@ -272,4 +272,5 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   };
 }
 
-export { memoryStorage } from './storage';
+export { memoryStorage, keyValueStorage, postgresStorage } from './storage';
+export type { KeyValueStore, KeyValueStorageOptions, SqlQueryable, PostgresStorageOptions } from './storage';

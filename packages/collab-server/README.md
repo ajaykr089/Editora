@@ -58,7 +58,8 @@ EDITORA_COLLAB_SECRET=... DATA_DIR=./collab-data npx editora-collab-server --por
 | `EDITORA_COLLAB_SECRET` | | Signing secret. To rotate, give two separated by a comma: new, then old. |
 | `PORT` | `--port` | Default 1234. |
 | `HOST` | `--host` | Default: all addresses. |
-| `DATA_DIR` | `--data` | Folder for documents. Without it, documents live in memory and are lost on restart. |
+| `DATA_DIR` | `--data` | Folder for documents. Without it (or `DATABASE_URL`), documents live in memory and are lost on restart. |
+| `DATABASE_URL` | `--database` | Keep documents in Postgres instead, for example `postgres://user:pass@db:5432/app`. Needs the `pg` package beside the server (`npm install @editora/collab-server pg`, or `npx -p @editora/collab-server -p pg editora-collab-server`). The table `editora_rooms` is created on first use. |
 | `ALLOWED_ORIGINS` | `--origins` | Comma-separated browser origins allowed to connect, for example `https://app.example.com`. |
 
 `GET /health` answers `ok`. Put it behind TLS (`wss://`) in production. The server stops cleanly on SIGINT and SIGTERM and saves every open room first.
@@ -81,7 +82,62 @@ await collab.listen(1234);
 
 Pass `server: yourHttpServer` to share a port with your app. Pass `authenticate(token, room, request)` in place of `secret` to check tokens yourself, for example sessions or another signing scheme. It returns the claims or throws. `token` is read from the handshake header (or the `token` query parameter) for you.
 
-Storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+### Where documents are kept
+
+| Storage | Use it for |
+| --- | --- |
+| `fileStorage(dir)` | One server with a disk that survives restarts (a VM, a Docker volume). |
+| `postgresStorage(pool)` | Postgres through a [`pg`](https://www.npmjs.com/package/pg) `Pool` (or a driver with the same `query`), one row a room. |
+| `keyValueStorage(store)` | Redis, S3, R2, Upstash or any key-value store: you pass `get(key)` and `set(key, bytes)`. |
+| `memoryStorage()` | Tests and demos. Lost on restart. |
+
+```ts
+import pg from 'pg';
+import { createCollabServer, postgresStorage } from '@editora/collab-server/node';
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+createCollabServer({ secret, storage: postgresStorage(pool) });
+// Table: editora_rooms (name text primary key, doc bytea, owners jsonb, updated_at timestamptz), created on first
+// use. Pass { table: 'collab.rooms' } for another name, { createTable: false } to create it in your migrations.
+```
+
+```ts
+// Redis, with ioredis
+import Redis from 'ioredis';
+import { keyValueStorage } from '@editora/collab-server/node';
+
+const redis = new Redis(process.env.REDIS_URL);
+const storage = keyValueStorage({ get: (key) => redis.getBuffer(key), set: (key, value) => redis.set(key, Buffer.from(value)) });
+```
+
+```ts
+// S3 (or R2, MinIO: anything the AWS SDK talks to)
+import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { keyValueStorage } from '@editora/collab-server/node';
+
+const s3 = new S3Client({});
+const storage = keyValueStorage(
+  {
+    async get(key) {
+      try {
+        const object = await s3.send(new GetObjectCommand({ Bucket: 'my-docs', Key: key }));
+        return object.Body!.transformToByteArray();
+      } catch (error) {
+        if ((error as { name?: string }).name === 'NoSuchKey') return null;
+        throw error;
+      }
+    },
+    set: (key, value) => s3.send(new PutObjectCommand({ Bucket: 'my-docs', Key: key, Body: value })),
+  },
+  { prefix: 'rooms/' }
+);
+```
+
+Each room is written as one value, so a store writes it whole or not at all. For stores that keep only strings, pass `{ encoding: 'base64' }`.
+
+Your own storage is two calls. `load(room)` returns `{ update, owners }` or `null`. `store(room, { update, owners })` saves both. `update` is the Yjs document as one update. `owners` records which user wrote under which Yjs client id. Keep both: the server needs `owners` to tell whose suggestion is whose after a restart.
+
+The server saves a room about two seconds after its last change (at most ten seconds after the first unsaved one), when it closes an empty room and when the server stops. A room is open on one server at a time; see [Running more than one server](#running-more-than-one-server).
 
 ## 3. Connect the editor
 
