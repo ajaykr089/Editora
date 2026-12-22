@@ -1,6 +1,6 @@
 import type { Doc } from './ast.js';
 import { Report } from './report.js';
-import { writePdfDoc, type PdfOptions } from './write.js';
+import { writePdfDoc, type PdfOptions, type UnreadableText } from './write.js';
 
 export interface PdfWriteResult {
   /** The PDF file. */
@@ -12,6 +12,8 @@ export interface PdfWriteResult {
    * `fonts.body`), the document has a title, and every image has alt text.
    */
   pdfua: boolean;
+  /** Characters and scripts that cannot be read in this file: ask before handing it over when any list has entries. */
+  unreadable: UnreadableText;
   /** What could not be carried over. */
   warnings: string[];
 }
@@ -25,15 +27,15 @@ export interface PdfWriteResult {
  */
 export async function writePdf(doc: Doc, options: PdfOptions = {}): Promise<PdfWriteResult> {
   const report = new Report();
-  const { data, pageCount, pdfua } = await writePdfDoc(doc, report, options);
-  return { data, pageCount, pdfua, warnings: report.warnings };
+  const { data, pageCount, pdfua, unreadable } = await writePdfDoc(doc, report, options);
+  return { data, pageCount, pdfua, unreadable, warnings: report.warnings };
 }
 
-export type { Block, Doc, Inline, Mark } from './ast.js';
+export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast.js';
 export type { FontFamilyFiles, FontOptions, StandardFamily } from './fonts.js';
 export type { FontSource } from './embedded.js';
 export { PdfFontError } from './sfnt.js';
 /** The loader used when `loadImage` is not given: data: URLs, and http(s) URLs (relative ones against `baseUrl`). */
 export { defaultLoader as defaultImageLoader } from './image.js';
 export type { ImageBytes, ImageOptions, RasterizedImage } from './image.js';
-export type { PageCorners, PageSize, PageText, PdfOptions } from './write.js';
+export type { PageCorners, PageSize, PageText, PdfOptions, UnreadableText } from './write.js';

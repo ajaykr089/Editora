@@ -10,7 +10,7 @@
 import type { Block, TableNode } from './ast.js';
 import { baselineIn, drawPlaced, layoutBlocks, type Ctx, type FlowItem, type LayoutEnv, type LineBox } from './layout.js';
 import { StructElem } from './structure.js';
-import { COLORS, inlineItems, type Item, type RGB } from './text.js';
+import { COLORS, fitImage, inlineItems, rgb, type Item, type RGB } from './text.js';
 
 const PAD_X = 5;
 const PAD_Y = 4;
@@ -29,6 +29,7 @@ interface Cell {
   rowspan: number;
   colspan: number;
   header: boolean;
+  background?: RGB;
   blocks: Block[];
   elem?: StructElem;
   placed: Placed[];
@@ -102,7 +103,10 @@ function measure(blocks: Block[], env: LayoutEnv, bold: boolean): Size {
         break;
       case 'image': {
         const image = env.image(block.src);
-        if (image) add({ min: Math.min(image.width, 48), max: image.width });
+        if (image) {
+          const { width } = fitImage(image, { width: Infinity, height: env.settings.pageHeight }, block);
+          add({ min: Math.min(width, 48), max: width });
+        }
         break;
       }
       case 'table': {
@@ -134,7 +138,7 @@ function placeCells(node: TableNode): Cell[] {
         taken[r] ??= [];
         for (let c = column; c < column + colspan; c += 1) taken[r][c] = true;
       }
-      cells.push({ row: rowIndex, column, rowspan, colspan, header: !!cell.header, blocks: cell.children, placed: [], height: 0 });
+      cells.push({ row: rowIndex, column, rowspan, colspan, header: !!cell.header, background: rgb(cell.background), blocks: cell.children, placed: [], height: 0 });
       column += colspan;
     }
   });
@@ -169,6 +173,30 @@ function columnSizes(columns: number, cells: Cell[], env: LayoutEnv): Size[] {
   }
   for (const size of sizes) size.max = Math.max(size.max, size.min);
   return sizes;
+}
+
+const PT_PER_PX = 0.75;
+
+/** The widths the document gives the columns, scaled down to the line, and none narrower than its longest word. */
+function givenWidths(given: number[] | undefined, sizes: Size[], width: number): number[] | undefined {
+  if (!given?.some((value) => value > 0)) return undefined;
+  const wanted = sizes.map((size, index) => (given[index] > 0 ? given[index] * PT_PER_PX : size.max));
+  const total = wanted.reduce((sum, value) => sum + value, 0);
+  // A table with a width for only some columns fills the line, as in a browser.
+  const complete = sizes.every((_, index) => given[index] > 0);
+  const target = complete ? Math.min(total, width) : width;
+  const scaled = wanted.map((value) => (value * target) / total);
+  const missing = scaled.map((value, index) => Math.max(0, sizes[index].min - value));
+  const spare = scaled.map((value, index) => Math.max(0, value - sizes[index].min));
+  const need = missing.reduce((sum, value) => sum + value, 0);
+  const have = spare.reduce((sum, value) => sum + value, 0);
+  if (!need) return scaled;
+  if (have < need) {
+    // Not even the longest words fit: every column gets just that, or the usual layout cuts words.
+    const least = sizes.map((size) => size.min);
+    return least.reduce((sum, value) => sum + value, 0) <= width ? least : undefined;
+  }
+  return scaled.map((value, index) => value + missing[index] - (spare[index] * need) / have);
 }
 
 /** Share the table width between columns. */
@@ -233,7 +261,8 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const columns = Math.max(0, ...cells.map((cell) => cell.column + cell.colspan));
   if (!columns) return [];
   const { fontSize, lineHeight, pageHeight } = env.settings;
-  const widths = columnWidths(columnSizes(columns, cells, env), ctx.width);
+  const sizes = columnSizes(columns, cells, env);
+  const widths = givenWidths(node.widths, sizes, ctx.width) ?? columnWidths(sizes, ctx.width);
   const lefts = widths.map((_, index) => ctx.x + widths.slice(0, index).reduce((total, width) => total + width, 0));
   const rows = node.rows.length;
 
@@ -286,7 +315,8 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     const left = lefts[cell.column];
     const width = widths.slice(cell.column, cell.column + cell.colspan).reduce((total, value) => total + value, 0);
     canvas.artifact(() => {
-      if (cell.header) canvas.fillRect(left, top, width, height, HEADER_BACKGROUND);
+      const fill = cell.background ?? (cell.header ? HEADER_BACKGROUND : undefined);
+      if (fill) canvas.fillRect(left, top, width, height, fill);
       if (edges.top && edges.bottom) canvas.strokeRect(left, top, width, height, BORDER_COLOR, BORDER);
       else {
         const half = BORDER / 2;

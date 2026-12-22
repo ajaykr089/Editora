@@ -168,6 +168,7 @@ export function showPdfReport(content: ReportContent, options: { labels?: Partia
 // Warnings that say how text was written, not that content is missing.
 const TEXT_NOTES: Array<[RegExp, string]> = [
   [/^Text in (.+) needs shaping/, 'letters of $1 not joined'],
+  [/^Text in (.+) was written in (?:the body font|the closest standard font)$/, '$1 in another font'],
   [/^Right-to-left text \((.+)\) was written left to right/, '$1 left to right'],
 ];
 
