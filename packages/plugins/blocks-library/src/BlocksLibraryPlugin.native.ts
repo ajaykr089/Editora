@@ -1,3 +1,5 @@
+import { getInsertionBlock, isEmptyParagraph } from '../../shared/blockPlacement';
+import { BLOCK_ELEMENTS } from '../../shared/blockText';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
@@ -49,6 +51,8 @@ export interface BlocksLibraryLabels {
   insertText?: string;
   closeText?: string;
   noResultsText?: string;
+  /** Shown when the plugin was given no blocks. */
+  notSetUpText?: string;
   summaryPrefix?: string;
   loadingText?: string;
   loadErrorText?: string;
@@ -145,6 +149,7 @@ const defaultLabels: Required<BlocksLibraryLabels> = {
   insertText: 'Insert Selected',
   closeText: 'Close',
   noResultsText: 'No matching blocks found.',
+  notSetUpText: 'No blocks have been set up for this editor.',
   summaryPrefix: 'Blocks',
   loadingText: 'Loading blocks...',
   loadErrorText: 'Unable to load blocks right now.',
@@ -995,7 +1000,7 @@ function refreshPanel(editor: HTMLElement): void {
 
   if (empty) {
     empty.hidden = visibleBlocks.length > 0;
-    empty.textContent = options.labels.noResultsText;
+    empty.textContent = getBlocksForEditor(editor).length > 0 ? options.labels.noResultsText : options.labels.notSetUpText;
   }
 
   const recent = panel.querySelector<HTMLElement>('.rte-blocks-library-last-inserted');
@@ -1115,30 +1120,6 @@ function setSelectionRange(editor: HTMLElement, range: Range): void {
   selection.addRange(range);
 }
 
-const BLOCK_TAGS = new Set([
-  'DIV', 'P', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TD', 'TH',
-]);
-
-// Library blocks are multi-element HTML (headings, paragraphs, lists) -
-// range.insertNode() at the raw cursor position splits whatever paragraph
-// the cursor is in and inserts the fragment inside it, which can leave the
-// text after the cursor as bare, unwrapped content next to block-level
-// elements like <h3> instead of back inside a paragraph. Inserting after
-// the containing block instead (same pattern as the table/code-sample/
-// page-break plugins) avoids splitting the paragraph at all.
-function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement | null {
-  let current: Node | null = node;
-
-  while (current && current !== editorContent) {
-    if (current.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((current as HTMLElement).tagName)) {
-      return current as HTMLElement;
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-}
-
 function insertHTMLAtRange(editor: HTMLElement, range: Range, html: string): boolean {
   const workingRange = range.cloneRange();
   if (!editor.contains(workingRange.commonAncestorContainer)) return false;
@@ -1146,25 +1127,31 @@ function insertHTMLAtRange(editor: HTMLElement, range: Range, html: string): boo
   workingRange.deleteContents();
   const template = document.createElement('template');
   template.innerHTML = html;
-  const fragment = (template as HTMLTemplateElement).content;
-  if (!fragment) return false;
-
+  const fragment = template.content;
   const lastNode = fragment.lastChild;
-  const block = getContainingBlock(workingRange.endContainer, editor)
-    || getContainingBlock(workingRange.startContainer, editor);
+  if (!lastNode) return false;
 
-  if (block && block.parentNode) {
-    block.parentNode.insertBefore(fragment, block.nextSibling);
+  // A phrase goes into the sentence, blocks go after the one the caret is in.
+  const phrase = !fragment.querySelector(`${BLOCK_ELEMENTS},hr`);
+  const block = phrase ? null : getInsertionBlock(workingRange.endContainer, editor);
+  if (block) {
+    block.after(fragment);
+    if (isEmptyParagraph(block)) block.remove();
   } else {
     workingRange.insertNode(fragment);
   }
 
-  if (lastNode) {
-    const next = document.createRange();
+  const next = document.createRange();
+  let target: Node = lastNode;
+  while (target.lastChild?.nodeType === Node.ELEMENT_NODE && target.lastChild.nodeName !== 'BR') target = target.lastChild;
+  if (!phrase && target.nodeType === Node.ELEMENT_NODE && /^(P|H[1-6]|LI|TD|TH|DIV|BLOCKQUOTE|PRE|FIGCAPTION|SPAN|A|B|I|EM|STRONG)$/.test(target.nodeName)) {
+    next.selectNodeContents(target);
+    next.collapse(false);
+  } else {
     next.setStartAfter(lastNode);
     next.collapse(true);
-    setSelectionRange(editor, next);
   }
+  setSelectionRange(editor, next);
 
   rememberEditorSelection(editor);
   return true;
@@ -1227,7 +1214,7 @@ function insertBlockById(editor: HTMLElement, blockId: string): boolean {
   if (!block) return false;
 
   const beforeHTML = editor.innerHTML;
-  const applied = insertHTMLAtSelection(editor, block.html);
+  const applied = insertHTMLAtSelection(editor, options.sanitizeBlockHtml(block.html, block));
   if (!applied) return false;
 
   state.lastInsertedBlockId = block.id;
@@ -2002,6 +1989,10 @@ function ensureStylesInjected(): void {
       margin: 8px;
       font-size: 12px;
       color: #475569;
+    }
+
+    .rte-blocks-library-panel.rte-blocks-library-theme-dark .rte-blocks-library-empty {
+      color: #cbd5e1;
     }
 
     .rte-blocks-library-actions {
