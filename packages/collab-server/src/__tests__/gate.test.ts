@@ -81,6 +81,24 @@ describe('update gate', () => {
     expect(attempt(reviewer, (current) => current.replace('Second line. ', `Second ${del('Rita', 'line.')} `))).toEqual({ ok: true });
   });
 
+  // Found by the load test: two reviewers suggesting on the same word at once.
+  it("lets a reviewer's insertion land inside a suggestion another reviewer made at the same time", () => {
+    const { attempt, server } = setup();
+    const rita = client(server);
+    expect(attempt(other, `<p>The ${del('Omar', 'quick')} fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
+    // Rita had not seen Omar's suggestion yet: she suggests a letter inside "quick".
+    expect(attempt(reviewer, `<p>The qu${ins('Rita', 'a')}ick fox.</p><p>Second line.</p>`, rita)).toEqual({ ok: true });
+    expect(html(server)).toContain('Omar');
+    expect(html(server)).toContain('Rita');
+  });
+
+  it("still refuses a reviewer taking letters out of someone else's suggestion", () => {
+    const { attempt } = setup();
+    expect(attempt(other, `<p>The ${del('Omar', 'quick')} fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
+    expect(attempt(reviewer, (current) => current.replace('>quick<', '>qck<'))).toMatchObject({ ok: false });
+    expect(attempt(reviewer, (current) => current.replace(del('Omar', 'quick'), `${del('Omar', 'qu')}ick`))).toMatchObject({ ok: false });
+  });
+
   it('still refuses a reviewer deleting a trailing space directly', () => {
     const { attempt } = setup('<p>The quick fox.</p><p>Second line. x</p>');
     expect(attempt(reviewer, '<p>The quick fox.</p><p>Second line.x</p>')).toMatchObject({ ok: false });
