@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { Awareness } from 'y-protocols/awareness';
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { CollaborationAwareness, DOCUMENT_FORMAT } from '../awareness';
 
 afterEach(() => {
@@ -74,5 +74,25 @@ describe('remote cursors', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0][0])).toContain('Old');
     cursors.destroy();
+  });
+});
+
+describe('joining a room', () => {
+  it('never shows this client to others without its document format, so nobody warns about an old version', () => {
+    const local = new Awareness(new Y.Doc());
+    const peer = new Awareness(new Y.Doc());
+    const seen: unknown[] = [];
+    local.on('update', ({ added, updated }: { added: number[]; updated: number[] }) => {
+      const update = encodeAwarenessUpdate(local, [...added, ...updated]);
+      applyAwarenessUpdate(peer, update, 'remote');
+      seen.push(peer.getStates().get(local.clientID));
+    });
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    new CollaborationAwareness(root, local, { name: 'Rita', color: '#000' });
+    expect(seen.length).toBeGreaterThan(0);
+    for (const state of seen as Array<{ user?: unknown; documentFormat?: unknown }>) {
+      if (state?.user) expect(state.documentFormat).toBe(DOCUMENT_FORMAT);
+    }
   });
 });

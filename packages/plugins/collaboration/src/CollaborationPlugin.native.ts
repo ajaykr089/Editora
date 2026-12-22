@@ -3,7 +3,7 @@ import { WebsocketProvider } from 'y-websocket';
 import type { Plugin } from '@editora/core';
 import { YjsDomBinding } from './YjsDomBinding';
 import { CollaborationAwareness, readUser } from './awareness';
-import type { CollaborationPluginOptions, CollaborationUser, EditorCollaborationState } from './types';
+import type { CollaborationPluginOptions, CollaborationRole, CollaborationUser, EditorCollaborationState } from './types';
 import { createStyleElement } from '../../shared/injectedStyles';
 
 const FRAGMENT_NAME = 'editora-content';
@@ -254,9 +254,75 @@ function updatePresenceIndicator(bar: HTMLElement, status: string, awareness: We
   });
 }
 
+/** Close codes of `@editora/collab-server` (see its README). */
+const CLOSE_UNAUTHORIZED = 4401;
+const CLOSE_FORBIDDEN_ROOM = 4403;
+const CLOSE_REFUSED = 4409;
+const CLOSE_TOO_LARGE = 4413;
+const CLOSE_ROOM_FULL = 4429;
+
+/** The role a token gives, read without checking it (the server checks it): only to shape this client. */
+function roleFromToken(token: string | undefined): CollaborationRole | undefined {
+  if (!token) return undefined;
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+    const role = (JSON.parse(json) as { role?: unknown }).role;
+    return role === 'viewer' || role === 'reviewer' || role === 'editor' ? role : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function resolveToken(options: CollaborationPluginOptions): Promise<string | undefined> {
+  const source = options.token;
+  if (source === undefined || source === null) return undefined;
+  const token = typeof source === 'function' ? await source() : source;
+  if (typeof token !== 'string' || !token) throw new Error('the token option gave no token');
+  return token;
+}
+
+function emit(contentElement: HTMLElement, name: string, detail: object): void {
+  contentElement.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+}
+
+/** Recent refusals per editor, so a client that keeps getting refused stops instead of reloading for ever. */
+const refusals = new WeakMap<HTMLElement, number[]>();
+const lockedContent = new WeakMap<HTMLElement, string | null>();
+let warnedAboutReviewer = false;
+
 function setupCollaboration(contentElement: HTMLElement, options: CollaborationPluginOptions): void {
   if (stateByContent.has(contentElement) || pendingContentElements.has(contentElement)) return;
+  if (options.token === undefined || options.token === null) {
+    startCollaboration(contentElement, options, undefined);
+    return;
+  }
+  // Getting the token can take a request to your backend: hold the editor's place until it comes back.
   pendingContentElements.add(contentElement);
+  let cancelled = false;
+  pendingCleanup.set(contentElement, () => {
+    cancelled = true;
+  });
+  resolveToken(options).then(
+    (token) => {
+      if (cancelled) return;
+      pendingContentElements.delete(contentElement);
+      pendingCleanup.delete(contentElement);
+      startCollaboration(contentElement, options, token);
+    },
+    (error: unknown) => {
+      if (cancelled) return;
+      pendingContentElements.delete(contentElement);
+      pendingCleanup.delete(contentElement);
+      emit(contentElement, 'editora:collaboration-error', { code: CLOSE_UNAUTHORIZED, reason: `could not get a token: ${String(error)}` });
+    }
+  );
+}
+
+function startCollaboration(contentElement: HTMLElement, options: CollaborationPluginOptions, token: string | undefined): void {
+  if (stateByContent.has(contentElement) || pendingContentElements.has(contentElement)) return;
+  pendingContentElements.add(contentElement);
+  const role: CollaborationRole = options.role ?? roleFromToken(token) ?? 'editor';
 
   // A supplied provider already owns a doc; binding a fresh, unrelated one would never sync.
   const doc = options.doc ?? options.provider?.doc ?? new Y.Doc();
@@ -271,7 +337,67 @@ function setupCollaboration(contentElement: HTMLElement, options: CollaborationP
   // Only reachable through hasConfiguredTransport(), so the demo server is here by explicit choice.
   const serverUrl = configuredServerUrl(options) ?? PUBLIC_DEMO_WEBSOCKET_URL;
   if (ownsProvider && isPublicDemoServer(serverUrl)) warnAboutPublicServer(room, serverUrl);
-  const provider = options.provider ?? new WebsocketProvider(serverUrl, room, doc);
+  const provider = options.provider ?? new WebsocketProvider(serverUrl, room, doc, {
+      params: token ? { token } : {},
+      // Tabs of one browser sync with each other directly unless told not to. A server that checks roles has to
+      // see every change, so with a token everything goes through it.
+      disableBc: !!token
+    });
+  if (options.provider && token) provider.params = { ...provider.params, token };
+
+  // The server's answers that this connection should not simply try again.
+  let refreshing = false;
+  // Set when a new token is fetched, cleared once a connection with it has synced: a new token the server refuses
+  // as well means more of them will not help (a retired secret, say), so the plugin stops instead of looping.
+  let refreshed = false;
+  const onClose = (event: CloseEvent | null) => {
+    const code = event?.code ?? 0;
+    const reason = event?.reason ?? '';
+    // y-websocket reports the close before it clears `synced`: it still says whether this connection synced.
+    if (provider.synced) refreshed = false;
+    if (code === CLOSE_UNAUTHORIZED && typeof options.token === 'function' && !refreshing && !refreshed) {
+      // Expired (or revoked): sign in again with a new token.
+      refreshing = true;
+      refreshed = true;
+      provider.shouldConnect = false;
+      resolveToken(options).then(
+        (fresh) => {
+          refreshing = false;
+          if (!fresh || !stateOrPending(contentElement, provider)) return;
+          provider.params = { ...provider.params, token: fresh };
+          provider.connect();
+        },
+        (error: unknown) => {
+          refreshing = false;
+          emit(contentElement, 'editora:collaboration-error', { code, reason: `could not get a new token: ${String(error)}` });
+        }
+      );
+      return;
+    }
+    if (code === CLOSE_REFUSED) {
+      emit(contentElement, 'editora:collaboration-refused', { reason });
+      const now = Date.now();
+      const recent = (refusals.get(contentElement) ?? []).filter((at) => now - at < 60_000);
+      recent.push(now);
+      refusals.set(contentElement, recent);
+      provider.shouldConnect = false;
+      if (ownsProvider && ownsDoc && recent.length <= 3) {
+        // Start again from the server's copy: what it refused (and anything sent after it) is dropped.
+        queueMicrotask(() => {
+          teardownCollaboration(contentElement);
+          setupCollaboration(contentElement, options);
+        });
+      } else {
+        emit(contentElement, 'editora:collaboration-error', { code, reason });
+      }
+      return;
+    }
+    if (code === CLOSE_UNAUTHORIZED || code === CLOSE_FORBIDDEN_ROOM || code === CLOSE_TOO_LARGE || code === CLOSE_ROOM_FULL) {
+      provider.shouldConnect = false;
+      emit(contentElement, 'editora:collaboration-error', { code, reason });
+    }
+  };
+  provider.on('connection-close', onClose);
 
   const user: CollaborationUser = {
     name: options.userName ?? randomUser().name,
@@ -298,10 +424,11 @@ function setupCollaboration(contentElement: HTMLElement, options: CollaborationP
     if (!isSynced) return;
     provider.off('sync', onceSynced);
     pendingCleanup.delete(contentElement);
-    completeCollaborationSetup(contentElement, doc, provider, ownsProvider, ownsDoc, user, presenceBar, onStatus, onAwarenessChange);
+    completeCollaborationSetup(contentElement, doc, provider, ownsProvider, ownsDoc, user, presenceBar, onStatus, onAwarenessChange, role, onClose);
   };
   pendingCleanup.set(contentElement, () => {
     provider.off('sync', onceSynced);
+    provider.off('connection-close', onClose);
     provider.off('status', onStatus);
     provider.awareness.off('change', onAwarenessChange);
     presenceBar.remove();
@@ -324,13 +451,33 @@ function completeCollaborationSetup(
   user: CollaborationUser,
   presenceBar: HTMLElement,
   onStatus: (e: { status: string }) => void,
-  onAwarenessChange: () => void
+  onAwarenessChange: () => void,
+  role: CollaborationRole,
+  onClose: (event: CloseEvent | null) => void
 ): void {
   pendingContentElements.delete(contentElement);
   if (stateByContent.has(contentElement)) return; // torn down while we were waiting to sync
 
   const fragment = doc.getXmlFragment(FRAGMENT_NAME);
-  const binding = new YjsDomBinding(contentElement, doc, fragment);
+  if (role === 'viewer' && !lockedContent.has(contentElement)) {
+    // A viewer reads: the server refuses their edits, so the editor does not take them.
+    lockedContent.set(contentElement, contentElement.getAttribute('contenteditable'));
+    contentElement.setAttribute('contenteditable', 'false');
+  }
+  // Checked when the reviewer first edits, not now: track changes may switch itself on after this plugin.
+  const onReviewerInput = () => {
+    contentElement.removeEventListener('beforeinput', onReviewerInput, true);
+    if (contentElement.getAttribute('data-track-changes') === 'true' || warnedAboutReviewer) return;
+    warnedAboutReviewer = true;
+    // eslint-disable-next-line no-console
+    console.warn(
+      '[@editora/collaboration] This user is a reviewer, but track changes is off in this editor, so the server will refuse ' +
+        "their edits. Add the track-changes plugin with { role: 'reviewer', author: <the token's name> }."
+    );
+  };
+  if (role === 'reviewer') contentElement.addEventListener('beforeinput', onReviewerInput, true);
+  // Only an editor starts a new room's content or redoes other people's changes after a merge.
+  const binding = new YjsDomBinding(contentElement, doc, fragment, { canSeed: role === 'editor', repairsOthers: role === 'editor' });
   const cursors = new CollaborationAwareness(contentElement, provider.awareness, user);
   const undoManager = new Y.UndoManager(fragment, { trackedOrigins: new Set([binding]) });
   updatePresenceIndicator(presenceBar, provider.wsconnected ? 'connected' : 'connecting', provider.awareness);
@@ -352,6 +499,14 @@ function completeCollaborationSetup(
 
   const cursorCleanup = () => {
     contentElement.removeEventListener('keydown', onKeydown, { capture: true });
+    contentElement.removeEventListener('beforeinput', onReviewerInput, true);
+    provider.off('connection-close', onClose);
+    if (lockedContent.has(contentElement)) {
+      const previous = lockedContent.get(contentElement);
+      lockedContent.delete(contentElement);
+      if (previous === null || previous === undefined) contentElement.removeAttribute('contenteditable');
+      else contentElement.setAttribute('contenteditable', previous);
+    }
     provider.off('status', onStatus);
     provider.awareness.off('change', onAwarenessChange);
     presenceBar.remove();
@@ -360,6 +515,11 @@ function completeCollaborationSetup(
 
   stateByContent.set(contentElement, { doc, provider, ownsProvider, ownsDoc, binding, undoManager, cursorCleanup, connectionIndicator: presenceBar });
   trackedContentElements.add(contentElement);
+}
+
+/** Whether `provider` still serves `contentElement` (it was not torn down meanwhile). */
+function stateOrPending(contentElement: HTMLElement, provider: WebsocketProvider): boolean {
+  return stateByContent.get(contentElement)?.provider === provider || pendingContentElements.has(contentElement);
 }
 
 function teardownCollaboration(contentElement: HTMLElement): void {

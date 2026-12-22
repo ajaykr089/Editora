@@ -27,6 +27,9 @@ export interface CursorState {
   clientId: number;
 }
 
+/** What a user may do in a shared document: read, suggest and comment, or edit. */
+export type CollaborationRole = 'viewer' | 'reviewer' | 'editor';
+
 export interface CollaborationPluginOptions {
   /**
    * y-websocket server URL, e.g. "wss://collab.example.com". There is no default: without this,
@@ -47,6 +50,17 @@ export interface CollaborationPluginOptions {
   roomName?: string | ((editorElement: HTMLElement) => string);
   userName?: string;
   userColor?: string;
+  /**
+   * Sign-in for a server that checks who may do what (`@editora/collab-server`, or the hosted service): a token
+   * your backend signs, or a function that fetches one (called again when it expires). Sent to the server as the
+   * `token` query parameter.
+   */
+  token?: string | (() => string | Promise<string>);
+  /**
+   * What this user may do. Defaults to the token's `role`, else `editor`. It shapes this client only (a viewer's
+   * editor is read-only; reviewers and viewers never start a room's content); the server enforces the real rule.
+   */
+  role?: CollaborationRole;
   /** Supply an existing Y.Doc instead of letting the plugin create one. */
   doc?: Y.Doc;
   /** Supply an existing provider instead of letting the plugin create one. */

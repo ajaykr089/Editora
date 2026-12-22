@@ -1095,6 +1095,9 @@ function renderableMark(key: string, value: unknown): { tag: string; attrs: Reco
   return { tag, attrs };
 }
 
+/** Whether a mark (as renderText keys it) is a tracked formatting change (@editora/track-changes). */
+const isFormatSuggestion = (id: string): boolean => id.startsWith('span ') && id.includes('["data-track-change","format"]');
+
 /** Renders a Y.XmlText's runs into `target`, nesting marks so the longest-running ones sit outermost. */
 function renderText(target: Node, ytext: Y.XmlText, document: Document): void {
   type Segment = { text?: string; embed?: unknown; marks: Map<string, { tag: string; attrs: Record<string, string> }> };
@@ -1114,6 +1117,17 @@ function renderText(target: Node, ytext: Y.XmlText, document: Document): void {
   segments.forEach((segment, index) => {
     let depth = 0;
     while (depth < stack.length && segment.marks.has(stack[depth].id)) depth++;
+    // A formatting suggestion wraps the formatting it changed: rejecting it puts back its earlier markup in place
+    // of everything inside it. So it never opens inside other formatting; that formatting is closed and reopened
+    // inside it instead.
+    const opensSuggestion = Array.from(segment.marks.keys()).some(
+      (id) => isFormatSuggestion(id) && !stack.slice(0, depth).some((entry) => entry.id === id)
+    );
+    if (opensSuggestion) {
+      let kept = 0;
+      while (kept < depth && isFormatSuggestion(stack[kept].id)) kept++;
+      depth = kept;
+    }
     stack.length = depth;
 
     const open = Array.from(segment.marks.keys()).filter((id) => !stack.some((entry) => entry.id === id));
@@ -1123,7 +1137,10 @@ function renderText(target: Node, ytext: Y.XmlText, document: Document): void {
       for (let j = index; j < segments.length && segments[j].marks.has(id); j++) total += lengthOf(segments[j]);
       reach.set(id, total);
     }
-    open.sort((a, b) => reach.get(b)! - reach.get(a)! || (a < b ? -1 : a > b ? 1 : 0));
+    open.sort(
+      (a, b) =>
+        Number(isFormatSuggestion(b)) - Number(isFormatSuggestion(a)) || reach.get(b)! - reach.get(a)! || (a < b ? -1 : a > b ? 1 : 0)
+    );
     for (const id of open) {
       const { tag, attrs } = segment.marks.get(id)!;
       const el = document.createElement(tag);

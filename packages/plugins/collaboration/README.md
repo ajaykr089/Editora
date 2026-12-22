@@ -122,10 +122,46 @@ The plugin connects to nothing until you tell it where to: pass `websocketUrl` (
 | `userColor`    | `string`                                       | a random palette color                | Color used for this client's cursor and avatar.                              |
 | `doc`          | `Y.Doc`                                        | created internally                    | Supply your own `Y.Doc` instead of letting the plugin create one.            |
 | `provider`     | `WebsocketProvider`                            | created internally                    | Supply your own provider (e.g. pre-connected, or a different transport) instead of letting the plugin create one. |
+| `token`        | `string \| () => string \| Promise<string>`     | none                                  | Sign-in token for a server that checks permissions ([`@editora/collab-server`](../../collab-server)). A function is called again when the server says the token has run out. |
+| `role`         | `'editor' \| 'reviewer' \| 'viewer'`              | read from `token`, else `editor`      | Only needed without a token, for a server that checks roles another way. |
+
+## Permissions: editors, reviewers and viewers
+
+[`@editora/collab-server`](../../collab-server) is a sync server that enforces who may do what. Your backend signs a short-lived token for each person, naming their room and role. The server checks every change against that role before anyone else sees it. Editors may change anything. Reviewers may only suggest (tracked changes in their own name) and comment. Viewers only read.
+
+```js
+editor.setConfig({
+  pluginConfig: {
+    collaboration: {
+      websocketUrl: "wss://collab.example.com",
+      roomName: "doc-123",
+      token: () => fetch("/api/collab-token?doc=123").then((r) => r.text()),
+      userName: "Rita",
+    },
+    // A reviewer suggests: track changes in their own name, the token's `name`.
+    trackChanges: { role: "reviewer", author: "Rita" },
+  },
+});
+```
+
+With a token, the plugin takes the role from it. A viewer's editor is read-only. Reviewers and viewers never write starting content into an empty room. When the server refuses a change, the editor drops it and reloads the shared copy. It also fires:
+
+| Event | `detail` | When |
+| --- | --- | --- |
+| `editora:collaboration-refused` | `{ reason }` | The server refused a change (close code 4409). The editor reloads, at most three times a minute. |
+| `editora:collaboration-error` | `{ code, reason }` | The plugin stopped: bad token (4401, when `token` is a string or a new token is refused too), wrong room (4403), too large (4413), room full (4429), or refused too often. |
+
+Both events bubble from the editable element.
 
 ## Running Your Own Sync Server
 
-`y-websocket` ships a runnable server:
+[`@editora/collab-server`](../../collab-server) runs with one command and checks permissions (see above):
+
+```bash
+EDITORA_COLLAB_SECRET=... npx editora-collab-server
+```
+
+Without permissions, plain `y-websocket` also works. It ships a runnable server:
 
 ```bash
 npx y-websocket

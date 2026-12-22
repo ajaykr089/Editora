@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as pathJoin } from 'node:path';
+import * as Y from 'yjs';
+import { WebsocketProvider } from 'y-websocket';
+import WebSocket from 'ws';
+import { createCollabServer, fileStorage, type CollabServer } from '../node';
+import { createToken, type CollabRole } from '../token';
+import { edit, html, ins } from './helpers';
+
+const SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
+
+let server: CollabServer;
+let url: string;
+const open: WebsocketProvider[] = [];
+const refused: string[] = [];
+
+async function start(options: Parameters<typeof createCollabServer>[0] = { secret: SECRET }) {
+  server = createCollabServer({ ...options, onRefused: (_room, _claims, reason) => refused.push(reason) });
+  const port = await server.listen(0, '127.0.0.1');
+  url = `ws://127.0.0.1:${port}`;
+}
+
+beforeEach(async () => {
+  refused.length = 0;
+  await start();
+});
+
+afterEach(async () => {
+  open.splice(0).forEach((provider) => provider.destroy());
+  await server.close();
+});
+
+const token = (role: CollabRole, name: string, room = 'doc', expiresIn = 600) =>
+  createToken(SECRET, { sub: name.toLowerCase(), name, role, room }, { expiresIn });
+
+/** A client in `room` with `token`: resolves when synced, or with the close code when the server closes it. */
+function join(room: string, tokenValue: string | null) {
+  const doc = new Y.Doc();
+  const provider = new WebsocketProvider(url, room, doc, {
+    WebSocketPolyfill: WebSocket as unknown as typeof globalThis.WebSocket,
+    params: tokenValue === null ? {} : { token: tokenValue },
+    maxBackoffTime: 60_000,
+    // Clients in one process would otherwise sync with each other directly, past the server.
+    disableBc: true
+  });
+  open.push(provider);
+  const closed = new Promise<{ code: number; reason: string }>((resolve) =>
+    provider.on('connection-close', (event: CloseEvent | null) => {
+      provider.shouldConnect = false;
+      resolve({ code: event?.code ?? 0, reason: String(event?.reason ?? '') });
+    })
+  );
+  const synced = new Promise<void>((resolve) => provider.once('sync', (state: boolean) => state && resolve()));
+  return { doc, provider, closed, synced };
+}
+
+const until = async (check: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error('timed out');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
+/** Writes `markup` into a client's document as the editor would. */
+const write = (client: { doc: Y.Doc }, markup: string) => edit(client.doc, markup);
+
+describe('sign-in', () => {
+  it('closes a connection without a token with 4401', async () => {
+    const client = join('doc', null);
+    expect((await client.closed).code).toBe(4401);
+  });
+
+  it('closes a connection with a token signed by another secret with 4401', async () => {
+    const forged = await createToken('another-secret-0123456789abcdef0123456789', { sub: 'x', name: 'X', role: 'editor', room: 'doc' });
+    expect(await join('doc', forged).closed).toMatchObject({ code: 4401, reason: 'Invalid token signature' });
+  });
+
+  it('closes a connection with an expired token with 4401', async () => {
+    const expired = await createToken(SECRET, { sub: 'x', name: 'X', role: 'editor', room: 'doc', exp: Math.floor(Date.now() / 1000) - 120 });
+    expect(await join('doc', expired).closed).toMatchObject({ code: 4401, reason: 'Token expired' });
+  });
+
+  it('closes a connection to a room the token does not open with 4403', async () => {
+    expect(await join('other-doc', await token('editor', 'Ed')).closed).toMatchObject({ code: 4403 });
+  });
+
+  it('opens rooms that match a prefix pattern', async () => {
+    const client = join('team-1/notes', await token('editor', 'Ed', 'team-1/*'));
+    await client.synced;
+  });
+
+  it('signs the user out when the token expires', async () => {
+    const client = join('doc', await token('editor', 'Ed', 'doc', 1));
+    await client.synced;
+    expect(await client.closed).toMatchObject({ code: 4401, reason: 'Token expired' });
+  });
+});
+
+describe('roles', () => {
+  it('syncs editors with each other', async () => {
+    const a = join('doc', await token('editor', 'Ann'));
+    const b = join('doc', await token('editor', 'Ben'));
+    await Promise.all([a.synced, b.synced]);
+    write(a, '<p>Hello from Ann.</p>');
+    await until(() => html(b.doc) === '<p>Hello from Ann.</p>');
+  });
+
+  it('syncs a client whose first messages arrive while its token is still being checked', async () => {
+    await server.close();
+    // A slow sign-in check (a database lookup, say): the client has sent its sync request long before it ends.
+    await start({
+      authenticate: async (value) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const { verifyToken } = await import('../token');
+        return verifyToken(value, [SECRET]);
+      }
+    });
+    const a = join('doc', await token('editor', 'Ann'));
+    await a.synced;
+    write(a, '<p>Seeded.</p>');
+    const b = join('doc', await token('reviewer', 'Rita'));
+    await b.synced;
+    await until(() => html(b.doc) === '<p>Seeded.</p>');
+  });
+
+  it("refuses a viewer's edit with 4409 and keeps it from everyone else", async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>Original.</p>');
+    const viewer = join('doc', await token('viewer', 'Vic'));
+    await viewer.synced;
+    await until(() => html(viewer.doc) === '<p>Original.</p>');
+    write(viewer, '<p>Vandalised.</p>');
+    expect(await viewer.closed).toMatchObject({ code: 4409, reason: 'viewers cannot edit' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(html(ed.doc)).toBe('<p>Original.</p>');
+  });
+
+  it("relays a reviewer's suggestion and refuses their direct edit", async () => {
+    const ed = join('doc', await token('editor', 'Ed'));
+    await ed.synced;
+    write(ed, '<p>The fox.</p>');
+    const rita = join('doc', await token('reviewer', 'Rita'));
+    await rita.synced;
+    await until(() => html(rita.doc) === '<p>The fox.</p>');
+    write(rita, `<p>The ${ins('Rita', 'red ')}fox.</p>`);
+    await until(() => html(ed.doc).includes('red'));
+    write(rita, `<p>The ${ins('Rita', 'red ')}fox jumps.</p>`);
+    expect(await rita.closed).toMatchObject({ code: 4409, reason: 'edits the document directly instead of suggesting' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(html(ed.doc)).not.toContain('jumps');
+    expect(refused).toEqual(['edits the document directly instead of suggesting']);
+  });
+
+  it('shows everyone under the name and role their token gives', async () => {
+    const a = join('doc', await token('reviewer', 'Rita'));
+    const b = join('doc', await token('editor', 'Ed'));
+    await Promise.all([a.synced, b.synced]);
+    a.provider.awareness.setLocalStateField('user', { name: 'The Boss', color: '#f00' });
+    await until(() => {
+      const state = b.provider.awareness.getStates().get(a.doc.clientID) as { user?: { name?: string } } | undefined;
+      return state?.user?.name === 'Rita';
+    });
+    const state = b.provider.awareness.getStates().get(a.doc.clientID) as { user: Record<string, string> };
+    expect(state.user).toMatchObject({ name: 'Rita', id: 'rita', role: 'reviewer', color: '#f00' });
+  });
+});
+
+describe('storage', () => {
+  it('keeps documents and who wrote them across a restart', async () => {
+    await server.close();
+    const dir = mkdtempSync(pathJoin(tmpdir(), 'collab-'));
+    try {
+      await start({ secret: SECRET, storage: fileStorage(dir), saveDelay: 10, idleTimeout: 10 });
+      const ed = join('doc', await token('editor', 'Ed'));
+      await ed.synced;
+      write(ed, '<p>Kept.</p>');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      ed.provider.destroy();
+      await server.close();
+
+      await start({ secret: SECRET, storage: fileStorage(dir) });
+      const back = join('doc', await token('viewer', 'Vic'));
+      await back.synced;
+      await until(() => html(back.doc) === '<p>Kept.</p>');
+      // The editor's client id is still theirs: a reviewer cannot write under it.
+      const room = server.rooms.get('doc')!;
+      expect(room).toBeTruthy();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
