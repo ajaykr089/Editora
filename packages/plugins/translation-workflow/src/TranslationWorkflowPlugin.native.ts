@@ -1,4 +1,5 @@
-import { parseHtmlInert } from '../../shared/sanitizeHtml';
+import { meantRange } from '../../shared/meantRange';
+import { parseHtmlInert } from '../../shared/parseHtml';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
@@ -1540,7 +1541,7 @@ function changesLockedSegment(editor: HTMLElement, event: Event): boolean {
         return range;
       })
     : selection?.rangeCount ? [selection.getRangeAt(0)] : [];
-  return ranges.some((range) => !range.collapsed && locked.some((segment) => range.intersectsNode(segment)));
+  return ranges.map(meantRange).some((range) => !range.collapsed && locked.some((segment) => range.intersectsNode(segment)));
 }
 
 function ensurePanel(editor: HTMLElement): HTMLElement {

@@ -1,4 +1,4 @@
-import { parseHtmlInert } from '../../shared/sanitizeHtml';
+import { parseHtmlInert } from '../../shared/parseHtml';
 
 /**
  * A document as a list of blocks made of words, which is what gets compared. Everything a reader could notice is kept:

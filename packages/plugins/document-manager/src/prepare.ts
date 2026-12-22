@@ -1,4 +1,4 @@
-import { parseHtmlInert } from '../../shared/sanitizeHtml';
+import { parseHtmlInert } from '../../shared/parseHtml';
 import { stripEditorUiArtifacts } from '../../shared/editorOutput';
 
 export interface PreparedDocument {

@@ -26,6 +26,18 @@ const make = (options: SmartPastePluginOptions = {}) => {
   };
   return { ...made, paste, state, html };
 };
+it('leaves an editor alone once the plugin is gone', () => {
+  const plugin = SmartPastePlugin();
+  const { editor } = testEditor('<p>x</p>', [plugin]);
+  (plugin as any).init?.call(plugin, {});
+  editor.dispatchEvent(new Event('focusin', { bubbles: true }));
+  (plugin as any).destroy();
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.assign(event, { clipboardData: { getData: () => '<p>pasted</p>' } });
+  editor.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+});
+
 const wordList =
   '<html xmlns:w="urn:schemas-microsoft-com:office:word"><body>' +
   ['One', 'Two'].map((text) => `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>·<span>&nbsp; </span></span><span style='font-family:Calibri;font-size:14.0pt'>${text}</span></p>`).join('') +

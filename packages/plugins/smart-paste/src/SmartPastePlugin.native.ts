@@ -1,7 +1,7 @@
 import { cleanPaste } from '@editora/paste-cleaner';
 import { BLOCK_ELEMENTS, readTextBlocks } from '../../shared/blockText';
 import { notify } from '../../shared/notify';
-import { parseHtmlInert } from '../../shared/sanitizeHtml';
+import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
@@ -2234,6 +2234,8 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;
 
+      // Editors that were found by their focus.
+      Array.from(trackedEditors).forEach((editor) => cleanupEditorState(editor));
       unbindGlobalHandlers();
     },
   };
