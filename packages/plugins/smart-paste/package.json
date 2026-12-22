@@ -41,5 +41,8 @@
   "homepage": "https://docs.editorakit.dev/",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "devDependencies": {
+    "@editora/paste-cleaner": "^0.3.0"
   }
 }
