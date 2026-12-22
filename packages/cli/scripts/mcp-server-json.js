@@ -12,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 
 const SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";
+const REMOTE_URL = "https://mcp.editorakit.dev/mcp";
 
 function serverJson(pkg = require("../package.json")) {
   return {
@@ -33,7 +34,9 @@ function serverJson(pkg = require("../package.json")) {
         packageArguments: [{ type: "positional", value: "mcp" }],
         transport: { type: "stdio" }
       }
-    ]
+    ],
+    // The same tools, hosted (sites/mcp), for clients that cannot run npx.
+    remotes: [{ type: "streamable-http", url: REMOTE_URL }]
   };
 }
 
@@ -47,4 +50,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { serverJson, SCHEMA };
+module.exports = { serverJson, SCHEMA, REMOTE_URL };
