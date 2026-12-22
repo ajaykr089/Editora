@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // The helper lives with the plugins (it is bundled into code / preview / document-manager); the DOM
 // environment it needs is set up here.
-import { parseHtmlInert, sanitizeHtml } from '../../../../plugins/shared/sanitizeHtml';
+import { parseHtmlInert } from '../../../../plugins/shared/parseHtml';
+import { sanitizeHtml } from '../../../../plugins/shared/sanitizeHtml';
 
 const hostile: Array<[string, string]> = [
   ['script element', '<p>a</p><script>window.__x=1</script>'],
