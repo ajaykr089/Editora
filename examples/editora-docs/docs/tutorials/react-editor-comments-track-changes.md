@@ -79,7 +79,7 @@ What the toolbar items do:
 ## 3. How it behaves
 
 - **Comments.** Select a few words, click **Add Comment**, type, and press Enter. The words get a highlight, and the thread shows in the panel with the author's name. Others can reply or resolve it.
-- **Track changes.** With it on, what someone types is kept as a suggestion with their name and the time, instead of changing the text directly. **Accept All** makes the suggestions part of the text; **Reject All** removes them.
+- **Track changes.** With it on, what someone types is kept as a suggestion with their name and the time, instead of changing the text directly. **Accept All** makes the suggestions part of the text; **Reject All** removes them. See the [track changes plugin](../plugins/track-changes.md) for roles, keys and events.
 
 A suggestion is stored in the HTML like this:
 
@@ -106,7 +106,7 @@ To keep comments in the browser for a demo, without a backend, use `CommentsPlug
 
 Comments and suggestions are signed with the user you pass in, so pass the signed-in user from your app. Your server decides who can open a document and who can save it.
 
-These plugins don't send anything anywhere: Editora has no cloud service and no account. For several people editing at the same time, add the `collaboration` plugin and run [`@editora/collab-server`](https://github.com/ajaykr089/Editora/blob/main/packages/collab-server/README.md), which also checks on the server who may edit, suggest or only read.
+These plugins don't send anything anywhere: Editora has no cloud service and no account. For several people editing at the same time, add the [collaboration plugin](../plugins/collaboration.md) and run [`@editora/collab-server`](https://github.com/ajaykr089/Editora/blob/main/packages/collab-server/README.md), which also checks on the server who may edit, suggest or only read.
 
 ## Next steps
 
