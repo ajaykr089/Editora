@@ -267,7 +267,7 @@ class SortableInstance {
       const next = event.relatedTarget as Node | null;
       if (next && active.item.contains(next)) return;
       setTimeout(() => {
-        if (active && active.source === 'keyboard' && !active.item.contains(document.activeElement)) finish(false);
+        if (active && active.source === 'keyboard' && !active.item.contains(active.item.ownerDocument.activeElement)) finish(false);
       }, 0);
     }) as EventListener);
     this.prepareItems();
@@ -819,8 +819,9 @@ function suppressNextClick(): void {
     event.stopPropagation();
     event.preventDefault();
   };
-  window.addEventListener('click', swallow, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 50);
+  const win = window; // held now: the global may be gone when the timer runs
+  win.addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => win.removeEventListener('click', swallow, { capture: true }), 50);
 }
 
 function finish(cancelled: boolean): void {
@@ -887,8 +888,11 @@ function finish(cancelled: boolean): void {
     const focusTarget = state.focusTarget;
     if (focusTarget) {
       focusTarget.focus({ preventScroll: true });
+      // The item's own document, held now: the item may be in another frame, and the page globals may be gone by the
+      // time the timer runs (a test runner tears its environment down when the test ends).
+      const doc = focusTarget.ownerDocument;
       const refocus = () => {
-        if (focusTarget.isConnected && document.activeElement !== focusTarget && (document.activeElement === document.body || !document.activeElement)) {
+        if (focusTarget.isConnected && doc.activeElement !== focusTarget && (doc.activeElement === doc.body || !doc.activeElement)) {
           focusTarget.focus({ preventScroll: true });
         }
       };

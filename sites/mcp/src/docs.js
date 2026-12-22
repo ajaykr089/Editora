@@ -11,8 +11,8 @@ const SYNONYM_WEIGHT = 0.8;
 // Words people search with that the docs don't use, mapped to words they do. Keys and values go through terms(), so
 // write them as plain words. Add one when a search people make finds nothing (scripts/usage.mjs lists them).
 const SYNONYM_WORDS = {
-  wysiwyg: "rich text editor",
-  wysiwig: "rich text editor",
+  // No entry for "wysiwyg": the docs use the word on the right pages (Quick Start first), and "editor" would outrank them.
+  wysiwig: "wysiwyg",
   rte: "rich text editor",
   richtext: "rich text editor",
   ssr: "server rendering nextjs",
