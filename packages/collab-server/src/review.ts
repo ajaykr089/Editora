@@ -59,8 +59,23 @@ function unwrap(element: Element): void {
   parent.removeChild(element);
 }
 
+/**
+ * Whether anything under `root` may be a suggestion or comment marker (every one has a class starting with `rte-`).
+ * Most blocks have none: they skip the selector queries, which the server DOM compiles again on every call.
+ */
+function hasReviewMarkup(root: Element): boolean {
+  const stack: Element[] = [root];
+  while (stack.length) {
+    const element = stack.pop() as Element;
+    if ((element.getAttribute('class') || '').includes('rte-')) return true;
+    for (let child = element.firstElementChild; child; child = child.nextElementSibling) stack.push(child);
+  }
+  return false;
+}
+
 /** Every suggestion in `root` is rejected, in place: what the document says without any of them. */
 export function rejectAll(root: HTMLElement): void {
+  if (!hasReviewMarkup(root)) return;
   // The track-changes code skips markers that are not in a document.
   const host = root.isConnected ? null : root.ownerDocument.body;
   host?.appendChild(root);
@@ -186,7 +201,7 @@ export function canonicalForm(root: Element, endsDocument = true): string {
 export function baseForm(fragment: Y.XmlFragment): string {
   const root = renderFragment(fragment);
   rejectAll(root);
-  root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  if (hasReviewMarkup(root)) root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
   return canonicalForm(root);
 }
 
@@ -272,6 +287,9 @@ export function readBlock(child: Y.XmlElement | Y.XmlText): BlockReading {
   holder.appendChild(renderYChild(child, document));
   const node = holder.firstChild as ChildNode;
   const block = node.nodeType === 1 && BLOCKS.has((node as Element).localName);
+  if (!hasReviewMarkup(holder)) {
+    return { child, block, splitsFromPrevious: false, groups: [], blockChange: false, entries: [], anchors: [], base: canonicalForm(holder) };
+  }
   let splitsFromPrevious = false;
   let blockChange = false;
   const groups = new Set<string>();
@@ -304,7 +322,7 @@ function baseOfRun(readings: BlockReading[], endsDocument: boolean): string {
   const root = document.createElement('div');
   for (const reading of readings) root.appendChild(renderYChild(reading.child, document));
   rejectAll(root);
-  root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  if (hasReviewMarkup(root)) root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
   return canonicalForm(root, endsDocument);
 }
 
