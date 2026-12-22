@@ -3,6 +3,7 @@ import { Editor } from '@editora/core';
 import { ToolbarItem } from '@editora/core';
 import { EditorIcons, EditorIconName } from './EditorIcons';
 import { InlineMenu, InlineMenuOption } from './InlineMenu';
+import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 import {
   getToolbarSelectionState,
@@ -158,6 +159,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 }) => {
   const [trackChangesEnabled, setTrackChangesEnabled] = useState(false);
   const [formatPainterActive, setFormatPainterActive] = useState(false);
+  const [approvalLocked, setApprovalLocked] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [openInlineMenu, setOpenInlineMenu] = useState<string | null>(null);
   /** Where the focus goes in an inline menu that was opened from the keyboard. */
@@ -195,6 +197,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   useEffect(() => {
     showMoreMenuRef.current = showMoreMenu;
   }, [showMoreMenu]);
+
+  /** What cannot be done now: anything that edits, in a read-only editor or one whose text is approved. */
+  const isBlocked = (command: string) => (readonly || approvalLocked) && !isViewOnlyCommand(command);
+
+  // The approval workflow plugin locks an approved text, and unlocks it when it is reopened.
+  useEffect(() => {
+    const root = toolbarRef.current?.closest('[data-editora-editor]');
+    if (!root) return;
+    const update = () => setApprovalLocked(isApprovalLocked(getEditorContentElement()));
+    update();
+    root.addEventListener('editora:approval-state-changed', update);
+    return () => root.removeEventListener('editora:approval-state-changed', update);
+  }, []);
 
   const updateStoredSelection = (range: Range | null) => {
     storedSelectionRef.current = range;
@@ -517,7 +532,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   const handleCommand = (command: string, value?: string) => {
-    if (readonly) return;
+    if (isBlocked(command)) return;
     setActiveCommandEditorContext();
     const skipSelectionRestore =
       command === 'addComment' || command === 'toggleComments';
@@ -534,7 +549,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   const handleDropdownOpen = (command: string, focus: 'active' | 'first' | 'last' | null = null) => {
-    if (readonly) return;
+    if (isBlocked(command)) return;
     // Store current selection when opening dropdown
     captureSelectionFromEditor();
     const closing = openDropdown === command && focus === null;
@@ -599,7 +614,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   }, [openDropdown]);
 
   const handleInlineMenuOpen = (command: string, focus: 'first' | 'last' | null = null) => {
-    if (readonly) return;
+    if (isBlocked(command)) return;
     // Store current selection when opening inline menu
     captureSelectionFromEditor();
     const closing = openInlineMenu === command && focus === null;
@@ -609,7 +624,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   const handleInlineMenuSelect = (command: string, value: string) => {
-    if (readonly) return;
+    if (isBlocked(command)) return;
     restoreSelectionToEditor();
 
     handleCommand(command, value);
@@ -647,7 +662,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const hasOverflow = showMoreOptions && visibleCount !== null && visibleCount < items.length;
 
   const handleToolbarMouseDownCapture = (e: React.MouseEvent) => {
-    if (readonly) return;
     const target = e.target as HTMLElement;
     const isToolbarAction = target.closest('.rte-toolbar-button, .rte-toolbar-dropdown-item, .rte-toolbar-more-button');
     if (!isToolbarAction) return;
@@ -713,7 +727,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                       handleDropdownOpen(itemCommand, e.key === 'ArrowDown' ? 'first' : 'last');
                     }
                   }}
-                disabled={readonly}
+                disabled={isBlocked(itemCommand)}
               >
                 {dropdownLabel} <span aria-hidden="true">▼</span>
               </button>
@@ -767,7 +781,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   handleInlineMenuOpen(itemCommand, e.key === 'ArrowDown' ? 'first' : 'last');
                 }
               }}
-              disabled={readonly}
+              disabled={isBlocked(itemCommand)}
               title={item.label}
               aria-label={item.label}
             >
@@ -780,7 +794,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               placeholder={item.placeholder}
               aria-label={item.label}
               onChange={(e) => handleCommand(itemCommand, e.target.value)}
-              disabled={readonly}
+              disabled={isBlocked(itemCommand)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   handleCommand(
@@ -814,7 +828,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 captureSelectionFromEditor();
               }}
               onClick={() => handleCommand(itemCommand)}
-              disabled={readonly}
+              disabled={isBlocked(itemCommand)}
               title={item.label}
             >
               {renderIcon(item.icon, itemCommand)}
@@ -860,7 +874,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 captureSelectionFromEditor();
               }}
               onClick={() => setShowMoreMenu(!showMoreMenu)}
-              disabled={readonly}
               title="Show more options"
               aria-label="More toolbar options"
             >

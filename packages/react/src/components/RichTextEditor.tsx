@@ -6,6 +6,7 @@ import { EditorContent } from './EditorContent';
 import { FloatingToolbar } from './FloatingToolbar';
 import { DynamicProviderWrapper } from './DynamicProviderWrapper';
 import { RichTextEditorProps, EditorAPI } from '../types';
+import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { mergeConfig } from '../utils/mergeConfig';
 import { runPluginInitHooks } from '../utils/runPluginInitHooks';
 import { useIsPastHydration } from '../hooks/useIsPastHydration';
@@ -58,6 +59,8 @@ if (typeof window !== 'undefined') {
 
   (window as any).executeEditorCommand = (command: string, params?: any) => {
     const context = resolveCommandContext();
+    // An approved text is locked until it is reopened, for commands as well as for typing.
+    if (isApprovalLocked(context.contentElement) && !isViewOnlyCommand(command)) return false;
     const handler = findEditorCommand(context.editorElement, command) || commandRegistry.get(command);
     if (handler) {
       return (handler as any)(params, context);

@@ -9,187 +9,119 @@
 > **Live Website:** https://docs.editorakit.dev/  
 > **Storybook:** https://storybook.editorakit.dev/
 
+Draft, review and approval for a document, with sign-offs that belong to one exact text.
 
-`@editora/approval-workflow` adds native editorial workflow controls to Editora with Draft -> Review -> Approved states, sign-off history, and optional lock-on-approval behavior.
+- **Sign-offs have a name.** Nobody can approve without one. Give the plugin your signed-in user and it records that person.
+- **An approval is of one text.** When the text changes afterwards, the approval is withdrawn and the document goes back to
+  review. Each sign-off keeps the SHA-256 of the HTML that was approved.
+- **As many approvers as you need.** `requiredApprovals: 2` waits for two different people to approve the same text.
+- **Approved text is locked** for typing, toolbar buttons and commands until somebody reopens it.
+- **Yours to save.** `onStateChange` hands you every change, and `state` continues from it after a reload.
+- Points out suggested changes (track changes) that are still open.
 
-## Features
+> **Your server has to enforce the approval.** This plugin runs in the browser, where anybody can change what it says. Before
+> you publish or send a document, check on the server who approved it and that its text is the text they approved, as shown below.
 
-- Native framework-agnostic plugin (no framework dependency)
-- Works in React (Vite/CRA) and Web Component without code changes
-- Draft / Review / Approved state management
-- Sign-off entries with actor + timestamp + optional note
-- Optional lock-on-approval (sets editor readonly while approved)
-- Accessible workflow panel (`role="dialog"`, `aria-live`, labeled controls)
-- Keyboard shortcuts for panel and status transitions
-- Light/dark theme support
-- Multi-instance safe state and panel handling
-
-## Install
+## Installation
 
 ```bash
 npm install @editora/approval-workflow
 ```
 
-## Basic Usage (React)
+It is also part of `@editora/plugins`.
 
-```tsx
-import { EditoraEditor } from '@editora/react';
-import { HistoryPlugin, ApprovalWorkflowPlugin } from '@editora/plugins';
+## Usage
+
+```ts
+import { ApprovalWorkflowPlugin } from '@editora/approval-workflow';
 
 const plugins = [
-  HistoryPlugin(),
   ApprovalWorkflowPlugin({
-    lockOnApproval: true,
-    defaultStatus: 'draft',
-    defaultActor: 'Editorial Lead',
+    user: { id: currentUser.id, name: currentUser.name },
+    canApprove: currentUser.role === 'approver',
+    requiredApprovals: 2,
+    state: savedState, // what onStateChange gave you last time, or null
+    onStateChange: (state, { html }) => {
+      void fetch(`/api/documents/${id}/approval`, { method: 'PUT', body: JSON.stringify({ state, html }) });
+    },
   }),
 ];
+```
 
-export default function App() {
-  return <EditoraEditor plugins={plugins} />;
+With the web component:
+
+```js
+editor.setConfig({
+  plugins: 'history approvalWorkflow',
+  toolbar: { items: 'undo redo | approvalWorkflow' },
+  pluginConfig: { approvalWorkflow: { user: { name: 'Dana' }, state: savedState, onStateChange: save } },
+});
+```
+
+`approvalWorkflow` adds four buttons: the panel, request review, approve and reopen. "Approve" opens the panel with the form
+to sign off; it does not approve by itself.
+
+Save `state` and `html` together: while there are sign-offs, `html` is the exact text they were given for, and their hash is made from it. If the state arrives after the editor, pass it
+to the `setApprovalWorkflowState` command. If the text is not the one that was approved, the panel says so.
+
+## Checking an approval on the server
+
+```js
+import { createHash } from 'node:crypto';
+
+function isApproved(document, requiredApprovals = 1) {
+  const hash = createHash('sha256').update(document.html, 'utf8').digest('hex');
+  const approvers = new Set(
+    document.signoffs.filter((signoff) => signoff.authorId && !signoff.withdrawnAt && signoff.contentHash === hash).map((signoff) => signoff.authorId),
+  );
+  return approvers.size >= requiredApprovals;
 }
 ```
 
-## Basic Usage (Web Component)
+This is only worth something if the server knows who signed. When a sign-off comes in, take the person from their session, not
+from the request, and check that they may approve.
 
-```html
-<editora-editor id="editor"></editora-editor>
-<script>
-  const editor = document.getElementById('editor');
-  editor.setConfig({
-    plugins: 'history approval-workflow',
-    toolbar: {
-      items: 'undo redo | approvalWorkflow approvalRequestReview approvalApprove approvalReopen',
-    },
-  });
-</script>
-```
 
-Accepted aliases: `approvalWorkflow`, `approval-workflow`, `approvalworkflow`.
+## Options
 
-## When This Plugin Is Useful
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `user` | `{ id?, name }` or a function | none | Who is signed in. Everything is recorded under this name, whatever name a command passes. |
+| `canApprove` | `boolean` or `(user) => boolean` | `true` | Whether this person may approve. Others can still comment and request changes. |
+| `requiredApprovals` | `number` | `1` | How many different people have to approve the same text. |
+| `state` | `ApprovalWorkflowState` | none | A saved state to continue from. |
+| `onStateChange` | `(state, { html, editor }) => void` | none | Called with every change made in the editor. Not called for a state you pass in. |
+| `lockOnApproval` | `boolean` | `true` | Make the text read-only while it is approved. |
+| `requireCommentOnApprove` | `boolean` | `false` | Ask for a comment with every approval. |
+| `defaultActor` | `string` | none | A name to use when there is no `user`. Without either, the panel asks for one. |
+| `defaultStatus` | `'draft' \| 'review' \| 'approved'` | `'draft'` | The status of a document without a saved state. |
+| `maxHistoryEntries` | `number` | `120` | How many comments and how many sign-offs to keep (10 to 500). |
+| `labels` | `object` | English | The texts in the panel. |
+| `normalizeText` | `(text) => string` | tidies spaces | Applied to names and comments. |
 
-- Editorial teams that need a clear Draft -> Review -> Approved lifecycle
-- Legal/compliance workflows where final approval must be explicit and auditable
-- Product/content release notes that require owner sign-off before publish
-- Multi-team docs where reviewers need comments and approval history in one place
-- Regulated environments where approved content should become read-only until reopened
+## Commands
 
-## Dummy Scenario: Security Incident Communication Memo
+| Command | Value | What it does |
+| --- | --- | --- |
+| `toggleApprovalWorkflowPanel` | optional `boolean` | Opens or closes the panel (`Ctrl/Cmd+Alt+Shift+W`). |
+| `openApprovalForm` | | Opens the panel at the form to sign off (`Ctrl/Cmd+Alt+Shift+P`). |
+| `requestApprovalReview` | optional `{ author, comment }` | Draft to review. |
+| `approveDocument` | `{ author, comment }` or a comment | Signs off. Returns `false` without a name, twice by the same person, or when it is not allowed. |
+| `reopenDraft` | optional `{ author, comment }` | Back to draft; withdraws the sign-offs. |
+| `addApprovalComment` | `{ author, message }` or a text | Adds a comment. |
+| `setApprovalStatus` | `'draft'`, `'review'`, `'approved'` | The same steps by status; `'approved'` signs off like `approveDocument`. |
+| `setApprovalWorkflowState` | a saved state | Continues from it. |
+| `getApprovalWorkflowState` | a callback | Gives the current state, also as the event `editora:approval-state`. |
+| `setApprovalWorkflowOptions` | some options | Changes options for this editor. |
 
-Use this scenario to validate real-world behavior before production rollout.
+The text element fires `editora:approval-state-changed` with `event.detail.state` whenever the state changes.
 
-### Context
+## What counts as a change
 
-- Document: `Security Incident Customer Communication Memo`
-- Author: `Content Lead`
-- Reviewer: `Security Reviewer`
-- Approver: `Policy Owner`
-- Rule: approval comment is required, and approved document is locked
+Anything in the saved HTML: words, formatting, links, pictures, tables. Selecting something, adding a comment thread and the
+wrapper the table plugin puts around a table do not withdraw an approval. The last two do change the editor's HTML, so check the
+approval against the `html` from `onStateChange`, and publish that one.
 
-### Plugin Configuration
+## License
 
-```ts
-ApprovalWorkflowPlugin({
-  defaultStatus: 'draft',
-  lockOnApproval: true,
-  requireCommentOnApprove: true,
-  defaultActor: 'Policy Owner',
-});
-```
-
-### Step-By-Step Test Flow
-
-1. Start in draft and open the workflow panel with `Ctrl/Cmd + Alt + Shift + A`.
-2. Add comment as author: `Initial incident memo draft ready for review.` and click `Add Comment`.
-3. Click `Request Review` (or use `Ctrl/Cmd + Alt + Shift + R`).
-4. Confirm summary shows `In Review` and a system comment is added for review request.
-5. Add reviewer comment: `Add customer ETA and legal disclaimer language.`.
-6. Try to approve without a comment. Expect rejection because `requireCommentOnApprove` is enabled.
-7. Approve with comment: `Legal + Security sign-off complete for external release.`.
-8. Confirm status changes to `Approved`, sign-off entry is created, and editor becomes read-only (`contenteditable=false`, `data-readonly=true`).
-9. Try typing in the editor. Expect no content mutation while approved.
-10. Reopen the document with `Reopen Draft` (or `Ctrl/Cmd + Alt + Shift + D`).
-11. Confirm status returns to `Draft` and original editability is restored.
-
-### Multi-Instance Validation
-
-1. Render two editors with Approval Workflow enabled.
-2. Move editor A to `Approved`.
-3. Keep editor B in `Draft` and add a comment there.
-4. Confirm status/comments/sign-offs remain isolated per editor instance.
-
-### Accessibility Validation
-
-1. Open panel and navigate controls only with `Tab` and `Shift+Tab`.
-2. Activate actions with keyboard (`Enter` / `Space`) and close panel using `Esc`.
-3. Verify screen reader announces labels and status updates from `aria-live` regions.
-
-## Toolbar Commands
-
-- `toggleApprovalWorkflowPanel` -> open/close approval workflow panel
-- `requestApprovalReview` -> move status to review
-- `approveDocument` -> move status to approved + append sign-off entry
-- `reopenDraft` -> move status back to draft
-- `addApprovalComment` -> add comment to workflow history
-- `setApprovalStatus` -> set explicit status (`draft | review | approved`)
-- `getApprovalWorkflowState` -> emit `editora:approval-state`, cache state on `editor.__approvalWorkflowState`, optional callback
-- `setApprovalWorkflowOptions` -> update options at runtime for target editor
-
-## Keyboard Shortcuts
-
-- `Ctrl/Cmd + Alt + Shift + A` -> open/close approval panel
-- `Ctrl/Cmd + Alt + Shift + R` -> request review
-- `Ctrl/Cmd + Alt + Shift + P` -> approve document
-- `Ctrl/Cmd + Alt + Shift + D` -> reopen draft
-- `Esc` -> close panel
-
-Shortcuts are scoped to active editor/panel context and do not trigger globally when focus is outside the editor.
-
-## Advanced Usage
-
-### Approve with actor/comment
-
-```ts
-const exec = (window as any).executeEditorCommand;
-
-exec?.('approveDocument', {
-  author: 'Policy Owner',
-  comment: 'Compliance review completed.',
-});
-```
-
-### Add structured review comment
-
-```ts
-const exec = (window as any).executeEditorCommand;
-
-exec?.('addApprovalComment', {
-  author: 'Legal Reviewer',
-  message: 'Section 4 language updated for jurisdiction scope.',
-});
-```
-
-### Read workflow state
-
-```ts
-const exec = (window as any).executeEditorCommand;
-
-exec?.('getApprovalWorkflowState', (state) => {
-  console.log('approval state', state);
-});
-
-document.addEventListener('editora:approval-state', (event) => {
-  const state = (event as CustomEvent).detail?.state;
-  console.log('approval state via event', state);
-});
-```
-
-## Edge Cases Covered
-
-- Multi-instance state isolation (workflow changes in one editor do not mutate another)
-- Approval lock restores original readonly/contenteditable attributes when reopened
-- Runtime option updates immediately rehydrate panel and editor status attributes
-- Commands remain deterministic when callbacks throw
-- Panel and listeners are detached cleanly on plugin destroy
-- Toolbar button active states track current workflow status
+MIT

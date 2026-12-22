@@ -11,6 +11,7 @@ import { getCursorPosition, countLines, calculateTextStats, getSelectionInfo } f
 import { KeyboardShortcutManager } from '../KeyboardShortcuts';
 import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
+import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { restoreSelectionOffsets, saveSelectionOffsets } from '../utils/selectionOffsets';
 import { TYPING_INPUT_TYPE, ensureParagraphForTyping, isStructurallyEmpty } from '../utils/emptyContent';
 import { ConfigResolver, EditorConfigDefaults } from '../config/ConfigResolver';
@@ -41,9 +42,6 @@ const OPT_IN_ONLY_PLUGINS: ReadonlySet<string> = new Set(['collaboration']);
 const DISABLED_BY_HOST_ATTR = 'data-editora-disabled-by-host';
 // Where an editor root lists its plugins; shared with the React wrapper and the plugins (see initialize()).
 const EDITOR_PLUGINS = Symbol.for('editora.plugins');
-// Commands that only show or output the document. They are the ones a read-only or disabled editor still runs:
-// every other command (lists, tables, undo, dialogs that insert...) would change content the user cannot edit.
-const VIEW_ONLY_COMMANDS = new Set(['print', 'togglePreview', 'toggleFullscreen', 'exportPdf', 'exportWord']);
 const connectedWebEditors = new Set<RichTextEditorElement>();
 let lastActiveWebEditor: RichTextEditorElement | null = null;
 let commandBridgeInstalled = false;
@@ -992,7 +990,7 @@ export class RichTextEditorElement extends ElementBase {
 
   private executeCommand(command: string, ...args: any[]): boolean {
     // A plugin command changes the DOM itself, so the engine's own readonly check never sees it.
-    if (this.isEditingLocked() && !VIEW_ONLY_COMMANDS.has(command)) return false;
+    if ((this.isEditingLocked() || isApprovalLocked(this.contentElement)) && !isViewOnlyCommand(command)) return false;
     if (typeof window !== 'undefined') {
       (window as any).__editoraCommandEditorRoot = this;
     }
@@ -1509,21 +1507,22 @@ export class RichTextEditorElement extends ElementBase {
 
   /**
    * Disable (or give back) the controls the default toolbar rendered: every one while the editor is disabled,
-   * and every one but the view-only commands (print, preview, fullscreen, export) while it is read-only.
+   * and every one but the view-only commands (print, preview, export, approval...) while it is read-only or its
+   * text is approved and locked.
    * Controls that were already disabled for another reason are marked untouched, so unlocking the editor does
    * not wake them up.
    */
   private applyToolbarLock(): void {
     if (!this.toolbarElement) return;
     const disabled = this.isEditorDisabled();
-    const readonly = disabled || Boolean(this.engine?.isReadOnly());
+    const readonly = disabled || Boolean(this.engine?.isReadOnly()) || isApprovalLocked(this.contentElement);
     const controls = this.toolbarElement.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>(
       'button, input, select, textarea'
     );
     controls.forEach((control) => {
       const command = control.closest('[data-command]')?.getAttribute('data-command') || '';
       const isMoreButton = control.classList.contains('editora-toolbar-more-button');
-      const lock = disabled || (readonly && !VIEW_ONLY_COMMANDS.has(command) && !isMoreButton);
+      const lock = disabled || (readonly && !isViewOnlyCommand(command) && !isMoreButton);
       if (lock) {
         if (!control.disabled) {
           control.disabled = true;
@@ -1542,6 +1541,9 @@ export class RichTextEditorElement extends ElementBase {
   private setupEventListeners(): void {
     if (!this.contentElement || !this.engine) return;
     const shortcutManager = this.keyboardShortcutManager;
+
+    // The approval workflow plugin locks an approved text, and unlocks it when it is reopened.
+    this.contentElement.addEventListener('editora:approval-state-changed', () => this.applyToolbarLock());
 
     this.contentElement.addEventListener('beforeinput', (event: InputEvent) => {
       // A plugin that cancelled the keystroke makes the edit itself and records it: there is no native change to

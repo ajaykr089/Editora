@@ -98,7 +98,7 @@ With the markdownShortcuts plugin, Markdown typed at the start of a paragraph fo
 
 | Keys | Action | Plugin |
 | --- | --- | --- |
-| `Mod+Alt+Shift+W` | Approval panel (`P` approves) | approvalWorkflow |
+| `Mod+Alt+Shift+W` | Approval panel (`P` opens it at the sign-off form) | approvalWorkflow |
 | `Mod+Alt+Shift+B` | Blocks library | blocksLibrary |
 | `Mod+Alt+Shift+C` | Citations | citations |
 | `Mod+Alt+Shift+N` or `F9` | Conditional content (`F10` previews) | conditionalContent |
