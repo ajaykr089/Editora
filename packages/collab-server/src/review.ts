@@ -14,7 +14,7 @@
  * plugin's reject), so the server and the browser agree on what a suggestion is.
  */
 import * as Y from 'yjs';
-import { reconcileDomFromY } from '../../plugins/collaboration/src/reconcile';
+import { reconcileDomFromY, renderYChild } from '../../plugins/collaboration/src/reconcile';
 import { BLOCK_CHANGE_SELECTOR, FORMAT_SELECTOR, resolveCommandChange } from '../../plugins/track-changes/src/commandChanges';
 import { TRACK_DELETE_SELECTOR, TRACK_INSERT_SELECTOR } from '../../plugins/shared/trackChangesMarkup';
 import { serverDocument } from './dom';
@@ -122,7 +122,7 @@ function attributesOf(element: Element): string {
  * character (not how the formatting elements happen to nest), blocks with their attributes, and none of the
  * placeholder line breaks browsers add to hold an empty line open.
  */
-export function canonicalForm(root: Element): string {
+export function canonicalForm(root: Element, endsDocument = true): string {
   const out: string[] = [];
   let run: { marks: string; text: string } | null = null;
   const flush = () => {
@@ -141,9 +141,9 @@ export function canonicalForm(root: Element): string {
   };
   const walk = (node: Node, marks: string[], container: boolean) => {
     const children = Array.from(node.childNodes);
-    // Line breaks at the end of a block only hold it open.
+    // Line breaks at the end of a block only hold it open (at the top level, only at the end of the document).
     let end = children.length;
-    while (end > 0) {
+    while (end > 0 && (node !== root || endsDocument)) {
       const last = children[end - 1];
       if (last.nodeType === 3 && !(last as Text).data.replace(/[\u200B\uFEFF]/g, '').trim()) end--;
       else if (last.nodeType === 1 && (last as Element).localName === 'br') end--;
@@ -236,4 +236,110 @@ export function compareFragments(before: FragmentReview, after: FragmentReview, 
     if ((after.suggestions.anchors.get(id) ?? 0) < count && !ownThread(id)) return "removes someone else's comment";
   }
   return null;
+}
+
+/**
+ * What one top-level node of the document contributes to a review, read once and kept until something inside it
+ * changes. A long document is then re-read only where a change lands, not whole on every keystroke.
+ */
+export interface BlockReading {
+  /** The node it reads. */
+  child: Y.XmlElement | Y.XmlText;
+  /** A block element: the document's reading can be cut before and after it. */
+  block: boolean;
+  /** Starts with an added paragraph break: rejected, it runs on from the node before it. */
+  splitsFromPrevious: boolean;
+  /** Groups of formatting or block changes it holds part of (a group can span several nodes). */
+  groups: string[];
+  /** Holds a block change: rejecting one can restore or remove the blocks around it, so it is read with both neighbours. */
+  blockChange: boolean;
+  /** Every suggestion, in document order: author, key and what it covers (as `Suggestions.others` keys them). */
+  entries: Array<[author: string, key: string, value: string]>;
+  /** Comment highlight ids, in document order. */
+  anchors: string[];
+  /** Its base form, read on its own. */
+  base: string;
+}
+
+/** Reads one top-level node. Only strings are kept, not the rendering. */
+export function readBlock(child: Y.XmlElement | Y.XmlText): BlockReading {
+  const document = serverDocument();
+  const holder = document.createElement('div');
+  holder.appendChild(renderYChild(child, document));
+  const node = holder.firstChild as ChildNode;
+  const block = node.nodeType === 1 && BLOCKS.has((node as Element).localName);
+  let splitsFromPrevious = false;
+  let blockChange = false;
+  const groups = new Set<string>();
+  const entries: BlockReading['entries'] = [];
+  holder.querySelectorAll(ALL_CHANGES).forEach((marker) => {
+    const who = author(marker);
+    const group = marker.getAttribute('data-track-group') || '';
+    if (group && marker.matches(COMMAND_SELECTOR)) groups.add(group);
+    if (marker.matches(SPLIT_SELECTOR) && marker.parentElement === node) splitsFromPrevious = true;
+    if (marker.matches(BLOCK_CHANGE_SELECTOR)) blockChange = true;
+    const key = [kindOf(marker), who, marker.getAttribute('data-track-time') || '', group].join('\u0001');
+    const value = `${(marker.textContent || '').replace(/[\u200B\uFEFF]/g, '')}\u0002${marker.getAttribute('data-track-before') || ''}`;
+    entries.push([who, key, value]);
+  });
+  const anchors: string[] = [];
+  holder.querySelectorAll(COMMENT_ANCHOR).forEach((anchor) => {
+    const id = anchor.getAttribute('id') || '';
+    if (id) anchors.push(id);
+  });
+  rejectAll(holder);
+  holder.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  return { child, block, splitsFromPrevious, groups: [...groups], blockChange, entries, anchors, base: canonicalForm(holder) };
+}
+
+/** The base form of a run of nodes read together (see `reviewBlocks`). */
+function baseOfRun(readings: BlockReading[], endsDocument: boolean): string {
+  // A lone block keeps its own reading: nothing at the top level comes after a block element to trim.
+  if (readings.length === 1 && readings[0].block) return readings[0].base;
+  const document = serverDocument();
+  const root = document.createElement('div');
+  for (const reading of readings) root.appendChild(renderYChild(reading.child, document));
+  rejectAll(root);
+  root.querySelectorAll(COMMENT_ANCHOR).forEach(unwrap);
+  return canonicalForm(root, endsDocument);
+}
+
+/**
+ * The same review as `reviewFragment`, put together from per-node readings. The document's reading is cut only
+ * between two block elements that nothing links: an added paragraph break joins a node to the one before it, a
+ * group of formatting or block changes joins every node from its first to its last, and inline content joins its
+ * neighbours. Rejecting suggestions never reaches across a cut, so the pieces read the same as the whole.
+ */
+export function reviewBlocks(readings: BlockReading[], me: string): FragmentReview {
+  const linked: boolean[] = readings.map((reading, i) => i > 0 && (!reading.block || !readings[i - 1].block || reading.splitsFromPrevious));
+  readings.forEach((reading, i) => {
+    if (!reading.blockChange) return;
+    linked[i] = i > 0;
+    if (i + 1 < readings.length) linked[i + 1] = true;
+  });
+  const spans = new Map<string, [number, number]>();
+  readings.forEach((reading, i) => {
+    for (const group of reading.groups) {
+      const span = spans.get(group);
+      if (span) span[1] = i;
+      else spans.set(group, [i, i]);
+    }
+  });
+  for (const [first, last] of spans.values()) for (let i = first + 1; i <= last; i++) linked[i] = true;
+
+  const bases: string[] = [];
+  let start = 0;
+  for (let i = 1; i <= readings.length; i++) {
+    if (i < readings.length && linked[i]) continue;
+    if (i > start) bases.push(baseOfRun(readings.slice(start, i), i === readings.length));
+    start = i;
+  }
+
+  const others = new Map<string, string>();
+  const anchors = new Map<string, number>();
+  for (const reading of readings) {
+    for (const [who, key, value] of reading.entries) if (who !== me) others.set(key, (others.get(key) ?? '') + value);
+    for (const id of reading.anchors) anchors.set(id, (anchors.get(id) ?? 0) + 1);
+  }
+  return { base: bases.join(''), suggestions: { others, anchors } };
 }

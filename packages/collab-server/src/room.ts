@@ -168,6 +168,7 @@ export class Room {
       throw error;
     }
     if (!this.peers.has(connection)) return;
+    this.gate.prepareFor(claims);
     // Sync step 1: what the server has, so the client sends what it lacks.
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, MESSAGE_SYNC);
