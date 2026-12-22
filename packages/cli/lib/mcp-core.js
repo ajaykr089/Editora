@@ -11,6 +11,8 @@
  *   packageManager()   local only: the project's package manager (the remote default is npm)
  *   copy(names, opts)  local only: writes a copy into the project, resolves to a text result
  *   docs               optional { search(query, limit), page(pathOrUrl) }: adds search_docs and get_doc_page
+ *   maxFilesPerCall    optional: read at most this many source files per call (the Worker's subrequest budget);
+ *                      the rest are listed for a follow-up call
  */
 const { rootsFor, closure, destinationOf, transform, toKebab, toPascal } = require("./copy-graph");
 const { resolveTarget, installCommand } = require("./targets");
@@ -220,12 +222,12 @@ function createMcpCore(env) {
       const found = rootsFor(index, name, { react });
       if (!found.roots.length) return failure(`No component named ${name}.`);
       const files = closure(index, found.roots);
-      const sources = await env.readSources(index, files);
+      const sources = await env.readSources(index, files.slice(0, env.maxFilesPerCall || files.length));
       let total = 0;
       const parts = [`${found.label}: ${files.length} files (paths in the Editora repository, packages/…)`];
       for (const file of files) {
         const body = sources[file];
-        if (total + body.length > OUTPUT_LIMIT) {
+        if (body === undefined || total + body.length > OUTPUT_LIMIT) {
           const copyTool = env.mode === "remote" ? "get_copy_files" : "copy_components";
           parts.push(`\n… ${files.length - parts.length + 1} more files not shown (output limit); ${copyTool} ${env.mode === "remote" ? "returns" : "writes"} them all.`);
           break;
@@ -278,14 +280,18 @@ function createMcpCore(env) {
         if (missing.length) return failure(`Not part of this copy: ${missing.join(", ")}.`);
         wanted = all.filter((file) => only.includes(file));
       }
-      const sources = await env.readSources(index, wanted);
+      const sources = await env.readSources(index, wanted.slice(0, env.maxFilesPerCall || wanted.length));
       const parts = [];
       const left = [];
       let total = 0;
       for (const file of wanted) {
+        if (left.length || sources[file] === undefined) {
+          left.push(file);
+          continue;
+        }
         const destination = destinationOf(file, dir);
         const content = transform(file, sources[file], { dir, destination, tags, prefix, index });
-        if (left.length || total + content.length > OUTPUT_LIMIT) {
+        if (total + content.length > OUTPUT_LIMIT) {
           left.push(file);
           continue;
         }
@@ -296,7 +302,7 @@ function createMcpCore(env) {
         `${labels.join(", ")}: ${all.length} files${wanted.length < all.length ? ` (${wanted.length} asked for here)` : ""}, from Editora commit ${index.commit ? index.commit.slice(0, 12) : "unknown"}.`,
         `Write each file below at the path shown (relative to the project root), with exactly the content shown. Custom elements are renamed ${prefix}-*.`,
         install.length ? `Then install what they import: ${commandLine(pm, install)}` : "They import no packages beyond React.",
-        left.length ? `${left.length} files are not shown (output limit). Ask for them with get_copy_files and the same names, dir and prefix plus files: ${JSON.stringify(left)}` : "",
+        left.length ? `${left.length} files are not shown (size limit per answer). Ask for them with get_copy_files and the same names, dir and prefix plus files: ${JSON.stringify(left)}` : "",
         "To keep copies updatable (editora diff / editora update), copy with the CLI instead: npx @editora/cli add <names> --copy.",
       ].filter(Boolean);
       return text(`${header.join("\n")}\n\n${parts.join("\n\n")}`);
@@ -323,7 +329,9 @@ function createMcpCore(env) {
       if (!page) return failure("page is required.");
       const found = await env.docs.page(String(page));
       if (!found) return failure(`No documentation page at ${page}. Use search_docs to find one.`);
-      return text(`# ${found.title}\nSource: ${found.url}\n\n${found.markdown}`);
+      // Most pages open with their own # heading; give the title only to those that do not.
+      const heading = /^#\s/.test(found.markdown) ? "" : `# ${found.title}\n`;
+      return text(`${heading}Source: ${found.url}\n\n${found.markdown}`);
     },
   };
 

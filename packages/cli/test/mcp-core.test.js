@@ -90,6 +90,23 @@ test("get_copy_files: files subset, package manager, bad input", async () => {
   assert.equal((await call(handle, "get_copy_files", { names: [] })).isError, true);
 });
 
+test("maxFilesPerCall reads only that many files and lists the rest", async () => {
+  let read = 0;
+  const handle = remote({ maxFilesPerCall: 3, readSources: async (index, files) => {
+    read = Math.max(read, files.length);
+    return readSources(index, (await loaded).packagesDir, files);
+  } });
+  const first = (await call(handle, "get_copy_files", { names: ["menu"] })).content[0].text;
+  assert.equal(read, 3);
+  assert.equal(Object.keys(files(first)).length, 3);
+  const rest = JSON.parse(first.match(/plus files: (\[.*\])/)[1]);
+  assert.ok(rest.length > 3);
+  const next = (await call(handle, "get_copy_files", { names: ["menu"], files: rest.slice(0, 3) })).content[0].text;
+  assert.equal(Object.keys(files(next)).length, 3);
+  const source = (await call(handle, "get_component_source", { name: "menu" })).content[0].text;
+  assert.match(source, /more files not shown/);
+});
+
 test("install_command takes a package manager; the remote default is npm", async () => {
   const handle = remote();
   assert.equal((await call(handle, "install_command", { names: ["data-table", "toast"] })).content[0].text, "npm install @editora/ui-react @editora/toast");
