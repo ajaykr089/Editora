@@ -1,3 +1,4 @@
+import { getInsertionBlock } from '../../shared/blockPlacement';
 import { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -30,22 +31,6 @@ const recordDomHistoryTransaction = (editor: HTMLElement, beforeHTML: string): v
     // History plugin may be unavailable.
   }
 };
-
-const BLOCK_TAGS = new Set([
-  'DIV',
-  'P',
-  'BLOCKQUOTE',
-  'PRE',
-  'H1',
-  'H2',
-  'H3',
-  'H4',
-  'H5',
-  'H6',
-  'LI',
-  'TD',
-  'TH',
-]);
 
 const injectStyles = (): void => {
   if (pageBreakStyles || typeof document === 'undefined') return;
@@ -148,22 +133,6 @@ const resolveActiveEditorContent = (): HTMLElement | null => {
   if (fromActive) return fromActive;
 
   return soleEditor(EDITOR_CONTENT_SELECTOR);
-};
-
-const getContainingBlock = (node: Node, editorContent: HTMLElement): HTMLElement | null => {
-  let current: Node | null = node;
-
-  while (current && current !== editorContent) {
-    if (current.nodeType === Node.ELEMENT_NODE) {
-      const element = current as HTMLElement;
-      if (BLOCK_TAGS.has(element.tagName)) {
-        return element;
-      }
-    }
-    current = current.parentNode;
-  }
-
-  return null;
 };
 
 const createPageBreakNode = (): HTMLDivElement => {
@@ -305,8 +274,8 @@ const findPageBreakForCaretDeletion = (
 
     if (startContainer.nodeType === Node.TEXT_NODE) {
       const text = startContainer as Text;
-      if (direction === 'previous' && startOffset < text.data.length) return null;
-      if (direction === 'next' && startOffset > 0) return null;
+      if (direction === 'previous' && startOffset > 0) return null;
+      if (direction === 'next' && startOffset < text.data.length) return null;
     }
 
     let current: Node | null = startContainer;
@@ -328,7 +297,8 @@ const findPageBreakForCaretDeletion = (
     if (key === 'Delete') {
       return asPageBreak(container.childNodes[startOffset] || null);
     }
-    return null;
+    // An empty line after the break.
+    return asPageBreak(resolveAdjacentBoundarySibling('previous'));
   }
 
   if (startContainer.nodeType === Node.TEXT_NODE) {
@@ -353,6 +323,7 @@ const findPageBreakForCaretDeletion = (
 
 const removePageBreakNode = (pageBreak: HTMLElement, key: 'Backspace' | 'Delete'): boolean => {
   const editorContent = pageBreak.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  if (editorContent?.getAttribute('contenteditable') === 'false') return false;
   const beforeHTML = editorContent?.innerHTML ?? '';
   const previous = pageBreak.previousSibling;
   const next = pageBreak.nextSibling;
@@ -396,7 +367,7 @@ const removePageBreakNode = (pageBreak: HTMLElement, key: 'Backspace' | 'Delete'
 
 const insertPageBreak = (): boolean => {
   const editorContent = resolveActiveEditorContent();
-  if (!editorContent) return false;
+  if (!editorContent || editorContent.getAttribute('contenteditable') === 'false') return false;
   const beforeHTML = editorContent.innerHTML;
 
   const selection = activeSelection();
@@ -413,8 +384,7 @@ const insertPageBreak = (): boolean => {
     selection.addRange(range);
   }
 
-  const block = getContainingBlock(range.endContainer, editorContent)
-    || getContainingBlock(range.startContainer, editorContent);
+  const block = getInsertionBlock(range.endContainer, editorContent);
 
   const pageBreak = createPageBreakNode();
 

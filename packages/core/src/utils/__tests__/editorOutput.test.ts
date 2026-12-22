@@ -92,3 +92,28 @@ describe('stripEditorUiArtifacts and the translation workflow', () => {
     expect(stripEditorUiArtifacts(html)).toBe('<p data-translation-locked="true" contenteditable="false">a</p>');
   });
 });
+
+describe('what only exists while editing', () => {
+  const clean = stripEditorUiArtifacts;
+
+  it('saves a data token and not the value a preview shows', () => {
+    expect(clean('<p><span class="rte-data-binding rte-data-binding-preview" data-binding-key="user.name" role="button" tabindex="0">Ana</span></p>'))
+      .toBe('<p><span class="rte-data-binding" data-binding-key="user.name">{{user.name}}</span></p>');
+  });
+
+  it('saves both branches of a conditional block that is being previewed', () => {
+    const out = clean('<section class="rte-conditional-block rte-conditional-preview" data-has-else="true"><div data-slot="if" class="rte-conditional-hidden" contenteditable="false">a</div><div data-slot="else" contenteditable="false">b</div></section>');
+    expect(out).not.toMatch(/rte-conditional-(preview|hidden)|contenteditable/);
+  });
+
+  it('leaves out how a formula, an embed or a merge tag looks while it is selected', () => {
+    expect(clean('<p class="rte-selected-embed-object"><iframe data-rte-selected-object="true"></iframe></p>')).toBe('<p><iframe></iframe></p>');
+    expect(clean('<span class="math-formula math-object-selected" data-rte-selected-object="true">x</span>')).toBe('<span class="math-formula">x</span>');
+    expect(clean('<span class="rte-merge-tag rte-merge-tag-selected">x</span>')).toBe('<span class="rte-merge-tag">x</span>');
+  });
+
+  it('does not let the reader of a published page type in the footnotes', () => {
+    const out = clean('<p>a<sup class="rte-footnote-ref rte-footnote-selected" contenteditable="false">1</sup></p><section class="rte-footnotes" contenteditable="false"><ol><li contenteditable="false"><div class="rte-footnote-content" contenteditable="true">n</div></li></ol></section>');
+    expect(out).toBe('<p>a<sup class="rte-footnote-ref">1</sup></p><section class="rte-footnotes"><ol><li><div class="rte-footnote-content">n</div></li></ol></section>');
+  });
+});

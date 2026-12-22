@@ -1,3 +1,4 @@
+import { selectedTextBlocks } from '../../shared/blockPlacement';
 import { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -23,16 +24,7 @@ declare global {
 
 const INDENT_AMOUNT = 40; // pixels
 
-/**
- * Check if an element is a block-level element that can be indented
- */
-const isBlockElement = (element: HTMLElement): boolean => {
-  const blockTags = ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE'];
-  return (
-    blockTags.includes(element.tagName) &&
-    element.getAttribute('contenteditable') !== 'true'
-  );
-};
+const INDENTABLE = 'p, div, h1, h2, h3, h4, h5, h6, li, blockquote, pre';
 
 /**
  * Find the active editor element
@@ -67,113 +59,6 @@ const findActiveEditor = (): HTMLElement | null => {
   return soleEditor('.rte-content, .editora-content');
 };
 
-/**
- * Find the containing block element (paragraph, div, heading, etc.)
- */
-const findContainingParagraph = (node: Node): HTMLElement | null => {
-  let current: Node | null = node;
-
-  // If the node itself is a block element, return it
-  if (current.nodeType === Node.ELEMENT_NODE) {
-    const element = current as HTMLElement;
-    if (isBlockElement(element)) {
-      return element;
-    }
-  }
-
-  // Traverse up the DOM tree to find the nearest block element
-  while (current) {
-    if (current.nodeType === Node.ELEMENT_NODE) {
-      const element = current as HTMLElement;
-      if (isBlockElement(element)) {
-        return element;
-      }
-      // Stop if we hit the contenteditable boundary
-      if (element.getAttribute('contenteditable') === 'true') {
-        break;
-      }
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-};
-
-/**
- * Find all block elements that intersect with the range
- */
-const getBlocksInRange = (range: Range, editor: HTMLElement): HTMLElement[] => {
-  const blocks: HTMLElement[] = [];
-  const seen = new Set<HTMLElement>();
-
-  const pushBlock = (element: HTMLElement | null) => {
-    if (!element || seen.has(element)) return;
-    if (!editor.contains(element)) return;
-    if (!isBlockElement(element)) return;
-    seen.add(element);
-    blocks.push(element);
-  };
-
-  if (range.collapsed) {
-    pushBlock(findContainingParagraph(range.startContainer));
-    return blocks;
-  }
-
-  const walker = document.createTreeWalker(
-    editor,
-    NodeFilter.SHOW_ELEMENT,
-    {
-      acceptNode: (node: Node) => {
-        const element = node as HTMLElement;
-        if (!isBlockElement(element)) return NodeFilter.FILTER_SKIP;
-
-        if (typeof range.intersectsNode === 'function') {
-          return range.intersectsNode(element)
-            ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_SKIP;
-        }
-
-        const nodeRange = document.createRange();
-        nodeRange.selectNodeContents(element);
-        const intersects =
-          range.compareBoundaryPoints(Range.END_TO_START, nodeRange) > 0 &&
-          range.compareBoundaryPoints(Range.START_TO_END, nodeRange) < 0;
-        return intersects ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      },
-    },
-  );
-
-  let current = walker.nextNode();
-  while (current) {
-    pushBlock(current as HTMLElement);
-    current = walker.nextNode();
-  }
-
-  if (blocks.length === 0) {
-    pushBlock(findContainingParagraph(range.commonAncestorContainer));
-  }
-
-  return blocks;
-};
-
-/**
- * Get current padding-left value in pixels
- */
-const getCurrentPadding = (element: HTMLElement): number => {
-  const computedStyle = window.getComputedStyle(element);
-  const paddingLeft = computedStyle.paddingLeft;
-  
-  // Convert to pixels (assuming px or em units)
-  if (paddingLeft.endsWith('px')) {
-    return parseFloat(paddingLeft);
-  } else if (paddingLeft.endsWith('em')) {
-    const fontSize = parseFloat(computedStyle.fontSize);
-    return parseFloat(paddingLeft) * fontSize;
-  }
-  
-  return 0;
-};
-
 const recordDomHistoryTransaction = (editor: HTMLElement, beforeHTML: string): void => {
   if (beforeHTML === editor.innerHTML) return;
   const executor = window.execEditorCommand || window.executeEditorCommand;
@@ -186,69 +71,34 @@ const recordDomHistoryTransaction = (editor: HTMLElement, beforeHTML: string): v
   }
 };
 
-/**
- * Increase indentation level
- */
-export const increaseIndent = (): boolean => {
+/** Moves the selected blocks by one step, on the side their text starts from. */
+const changeIndent = (step: number): boolean => {
   const editor = findActiveEditor();
-  if (!editor) return false;
-
   const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return false;
-
+  if (!editor || !selection || selection.rangeCount === 0) return false;
   const range = selection.getRangeAt(0);
-  
-  // Verify selection is within the active editor
   if (!editor.contains(range.commonAncestorContainer)) return false;
 
-  const paragraphs = getBlocksInRange(range, editor);
-
-  if (paragraphs.length === 0) return false;
   const beforeHTML = editor.innerHTML;
-
-  // Apply indentation to all selected paragraphs
-  paragraphs.forEach(paragraph => {
-    const currentPadding = getCurrentPadding(paragraph);
-    const newPadding = currentPadding + INDENT_AMOUNT;
-    paragraph.style.paddingLeft = `${newPadding}px`;
+  selectedTextBlocks(editor, range, INDENTABLE).forEach((block) => {
+    const computed = window.getComputedStyle(block);
+    const side = computed.direction === 'rtl' ? 'padding-right' : 'padding-left';
+    // Only an indent that was given is taken back, not the space a list or a quote has by itself.
+    if (step < 0 && !block.style.getPropertyValue(side)) return;
+    const next = (parseFloat(computed.getPropertyValue(side)) || 0) + step;
+    if (next > 0) block.style.setProperty(side, `${next}px`);
+    else block.style.removeProperty(side);
+    if (!block.getAttribute('style')) block.removeAttribute('style');
   });
+  if (editor.innerHTML === beforeHTML) return false;
 
   recordDomHistoryTransaction(editor, beforeHTML);
   editor.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 };
 
-/**
- * Decrease indentation level
- */
-export const decreaseIndent = (): boolean => {
-  const editor = findActiveEditor();
-  if (!editor) return false;
-
-  const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return false;
-
-  const range = selection.getRangeAt(0);
-  
-  // Verify selection is within the active editor
-  if (!editor.contains(range.commonAncestorContainer)) return false;
-
-  const paragraphs = getBlocksInRange(range, editor);
-
-  if (paragraphs.length === 0) return false;
-  const beforeHTML = editor.innerHTML;
-
-  // Apply indentation to all selected paragraphs
-  paragraphs.forEach(paragraph => {
-    const currentPadding = getCurrentPadding(paragraph);
-    const newPadding = Math.max(0, currentPadding - INDENT_AMOUNT); // Minimum 0
-    paragraph.style.paddingLeft = `${newPadding}px`;
-  });
-
-  recordDomHistoryTransaction(editor, beforeHTML);
-  editor.dispatchEvent(new Event('input', { bubbles: true }));
-  return true;
-};
+export const increaseIndent = (): boolean => changeIndent(INDENT_AMOUNT);
+export const decreaseIndent = (): boolean => changeIndent(-INDENT_AMOUNT);
 
 /**
  * Register commands globally

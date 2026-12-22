@@ -1,3 +1,4 @@
+import { getInsertionBlock } from '../../shared/blockPlacement';
 import { escapeHtml } from '../../shared/escapeHtml';
 import { soleEditor } from '../../shared/editorPlugins';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
@@ -19,10 +20,6 @@ import { activeSelection } from '../../shared/shadowSelection';
  * - 24+ supported languages
  */
 
-const BLOCK_TAGS = new Set([
-  'DIV', 'P', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TD', 'TH',
-]);
-
 // A <pre> code block is not valid content inside a <p> - inserting it at the
 // raw cursor position (range.insertNode) nests it inside whatever block the
 // cursor happens to be in. That renders fine live, but reparsing the HTML
@@ -30,18 +27,6 @@ const BLOCK_TAGS = new Set([
 // innerHTML) auto-closes the paragraph at the <pre> boundary, corrupting it.
 // Walking up to the nearest real block ancestor lets the code block be
 // inserted as its sibling instead, matching the page-break plugin's pattern.
-function getContainingBlock(node: Node, editorContent: HTMLElement): HTMLElement | null {
-  let current: Node | null = node;
-
-  while (current && current !== editorContent) {
-    if (current.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((current as HTMLElement).tagName)) {
-      return current as HTMLElement;
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-}
 
 // ===== Multi-Instance Helper =====
 const findActiveEditor = (): HTMLElement | null => {
@@ -735,9 +720,8 @@ function insertCodeBlock() {
     }
 
     // Insert as a sibling of the containing block instead of at the raw
-    // cursor position - see getContainingBlock above.
-    const block = getContainingBlock(range.endContainer, editor)
-      || getContainingBlock(range.startContainer, editor);
+    // cursor position - see getInsertionBlock.
+    const block = getInsertionBlock(range.endContainer, editor);
 
     if (block && block.parentNode) {
       block.parentNode.insertBefore(pre, block.nextSibling);

@@ -2,6 +2,11 @@ import { EDITOR_PLUGINS } from '../editorPlugins';
 
 // jsdom has no layout.
 Element.prototype.scrollIntoView ??= () => {};
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+globalThis.DOMRect ??= class { x = 0; y = 0; width = 0; height = 0; top = 0; left = 0; right = 0; bottom = 0; } as any;
+(globalThis as any).CSS ??= {};
+CSS.escape ??= (text: string) => text.replace(/[^\w-]/g, '\\$&');
 
 /** An editor as the wrappers build it, with its plugins, for tests in jsdom. */
 export function testEditor(html: string, plugins: any[]) {

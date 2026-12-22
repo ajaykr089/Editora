@@ -685,21 +685,7 @@ function rgbToHex(rgb: string): string {
  * Apply background color to the saved selection
  */
 function applyBackgroundColor(color: string): boolean {
-  const applied = applyColorToSelection({
-    color,
-    className: 'rte-bg-color',
-    styleProperty: 'backgroundColor',
-    commands: ['hiliteColor', 'backColor'],
-    savedRange,
-    getActiveEditorRoot,
-    warnMessage: '[BackgroundColor] Could not apply highlight for current selection',
-  });
-
-  if (applied) {
-    console.log('[BackgroundColor] Applied color:', color);
-  }
-
-  return applied;
+  return applyColorToSelection({ color, styleProperty: 'background-color', savedRange });
 }
 
 

@@ -289,6 +289,16 @@ function generateFootnoteId(editor: HTMLElement): string {
   return footnoteId;
 }
 
+/** Saved footnotes are plain text: while editing, a reference is one object and only the words of a note can be typed in. */
+function makeFootnotesEditable(editor: HTMLElement): void {
+  if (editor.getAttribute('contenteditable') === 'false') return;
+  const set = (selector: string, value: string) => editor.querySelectorAll(selector).forEach((element) => {
+    if (element.getAttribute('contenteditable') !== value) element.setAttribute('contenteditable', value);
+  });
+  set(`${FOOTNOTE_CONTAINER_SELECTOR}, ${FOOTNOTE_REF_SELECTOR}, ${FOOTNOTE_ITEM_SELECTOR}, .rte-footnote-backref`, 'false');
+  set('.rte-footnote-content', 'true');
+}
+
 function flashElement(target: HTMLElement): void {
   target.classList.remove('rte-footnote-highlighted');
   target.classList.add('rte-footnote-highlighted');
@@ -423,8 +433,8 @@ function findAdjacentBoundarySibling(
 
   if (startContainer.nodeType === Node.TEXT_NODE) {
     const text = startContainer as Text;
-    if (direction === 'previous' && startOffset < text.data.length) return null;
-    if (direction === 'next' && startOffset > 0) return null;
+    if (direction === 'previous' && startOffset > 0) return null;
+    if (direction === 'next' && startOffset < text.data.length) return null;
   }
 
   let current: Node | null = startContainer;
@@ -536,7 +546,7 @@ function renumberEditorFootnotes(editor: HTMLElement): void {
 function removeFootnoteReference(reference: HTMLElement, key: 'Backspace' | 'Delete'): boolean {
   const editor = resolveEditorFromNode(reference);
   const parent = reference.parentNode;
-  if (!editor || !parent) return false;
+  if (!editor || !parent || editor.getAttribute('contenteditable') === 'false') return false;
 
   const beforeHTML = editor.innerHTML;
 
@@ -568,6 +578,25 @@ function removeFootnoteReference(reference: HTMLElement, key: 'Backspace' | 'Del
 function initializeInteractions(): void {
   if (interactionsInitialized || typeof document === 'undefined') return;
   interactionsInitialized = true;
+
+  // A reference can go with the text around it. In the capture phase, so that its note goes in the same step of the
+  // history and the app reads both changes at once.
+  document.addEventListener('input', (event) => {
+    const editor = resolveEditorFromNode(event.composedPath()[0] as Node | null);
+    if (!editor) return;
+    makeFootnotesEditable(editor);
+    const ids = (selector: string, name: string) => Array.from(editor.querySelectorAll(selector)).map((element) => element.getAttribute(name));
+    const notes = ids(FOOTNOTE_ITEM_SELECTOR, 'id');
+    if (notes.length > 0 && notes.join() !== ids(FOOTNOTE_REF_SELECTOR, 'data-footnote-id').join()) renumberEditorFootnotes(editor);
+  }, true);
+
+  // Content that was loaded. On the press, before the browser decides where the caret goes, and for the keyboard.
+  const loaded = (event: Event) => {
+    const editor = resolveEditorFromNode(event.composedPath()[0] as Node | null);
+    if (editor) makeFootnotesEditable(editor);
+  };
+  document.addEventListener('pointerdown', loaded, true);
+  document.addEventListener('focusin', loaded, true);
 
   document.addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
@@ -651,7 +680,7 @@ function initializeInteractions(): void {
 
 export const insertFootnoteCommand = (content = ''): boolean => {
   const editor = resolveActiveEditor();
-  if (!editor) return false;
+  if (!editor || editor.getAttribute('contenteditable') === 'false') return false;
   const beforeHTML = editor.innerHTML;
 
   const selection = activeSelection();
@@ -743,7 +772,7 @@ export const FootnotePlugin = (): Plugin => {
       },
     ],
     commands: {
-      insertFootnote: () => insertFootnoteCommand(),
+      insertFootnote: (text?: unknown) => insertFootnoteCommand(typeof text === 'string' ? text : ''),
     },
     // As in Word.
     keymap: {

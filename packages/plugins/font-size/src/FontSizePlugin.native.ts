@@ -1,5 +1,4 @@
-import { recordDomHistory } from '../../shared/historyHelpers';
-import { soleEditor } from '../../shared/editorPlugins';
+import { applyInlineStyle } from '../../shared/inlineStyle';
 import type { Plugin } from "@editora/core";
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -87,9 +86,9 @@ export const FontSizePlugin = (): Plugin => {
     commands: {
       decreaseFontSize: () => {
         try {
-          applyFontSizeChange(-2);
+          const applied = applyFontSizeChange(-2);
           updateFontSizeInput();
-          return true;
+          return applied;
         } catch (error) {
           console.error("Failed to decrease font size:", error);
           return false;
@@ -98,9 +97,9 @@ export const FontSizePlugin = (): Plugin => {
 
       increaseFontSize: () => {
         try {
-          applyFontSizeChange(2);
+          const applied = applyFontSizeChange(2);
           updateFontSizeInput();
-          return true;
+          return applied;
         } catch (error) {
           console.error("Failed to increase font size:", error);
           return false;
@@ -125,8 +124,7 @@ export const FontSizePlugin = (): Plugin => {
           if ((unit === "em" || unit === "rem") && (value < 0.5 || value > 5))
             return false;
 
-          applyFontSizeToSelection(value, unit);
-          return true;
+          return applyInlineStyle("font-size", `${value}${unit}`);
         } catch (error) {
           console.error("Failed to set font size:", error);
           return false;
@@ -137,9 +135,6 @@ export const FontSizePlugin = (): Plugin => {
     keymap: {},
   };
 };
-
-const BLOCK_SELECTOR =
-  "p,div,li,ul,ol,table,thead,tbody,tfoot,tr,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre";
 
 const FONT_SIZE_KEYWORD_TO_PX: Record<string, number> = {
   "xx-small": 9,
@@ -172,146 +167,12 @@ function parseFontSizeValue(raw: string): { value: number; unit: string } | null
   return null;
 }
 
-function isKeywordFontSize(raw: string): boolean {
-  const size = raw.trim().toLowerCase();
-  return size in FONT_SIZE_KEYWORD_TO_PX;
-}
-
-function selectionContainsBlockNodes(range: Range): boolean {
-  const fragment = range.cloneContents();
-  return !!fragment.querySelector(BLOCK_SELECTOR);
-}
-
-function getEditableContentFromNode(node: Node): HTMLElement | null {
-  const element =
-    node.nodeType === Node.ELEMENT_NODE
-      ? (node as HTMLElement)
-      : node.parentElement;
-
-  return (
-    (element?.closest('[contenteditable="true"]') as HTMLElement | null) ||
-    soleEditor('.rte-content, .editora-content')
-  );
-}
-
-function dispatchEditorInput(editorContent: HTMLElement | null): void {
-  if (editorContent) {
-    editorContent.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-}
-
-function replaceFontTagWithSpan(fontElement: HTMLElement, fontSizeValue: string): void {
-  const span = document.createElement("span");
-
-  for (const attr of Array.from(fontElement.attributes)) {
-    if (attr.name === "size" || attr.name === "style") continue;
-    span.setAttribute(attr.name, attr.value);
-  }
-
-  const existingStyle = fontElement.getAttribute("style");
-  if (existingStyle) {
-    span.setAttribute("style", existingStyle);
-  }
-
-  span.style.fontSize = fontSizeValue;
-  while (fontElement.firstChild) {
-    span.appendChild(fontElement.firstChild);
-  }
-  fontElement.parentNode?.replaceChild(span, fontElement);
-}
-
-function normalizeAppliedFontSize(
-  editorContent: HTMLElement,
-  previousNodes: Set<HTMLElement>,
-  fontSizeValue: string,
-  affectedRange: Range | null,
-): boolean {
-  const candidates = Array.from(
-    editorContent.querySelectorAll("font[size], [style*='font-size']"),
-  ) as HTMLElement[];
-
-  const intersectsRange = (element: HTMLElement): boolean => {
-    if (!affectedRange || !element.isConnected) return false;
-    try {
-      if (typeof affectedRange.intersectsNode === "function") {
-        return affectedRange.intersectsNode(element);
-      }
-    } catch {
-      // Fall back to manual range comparison below.
-    }
-
-    const elementRange = document.createRange();
-    elementRange.selectNodeContents(element);
-    return (
-      affectedRange.compareBoundaryPoints(Range.END_TO_START, elementRange) > 0 &&
-      affectedRange.compareBoundaryPoints(Range.START_TO_END, elementRange) < 0
-    );
-  };
-
-  let changed = false;
-  candidates.forEach((candidate) => {
-    const isNewNode = !previousNodes.has(candidate);
-    const isLegacyFontTag = candidate.tagName === "FONT";
-    const hasKeywordFontSize = isKeywordFontSize(candidate.style.fontSize || "");
-    const isInAffectedSelection = intersectsRange(candidate);
-
-    if (!isNewNode && !isInAffectedSelection) return;
-    if (!isNewNode && !isLegacyFontTag && !hasKeywordFontSize) return;
-
-    changed = true;
-    if (candidate.tagName === "FONT") {
-      replaceFontTagWithSpan(candidate, fontSizeValue);
-      return;
-    }
-
-    candidate.style.fontSize = fontSizeValue;
-  });
-
-  return changed;
-}
-
-function cleanupEmptyInlineStyleSpans(editorContent: HTMLElement): void {
-  const emptySpans = editorContent.querySelectorAll("span");
-  emptySpans.forEach((span) => {
-    if (span.childElementCount > 0) return;
-    if ((span.textContent || "").trim().length > 0) return;
-    span.remove();
-  });
-}
-
-function applyInlineFontSizeFallback(
-  range: Range,
-  selection: Selection,
-  fontSizeValue: string,
-): boolean {
-  if (selectionContainsBlockNodes(range)) {
-    return false;
-  }
-
-  const span = document.createElement("span");
-  span.style.fontSize = fontSizeValue;
-
-  try {
-    range.surroundContents(span);
-  } catch {
-    const contents = range.extractContents();
-    span.appendChild(contents);
-    range.insertNode(span);
-  }
-
-  const newRange = document.createRange();
-  newRange.selectNodeContents(span);
-  selection.removeAllRanges();
-  selection.addRange(newRange);
-  return true;
-}
-
 /**
  * Helper function to apply relative font size change
  */
-function applyFontSizeChange(delta: number) {
+function applyFontSizeChange(delta: number): boolean {
   const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return;
+  if (!selection || selection.rangeCount === 0) return false;
 
   // Get current font size from selection with unit
   const { value, unit } = getCurrentFontSizeFromSelection();
@@ -335,7 +196,7 @@ function applyFontSizeChange(delta: number) {
         : Math.min(5, value + adjustedDelta);
   }
 
-  applyFontSizeToSelection(newSize, unit);
+  return applyInlineStyle("font-size", `${newSize}${unit}`);
 }
 
 /**
@@ -374,126 +235,6 @@ function getCurrentFontSizeFromSelection(): { value: number; unit: string } {
   }
 
   return { value: 14, unit: "px" };
-}
-
-/**
- * Helper function to apply font size to the current selection
- */
-function applyFontSizeToSelection(size: number, unit: string = "px") {
-  const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return;
-
-  // Font-size edits are manual DOM/execCommand changes the history plugin never
-  // sees, so record them as one undoable step.
-  const editorContent = getEditableContentFromNode(selection.getRangeAt(0).commonAncestorContainer);
-  const beforeHTML = editorContent ? editorContent.innerHTML : null;
-  applyFontSizeToSelectionUnrecorded(size, unit);
-  if (editorContent && beforeHTML !== null) {
-    recordDomHistory(editorContent, beforeHTML);
-  }
-}
-
-function applyFontSizeToSelectionUnrecorded(size: number, unit: string = "px") {
-  const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0) return;
-
-  const range = selection.getRangeAt(0);
-  const originalRange = range.cloneRange();
-  const editorContent = getEditableContentFromNode(range.commonAncestorContainer);
-
-  // If there's no actual selection (just cursor), return
-  if (range.collapsed) {
-    return;
-  }
-
-  const fontSizeValue = `${size}${unit}`;
-
-  // Check if the entire selection is within a single font-size span
-  const commonAncestor = range.commonAncestorContainer;
-  const fontSizeSpan = findFontSizeSpanAncestor(commonAncestor);
-
-  if (fontSizeSpan && isSelectionEntirelyWithinSpan(range, fontSizeSpan)) {
-    // Update existing span's font-size
-    fontSizeSpan.style.fontSize = fontSizeValue;
-    dispatchEditorInput(editorContent);
-
-    // Restore selection
-    const newRange = document.createRange();
-    newRange.selectNodeContents(fontSizeSpan);
-    selection.removeAllRanges();
-    selection.addRange(newRange);
-    return;
-  }
-
-  if (!editorContent) return;
-
-  const previousNodes = new Set(
-    Array.from(
-      editorContent.querySelectorAll("font[size], [style*='font-size']"),
-    ) as HTMLElement[],
-  );
-
-  editorContent.focus({ preventScroll: true });
-  try {
-    document.execCommand("styleWithCSS", false, "true");
-  } catch {
-    // Some browsers ignore this command.
-  }
-
-  let applied = document.execCommand("fontSize", false, "7");
-  const selectionRangeAfterExec =
-    selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : originalRange;
-  const normalized = normalizeAppliedFontSize(
-    editorContent,
-    previousNodes,
-    fontSizeValue,
-    selectionRangeAfterExec,
-  );
-
-  if (applied && normalized) {
-    cleanupEmptyInlineStyleSpans(editorContent);
-    dispatchEditorInput(editorContent);
-    return;
-  }
-
-  applied = applyInlineFontSizeFallback(originalRange, selection, fontSizeValue);
-  if (applied) {
-    cleanupEmptyInlineStyleSpans(editorContent);
-    dispatchEditorInput(editorContent);
-  }
-}
-
-/**
- * Helper function to find if there's a font-size span ancestor
- */
-function findFontSizeSpanAncestor(node: Node): HTMLElement | null {
-  let current: Node | null = node;
-
-  while (current && current !== document.body) {
-    if (current.nodeType === Node.ELEMENT_NODE) {
-      const element = current as HTMLElement;
-      if (element.tagName === "SPAN" && element.style.fontSize) {
-        return element;
-      }
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-}
-
-/**
- * Helper function to check if selection is entirely within a span
- */
-function isSelectionEntirelyWithinSpan(
-  range: Range,
-  span: HTMLElement,
-): boolean {
-  const startContainer = range.startContainer;
-  const endContainer = range.endContainer;
-
-  // Check if both start and end are within the span
-  return span.contains(startContainer) && span.contains(endContainer);
 }
 
 /**

@@ -6,7 +6,7 @@
  * table resize handles) and that must never reach saved/emitted HTML.
  */
 const UI_ARTIFACT_SELECTOR = '.resize-handle, .table-resize-handle, [data-rte-media-pending]';
-const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-translation-segment-id|rte-data-binding|rte-conditional-|rte-merge-tag-selected/;
+const UI_ARTIFACT_HINT = /resize-handle|data-rte-media-pending|rte-media|data-translation-segment-id|rte-data-binding|rte-conditional-|data-rte-selected-object|rte-footnote|rte-merge-tag-selected|object-selected|selected-embed-object/;
 
 /**
  * Bookkeeping attributes plugins put on the author's own elements. The translation workflow plugin numbers every
@@ -41,11 +41,19 @@ function endPreviews(root: DocumentFragment): void {
       if (preview && (part.getAttribute('data-slot') === 'if' || block.getAttribute('data-has-else') === 'true')) part.classList.remove('rte-conditional-hidden');
     });
   });
+}
 
-  root.querySelectorAll('.rte-merge-tag-selected').forEach((tag) => {
-    tag.classList.remove('rte-merge-tag-selected');
-    tag.removeAttribute('data-rte-selected-object');
+/** How a formula, an embed, a merge tag or a footnote looks while it is selected. */
+const SELECTED_CLASSES = ['rte-merge-tag-selected', 'math-object-selected', 'rte-selected-embed-object', 'rte-footnote-selected', 'rte-footnote-highlighted'];
+
+/** The marks of what is selected right now, and the editing of notes: a reader must not be able to type in them. */
+function endSelection(root: DocumentFragment): void {
+  root.querySelectorAll(SELECTED_CLASSES.map((name) => `.${name}`).join()).forEach((element) => {
+    element.classList.remove(...SELECTED_CLASSES);
+    if (!element.classList.length) element.removeAttribute('class');
   });
+  root.querySelectorAll('[data-rte-selected-object]').forEach((element) => element.removeAttribute('data-rte-selected-object'));
+  root.querySelectorAll('.rte-footnotes, .rte-footnotes [contenteditable], .rte-footnote-ref').forEach((element) => element.removeAttribute('contenteditable'));
 }
 
 /**
@@ -91,6 +99,7 @@ export function stripEditorUiArtifacts(html: string): string {
   });
 
   endPreviews(template.content);
+  endSelection(template.content);
 
   template.content.querySelectorAll('figure.rte-media').forEach((figure) => {
     figure.removeAttribute('contenteditable');
