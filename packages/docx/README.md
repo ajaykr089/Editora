@@ -232,7 +232,7 @@ exits with code 1 when anything was lost.
 - **Browser:** files are imported and exported with a real Editora editor and its comments plugin in Chrome, including drag and drop, image
   conversion, error cards, Escape to close, dark mode and phone width. The UI also has jsdom tests.
 
-**By hand:** three of the sample files (a business report, images, and comments with a header and footer) were opened in
+**By hand:** three of the sample files (a business report, images, and comments with a header and footer) and a page of task lists were opened in
 Microsoft Word without a problem.
 
 **Google Docs:** 18 public documents, downloaded from it as Word files, are read with their text complete. Five of our
