@@ -26,7 +26,8 @@
       "@editora/email-html": ["../../email-html/src/index.ts"],
       "@editora/docx": ["../../docx/src/index.ts"],
       "@editora/docx/ui": ["../../docx/src/ui.ts"],
-      "@editora/rich-text-convert": ["../../rich-text-convert/src/index.ts"]
+      "@editora/rich-text-convert": ["../../rich-text-convert/src/index.ts"],
+      "@editora/paste-cleaner": ["../../paste-cleaner/src/index.ts"]
     }
   },
   "include": ["*.tsx", "../src/custom-elements.d.ts"]
