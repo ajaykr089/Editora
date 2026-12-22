@@ -54,8 +54,12 @@ export function createEnv(env) {
     },
     readDoc: (path) => asset(env, `docs/${path}`),
     docs: createDocs({ getDocsIndex: () => docsIndex, readPage: (path) => asset(env, `docs/${path}`), base: docsIndex.base }),
+    // A docs page's URL as the docs site serves it (front-matter slugs and index pages included).
+    docsUrl: (path) => (pageUrls.get(path) || `${docsIndex.base}/docs/${path.replace(/\.mdx?$/, "")}`),
   };
 }
+
+const pageUrls = new Map(docsIndex.pages.map((page) => [page.path, page.url]));
 
 /** For tests: forget the files read so far. */
 export function resetCache() {
