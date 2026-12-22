@@ -74,10 +74,19 @@ describe('Word export', () => {
   it('falls back to the browser when the configured API fails', async () => {
     setDocumentManagerConfig({ apiUrl: 'https://api.example.com' });
 
-    await exportToWord('<p>Hello</p>', 'notes.docx');
+    const made = await exportToWord('<p>Hello</p>', 'notes.docx');
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(downloaded).toEqual(['notes.docx']);
+    expect(made.serverFailed).toBe(true);
+  });
+
+  it('falls back when the server answers with an error or an empty file', async () => {
+    setDocumentManagerConfig({ apiUrl: 'https://api.example.com' });
+    for (const answer of [{ ok: false, status: 500, statusText: 'No' }, { ok: true, blob: async () => new Blob([]) }]) {
+      fetchSpy.mockImplementation(() => Promise.resolve(answer));
+      expect((await exportToWord('<p>Hello</p>', 'notes.docx')).serverFailed).toBe(true);
+    }
   });
 
   it('does not fall back when that is turned off, and says why', async () => {

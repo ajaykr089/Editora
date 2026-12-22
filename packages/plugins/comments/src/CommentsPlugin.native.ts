@@ -1,3 +1,4 @@
+import { provideComments } from '../../shared/commentsAccess';
 import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
@@ -452,6 +453,13 @@ function getOrCreateState(root: HTMLElement, instance?: PluginInstance): Comment
   };
 
   stateByEditor.set(root, state);
+  provideComments(root, {
+    get: () => snapshotThreads(state),
+    add: (threads) => {
+      const ids = normalizeThreads(threads).filter((thread) => upsertThread(state, thread)).map((thread) => thread.id);
+      ids.forEach((id) => emitChange(state, 'create', id));
+    },
+  });
 
   // An editor with comments gets the oldest plugin call that is still waiting for one (they are made in the order
   // the editors are), unless a command or the host has said which one it belongs to.
