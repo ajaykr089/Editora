@@ -53,7 +53,7 @@ export function createEnv(env) {
       return out;
     },
     readDoc: (path) => asset(env, `docs/${path}`),
-    docs: createDocs({ getDocsIndex: () => docsIndex, readPage: (path) => asset(env, `docs/${path}`) }),
+    docs: createDocs({ getDocsIndex: () => docsIndex, readPage: (path) => asset(env, `docs/${path}`), base: docsIndex.base }),
   };
 }
 

@@ -11,6 +11,7 @@ User docs: [AI usage → MCP server](https://docs.editorakit.dev/docs/ai-usage#m
 | Piece | File | Notes |
 | --- | --- | --- |
 | Tools | `packages/cli/lib/mcp-core.js` | Shared with the local server. Remote mode swaps `copy_components` for `get_copy_files` and adds `search_docs` and `get_doc_page`. |
+| Resources | `packages/cli/lib/mcp-core.js` | `editora://components` (catalog), `editora://components/{name}/api` (template) and every docs page by its URL, 100 per `resources/list` page. |
 | Transport | `src/worker.js` | Stateless: one JSON-RPC message per POST, answered with JSON. No sessions; GET and DELETE on `/mcp` answer 405. |
 | Data | `scripts/build.mjs` → `dist/data`, `dist/assets` | The copy index, the docs search index and `meta.json` are bundled into the Worker and parsed once when an isolate starts. The 615 copyable sources and the docs pages are static assets, read through the `ASSETS` binding (`run_worker_first`) when a tool needs them. Nothing is fetched from GitHub. |
 | Search | `src/docs-build.js`, `src/docs.js` | A tf-idf index built at deploy time; prefix matches count half. |

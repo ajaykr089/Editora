@@ -97,8 +97,12 @@ export function findPage(index, page) {
 }
 
 /** The docs tools' environment for the MCP core. */
-export function createDocs({ getDocsIndex, readPage }) {
+export function createDocs({ getDocsIndex, readPage, base }) {
   return {
+    base,
+    async list() {
+      return (await getDocsIndex()).pages;
+    },
     async search(query, limit) {
       return searchDocs(await getDocsIndex(), query, limit);
     },

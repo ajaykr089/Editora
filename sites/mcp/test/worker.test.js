@@ -153,3 +153,35 @@ test("a tool that breaks on the server says so without details", async () => {
   assert.ok(errors.some((line) => /HTTP 500/.test(line)));
   resetCache();
 });
+
+test("resources over HTTP: every docs page, the catalog and component API pages", async () => {
+  resetCache();
+  const env = makeEnv();
+  const rpc = async (method, params) => (await post(worker, env, { jsonrpc: "2.0", id: 5, method, params })).json();
+  const uris = [];
+  let cursor;
+  do {
+    const page = (await rpc("resources/list", cursor ? { cursor } : undefined)).result;
+    uris.push(...page.resources.map((r) => r.uri));
+    cursor = page.nextCursor;
+  } while (cursor);
+  const docsIndex = JSON.parse(fs.readFileSync(`${assets}/../data/docs-index.json`, "utf8"));
+  assert.equal(uris.length, docsIndex.pages.length + 1);
+  assert.equal(new Set(uris).size, uris.length);
+  const page = (await rpc("resources/read", { uri: "https://docs.editorakit.dev/docs/theming/dark-mode" })).result.contents[0];
+  assert.equal(page.mimeType, "text/markdown");
+  assert.match(page.text, /^# Dark Mode/);
+  assert.match((await rpc("resources/read", { uri: "editora://components/Button/api" })).result.contents[0].text, /^# Button API/);
+  assert.equal((await rpc("resources/read", { uri: "https://docs.editorakit.dev/docs/nope" })).error.code, -32002);
+  const templates = (await rpc("resources/templates/list")).result.resourceTemplates;
+  assert.equal(templates.length, 2);
+});
+
+test("tool results carry structured content", async () => {
+  const env = makeEnv();
+  const search = await tool(worker, env, "search_docs", { query: "dark mode" });
+  assert.equal(search.structuredContent.results[0].url, "https://docs.editorakit.dev/docs/theming/dark-mode");
+  const copy = await tool(worker, env, "get_copy_files", { names: ["badge"] });
+  assert.ok(copy.structuredContent.files.length > 3);
+  assert.deepEqual(copy.structuredContent.remaining, []);
+});

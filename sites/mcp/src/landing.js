@@ -50,6 +50,7 @@ ${snippet("VS Code (.vscode/mcp.json)", JSON.stringify({ servers: { editora: { t
 <li><code>install_command</code>: the install command for npm, pnpm, yarn or bun.</li>
 <li><code>search_docs</code> and <code>get_doc_page</code>: the Editora documentation.</li>
 </ul>
+<p>Every tool returns JSON too (<code>structuredContent</code> with an <code>outputSchema</code>) and is marked read-only. Resources: <code>editora://components</code> (the catalog), <code>editora://components/{name}/api</code>, and every docs page by its URL.</p>
 <p>This server can't write to your disk, and it returns TypeScript only. To have files written for you, or to get JavaScript, run the local server instead: <code>npx -y @editora/cli mcp</code>.</p>
 <p>Serving Editora ${escape(meta.version || "")} components and docs${meta.commit ? `, commit <code>${escape(String(meta.commit).slice(0, 12))}</code>` : ""}${meta.built ? `, built ${escape(String(meta.built).slice(0, 10))}` : ""}.</p>
 <p><a href="https://docs.editorakit.dev/docs/ai-usage">AI usage docs</a> · <a href="https://editorakit.dev">editorakit.dev</a> · <a href="https://github.com/ajaykr089/Editora">GitHub</a></p>
