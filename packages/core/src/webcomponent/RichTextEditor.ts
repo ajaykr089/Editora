@@ -13,7 +13,7 @@ import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
 import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { restoreSelectionOffsets, saveSelectionOffsets } from '../utils/selectionOffsets';
-import { TYPING_INPUT_TYPE, ensureParagraphForTyping, isStructurallyEmpty } from '../utils/emptyContent';
+import { TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, isStructurallyEmpty } from '../utils/emptyContent';
 import { ConfigResolver, EditorConfigDefaults } from '../config/ConfigResolver';
 import { PluginLoader } from '../config/PluginLoader';
 import { Plugin } from '../plugins/Plugin';
@@ -268,6 +268,8 @@ export class RichTextEditorElement extends ElementBase {
   // The config each instance above was created with.
   private pluginInstanceConfigs: Map<string, Record<string, any> | undefined> = new Map();
   private lastBeforeInputType: string | null = null;
+  /** The paragraph made for the keystroke now being handled (see gatherTypedText). */
+  private startedParagraph: HTMLElement | null = null;
   /** Style spans already in the blocks the current edit can change (see joinStyles). */
   private spansBeforeInput: InlineStyles | null = null;
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
@@ -1566,7 +1568,7 @@ export class RichTextEditorElement extends ElementBase {
       // An empty editor has no block (it is kept empty so the placeholder shows): start a paragraph, with the
       // caret in it, so the first line is typed into <p> like every line after it.
       if (this.contentElement && event.inputType && TYPING_INPUT_TYPE.test(event.inputType)) {
-        ensureParagraphForTyping(this.contentElement);
+        this.startedParagraph = ensureParagraphForTyping(this.contentElement) ?? this.startedParagraph;
       }
       // A paste inserts through execCommand, which WebKit reports as typed text: keep the paste's own snapshot.
       if (this.pasteInProgress) return;
@@ -1583,13 +1585,27 @@ export class RichTextEditorElement extends ElementBase {
       }
     });
     
+    // Composed text needs its paragraph before the composition begins (see ensureParagraphForTyping).
+    this.contentElement.addEventListener('compositionstart', () => {
+      if (this.contentElement) ensureParagraphForTyping(this.contentElement);
+    });
+    this.contentElement.addEventListener('compositionend', () => {
+      // Cancelled in an empty editor: the `input` handler empties it again, now that nothing is being composed.
+      if (this.config.placeholder && this.contentElement?.firstChild && isStructurallyEmpty(this.contentElement)) {
+        this.contentElement.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+
     // Content change
     this.contentElement.addEventListener('input', (event: Event) => {
       if (!this.contentElement) return;
+      gatherTypedText(this.contentElement, this.startedParagraph);
+      this.startedParagraph = null;
       removeJoinStyles(this.contentElement, this.spansBeforeInput);
       this.spansBeforeInput = null;
-      // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back.
-      if (this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
+      // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back. Not while
+      // composing: Safari takes the composed text out just before it puts the final text in the same place.
+      if (!(event as InputEvent).isComposing && this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
         this.contentElement.innerHTML = '';
       }
       let html = this.contentElement.innerHTML;
