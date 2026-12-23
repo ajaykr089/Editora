@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { COMMON_ENGLISH_WORDS } from '../englishDictionary';
+import { decodeWords } from '../dictionary';
+import { ENGLISH_WORDS } from '../dictionary.en';
 import { allowedDistance, editDistance, getSuggestions } from '../suggestions';
 
-const DICTIONARY = new Set(COMMON_ENGLISH_WORDS.map((word: string) => word.toLowerCase()));
+const DICTIONARY = new Set(decodeWords(ENGLISH_WORDS).suggestable);
 const suggest = (word: string, max = 5) => getSuggestions(word, DICTIONARY, max);
 
 describe('editDistance', () => {
@@ -61,8 +62,7 @@ describe('suggestions for common slips', () => {
   for (const [wrong, right] of cases) {
     it(`offers "${right}" for "${wrong}", among the first three`, () => {
       const list = suggest(wrong);
-      // Not every word is in a list of the 10,000 commonest; when it is, it has to be near the top.
-      if (DICTIONARY.has(right)) expect(list.slice(0, 3)).toContain(right);
+      expect(list.slice(0, 3)).toContain(right);
     });
   }
 
@@ -75,7 +75,7 @@ describe('suggestions for common slips', () => {
 
   it('does not offer words that are not close, for a short word', () => {
     const list = suggest('tset');
-    for (const word of list) expect(editDistance('tset', word)).toBeLessThanOrEqual(1);
+    for (const word of list) expect(editDistance('tset', word.toLowerCase())).toBeLessThanOrEqual(1);
     expect(list).not.toContain('etc');
     expect(list).not.toContain('net');
   });
@@ -110,11 +110,15 @@ describe('suggestions for common slips', () => {
     expect(suggest('TSET')[0]).toBe('test');
   });
 
-  it('is not slow: 200 lookups of misspelled words finish in a few seconds even on a busy machine', () => {
+  it('is not slow: ten lookups of misspelled words', () => {
     const words = ['tset', 'recieve', 'wrods', 'definately', 'adress', 'seperate', 'becuase', 'freind', 'thier', 'wich'];
-    const start = performance.now();
-    for (let i = 0; i < 20; i++) for (const word of words) suggest(word);
-    // About 0.8 s on a quiet laptop; the budget guards against a pathological slowdown, not a benchmark.
-    expect(performance.now() - start).toBeLessThan(6000);
+    let fastest = Infinity;
+    for (let i = 0; i < 20; i++) {
+      const start = performance.now();
+      for (const word of words) suggest(word);
+      fastest = Math.min(fastest, performance.now() - start);
+    }
+    // About 40 ms on a quiet laptop. The fastest round, because the others also measure what else the machine is doing.
+    expect(fastest).toBeLessThan(300);
   });
 });

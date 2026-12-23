@@ -61,6 +61,14 @@ export interface VersionDiffLabels {
   mode?: string;
   ignoreWhitespace?: string;
   largeDocFallback?: string;
+  /** Shown when `getBaselineHtml` fails. */
+  loadError?: string;
+  /** The choices for `mode`. */
+  modeWord?: string;
+  modeLine?: string;
+  onlyChanges?: string;
+  previousChange?: string;
+  nextChange?: string;
 }
 
 export interface VersionDiffOpenArgs {
@@ -71,7 +79,9 @@ export interface VersionDiffOpenArgs {
 
 export interface VersionDiffPluginOptions {
   baselineHtml?: string;
+  /** Loads the version to compare with. When it fails, the dialog says so and offers to try again. */
   getBaselineHtml?: (context: { editor: HTMLElement; editorRoot: HTMLElement }) => string | Promise<string>;
+  /** `word` marks the words that changed; `line` shows a changed paragraph as removed and added whole. */
   mode?: VersionDiffMode;
   ignoreWhitespace?: boolean;
   maxTokens?: number;
@@ -303,21 +313,34 @@ export interface CitationsPluginOptions {
   generateCitationId?: (context: { editor: HTMLElement; index: number }) => string;
 }
 
-export type ApprovalStatus = "draft" | "review" | "approved";
+export type ApprovalStatus = 'draft' | 'review' | 'approved';
+
+export interface ApprovalUser {
+  /** Tells people with the same name apart. */
+  id?: string;
+  name: string;
+}
 
 export interface ApprovalComment {
   id: string;
   author: string;
+  authorId?: string;
   message: string;
-  kind: "comment" | "system";
+  /** `system`: an entry the workflow made itself, such as "Review requested." */
+  kind: 'comment' | 'system';
   createdAt: string;
 }
 
 export interface ApprovalSignoff {
   id: string;
   author: string;
+  authorId?: string;
   comment?: string;
   createdAt: string;
+  /** SHA-256, in hex, of the HTML that was approved, as the editor gives it (`onStateChange`'s `html`). */
+  contentHash?: string;
+  /** Set when the sign-off stopped counting: the text changed after it, or the document was reopened. */
+  withdrawnAt?: string;
 }
 
 export interface ApprovalWorkflowState {
@@ -326,6 +349,8 @@ export interface ApprovalWorkflowState {
   comments: ApprovalComment[];
   signoffs: ApprovalSignoff[];
   updatedAt: string;
+  /** The text in the editor is not the text that was signed off. Only seen after restoring a state. */
+  contentChanged?: boolean;
 }
 
 export interface ApprovalWorkflowLabels {
@@ -337,10 +362,12 @@ export interface ApprovalWorkflowLabels {
   statusApprovedText?: string;
   requestReviewText?: string;
   approveText?: string;
+  requestChangesText?: string;
   reopenDraftText?: string;
   addCommentText?: string;
   actorLabel?: string;
   actorPlaceholder?: string;
+  signingAsText?: string;
   commentLabel?: string;
   commentPlaceholder?: string;
   closeText?: string;
@@ -348,17 +375,40 @@ export interface ApprovalWorkflowLabels {
   signoffsHeading?: string;
   noCommentsText?: string;
   noSignoffsText?: string;
+  /** @deprecated No longer shown. */
   summaryPrefix?: string;
   lockedSuffix?: string;
+  /** @deprecated No longer shown. */
   shortcutText?: string;
   approveCommentRequiredText?: string;
+  nameRequiredText?: string;
+  alreadyApprovedText?: string;
+  notAllowedText?: string;
+  withdrawnText?: string;
+  contentChangedText?: string;
+  openSuggestionsText?: string;
 }
 
 export interface ApprovalWorkflowPluginOptions {
   defaultStatus?: ApprovalStatus;
+  /** Makes the text read-only while it is approved. On by default. */
   lockOnApproval?: boolean;
   maxHistoryEntries?: number;
   requireCommentOnApprove?: boolean;
+  /** Who is signed in to your application. Everything is recorded under this name, and the panel does not ask for one. */
+  user?: ApprovalUser | (() => ApprovalUser | null | undefined);
+  /** Whether this person may approve. On by default. Your server has to check it as well. */
+  canApprove?: boolean | ((user: ApprovalUser | null) => boolean);
+  /** How many different people have to approve the same text. 1 by default. */
+  requiredApprovals?: number;
+  /** A state saved earlier, to continue from. */
+  state?: ApprovalWorkflowState | null;
+  /**
+   * Called with every change made here, for you to save. `html` is the text the state belongs to: while there
+   * are sign-offs, the exact text they were given for.
+   */
+  onStateChange?: (state: ApprovalWorkflowState, detail: { html: string; editor: HTMLElement }) => void;
+  /** The name to use when there is no `user`. Without either, the panel asks for a name. */
   defaultActor?: string;
   labels?: ApprovalWorkflowLabels;
   normalizeText?: (value: string) => string;
@@ -1290,7 +1340,28 @@ export interface ShareCommentThreadsOptions {
 }
 /** Shares an editor's comment threads (replies, resolved state) through a Yjs document, both ways, until the returned function is called. A thread leaves the document only when someone deletes it. */
 export function shareCommentThreads(editor: Element, doc: SharedCommentsDoc, options?: ShareCommentThreadsOptions): () => void;
-export function SpellCheckPlugin(): Plugin;
+/** What the spell checker asks of a dictionary. */
+export interface SpellCheckDictionary {
+  /** True when the word is spelled correctly. The word comes as it is written, with "'" for any apostrophe. */
+  has(word: string): boolean;
+  /** Words to offer instead, best first. */
+  suggest?(word: string): string[];
+}
+/** A dictionary, or just its words with the commonest first. */
+export type SpellCheckDictionarySource = SpellCheckDictionary | Iterable<string>;
+export interface SpellCheckPluginOptions {
+  /** Words to accept as well: product names, terms of the trade. */
+  words?: Iterable<string>;
+  /** Another dictionary in place of the built-in English one, or a function that loads it. */
+  dictionary?: SpellCheckDictionarySource | (() => SpellCheckDictionarySource | Promise<SpellCheckDictionarySource>);
+  /** The language of the dictionary. Text marked with another `lang` is not checked. Default `'en'`. */
+  language?: string;
+  /** Where "Add to dictionary" keeps words in localStorage; `null` to keep them only until the page is reloaded. */
+  storageKey?: string | null;
+  /** Called with each word added to the dictionary. */
+  onAddWord?: (word: string) => void;
+}
+export function SpellCheckPlugin(options?: SpellCheckPluginOptions): Plugin;
 /** Options for the accessibility checker; the same as `checkContent` in `@editora/content-a11y`. */
 export interface A11yCheckerPluginOptions {
   /** Turn rules off, or change how serious they are: `{ 'heading-long': 'off', 'link-url-text': 'error' }`. */

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VersionDiffPlugin } from '../VersionDiffPlugin.native';
 
 // Which baseline the dialog compares against: the one passed to the plugin, the one the user set,
@@ -28,8 +28,10 @@ function focusEditor(content: HTMLElement) {
 
 async function open(plugin: ReturnType<typeof VersionDiffPlugin>, content: HTMLElement, args?: unknown) {
   (plugin.commands as any).openVersionDiff(args, { contentElement: content });
-  await flush();
+  // The dialog is loaded when it is first opened, and then reads the baseline.
+  await vi.waitFor(() => expect(document.querySelector('.rte-version-diff-summary')?.textContent).toBeTruthy());
   const overlay = document.querySelector('.rte-version-diff-overlay') as HTMLElement;
+  overlay.querySelector<HTMLElement>('[data-tab="side"]')?.click();
   expect(overlay, 'dialog overlay').toBeTruthy();
   return {
     overlay,

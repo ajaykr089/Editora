@@ -23,7 +23,7 @@ Catalog of major Editora plugins and recommended integration stacks.
 - `PrintPlugin`: print rendering workflow
 - `PreviewPlugin`: modal preview mode
 - `HistoryPlugin`: undo/redo and DOM transactions
-- `SpellCheckPlugin`: spelling suggestions panel
+- `SpellCheckPlugin`: spelling panel with suggestions, a built-in English dictionary and support for your own
 - `EmojisPlugin`: emoji picker dialog
 - `SpecialCharactersPlugin`: symbol picker
 - `MathPlugin`: formula insertion

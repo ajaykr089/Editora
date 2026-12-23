@@ -115,7 +115,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | --- | --- | --- | --- | --- | --- |
 | `A11yCheckerPlugin` | Accessibility checker panel | `a11ychecker` | `enterprise` | `a11y-checker` | `a11yChecker` |
 | `AnchorPlugin` | Named anchors to link to | `anchor` | `lite` | `anchor` | `anchor` |
-| `ApprovalWorkflowPlugin` | Approval workflow: request a review and track it | `approvalworkflow` | `enterprise` | `approval-workflow` | `approvalWorkflow` |
+| `ApprovalWorkflowPlugin` | Draft, review and approval, with sign-offs tied to the exact text | `approvalworkflow` | `enterprise` | `approval-workflow` | `approvalWorkflow` |
 | `BackgroundColorPlugin` | Background (highlight) colour | `backgroundcolor` | `lite` | `background-color` | `backgroundColor` |
 | `BlockquotePlugin` | Block quotes | `blockquote` | `lite` | `blockquote` | `blockquote` |
 | `BlocksLibraryPlugin` | A library of reusable content blocks | `blockslibrary` | `enterprise` | `blocks-library` | `blocksLibrary` |
@@ -170,7 +170,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `TrackChangesPlugin` | Suggested edits, attributed to an author, that can be accepted or rejected | `trackchanges` | `enterprise` | `track-changes` | `trackChanges` |
 | `TranslationWorkflowPlugin` | Translation workflow: locale validation and segment locking | `translationworkflow` | `enterprise` | `translation-workflow` | `translationWorkflow` |
 | `UnderlinePlugin` | Underline | `underline` | `lite` | `underline` | `underline` |
-| `VersionDiffPlugin` | Compare the document with a baseline | `versiondiff` | `enterprise` | `version-diff` | `versionDiff` |
+| `VersionDiffPlugin` | Compare the document with an earlier version: text, formatting and structure | `versiondiff` | `enterprise` | `version-diff` | `versionDiff` |
 
 Plugins with no entry are imported from their subpath (or the root). A plugin's own command name also works as a
 toolbar item in React, for example `openEmojiDialog`.

@@ -5,7 +5,8 @@
  * "recieve", "wrods"). Plain Levenshtein counts that as two, so "tset" was as far from "test" as from "bet" and "net",
  * and the ties came out in dictionary order. Among words equally close, the better guess shares the first letter
  * (people rarely get that wrong); after that the dictionary's own order decides.
- * A word made of the same letters comes first of all: "wrods" is more likely "words" than "woods".
+ * A word made of the same letters comes first of all: "wrods" is more likely "words" than "woods". An apostrophe does
+ * not count as a letter there, so "dont" gives "don't". Case does not count at all: "paris" gives "Paris".
  */
 
 /** Edit distance with insertions, deletions, substitutions and swaps of two neighbouring letters, each one edit. */
@@ -53,19 +54,24 @@ export function getSuggestions(word: string, dictionary: Iterable<string>, max =
   const target = word.toLowerCase();
   const allowed = allowedDistance(target.length);
   const candidates: Array<{ word: string; distance: number; notAnagram: number; sameInitial: number; rank: number }> = [];
-  const letters = [...target].sort().join('');
+  const targetLetters = sortedLetters(target);
+  const targetMask = letterMask(target);
 
   let rank = 0;
   for (const candidate of dictionary) {
     rank += 1;
     if (Math.abs(candidate.length - target.length) > allowed) continue;
-    const distance = editDistance(target, candidate, allowed);
+    const lower = candidate.toLowerCase();
+    // One edit changes at most one letter for another, so a word with more letters of its own is too far off already.
+    const mask = letterMask(lower);
+    if (bitCount(targetMask & ~mask) > allowed || bitCount(mask & ~targetMask) > allowed) continue;
+    const distance = editDistance(target, lower, allowed);
     if (distance > allowed) continue;
     candidates.push({
       word: candidate,
       distance,
-      notAnagram: [...candidate].sort().join('') === letters ? 0 : 1,
-      sameInitial: candidate[0] === target[0] ? 0 : 1,
+      notAnagram: sortedLetters(lower) === targetLetters ? 0 : 1,
+      sameInitial: lower[0] === target[0] ? 0 : 1,
       rank,
     });
   }
@@ -75,4 +81,21 @@ export function getSuggestions(word: string, dictionary: Iterable<string>, max =
       x.distance - y.distance || x.notAnagram - y.notAnagram || x.sameInitial - y.sameInitial || x.rank - y.rank,
   );
   return candidates.slice(0, max).map((entry) => entry.word);
+}
+
+function sortedLetters(word: string): string {
+  return [...word.replace(/'/g, '')].sort().join('');
+}
+
+/** Which letters a word has, one bit each. */
+function letterMask(word: string): number {
+  let mask = 0;
+  for (let i = 0; i < word.length; i++) mask |= 1 << (word.charCodeAt(i) & 31);
+  return mask;
+}
+
+function bitCount(value: number): number {
+  let count = 0;
+  for (let rest = value; rest !== 0; rest &= rest - 1) count += 1;
+  return count;
 }
