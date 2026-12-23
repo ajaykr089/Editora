@@ -739,6 +739,8 @@ declare module 'vue' {
       pinColumns?: string | true;
       resizableColumns?: boolean | '' | 'true' | 'false';
       rowHeight?: number | `${number}`;
+      /** With `virtualize`, `serverSide` and `totalRows`: where in the whole the first of the rows passed in is (0-based). The table makes room for the rows that are not there, and `onVirtualRangeChange` says which to pass in as it is scrolled. `useVirtualRows` does this for rows held in memory. */
+      rowOffset?: number | `${number}`;
       selectable?: boolean | '' | 'true' | 'false';
       /** The rows passed in are the current page, already sorted and filtered by the server: the table shows them as they are and still reports sort, filter and page changes for you to fetch the next set. Use with `totalRows`. */
       serverSide?: boolean | '' | 'true' | 'false';
