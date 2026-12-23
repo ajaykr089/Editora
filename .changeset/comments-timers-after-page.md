@@ -1,4 +1,5 @@
 ---
+"@editora/comments": patch
 "@editora/plugins": patch
 ---
 
