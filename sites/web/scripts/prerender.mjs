@@ -26,8 +26,15 @@ const template = readFileSync(join(client, "index.html"), "utf8");
 const manifest = JSON.parse(
   readFileSync(join(client, ".vite/manifest.json"), "utf8"),
 );
-const { render, routes, notFound, playgroundCounts, faqs, componentsData } =
-  await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
+const {
+  render,
+  routes,
+  notFound,
+  playgroundCounts,
+  faqs,
+  markdownFaqs,
+  componentsData,
+} = await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
 
 const esc = (s) =>
   String(s)
@@ -141,6 +148,15 @@ const GITHUB = "https://github.com/ajaykr089/Editora";
 // ends in a slash: canonicals, og:url, JSON-LD and the sitemap must not name a redirect.
 const abs = (path) => (path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}/`);
 
+const faqPage = (list) => ({
+  "@type": "FAQPage",
+  mainEntity: list.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+});
+
 // Structured data per page (schema.org JSON-LD), built from the same data the pages render.
 function structuredDataFor(route, meta) {
   const url = abs(route.path);
@@ -192,14 +208,7 @@ function structuredDataFor(route, meta) {
       license: "https://opensource.org/licenses/MIT",
       targetProduct: { "@id": `${SITE_URL}/#software` },
     };
-    const faq = {
-      "@type": "FAQPage",
-      mainEntity: faqs(meta.editorKb).map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    };
+    const faq = faqPage(faqs(meta.editorKb));
     return {
       "@context": "https://schema.org",
       "@graph": [website, org, app, code, faq],
@@ -242,7 +251,31 @@ function structuredDataFor(route, meta) {
       })),
     };
   }
-  return { "@context": "https://schema.org", "@graph": [website, page] };
+  const graph = [website, page];
+  if (route.path === "/markdown") {
+    graph.push(
+      {
+        "@type": "WebApplication",
+        "@id": `${url}#app`,
+        name: "Editora WYSIWYG Markdown editor",
+        url,
+        description: route.description,
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "Any (browser)",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        featureList: [
+          "WYSIWYG and Markdown source editing",
+          "Live preview",
+          "Tables, task lists, footnotes and LaTeX math",
+          "Export to .md, HTML and PDF",
+        ],
+      },
+      faqPage(markdownFaqs),
+    );
+  }
+  return { "@context": "https://schema.org", "@graph": graph };
 }
 
 function head(route, isNotFound) {

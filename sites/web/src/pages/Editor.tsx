@@ -143,7 +143,8 @@ export default function EditorPage() {
         <p className="lede">
           Pick a preset and the editor reloads with those plugins and keeps your
           text. Each size is what that preset adds to a page, gzipped, measured
-          when this site was built.
+          when this site was built. Prefer Markdown?{" "}
+          <a href="/markdown/">Try the Markdown editor</a>.
         </p>
       </header>
 

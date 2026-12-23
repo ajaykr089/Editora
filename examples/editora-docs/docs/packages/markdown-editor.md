@@ -9,6 +9,8 @@ keywords: [editora, markdown, markdown-editor, react, preview, footnotes, math, 
 A markdown editor for React, built on the Editora editor. You write markdown in a code editor with the Editora
 toolbar and shortcuts, next to a live, sanitised preview, and the value you read and write is the markdown itself.
 
+[Try the WYSIWYG Markdown editor online](https://editorakit.dev/markdown/): write a document and download it as a `.md` file.
+
 ## Install
 
 ```bash

@@ -68,6 +68,12 @@ export default function Privacy() {
             Site preferences, such as the light or dark theme. They stay in your
             browser&apos;s own storage.
           </li>
+          <li>
+            Documents you write in the{" "}
+            <a href="/markdown/">Markdown editor</a>. They stay in your
+            browser&apos;s own storage until you delete them there or clear this
+            site&apos;s data. We never receive them.
+          </li>
         </ul>
       </section>
 
@@ -75,7 +81,8 @@ export default function Privacy() {
         <h2 id="ads">Advertising</h2>
         <p>
           editorakit.dev uses Google AdSense, so its pages load Google&apos;s
-          ads script and may show ads. {docsHost} does not. Loading the script
+          ads script and may show ads. The Markdown editor page and {docsHost}{" "}
+          do not. Loading the script
           sends Google your IP address, your browser type and the page you are
           on.
         </p>

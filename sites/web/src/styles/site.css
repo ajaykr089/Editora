@@ -332,12 +332,20 @@ body::before {
   text-decoration-skip-ink: none;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .search-trigger {
     min-width: 0;
   }
   .search-trigger .label {
     display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .site-header .frame {
+    gap: 14px;
+  }
+  .nav-main a {
+    padding-inline: 7px;
   }
 }
 @media (max-width: 900px) {
