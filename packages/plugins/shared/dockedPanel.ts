@@ -1,6 +1,7 @@
 import { focusPanel } from './dialogHelpers';
 import { createStyleElement } from './injectedStyles';
 import { deepActiveElement } from './shadowSelection';
+import { followTheme, UI_ICONS } from './uiKit';
 
 /**
  * A panel that sits beside the text, for plugins that list things found in the document.
@@ -21,9 +22,6 @@ const MIN_HEIGHT = 240;
 const EDITOR_PARTS =
   ':is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar, .editora-statusbar-container)';
 
-const CLOSE_ICON =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-
 const CSS = `
   .rte-docked-panel, .rte-docked-panel * { box-sizing: border-box; }
   .rte-docked-panel [hidden] { display: none !important; }
@@ -32,9 +30,9 @@ const CSS = `
     position: absolute;
     inset: 0 0 0 auto;
     width: 340px;
-    background: var(--rte-color-bg-primary, #ffffff);
-    color: var(--rte-color-text-primary, #111827);
-    border-left: 1px solid var(--rte-color-border-light, #e5e7eb);
+    background: var(--rte-ui-bg);
+    color: var(--rte-ui-text);
+    border-left: 1px solid var(--rte-ui-line);
     font: 13px/1.45 var(--rte-font-family-base, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
     text-align: left;
     /* Above the editor's sticky toolbar (z-index 100). */
@@ -65,7 +63,7 @@ const CSS = `
     width: 100%;
     height: min(60vh, 480px);
     border-left: 0;
-    border-top: 1px solid var(--rte-color-border, #d1d5db);
+    border-top: 1px solid var(--rte-ui-line-strong);
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.22);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -92,19 +90,19 @@ const CSS = `
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--rte-color-text-secondary, #475569);
+    color: var(--rte-ui-muted);
     cursor: pointer;
   }
-  .rte-docked-close:hover { background: var(--rte-color-bg-hover, #f1f5f9); color: var(--rte-color-text-primary, #0f172a); }
+  .rte-docked-close:hover { background: var(--rte-ui-hover); color: var(--rte-ui-text); }
   .rte-docked-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; overscroll-behavior: contain; }
   .rte-docked-footer {
     padding: 10px 16px;
-    border-top: 1px solid var(--rte-color-border-light, #e5e7eb);
-    color: var(--rte-color-text-secondary, #475569);
+    border-top: 1px solid var(--rte-ui-line);
+    color: var(--rte-ui-muted);
     font-size: 12px;
   }
   .rte-docked-panel :is(button, input, textarea, select, [tabindex]):focus-visible {
-    outline: 2px solid var(--rte-color-border-focus, #2563eb);
+    outline: 2px solid var(--rte-ui-accent-line, #2563eb);
     outline-offset: 1px;
   }
 
@@ -139,6 +137,7 @@ export interface DockedPanelOptions {
 }
 
 const openPanels = new WeakMap<HTMLElement, DockedPanel>();
+const sheets = new Set<DockedPanel>();
 
 export function editorRootOf(node: HTMLElement): HTMLElement {
   return node.closest<HTMLElement>(EDITOR_SELECTOR) ?? node.parentElement ?? node;
@@ -176,7 +175,7 @@ export function openDockedPanel({ content, className, title, onClose }: DockedPa
   closeButton.className = 'rte-docked-close';
   closeButton.setAttribute('aria-label', `Close ${title}`);
   closeButton.title = 'Close';
-  closeButton.innerHTML = CLOSE_ICON;
+  closeButton.innerHTML = UI_ICONS.close;
   header.append(heading, closeButton);
   const body = document.createElement('div');
   body.className = 'rte-docked-body';
@@ -190,6 +189,7 @@ export function openDockedPanel({ content, className, title, onClose }: DockedPa
   const positioned = window.getComputedStyle(root).position !== 'static';
   if (!positioned) root.style.position = 'relative';
   root.appendChild(element);
+  const stopFollowing = followTheme(element, content);
 
   const scroller = scrollParentOf(root);
   const layOut = () => {
@@ -203,6 +203,10 @@ export function openDockedPanel({ content, className, title, onClose }: DockedPa
     const layout = rect.width > 0 && rect.width < SIDE_MIN_WIDTH ? 'sheet' : 'side';
     if (root.getAttribute('data-rte-docked') !== layout) root.setAttribute('data-rte-docked', layout);
     element.setAttribute('data-layout', layout);
+    // Two editors' sheets would lie on top of each other at the bottom of the screen.
+    if (layout === 'sheet') for (const other of [...sheets]) if (other !== panel) other.close();
+    if (layout === 'sheet') sheets.add(panel);
+    else sheets.delete(panel);
     element.style.left = layout === 'sheet' ? `${Math.max(0, rect.left)}px` : '';
     element.style.width = layout === 'sheet' ? `${Math.min(rect.width, window.innerWidth)}px` : '';
     const frame = scroller?.getBoundingClientRect();
@@ -225,11 +229,13 @@ export function openDockedPanel({ content, className, title, onClose }: DockedPa
       closed = true;
       const hadFocus = element.contains(deepActiveElement());
       observer?.disconnect();
+      stopFollowing();
       window.removeEventListener('resize', layOut);
       window.removeEventListener('scroll', layOut, true);
       element.remove();
       root.removeAttribute('data-rte-docked');
       if (!positioned) root.style.removeProperty('position');
+      sheets.delete(panel);
       if (openPanels.get(root) === panel) openPanels.delete(root);
       onClose?.();
       if (hadFocus) content.focus({ preventScroll: true });

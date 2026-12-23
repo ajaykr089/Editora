@@ -1,8 +1,6 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
-import { mountOverlay } from '../../shared/overlayHost';
-import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -28,10 +26,9 @@ let selectionRange: Range | null = null;
 let selectionText = '';
 let isEditingLink = false;
 let editingLinkElement: HTMLAnchorElement | null = null;
-const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
 const ALLOWED_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:', 'sms:', 'ftp:']);
-const LINK_URL_HINT = 'Enter a valid URL, e.g. https://example.com, /page, #section or mailto:name@example.com';
+const LINK_URL_HINT = 'Enter an address such as https://example.com, /page, #section or mailto:name@example.com';
 
 /**
  * Validate and normalise what the user typed into the URL field.
@@ -44,8 +41,8 @@ const LINK_URL_HINT = 'Enter a valid URL, e.g. https://example.com, /page, #sect
  */
 const normalizeLinkUrl = (raw: string): { url: string } | { error: string } => {
   const value = raw.trim();
-  if (!value) return { error: 'Please enter a URL.' };
-  if (/\s/.test(value)) return { error: 'The URL cannot contain spaces.' };
+  if (!value) return { error: 'Enter an address.' };
+  if (/\s/.test(value)) return { error: 'An address cannot contain spaces.' };
 
   // In-page, site-relative and relative links.
   if (/^(#|\/(?!\/)|\?|\.{1,2}\/)/.test(value)) return { url: value };
@@ -121,93 +118,6 @@ const findContentElement = (element: HTMLElement | null): HTMLElement | null => 
     current = current.parentElement;
   }
   return null;
-};
-
-const isDarkThemeFromRange = (range: Range | null): boolean => {
-  if (range) {
-    const startNode = range.startContainer;
-    const startElement = startNode.nodeType === Node.ELEMENT_NODE
-      ? (startNode as HTMLElement)
-      : startNode.parentElement;
-    if (startElement?.closest(DARK_THEME_SELECTOR)) return true;
-  }
-
-  const active = document.activeElement as HTMLElement | null;
-  if (active?.closest(DARK_THEME_SELECTOR)) return true;
-
-  return document.body.matches(DARK_THEME_SELECTOR) || document.documentElement.matches(DARK_THEME_SELECTOR);
-};
-
-const injectLinkDialogStyles = (): void => {
-  if (document.getElementById('rte-link-dialog-theme-styles')) return;
-
-  const style = createStyleElement();
-  style.id = 'rte-link-dialog-theme-styles';
-  style.textContent = `
-    .link-dialog-overlay.rte-theme-dark .link-dialog {
-      background: var(--editora-page-menu, #1f2937) !important;
-      border: 1px solid var(--editora-page-field-border, #4b5563) !important;
-      color: var(--editora-page-text, #e2e8f0) !important;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .link-dialog-header {
-      border-bottom-color: var(--editora-page-border, #3b4657) !important;
-      background: var(--editora-page-menu, #222d3a) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .link-dialog-header h3,
-    .link-dialog-overlay.rte-theme-dark label {
-      color: var(--editora-page-text, #e2e8f0) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .link-dialog-close {
-      color: var(--editora-page-text-muted, #94a3b8) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .link-dialog-close:hover {
-      background: var(--editora-page-button, #334155) !important;
-      color: var(--editora-page-text, #f8fafc) !important;
-      border-radius: 4px;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .link-dialog-footer {
-      border-top-color: var(--editora-page-border, #3b4657) !important;
-      background: var(--editora-page-menu, #222d3a) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark input[type='text'],
-    .link-dialog-overlay.rte-theme-dark input[type='url'] {
-      background: var(--editora-page-content, #111827) !important;
-      border-color: var(--editora-page-field-border, #4b5563) !important;
-      color: var(--editora-page-text, #e2e8f0) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark input[type='text']::placeholder,
-    .link-dialog-overlay.rte-theme-dark input[type='url']::placeholder {
-      color: var(--editora-page-text-muted, #94a3b8) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .btn-cancel {
-      background: var(--editora-page-button, #334155) !important;
-      border-color: var(--editora-page-field-border, #4b5563) !important;
-      color: var(--editora-page-text, #e2e8f0) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .btn-cancel:hover {
-      background: var(--editora-page-button, #475569) !important;
-      border-color: var(--editora-page-field-border, #64748b) !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .btn-submit {
-      background: #2563eb !important;
-    }
-
-    .link-dialog-overlay.rte-theme-dark .btn-submit:hover {
-      background: #2563eb !important;
-    }
-  `;
-  document.head.appendChild(style);
 };
 
 /**
@@ -341,123 +251,48 @@ const handleInsertLink = (linkData: LinkData): void => {
 /**
  * Create and show link dialog
  */
-const showLinkDialog = (
-  initialData: Partial<LinkData> & { isEditing?: boolean },
-  isDarkTheme: boolean
-): void => {
+const showLinkDialog = (initialData: Partial<LinkData> & { isEditing?: boolean }, source: Element | null): void => {
   document.querySelectorAll('.link-dialog-overlay').forEach((el) => el.remove());
 
-  injectLinkDialogStyles();
-
-  // Create overlay
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'link-dialog-overlay';
-  if (isDarkTheme) overlay.classList.add('rte-theme-dark');
-  overlay.style.cssText = `
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10000;
-  `;
-
-  // Create dialog
-  const dialog = document.createElement('div');
-  dialog.className = 'link-dialog';
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'link-dialog-title');
-  dialog.style.cssText = `
-    background: white;
-    color: #1f2937;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    border-radius: 8px;
-    width: 500px;
-    max-width: 90%;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  `;
-
-  // Dialog HTML
-  dialog.innerHTML = `
-    <div class="link-dialog-header" style="padding: 16px 20px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
-      <h3 id="link-dialog-title" style="margin: 0; font-size: 18px;">${initialData.isEditing ? 'Edit Link' : 'Insert Link'}</h3>
-      <button type="button" class="link-dialog-close" aria-label="Close" style="background: none; border: none; font-size: 24px; cursor: pointer; padding: 0; width: 30px; height: 30px;">×</button>
+  const editing = !!initialData.isEditing;
+  const ui = createUiDialog({ source, title: editing ? 'Edit Link' : 'Insert Link', name: 'link-dialog', dialogClass: 'link-dialog', width: 460 });
+  ui.body.innerHTML = `
+    <div class="rte-ui-field">
+      <label for="link-text">Text</label>
+      <input id="link-text" class="rte-ui-input" type="text" autocomplete="off">
     </div>
-    <form id="link-form" novalidate>
-      <div class="link-dialog-body" style="padding: 20px;">
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label for="link-text" style="display: block; margin-bottom: 6px; font-weight: 500;">Link Text:</label>
-          <input
-            id="link-text"
-            type="text"
-            placeholder="Enter link text"
-            style="width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; line-height: 1.45; box-sizing: border-box;"
-          />
-        </div>
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label for="link-url" style="display: block; margin-bottom: 6px; font-weight: 500;">URL:</label>
-          <input
-            id="link-url"
-            type="text"
-            inputmode="url"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="https://example.com"
-            aria-describedby="link-url-error"
-            style="width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; line-height: 1.45; box-sizing: border-box;"
-          />
-          <div id="link-url-error" role="alert" hidden style="margin-top: 4px; font-size: 12px; color: #c62828;"></div>
-        </div>
-        <div class="form-group" style="margin-bottom: 16px;">
-          <label for="link-title" style="display: block; margin-bottom: 6px; font-weight: 500;">Title (optional):</label>
-          <input
-            id="link-title"
-            type="text"
-            placeholder="Link tooltip text"
-            style="width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; line-height: 1.45; box-sizing: border-box;"
-          />
-        </div>
-        <div class="form-group" style="margin-bottom: 0;">
-          <label style="display: flex; align-items: center; cursor: pointer;">
-            <input
-              id="link-target"
-              type="checkbox"
-              ${initialData.target === '_blank' ? 'checked' : ''}
-              style="margin-right: 8px;"
-            />
-            Open in new window/tab
-          </label>
-        </div>
-      </div>
-      <div class="link-dialog-footer" style="padding: 12px 20px; border-top: 1px solid #ddd; display: flex; justify-content: flex-end; gap: 10px;">
-        ${initialData.isEditing ? '<button type="button" class="btn-remove" style="padding: 8px 16px; border: 1px solid #dc3545; background: white; color: #dc3545; border-radius: 4px; cursor: pointer; margin-right: auto;">Remove Link</button>' : ''}
-        <button type="button" class="btn-cancel" style="padding: 8px 16px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;">Cancel</button>
-        <button type="submit" class="btn-submit" style="padding: 8px 16px; border: none; background: #0069d9; color: white; border-radius: 4px; cursor: pointer;">
-          ${initialData.isEditing ? 'Update Link' : 'Insert Link'}
-        </button>
-      </div>
-    </form>
-  `;
+    <div class="rte-ui-field">
+      <label for="link-url">Address</label>
+      <input id="link-url" class="rte-ui-input" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://example.com" aria-describedby="link-url-error">
+      <p id="link-url-error" class="rte-ui-error-text" role="alert" hidden></p>
+    </div>
+    <div class="rte-ui-field">
+      <label for="link-title">Tooltip (optional)</label>
+      <input id="link-title" class="rte-ui-input" type="text" autocomplete="off">
+    </div>
+    <label class="rte-ui-check"><input id="link-target" type="checkbox"> Open in a new tab</label>`;
+  ui.footer.innerHTML = `
+    ${editing ? '<button type="button" class="rte-ui-button btn-remove" style="margin-right: auto;">Remove Link</button>' : ''}
+    <button type="button" class="rte-ui-button btn-cancel">Cancel</button>
+    <button type="submit" class="rte-ui-button primary btn-submit">${editing ? 'Update Link' : 'Insert Link'}</button>`;
 
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
+  // Around the fields and the buttons, so that Enter in a field is the main button.
+  const form = document.createElement('form');
+  form.id = 'link-form';
+  form.noValidate = true;
+  form.style.display = 'contents';
+  form.append(ui.body, ui.footer);
+  ui.dialog.append(form);
 
-  // Get form elements
-  const form = dialog.querySelector('#link-form') as HTMLFormElement;
-  const textInput = dialog.querySelector('#link-text') as HTMLInputElement;
-  const urlInput = dialog.querySelector('#link-url') as HTMLInputElement;
-  const titleInput = dialog.querySelector('#link-title') as HTMLInputElement;
-  const targetCheckbox = dialog.querySelector('#link-target') as HTMLInputElement;
-  const closeBtn = dialog.querySelector('.link-dialog-close') as HTMLButtonElement;
-  const cancelBtn = dialog.querySelector('.btn-cancel') as HTMLButtonElement;
-  const removeBtn = dialog.querySelector('.btn-remove') as HTMLButtonElement | null;
-  const urlError = dialog.querySelector('#link-url-error') as HTMLElement;
+  const textInput = form.querySelector('#link-text') as HTMLInputElement;
+  const urlInput = form.querySelector('#link-url') as HTMLInputElement;
+  const titleInput = form.querySelector('#link-title') as HTMLInputElement;
+  const targetCheckbox = form.querySelector('#link-target') as HTMLInputElement;
+  const cancelBtn = form.querySelector('.btn-cancel') as HTMLButtonElement;
+  const removeBtn = form.querySelector('.btn-remove') as HTMLButtonElement | null;
+  const urlError = form.querySelector('#link-url-error') as HTMLElement;
+  const closeDialog = ui.close;
+  targetCheckbox.checked = initialData.target === '_blank';
 
   // Link text/URL/title come from the document, so assign them as properties instead
   // of interpolating into the markup above (a quote in a title used to break out of
@@ -471,21 +306,6 @@ const showLinkDialog = (
     urlInput.removeAttribute('aria-invalid');
   });
 
-  // Close dialog function
-  const handleEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeDialog();
-  };
-
-  const closeDialog = () => {
-    document.removeEventListener('keydown', handleEscape, true);
-    overlay.remove();
-  };
-
-  // Event listeners
-  closeBtn.addEventListener('click', closeDialog);
   cancelBtn.addEventListener('click', closeDialog);
   removeBtn?.addEventListener('click', () => {
     // Unwrap editingLinkElement directly rather than relying on document.execCommand('unlink')
@@ -512,10 +332,6 @@ const showLinkDialog = (
     editingLinkElement = null;
     closeDialog();
   });
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeDialog();
-  });
-  document.addEventListener('keydown', handleEscape, true);
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -539,10 +355,10 @@ const showLinkDialog = (
     closeDialog();
   });
 
-  // Focus first input
+  ui.open();
   // With the text already there (taken from the selection, or an existing link's), the URL is what is left to
   // type: focusing the text field sent the URL into the text.
-  setTimeout(() => (textInput.value.trim() ? urlInput : textInput).focus(), 100);
+  (textInput.value.trim() ? urlInput : textInput).focus();
 };
 
 /**
@@ -554,7 +370,6 @@ export const openLinkDialog = (): boolean => {
 
   const range = selection.getRangeAt(0).cloneRange();
   selectionRange = range;
-  const isDarkTheme = isDarkThemeFromRange(range);
 
   const selectedText = selection.toString() || '';
   selectionText = selectedText;
@@ -579,7 +394,7 @@ export const openLinkDialog = (): boolean => {
       target: (linkElement.target as '_blank' | '_self') || '_self',
       title: linkElement.title || '',
       isEditing: true
-    }, isDarkTheme);
+    }, startElement);
   } else {
     // Insert mode
     isEditingLink = false;
@@ -589,7 +404,7 @@ export const openLinkDialog = (): boolean => {
       url: '',
       target: '_self',
       isEditing: false
-    }, isDarkTheme);
+    }, startElement);
   }
 
   return true;

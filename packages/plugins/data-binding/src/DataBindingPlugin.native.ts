@@ -1,9 +1,8 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { DEFAULT_DATE_FORMAT, formatValue, getPathValue, type DataBindingFormat, type DataBindingTokenConfig } from './values';
 import { notify } from '../../shared/notify';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -99,9 +98,9 @@ interface DataCacheEntry {
 const defaultLabels: Required<DataBindingLabels> = {
   dialogTitleInsert: 'Insert Data Binding',
   dialogTitleEdit: 'Edit Data Binding',
-  keyLabel: 'Data Key',
+  keyLabel: 'Field',
   keyPlaceholder: 'user.firstName',
-  fallbackLabel: 'Fallback Text',
+  fallbackLabel: 'Text when there is no value',
   fallbackPlaceholder: 'Guest',
   formatLabel: 'Format',
   currencyLabel: 'Currency',
@@ -182,13 +181,6 @@ function isThemeDarkFromElement(element: Element | null): boolean {
   );
 }
 
-function shouldUseDarkTheme(editor: HTMLElement): boolean {
-  const root = resolveEditorRoot(editor);
-  if (isThemeDarkFromElement(root)) return true;
-  const scoped = root.closest('[data-theme], [theme], .dark, .editora-theme-dark, .rte-theme-dark');
-  if (isThemeDarkFromElement(scoped)) return true;
-  return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
 
 function resolveEditorFromContext(
   context?: { editorElement?: unknown; contentElement?: unknown },
@@ -310,113 +302,6 @@ function ensureStylesInjected(): void {
       color: #991b1b;
     }
 
-    .rte-data-binding-dialog-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 2147483646;
-      background: rgba(15, 23, 42, 0.54);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .rte-data-binding-dialog {
-      width: min(560px, 96vw);
-      max-height: min(86vh, 720px);
-      border: 1px solid #dbe3ec;
-      border-radius: 8px;
-      background: #ffffff;
-      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.26);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .rte-data-binding-header,
-    .rte-data-binding-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
-    .rte-data-binding-footer {
-      justify-content: flex-end;
-      border-bottom: 0;
-      border-top: 1px solid #e2e8f0;
-    }
-
-    .rte-data-binding-title {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .rte-data-binding-body {
-      padding: 14px;
-      overflow: auto;
-      display: grid;
-      gap: 12px;
-      grid-template-columns: 1fr;
-    }
-
-    .rte-data-binding-field {
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-data-binding-field label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-    }
-
-    .rte-data-binding-field input,
-    .rte-data-binding-field select {
-      width: 100%;
-      min-height: 36px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 13px;
-      line-height: 1.4;
-      color: #0f172a;
-      background: #ffffff;
-      box-sizing: border-box;
-    }
-
-    .rte-data-binding-help {
-      margin: 0;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .rte-data-binding-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      min-height: 34px;
-      padding: 6px 12px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .rte-data-binding-btn-primary {
-      background: #2563eb;
-      border-color: #2563eb;
-      color: #ffffff;
-    }
-
-    .rte-data-binding-btn-primary:hover {
-      background: #1d4ed8;
-    }
-
     .rte-toolbar-group-items.data-binding,
     .editora-toolbar-group-items.data-binding {
       display: flex;
@@ -443,36 +328,24 @@ function ensureStylesInjected(): void {
       border-right: 0;
     }
 
-    .rte-data-binding-btn:focus-visible,
-    .rte-data-binding-field input:focus-visible,
-    .rte-data-binding-field select:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding {
+    ${DARK_THEME_SELECTOR} .rte-data-binding {
       background: linear-gradient(180deg, #3b0764 0%, #2e1065 100%);
       border-color: #a78bfa;
       color: #ede9fe;
     }
 
-    ${DARK_THEME_SELECTOR} .rte-data-binding::before,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding::before {
+    ${DARK_THEME_SELECTOR} .rte-data-binding::before {
       background: rgba(167, 139, 250, 0.22);
       color: #ddd6fe;
     }
 
-    ${DARK_THEME_SELECTOR} .rte-data-binding.rte-data-binding-preview,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding.rte-data-binding-preview {
+    ${DARK_THEME_SELECTOR} .rte-data-binding.rte-data-binding-preview {
       background: #064e3b;
       border-color: #10b981;
       color: #d1fae5;
     }
 
-    ${DARK_THEME_SELECTOR} .rte-data-binding.rte-data-binding-missing,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding.rte-data-binding-missing {
+    ${DARK_THEME_SELECTOR} .rte-data-binding.rte-data-binding-missing {
       background: #7f1d1d;
       border-color: #ef4444;
       color: #fee2e2;
@@ -491,49 +364,6 @@ function ensureStylesInjected(): void {
       border-right-color: #566275;
     }
 
-    ${DARK_THEME_SELECTOR} .rte-data-binding-dialog,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-dialog {
-      background: var(--editora-page-menu, #1f2937);
-      border-color: var(--editora-page-border, #334155);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding-header,
-    ${DARK_THEME_SELECTOR} .rte-data-binding-footer,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-footer {
-      background: var(--editora-page-content, #111827);
-      border-color: var(--editora-page-border, #334155);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding-title,
-    ${DARK_THEME_SELECTOR} .rte-data-binding-field label,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-title,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field label {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding-help,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-help {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding-field input,
-    ${DARK_THEME_SELECTOR} .rte-data-binding-field select,
-    ${DARK_THEME_SELECTOR} .rte-data-binding-btn,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field input,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-field select,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-data-binding-btn-primary,
-    .${DIALOG_OVERLAY_CLASS}.rte-data-binding-theme-dark .rte-data-binding-btn-primary {
-      background: #2563eb;
-      border-color: #2563eb;
-      color: #ffffff;
-    }
   `;
 
   document.head.appendChild(style);
@@ -922,41 +752,34 @@ function openDataBindingDialog(
   const labels = options.labels;
   const seed = targetToken ? extractTokenConfig(targetToken, options) : normalizeTokenConfig(initialArgs || {}, options);
 
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = DIALOG_OVERLAY_CLASS;
-  if (shouldUseDarkTheme(editor)) {
-    overlay.classList.add('rte-data-binding-theme-dark');
-  }
-
-  const dialog = document.createElement('section');
-  dialog.className = 'rte-data-binding-dialog';
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'rte-data-binding-dialog-title');
-  dialog.innerHTML = `
-    <header class="rte-data-binding-header">
-      <h2 id="rte-data-binding-dialog-title" class="rte-data-binding-title">${escapeHtml(
-        mode === 'edit' ? labels.dialogTitleEdit : labels.dialogTitleInsert,
-      )}</h2>
-      <button type="button" class="rte-data-binding-btn" data-action="cancel" aria-label="${escapeHtml(labels.cancelText)}">✕</button>
-    </header>
-    <div class="rte-data-binding-body">
-      <div class="rte-data-binding-field">
+  const ui = createUiDialog({
+    source: editor,
+    title: mode === 'edit' ? labels.dialogTitleEdit : labels.dialogTitleInsert,
+    name: 'rte-data-binding-dialog',
+    dialogClass: 'rte-data-binding-dialog',
+    onClosed: () => {
+      activeDialogState = null;
+      editor.focus({ preventScroll: true });
+    },
+  });
+  const { dialog } = ui;
+  const closeDialog = ui.close;
+  ui.body.innerHTML = `
+      <div class="rte-ui-field rte-data-binding-field">
         <label for="rte-data-binding-key">${escapeHtml(labels.keyLabel)}</label>
-        <input id="rte-data-binding-key" class="rte-data-binding-key" type="text" value="${escapeHtml(seed.key)}" placeholder="${escapeHtml(
+        <input id="rte-data-binding-key" class="rte-ui-input rte-data-binding-key" type="text" value="${escapeHtml(seed.key)}" placeholder="${escapeHtml(
           labels.keyPlaceholder,
         )}" />
       </div>
-      <div class="rte-data-binding-field">
+      <div class="rte-ui-field rte-data-binding-field">
         <label for="rte-data-binding-fallback">${escapeHtml(labels.fallbackLabel)}</label>
-        <input id="rte-data-binding-fallback" class="rte-data-binding-fallback" type="text" value="${escapeHtml(
+        <input id="rte-data-binding-fallback" class="rte-ui-input rte-data-binding-fallback" type="text" value="${escapeHtml(
           seed.fallback || '',
         )}" placeholder="${escapeHtml(labels.fallbackPlaceholder)}" />
       </div>
-      <div class="rte-data-binding-field">
+      <div class="rte-ui-field rte-data-binding-field">
         <label for="rte-data-binding-format">${escapeHtml(labels.formatLabel)}</label>
-        <select id="rte-data-binding-format" class="rte-data-binding-format">
+        <select id="rte-data-binding-format" class="rte-ui-input rte-data-binding-format">
           <option value="text" ${seed.format === 'text' ? 'selected' : ''}>Text</option>
           <option value="number" ${seed.format === 'number' ? 'selected' : ''}>Number</option>
           <option value="currency" ${seed.format === 'currency' ? 'selected' : ''}>Currency</option>
@@ -964,22 +787,19 @@ function openDataBindingDialog(
           <option value="json" ${seed.format === 'json' ? 'selected' : ''}>JSON</option>
         </select>
       </div>
-      <div class="rte-data-binding-field">
+      <div class="rte-ui-field rte-data-binding-field">
         <label for="rte-data-binding-currency">${escapeHtml(labels.currencyLabel)}</label>
-        <input id="rte-data-binding-currency" class="rte-data-binding-currency" type="text" maxlength="3" value="${escapeHtml(
+        <input id="rte-data-binding-currency" class="rte-ui-input rte-data-binding-currency" type="text" maxlength="3" value="${escapeHtml(
           seed.currency || 'USD',
         )}" placeholder="${escapeHtml(labels.currencyPlaceholder)}" />
       </div>
-      <p class="rte-data-binding-help">Use dot paths like <code>user.name</code> or <code>order.total</code>.</p>
-    </div>
-    <footer class="rte-data-binding-footer">
-      <button type="button" class="rte-data-binding-btn" data-action="cancel">${escapeHtml(labels.cancelText)}</button>
-      <button type="button" class="rte-data-binding-btn rte-data-binding-btn-primary" data-action="save">${escapeHtml(labels.saveText)}</button>
-    </footer>
+      <p class="rte-ui-help rte-data-binding-help">A dot reaches a value inside another, such as <code>user.name</code> or <code>order.total</code>.</p>
   `;
-
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button rte-data-binding-btn" data-action="cancel">${escapeHtml(labels.cancelText)}</button>
+    <button type="button" class="rte-ui-button primary rte-data-binding-btn rte-data-binding-btn-primary" data-action="save">${escapeHtml(labels.saveText)}</button>
+  `;
+  ui.open();
 
   const keyInput = dialog.querySelector<HTMLInputElement>('.rte-data-binding-key');
   const fallbackInput = dialog.querySelector<HTMLInputElement>('.rte-data-binding-fallback');
@@ -990,59 +810,11 @@ function openDataBindingDialog(
     const isCurrency = formatInput?.value === 'currency';
     const currencyField = currencyInput?.closest('.rte-data-binding-field') as HTMLElement | null;
     if (!currencyField) return;
-    currencyField.style.display = isCurrency ? 'grid' : 'none';
+    currencyField.hidden = !isCurrency;
   };
 
   updateCurrencyVisibility();
   formatInput?.addEventListener('change', updateCurrencyVisibility);
-
-  const closeDialog = () => {
-    overlay.removeEventListener('click', onOverlayClick);
-    overlay.removeEventListener('keydown', onDialogKeyDown, true);
-    document.removeEventListener('keydown', onDocumentEscape, true);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    activeDialogState = null;
-    editor.focus({ preventScroll: true });
-  };
-
-  const onDocumentEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeDialog();
-  };
-
-  const onOverlayClick = (event: MouseEvent) => {
-    if (event.target === overlay) {
-      closeDialog();
-    }
-  };
-
-  const trapFocus = (event: KeyboardEvent) => {
-    // The shared dialog handler has usually moved the focus already.
-    if (event.key !== 'Tab' || event.defaultPrevented) return;
-
-    const focusable = Array.from(
-      dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
-    );
-
-    if (focusable.length === 0) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement as HTMLElement | null;
-
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-      return;
-    }
-
-    if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
 
   const saveDialog = () => {
     const key = (keyInput?.value || '').trim();
@@ -1085,20 +857,11 @@ function openDataBindingDialog(
     if (previewEnabledByEditor.get(editor)) void applyPreviewState(editor, options, true);
   };
 
-  const onDialogKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-
-    trapFocus(event);
-
-    if (event.key === 'Enter' && !event.shiftKey && event.target instanceof HTMLInputElement) {
-      event.preventDefault();
-      saveDialog();
-    }
-  };
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    saveDialog();
+  });
 
   dialog.addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null;
@@ -1112,10 +875,6 @@ function openDataBindingDialog(
       saveDialog();
     }
   });
-
-  overlay.addEventListener('click', onOverlayClick);
-  overlay.addEventListener('keydown', onDialogKeyDown, true);
-  document.addEventListener('keydown', onDocumentEscape, true);
 
   activeDialogState = { cleanup: closeDialog };
   keyInput?.focus();

@@ -124,7 +124,7 @@ describe('confirmAction', () => {
     editor.classList.add('editora-theme-dark');
     void confirmAction('Go ahead?', { context: editor });
     await settle();
-    expect(overlay().classList.contains('rte-confirm-dark')).toBe(true);
+    expect(overlay().getAttribute('data-rte-ui')).toBe('dark');
   });
 
   it('stops listening for Escape once it has closed', async () => {

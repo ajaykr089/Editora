@@ -2,7 +2,8 @@ import { getInsertionBlock, isEmptyParagraph } from '../../shared/blockPlacement
 import { BLOCK_ELEMENTS } from '../../shared/blockText';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
-import { mountOverlay } from '../../shared/overlayHost';
+import { dockPanel, undockPanel } from '../../shared/panelDock';
+import { countOf } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -42,6 +43,7 @@ export interface BlocksLibraryItemInput {
 
 export interface BlocksLibraryLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   searchLabel?: string;
   searchPlaceholder?: string;
@@ -139,25 +141,25 @@ interface BlocksLibraryEditorState {
 }
 
 const defaultLabels: Required<BlocksLibraryLabels> = {
-  panelTitle: 'Blocks Library',
-  panelAriaLabel: 'Blocks library panel',
+  panelTitle: 'Blocks',
+  panelAriaLabel: 'Blocks panel',
   searchLabel: 'Search blocks',
-  searchPlaceholder: 'Search by name, category, or keyword',
+  searchPlaceholder: 'Name, category or keyword',
   categoryLabel: 'Category',
   allCategoriesText: 'All categories',
-  recentHeading: 'Recent inserts',
-  insertText: 'Insert Selected',
+  recentHeading: 'Recent',
+  insertText: 'Insert block',
   closeText: 'Close',
-  noResultsText: 'No matching blocks found.',
+  noResultsText: 'No blocks match.',
   notSetUpText: 'No blocks have been set up for this editor.',
-  summaryPrefix: 'Blocks',
-  loadingText: 'Loading blocks...',
-  loadErrorText: 'Unable to load blocks right now.',
-  readonlyMessage: 'Editor is read-only. Block insertion is disabled.',
-  shortcutText: 'Shortcut: Ctrl/Cmd+Alt+Shift+B (panel)',
-  helperText: 'Use Arrow keys to move through blocks, Enter to insert, Esc to close.',
-  lastInsertedPrefix: 'Last inserted',
-  resultsListLabel: 'Block results',
+  summaryPrefix: '',
+  loadingText: 'Loading blocks…',
+  loadErrorText: 'The blocks could not be loaded.',
+  readonlyMessage: 'The document is read-only, so blocks cannot be inserted.',
+  shortcutText: '',
+  helperText: '',
+  lastInsertedPrefix: 'Inserted',
+  resultsListLabel: 'Blocks',
 };
 
 const optionsByEditor = new EditorOptions<ResolvedBlocksLibraryOptions>();
@@ -182,7 +184,6 @@ let lastActiveEditor: HTMLElement | null = null;
 
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 let globalMutationObserver: MutationObserver | null = null;
 
 function escapeHtml(value: string): string {
@@ -578,13 +579,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
 }
 
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-blocks-library-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-blocks-library-theme-dark');
-  }
-}
-
 function isEditorReadonly(editor: HTMLElement): boolean {
   return editor.getAttribute('contenteditable') === 'false' || editor.getAttribute('data-readonly') === 'true';
 }
@@ -780,21 +774,6 @@ function isPanelVisible(editor: HTMLElement): boolean {
   return panelVisibleByEditor.get(editor) === true;
 }
 
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const rect = resolveEditorRoot(editor).getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 420);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(Math.max(10, rect.right - panelWidth), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10, rect.top + 12));
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(260, window.innerHeight - 20)}px`;
-}
-
 function getBlocksForEditor(editor: HTMLElement): ResolvedBlocksLibraryItem[] {
   return blocksByEditor.get(editor) || optionsByEditor.get(editor)?.blocks || [];
 }
@@ -891,17 +870,6 @@ function refreshPanel(editor: HTMLElement): void {
   const state = stateByEditor.get(editor);
   if (!panel || !options || !state) return;
 
-  applyThemeClass(panel, editor);
-
-  const title = panel.querySelector<HTMLElement>('.rte-blocks-library-title');
-  if (title) title.textContent = options.labels.panelTitle;
-
-  const close = panel.querySelector<HTMLButtonElement>('[data-action="close"]');
-  if (close) {
-    close.setAttribute('aria-label', options.labels.closeText);
-    close.textContent = '✕';
-  }
-
   const searchLabel = panel.querySelector<HTMLElement>('.rte-blocks-library-search-label');
   if (searchLabel) searchLabel.textContent = options.labels.searchLabel;
 
@@ -930,7 +898,10 @@ function refreshPanel(editor: HTMLElement): void {
   }
 
   const helper = panel.querySelector<HTMLElement>('.rte-blocks-library-helper');
-  if (helper) helper.textContent = options.labels.helperText;
+  if (helper) {
+    helper.textContent = options.labels.helperText;
+    helper.hidden = !options.labels.helperText;
+  }
 
   const resultsList = panel.querySelector<HTMLElement>('.rte-blocks-library-list[role="listbox"]');
   if (resultsList) {
@@ -938,7 +909,10 @@ function refreshPanel(editor: HTMLElement): void {
   }
 
   const shortcut = panel.querySelector<HTMLElement>('.rte-blocks-library-shortcut');
-  if (shortcut) shortcut.textContent = options.labels.shortcutText;
+  if (shortcut) {
+    shortcut.textContent = options.labels.shortcutText;
+    shortcut.hidden = !options.labels.shortcutText;
+  }
 
   const insertSelected = panel.querySelector<HTMLButtonElement>('[data-action="insert-selected"]');
   if (insertSelected) {
@@ -961,7 +935,10 @@ function refreshPanel(editor: HTMLElement): void {
     } else if (state.loadError) {
       status.textContent = state.loadError;
     } else {
-      status.textContent = `${options.labels.summaryPrefix}: ${state.visibleMatches}/${state.totalMatches}`;
+      const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+      // The list stops at a limit: say so, or a block that is there looks missing.
+      const shown = state.visibleMatches < state.totalMatches ? `First ${state.visibleMatches} of ` : '';
+      status.textContent = `${prefix}${shown}${countOf(state.totalMatches, 'block')}`;
     }
   }
 
@@ -970,27 +947,25 @@ function refreshPanel(editor: HTMLElement): void {
     list.innerHTML = visibleBlocks
       .map((block) => {
         const selected = state.selectedBlockId === block.id;
-        const tagText = block.tags.length ? ` • ${block.tags.join(', ')}` : '';
         const recent = recentSet.has(block.id);
         const preview = block.previewText.slice(0, 180);
 
         return `
-          <li class="rte-blocks-library-item-wrapper" role="presentation">
+          <li class="rte-blocks-library-item-wrapper rte-ui-card" role="presentation">
             <button
               type="button"
-              class="rte-blocks-library-item${selected ? ' active' : ''}"
+              class="rte-blocks-library-item rte-ui-card-button${selected ? ' active' : ''}"
               data-block-id="${escapeHtml(block.id)}"
               role="option"
               aria-selected="${selected ? 'true' : 'false'}"
               tabindex="${selected ? '0' : '-1'}"
             >
-              <span class="rte-blocks-library-item-head">
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
                 <span class="rte-blocks-library-item-label">${escapeHtml(block.label)}</span>
-                ${recent ? `<span class="rte-blocks-library-recent-pill">${escapeHtml(options.labels.recentHeading)}</span>` : ''}
+                <span class="rte-blocks-library-item-meta rte-ui-meta">${escapeHtml(block.description || block.category)}</span>
+                ${preview ? `<span class="rte-blocks-library-item-preview rte-ui-meta">${escapeHtml(preview)}</span>` : ''}
               </span>
-              <span class="rte-blocks-library-item-meta">${escapeHtml(block.category)}${escapeHtml(tagText)}</span>
-              ${block.description ? `<span class="rte-blocks-library-item-description">${escapeHtml(block.description)}</span>` : ''}
-              ${preview ? `<span class="rte-blocks-library-item-preview">${escapeHtml(preview)}</span>` : ''}
+              ${recent ? `<span class="rte-blocks-library-recent-pill rte-ui-badge">${escapeHtml(options.labels.recentHeading)}</span>` : ''}
             </button>
           </li>
         `;
@@ -1018,16 +993,13 @@ function refreshPanel(editor: HTMLElement): void {
     }
   }
 
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 }
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  updateToolbarState(editor);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
@@ -1069,17 +1041,20 @@ function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
   rememberEditorSelection(editor);
 
-  panelByEditor.forEach((_currentPanel, currentEditor) => {
-    if (currentEditor !== editor) {
-      hidePanel(currentEditor, false);
-    }
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      updateToolbarState(editor);
+    },
   });
-
-  panel.classList.add('show');
   panelVisibleByEditor.set(editor, true);
 
   refreshPanel(editor);
-  positionPanel(editor, panel);
   updateToolbarState(editor);
 
   const input = panel.querySelector<HTMLInputElement>('[data-field="query"]');
@@ -1290,33 +1265,28 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 
   panel.innerHTML = `
-    <header class="rte-blocks-library-header">
-      <h2 class="rte-blocks-library-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-blocks-library-icon-btn" data-action="close" aria-label="${escapeHtml(options.labels.closeText)}">✕</button>
-    </header>
-    <div class="rte-blocks-library-body">
-      <label class="rte-blocks-library-search-label" for="${escapeHtml(queryInputId)}"></label>
-      <input id="${escapeHtml(queryInputId)}" class="rte-blocks-library-input" type="text" data-field="query" autocomplete="off" />
-      <label class="rte-blocks-library-category-label" for="${escapeHtml(categorySelectId)}"></label>
-      <select id="${escapeHtml(categorySelectId)}" class="rte-blocks-library-select" data-field="category"></select>
-      <p class="rte-blocks-library-status" aria-live="polite"></p>
-      <p class="rte-blocks-library-helper"></p>
-      <p class="rte-blocks-library-last-inserted" hidden></p>
-      <div class="rte-blocks-library-list-wrap">
-        <ul class="rte-blocks-library-list" role="listbox" aria-label="${escapeHtml(options.labels.resultsListLabel)}"></ul>
-        <p class="rte-blocks-library-empty" hidden></p>
+    <div class="rte-blocks-library-body rte-ui-stack">
+      <div class="rte-ui-field">
+        <label class="rte-blocks-library-search-label" for="${escapeHtml(queryInputId)}"></label>
+        <input id="${escapeHtml(queryInputId)}" class="rte-ui-input" type="search" data-field="query" autocomplete="off" />
       </div>
-      <div class="rte-blocks-library-actions">
-        <button type="button" class="rte-blocks-library-btn rte-blocks-library-btn-primary" data-action="insert-selected"></button>
+      <div class="rte-ui-field">
+        <label class="rte-blocks-library-category-label" for="${escapeHtml(categorySelectId)}"></label>
+        <select id="${escapeHtml(categorySelectId)}" class="rte-ui-input" data-field="category"></select>
       </div>
-      <p class="rte-blocks-library-shortcut"></p>
+      <p class="rte-blocks-library-status rte-ui-summary" aria-live="polite"></p>
+      <p class="rte-blocks-library-helper rte-ui-help" hidden></p>
+      <ul class="rte-blocks-library-list rte-ui-list" role="listbox" aria-label="${escapeHtml(options.labels.resultsListLabel)}"></ul>
+      <p class="rte-blocks-library-empty rte-ui-empty" style="margin: 0;" hidden></p>
+      <p class="rte-blocks-library-last-inserted rte-ui-help" hidden></p>
+      <p class="rte-blocks-library-shortcut rte-ui-help" hidden></p>
+      <div class="rte-blocks-library-actions" style="position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px; background: var(--rte-ui-bg); border-top: 1px solid var(--rte-ui-line);">
+        <button type="button" class="rte-ui-button primary" style="width: 100%;" data-action="insert-selected"></button>
+      </div>
+      <div class="rte-blocks-library-live rte-ui-sr" aria-live="polite" aria-atomic="true"></div>
     </div>
-    <div class="rte-blocks-library-live" aria-live="polite" aria-atomic="true"></div>
   `;
 
   panel.addEventListener('click', (event) => {
@@ -1377,11 +1347,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -1408,9 +1373,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
       }
     }
   });
-
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1542,8 +1504,6 @@ function bindGlobalHandlers(options: ResolvedBlocksLibraryOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         refreshPanel(editor);
       }
     };
@@ -1595,21 +1555,6 @@ function bindGlobalHandlers(options: ResolvedBlocksLibraryOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      pruneDisconnectedEditors();
-
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) return;
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
-
   if (!globalMutationObserver && typeof MutationObserver !== 'undefined' && document.body) {
     globalMutationObserver = new MutationObserver((records) => {
       if (!mutationTouchesEditorRemoval(records)) return;
@@ -1634,18 +1579,12 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
   if (globalMutationObserver) {
     globalMutationObserver.disconnect();
     globalMutationObserver = null;
   }
 
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   const editors = Array.from(trackedEditors);
@@ -1710,358 +1649,6 @@ function ensureStylesInjected(): void {
     {
       border-color: #566275;
     }
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(420px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-blocks-library-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-blocks-library-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-blocks-library-icon-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      min-height: 34px;
-      min-width: 34px;
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-blocks-library-icon-btn:hover,
-    .rte-blocks-library-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-icon-btn {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-icon-btn:hover,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-blocks-library-body {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-blocks-library-search-label,
-    .rte-blocks-library-category-label {
-      font-size: 12px;
-      line-height: 1.3;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-search-label,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-category-label {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-blocks-library-input,
-    .rte-blocks-library-select {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 10px;
-      font-size: 13px;
-      background: #ffffff;
-      color: inherit;
-    }
-
-    .rte-blocks-library-input:focus-visible,
-    .rte-blocks-library-select:focus-visible {
-      border-color: #0f766e;
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
-      outline: none;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-input,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-select {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-blocks-library-status,
-    .rte-blocks-library-helper,
-    .rte-blocks-library-shortcut,
-    .rte-blocks-library-last-inserted {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-    }
-
-    .rte-blocks-library-last-inserted {
-      font-weight: 600;
-      color: #0f766e;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-status,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-helper,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-last-inserted {
-      color: #5eead4;
-    }
-
-    .rte-blocks-library-list-wrap {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 6px;
-      background: #f8fafc;
-      max-height: min(44vh, 360px);
-      overflow: auto;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-list-wrap {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .rte-blocks-library-list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-blocks-library-item-wrapper {
-      margin: 0;
-      padding: 0;
-    }
-
-    .rte-blocks-library-item {
-      width: 100%;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      color: inherit;
-      text-align: left;
-      padding: 8px;
-      display: grid;
-      gap: 3px;
-      cursor: pointer;
-    }
-
-    .rte-blocks-library-item:hover,
-    .rte-blocks-library-item:focus-visible {
-      border-color: #0f766e;
-      outline: none;
-    }
-
-    .rte-blocks-library-item.active {
-      border-color: #0f766e;
-      background: rgba(15, 118, 110, 0.12);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item.active {
-      border-color: #2dd4bf;
-      background: rgba(45, 212, 191, 0.15);
-    }
-
-    .rte-blocks-library-item-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .rte-blocks-library-item-label {
-      font-size: 13px;
-      line-height: 1.3;
-      font-weight: 700;
-    }
-
-    .rte-blocks-library-recent-pill {
-      font-size: 10px;
-      line-height: 1;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-      color: #0f766e;
-      border: 1px solid rgba(15, 118, 110, 0.38);
-      border-radius: 999px;
-      padding: 2px 6px;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-recent-pill {
-      color: #5eead4;
-      border-color: rgba(94, 234, 212, 0.45);
-    }
-
-    .rte-blocks-library-item-meta,
-    .rte-blocks-library-item-description,
-    .rte-blocks-library-item-preview {
-      font-size: 11px;
-      line-height: 1.3;
-      color: #475569;
-    }
-
-    .rte-blocks-library-item-preview {
-      color: #334155;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-meta,
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-description {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-item-preview {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-blocks-library-empty {
-      margin: 8px;
-      font-size: 12px;
-      color: #475569;
-    }
-
-    .rte-blocks-library-panel.rte-blocks-library-theme-dark .rte-blocks-library-empty {
-      color: #cbd5e1;
-    }
-
-    .rte-blocks-library-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .rte-blocks-library-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 12px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .rte-blocks-library-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .rte-blocks-library-btn-primary {
-      border-color: #0f766e;
-      background: #0f766e;
-      color: #f8fafc;
-    }
-
-    .rte-blocks-library-btn-primary:hover,
-    .rte-blocks-library-btn-primary:focus-visible {
-      border-color: #115e59;
-      background: #115e59;
-      outline: none;
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-blocks-library-theme-dark .rte-blocks-library-btn-primary {
-      border-color: #14b8a6;
-      background: #0f766e;
-      color: #f0fdfa;
-    }
-
-    .rte-blocks-library-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-    }
   `;
 
   document.head.appendChild(style);
@@ -2085,14 +1672,14 @@ export const BlocksLibraryPlugin = (rawOptions: BlocksLibraryPluginOptions = {})
         items: [
           {
             id: 'blocksLibraryPanel',
-            label: 'Blocks Library Panel',
+            label: 'Blocks',
             command: 'toggleBlocksLibraryPanel',
             shortcut: 'Mod-Alt-Shift-b',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><rect x="4" y="5" width="7" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="5" width="7" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13" width="7" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="7" height="6" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg>',
           },
           {
             id: 'insertLastBlockSnippet',
-            label: 'Insert Last Block',
+            label: 'Insert Last Block Again',
             command: 'insertLastBlockSnippet',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M7 5.5h10a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 17 18.5H7A1.5 1.5 0 0 1 5.5 17V7A1.5 1.5 0 0 1 7 5.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.5 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
           },

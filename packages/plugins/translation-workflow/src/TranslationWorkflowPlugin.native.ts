@@ -4,7 +4,8 @@ import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
-import { mountOverlay } from '../../shared/overlayHost';
+import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
+import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -81,12 +82,15 @@ export interface TranslationWorkflowLocaleRule {
 
 export interface TranslationWorkflowLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   sourceLocaleLabel?: string;
   targetLocaleLabel?: string;
   validateText?: string;
   captureSourceText?: string;
+  /** @deprecated The panel no longer shows this text. */
   lockSelectedText?: string;
+  /** @deprecated The panel no longer shows this text. */
   unlockSelectedText?: string;
   lockSegmentAriaLabel?: string;
   unlockSegmentAriaLabel?: string;
@@ -98,11 +102,13 @@ export interface TranslationWorkflowLabels {
   issuesLabel?: string;
   segmentsLabel?: string;
   sourcePreviewLabel?: string;
+  /** @deprecated The panel no longer shows this text. */
   targetPreviewLabel?: string;
   helperText?: string;
   shortcutText?: string;
   readonlySegmentMessage?: string;
   sourceCapturedMessage?: string;
+  /** @deprecated The panel no longer shows this text. */
   selectedSegmentPrefix?: string;
   missingTargetMessage?: string;
   tokenMismatchMessage?: string;
@@ -240,35 +246,51 @@ const defaultLocaleRules: ResolvedTranslationWorkflowLocaleRule[] = [
   },
 ];
 
+const PART_NAMES: Record<string, string> = {
+  p: 'Paragraph', li: 'List item', td: 'Table cell', th: 'Table heading', blockquote: 'Quote', pre: 'Code',
+  figcaption: 'Caption', caption: 'Caption', dt: 'Term', dd: 'Definition',
+};
+
+const partName = (tagName: string): string => (/^h[1-6]$/i.test(tagName) ? 'Heading' : PART_NAMES[tagName.toLowerCase()] ?? 'Text');
+
+/** "French (France)" for "fr-FR", or the code itself where the browser does not know it. */
+function localeName(locale: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language', style: 'short', languageDisplay: 'standard' } as Intl.DisplayNamesOptions).of(locale) || locale;
+  } catch {
+    return locale;
+  }
+}
+
 const defaultLabels: Required<TranslationWorkflowLabels> = {
-  panelTitle: 'Translation Workflow',
-  panelAriaLabel: 'Translation workflow panel',
-  sourceLocaleLabel: 'Source Locale',
-  targetLocaleLabel: 'Target Locale',
-  validateText: 'Validate Locale',
-  captureSourceText: 'Capture Source',
-  lockSelectedText: 'Lock Selected',
-  unlockSelectedText: 'Unlock Selected',
-  lockSegmentAriaLabel: 'Lock segment',
-  unlockSegmentAriaLabel: 'Unlock segment',
-  realtimeOnText: 'Realtime On',
-  realtimeOffText: 'Realtime Off',
+  panelTitle: 'Translation',
+  panelAriaLabel: 'Translation panel',
+  sourceLocaleLabel: 'From',
+  targetLocaleLabel: 'To',
+  validateText: 'Check now',
+  captureSourceText: 'Use the current text as the original',
+  lockSelectedText: 'Lock',
+  unlockSelectedText: 'Unlock',
+  lockSegmentAriaLabel: 'Lock this part',
+  unlockSegmentAriaLabel: 'Unlock this part',
+  realtimeOnText: 'Check while typing',
+  realtimeOffText: 'Check while typing',
   closeText: 'Close',
-  summaryPrefix: 'Locale QA',
-  noIssuesText: 'No locale validation issues.',
-  issuesLabel: 'Locale issues',
-  segmentsLabel: 'Segments',
-  sourcePreviewLabel: 'Source',
-  targetPreviewLabel: 'Target',
-  helperText: 'Select segments, lock finalized ones, and run locale validation before handoff.',
-  shortcutText: 'Shortcuts: Ctrl/Cmd+Alt+Shift+L (panel), Ctrl/Cmd+Alt+Shift+K (lock segment)',
-  readonlySegmentMessage: 'This segment is locked. Unlock before editing.',
-  sourceCapturedMessage: 'Source snapshot captured from current content.',
-  selectedSegmentPrefix: 'Selected Segment',
-  missingTargetMessage: 'Segment is empty in target locale.',
-  tokenMismatchMessage: 'Tokens/placeholders do not match source segment.',
-  untranslatedMessage: 'Segment appears untranslated (same as source).',
-  lengthOutOfRangeMessage: 'Translation length is outside expected locale range.',
+  summaryPrefix: '',
+  noIssuesText: 'Nothing to fix in this translation.',
+  issuesLabel: 'To fix',
+  segmentsLabel: 'Parts of the document',
+  sourcePreviewLabel: 'Original',
+  targetPreviewLabel: 'Translation',
+  helperText: 'Each part is compared with the original text. Lock a part once it is approved, so it cannot be changed by mistake.',
+  shortcutText: '',
+  readonlySegmentMessage: 'This part is locked. Unlock it to make changes.',
+  sourceCapturedMessage: 'The current text is now the original.',
+  selectedSegmentPrefix: 'Selected',
+  missingTargetMessage: 'Not translated yet',
+  tokenMismatchMessage: 'A placeholder is missing or changed',
+  untranslatedMessage: 'Same as the original',
+  lengthOutOfRangeMessage: 'Much shorter or longer than expected',
 };
 
 const optionsByEditor = new EditorOptions<ResolvedTranslationWorkflowOptions>();
@@ -290,7 +312,6 @@ let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalBeforeInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 let globalMutationObserver: MutationObserver | null = null;
 
 function escapeHtml(value: string): string {
@@ -531,13 +552,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   if (isThemeDarkFromElement(scoped)) return true;
 
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
-
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-translation-workflow-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-translation-workflow-theme-dark');
-  }
 }
 
 function mutationTouchesEditorRemoval(records: MutationRecord[]): boolean {
@@ -922,7 +936,7 @@ function cleanupEditor(editor: HTMLElement): void {
   clearEditorDebounceTimer(editor);
 
   const panel = panelByEditor.get(editor);
-  if (panel) panel.remove();
+  if (panel) undockPanel(panel);
   panelByEditor.delete(editor);
   panelVisibleByEditor.delete(editor);
 
@@ -949,21 +963,6 @@ function cleanupEditor(editor: HTMLElement): void {
 
 function isPanelVisible(editor: HTMLElement): boolean {
   return panelVisibleByEditor.get(editor) === true;
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const rect = resolveEditorRoot(editor).getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 520);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(Math.max(10, rect.right - panelWidth), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10, rect.top + 12));
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(260, window.innerHeight - 20)}px`;
 }
 
 function setPanelLiveMessage(panel: HTMLElement, message: string): void {
@@ -998,7 +997,7 @@ function validateSegments(
           segmentId: segment.id,
           sourceText,
           targetText,
-          suggestion: 'Provide translated content for this segment before export.',
+          suggestion: 'Write the translation of this part.',
         }),
       );
       continue;
@@ -1010,7 +1009,7 @@ function validateSegments(
           segmentId: segment.id,
           sourceText,
           targetText,
-          suggestion: 'Preserve placeholders/tokens exactly (for example {{name}}, %ID%, ${value}).',
+          suggestion: 'Keep every placeholder exactly as it is in the original, such as {{name}} or %ID%.',
         }),
       );
       if (issues.length >= options.maxIssues) break;
@@ -1022,7 +1021,7 @@ function validateSegments(
           segmentId: segment.id,
           sourceText,
           targetText,
-          suggestion: 'Translate the segment or mark it intentionally unchanged.',
+          suggestion: 'Translate it, or leave it if it should stay the same, such as a name.',
         }),
       );
       if (issues.length >= options.maxIssues) break;
@@ -1036,7 +1035,7 @@ function validateSegments(
             segmentId: segment.id,
             sourceText,
             targetText,
-            suggestion: `Expected ratio for ${rule.label}: ${rule.minLengthRatio.toFixed(2)} - ${rule.maxLengthRatio.toFixed(2)}.`,
+            suggestion: `It has ${Math.round(ratio * 100)}% of the original\'s length. ${Math.round(rule.minLengthRatio * 100)}% to ${Math.round(rule.maxLengthRatio * 100)}% is usual.`,
           }),
         );
       }
@@ -1085,11 +1084,7 @@ function focusSegmentInEditor(editor: HTMLElement, segmentId: string): void {
   const segmentElement = getSegmentElementById(editor, segmentId);
   if (!segmentElement) return;
 
-  try {
-    segmentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  } catch {
-    // Ignore scroll errors.
-  }
+  revealFromPanel(panelByEditor.get(editor), segmentElement);
 
   const selection = activeSelection();
   if (!selection || typeof document.createRange !== 'function') return;
@@ -1124,7 +1119,7 @@ function refreshPanel(editor: HTMLElement): void {
   const sourceSelect = panel.querySelector<HTMLSelectElement>('[data-field="source-locale"]');
   const targetSelect = panel.querySelector<HTMLSelectElement>('[data-field="target-locale"]');
   const localeOptions = options.locales
-    .map((locale) => `<option value="${escapeHtml(locale)}">${escapeHtml(locale)}</option>`)
+    .map((locale) => `<option value="${escapeHtml(locale)}">${escapeHtml(localeName(locale))}</option>`)
     .join('');
 
   if (sourceSelect) {
@@ -1139,18 +1134,21 @@ function refreshPanel(editor: HTMLElement): void {
 
   const summary = panel.querySelector<HTMLElement>('.rte-translation-summary');
   if (summary) {
-    const issueCount = state.issues.length;
-    const selected = state.selectedSegmentId ? ` • ${options.labels.selectedSegmentPrefix}: ${state.selectedSegmentId}` : '';
-    summary.textContent = `${options.labels.summaryPrefix}: ${state.sourceLocale} → ${state.targetLocale} • ${issueCount} issue${
-      issueCount === 1 ? '' : 's'
-    }${selected}`;
+    const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+    summary.textContent = `${prefix}${issueSummary(state.issues.map((issue) => issue.severity))}.`;
   }
 
   const helper = panel.querySelector<HTMLElement>('.rte-translation-helper');
-  if (helper) helper.textContent = options.labels.helperText;
+  if (helper) {
+    helper.textContent = options.labels.helperText;
+    helper.hidden = !options.labels.helperText;
+  }
 
   const shortcut = panel.querySelector<HTMLElement>('.rte-translation-shortcut');
-  if (shortcut) shortcut.textContent = options.labels.shortcutText;
+  if (shortcut) {
+    shortcut.textContent = options.labels.shortcutText;
+    shortcut.hidden = !options.labels.shortcutText;
+  }
 
   const validateButton = panel.querySelector<HTMLButtonElement>('[data-action="run-validation"]');
   if (validateButton) validateButton.textContent = options.labels.validateText;
@@ -1158,23 +1156,11 @@ function refreshPanel(editor: HTMLElement): void {
   const captureButton = panel.querySelector<HTMLButtonElement>('[data-action="capture-source"]');
   if (captureButton) captureButton.textContent = options.labels.captureSourceText;
 
-  const realtimeButton = panel.querySelector<HTMLButtonElement>('[data-action="toggle-realtime"]');
-  if (realtimeButton) {
-    realtimeButton.textContent = state.realtimeEnabled ? options.labels.realtimeOnText : options.labels.realtimeOffText;
-    realtimeButton.setAttribute('aria-pressed', state.realtimeEnabled ? 'true' : 'false');
-  }
-
-  const lockButton = panel.querySelector<HTMLButtonElement>('[data-action="lock-selected"]');
-  const selectedSegment =
-    state.selectedSegmentId ? state.segments.find((segment) => segment.id === state.selectedSegmentId) || null : null;
-  if (lockButton) {
-    lockButton.textContent = selectedSegment?.locked ? options.labels.unlockSelectedText : options.labels.lockSelectedText;
-    lockButton.disabled = !selectedSegment;
-    lockButton.setAttribute('aria-pressed', selectedSegment?.locked ? 'true' : 'false');
-  }
-
-  const closeButton = panel.querySelector<HTMLButtonElement>('[data-action="close"]');
-  if (closeButton) closeButton.setAttribute('aria-label', options.labels.closeText);
+  setSwitch(
+    panel.querySelector<HTMLElement>('[data-action="toggle-realtime"]'),
+    state.realtimeEnabled,
+    state.realtimeEnabled ? options.labels.realtimeOnText : options.labels.realtimeOffText,
+  );
 
   const issueList = panel.querySelector<HTMLElement>('.rte-translation-issues');
   const noIssues = panel.querySelector<HTMLElement>('.rte-translation-empty');
@@ -1184,24 +1170,26 @@ function refreshPanel(editor: HTMLElement): void {
       issueList.innerHTML = '';
       if (noIssues) {
         noIssues.hidden = false;
-        noIssues.textContent = options.labels.noIssuesText;
+        noIssues.innerHTML = `${UI_ICONS.check}<strong>${escapeHtml(options.labels.noIssuesText)}</strong>`;
       }
     } else {
       if (noIssues) noIssues.hidden = true;
-      issueList.innerHTML = state.issues
-        .map((issue) => {
-          const severityClass =
-            issue.severity === 'error' ? 'error' : issue.severity === 'warning' ? 'warning' : 'info';
-          return `
-            <li class="rte-translation-issue ${severityClass}" role="listitem" data-segment-id="${escapeHtml(
-              issue.segmentId || '',
-            )}">
-              <p class="rte-translation-issue-message">${escapeHtml(issue.message)}</p>
-              ${issue.suggestion ? `<p class="rte-translation-issue-suggestion">${escapeHtml(issue.suggestion)}</p>` : ''}
+      keepPanelFocus(panel, () => { issueList.innerHTML = state.issues
+        .map(
+          (issue) => `
+            <li class="rte-translation-issue rte-ui-card" role="listitem">
+              <button type="button" class="rte-ui-card-button" data-action="select-segment" data-segment-id="${escapeHtml(issue.segmentId || '')}" title="Show in the text">
+                ${severityIcon(issue.severity)}
+                <span>
+                  <span class="rte-translation-issue-message">${escapeHtml(issue.message)}</span>
+                  ${issue.targetText || issue.sourceText ? `<br><span class="rte-ui-meta">${escapeHtml(truncateText(issue.targetText || issue.sourceText || '', 70))}</span>` : ''}
+                </span>
+              </button>
+              ${issue.suggestion ? `<div class="rte-ui-card-more"><p>${escapeHtml(issue.suggestion)}</p></div>` : ''}
             </li>
-          `;
-        })
-        .join('');
+          `,
+        )
+        .join(''); });
     }
   }
 
@@ -1211,49 +1199,38 @@ function refreshPanel(editor: HTMLElement): void {
     // The buttons inside hold the focus; rebuilding the list must not drop it.
     keepPanelFocus(panel, () => { segmentsList.innerHTML = state.segments
       .map((segment) => {
-        const selectedClass = segment.id === state.selectedSegmentId ? 'selected' : '';
-        const lockClass = segment.locked ? 'locked' : '';
+        const selected = segment.id === state.selectedSegmentId;
+        const lockLabel = segment.locked ? options.labels.unlockSegmentAriaLabel : options.labels.lockSegmentAriaLabel;
+        const text = segment.text || segment.sourceText;
         return `
-          <li class="rte-translation-segment-item ${selectedClass} ${lockClass}" data-segment-id="${escapeHtml(segment.id)}">
-            <button type="button" class="rte-translation-segment-select" data-action="select-segment"${
-              segment.id === state.selectedSegmentId ? ' aria-current="true"' : ''
-            } data-segment-id="${escapeHtml(
-              segment.id,
-            )}" title="${escapeHtml(segment.text)}">
-              <span class="rte-translation-segment-meta">#${segment.index + 1} • ${escapeHtml(segment.tagName)}</span>
-              <span class="rte-translation-segment-text">${escapeHtml(truncateText(segment.text, 110))}</span>
-            </button>
-            <button type="button" class="rte-translation-segment-lock" data-action="toggle-lock" data-segment-id="${escapeHtml(
-              segment.id,
-            )}" aria-label="${segment.locked ? options.labels.unlockSegmentAriaLabel : options.labels.lockSegmentAriaLabel}" aria-pressed="${
-              segment.locked ? 'true' : 'false'
-            }"></button>
+          <li class="rte-translation-segment-item rte-ui-card${selected ? ' active' : ''}" data-segment-id="${escapeHtml(segment.id)}">
+            <div class="rte-ui-row" style="flex-wrap: nowrap; gap: 0; padding-right: 6px;">
+              <button type="button" class="rte-translation-segment-select rte-ui-card-button" data-action="select-segment"${
+                selected ? ' aria-current="true"' : ''
+              } data-segment-id="${escapeHtml(segment.id)}">
+                <span>
+                  <span class="rte-translation-segment-meta rte-ui-meta">${partName(segment.tagName)}</span><br>
+                  <span class="rte-translation-segment-text">${escapeHtml(truncateText(text, 110))}</span>
+                </span>
+              </button>
+              <button type="button" class="rte-translation-segment-lock rte-ui-icon-button" data-action="toggle-lock" data-segment-id="${escapeHtml(
+                segment.id,
+              )}" aria-label="${escapeHtml(lockLabel)}" title="${escapeHtml(lockLabel)}" aria-pressed="${segment.locked ? 'true' : 'false'}"${
+                segment.locked ? ' style="color: var(--rte-ui-accent-line);"' : ''
+              }>${segment.locked ? UI_ICONS.lock : UI_ICONS.unlock}</button>
+            </div>
+            ${
+              selected && segment.sourceText && segment.sourceText !== segment.text
+                ? `<div class="rte-ui-card-more" style="padding-left: 12px;"><p class="rte-translation-source-preview">${escapeHtml(options.labels.sourcePreviewLabel)}: ${escapeHtml(segment.sourceText)}</p></div>`
+                : ''
+            }
           </li>
         `;
       })
       .join(''); });
   }
 
-  const sourcePreview = panel.querySelector<HTMLElement>('.rte-translation-source-preview');
-  const targetPreview = panel.querySelector<HTMLElement>('.rte-translation-target-preview');
 
-  if (sourcePreview || targetPreview) {
-    const selected = state.selectedSegmentId
-      ? state.segments.find((segment) => segment.id === state.selectedSegmentId) || null
-      : null;
-
-    if (sourcePreview) {
-      sourcePreview.textContent = selected?.sourceText || '—';
-      sourcePreview.setAttribute('aria-label', options.labels.sourcePreviewLabel);
-    }
-
-    if (targetPreview) {
-      targetPreview.textContent = selected?.text || '—';
-      targetPreview.setAttribute('aria-label', options.labels.targetPreviewLabel);
-    }
-  }
-
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 }
 
 function scheduleRealtimeValidation(editor: HTMLElement): void {
@@ -1309,7 +1286,7 @@ function runValidation(editor: HTMLElement, reason: string, force: boolean): Tra
       panel,
       state.issues.length === 0
         ? options.labels.noIssuesText
-        : `${state.issues.length} issue${state.issues.length === 1 ? '' : 's'} detected.`,
+        : `${issueSummary(state.issues.map((issue) => issue.severity))}.`,
     );
   }
 
@@ -1460,11 +1437,9 @@ function moveSelectedSegment(editor: HTMLElement, direction: 1 | -1 | 'start' | 
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  updateToolbarState(editor);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
@@ -1474,18 +1449,21 @@ function hidePanel(editor: HTMLElement, focusEditor = false): void {
 function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
 
-  panelByEditor.forEach((_panel, currentEditor) => {
-    if (currentEditor !== editor) {
-      hidePanel(currentEditor, false);
-    }
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      updateToolbarState(editor);
+    },
   });
-
-  panel.classList.add('show');
   panelVisibleByEditor.set(editor, true);
 
   runValidation(editor, 'panel-open', false);
   refreshPanel(editor);
-  positionPanel(editor, panel);
   updateToolbarState(editor);
 
   const localeSelect = panel.querySelector<HTMLSelectElement>('[data-field="target-locale"]');
@@ -1558,65 +1536,32 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 
   panel.innerHTML = `
-    <header class="rte-translation-header">
-      <h2 class="rte-translation-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-translation-icon-btn" data-action="close" aria-label="${escapeHtml(
-        options.labels.closeText,
-      )}">✕</button>
-    </header>
-    <div class="rte-translation-body">
-      <div class="rte-translation-locales">
-        <div class="rte-translation-locale-field">
+    <div class="rte-translation-body rte-ui-stack">
+      <div class="rte-ui-columns">
+        <div class="rte-ui-field">
           <label class="rte-translation-source-label" for="${escapeHtml(sourceSelectId)}"></label>
-          <select id="${escapeHtml(sourceSelectId)}" class="rte-translation-select" data-field="source-locale"></select>
+          <select id="${escapeHtml(sourceSelectId)}" class="rte-ui-input" data-field="source-locale"></select>
         </div>
-        <div class="rte-translation-locale-field">
+        <div class="rte-ui-field">
           <label class="rte-translation-target-label" for="${escapeHtml(targetSelectId)}"></label>
-          <select id="${escapeHtml(targetSelectId)}" class="rte-translation-select" data-field="target-locale"></select>
+          <select id="${escapeHtml(targetSelectId)}" class="rte-ui-input" data-field="target-locale"></select>
         </div>
       </div>
-      <p class="rte-translation-summary"></p>
-      <div class="rte-translation-actions">
-        <button type="button" class="rte-translation-btn rte-translation-btn-primary" data-action="run-validation"></button>
-        <button type="button" class="rte-translation-btn" data-action="capture-source"></button>
-        <button type="button" class="rte-translation-btn" data-action="lock-selected"></button>
-        <button type="button" class="rte-translation-btn" data-action="toggle-realtime" aria-pressed="false"></button>
-      </div>
-      <p class="rte-translation-helper"></p>
-      <p class="rte-translation-shortcut"></p>
-      <div class="rte-translation-grid">
-        <section class="rte-translation-segments-wrap" aria-label="${escapeHtml(options.labels.segmentsLabel)}">
-          <h3 class="rte-translation-subtitle">${escapeHtml(options.labels.segmentsLabel)}</h3>
-          <ul class="rte-translation-segments" aria-label="${escapeHtml(
-            options.labels.segmentsLabel,
-          )}"></ul>
-        </section>
-        <section class="rte-translation-preview-wrap">
-          <h3 class="rte-translation-subtitle">${escapeHtml(options.labels.sourcePreviewLabel)} / ${escapeHtml(
-            options.labels.targetPreviewLabel,
-          )}</h3>
-          <div class="rte-translation-preview-block">
-            <p class="rte-translation-preview-label">${escapeHtml(options.labels.sourcePreviewLabel)}</p>
-            <p class="rte-translation-source-preview"></p>
-          </div>
-          <div class="rte-translation-preview-block">
-            <p class="rte-translation-preview-label">${escapeHtml(options.labels.targetPreviewLabel)}</p>
-            <p class="rte-translation-target-preview"></p>
-          </div>
-        </section>
-      </div>
-      <section class="rte-translation-issues-wrap">
-        <h3 class="rte-translation-subtitle">${escapeHtml(options.labels.issuesLabel)}</h3>
-        <ul class="rte-translation-issues" role="list" tabindex="0" aria-label="${escapeHtml(options.labels.issuesLabel)}"></ul>
-        <p class="rte-translation-empty" hidden></p>
-      </section>
+      <p class="rte-translation-helper rte-ui-help"></p>
+      <button type="button" class="rte-ui-button" data-action="capture-source"></button>
+      <h4 class="rte-ui-heading">${escapeHtml(options.labels.issuesLabel)}</h4>
+      <p class="rte-translation-summary rte-ui-summary"></p>
+      <ul class="rte-translation-issues rte-ui-list" role="list" aria-label="${escapeHtml(options.labels.issuesLabel)}"></ul>
+      <p class="rte-translation-empty rte-ui-empty" style="margin: 0;" hidden></p>
+      <button type="button" class="rte-ui-button" data-action="run-validation"></button>
+      <button type="button" data-action="toggle-realtime"></button>
+      <h4 class="rte-ui-heading">${escapeHtml(options.labels.segmentsLabel)}</h4>
+      <ul class="rte-translation-segments rte-ui-list" role="list" aria-label="${escapeHtml(options.labels.segmentsLabel)}"></ul>
+      <p class="rte-translation-shortcut rte-ui-help" hidden></p>
+      <div class="rte-translation-live rte-ui-sr" aria-live="polite" aria-atomic="true"></div>
     </div>
-    <div class="rte-translation-live" aria-live="polite" aria-atomic="true"></div>
   `;
 
   panel.addEventListener('click', (event) => {
@@ -1624,21 +1569,9 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     if (!target) return;
 
     const actionEl = target.closest<HTMLElement>('[data-action]');
-    if (!actionEl) {
-      const issueItem = target.closest<HTMLElement>('.rte-translation-issue[data-segment-id]');
-      const issueSegmentId = issueItem?.getAttribute('data-segment-id') || '';
-      if (issueSegmentId) {
-        setSelectedSegment(editor, issueSegmentId, true);
-      }
-      return;
-    }
+    if (!actionEl) return;
 
     const action = actionEl.getAttribute('data-action');
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
-
     if (action === 'run-validation') {
       runValidation(editor, 'panel-button', true);
       return;
@@ -1646,11 +1579,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
     if (action === 'capture-source') {
       captureSourceSnapshot(editor);
-      return;
-    }
-
-    if (action === 'lock-selected') {
-      setSegmentLock(editor);
       return;
     }
 
@@ -1700,11 +1628,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
   panel.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     if (!target?.closest('.rte-translation-segments') || !NAVIGATION_KEYS.has(event.key)) return;
 
@@ -1714,9 +1637,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     else if (event.key === 'Home') moveSelectedSegment(editor, 'start');
     else if (event.key === 'End') moveSelectedSegment(editor, 'end');
   });
-
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1751,8 +1671,6 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         refreshPanel(editor);
       }
     };
@@ -1874,21 +1792,6 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      pruneDisconnectedEditors();
-
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) return;
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
-
   if (!globalMutationObserver && typeof MutationObserver !== 'undefined' && document.body) {
     globalMutationObserver = new MutationObserver((records) => {
       if (mutationTouchesEditorRemoval(records)) {
@@ -1952,18 +1855,12 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
   if (globalMutationObserver) {
     globalMutationObserver.disconnect();
     globalMutationObserver = null;
   }
 
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   const editors = Array.from(trackedEditors);
@@ -2041,479 +1938,6 @@ function ensureStylesInjected(): void {
       background: linear-gradient(180deg, #5eaaf6 0%, #4a95de 100%);
     }
 
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(520px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-translation-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: linear-gradient(180deg, #eff6ff 0%, #e2e8f0 100%);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-translation-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-translation-icon-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      min-height: 34px;
-      width: 34px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-translation-icon-btn:hover,
-    .rte-translation-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-icon-btn {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-icon-btn:hover,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-translation-body {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-translation-locales {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .rte-translation-locale-field {
-      display: grid;
-      gap: 4px;
-    }
-
-    .rte-translation-source-label,
-    .rte-translation-target-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-source-label,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-target-label {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-translation-select {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 10px;
-      font-size: 13px;
-      background: #ffffff;
-      color: inherit;
-    }
-
-    .rte-translation-select:focus-visible {
-      border-color: #0e7490;
-      box-shadow: 0 0 0 3px rgba(14, 116, 144, 0.18);
-      outline: none;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-select {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-translation-summary,
-    .rte-translation-helper,
-    .rte-translation-shortcut {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-summary,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-helper,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-translation-actions {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .rte-translation-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 8px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .rte-translation-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .rte-translation-btn-primary {
-      border-color: #0e7490;
-      background: #0e7490;
-      color: #f8fafc;
-    }
-
-    .rte-translation-btn:hover,
-    .rte-translation-btn:focus-visible {
-      border-color: #94a3b8;
-      outline: none;
-    }
-
-    .rte-translation-btn-primary:hover,
-    .rte-translation-btn-primary:focus-visible {
-      border-color: #155e75;
-      background: #155e75;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-btn-primary {
-      border-color: #22d3ee;
-      background: #0e7490;
-      color: #ecfeff;
-    }
-
-    .rte-translation-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .rte-translation-segments-wrap,
-    .rte-translation-preview-wrap,
-    .rte-translation-issues-wrap {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      background: #f8fafc;
-      padding: 8px;
-      min-height: 120px;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segments-wrap,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-preview-wrap,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issues-wrap {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .rte-translation-subtitle {
-      margin: 0 0 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-subtitle {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-translation-segments {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 6px;
-      max-height: 220px;
-      overflow: auto;
-      outline: none;
-    }
-
-    .rte-translation-segment-item {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 6px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      padding: 6px;
-    }
-
-    .rte-translation-segment-item.selected {
-      border-color: #0e7490;
-      box-shadow: 0 0 0 2px rgba(14, 116, 144, 0.16);
-    }
-
-    .rte-translation-segment-item.locked {
-      border-color: #f59e0b;
-      background: #fffbeb;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-item {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-item.locked {
-      border-color: rgba(245, 158, 11, 0.72);
-      background: rgba(120, 53, 15, 0.28);
-    }
-
-    .rte-translation-segment-select {
-      border: none;
-      background: transparent;
-      color: inherit;
-      text-align: left;
-      padding: 0;
-      cursor: pointer;
-      display: grid;
-      gap: 2px;
-    }
-
-    .rte-translation-segment-meta {
-      font-size: 11px;
-      color: #64748b;
-      font-weight: 700;
-    }
-
-    .rte-translation-segment-text {
-      font-size: 12px;
-      color: #334155;
-      line-height: 1.3;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-meta {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-text {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-translation-segment-lock {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      width: 28px;
-      min-height: 28px;
-      background: #ffffff;
-      cursor: pointer;
-      position: relative;
-      color: inherit;
-      font-size: 0;
-    }
-
-    .rte-translation-segment-lock::before {
-      content: '🔒';
-      font-size: 14px;
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      opacity: 0.35;
-    }
-
-    .rte-translation-segment-lock[aria-pressed="true"]::before {
-      opacity: 1;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-segment-lock {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-    }
-
-    .rte-translation-preview-block {
-      display: grid;
-      gap: 4px;
-      margin-bottom: 8px;
-    }
-
-    .rte-translation-preview-label {
-      margin: 0;
-      font-size: 11px;
-      color: #64748b;
-      font-weight: 700;
-    }
-
-    .rte-translation-source-preview,
-    .rte-translation-target-preview {
-      margin: 0;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      padding: 8px;
-      font-size: 12px;
-      min-height: 56px;
-      white-space: pre-wrap;
-      line-height: 1.35;
-      color: #1f2937;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-preview-label {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-source-preview,
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-target-preview {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-translation-issues {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 6px;
-      max-height: 200px;
-      overflow: auto;
-    }
-
-    .rte-translation-issue {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      padding: 8px;
-      display: grid;
-      gap: 4px;
-      cursor: pointer;
-    }
-
-    .rte-translation-issue.error {
-      border-color: #ef4444;
-      background: #fef2f2;
-    }
-
-    .rte-translation-issue.warning {
-      border-color: #f59e0b;
-      background: #fffbeb;
-    }
-
-    .rte-translation-issue.info {
-      border-color: #0ea5e9;
-      background: #f0f9ff;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue.error {
-      border-color: rgba(239, 68, 68, 0.7);
-      background: rgba(127, 29, 29, 0.28);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue.warning {
-      border-color: rgba(245, 158, 11, 0.72);
-      background: rgba(120, 53, 15, 0.28);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue.info {
-      border-color: rgba(14, 165, 233, 0.7);
-      background: rgba(7, 89, 133, 0.28);
-    }
-
-    .rte-translation-issue-message,
-    .rte-translation-issue-suggestion {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #1f2937;
-    }
-
-    .rte-translation-issue-suggestion {
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue-message {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-translation-workflow-theme-dark .rte-translation-issue-suggestion {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-translation-empty {
-      margin: 8px;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .rte-translation-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
     [data-translation-locked="true"].rte-translation-segment-locked {
       outline: 2px dashed rgba(245, 158, 11, 0.65);
       outline-offset: 2px;
@@ -2524,22 +1948,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} [data-translation-locked="true"].rte-translation-segment-locked {
       outline-color: rgba(245, 158, 11, 0.75);
       background: rgba(120, 53, 15, 0.22);
-    }
-
-    @media (max-width: 920px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-translation-locales,
-      .rte-translation-actions,
-      .rte-translation-grid {
-        grid-template-columns: 1fr;
-      }
     }
   `;
 
@@ -2564,27 +1972,27 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
         items: [
           {
             id: 'toggleTranslationWorkflowPanel',
-            label: 'Translation Workflow',
+            label: 'Translation',
             command: 'toggleTranslationWorkflowPanel',
             shortcut: 'Mod-Alt-Shift-l',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M4 6.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H8l-4 3V6.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M20 17.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-1.5" stroke="currentColor" stroke-width="1.6"/><path d="m13 8 2 2m0 0 2-2m-2 2V4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           },
           {
             id: 'runTranslationLocaleValidation',
-            label: 'Run Locale Validation',
+            label: 'Check Translation',
             command: 'runTranslationLocaleValidation',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><rect x="4.5" y="4" width="12" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h5.5M8 11h4M8 14h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m15.5 15.5 1.7 1.7 3.3-3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           },
           {
             id: 'toggleTranslationSegmentLock',
-            label: 'Toggle Segment Lock',
+            label: 'Lock or Unlock This Part',
             command: 'toggleTranslationSegmentLock',
             shortcut: 'Mod-Alt-Shift-k',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 10V7.5a3.5 3.5 0 1 1 7 0V10" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/></svg>',
           },
           {
             id: 'toggleTranslationRealtime',
-            label: 'Toggle Translation Realtime',
+            label: 'Check Translation While Typing',
             command: 'toggleTranslationRealtime',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 7.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 19.5H5.5v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4l2.5 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           },

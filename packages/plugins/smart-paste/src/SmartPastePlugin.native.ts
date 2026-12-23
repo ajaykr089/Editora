@@ -4,7 +4,8 @@ import { notify } from '../../shared/notify';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
-import { mountOverlay } from '../../shared/overlayHost';
+import { dockPanel, undockPanel } from '../../shared/panelDock';
+import { countOf, setSwitch } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -81,11 +82,13 @@ export type SmartPasteSource = 'word' | 'google-docs' | 'html' | 'plain';
 
 export interface SmartPasteLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   enabledText?: string;
   disabledText?: string;
   toggleOnText?: string;
   toggleOffText?: string;
+  /** @deprecated The panel no longer shows this text. */
   cycleProfileText?: string;
   profileLabel?: string;
   fidelityText?: string;
@@ -172,27 +175,40 @@ interface ProcessedPasteResult {
   warnings?: string[];
 }
 
+const PROFILE_HELP: Record<SmartPasteProfile, string> = {
+  fidelity: 'Keeps headings, lists, tables, links, and the colours, sizes and fonts of the original.',
+  balanced: 'Keeps headings, lists, tables and links. The text takes this document\'s own look.',
+  plain: 'Keeps the words and the line breaks only.',
+};
+
+const SOURCE_NAMES: Record<SmartPasteSource, string> = {
+  word: 'Microsoft Word',
+  'google-docs': 'Google Docs',
+  html: 'A web page or app',
+  plain: 'Plain text',
+};
+
 const defaultLabels: Required<SmartPasteLabels> = {
-  panelTitle: 'Smart Paste',
+  panelTitle: 'Smart paste',
   panelAriaLabel: 'Smart paste panel',
-  enabledText: 'Smart paste is enabled',
-  disabledText: 'Smart paste is disabled',
-  toggleOnText: 'Disable Smart Paste',
-  toggleOffText: 'Enable Smart Paste',
-  cycleProfileText: 'Cycle Profile',
-  profileLabel: 'Profile',
-  fidelityText: 'Fidelity',
-  balancedText: 'Balanced',
-  plainText: 'Plain Text',
-  lastPasteHeading: 'Last Paste Result',
-  lastPasteEmptyText: 'Paste content to see cleanup metrics.',
-  lastPasteSourceLabel: 'Source',
-  lastPasteProfileLabel: 'Profile',
-  lastPasteRemovedLabel: 'Removed',
-  lastPasteCharsLabel: 'Output Chars',
+  enabledText: 'Clean up what I paste',
+  disabledText: 'Clean up what I paste',
+  toggleOnText: 'Clean up what I paste',
+  toggleOffText: 'Clean up what I paste',
+  cycleProfileText: '',
+  profileLabel: 'What to keep',
+  fidelityText: 'Formatting',
+  balancedText: 'Structure',
+  plainText: 'Text only',
+  lastPasteHeading: 'Last paste',
+  lastPasteEmptyText: 'Nothing pasted yet.',
+  lastPasteSourceLabel: 'From',
+  lastPasteProfileLabel: 'Kept',
+  lastPasteRemovedLabel: 'Cleaned up',
+  lastPasteCharsLabel: 'Text',
   closeText: 'Close',
-  shortcutText: 'Shortcut: Ctrl/Cmd+Alt+Shift+V (panel)',
-  readonlyMessage: 'Editor is read-only. Smart paste was skipped.',
+  shortcutText: '',
+  readonlyMessage: 'The document is read-only, so nothing was pasted.',
 };
 
 const defaultProfileOptions: Record<SmartPasteProfile, ResolvedSmartPasteProfileOptions> = {
@@ -230,7 +246,6 @@ let lastActiveEditor: HTMLElement | null = null;
 
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 let globalMutationObserver: MutationObserver | null = null;
 
 function escapeHtml(value: string): string {
@@ -435,13 +450,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   if (isThemeDarkFromElement(scoped)) return true;
 
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
-
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-smart-paste-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-smart-paste-theme-dark');
-  }
 }
 
 function isEditorReadonly(editor: HTMLElement): boolean {
@@ -1112,23 +1120,6 @@ function cycleProfile(profile: SmartPasteProfile): SmartPasteProfile {
 }
 
 function applyPanelLabels(panel: HTMLElement, options: ResolvedSmartPasteOptions): void {
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
-
-  const title = panel.querySelector<HTMLElement>('.rte-smart-paste-title');
-  if (title) title.textContent = options.labels.panelTitle;
-
-  const close = panel.querySelector<HTMLButtonElement>('[data-action="close"]');
-  if (close) close.setAttribute('aria-label', options.labels.closeText);
-
-  const toggle = panel.querySelector<HTMLButtonElement>('[data-action="toggle-enabled"]');
-  if (toggle) {
-    const enabled = toggle.getAttribute('data-enabled') === 'true';
-    toggle.textContent = enabled ? options.labels.toggleOnText : options.labels.toggleOffText;
-  }
-
-  const cycle = panel.querySelector<HTMLButtonElement>('[data-action="cycle-profile"]');
-  if (cycle) cycle.textContent = options.labels.cycleProfileText;
-
   const profileHeading = panel.querySelector<HTMLElement>('.rte-smart-paste-profile-heading');
   if (profileHeading) profileHeading.textContent = options.labels.profileLabel;
   const profileGroup = panel.querySelector<HTMLElement>('.rte-smart-paste-profile[role="group"]');
@@ -1162,7 +1153,10 @@ function applyPanelLabels(panel: HTMLElement, options: ResolvedSmartPasteOptions
   if (charsLabel) charsLabel.textContent = options.labels.lastPasteCharsLabel;
 
   const shortcut = panel.querySelector<HTMLElement>('.rte-smart-paste-shortcut');
-  if (shortcut) shortcut.textContent = options.labels.shortcutText;
+  if (shortcut) {
+    shortcut.textContent = options.labels.shortcutText;
+    shortcut.hidden = !options.labels.shortcutText;
+  }
 }
 
 function refreshPanel(editor: HTMLElement): void {
@@ -1173,17 +1167,14 @@ function refreshPanel(editor: HTMLElement): void {
 
   applyPanelLabels(panel, options);
 
-  const status = panel.querySelector<HTMLElement>('.rte-smart-paste-status');
-  if (status) {
-    status.textContent = state.enabled ? options.labels.enabledText : options.labels.disabledText;
-  }
+  setSwitch(
+    panel.querySelector<HTMLElement>('[data-action="toggle-enabled"]'),
+    state.enabled,
+    state.enabled ? options.labels.toggleOnText : options.labels.toggleOffText,
+  );
 
-  const toggle = panel.querySelector<HTMLButtonElement>('[data-action="toggle-enabled"]');
-  if (toggle) {
-    toggle.setAttribute('data-enabled', state.enabled ? 'true' : 'false');
-    toggle.textContent = state.enabled ? options.labels.toggleOnText : options.labels.toggleOffText;
-    toggle.setAttribute('aria-pressed', state.enabled ? 'true' : 'false');
-  }
+  const help = panel.querySelector<HTMLElement>('.rte-smart-paste-help');
+  if (help) help.textContent = PROFILE_HELP[state.profile];
 
   const profileButtons = Array.from(
     panel.querySelectorAll<HTMLButtonElement>('[data-action="set-profile"][data-profile]'),
@@ -1212,7 +1203,7 @@ function refreshPanel(editor: HTMLElement): void {
   if (empty) empty.hidden = true;
   if (report) report.hidden = false;
 
-  if (sourceValue) sourceValue.textContent = state.lastReport.source;
+  if (sourceValue) sourceValue.textContent = SOURCE_NAMES[state.lastReport.source];
   if (profileValue) profileValue.textContent = getProfileLabel(state.lastReport.profile, options.labels);
   if (removedValue) {
     const removedTotal =
@@ -1220,33 +1211,16 @@ function refreshPanel(editor: HTMLElement): void {
       state.lastReport.removedAttributes +
       state.lastReport.removedComments +
       state.lastReport.normalizedStyles;
-    removedValue.textContent = String(removedTotal);
+    removedValue.textContent = countOf(removedTotal, 'leftover');
   }
-  if (charsValue) charsValue.textContent = String(state.lastReport.outputTextLength);
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const rect = resolveEditorRoot(editor).getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 360);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(Math.max(10, rect.right - panelWidth), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10, rect.top + 12));
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(240, window.innerHeight - 20)}px`;
+  if (charsValue) charsValue.textContent = countOf(state.lastReport.outputTextLength, 'character');
 }
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  setCommandButtonActiveState(editor, 'toggleSmartPastePanel', false);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
@@ -1263,42 +1237,32 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 
   panel.innerHTML = `
-    <header class="rte-smart-paste-header">
-      <h2 class="rte-smart-paste-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-smart-paste-icon-btn" data-action="close" aria-label="${escapeHtml(options.labels.closeText)}">✕</button>
-    </header>
-    <div class="rte-smart-paste-body">
-      <p class="rte-smart-paste-status"></p>
-      <div class="rte-smart-paste-controls">
-        <button type="button" class="rte-smart-paste-btn rte-smart-paste-btn-primary" data-action="toggle-enabled" data-enabled="true"></button>
-        <button type="button" class="rte-smart-paste-btn" data-action="cycle-profile"></button>
-      </div>
-      <div class="rte-smart-paste-profile" role="group" aria-label="${escapeHtml(options.labels.profileLabel)}">
-        <p class="rte-smart-paste-profile-heading"></p>
-        <div class="rte-smart-paste-profile-grid">
-          <button type="button" class="rte-smart-paste-chip" data-action="set-profile" data-profile="fidelity" aria-pressed="false"></button>
-          <button type="button" class="rte-smart-paste-chip" data-action="set-profile" data-profile="balanced" aria-pressed="false"></button>
-          <button type="button" class="rte-smart-paste-chip" data-action="set-profile" data-profile="plain" aria-pressed="false"></button>
+    <div class="rte-smart-paste-body rte-ui-stack">
+      <button type="button" data-action="toggle-enabled"></button>
+      <div class="rte-smart-paste-profile rte-ui-field" role="group" aria-label="${escapeHtml(options.labels.profileLabel)}">
+        <span class="rte-smart-paste-profile-heading"></span>
+        <div class="rte-ui-segments">
+          <button type="button" data-action="set-profile" data-profile="fidelity" aria-pressed="false"></button>
+          <button type="button" data-action="set-profile" data-profile="balanced" aria-pressed="false"></button>
+          <button type="button" data-action="set-profile" data-profile="plain" aria-pressed="false"></button>
         </div>
+        <p class="rte-smart-paste-help rte-ui-help" aria-live="polite" style="font-weight: 400;"></p>
       </div>
-      <section class="rte-smart-paste-metrics" aria-live="polite">
-        <h3 class="rte-smart-paste-report-title"></h3>
+      <h4 class="rte-smart-paste-report-title rte-ui-heading"></h4>
+      <div class="rte-ui-card pad" aria-live="polite">
         <p class="rte-smart-paste-empty"></p>
-        <dl class="rte-smart-paste-report" hidden>
-          <div class="rte-smart-paste-line"><dt data-key="source-label"></dt><dd data-key="source-value"></dd></div>
-          <div class="rte-smart-paste-line"><dt data-key="profile-label"></dt><dd data-key="profile-value"></dd></div>
-          <div class="rte-smart-paste-line"><dt data-key="removed-label"></dt><dd data-key="removed-value"></dd></div>
-          <div class="rte-smart-paste-line"><dt data-key="chars-label"></dt><dd data-key="chars-value"></dd></div>
+        <dl class="rte-smart-paste-report rte-ui-stack" style="gap: 6px; margin: 0;" hidden>
+          <div class="rte-ui-row" style="justify-content: space-between;"><dt class="rte-ui-meta" data-key="source-label"></dt><dd style="margin: 0;" data-key="source-value"></dd></div>
+          <div class="rte-ui-row" style="justify-content: space-between;"><dt class="rte-ui-meta" data-key="profile-label"></dt><dd style="margin: 0;" data-key="profile-value"></dd></div>
+          <div class="rte-ui-row" style="justify-content: space-between;"><dt class="rte-ui-meta" data-key="removed-label"></dt><dd style="margin: 0;" data-key="removed-value"></dd></div>
+          <div class="rte-ui-row" style="justify-content: space-between;"><dt class="rte-ui-meta" data-key="chars-label"></dt><dd style="margin: 0;" data-key="chars-value"></dd></div>
         </dl>
-      </section>
-      <p class="rte-smart-paste-shortcut"></p>
+      </div>
+      <p class="rte-smart-paste-shortcut rte-ui-help" hidden></p>
+      <div class="rte-smart-paste-live rte-ui-sr" aria-live="polite" aria-atomic="true"></div>
     </div>
-    <div class="rte-smart-paste-live" aria-live="polite" aria-atomic="true"></div>
   `;
 
   panel.addEventListener('click', (event) => {
@@ -1309,25 +1273,12 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     const action = actionEl.getAttribute('data-action');
     if (!action) return;
 
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
-
     if (action === 'toggle-enabled') {
       const state = ensureEditorState(editor, optionsByEditor.get(editor) || options);
       state.enabled = !state.enabled;
       setCommandButtonActiveState(editor, 'toggleSmartPasteEnabled', state.enabled);
       refreshPanel(editor);
       setPanelLiveMessage(panel, state.enabled ? options.labels.enabledText : options.labels.disabledText);
-      return;
-    }
-
-    if (action === 'cycle-profile') {
-      const state = ensureEditorState(editor, optionsByEditor.get(editor) || options);
-      state.profile = cycleProfile(state.profile);
-      refreshPanel(editor);
-      setPanelLiveMessage(panel, `${options.labels.profileLabel}: ${getProfileLabel(state.profile, options.labels)}`);
       return;
     }
 
@@ -1340,11 +1291,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
 
@@ -1362,9 +1308,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     focusable[nextIndex].focus();
   });
 
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
-
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
 
@@ -1375,17 +1318,19 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
 
-  panelByEditor.forEach((_panel, currentEditor) => {
-    if (currentEditor !== editor) {
-      hidePanel(currentEditor, false);
-    }
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      setCommandButtonActiveState(editor, 'toggleSmartPastePanel', false);
+    },
   });
-
-  panel.classList.add('show');
   panelVisibleByEditor.set(editor, true);
   setCommandButtonActiveState(editor, 'toggleSmartPastePanel', true);
-  applyThemeClass(panel, editor);
-  positionPanel(editor, panel);
 
   const firstButton = panel.querySelector<HTMLButtonElement>('[data-action="toggle-enabled"]');
   firstButton?.focus();
@@ -1535,8 +1480,6 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         refreshPanel(editor);
       }
     };
@@ -1576,21 +1519,6 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      pruneDisconnectedEditors();
-
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) return;
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
-
   if (!globalMutationObserver && typeof MutationObserver !== 'undefined' && document.body) {
     globalMutationObserver = new MutationObserver((records) => {
       if (!mutationTouchesEditorRemoval(records)) return;
@@ -1615,18 +1543,12 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
   if (globalMutationObserver) {
     globalMutationObserver.disconnect();
     globalMutationObserver = null;
   }
 
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   trackedEditors.forEach((editor) => detachEditorPasteHandler(editor));
@@ -1676,8 +1598,7 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark {
+    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
       border-color: var(--editora-page-field-border, #566275);
     }
 
@@ -1692,314 +1613,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button
     {
       border-color: #566275;
-    }
-    
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(360px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #111827;
-      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.25);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 20px 46px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-smart-paste-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e5e7eb;
-      background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-smart-paste-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-smart-paste-icon-btn {
-      width: 34px;
-      height: 34px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-smart-paste-icon-btn:hover,
-    .rte-smart-paste-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-icon-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-icon-btn:hover,
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-smart-paste-body {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-smart-paste-status {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-status {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-smart-paste-controls {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .rte-smart-paste-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      height: 34px;
-      padding: 0 10px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rte-smart-paste-btn:hover,
-    .rte-smart-paste-btn:focus-visible {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      outline: none;
-    }
-
-    .rte-smart-paste-btn-primary {
-      border-color: #0284c7;
-      background: #0ea5e9;
-      color: #f8fafc;
-    }
-
-    .rte-smart-paste-btn-primary:hover,
-    .rte-smart-paste-btn-primary:focus-visible {
-      border-color: #0369a1;
-      background: #0369a1;
-      color: #ffffff;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn:hover,
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-btn:focus-visible {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-menu, #1e293b);
-    }
-
-    .rte-smart-paste-profile {
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-smart-paste-profile-heading {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-profile-heading {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-smart-paste-profile-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .rte-smart-paste-chip {
-      height: 34px;
-      border-radius: 9px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rte-smart-paste-chip:hover,
-    .rte-smart-paste-chip:focus-visible {
-      border-color: #0284c7;
-      outline: none;
-    }
-
-    .rte-smart-paste-chip.active {
-      border-color: #0284c7;
-      background: rgba(14, 165, 233, 0.14);
-      color: #0c4a6e;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-chip {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-chip.active {
-      border-color: #38bdf8;
-      background: rgba(14, 165, 233, 0.2);
-      color: #e0f2fe;
-    }
-
-    .rte-smart-paste-metrics {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px;
-      background: #f8fafc;
-      display: grid;
-      gap: 8px;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-metrics {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .rte-smart-paste-report-title {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.3;
-      font-weight: 700;
-    }
-
-    .rte-smart-paste-empty {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-empty {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-smart-paste-report {
-      margin: 0;
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-smart-paste-line {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12px;
-      line-height: 1.3;
-    }
-
-    .rte-smart-paste-line dt {
-      margin: 0;
-      color: #475569;
-      font-weight: 600;
-    }
-
-    .rte-smart-paste-line dd {
-      margin: 0;
-      font-weight: 700;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-line dt {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-smart-paste-shortcut {
-      margin: 2px 0 0;
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .${PANEL_CLASS}.rte-smart-paste-theme-dark .rte-smart-paste-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-smart-paste-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-smart-paste-profile-grid {
-        grid-template-columns: 1fr;
-      }
     }
   `;
 
@@ -2024,20 +1637,20 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
         items: [
           {
             id: 'smartPaste',
-            label: 'Smart Paste Panel',
+            label: 'Smart Paste',
             command: 'toggleSmartPastePanel',
             shortcut: 'Mod-Alt-Shift-v',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M8.5 4.5h7l3 3V18a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6.5 18V7a2.5 2.5 0 0 1 2-2.45Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 4.5V8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.3 12h5.4M9.3 15h5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
           },
           {
             id: 'smartPasteProfile',
-            label: 'Cycle Smart Paste Profile',
+            label: 'Next Smart Paste Setting',
             command: 'cycleSmartPasteProfile',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M4.5 7.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.5" cy="7.5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 12h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12.5" cy="12" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 16.5h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9.5" cy="16.5" r="2" stroke="currentColor" stroke-width="1.6"/></svg>',
           },
           {
             id: 'smartPasteToggle',
-            label: 'Toggle Smart Paste',
+            label: 'Clean Up Pasted Content',
             command: 'toggleSmartPasteEnabled',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><rect x="3.5" y="8" width="17" height="8" rx="4" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="12" r="2.6" fill="currentColor"/><path d="M14.5 12h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
           },

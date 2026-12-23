@@ -8,7 +8,7 @@ const audit = async (html: string, options: ContentRulesPluginOptions = {}) => {
   await made.run('runContentRulesAudit');
   let issues: any[] = [];
   made.run('getContentRulesIssues', (list: any[]) => (issues = list));
-  return { ...made, issues, panel: document.querySelector<HTMLElement>('.rte-content-rules-panel.show')! };
+  return { ...made, issues, panel: made.editor.parentElement!.querySelector<HTMLElement>('.rte-content-rules-panel.show')! };
 };
 afterEach(() => {
   document.body.innerHTML = '';
@@ -65,7 +65,7 @@ describe('an audit', () => {
 
   it('says when there are more issues than it lists', async () => {
     const { panel } = await audit(`<p>${'simply '.repeat(9)}</p>`, { bannedWords: ['simply'], maxIssues: 3 });
-    expect(panel.querySelector('.rte-content-rules-count')!.textContent).toBe('3+');
+    expect(panel.querySelector('.rte-content-rules-summary')!.textContent).toContain('3+ issues');
   });
 
   it('keeps going past a broken rule, and reports it', async () => {

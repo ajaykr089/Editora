@@ -8,6 +8,7 @@ import type { Plugin } from '@editora/core';
 import { findEditorPlugins, soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { UNKNOWN_AUTHOR } from './structure';
 import {
   type FlatContent,
   isAtomic,
@@ -207,7 +208,7 @@ function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): E
     state = {
       // A reviewer's edits are always tracked.
       enabled: Boolean(options.enabledByDefault) || role === 'reviewer',
-      author: options.author?.trim() || 'system',
+      author: options.author?.trim() || UNKNOWN_AUTHOR,
       includeTimestamp: options.includeTimestamp !== false,
       role,
     };
@@ -385,7 +386,7 @@ function getElementFromNode(node: Node | null): HTMLElement | null {
 }
 
 function markerAuthor(marker: Element): string {
-  return marker.getAttribute('data-track-author')?.trim() || 'system';
+  return marker.getAttribute('data-track-author')?.trim() || UNKNOWN_AUTHOR;
 }
 
 function isOwnMarker(marker: Element, state: EditorTrackState): boolean {
@@ -2578,7 +2579,7 @@ function ensureStylesInjected(): void {
       cursor: pointer;
     }
     .rte-track-card__button:hover { background: #f4f4f5; }
-    .rte-track-card__button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .rte-track-card__button:focus-visible { outline: 2px solid var(--rte-color-primary, #2563eb); outline-offset: 2px; }
     .rte-track-card__button--accept { border-color: #15803d; background: #15803d; color: #ffffff; }
     .rte-track-card__button--accept:hover { background: #166534; }
     .rte-track-card__note { margin-top: 6px; color: #52525b; font-size: 12px; }

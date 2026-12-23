@@ -39,6 +39,28 @@ describe('formatSourceHtml', () => {
     expect(removeFormattingWhitespace(formatSourceHtml(SAMPLE))).toBe(SAMPLE);
   });
 
+  it('formats the blocks when there is text or an inline element beside them', () => {
+    const html = 'Loose <b>text</b> <p>one</p>&nbsp;<ul><li>two <i>three</i><ul><li>four</li></ul></li></ul><img src="a.png">';
+    const formatted = formatSourceHtml(html);
+    expect(formatted).toBe(
+      [
+        'Loose <b>text</b> ',
+        '<p>one</p>',
+        '&nbsp;',
+        '<ul>',
+        '  <li>',
+        '    two <i>three</i>',
+        '    <ul>',
+        '      <li>four</li>',
+        '    </ul>',
+        '  </li>',
+        '</ul>',
+        '<img src="a.png">',
+      ].join('\n'),
+    );
+    expect(removeFormattingWhitespace(formatted)).toBe(html);
+  });
+
   it('leaves content that is not made of blocks alone', () => {
     expect(formatSourceHtml('plain <b>bold</b> text')).toBe('plain <b>bold</b> text');
   });

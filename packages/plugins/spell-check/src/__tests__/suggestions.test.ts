@@ -112,13 +112,26 @@ describe('suggestions for common slips', () => {
 
   it('is not slow: ten lookups of misspelled words', () => {
     const words = ['tset', 'recieve', 'wrods', 'definately', 'adress', 'seperate', 'becuase', 'freind', 'thier', 'wich'];
-    let fastest = Infinity;
-    for (let i = 0; i < 20; i++) {
+    // Measured against plain work done in the same moment: a time limit alone fails when the machine is busy.
+    const yardstick = () => {
+      const seen = new Map<string, number>();
+      for (let i = 0; i < 60_000; i++) {
+        const key = `word${i % 5000}`;
+        seen.set(key, (seen.get(key) ?? 0) + key.length);
+      }
+      return seen.size;
+    };
+    const time = (work: () => unknown) => {
       const start = performance.now();
-      for (const word of words) suggest(word);
-      fastest = Math.min(fastest, performance.now() - start);
+      work();
+      return performance.now() - start;
+    };
+    let lookups = Infinity;
+    let plain = Infinity;
+    for (let i = 0; i < 20; i++) {
+      lookups = Math.min(lookups, time(() => words.forEach((word) => suggest(word))));
+      plain = Math.min(plain, time(yardstick));
     }
-    // About 40 ms on a quiet laptop. The fastest round, because the others also measure what else the machine is doing.
-    expect(fastest).toBeLessThan(300);
+    expect(lookups / plain).toBeLessThan(80);
   });
 });

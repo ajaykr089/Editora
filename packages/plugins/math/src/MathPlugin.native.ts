@@ -1,7 +1,6 @@
 import { escapeHtml } from '../../shared/escapeHtml';
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import type { Plugin } from '@editora/core';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -45,7 +44,6 @@ let katexLoading: Promise<any> | null = null;
 const KATEX_FALLBACK_VERSION = '0.16.9';
 let activeMathEditorContent: HTMLElement | null = null;
 let selectedMathElement: HTMLElement | null = null;
-const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
 // Global flag to ensure listener is added only once across all instances
 const MATHML_ELEMENTS = new Set([
@@ -399,25 +397,6 @@ const initializeMathObjectSelection = (): void => {
   }, true);
 };
 
-const isDarkThemeContext = (editorContent?: HTMLElement | null): boolean => {
-  const source = editorContent || getEditorContentFromSelection();
-  if (source?.closest(DARK_THEME_SELECTOR)) return true;
-
-  const selection = activeSelection();
-  if (selection && selection.rangeCount > 0) {
-    const node = selection.getRangeAt(0).startContainer;
-    const element = node.nodeType === Node.ELEMENT_NODE
-      ? (node as HTMLElement)
-      : node.parentElement;
-    if (element?.closest(DARK_THEME_SELECTOR)) return true;
-  }
-
-  const active = document.activeElement as HTMLElement | null;
-  if (active?.closest(DARK_THEME_SELECTOR)) return true;
-
-  return document.body.matches(DARK_THEME_SELECTOR) || document.documentElement.matches(DARK_THEME_SELECTOR);
-};
-
 const showMathDialog = async (
   initialData?: { formula: string; format: 'latex' | 'mathml'; inline: boolean },
   preferredEditorContent?: HTMLElement | null,
@@ -440,60 +419,18 @@ const showMathDialog = async (
   }
 
   await loadKaTeX();
-  const isDarkTheme = isDarkThemeContext(editorContent);
-  const palette = isDarkTheme
-    ? {
-      overlay: 'rgba(0, 0, 0, 0.62)',
-      dialogBg: 'var(--editora-page-menu, #1f2937)',
-      border: 'var(--editora-page-border, #3b4657)',
-      panelBg: 'var(--editora-page-menu, #222d3a)',
-      fieldBg: 'var(--editora-page-content, #111827)',
-      fieldBorder: 'var(--editora-page-field-border, #4b5563)',
-      text: 'var(--editora-page-text, #e2e8f0)',
-      muted: 'var(--editora-page-text-muted, #94a3b8)',
-      templateBtnBg: 'var(--editora-page-button-hover, #273244)',
-      templateBtnHover: 'var(--editora-page-button, #334155)',
-      templateBtnText: '#dbe7f7',
-      templateSubText: 'var(--editora-page-text-muted, #9fb0c6)',
-      previewBg: 'var(--editora-page-content, #111827)',
-      previewText: 'var(--editora-page-text, #cbd5e1)',
-      cancelBg: 'var(--editora-page-button, #334155)',
-      cancelText: 'var(--editora-page-text, #e2e8f0)',
-      cancelBorder: 'var(--editora-page-field-border, #4b5563)',
-      insertBg: '#3b82f6',
-      insertHover: '#2563eb',
-      invalid: '#f87171',
-    }
-    : {
-      overlay: 'rgba(0, 0, 0, 0.5)',
-      dialogBg: '#ffffff',
-      border: '#e1e5e9',
-      panelBg: '#f8f9fa',
-      fieldBg: '#ffffff',
-      fieldBorder: '#ced4da',
-      text: '#1f2937',
-      muted: '#5c636a',
-      templateBtnBg: '#ffffff',
-      templateBtnHover: '#f8f9fa',
-      templateBtnText: '#1f2937',
-      templateSubText: '#5c636a',
-      previewBg: '#f8f9fa',
-      previewText: '#5c636a',
-      cancelBg: '#ffffff',
-      cancelText: '#1f2937',
-      cancelBorder: '#ced4da',
-      insertBg: '#007bff',
-      insertHover: '#0069d9',
-      invalid: '#cc0000',
-    };
-
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'math-dialog-overlay';
-  overlay.style.cssText = `position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: ${palette.overlay}; display: flex; align-items: center; justify-content: center; z-index: 99999;`;
-
-  const dialog = document.createElement('div');
-  dialog.style.cssText = `background: ${palette.dialogBg}; border: 1px solid ${palette.border}; border-radius: 8px; width: 90%; max-width: 600px; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2); color: ${palette.text};`;
+  const ui = createUiDialog({
+    source: editorContent,
+    title: initialData ? 'Edit Formula' : 'Insert Formula',
+    name: 'math-dialog',
+    closeClass: 'close-btn',
+    width: 600,
+    onClosed: () => {
+      if (previewRaf !== null) cancelAnimationFrame(previewRaf);
+      previewRaf = null;
+    },
+  });
+  const { overlay, dialog } = ui;
 
   let currentFormat: 'latex' | 'mathml' = initialData?.format || 'latex';
   let currentFormula = initialData?.formula || '';
@@ -504,58 +441,37 @@ const showMathDialog = async (
   let previewRaf: number | null = null;
   let lastPreviewSignature = '';
 
-  dialog.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid ${palette.border}; background: ${palette.panelBg};">
-      <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};">${initialData ? 'Edit' : 'Insert'} Math Formula</h2>
-      <button type="button" class="close-btn" style="background: none; border: none; font-size: 28px; cursor: pointer; color: ${palette.muted}; padding: 0; width: 30px; height: 30px; line-height: 1;">×</button>
+  ui.body.innerHTML = `
+    <div class="rte-ui-row" role="radiogroup" aria-label="Format" style="gap: 16px;">
+      <label class="rte-ui-check"><input type="radio" name="format" value="latex" ${currentFormat === 'latex' ? 'checked' : ''}> LaTeX</label>
+      <label class="rte-ui-check"><input type="radio" name="format" value="mathml" ${currentFormat === 'mathml' ? 'checked' : ''}> MathML</label>
     </div>
-    
-    <div style="padding: 20px; overflow-y: auto; flex: 1;">
-      <div style="margin-bottom: 20px;">
-        <span id="math-format-label" style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; color: ${palette.text};">Format:</span>
-        <div role="radiogroup" aria-labelledby="math-format-label" style="display: flex; gap: 16px;">
-          <label style="cursor: pointer; color: ${palette.text};"><input type="radio" name="format" value="latex" ${currentFormat === 'latex' ? 'checked' : ''} style="margin-right: 6px;"> LaTeX</label>
-          <label style="cursor: pointer; color: ${palette.text};"><input type="radio" name="format" value="mathml" ${currentFormat === 'mathml' ? 'checked' : ''} style="margin-right: 6px;"> MathML</label>
-        </div>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <span id="math-templates-label" style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; color: ${palette.text};">Quick Templates:</span>
-        <div id="templates-grid" role="group" aria-labelledby="math-templates-label" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px;"></div>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <label style="cursor: pointer; color: ${palette.text};"><input type="checkbox" id="inline-cb" ${currentInline ? 'checked' : ''} style="margin-right: 8px;"> Inline math</label>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <label for="formula-input" style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; color: ${palette.text};">Formula:</label>
-        <textarea id="formula-input" rows="4" style="width: 100%; min-height: 112px; padding: 10px 12px; border: 1px solid ${palette.fieldBorder}; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.45; background: ${palette.fieldBg}; color: ${palette.text}; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; resize: vertical;">${escapeHtml(currentFormula)}</textarea>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <span id="math-preview-label" style="display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; color: ${palette.text};">Preview:</span>
-        <div id="preview-area" role="status" aria-labelledby="math-preview-label" style="min-height: 60px; padding: 15px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.previewBg}; display: flex; align-items: center; justify-content: center; color: ${palette.previewText};"></div>
-      </div>
+    <div class="rte-ui-field">
+      <span id="math-templates-label">Templates</span>
+      <div id="templates-grid" role="group" aria-labelledby="math-templates-label" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px;"></div>
     </div>
-
-    <div style="display: flex; justify-content: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid ${palette.border}; background: ${palette.panelBg};">
-      <button type="button" class="cancel-btn" style="padding: 10px 20px; background: ${palette.cancelBg}; color: ${palette.cancelText}; border: 1px solid ${palette.cancelBorder}; border-radius: 4px; cursor: pointer; font-size: 14px;">Cancel</button>
-      <button type="button" id="insert-btn" style="padding: 10px 20px; background: ${palette.insertBg}; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;" disabled>${initialData ? 'Update' : 'Insert'}</button>
+    <div class="rte-ui-field">
+      <label for="formula-input">Formula</label>
+      <textarea id="formula-input" class="rte-ui-input" rows="3" spellcheck="false" autocapitalize="off" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">${escapeHtml(currentFormula)}</textarea>
     </div>
-  `;
-
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
+    <div class="rte-ui-field">
+      <span id="math-preview-label">Preview</span>
+      <div id="preview-area" class="rte-ui-card pad" role="status" aria-labelledby="math-preview-label" style="min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; overflow-x: auto; font-weight: 400;"></div>
+    </div>
+    <label class="rte-ui-check"><input type="checkbox" id="inline-cb" ${currentInline ? 'checked' : ''}> Keep in the line of text</label>`;
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button cancel-btn">Cancel</button>
+    <button type="button" class="rte-ui-button primary" id="insert-btn" disabled>${initialData ? 'Update' : 'Insert'}</button>`;
+  ui.open();
   // The dialog opens centred, then keeps its top edge where it is. Its height changes as it is used (MathML has
   // fewer templates than LaTeX, a formula makes the preview taller), and a centred dialog moved everything in it:
   // after a click on MathML the LaTeX option was no longer under the pointer.
   requestAnimationFrame(() => {
-    if (!overlay.isConnected) return;
+    // On a phone the dialog is a sheet at the bottom of the screen.
+    if (!overlay.isConnected || window.matchMedia?.('(max-width: 560px)').matches) return;
     const top = Math.max(0, dialog.getBoundingClientRect().top - overlay.getBoundingClientRect().top);
     overlay.style.alignItems = 'flex-start';
     overlay.style.paddingTop = `${top}px`;
-    dialog.style.maxHeight = `calc(100% - ${top}px - 16px)`;
   });
 
   const formulaInput = dialog.querySelector('#formula-input') as HTMLTextAreaElement;
@@ -564,13 +480,9 @@ const showMathDialog = async (
   const formatRadios = dialog.querySelectorAll('input[name="format"]') as NodeListOf<HTMLInputElement>;
   const inlineCb = dialog.querySelector('#inline-cb') as HTMLInputElement;
   const insertBtn = dialog.querySelector('#insert-btn') as HTMLButtonElement;
-  // A disabled Insert looked exactly like an enabled one.
   const setInsertEnabled = (enabled: boolean) => {
     insertBtn.disabled = !enabled;
-    insertBtn.style.opacity = enabled ? '' : '0.5';
-    insertBtn.style.cursor = enabled ? 'pointer' : 'not-allowed';
   };
-  const closeBtn = dialog.querySelector('.close-btn') as HTMLButtonElement;
   const cancelBtn = dialog.querySelector('.cancel-btn') as HTMLButtonElement;
 
   const encodeFormulaAttr = (formula: string): string => encodeURIComponent(formula);
@@ -585,10 +497,7 @@ const showMathDialog = async (
   const updateTemplates = () => {
     const templates = MATH_TEMPLATES[currentFormat];
     templatesGrid.innerHTML = templates.map(t => `
-      <button type="button" data-formula="${encodeFormulaAttr(t.formula)}" title="${t.description}" style="padding: 8px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; cursor: pointer; text-align: left; transition: background-color 0.16s ease;">
-        <div style="font-weight: 600; font-size: 12px; color: ${palette.templateBtnText};">${t.name}</div>
-        <div style="font-size: 10px; color: ${palette.templateSubText}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(t.formula.length > 20 ? `${t.formula.substring(0, 20)}…` : t.formula)}</div>
-      </button>
+      <button type="button" class="rte-ui-button" data-formula="${encodeFormulaAttr(t.formula)}" title="${t.description}">${t.name}</button>
     `).join('');
   };
 
@@ -599,7 +508,7 @@ const showMathDialog = async (
     lastPreviewSignature = signature;
     
     if (!formula) {
-      previewArea.innerHTML = `<span style="color: ${palette.previewText};">Enter a formula to see preview</span>`;
+      previewArea.innerHTML = '<span class="rte-ui-help">The formula appears here.</span>';
       setInsertEnabled(false);
       return;
     }
@@ -610,7 +519,7 @@ const showMathDialog = async (
     if (otherFormat) {
       setInsertEnabled(false);
       const otherName = otherFormat === 'mathml' ? 'MathML' : 'LaTeX';
-      previewArea.innerHTML = `<span style="color: ${palette.previewText};">This looks like ${otherName}.</span><button type="button" data-switch-format="${otherFormat}" style="margin-left: 8px; padding: 4px 10px; border: 1px solid ${palette.fieldBorder}; border-radius: 4px; background: ${palette.templateBtnBg}; color: ${palette.templateBtnText}; cursor: pointer; font-size: 13px;">Switch to ${otherName}</button>`;
+      previewArea.innerHTML = `<span>This looks like ${otherName}.</span><button type="button" class="rte-ui-button" data-switch-format="${otherFormat}">Switch to ${otherName}</button>`;
       return;
     }
 
@@ -621,7 +530,7 @@ const showMathDialog = async (
         const katex = getKatex();
         previewArea.innerHTML = katex
           ? katex.renderToString(formula, { displayMode: false, throwOnError: false })
-          : `<code style="font-family: 'Courier New', monospace; color: ${palette.previewText};">${escapeHtml(formula)}</code>`;
+          : `<code>${escapeHtml(formula)}</code>`;
       } else {
         // For MathML, check if it starts with <math>, if not, wrap it
         if (formula.trim().startsWith('<math')) {
@@ -632,7 +541,7 @@ const showMathDialog = async (
         }
       }
     } catch {
-      previewArea.innerHTML = `<span style="color: ${palette.invalid};">Invalid formula</span>`;
+      previewArea.innerHTML = '<span class="rte-ui-error-text">This formula cannot be read.</span>';
     }
   };
 
@@ -646,58 +555,7 @@ const showMathDialog = async (
     });
   };
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    closeDialog();
-  };
-
-  const closeDialog = () => {
-    document.removeEventListener('keydown', handleEscape, true);
-    if (previewRaf !== null) {
-      cancelAnimationFrame(previewRaf);
-      previewRaf = null;
-    }
-    if (overlay.parentNode) {
-      overlay.parentNode.removeChild(overlay);
-    }
-  };
-  closeBtn.onmouseover = () => {
-    closeBtn.style.color = '#f8fafc';
-    closeBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #334155)' : '#e5e7eb';
-    closeBtn.style.borderRadius = '4px';
-  };
-  closeBtn.onmouseout = () => {
-    closeBtn.style.color = palette.muted;
-    closeBtn.style.background = 'none';
-  };
-  cancelBtn.onmouseover = () => {
-    cancelBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #475569)' : '#f3f4f6';
-  };
-  cancelBtn.onmouseout = () => {
-    cancelBtn.style.background = palette.cancelBg;
-  };
-  insertBtn.onmouseover = () => {
-    if (!insertBtn.disabled) insertBtn.style.background = palette.insertHover;
-  };
-  insertBtn.onmouseout = () => {
-    insertBtn.style.background = palette.insertBg;
-  };
-
-  templatesGrid.addEventListener('mouseover', (event) => {
-    const target = event.target as HTMLElement;
-    const button = target.closest('button[data-formula]') as HTMLButtonElement | null;
-    if (!button) return;
-    button.style.background = palette.templateBtnHover;
-  });
-
-  templatesGrid.addEventListener('mouseout', (event) => {
-    const target = event.target as HTMLElement;
-    const button = target.closest('button[data-formula]') as HTMLButtonElement | null;
-    if (!button) return;
-    button.style.background = palette.templateBtnBg;
-  });
+  const closeDialog = ui.close;
 
   templatesGrid.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -777,11 +635,8 @@ const showMathDialog = async (
     }
   };
 
-  closeBtn.addEventListener('click', closeDialog);
   cancelBtn.addEventListener('click', closeDialog);
   insertBtn.addEventListener('click', insertMath);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDialog(); });
-  document.addEventListener('keydown', handleEscape, true);
 
   const setFormat = (format: 'latex' | 'mathml', keepFormula: boolean) => {
     if (format === currentFormat) return;

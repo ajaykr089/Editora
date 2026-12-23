@@ -25,7 +25,7 @@ const CSS = `
   .rte-spell-summary { margin: 0 0 12px; color: var(--rte-color-text-secondary, #475569); }
   .rte-spell-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .rte-spell-item { border: 1px solid var(--rte-color-border-light, #e5e7eb); border-radius: 10px; }
-  .rte-spell-item[data-open="true"] { border-color: var(--rte-color-primary, #2563eb); }
+  .rte-spell-item[data-open="true"] { border-color: var(--rte-ui-accent-line, #2563eb); }
   .rte-spell-toggle {
     display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0; padding: 10px 12px; border: 0; border-radius: 10px;
     background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;

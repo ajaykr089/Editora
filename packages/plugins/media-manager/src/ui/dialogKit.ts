@@ -1,4 +1,5 @@
 import { initDialogOverlay } from '../../../shared/dialogHelpers';
+import { themeUi } from '../../../shared/uiKit';
 import { DARK_THEME_SELECTOR, injectMediaDialogStyles } from './styles';
 import { activeSelection } from '../../../shared/shadowSelection';
 
@@ -49,9 +50,7 @@ export const createDialogOverlay = (contextElement?: HTMLElement | null): HTMLDi
   const overlay = document.createElement('div');
   initDialogOverlay(overlay);
   overlay.className = 'rte-media-overlay';
-  if (isDarkThemeContext(contextElement)) {
-    overlay.classList.add('rte-ui-theme-dark');
-  }
+  themeUi(overlay, resolveDialogContext(contextElement));
   return overlay;
 };
 

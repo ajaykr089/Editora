@@ -1,7 +1,7 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
+import { UI_ICONS } from '../../shared/uiKit';
 import { soleEditor } from '../../shared/editorPlugins';
 import type { Plugin } from '@editora/core';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -31,13 +31,12 @@ import { activeSelection } from '../../shared/shadowSelection';
  */
 
 const SIZE_OPTIONS = [
-  { label: 'Inline Value', value: 'inline' },
-  { label: 'Responsive - 21x9', value: '21x9' },
-  { label: 'Responsive - 16x9', value: '16x9' },
-  { label: 'Responsive - 4x3', value: '4x3' },
-  { label: 'Responsive - 1x1', value: '1x1' },
+  { label: 'Set width and height', value: 'inline' },
+  { label: 'Full width, 21:9', value: '21x9' },
+  { label: 'Full width, 16:9', value: '16x9' },
+  { label: 'Full width, 4:3', value: '4x3' },
+  { label: 'Full width, square', value: '1x1' },
 ];
-const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 let selectedIframeObject: HTMLElement | null = null;
 
 declare global {
@@ -48,8 +47,7 @@ declare global {
 
 // Per-editor instance state
 const editorStates = new WeakMap<HTMLElement, {
-  dialogElement: HTMLElement | null;
-  escapeHandler: ((event: KeyboardEvent) => void) | null;
+  closeUi: (() => void) | null;
   savedRange: Range | null;
   activeTab: 'general' | 'advanced';
   formData: {
@@ -73,8 +71,7 @@ const editorStates = new WeakMap<HTMLElement, {
 const getEditorState = (editorElement: HTMLElement) => {
   if (!editorStates.has(editorElement)) {
     editorStates.set(editorElement, {
-      dialogElement: null,
-      escapeHandler: null,
+      closeUi: null,
       savedRange: null,
       activeTab: 'general',
       formData: {
@@ -94,17 +91,6 @@ const getEditorState = (editorElement: HTMLElement) => {
   }
   return editorStates.get(editorElement)!;
 };
-
-function isDarkThemeContext(editorElement?: HTMLElement | null): boolean {
-  if (editorElement?.matches(DARK_THEME_SELECTOR) || editorElement?.closest(DARK_THEME_SELECTOR)) {
-    return true;
-  }
-
-  const active = document.activeElement as HTMLElement | null;
-  if (active?.closest(DARK_THEME_SELECTOR)) return true;
-
-  return document.body.matches(DARK_THEME_SELECTOR) || document.documentElement.matches(DARK_THEME_SELECTOR);
-}
 
 function getElementForNode(node: Node | null): HTMLElement | null {
   if (!node) return null;
@@ -457,6 +443,7 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
   }
 
   const state = getEditorState(editorElement);
+  state.closeUi?.();
   const contentEl = resolveContentElement(editorElement);
   state.savedRange = contentEl ? getSelectionRangeInContent(contentEl) : null;
 
@@ -477,128 +464,83 @@ function createEmbedDialog(editorElement?: HTMLElement): void {
   
   state.activeTab = 'general';
 
-  // Create dialog overlay
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'rte-dialog-overlay rte-embed-iframe-overlay';
-  if (isDarkThemeContext(editorElement)) {
-    overlay.classList.add('rte-theme-dark');
-  }
-  overlay.onclick = () => closeDialog(editorElement!);
-
-  // Create dialog content
-  const dialog = document.createElement('div');
-  dialog.className = 'rte-dialog-content embed-iframe-dialog';
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'embed-iframe-dialog-title');
-  dialog.onclick = (e) => e.stopPropagation();
-
-  dialog.innerHTML = `
-    <div class="rte-dialog-header">
-      <h3 id="embed-iframe-dialog-title">Embed Iframe</h3>
-      <button type="button" class="rte-dialog-close" aria-label="Close">×</button>
+  const ui = createUiDialog({
+    source: contentEl ?? editorElement,
+    title: 'Embed Web Page',
+    name: 'embed-iframe-dialog',
+    overlayClass: 'rte-embed-iframe-overlay',
+    dialogClass: 'embed-iframe-dialog',
+    closeClass: 'rte-embed-iframe-close',
+    onCancel: () => closeDialog(editorElement!),
+  });
+  const dialog = ui.dialog;
+  ui.body.innerHTML = `
+    <div class="rte-ui-segments rte-tab-buttons" role="group" aria-label="Settings">
+      <button type="button" class="rte-tab-button active" data-tab="general" aria-pressed="true">General</button>
+      <button type="button" class="rte-tab-button" data-tab="advanced" aria-pressed="false">Advanced</button>
     </div>
-    <div class="rte-dialog-body">
-      <div class="rte-vertical-tabs">
-        <div class="rte-tab-buttons">
-          <button type="button" class="rte-tab-button active" data-tab="general">General</button>
-          <button type="button" class="rte-tab-button" data-tab="advanced">Advanced</button>
+    <div class="rte-tab-content">
+      <div class="rte-tab-panel rte-ui-stack" data-panel="general">
+        <div class="rte-ui-field">
+          <label for="iframe-src">Address</label>
+          <input type="url" class="rte-ui-input" id="iframe-src" placeholder="https://example.com" required aria-describedby="iframe-src-error iframe-src-help" />
+          <p class="rte-ui-error-text" id="iframe-src-error" role="alert" hidden></p>
+          <p class="rte-ui-help" id="iframe-src-help">A page, a map or a video. Some sites do not allow their pages to be embedded.</p>
         </div>
-        <div class="rte-tab-content">
-          <div class="rte-tab-panel" data-panel="general" style="display: block;">
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-src">Source</label>
-              <input type="url" class="rte-form-input" id="iframe-src" placeholder="https://example.com" required aria-describedby="iframe-src-error" />
-              <div class="rte-form-error" id="iframe-src-error" role="alert" hidden></div>
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-size">Size</label>
-              <select class="rte-form-select" id="iframe-size">
-                ${SIZE_OPTIONS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
-              </select>
-            </div>
-            <div class="rte-form-row" id="dimensions-row">
-              <div class="rte-form-group">
-                <label class="rte-form-label" for="iframe-width">Width</label>
-                <input type="text" class="rte-form-input" id="iframe-width" placeholder="100%" value="100%" />
-              </div>
-              <div class="rte-form-group">
-                <label class="rte-form-label" for="iframe-height">Height</label>
-                <input type="text" class="rte-form-input" id="iframe-height" placeholder="400px" value="400px" />
-              </div>
-              <div class="rte-form-group constrain-group">
-                <button type="button" class="rte-constrain-btn locked" id="constrain-btn" title="Unlock proportions">🔒</button>
-              </div>
-            </div>
+        <div class="rte-ui-field">
+          <label for="iframe-size">Size</label>
+          <select class="rte-ui-input" id="iframe-size">
+            ${SIZE_OPTIONS.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+          </select>
+        </div>
+        <div id="dimensions-row">
+          <div class="rte-ui-field">
+            <label for="iframe-width">Width</label>
+            <input type="text" class="rte-ui-input" id="iframe-width" value="100%" />
           </div>
-          <div class="rte-tab-panel" data-panel="advanced" style="display: none;">
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-name">Name</label>
-              <input type="text" class="rte-form-input" id="iframe-name" placeholder="Iframe name" />
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-title">Title</label>
-              <input type="text" class="rte-form-input" id="iframe-title" placeholder="Iframe title" />
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-longdesc">Long Description</label>
-              <textarea class="rte-form-textarea" id="iframe-longdesc" placeholder="Detailed description of the iframe content" rows="3"></textarea>
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-form-label" for="iframe-desc-url">Description URL</label>
-              <input type="url" class="rte-form-input" id="iframe-desc-url" placeholder="https://example.com/description" aria-describedby="iframe-desc-url-error" />
-              <div class="rte-form-error" id="iframe-desc-url-error" role="alert" hidden></div>
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-checkbox-label">
-                <input type="checkbox" id="iframe-border" checked />
-                Show iframe border
-              </label>
-            </div>
-            <div class="rte-form-group">
-              <label class="rte-checkbox-label">
-                <input type="checkbox" id="iframe-scrollbar" checked />
-                Enable scrollbar
-              </label>
-            </div>
+          <div class="rte-ui-field">
+            <label for="iframe-height">Height</label>
+            <input type="text" class="rte-ui-input" id="iframe-height" value="400px" />
           </div>
+          <button type="button" class="rte-ui-icon-button rte-constrain-btn locked" id="constrain-btn" aria-label="Keep proportions" aria-pressed="true" title="Keep proportions">${UI_ICONS.lock}</button>
         </div>
       </div>
-    </div>
-    <div class="rte-dialog-footer">
-      <button type="button" class="rte-btn rte-btn-secondary" id="cancel-btn">Cancel</button>
-      <button type="submit" class="rte-btn rte-btn-primary" id="save-btn">Save</button>
-    </div>
-  `;
+      <div class="rte-tab-panel rte-ui-stack" data-panel="advanced" data-off>
+        <div class="rte-ui-field">
+          <label for="iframe-title">Title, read by screen readers</label>
+          <input type="text" class="rte-ui-input" id="iframe-title" />
+        </div>
+        <div class="rte-ui-field">
+          <label for="iframe-name">Frame name</label>
+          <input type="text" class="rte-ui-input" id="iframe-name" />
+        </div>
+        <div class="rte-ui-field">
+          <label for="iframe-longdesc">Description</label>
+          <textarea class="rte-ui-input" id="iframe-longdesc" rows="2"></textarea>
+        </div>
+        <div class="rte-ui-field">
+          <label for="iframe-desc-url">Address of a longer description</label>
+          <input type="url" class="rte-ui-input" id="iframe-desc-url" placeholder="https://example.com/description" aria-describedby="iframe-desc-url-error" />
+          <p class="rte-ui-error-text" id="iframe-desc-url-error" role="alert" hidden></p>
+        </div>
+        <label class="rte-ui-check"><input type="checkbox" id="iframe-border" checked /> Show a border</label>
+        <label class="rte-ui-check"><input type="checkbox" id="iframe-scrollbar" checked /> Let the page scroll</label>
+      </div>
+    </div>`;
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button" id="cancel-btn">Cancel</button>
+    <button type="button" class="rte-ui-button primary" id="save-btn">Embed</button>`;
 
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
-  state.dialogElement = overlay;
-  state.escapeHandler = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeDialog(editorElement!);
-  };
-  document.addEventListener('keydown', state.escapeHandler, true);
-
+  state.closeUi = ui.close;
   // Add event listeners
   setupDialogEventListeners(dialog, editorElement);
   
-  // Inject styles
   injectEmbedDialogStyles();
-
-  // Focus first input
-  setTimeout(() => {
-    (dialog.querySelector('#iframe-src') as HTMLInputElement)?.focus();
-  }, 100);
+  ui.open();
+  dialog.querySelector<HTMLInputElement>('#iframe-src')?.focus();
 }
 
 function setupDialogEventListeners(dialog: HTMLElement, editorElement: HTMLElement): void {
-  // Close button
-  dialog.querySelector('.rte-dialog-close')?.addEventListener('click', () => closeDialog(editorElement));
-
   // Tab switching
   dialog.querySelectorAll('.rte-tab-button').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -634,12 +576,14 @@ function switchTab(dialog: HTMLElement, tab: 'general' | 'advanced', editorEleme
 
   // Update button states
   dialog.querySelectorAll('.rte-tab-button').forEach((btn) => {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    const active = btn.getAttribute('data-tab') === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
 
   // Update panel visibility
   dialog.querySelectorAll('.rte-tab-panel').forEach((panel) => {
-    (panel as HTMLElement).style.display = panel.getAttribute('data-panel') === tab ? 'block' : 'none';
+    panel.toggleAttribute('data-off', panel.getAttribute('data-panel') !== tab);
   });
 }
 
@@ -652,58 +596,51 @@ function handleSizeChange(dialog: HTMLElement, sizeValue: string, editorElement:
   const heightInput = dialog.querySelector('#iframe-height') as HTMLInputElement;
 
   if (sizeValue === 'inline') {
-    dimensionsRow.style.display = 'flex';
+    dimensionsRow.hidden = false;
     widthInput.value = '100%';
     heightInput.value = '400px';
     state.formData.width = '100%';
     state.formData.height = '400px';
   } else {
-    dimensionsRow.style.display = 'none';
+    dimensionsRow.hidden = true;
     state.formData.width = '100%';
     state.formData.height = 'auto';
   }
 }
 
-function handleWidthChange(dialog: HTMLElement, newWidth: string, editorElement: HTMLElement): void {
-  const state = getEditorState(editorElement);
-  state.formData.width = newWidth;
+/** Keeps the other side at 16:9 while both are in pixels: a width of "50%" says nothing about a height. */
+function otherSide(typed: string, other: string, ratio: number): string | null {
+  const pixels = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i;
+  const value = pixels.exec(typed);
+  return value && !other.trim().endsWith('%') ? `${Math.round(Number(value[1]) * ratio)}px` : null;
+}
 
-  if (state.formData.constrainProportions && state.formData.selectedSize === 'inline') {
-    const widthValue = parseFloat(newWidth);
-    if (!isNaN(widthValue)) {
-      const heightValue = (widthValue * 9) / 16; // 16:9 aspect ratio
-      state.formData.height = `${heightValue}px`;
-      const heightInput = dialog.querySelector('#iframe-height') as HTMLInputElement;
-      if (heightInput) heightInput.value = state.formData.height;
-    }
-  }
+function handleWidthChange(dialog: HTMLElement, newWidth: string, editorElement: HTMLElement): void {
+  const { formData } = getEditorState(editorElement);
+  formData.width = newWidth;
+  const height = formData.constrainProportions ? otherSide(newWidth, formData.height, 9 / 16) : null;
+  if (!height) return;
+  formData.height = height;
+  dialog.querySelector<HTMLInputElement>('#iframe-height')!.value = height;
 }
 
 function handleHeightChange(dialog: HTMLElement, newHeight: string, editorElement: HTMLElement): void {
-  const state = getEditorState(editorElement);
-  state.formData.height = newHeight;
-
-  if (state.formData.constrainProportions && state.formData.selectedSize === 'inline') {
-    const heightValue = parseFloat(newHeight);
-    if (!isNaN(heightValue)) {
-      const widthValue = (heightValue * 16) / 9; // 16:9 aspect ratio
-      state.formData.width = `${widthValue}px`;
-      const widthInput = dialog.querySelector('#iframe-width') as HTMLInputElement;
-      if (widthInput) widthInput.value = state.formData.width;
-    }
-  }
+  const { formData } = getEditorState(editorElement);
+  formData.height = newHeight;
+  const width = formData.constrainProportions ? otherSide(newHeight, formData.width, 16 / 9) : null;
+  if (!width) return;
+  formData.width = width;
+  dialog.querySelector<HTMLInputElement>('#iframe-width')!.value = width;
 }
 
 function toggleConstrainProportions(dialog: HTMLElement, editorElement: HTMLElement): void {
-  const state = getEditorState(editorElement);
-  state.formData.constrainProportions = !state.formData.constrainProportions;
-  const btn = dialog.querySelector('#constrain-btn') as HTMLButtonElement;
-  
-  if (btn) {
-    btn.textContent = state.formData.constrainProportions ? '🔒' : '🔓';
-    btn.className = `rte-constrain-btn ${state.formData.constrainProportions ? 'locked' : 'unlocked'}`;
-    btn.title = state.formData.constrainProportions ? 'Unlock proportions' : 'Lock proportions';
-  }
+  const { formData } = getEditorState(editorElement);
+  const locked = (formData.constrainProportions = !formData.constrainProportions);
+  const btn = dialog.querySelector('#constrain-btn')!;
+  btn.innerHTML = locked ? UI_ICONS.lock : UI_ICONS.unlock;
+  btn.classList.toggle('locked', locked);
+  btn.classList.toggle('unlocked', !locked);
+  btn.setAttribute('aria-pressed', String(locked));
 }
 
 function handleSave(dialog: HTMLElement, editorElement: HTMLElement): void {
@@ -745,20 +682,20 @@ function handleSave(dialog: HTMLElement, editorElement: HTMLElement): void {
   clearFieldError(descUrlInput, 'iframe-desc-url-error');
 
   if (!src) {
-    showFieldError(srcInput, 'iframe-src-error', 'Please enter a source URL.', 'general');
+    showFieldError(srcInput, 'iframe-src-error', 'Enter the address of the page.', 'general');
     return;
   }
 
   // Must parse as a real http(s) URL with a host - a bare "https://" prefix
   // check lets "https://" and "http://not a url" through.
   if (!isValidEmbedUrl(src)) {
-    showFieldError(srcInput, 'iframe-src-error', 'Enter a valid URL starting with https:// or http://.', 'general');
+    showFieldError(srcInput, 'iframe-src-error', 'Enter an address that starts with https:// or http://.', 'general');
     return;
   }
 
   const descriptionUrlValue = descUrlInput?.value.trim() || '';
   if (descriptionUrlValue && !isValidEmbedUrl(descriptionUrlValue)) {
-    showFieldError(descUrlInput, 'iframe-desc-url-error', 'Enter a valid URL starting with https:// or http://.', 'advanced');
+    showFieldError(descUrlInput, 'iframe-desc-url-error', 'Enter an address that starts with https:// or http://.', 'advanced');
     return;
   }
 
@@ -875,14 +812,8 @@ function insertIframe(editorElement: HTMLElement, data: {
 function closeDialog(editorElement: HTMLElement): void {
   const state = getEditorState(editorElement);
   state.savedRange = null;
-  if (state.escapeHandler) {
-    document.removeEventListener('keydown', state.escapeHandler, true);
-    state.escapeHandler = null;
-  }
-  if (state.dialogElement) {
-    state.dialogElement.remove();
-    state.dialogElement = null;
-  }
+  state.closeUi?.();
+  state.closeUi = null;
 }
 
 function injectEmbedDialogStyles(): void {
@@ -891,271 +822,15 @@ function injectEmbedDialogStyles(): void {
 
   const style = createStyleElement();
   style.id = 'embed-iframe-dialog-styles';
+  // Both tabs take the same place, so the dialog keeps its size (and its place) when the tab changes.
   style.textContent = `
-    /* Embed Iframe Dialog Styles */
-    .embed-iframe-dialog {
-      max-width: 600px;
-      width: 100%;
-    }
-
-    .rte-vertical-tabs {
-      display: flex;
-      gap: 20px;
-      min-height: 400px;
-    }
-
-    .rte-tab-buttons {
-      display: flex;
-      flex-direction: column;
-      width: 120px;
-      border-right: 1px solid #e1e5e9;
-    }
-
-    .rte-tab-button {
-      padding: 12px 16px;
-      border: none;
-      background: none;
-      text-align: left;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 500;
-      color: #666;
-      border-right: 3px solid transparent;
-      transition: all 0.2s ease;
-    }
-
-    .rte-tab-button:hover {
-      background-color: #f8f9fa;
-      color: #333;
-    }
-
-    .rte-tab-button.active {
-      background-color: #e3f2fd;
-      color: #1565c0;
-      border-right-color: #1565c0;
-      font-weight: 600;
-    }
-
-    .rte-tab-content {
-      flex: 1;
-      padding: 0 0 0 20px;
-    }
-
-    .rte-tab-panel {
-      padding: 0;
-    }
-
-    .rte-form-group {
-      margin-bottom: 16px;
-    }
-
-    .rte-form-label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 14px;
-      font-weight: 500;
-      color: #333;
-    }
-
-    .rte-form-textarea,
-    .rte-form-error {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #c62828;
-    }
-
-    .rte-form-error[hidden] {
-      display: none;
-    }
-
-    .rte-form-input[aria-invalid="true"] {
-      border-color: #c62828;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-error {
-      color: #ff8a80;
-    }
-
-    .rte-form-input,
-    .rte-form-select {
-      width: 100%;
-      padding: 8px 12px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      font-size: 14px;
-      transition: border-color 0.2s ease;
-      box-sizing: border-box;
-    }
-
-    .rte-form-textarea:focus,
-    .rte-form-input:focus,
-    .rte-form-select:focus {
-      outline: none;
-      border-color: #0066cc;
-      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.2);
-    }
-
-    .rte-form-textarea {
-      resize: vertical;
-      min-height: 80px;
-      font-family: inherit;
-    }
-
-    .rte-form-row {
-      display: flex;
-      gap: 12px;
-      align-items: flex-end;
-    }
-
-    .rte-form-row .rte-form-group {
-      flex: 1;
-    }
-
-    .rte-form-row .constrain-group {
-      flex: 0 0 auto;
-      margin-bottom: 0;
-    }
-
-    .rte-constrain-btn {
-      padding: 8px 12px;
-      border: 1px solid #ddd;
-      background: white;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 18px;
-      transition: all 0.2s ease;
-      height: 38px;
-      width: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .rte-constrain-btn:hover {
-      background-color: #f5f5f5;
-      border-color: #1565c0;
-    }
-
-    .rte-constrain-btn.locked {
-      background-color: #e3f2fd;
-      border-color: #1565c0;
-    }
-
-    .rte-checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      color: #333;
-      cursor: pointer;
-      padding: 4px 0;
-    }
-
-    .rte-checkbox-label input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-      accent-color: #0066cc;
-    }
-
-    .rte-checkbox-label:hover {
-      color: #000;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-content {
-      background: var(--editora-page-menu, #1f2937);
-      border: 1px solid var(--editora-page-field-border, #4b5563);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-header,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-footer {
-      background: var(--editora-page-menu, #222d3a);
-      border-color: var(--editora-page-border, #3b4657);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-dialog-header h3,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-label,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-checkbox-label {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-buttons {
-      border-right-color: var(--editora-page-border, #3b4657);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button {
-      color: var(--editora-page-text-muted, #a8b5c8);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button:hover {
-      background: var(--editora-page-button, #334155);
-      color: var(--editora-page-text, #f8fafc);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-tab-button.active {
-      background: rgba(88, 166, 255, 0.18);
-      color: #8cc6ff;
-      border-right-color: #58a6ff;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-select,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-textarea {
-      background: var(--editora-page-content, #111827);
-      border-color: var(--editora-page-field-border, #4b5563);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input::placeholder,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-textarea::placeholder {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-input:focus,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-select:focus,
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-form-textarea:focus {
-      border-color: #58a6ff;
-      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.28);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-constrain-btn {
-      background: var(--editora-page-content, #111827);
-      border-color: var(--editora-page-field-border, #4b5563);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-constrain-btn:hover {
-      background: var(--editora-page-button, #334155);
-      border-color: #58a6ff;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-constrain-btn.locked {
-      background: rgba(88, 166, 255, 0.22);
-      border-color: #58a6ff;
-      color: #d9ecff;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-secondary {
-      background: var(--editora-page-button, #334155);
-      border-color: var(--editora-page-field-border, #4b5563);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-secondary:hover {
-      background: var(--editora-page-button, #475569);
-      border-color: var(--editora-page-field-border, #64748b);
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-primary {
-      background: #2563eb;
-      color: #fff;
-    }
-
-    .rte-embed-iframe-overlay.rte-theme-dark .rte-btn-primary:hover {
-      background: #2563eb;
-    }
+    .embed-iframe-dialog .rte-tab-content { display: grid; }
+    .embed-iframe-dialog .rte-tab-panel { grid-area: 1 / 1; min-width: 0; }
+    .embed-iframe-dialog .rte-tab-panel[data-off] { visibility: hidden; }
+    .embed-iframe-dialog #dimensions-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; }
+    .embed-iframe-dialog .rte-constrain-btn { width: 34px; height: 34px; border: 1px solid var(--rte-ui-line-strong); }
+    .embed-iframe-dialog .rte-constrain-btn.locked { border-color: var(--rte-ui-accent-line); color: var(--rte-ui-text); }
+    @media (max-width: 560px) { .embed-iframe-dialog .rte-constrain-btn { width: 42px; height: 42px; } }
 
     /* Responsive iframe classes */
     .rte-iframe-21x9,
@@ -1196,6 +871,6 @@ function injectEmbedDialogStyles(): void {
       height: 100%;
     }
   `;
-  
+
   document.head.appendChild(style);
 }

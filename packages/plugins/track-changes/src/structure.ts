@@ -1,6 +1,9 @@
 // Structure helpers for track changes: blocks, and reading the document as a flat sequence of characters so the
 // plugin can tell exactly what a native edit (paste, drop, IME composition) added.
 
+/** The name on a change when the app has not said who is writing. */
+export const UNKNOWN_AUTHOR = 'Unknown author';
+
 export const BLOCK_TAGS = new Set([
   'p', 'div', 'li', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'td', 'th', 'tr',
   'table', 'tbody', 'thead', 'tfoot', 'section', 'article', 'figure', 'figcaption', 'dd', 'dt', 'dl',

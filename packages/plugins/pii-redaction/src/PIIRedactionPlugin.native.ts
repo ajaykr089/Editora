@@ -1,7 +1,9 @@
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { detectPII, isValidIban, redactDetections, type Detection, type PIILocation, type PIIRegexDescriptor } from './detect';
-import { mountOverlay } from '../../shared/overlayHost';
+import { keepPanelFocus } from '../../shared/dialogHelpers';
+import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
+import { countOf, setSwitch, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -42,6 +44,7 @@ export interface PIIRedactionStats {
 
 export interface PIIRedactionLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   scanText?: string;
   redactAllText?: string;
@@ -54,6 +57,7 @@ export interface PIIRedactionLabels {
   summaryPrefix?: string;
   shortcutText?: string;
   readonlyRedactionText?: string;
+  /** @deprecated The panel no longer shows this text. */
   matchLabel?: string;
   maskedLabel?: string;
   excerptLabel?: string;
@@ -113,22 +117,22 @@ const PII_TYPE_ORDER: PIIRedactionType[] = [
 ];
 
 const defaultLabels: Required<PIIRedactionLabels> = {
-  panelTitle: 'PII Redaction',
-  panelAriaLabel: 'PII redaction panel',
-  scanText: 'Scan PII',
-  redactAllText: 'Redact All',
+  panelTitle: 'Personal data',
+  panelAriaLabel: 'Personal data panel',
+  scanText: 'Check again',
+  redactAllText: 'Redact all',
   redactText: 'Redact',
-  locateText: 'Locate',
-  realtimeOnText: 'Realtime On',
-  realtimeOffText: 'Realtime Off',
+  locateText: 'Show in the text',
+  realtimeOnText: 'Check while typing',
+  realtimeOffText: 'Check while typing',
   closeText: 'Close',
-  noFindingsText: 'Nothing here matches the patterns.',
-  summaryPrefix: 'Findings',
-  shortcutText: 'Shortcuts: Ctrl/Cmd+Alt+Shift+I/U/M/Y',
-  readonlyRedactionText: 'Editor is read-only. Reopen editable mode to redact.',
-  matchLabel: 'Detected',
-  maskedLabel: 'Masked',
-  excerptLabel: 'Context',
+  noFindingsText: 'No personal data found by pattern.',
+  summaryPrefix: '',
+  shortcutText: '',
+  readonlyRedactionText: 'The document is read-only, so nothing can be redacted.',
+  matchLabel: 'Found',
+  maskedLabel: 'Becomes',
+  excerptLabel: 'In',
   limitsText:
     'Finds emails, phone numbers, card numbers, IBANs, US Social Security numbers, IPv4 addresses, API keys and tokens by their pattern. Names, street addresses and other personal details have no pattern: read the text yourself before you share it.',
   linkLocationText: 'In a link address',
@@ -203,7 +207,6 @@ let lastActiveEditor: HTMLElement | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 let globalMutationObserver: MutationObserver | null = null;
 
 function escapeHtml(value: string): string {
@@ -432,13 +435,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   if (isThemeDarkFromElement(scoped)) return true;
 
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
-
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-pii-redaction-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-pii-redaction-theme-dark');
-  }
 }
 
 function getElementFromNode(node: Node | null): HTMLElement | null {
@@ -703,35 +699,23 @@ function setPanelLiveMessage(panel: HTMLElement, message: string): void {
 }
 
 function updateRealtimeButtonText(editor: HTMLElement, panel: HTMLElement, options: ResolvedPIIRedactionOptions): void {
-  const button = panel.querySelector<HTMLButtonElement>('[data-action="toggle-realtime"]');
-  if (!button) return;
-
   const enabled = getRealtimeEnabled(editor, options);
-  button.textContent = enabled ? options.labels.realtimeOnText : options.labels.realtimeOffText;
-  button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  const { realtimeOnText, realtimeOffText } = options.labels;
+  setSwitch(panel.querySelector<HTMLElement>('[data-action="toggle-realtime"]'), enabled, enabled ? realtimeOnText : realtimeOffText);
   setCommandButtonActiveState(editor, 'togglePIIRealtime', enabled);
 }
 
 function applyPanelLabels(panel: HTMLElement, options: ResolvedPIIRedactionOptions): void {
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
-
-  const title = panel.querySelector<HTMLElement>('.rte-pii-redaction-title');
-  if (title) title.textContent = options.labels.panelTitle;
-
-  const close = panel.querySelector<HTMLButtonElement>('[data-action="close"]');
-  if (close) close.setAttribute('aria-label', options.labels.closeText);
-
-  const scan = panel.querySelector<HTMLButtonElement>('[data-action="run-scan"]');
-  if (scan) scan.textContent = options.labels.scanText;
-
-  const redactAll = panel.querySelector<HTMLButtonElement>('[data-action="redact-all"]');
-  if (redactAll) redactAll.textContent = options.labels.redactAllText;
-
-  const limits = panel.querySelector<HTMLElement>('.rte-pii-redaction-limits');
-  if (limits) limits.textContent = options.labels.limitsText;
-
-  const shortcut = panel.querySelector<HTMLElement>('.rte-pii-redaction-shortcut');
-  if (shortcut) shortcut.textContent = options.labels.shortcutText;
+  const set = (selector: string, text: string) => {
+    const element = panel.querySelector<HTMLElement>(selector);
+    if (!element) return;
+    element.textContent = text;
+    element.hidden = !text;
+  };
+  set('[data-action="run-scan"]', options.labels.scanText);
+  set('[data-action="redact-all"]', options.labels.redactAllText);
+  set('.rte-pii-redaction-limits', options.labels.limitsText);
+  set('.rte-pii-redaction-shortcut', options.labels.shortcutText);
 }
 
 function refreshPanel(editor: HTMLElement): void {
@@ -745,15 +729,17 @@ function refreshPanel(editor: HTMLElement): void {
   const stats = statsByEditor.get(editor) || createEmptyStats(0);
   const readonly = isEditorReadonly(editor);
 
-  const countEl = panel.querySelector<HTMLElement>('.rte-pii-redaction-count');
   const summaryEl = panel.querySelector<HTMLElement>('.rte-pii-redaction-summary');
   const listEl = panel.querySelector<HTMLElement>('.rte-pii-redaction-list');
   const redactAllButton = panel.querySelector<HTMLButtonElement>('[data-action="redact-all"]');
 
-  if (!countEl || !summaryEl || !listEl || !redactAllButton) return;
+  if (!summaryEl || !listEl || !redactAllButton) return;
 
-  countEl.textContent = String(stats.total);
-  summaryEl.textContent = `${options.labels.summaryPrefix}: ${stats.total} | High ${stats.high} | Medium ${stats.medium} | Low ${stats.low} | Redacted ${stats.redactedCount}`;
+  const levels = (['high', 'medium', 'low'] as const).filter((level) => stats[level] > 0).map((level) => `${stats[level]} ${level} risk`);
+  const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+  summaryEl.textContent = `${prefix}${countOf(stats.total, 'match', 'matches')}${levels.length ? `: ${levels.join(', ')}` : ''}.${
+    stats.redactedCount ? ` ${stats.redactedCount} redacted.` : ''
+  }`;
   redactAllButton.disabled = readonly || findings.length === 0;
 
   if (readonly) {
@@ -765,11 +751,11 @@ function refreshPanel(editor: HTMLElement): void {
   updateRealtimeButtonText(editor, panel, options);
 
   if (findings.length === 0) {
-    listEl.innerHTML = `<li class="rte-pii-redaction-empty">${escapeHtml(options.labels.noFindingsText)}</li>`;
+    listEl.innerHTML = `<li class="rte-pii-redaction-empty rte-ui-empty">${UI_ICONS.check}<strong>${escapeHtml(options.labels.noFindingsText)}</strong></li>`;
     return;
   }
 
-  listEl.innerHTML = findings
+  keepPanelFocus(panel, () => { listEl.innerHTML = findings
     .map((finding) => {
       const typeName = defaultDetectors[finding.type].label;
       const place =
@@ -777,52 +763,30 @@ function refreshPanel(editor: HTMLElement): void {
         : finding.location === 'description' ? options.labels.descriptionLocationText
         : finding.location === 'attribute' ? options.labels.attributeLocationText
         : '';
-      const locateLabel = `${options.labels.locateText}: ${finding.match}`;
-      const redactLabel = `${options.labels.redactText}: ${finding.match}`;
-      const disabledAttr = readonly ? 'disabled aria-disabled="true"' : '';
-
+      const line = (label: string, value: string) => `<p class="rte-pii-redaction-line">${escapeHtml(label)}: ${escapeHtml(value)}</p>`;
       return `
-        <li class="rte-pii-redaction-item rte-pii-redaction-item-${finding.severity}">
-          <button
-            type="button"
-            class="rte-pii-redaction-item-btn"
-            data-action="locate-finding"
-            data-finding-id="${escapeHtml(finding.id)}"
-            data-role="finding-button"
-            aria-label="${escapeHtml(locateLabel)}"
-          >
-            <span class="rte-pii-redaction-badge">${escapeHtml(finding.severity)}</span>
-            <span class="rte-pii-redaction-type">${escapeHtml(typeName)}</span>
+        <li class="rte-pii-redaction-item rte-ui-card">
+          <button type="button" class="rte-pii-redaction-item-btn rte-ui-card-button" data-action="locate-finding" data-role="finding-button"
+            data-finding-id="${escapeHtml(finding.id)}" title="${escapeHtml(options.labels.locateText)}">
+            <span style="flex: 1;">
+              <span class="rte-pii-redaction-type rte-ui-meta">${escapeHtml(typeName)}</span><br>
+              <span class="rte-pii-redaction-match">${escapeHtml(truncate(finding.match, 80))}</span>
+            </span>
+            <span class="rte-pii-redaction-badge rte-ui-badge"${finding.severity === 'high' ? ' style="color: var(--rte-ui-error); border-color: currentColor;"' : ''}>${escapeHtml(finding.severity)} risk</span>
           </button>
-          <p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.matchLabel)}:</strong> ${escapeHtml(truncate(finding.match, 80))}</p>
-          <p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.maskedLabel)}:</strong> ${escapeHtml(truncate(finding.masked, 80))}</p>
-          ${finding.excerpt ? `<p class="rte-pii-redaction-line"><strong>${escapeHtml(options.labels.excerptLabel)}:</strong> ${escapeHtml(finding.excerpt)}</p>` : ''}
-          ${place ? `<p class="rte-pii-redaction-help">${escapeHtml(place)}</p>` : ''}
-          <div class="rte-pii-redaction-item-actions">
-            <button type="button" class="rte-pii-redaction-btn" data-action="redact-finding" data-finding-id="${escapeHtml(
-              finding.id,
-            )}" aria-label="${escapeHtml(redactLabel)}" ${disabledAttr}>${escapeHtml(options.labels.redactText)}</button>
+          <div class="rte-ui-card-more" style="padding-left: 12px;">
+            ${line(options.labels.maskedLabel, truncate(finding.masked, 80))}
+            ${finding.excerpt ? line(options.labels.excerptLabel, finding.excerpt) : ''}
+            ${place ? `<p>${escapeHtml(place)}</p>` : ''}
+            <div class="rte-ui-row">
+              <button type="button" class="rte-ui-button" data-action="redact-finding" data-finding-id="${escapeHtml(finding.id)}"
+                aria-label="${escapeHtml(`${options.labels.redactText} ${finding.match}`)}"${readonly ? ' disabled' : ''}>${escapeHtml(options.labels.redactText)}</button>
+            </div>
           </div>
         </li>
       `;
     })
-    .join('');
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const root = resolveEditorRoot(editor);
-  const rect = root.getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 390);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(Math.max(10, rect.right - panelWidth), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10 - 280, rect.top + 10));
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(260, window.innerHeight - 20)}px`;
+    .join(''); });
 }
 
 function getRealtimeEnabled(editor: HTMLElement, options?: ResolvedPIIRedactionOptions): boolean {
@@ -873,35 +837,19 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 
   panel.innerHTML = `
-    <header class="rte-pii-redaction-header">
-      <h2 class="rte-pii-redaction-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-pii-redaction-icon-btn" data-action="close" aria-label="${escapeHtml(
-        options.labels.closeText,
-      )}">✕</button>
-    </header>
-    <div class="rte-pii-redaction-body">
-      <div class="rte-pii-redaction-topline">
-        <p class="rte-pii-redaction-summary" aria-live="polite"></p>
-        <span class="rte-pii-redaction-count" aria-hidden="true">0</span>
+    <div class="rte-pii-redaction-body rte-ui-stack">
+      <p class="rte-pii-redaction-summary rte-ui-summary"></p>
+      <div class="rte-ui-row">
+        <button type="button" class="rte-ui-button primary" data-action="redact-all">${escapeHtml(options.labels.redactAllText)}</button>
+        <button type="button" class="rte-ui-button" data-action="run-scan">${escapeHtml(options.labels.scanText)}</button>
       </div>
-      <div class="rte-pii-redaction-controls" role="toolbar" aria-label="PII redaction controls">
-        <button type="button" class="rte-pii-redaction-btn rte-pii-redaction-btn-primary" data-action="run-scan">${escapeHtml(
-          options.labels.scanText,
-        )}</button>
-        <button type="button" class="rte-pii-redaction-btn" data-action="redact-all">${escapeHtml(
-          options.labels.redactAllText,
-        )}</button>
-        <button type="button" class="rte-pii-redaction-btn" data-action="toggle-realtime" aria-pressed="false"></button>
-      </div>
-      <p class="rte-pii-redaction-help rte-pii-redaction-limits">${escapeHtml(options.labels.limitsText)}</p>
-      <ul class="rte-pii-redaction-list" role="list" aria-label="Detected PII findings"></ul>
-      <p class="rte-pii-redaction-shortcut">${escapeHtml(options.labels.shortcutText)}</p>
-      <span class="rte-pii-redaction-live" aria-live="polite"></span>
+      <button type="button" data-action="toggle-realtime"></button>
+      <ul class="rte-pii-redaction-list rte-ui-list" role="list" aria-label="${escapeHtml(options.labels.panelTitle)}"></ul>
+      <p class="rte-pii-redaction-limits rte-ui-help">${escapeHtml(options.labels.limitsText)}</p>
+      <p class="rte-pii-redaction-shortcut rte-ui-help" hidden></p>
+      <span class="rte-pii-redaction-live rte-ui-sr" aria-live="polite"></span>
     </div>
   `;
 
@@ -914,11 +862,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
     optionsByEditor.set(editor, resolved);
     ensureEditorState(editor, resolved);
-
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
 
     if (action === 'run-scan') {
       void runPIIScan(editor, resolved, true);
@@ -955,11 +898,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 
@@ -975,9 +913,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     const nextIndex = (currentIndex + offset + focusable.length) % focusable.length;
     focusable[nextIndex].focus();
   });
-
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
   refreshPanel(editor);
@@ -987,11 +922,9 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  setCommandButtonActiveState(editor, 'togglePIIRedactionPanel', false);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
@@ -1002,16 +935,19 @@ function showPanel(editor: HTMLElement): void {
   pruneDisconnectedEditors();
   const panel = ensurePanel(editor);
 
-  panelByEditor.forEach((_panel, currentEditor) => {
-    if (currentEditor === editor) return;
-    hidePanel(currentEditor, false);
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      setCommandButtonActiveState(editor, 'togglePIIRedactionPanel', false);
+    },
   });
-
-  panel.classList.add('show');
   panelVisibleByEditor.set(editor, true);
   setCommandButtonActiveState(editor, 'togglePIIRedactionPanel', true);
-  applyThemeClass(panel, editor);
-  positionPanel(editor, panel);
   // What the panel says has to be about the text as it is now, not about nothing.
   const options = optionsByEditor.get(editor) || fallbackOptions;
   if (options) void runPIIScan(editor, options, true);
@@ -1059,7 +995,7 @@ function locateFinding(editor: HTMLElement, finding: PIIFinding, options: Resolv
   editor.focus({ preventScroll: true });
   selection.removeAllRanges();
   selection.addRange(range);
-  getElementFromNode(range.startContainer)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  revealFromPanel(panelByEditor.get(editor), getElementFromNode(range.startContainer));
   return true;
 }
 
@@ -1296,8 +1232,7 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark {
+    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
       border-color: var(--editora-page-field-border, #566275);
     }
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
@@ -1311,351 +1246,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button
     {
       border-color: #566275;
-    }
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(390px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #111827;
-      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.25);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 20px 46px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-pii-redaction-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e5e7eb;
-      background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-pii-redaction-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-pii-redaction-icon-btn {
-      width: 34px;
-      height: 34px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-pii-redaction-icon-btn:hover,
-    .rte-pii-redaction-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-icon-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-icon-btn:hover,
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-pii-redaction-body {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-pii-redaction-topline {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .rte-pii-redaction-summary {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-      flex: 1;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-summary {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-pii-redaction-count {
-      min-width: 32px;
-      height: 32px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 13px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-count {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-pii-redaction-controls {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .rte-pii-redaction-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      height: 34px;
-      padding: 0 10px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rte-pii-redaction-btn:hover,
-    .rte-pii-redaction-btn:focus-visible {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      outline: none;
-    }
-
-    .rte-pii-redaction-btn:disabled {
-      opacity: 0.56;
-      cursor: not-allowed;
-    }
-
-    .rte-pii-redaction-btn-primary {
-      border-color: #0284c7;
-      background: #0ea5e9;
-      color: #f8fafc;
-    }
-
-    .rte-pii-redaction-btn-primary:hover,
-    .rte-pii-redaction-btn-primary:focus-visible {
-      border-color: #0369a1;
-      background: #0369a1;
-      color: #ffffff;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-btn:hover,
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-btn:focus-visible {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-menu, #1e293b);
-    }
-
-    .rte-pii-redaction-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: min(55vh, 420px);
-      overflow: auto;
-    }
-
-    .rte-pii-redaction-item {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px;
-      background: #ffffff;
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-pii-redaction-item-high {
-      border-color: #fca5a5;
-      background: #fef2f2;
-    }
-
-    .rte-pii-redaction-item-medium {
-      border-color: #fcd34d;
-      background: #fffbeb;
-    }
-
-    .rte-pii-redaction-item-low {
-      border-color: #93c5fd;
-      background: #eff6ff;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-item {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-item-high {
-      border-color: #7f1d1d;
-      background: #2b0b11;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-item-medium {
-      border-color: #78350f;
-      background: #2b1907;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-item-low {
-      border-color: #1d4ed8;
-      background: var(--editora-page-content, #0a162f);
-    }
-
-    .rte-pii-redaction-item-btn {
-      border: none;
-      background: transparent;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      text-align: left;
-      padding: 0;
-      color: inherit;
-      cursor: pointer;
-    }
-
-    .rte-pii-redaction-item-btn:focus-visible {
-      outline: 2px solid #0284c7;
-      outline-offset: 3px;
-      border-radius: 6px;
-    }
-
-    .rte-pii-redaction-badge {
-      text-transform: capitalize;
-      border-radius: 999px;
-      border: 1px solid currentColor;
-      padding: 1px 8px;
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.3;
-      text-transform: uppercase;
-      opacity: 0.86;
-    }
-
-    .rte-pii-redaction-type {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-
-    .rte-pii-redaction-line,
-    .rte-pii-redaction-help {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #334155;
-      word-break: break-word;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-line,
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-help {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-pii-redaction-item-actions {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .rte-pii-redaction-empty {
-      border: 1px dashed #cbd5e1;
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 13px;
-      color: #475569;
-      background: #f8fafc;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-empty {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-pii-redaction-shortcut {
-      margin: 2px 0 0;
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .${PANEL_CLASS}.rte-pii-redaction-theme-dark .rte-pii-redaction-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-pii-redaction-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-pii-redaction-list {
-        max-height: 45vh;
-      }
     }
   `;
 
@@ -1684,8 +1274,6 @@ function bindGlobalHandlers(options: ResolvedPIIRedactionOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         updateRealtimeButtonText(editor, panel, resolved);
       }
     };
@@ -1775,21 +1363,6 @@ function bindGlobalHandlers(options: ResolvedPIIRedactionOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      pruneDisconnectedEditors();
-
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) return;
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
-
   if (!globalMutationObserver && typeof MutationObserver !== 'undefined' && document.body) {
     globalMutationObserver = new MutationObserver((records) => {
       if (!mutationTouchesEditorRemoval(records)) return;
@@ -1819,18 +1392,12 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
   if (globalMutationObserver) {
     globalMutationObserver.disconnect();
     globalMutationObserver = null;
   }
 
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   trackedEditors.forEach((editor) => clearDebounceTimer(editor));
@@ -1857,28 +1424,28 @@ export const PIIRedactionPlugin = (rawOptions: PIIRedactionPluginOptions = {}): 
         items: [
           {
             id: 'piiRedaction',
-            label: 'PII Redaction',
+            label: 'Personal Data',
             command: 'togglePIIRedactionPanel',
             shortcut: 'Mod-Alt-Shift-i',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M12 3.5 19 6.5v4.8c0 4.4-2.7 8.1-7 9.2-4.3-1.1-7-4.8-7-9.2V6.5l7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.8 11.6h6.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="11.6" r="1.2" fill="currentColor"/></svg>',
           },
           {
             id: 'piiScan',
-            label: 'Scan PII',
+            label: 'Check for Personal Data',
             command: 'runPIIScan',
             shortcut: 'Mod-Alt-Shift-u',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><rect x="4.5" y="3.5" width="11" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M7.5 8.2h5M7.5 11.2h5M7.5 14.2h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.8" cy="16.8" r="2.8" stroke="currentColor" stroke-width="1.6"/><path d="m18.8 18.8 2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
           },
           {
             id: 'piiRedactAll',
-            label: 'Redact All PII',
+            label: 'Redact All Personal Data',
             command: 'redactAllPII',
             shortcut: 'Mod-Alt-Shift-m',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M5 18h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M7 6h10l-1 8H8L7 6Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 9 6 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
           },
           {
             id: 'piiRealtime',
-            label: 'Toggle Realtime PII Scan',
+            label: 'Check for Personal Data While Typing',
             command: 'togglePIIRealtime',
             shortcut: 'Mod-Alt-Shift-y',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M12 3v4M12 17v4M4 12h4M16 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/></svg>',

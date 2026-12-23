@@ -78,7 +78,7 @@ class FakeElement extends MiniEventTarget {
     this.ownerDocument = null;
     this.classList = new FakeClassList();
     this.attrs = new Map();
-    this.style = {};
+    this.style = { setProperty() {}, removeProperty() {} };
     this.innerHTML = '';
     this.textContent = '';
     this.id = '';
@@ -102,6 +102,10 @@ class FakeElement extends MiniEventTarget {
       current = current.parentNode;
     }
     return current.tagName === 'BODY' || current.tagName === 'HTML';
+  }
+
+  append(...children) {
+    children.forEach((child) => this.appendChild(child));
   }
 
   appendChild(child) {
@@ -358,6 +362,7 @@ describe('BlocksLibraryPlugin', () => {
     };
 
     global.document = fakeDocument;
+    fakeWindow.getComputedStyle = () => ({ position: 'relative', getPropertyValue: () => '' });
     global.window = fakeWindow;
     global.HTMLElement = FakeElement;
     global.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
@@ -424,6 +429,7 @@ describe('BlocksLibraryPlugin', () => {
     };
 
     global.document = fakeDocument;
+    fakeWindow.getComputedStyle = () => ({ position: 'relative', getPropertyValue: () => '' });
     global.window = fakeWindow;
     global.HTMLElement = FakeElement;
     global.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
@@ -488,6 +494,7 @@ describe('BlocksLibraryPlugin', () => {
     };
 
     global.document = fakeDocument;
+    fakeWindow.getComputedStyle = () => ({ position: 'relative', getPropertyValue: () => '' });
     global.window = fakeWindow;
     global.HTMLElement = FakeElement;
     global.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
@@ -549,6 +556,7 @@ describe('BlocksLibraryPlugin', () => {
     };
 
     global.document = fakeDocument;
+    fakeWindow.getComputedStyle = () => ({ position: 'relative', getPropertyValue: () => '' });
     global.window = fakeWindow;
     global.HTMLElement = FakeElement;
     global.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };

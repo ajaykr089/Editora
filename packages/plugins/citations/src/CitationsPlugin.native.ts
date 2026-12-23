@@ -1,7 +1,8 @@
 import { bibliographyEntry, labelCitations, sortForBibliography, type CitationLabels } from './format';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
-import { mountOverlay } from '../../shared/overlayHost';
+import { dockPanel, undockPanel } from '../../shared/panelDock';
+import { countOf, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -37,6 +38,7 @@ export interface CitationInput {
 
 export interface CitationsLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   styleLabel?: string;
   authorLabel?: string;
@@ -51,6 +53,7 @@ export interface CitationsLabels {
   bibliographyTitle?: string;
   footnotesTitle?: string;
   noCitationsText?: string;
+  /** @deprecated The panel no longer shows this text. */
   styleButtonPrefix?: string;
   recentHeading?: string;
   deleteRecentText?: string;
@@ -80,26 +83,28 @@ interface ResolvedCitationsOptions {
 
 const styleOrder: CitationStyle[] = ['apa', 'mla', 'chicago'];
 
+const STYLE_NAMES: Record<CitationStyle, string> = { apa: 'APA', mla: 'MLA', chicago: 'Chicago' };
+
 const defaultLabels: Required<CitationsLabels> = {
   panelTitle: 'Citations',
   panelAriaLabel: 'Citations panel',
-  styleLabel: 'Citation style',
+  styleLabel: 'Style',
   authorLabel: 'Authors',
   yearLabel: 'Year',
   titleLabel: 'Title',
-  sourceLabel: 'Source',
-  urlLabel: 'URL',
-  noteLabel: 'Footnote note',
-  insertText: 'Insert Citation',
-  refreshText: 'Refresh Bibliography',
+  sourceLabel: 'Journal, publisher or site',
+  urlLabel: 'Link',
+  noteLabel: 'Footnote text (optional)',
+  insertText: 'Insert citation',
+  refreshText: 'Update references',
   closeText: 'Close',
   bibliographyTitle: 'References',
   footnotesTitle: 'Citation Notes',
-  noCitationsText: 'No citations inserted yet.',
+  noCitationsText: 'No citations yet.',
   styleButtonPrefix: 'Style',
-  recentHeading: 'Recent citations',
-  deleteRecentText: 'x',
-  summaryPrefix: 'Citations',
+  recentHeading: 'In this document and recent',
+  deleteRecentText: 'Delete',
+  summaryPrefix: '',
   invalidMessage: 'Author and title are required.',
 };
 
@@ -118,7 +123,6 @@ let globalSelectionHandler: (() => void) | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 
 let pluginInstanceCount = 0;
 let panelSequence = 0;
@@ -223,13 +227,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   if (isThemeDarkFromElement(scoped)) return true;
 
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
-
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-citations-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-citations-theme-dark');
-  }
 }
 
 function resolveEditorFromContext(
@@ -650,52 +647,38 @@ function refreshPanel(editor: HTMLElement): void {
   const recent = getRecentCitations(editor, citations, options);
 
   const status = panel.querySelector<HTMLElement>('.rte-citations-status');
-  const styleButton = panel.querySelector<HTMLButtonElement>('[data-action="cycle-style"]');
   const recentList = panel.querySelector<HTMLElement>('.rte-citations-recent-list');
 
   if (status) {
-    const count = citations.length;
-    status.textContent = `${options.labels.summaryPrefix}: ${count} | Style: ${style.toUpperCase()} | Footnotes: ${
-      options.enableFootnoteSync ? 'On' : 'Off'
-    }`;
+    const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+    status.textContent = `${prefix}${countOf(citations.length, 'citation')}, ${STYLE_NAMES[style] ?? style} style.`;
+    status.classList.remove('rte-ui-error-text');
   }
 
   // The dropdown must follow the style too: cycling it from the toolbar or the shortcut left it saying the old one.
   updateStyleField(editor, panel, options);
 
-  if (styleButton) {
-    styleButton.textContent = `${options.labels.styleButtonPrefix}: ${style.toUpperCase()}`;
-    styleButton.setAttribute('aria-label', `${options.labels.styleButtonPrefix}: ${style.toUpperCase()}`);
-  }
-
   if (recentList) {
     if (recent.length === 0) {
-      recentList.innerHTML = `<li class="rte-citations-empty">${escapeHtml(options.labels.noCitationsText)}</li>`;
+      recentList.innerHTML = `<li class="rte-citations-empty rte-ui-help">${escapeHtml(options.labels.noCitationsText)}</li>`;
       return;
     }
 
     recentList.innerHTML = recent
       .map(
         (citation) => `
-          <li class="rte-citations-recent-item">
-            <div class="rte-citations-recent-row">
-              <button
-                type="button"
-                class="rte-citations-recent-btn"
-                data-action="insert-from-recent"
-                data-citation-id="${escapeHtml(citation.id)}"
-                title="Insert citation: ${escapeHtml(citation.title)}"
-              >
-                <span class="rte-citations-recent-title">${escapeHtml(citation.title)}</span>
-                <span class="rte-citations-recent-meta">${escapeHtml(citation.author)}${citation.year ? ` (${escapeHtml(citation.year)})` : ''}</span>
+          <li class="rte-citations-recent-item rte-ui-card">
+            <div class="rte-ui-row" style="flex-wrap: nowrap; gap: 0; padding-right: 6px;">
+              <button type="button" class="rte-citations-recent-btn rte-ui-card-button" data-action="insert-from-recent"
+                data-citation-id="${escapeHtml(citation.id)}" title="Insert this citation again">
+                <span>
+                  <span class="rte-citations-recent-title">${escapeHtml(citation.title)}</span><br>
+                  <span class="rte-citations-recent-meta rte-ui-meta">${escapeHtml(citation.author)}${citation.year ? ` (${escapeHtml(citation.year)})` : ''}</span>
+                </span>
               </button>
-              <button
-                type="button"
-                class="rte-citations-recent-delete"
-                data-action="delete-by-id"
-                data-citation-id="${escapeHtml(citation.id)}"
-                aria-label="Delete citation: ${escapeHtml(citation.title)}"
-              >${escapeHtml(options.labels.deleteRecentText)}</button>
+              <button type="button" class="rte-citations-recent-delete rte-ui-icon-button" data-action="delete-by-id"
+                data-citation-id="${escapeHtml(citation.id)}" title="${escapeHtml(options.labels.deleteRecentText)}"
+                aria-label="${escapeHtml(options.labels.deleteRecentText)}: ${escapeHtml(citation.title)}">${UI_ICONS.trash}</button>
             </div>
           </li>
         `,
@@ -1155,39 +1138,13 @@ function isPanelVisible(editor: HTMLElement): boolean {
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  setCommandButtonActiveState(editor, 'toggleCitationsPanel', false);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
   }
-}
-
-function hidePanelsExcept(editor: HTMLElement): void {
-  panelByEditor.forEach((_panel, current) => {
-    if (current === editor) return;
-    hidePanel(current, false);
-  });
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const root = resolveEditorRoot(editor);
-  const rect = root.getBoundingClientRect();
-
-  const width = Math.min(window.innerWidth - 20, 380);
-  const maxLeft = Math.max(10, window.innerWidth - width - 10);
-  const left = Math.min(Math.max(10, rect.right - width), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10 - 260, rect.top + 10));
-
-  panel.style.width = `${width}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(260, window.innerHeight - 24)}px`;
 }
 
 function getPanelField(panel: HTMLElement, name: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null {
@@ -1224,7 +1181,8 @@ function setPanelStatus(panel: HTMLElement, message: string, isError = false): v
   const visible = panel.querySelector<HTMLElement>('.rte-citations-status');
   if (visible) {
     visible.textContent = message;
-    visible.classList.toggle('rte-citations-status-error', isError);
+    visible.classList.toggle('rte-ui-error-text', isError);
+    if (isError) visible.scrollIntoView?.({ block: 'nearest' });
   }
 }
 
@@ -1266,68 +1224,49 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
-  panel.setAttribute('tabindex', '-1');
 
   panel.innerHTML = `
-    <header class="rte-citations-header">
-      <h2 class="rte-citations-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-citations-icon-btn" data-action="close" aria-label="${escapeHtml(options.labels.closeText)}">✕</button>
-    </header>
-    <div class="rte-citations-body">
-      <p class="rte-citations-status" aria-live="polite"></p>
-
-      <div class="rte-citations-grid">
-        <label class="rte-citations-label">
-          ${escapeHtml(options.labels.styleLabel)}
-          <select data-field="style" class="rte-citations-field">
-            <option value="apa">APA</option>
-            <option value="mla">MLA</option>
-            <option value="chicago">Chicago</option>
-          </select>
-        </label>
-        <label class="rte-citations-label">
-          ${escapeHtml(options.labels.authorLabel)}
-          <input type="text" data-field="author" class="rte-citations-field" placeholder="Smith, Jane; Doe, Alex" autocomplete="off" />
-        </label>
-        <label class="rte-citations-label">
+    <div class="rte-citations-body rte-ui-stack">
+      <p class="rte-citations-status rte-ui-summary"></p>
+      <label class="rte-ui-field">
+        ${escapeHtml(options.labels.styleLabel)}
+        <select data-field="style" class="rte-ui-input">
+          ${styleOrder.map((style) => `<option value="${style}">${STYLE_NAMES[style]}</option>`).join('')}
+        </select>
+      </label>
+      <label class="rte-ui-field">
+        ${escapeHtml(options.labels.authorLabel)}
+        <input type="text" data-field="author" class="rte-ui-input" autocomplete="off" placeholder="Smith, Jane; Doe, Alex" />
+      </label>
+      <label class="rte-ui-field">
+        ${escapeHtml(options.labels.titleLabel)}
+        <input type="text" data-field="title" class="rte-ui-input" autocomplete="off" />
+      </label>
+      <div class="rte-ui-columns" style="grid-template-columns: 84px minmax(0, 1fr);">
+        <label class="rte-ui-field">
           ${escapeHtml(options.labels.yearLabel)}
-          <input type="text" data-field="year" class="rte-citations-field" inputmode="numeric" autocomplete="off" />
+          <input type="text" data-field="year" class="rte-ui-input" autocomplete="off" inputmode="numeric" />
         </label>
-        <label class="rte-citations-label">
-          ${escapeHtml(options.labels.titleLabel)}
-          <input type="text" data-field="title" class="rte-citations-field" autocomplete="off" />
-        </label>
-        <label class="rte-citations-label">
+        <label class="rte-ui-field">
           ${escapeHtml(options.labels.sourceLabel)}
-          <input type="text" data-field="source" class="rte-citations-field" autocomplete="off" />
-        </label>
-        <label class="rte-citations-label">
-          ${escapeHtml(options.labels.urlLabel)}
-          <input type="url" data-field="url" class="rte-citations-field" autocomplete="off" />
-        </label>
-        <label class="rte-citations-label rte-citations-label-note">
-          ${escapeHtml(options.labels.noteLabel)}
-          <textarea data-field="note" class="rte-citations-field" rows="2"></textarea>
+          <input type="text" data-field="source" class="rte-ui-input" autocomplete="off" />
         </label>
       </div>
-
-      <div class="rte-citations-controls" role="toolbar" aria-label="Citation actions">
-        <button type="button" class="rte-citations-btn rte-citations-btn-primary" data-action="insert">${escapeHtml(options.labels.insertText)}</button>
-        <button type="button" class="rte-citations-btn" data-action="refresh">${escapeHtml(options.labels.refreshText)}</button>
-        <button type="button" class="rte-citations-btn" data-action="cycle-style"></button>
+      <label class="rte-ui-field">
+        ${escapeHtml(options.labels.urlLabel)}
+        <input type="url" data-field="url" class="rte-ui-input" autocomplete="off" />
+      </label>
+      <label class="rte-ui-field">
+        ${escapeHtml(options.labels.noteLabel)}
+        <textarea data-field="note" class="rte-ui-input" rows="2"></textarea>
+      </label>
+      <div class="rte-ui-row">
+        <button type="button" class="rte-ui-button primary" data-action="insert">${escapeHtml(options.labels.insertText)}</button>
+        <button type="button" class="rte-ui-button" data-action="refresh">${escapeHtml(options.labels.refreshText)}</button>
       </div>
-
-      <section class="rte-citations-recent" aria-label="${escapeHtml(options.labels.recentHeading)}">
-        <h3 class="rte-citations-recent-heading">${escapeHtml(options.labels.recentHeading)}</h3>
-        <ul class="rte-citations-recent-list" role="list"></ul>
-      </section>
-
-      <p class="rte-citations-status" aria-hidden="true"></p>
-      <p class="rte-citations-shortcut">Shortcut: Ctrl/Cmd + Alt + Shift + C</p>
-      <span class="rte-citations-live" aria-live="polite"></span>
+      <h4 class="rte-ui-heading">${escapeHtml(options.labels.recentHeading)}</h4>
+      <ul class="rte-citations-recent-list rte-ui-list" role="list"></ul>
+      <span class="rte-citations-live rte-ui-sr" aria-live="polite"></span>
     </div>
   `;
 
@@ -1341,11 +1280,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     const action = actionElement.getAttribute('data-action') || '';
     const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
     optionsByEditor.set(editor, resolvedOptions);
-
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
 
     if (action === 'insert') {
       if (isEditorReadonly(editor)) return;
@@ -1373,13 +1307,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     if (action === 'refresh') {
       const citations = refreshAndTell(editor, resolvedOptions, true, true);
       setPanelStatus(panel, `Refreshed ${citations.length} citation${citations.length === 1 ? '' : 's'}.`);
-      return;
-    }
-
-    if (action === 'cycle-style') {
-      const next = cycleStyle(editor, resolvedOptions);
-      updateStyleField(editor, panel, resolvedOptions);
-      setPanelStatus(panel, `Style changed to ${next.toUpperCase()}.`);
       return;
     }
 
@@ -1414,11 +1341,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   });
 
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     const target = event.target as HTMLElement | null;
     if (!target || !target.matches('.rte-citations-recent-btn')) return;
@@ -1441,11 +1363,8 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
     const next = styleSelect.value as CitationStyle;
     applyStyle(editor, next, resolvedOptions);
-    setPanelStatus(panel, `Style changed to ${next.toUpperCase()}.`);
+    setPanelStatus(panel, `Style changed to ${STYLE_NAMES[next]}.`);
   });
-
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1456,14 +1375,20 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
 function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
-  hidePanelsExcept(editor);
 
-  panel.classList.add('show');
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      setCommandButtonActiveState(editor, 'toggleCitationsPanel', false);
+    },
+  });
   panelVisibleByEditor.set(editor, true);
   setCommandButtonActiveState(editor, 'toggleCitationsPanel', true);
-
-  applyThemeClass(panel, editor);
-  positionPanel(editor, panel);
   refreshPanel(editor);
 
   const authorField = getPanelField(panel, 'author') as HTMLInputElement | null;
@@ -1519,8 +1444,6 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
       }
 
       setCommandButtonActiveState(editor, 'toggleCitationsPanel', isPanelVisible(editor));
@@ -1581,25 +1504,6 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) {
-          clearDebounceTimer(editor);
-          panel.remove();
-          panelByEditor.delete(editor);
-          panelVisibleByEditor.delete(editor);
-          return;
-        }
-
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
 }
 
 function unbindGlobalHandlers(): void {
@@ -1623,13 +1527,7 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   fallbackOptions = null;
@@ -1668,8 +1566,7 @@ function ensureStylesInjected(): void {
     }
 
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations,
-    .${PANEL_CLASS}.rte-citations-theme-dark {
+    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations {
       border-color: var(--editora-page-field-border, #566275);
     }
 
@@ -1686,360 +1583,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleCitationsPanel"].active,
     ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleCitationsPanel"].active {
       background: linear-gradient(180deg, #5eaaf6 0%, #4a95de 100%);
-    }
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 1500;
-      right: 16px;
-      top: 16px;
-      width: min(380px, calc(100vw - 20px));
-      max-height: calc(100vh - 24px);
-      display: none;
-      flex-direction: column;
-      border-radius: 12px;
-      border: 1px solid #d1d5db;
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.16);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark {
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      border-color: var(--editora-page-border, #334155);
-      box-shadow: 0 20px 40px rgba(2, 6, 23, 0.5);
-    }
-
-    .rte-citations-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f8fafc;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-header {
-      border-bottom-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-    }
-
-    .rte-citations-title {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .rte-citations-icon-btn {
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #0f172a;
-      border-radius: 6px;
-      cursor: pointer;
-      min-width: 34px;
-      min-height: 34px;
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-    }
-
-    .rte-citations-icon-btn:hover,
-    .rte-citations-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-icon-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-icon-btn:hover,
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-citations-body {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-citations-status {
-      margin: 0;
-      font-size: 12px;
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-status {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-citations-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .rte-citations-label {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      color: inherit;
-    }
-
-    .rte-citations-label-note {
-      grid-column: 1 / -1;
-    }
-
-    .rte-citations-field {
-      width: 100%;
-      box-sizing: border-box;
-      min-height: 30px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: inherit;
-      font-size: 13px;
-      padding: 6px 8px;
-    }
-
-    .rte-citations-field:focus-visible {
-      outline: none;
-      border-color: #1d4ed8;
-      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-field {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-citations-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .rte-citations-btn {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: inherit;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rte-citations-btn:hover,
-    .rte-citations-btn:focus-visible {
-      outline: none;
-      border-color: #1d4ed8;
-      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2);
-    }
-
-    .rte-citations-btn-primary {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-      color: #ffffff;
-    }
-
-    .rte-citations-btn-primary:hover,
-    .rte-citations-btn-primary:focus-visible {
-      background: #1e40af;
-      border-color: #1e40af;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-btn-primary {
-      border-color: #2563eb;
-      background: #2563eb;
-      color: #ffffff;
-    }
-
-    .rte-citations-recent {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent {
-      border-color: var(--editora-page-border, #334155);
-    }
-
-    .rte-citations-recent-heading {
-      margin: 0 0 8px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .rte-citations-recent-list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 170px;
-      overflow: auto;
-    }
-
-    .rte-citations-recent-btn {
-      width: 100%;
-      text-align: left;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: inherit;
-      border-radius: 8px;
-      padding: 7px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .rte-citations-recent-row {
-      display: flex;
-      gap: 6px;
-      align-items: stretch;
-    }
-
-    .rte-citations-recent-delete {
-      flex: 0 0 auto;
-      border: 1px solid #fecaca;
-      background: #fff1f2;
-      color: #b91c1c;
-      border-radius: 8px;
-      padding: 0 8px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      min-height: 34px;
-    }
-
-    .rte-citations-recent-delete:hover,
-    .rte-citations-recent-delete:focus-visible {
-      outline: none;
-      border-color: #f87171;
-      box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.2);
-    }
-
-    .rte-citations-recent-btn:focus-visible,
-    .rte-citations-recent-btn:hover {
-      outline: none;
-      border-color: #1d4ed8;
-      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-delete {
-      border-color: #7f1d1d;
-      background: #2b1218;
-      color: #fca5a5;
-    }
-
-    .rte-citations-recent-title {
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .rte-citations-recent-meta {
-      font-size: 11px;
-      color: #64748b;
-      line-height: 1.3;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-recent-meta {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-citations-empty {
-      border: 1px dashed #cbd5e1;
-      border-radius: 8px;
-      padding: 8px;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-empty {
-      border-color: var(--editora-page-border, #334155);
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-citations-shortcut {
-      margin: 0;
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-citations-status {
-      margin: 0;
-      min-height: 16px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #166534;
-    }
-
-    .rte-citations-status:empty {
-      display: none;
-    }
-
-    .rte-citations-status.rte-citations-status-error {
-      color: #b91c1c;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-status {
-      color: #86efac;
-    }
-
-    .${PANEL_CLASS}.rte-citations-theme-dark .rte-citations-status.rte-citations-status-error {
-      color: #fca5a5;
-    }
-
-    .rte-citations-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
     }
 
     .rte-citation-ref {
@@ -2065,7 +1608,7 @@ function ensureStylesInjected(): void {
       box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.22);
     }
 
-    .${DARK_THEME_SELECTOR} .rte-citation-ref {
+    ${DARK_THEME_SELECTOR} .rte-citation-ref {
       border-color: rgba(96, 165, 250, 0.45);
       background: rgba(37, 99, 235, 0.22);
       color: #bfdbfe;
@@ -2078,8 +1621,8 @@ function ensureStylesInjected(): void {
       padding-top: 10px;
     }
 
-    .${DARK_THEME_SELECTOR} .rte-citation-bibliography,
-    .${DARK_THEME_SELECTOR} .rte-citation-footnotes {
+    ${DARK_THEME_SELECTOR} .rte-citation-bibliography,
+    ${DARK_THEME_SELECTOR} .rte-citation-footnotes {
       border-top-color: #475569;
     }
 
@@ -2112,26 +1655,8 @@ function ensureStylesInjected(): void {
       outline: none;
     }
 
-    .${DARK_THEME_SELECTOR} .rte-citation-backref {
+    ${DARK_THEME_SELECTOR} .rte-citation-backref {
       color: #93c5fd;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-citations-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .rte-citations-recent-list {
-        max-height: 34vh;
-      }
     }
   `;
 
@@ -2167,7 +1692,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
           },
           {
             id: 'citationsStyle',
-            label: 'Cycle Citation Style',
+            label: 'Next Citation Style',
             command: 'cycleCitationStyle',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M5 6h14M5 10h8M5 14h14M5 18h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18" cy="10" r="2" stroke="currentColor" stroke-width="1.6"/></svg>',
           },

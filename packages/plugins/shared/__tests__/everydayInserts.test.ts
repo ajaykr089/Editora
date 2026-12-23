@@ -185,6 +185,25 @@ describe('embed', () => {
     expect(steps).toEqual(['history', 'input']);
   });
 
+  it('leaves the height alone when the width is a percentage, and keeps 16:9 in pixels', () => {
+    const { select, run } = open('<p>one</p>', EmbedIframePlugin());
+    select('one', true);
+    run('openEmbedIframeDialog');
+    const width = document.querySelector<HTMLInputElement>('#iframe-width')!;
+    const height = document.querySelector<HTMLInputElement>('#iframe-height')!;
+    const type = (value: string) => {
+      width.value = value;
+      width.dispatchEvent(new Event('input', { bubbles: true }));
+      width.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const before = height.value;
+    type('50%');
+    expect(height.value).toBe(before);
+    type('640');
+    expect(height.value).toBe('360px');
+    press(width, 'Escape');
+  });
+
   it.each(['javascript:alert(1)', 'data:text/html,<script>1</script>', 'http://not a url', ''])('refuses %j and says why', (src) => {
     const { editor } = embed(src);
     expect(editor.querySelector('iframe')).toBeNull();

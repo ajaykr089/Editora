@@ -242,14 +242,12 @@ describe('switching between LaTeX and MathML', () => {
     expect(insert(dialog).disabled).toBe(true);
   });
 
-  it('shows the MathML templates\' code on their cards, not tags parsed as HTML', async () => {
+  it('puts a MathML template in the field as code, not tags parsed as HTML', async () => {
     const dialog = await open();
     choose(dialog, 'mathml');
-    const card = Array.from(dialog.querySelectorAll<HTMLButtonElement>('#templates-grid button')).find((button) =>
-      button.textContent?.includes('Fraction'),
-    )!;
-    expect(card.textContent).toContain('<mfrac><mi>a</mi>');
-    expect(card.querySelector('mfrac')).toBeNull();
+    template(dialog, 'Fraction');
+    expect(field(dialog).value).toContain('<mfrac><mi>a</mi>');
+    expect(dialog.querySelector('#templates-grid mfrac')).toBeNull();
   });
 
   it('leaves the caret after the inserted formula', async () => {

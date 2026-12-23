@@ -1,7 +1,7 @@
 import { getInsertionBlock } from '../../shared/blockPlacement';
 import { escapeHtml } from '../../shared/escapeHtml';
 import { soleEditor } from '../../shared/editorPlugins';
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { Plugin } from '@editora/core';
 import { mountOverlay } from '../../shared/overlayHost';
@@ -55,27 +55,6 @@ const findActiveEditor = (): HTMLElement | null => {
   
   return soleEditor('.rte-content, .editora-content');
 };
-const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
-
-const isDarkThemeContext = (): boolean => {
-  const editor = findActiveEditor();
-  if (editor?.closest(DARK_THEME_SELECTOR)) return true;
-
-  const selection = activeSelection();
-  if (selection && selection.rangeCount > 0) {
-    const node = selection.getRangeAt(0).startContainer;
-    const element = node.nodeType === Node.ELEMENT_NODE
-      ? (node as HTMLElement)
-      : node.parentElement;
-    if (element?.closest(DARK_THEME_SELECTOR)) return true;
-  }
-
-  const active = document.activeElement as HTMLElement | null;
-  if (active?.closest(DARK_THEME_SELECTOR)) return true;
-
-  return document.body.matches(DARK_THEME_SELECTOR) || document.documentElement.matches(DARK_THEME_SELECTOR);
-};
-
 // ===== Supported Languages =====
 const SUPPORTED_LANGUAGES = [
   { value: 'javascript', label: 'JavaScript' },
@@ -113,298 +92,78 @@ function createCodeSampleDialog(
   editingCode?: string,
   editingLanguage?: string
 ): HTMLElement {
-  if (activeDialog) {
-    activeDialog.remove();
-    activeDialog = null;
-  }
+  activeDialog?.remove();
   const isEditing = !!editingCodeId;
   const initialLanguage = editingLanguage || 'javascript';
-  const initialCode = editingCode || '';
-  const isDarkTheme = isDarkThemeContext();
-  const palette = isDarkTheme
-    ? {
-      overlay: 'rgba(0, 0, 0, 0.62)',
-      dialogBg: 'var(--editora-page-menu, #1f2937)',
-      dialogBorder: 'var(--editora-page-field-border, #4b5563)',
-      text: 'var(--editora-page-text, #e2e8f0)',
-      mutedText: 'var(--editora-page-text-muted, #a8b5c8)',
-      headerFooterBg: 'var(--editora-page-menu, #222d3a)',
-      border: 'var(--editora-page-border, #3b4657)',
-      fieldBg: 'var(--editora-page-content, #111827)',
-      fieldBorder: 'var(--editora-page-field-border, #4b5563)',
-      cancelBg: 'var(--editora-page-button, #334155)',
-      cancelHover: 'var(--editora-page-button, #475569)',
-      cancelText: 'var(--editora-page-text, #e2e8f0)',
-      primaryBg: '#2563eb',
-      primaryHover: '#2563eb',
-    }
-    : {
-      overlay: 'rgba(0, 0, 0, 0.5)',
-      dialogBg: '#ffffff',
-      dialogBorder: '#e0e0e0',
-      text: '#333333',
-      mutedText: '#666666',
-      headerFooterBg: '#ffffff',
-      border: '#e0e0e0',
-      fieldBg: '#ffffff',
-      fieldBorder: '#dddddd',
-      cancelBg: '#e5e7eb',
-      cancelHover: '#d1d5db',
-      cancelText: '#333333',
-      primaryBg: '#2563eb',
-      primaryHover: '#1d4ed8',
-    };
+  const title = isEditing ? 'Edit Code Sample' : 'Insert Code Sample';
 
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'rte-code-sample-overlay';
-  if (isDarkTheme) overlay.classList.add('rte-theme-dark');
-  overlay.style.cssText = `
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: ${palette.overlay};
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10000;
-    animation: rte-code-sample-fade-in 160ms ease-out;
-  `;
+  const ui = createUiDialog({
+    source: findActiveEditor(),
+    title,
+    name: 'rte-code-sample',
+    closeClass: 'rte-code-close-btn',
+    width: 680,
+    onClosed: () => {
+      activeDialog = null;
+    },
+  });
+  const saveKeys = /Mac|iP(hone|ad)/.test(navigator.platform) ? '\u2318 Enter' : 'Ctrl+Enter';
+  ui.body.innerHTML = `
+    <div class="rte-ui-field">
+      <label for="rte-code-language-select">Language</label>
+      <select id="rte-code-language-select" class="rte-ui-input rte-code-language">
+        ${SUPPORTED_LANGUAGES.map(
+          ({ value, label }) => `<option value="${value}" ${value === initialLanguage ? 'selected' : ''}>${label}</option>`,
+        ).join('')}
+      </select>
+    </div>
+    <div class="rte-ui-field">
+      <label for="rte-code-sample-text">Code</label>
+      <textarea id="rte-code-sample-text" class="rte-ui-input rte-code-textarea" rows="12" spellcheck="false" autocapitalize="off"
+        aria-describedby="rte-code-sample-error" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5;"></textarea>
+      <p id="rte-code-sample-error" class="rte-ui-error-text rte-code-error" role="alert" hidden></p>
+    </div>`;
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button rte-code-cancel-btn">Cancel</button>
+    <button type="button" class="rte-ui-button primary rte-code-save-btn" title="${saveKeys}">${isEditing ? 'Update' : 'Insert'}</button>`;
 
-  const dialog = document.createElement('div');
-  dialog.className = 'rte-code-sample-dialog';
-  dialog.style.cssText = `
-    background: ${palette.dialogBg};
-    border: 1px solid ${palette.dialogBorder};
-    border-radius: 8px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-    max-width: 700px;
-    width: 90vw;
-    max-height: 80vh;
-    display: flex;
-    flex-direction: column;
-    animation: rte-code-sample-slide-up 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
-  `;
+  const languageSelect = ui.body.querySelector('select')!;
+  const textarea = ui.body.querySelector('textarea')!;
+  const error = ui.body.querySelector<HTMLElement>('.rte-code-error')!;
+  // As a property: in markup, a first line that is empty would be dropped.
+  textarea.value = editingCode || '';
 
-  // Header
-  const header = document.createElement('div');
-  header.style.cssText = `
-    padding: 20px;
-    border-bottom: 1px solid ${palette.border};
-    background: ${palette.headerFooterBg};
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  `;
-  header.innerHTML = `
-    <h2 style="margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};">
-      ${isEditing ? 'Edit Code Sample' : 'Insert Code Sample'}
-    </h2>
-    <button type="button" class="rte-code-close-btn" style="background: none; border: none; font-size: 28px; color: ${palette.mutedText}; cursor: pointer; padding: 0; width: 32px; height: 32px;">×</button>
-  `;
-
-  // Body
-  const body = document.createElement('div');
-  body.style.cssText = `
-    flex: 1;
-    overflow-y: auto;
-    padding: 20px;
-  `;
-
-  // Language selector
-  const languageGroup = document.createElement('div');
-  languageGroup.style.marginBottom = '20px';
-  languageGroup.innerHTML = `
-    <label for="rte-code-language-select" style="display: block; margin-bottom: 8px; font-weight: 500; color: ${palette.text}; font-size: 14px;">Language</label>
-    <select id="rte-code-language-select" class="rte-code-language" style="
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid ${palette.fieldBorder};
-      border-radius: 4px;
-      font-size: 14px;
-      background-color: ${palette.fieldBg};
-      color: ${palette.text};
-      cursor: pointer;
-    ">
-      ${SUPPORTED_LANGUAGES.map(lang => `
-        <option value="${lang.value}" ${lang.value === initialLanguage ? 'selected' : ''}>
-          ${lang.label}
-        </option>
-      `).join('')}
-    </select>
-  `;
-
-  // Code textarea
-  const codeGroup = document.createElement('div');
-  codeGroup.style.marginBottom = '20px';
-  codeGroup.innerHTML = `
-    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: ${palette.text}; font-size: 14px;">Code</label>
-    <textarea class="rte-code-textarea" spellcheck="false" placeholder="Paste or type your code here..." style="
-      width: 100%;
-      padding: 12px;
-      border: 1px solid ${palette.fieldBorder};
-      border-radius: 4px;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 13px;
-      line-height: 1.5;
-      resize: vertical;
-      min-height: 250px;
-      max-height: 400px;
-      background-color: ${palette.fieldBg};
-      color: ${palette.text};
-      box-sizing: border-box;
-    ">${escapeHtml(initialCode)}</textarea>
-    <div class="rte-code-error" style="color: #dc2626; font-size: 12px; margin-top: 6px; display: none;"></div>
-  `;
-
-  // Help text
-  const help = document.createElement('div');
-  help.style.cssText = `color: ${palette.mutedText}; font-size: 12px; margin-top: 10px;`;
-  help.innerHTML = '💡 Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to save, or Escape to cancel';
-
-  body.appendChild(languageGroup);
-  body.appendChild(codeGroup);
-  body.appendChild(help);
-
-  // Footer
-  const footer = document.createElement('div');
-  footer.style.cssText = `
-    padding: 20px;
-    border-top: 1px solid ${palette.border};
-    background: ${palette.headerFooterBg};
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-  `;
-  footer.innerHTML = `
-    <button type="button" class="rte-code-cancel-btn" style="
-      padding: 10px 16px;
-      border: none;
-      border-radius: 4px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      background: ${palette.cancelBg};
-      color: ${palette.cancelText};
-    ">Cancel</button>
-    <button type="button" class="rte-code-save-btn" style="
-      padding: 10px 16px;
-      border: none;
-      border-radius: 4px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      background: ${palette.primaryBg};
-      color: #fff;
-    ">${isEditing ? 'Update Code Sample' : 'Insert Code Sample'}</button>
-  `;
-
-  dialog.appendChild(header);
-  dialog.appendChild(body);
-  dialog.appendChild(footer);
-  overlay.appendChild(dialog);
-
-  // Event handlers
-  const languageSelect = languageGroup.querySelector('.rte-code-language') as HTMLSelectElement;
-  const textarea = codeGroup.querySelector('.rte-code-textarea') as HTMLTextAreaElement;
-  const errorDiv = codeGroup.querySelector('.rte-code-error') as HTMLDivElement;
-  const closeBtn = header.querySelector('.rte-code-close-btn') as HTMLButtonElement;
-  const cancelBtn = footer.querySelector('.rte-code-cancel-btn') as HTMLButtonElement;
-  const saveBtn = footer.querySelector('.rte-code-save-btn') as HTMLButtonElement;
-
-  closeBtn.onmouseover = () => {
-    closeBtn.style.color = '#f8fafc';
-    closeBtn.style.background = isDarkTheme ? 'var(--editora-page-button, #334155)' : '#f0f0f0';
-    closeBtn.style.borderRadius = '4px';
-  };
-  closeBtn.onmouseout = () => {
-    closeBtn.style.color = palette.mutedText;
-    closeBtn.style.background = 'none';
-  };
-  cancelBtn.onmouseover = () => {
-    cancelBtn.style.background = palette.cancelHover;
-  };
-  cancelBtn.onmouseout = () => {
-    cancelBtn.style.background = palette.cancelBg;
-  };
-  saveBtn.onmouseover = () => {
-    saveBtn.style.background = palette.primaryHover;
-  };
-  saveBtn.onmouseout = () => {
-    saveBtn.style.background = palette.primaryBg;
-  };
-
-  const closeDialog = () => {
-    overlay.remove();
-    activeDialog = null;
-  };
-
-  const handleSave = () => {
+  const save = () => {
     // Only drop leading blank lines and trailing whitespace: a full trim() would also
     // strip the first line's indentation, which matters in code.
     const code = textarea.value.replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, '');
     if (!code.trim()) {
-      errorDiv.textContent = '⚠ Code cannot be empty';
-      errorDiv.style.display = 'block';
+      error.textContent = 'Enter some code first.';
+      error.hidden = false;
+      textarea.setAttribute('aria-invalid', 'true');
+      textarea.focus();
       return;
     }
-
-    const language = languageSelect.value;
-    onSave(code, language);
-    closeDialog();
+    onSave(code, languageSelect.value);
+    ui.close();
   };
 
-  closeBtn.onclick = closeDialog;
-  cancelBtn.onclick = closeDialog;
-  saveBtn.onclick = handleSave;
-
-  // Keyboard shortcuts
-  textarea.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      handleSave();
-    }
-    if (e.key === 'Escape') {
-      closeDialog();
-    }
+  ui.footer.querySelector('.rte-code-cancel-btn')!.addEventListener('click', ui.close);
+  ui.footer.querySelector('.rte-code-save-btn')!.addEventListener('click', save);
+  textarea.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
+    event.preventDefault();
+    save();
   });
-
-  // Clear error on input
   textarea.addEventListener('input', () => {
-    errorDiv.style.display = 'none';
+    error.hidden = true;
+    textarea.removeAttribute('aria-invalid');
   });
 
-  // Click outside to close
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
-      closeDialog();
-    }
-  });
-
-  // Add keyframe animations
-  if (!document.getElementById('rte-code-sample-animations')) {
-    const style = createStyleElement();
-    style.id = 'rte-code-sample-animations';
-    style.textContent = `
-      @keyframes rte-code-sample-fade-in {
-        from { opacity: 0; }
-        to { opacity: 1; }
-      }
-      @keyframes rte-code-sample-slide-up {
-        from { transform: translateY(20px); opacity: 0; }
-        to { transform: translateY(0); opacity: 1; }
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
-  activeDialog = overlay;
-  mountOverlay(overlay);
-  setTimeout(() => textarea.focus(), 100);
-
-  return overlay;
+  activeDialog = ui.overlay;
+  ui.open();
+  textarea.focus();
+  return ui.overlay;
 }
 
 // ===== Code Block Rendering =====
