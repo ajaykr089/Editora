@@ -1,0 +1,31 @@
+.privacy {
+  padding-bottom: 72px;
+}
+.privacy section {
+  display: grid;
+  gap: 12px;
+  max-width: 70ch;
+  padding-block: 18px;
+  color: var(--ink-2);
+}
+.privacy h2 {
+  font-size: var(--t-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.privacy section ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+.privacy section a {
+  color: var(--link);
+  text-decoration: underline;
+}
+.privacy code {
+  font-family: var(--f-mono);
+  font-size: 0.9em;
+  color: var(--ink);
+}

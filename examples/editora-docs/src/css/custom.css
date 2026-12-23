@@ -738,6 +738,18 @@ html:not([data-theme="dark"]) .theme-doc-version-badge {
   margin-bottom: 1rem !important;
 }
 
+.footer__copyright [data-cookie-settings] {
+  display: none;
+  margin-left: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ════════════════════════════════════════════════════════════
    AUDIT FIX 11 — Mobile nav overlay polish
    ════════════════════════════════════════════════════════════ */
