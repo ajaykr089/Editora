@@ -3144,6 +3144,9 @@
               "name": "--ui-badge-color"
             },
             {
+              "name": "--ui-badge-color-mix"
+            },
+            {
               "name": "--ui-badge-dot-color"
             },
             {
