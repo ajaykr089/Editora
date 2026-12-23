@@ -107,6 +107,11 @@
     "vite": "^7.3.1",
     "vitest": "^1.0.0"
   },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "^12.0.0"
+    }
+  },
   "engines": {
     "node": "^20.19.0 || >=22.12.0",
     "npm": ">=8.0.0"

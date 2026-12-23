@@ -172,6 +172,20 @@ describe('document API: reading and replacing', () => {
     expect((await call('GET', 'rooms?limit=0')).status).toBe(400);
   });
 
+  it('refuses HTML nested too deep, and keeps the document', async () => {
+    await start();
+    await call('PUT', room('deep'), { html: '<p>kept</p>' });
+    const nested = (levels: number) => '<div>'.repeat(levels) + 'x' + '</div>'.repeat(levels);
+    for (const levels of [300, 50_000]) {
+      const answer = await call('PUT', room('deep'), { html: nested(levels) });
+      expect(answer.status).toBe(400);
+      expect(answer.body.error).toMatch(/nested more than 256 levels/);
+      expect((await call('POST', `${room('deep')}/suggest`, { html: nested(levels), author: { id: 'r', name: 'R' } })).status).toBe(400);
+    }
+    expect((await call('GET', room('deep'))).body.html).toContain('kept');
+    expect((await call('PUT', room('deep'), { html: nested(50) })).status).toBe(200);
+  });
+
   it('sends an API change to everyone connected, and records it as the author', async () => {
     const storage = memoryStorage();
     await start({ storage });
