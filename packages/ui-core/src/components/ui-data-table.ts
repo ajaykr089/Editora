@@ -556,8 +556,12 @@ const lightDomStyle = `
   ui-data-table[sortable]:not([headless]) > table thead th[data-sortable="true"] {
     cursor: pointer;
     user-select: none;
-    position: relative;
     padding-right: 24px;
+  }
+
+  /* The sort arrows need a positioned heading. A sticky one is that already, and must stay sticky. */
+  ui-data-table[sortable]:not([headless]):not([sticky-header]) > table thead th[data-sortable="true"]:not([data-pinned]) {
+    position: relative;
   }
 
   ui-data-table[sortable]:not([headless]) > table thead th[data-sortable="true"]:hover {
@@ -619,7 +623,7 @@ const lightDomStyle = `
     pointer-events: none;
   }
 
-  ui-data-table[resizable-columns]:not([headless]) > table thead th[data-resizable="true"] {
+  ui-data-table[resizable-columns]:not([headless]):not([sticky-header]) > table thead th[data-resizable="true"]:not([data-pinned]) {
     position: relative;
   }
 
