@@ -1,5 +1,12 @@
 # Change Log
 
+## 2.2.3
+
+### Patch Changes
+
+- 1b99c32: Export the `ToastGroup` type. Without it the typings of `@editora/ui-react` pointed at a file `@editora/toast` does not
+  have, which failed a TypeScript build with `skipLibCheck` off.
+
 ## 2.2.2
 
 ### Patch Changes

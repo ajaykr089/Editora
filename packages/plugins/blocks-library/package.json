@@ -1,6 +1,6 @@
 {
   "name": "@editora/blocks-library",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Native blocks library plugin for Editora with searchable reusable snippets",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -26,7 +26,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.8.0"
   },
   "exports": {
     "./package.json": "./package.json",

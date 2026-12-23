@@ -1,5 +1,15 @@
 # @editora/pdf
 
+## 0.3.0
+
+### Minor Changes
+
+- 34be2be: `fonts.load` is asked for a font only when a document has characters the others cannot show, so an app need not load a Chinese font for every export. The command line finds a font on the computer by itself (`--no-system-fonts` turns that off). `fontCovers()` says which characters a font file has.
+
+### Patch Changes
+
+- 00f039f: README: which font to supply for Chinese, Japanese, Korean, Russian and Greek, how to supply it, and how to make a PDF of Hindi, Arabic, Hebrew and Thai text, which this package cannot write correctly yet.
+
 ## 0.2.0
 
 ### Minor Changes

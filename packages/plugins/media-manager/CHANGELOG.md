@@ -1,5 +1,18 @@
 # @editora/media-manager
 
+## 1.2.1
+
+### Patch Changes
+
+- b0a88ba: Badges are flat, as the rest of the library: in the dark theme they had a white sheen. Their text now reads at 4.5:1 or better in every theme: amber and warning badges had 4.1:1, solid neutral ones 2.1:1. The markdown editor's heading menu has the same arrow as the other toolbars. A selected picture keeps its colours; the browser laid its blue selection over it.
+- 966e85e: The example upload server names files by their type, not by the name they were sent with, and refuses files that are not readable images. It is marked as an example: it is not published to npm.
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/core@1.8.0
+
 ## 1.2.0
 
 ### Minor Changes

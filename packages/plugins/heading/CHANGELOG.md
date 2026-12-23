@@ -1,5 +1,18 @@
 # @editora/plugin-heading
 
+## 1.0.11
+
+### Patch Changes
+
+- 617d5d4: TypeScript projects that install these packages compile again. Their typings pointed at source files that import code
+  which is not in the package, so `tsc` failed with "Cannot find module '../../shared/…'".
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/core@1.8.0
+
 ## 1.0.10
 
 ### Patch Changes

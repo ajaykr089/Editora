@@ -1,6 +1,6 @@
 {
   "name": "@editora/media-manager",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Media manager plugin for Editora",
   "keywords": [
     "editora",
@@ -52,7 +52,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.8.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

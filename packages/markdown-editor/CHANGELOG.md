@@ -1,5 +1,24 @@
 # @editora/markdown-editor
 
+## 0.2.7
+
+### Patch Changes
+
+- b0a88ba: Badges are flat, as the rest of the library: in the dark theme they had a white sheen. Their text now reads at 4.5:1 or better in every theme: amber and warning badges had 4.1:1, solid neutral ones 2.1:1. The markdown editor's heading menu has the same arrow as the other toolbars. A selected picture keeps its colours; the browser laid its blue selection over it.
+- Updated dependencies [1b5c12c]
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [b0a88ba]
+- Updated dependencies [ff8829a]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+- Updated dependencies [dcaf7a1]
+  - @editora/plugins@1.10.0
+  - @editora/core@1.8.0
+  - @editora/light-code-editor@1.2.5
+  - @editora/react@1.5.0
+
 ## 0.2.6
 
 ### Patch Changes

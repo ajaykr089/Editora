@@ -1,5 +1,19 @@
 # @editora/document-manager
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [34be2be]
+- Updated dependencies [00f039f]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/core@1.8.0
+  - @editora/pdf@0.3.0
+
 ## 1.1.0
 
 ### Minor Changes
