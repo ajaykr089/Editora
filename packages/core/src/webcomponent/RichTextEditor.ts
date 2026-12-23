@@ -7,7 +7,7 @@ import { EditorEngine } from '../core/EditorEngine';
 import { ToolbarRenderer } from '../ui/ToolbarRenderer';
 import { FloatingToolbar } from '../ui/FloatingToolbar';
 import { StatusBar } from '../ui/StatusBar';
-import { getCursorPosition, countLines, calculateTextStats, getSelectionInfo } from '../utils/statusBarUtils';
+import { getContentText, getCursorPosition, calculateTextStats, getSelectionInfo } from '../utils/statusBarUtils';
 import { KeyboardShortcutManager } from '../KeyboardShortcuts';
 import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
@@ -1893,9 +1893,10 @@ export class RichTextEditorElement extends ElementBase {
       return;
     }
 
-    const text = this.contentElement.textContent || '';
-    const { words, chars } = calculateTextStats(text);
-    const lineCount = countLines(this.contentElement);
+    const lines = getContentText(this.contentElement).split('\n');
+    const { words } = calculateTextStats(lines.join('\n'));
+    const chars = lines.reduce((total, line) => total + line.length, 0);
+    const lineCount = lines.length;
 
     let cursorPosition, selectionInfo;
 
@@ -1904,7 +1905,9 @@ export class RichTextEditorElement extends ElementBase {
       cursorPosition = getCursorPosition(this.contentElement, range);
 
       if (!range.collapsed) {
-        selectionInfo = getSelectionInfo(range, cursorPosition);
+        const end = range.cloneRange();
+        end.collapse(false);
+        selectionInfo = getSelectionInfo(range, cursorPosition, getCursorPosition(this.contentElement, end));
         cursorPosition = undefined; // Don't show cursor position when text is selected
       }
     }
