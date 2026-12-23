@@ -1291,7 +1291,24 @@ export interface ShareCommentThreadsOptions {
 /** Shares an editor's comment threads (replies, resolved state) through a Yjs document, both ways, until the returned function is called. A thread leaves the document only when someone deletes it. */
 export function shareCommentThreads(editor: Element, doc: SharedCommentsDoc, options?: ShareCommentThreadsOptions): () => void;
 export function SpellCheckPlugin(): Plugin;
-export function A11yCheckerPlugin(): Plugin;
+/** Options for the accessibility checker; the same as `checkContent` in `@editora/content-a11y`. */
+export interface A11yCheckerPluginOptions {
+  /** Turn rules off, or change how serious they are: `{ 'heading-long': 'off', 'link-url-text': 'error' }`. */
+  rules?: Record<string, 'off' | 'error' | 'warning' | 'info'>;
+  /** The highest heading level content may use, e.g. `2` when the page title is the h1. */
+  minHeadingLevel?: number;
+  /** Alt text longer than this is reported. Default 150 characters. */
+  maxAltLength?: number;
+  /** The page background, for contrast. Default `#ffffff`. */
+  background?: string;
+  /** More link texts to treat as meaningless, e.g. in other languages. */
+  genericLinkText?: string[];
+  /** File extensions a link should announce. */
+  fileTypes?: string[];
+  /** Your own wording for a rule's message, by rule id. */
+  messages?: Record<string, string>;
+}
+export function A11yCheckerPlugin(options?: A11yCheckerPluginOptions): Plugin;
 
 export function setGlobalApiConfig(config: Partial<ApiConfig>): void;
 export function getGlobalApiConfig(): ApiConfig;

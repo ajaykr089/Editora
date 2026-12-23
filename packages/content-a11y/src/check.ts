@@ -1,4 +1,5 @@
 import { snippet } from './dom.js';
+import { controlRules } from './rules/controls.js';
 import { imageRules } from './rules/images.js';
 import { GENERIC_LINK_TEXT, linkRules } from './rules/links.js';
 import { structureRules } from './rules/structure.js';
@@ -6,7 +7,7 @@ import { textRules } from './rules/text.js';
 import type { CheckOptions, Issue, ResolvedOptions, Rule } from './types.js';
 
 /** Every rule, in the order issues are grouped in reports. */
-export const RULES: Rule[] = [...imageRules, ...linkRules, ...structureRules, ...textRules];
+export const RULES: Rule[] = [...imageRules, ...linkRules, ...structureRules, ...controlRules, ...textRules];
 
 export type ContentInput = string | Element | Document;
 

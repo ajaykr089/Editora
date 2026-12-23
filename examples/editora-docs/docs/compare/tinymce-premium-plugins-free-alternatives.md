@@ -47,7 +47,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 
 | TinyMCE premium plugin | TinyMCE plan | Free in Editora |
 | --- | --- | --- |
-| Accessibility Checker | Professional, Enterprise | ✅ Accessibility checker plugin, and [`@editora/content-a11y`](../content-tools/content-a11y.md) with fixes |
+| Accessibility Checker | Professional, Enterprise | ✅ [Accessibility checker plugin](../plugins/a11y-checker.md) with fixes; [`@editora/content-a11y`](../content-tools/content-a11y.md) runs the same checks on a server or in CI |
 | Spell Checker | Professional, Enterprise | ⚠️ [Spell check plugin](../plugins/spell-check.md): a lightweight dictionary checker with a custom dictionary; the browser's own spell check also works |
 | Spelling Autocorrect | Professional, Enterprise | ❌ |
 | Advanced Typography | Professional, Enterprise | ❌ |

@@ -142,7 +142,7 @@ All 36 TinyMCE premium plugins, with what Editora has and doesn't have: [TinyMCE
 - ✅ **Security**: XSS protection, HTML sanitization, content validation
 - ✅ **Performance**: Transaction batching, memory management, monitoring
 - ✅ **Theming**: CSS variables, light/dark themes, runtime switching
-- ✅ **Accessibility**: WCAG compliance, keyboard navigation, a11y checker
+- ✅ **Accessibility**: keyboard navigation, screen reader labels, and an accessibility checker for the content
 - ✅ **TypeScript**: Full type safety and IntelliSense
 - ✅ **Framework Agnostic**: Core works with any framework
 

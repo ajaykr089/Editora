@@ -281,4 +281,64 @@ export const tableEmptyHeader: Rule = {
   },
 };
 
-export const structureRules = [headingEmpty, headingTooHigh, headingSkip, headingLong, headingFake, listFake, tableHeaders, tableEmptyHeader];
+const LIST_CHILDREN = new Set(['li', 'script', 'template']);
+
+/** `<ul><li>One</li><ul>...</ul></ul>`: browsers draw it, but the inner list belongs to no item. */
+export const listStructure: Rule = {
+  id: 'list-structure',
+  title: 'Lists may only hold list items',
+  severity: 'error',
+  level: 'A',
+  wcag: '1.3.1',
+  check({ root, report }) {
+    for (const list of all(root, 'ul, ol')) {
+      const strays = Array.from(list.children).filter((child) => !LIST_CHILDREN.has(tagOf(child)));
+      if (strays.length === 0) continue;
+      report(list, {
+        message: strays.length === 1 ? 'Something in this list is not a list item.' : `${strays.length} things in this list are not list items.`,
+        help: 'Screen readers count and announce list items. Content placed straight in the list is left out of the count or read out of place.',
+        fixes: [
+          {
+            label: 'Put it in list items',
+            kind: 'suggested',
+            apply() {
+              for (const stray of strays) {
+                const previous = stray.previousElementSibling;
+                // A list straight inside a list is the sub-list of the item before it.
+                if (/^(ul|ol)$/.test(tagOf(stray)) && previous && tagOf(previous) === 'li') {
+                  previous.appendChild(stray);
+                  continue;
+                }
+                const item = list.ownerDocument.createElement('li');
+                stray.before(item);
+                item.appendChild(stray);
+              }
+            },
+          },
+        ],
+      });
+    }
+  },
+};
+
+export const listEmpty: Rule = {
+  id: 'list-empty',
+  title: 'Lists need items',
+  severity: 'warning',
+  level: 'A',
+  wcag: '1.3.1',
+  check({ root, report }) {
+    for (const list of all(root, 'ul, ol')) {
+      if (list.children.length > 0 || textOf(list)) continue;
+      report(list, {
+        message: 'This list has no items.',
+        help: 'Screen readers may announce an empty list. It is usually left behind after editing.',
+        fixes: [{ label: 'Remove the empty list', kind: 'auto', apply: () => list.remove() }],
+      });
+    }
+  },
+};
+
+export const structureRules = [
+  headingEmpty, headingTooHigh, headingSkip, headingLong, headingFake, listFake, listStructure, listEmpty, tableHeaders, tableEmptyHeader,
+];

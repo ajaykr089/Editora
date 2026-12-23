@@ -75,7 +75,7 @@ const advancedPluginRegistry: Record<string, (config?: any) => Promise<any>> = {
   'slash-commands': (config?: any) => import("../../../plugins/slash-commands/src/SlashCommandsPlugin.native").then(m => withPluginConfig(m.SlashCommandsPlugin, config)),
   'spellCheck': (config?: any) => import("../../../plugins/spell-check/src/SpellCheckPlugin.native").then(m => withPluginConfig(m.SpellCheckPlugin, config)),
   'emojis': (config?: any) => import("../../../plugins/emojis/src/EmojisPlugin.native").then(m => withPluginConfig(m.EmojisPlugin, config)),
-  'a11yChecker': () => import("../../../plugins/a11y-checker/src/A11yCheckerPlugin.native").then(m => m.A11yCheckerPlugin()),
+  'a11yChecker': (config?: any) => import("../../../plugins/a11y-checker/src/A11yCheckerPlugin.native").then(m => withPluginConfig(m.A11yCheckerPlugin, config)),
   'comments': (config?: any) => import("../../../plugins/comments/src/CommentsPlugin.native").then(m => withPluginConfig(m.CommentsPlugin, config)),
   'collaboration': (config?: any) => import("../../../plugins/collaboration/src/CollaborationPlugin.native").then(m => withPluginConfig(m.CollaborationPlugin, config)),
   'document-manager': (config?: any) => import("../../../plugins/document-manager/src/DocumentManagerPlugin.native").then(m => withPluginConfig(m.DocumentManagerPlugin, config)),
