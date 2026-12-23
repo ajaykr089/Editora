@@ -421,6 +421,20 @@ export function createDomReview(options: DomReviewOptions): DomReview {
   view.addEventListener('scroll', onViewportChange, true);
   view.addEventListener('resize', onViewportChange);
 
+  /** Typing goes on after the reviewed text, unless the caret is already somewhere the user put it. */
+  function placeCaret(focus: boolean): void {
+    if (focus) root.focus({ preventScroll: true });
+    const selection = doc.getSelection();
+    const last = targets.map((target) => target.block).filter((block) => root.contains(block)).pop();
+    if (!selection || !last) return;
+    const at = selection.anchorNode;
+    // Rewriting a block leaves a caret that was in its text on the block itself.
+    const lost = !at || at === root || !root.contains(at) || targets.some((target) => target.block === at);
+    if (!focus && !lost) return;
+    selection.selectAllChildren(last);
+    selection.collapseToEnd();
+  }
+
   function end(cancelled: boolean): void {
     if (ended) return;
     ended = true;
@@ -433,9 +447,12 @@ export function createDomReview(options: DomReviewOptions): DomReview {
     view.removeEventListener('scroll', onViewportChange, true);
     view.removeEventListener('resize', onViewportChange);
     unsubscribe();
+    const focused = doc.activeElement;
+    const inReviewUi = bar.contains(focused) || pop.contains(focused);
     bar.remove();
     pop.remove();
     root.normalize();
+    if (inReviewUi || root.contains(focused)) placeCaret(inReviewUi);
     options.onEnd?.({
       beforeHTML,
       afterHTML: root.innerHTML,

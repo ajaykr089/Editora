@@ -62,6 +62,15 @@ describe('ollama provider', () => {
     await expect(collect(provider)).rejects.toThrow(/not running on this computer.*ollama\.com\/download/);
   });
 
+  it('says how to let Ollama accept a page that is not on this computer', async () => {
+    const provider = createOllamaProvider({ fetch: async () => Promise.reject(new TypeError('Failed to fetch')) });
+    vi.stubGlobal('location', new URL('https://app.example.com/edit'));
+    await expect(collect(provider)).rejects.toThrow('OLLAMA_ORIGINS=https://app.example.com');
+    vi.stubGlobal('location', new URL('http://localhost:3000/'));
+    await expect(collect(provider)).rejects.not.toThrow('OLLAMA_ORIGINS');
+    vi.unstubAllGlobals();
+  });
+
   it('maps library ids to local cloud tags', () => {
     expect(ollamaLocalCloudTag('gpt-oss:120b')).toBe('gpt-oss:120b-cloud');
     expect(ollamaLocalCloudTag('nemotron-3-super')).toBe('nemotron-3-super:cloud');

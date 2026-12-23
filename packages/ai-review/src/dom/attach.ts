@@ -132,8 +132,19 @@ export function attachAIReview(root: HTMLElement, options: AttachOptions = {}): 
   }
 
   async function rewrite(instruction: string, range: Range | null = null): Promise<void> {
+    // The menu goes, and the keyboard focus in it would go with it: the document gets it back.
+    const fromMenu = !!menu?.contains(doc.activeElement);
     closeMenu();
     cancel();
+    if (fromMenu) {
+      root.focus({ preventScroll: true });
+      const at = range ?? savedRange;
+      // Focusing alone would leave the caret at the start of the document.
+      if (at && root.contains(at.startContainer)) {
+        doc.getSelection()?.removeAllRanges();
+        doc.getSelection()?.addRange(at);
+      }
+    }
 
     const preset = presets.find((candidate) => candidate.id === instruction);
     const text = preset?.instruction ?? instruction.trim();
