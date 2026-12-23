@@ -957,3 +957,11 @@ mark {
   overflow: visible;
   margin-bottom: 0;
 }
+
+/* The panels of the live editors are inside the page's text, so its list and heading spacing reached them. */
+.markdown .rte-docked-panel :is(ul, ol, li, h2, h3, h4):not(#\#):not(#\#) {
+  margin: 0;
+}
+.markdown .rte-docked-panel :is(ul, ol):not(#\#):not(#\#) {
+  padding-left: 0;
+}
