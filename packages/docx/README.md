@@ -79,7 +79,7 @@ and HTML dropped on the editor still reach it.
 | Footnotes and endnotes | Superscript numbers, with the notes as a numbered list at the end |
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
 | Text boxes, content controls, smart tags | Their content |
-| ☐/☑ at the start of list items, and Word's clickable check boxes | Task-list checkboxes |
+| ☐/☑ at the start of list items or as the bullet, and Word's clickable check boxes | Task-list checkboxes |
 | Page breaks, "Page break before" (on a paragraph or its style), next-page section breaks | Page breaks |
 
 Files with no structure at all (from Pages, TextEdit, or written by hand) get it inferred: typed bullets and numbers
@@ -232,8 +232,12 @@ exits with code 1 when anything was lost.
 - **Browser:** files are imported and exported with a real Editora editor and its comments plugin in Chrome, including drag and drop, image
   conversion, error cards, Escape to close, dark mode and phone width. The UI also has jsdom tests.
 
-**By hand:** three of the sample files (a business report, images, and comments with a header and footer) were opened in
-Microsoft Word without a problem. Google Docs has not been tried. To look for yourself, run
+**By hand:** three of the sample files (a business report, images, and comments with a header and footer) and a page of task lists were opened in
+Microsoft Word without a problem.
+
+**Google Docs:** 18 public documents, downloaded from it as Word files, are read with their text complete. Five of our
+files were opened in it: lists, tables, images, colours, headers, footers and comments come through. The second line of
+a long task starts under its box there, not under the text. To look for yourself, run
 
 ```bash
 npm run build -w @editora/docx -w @editora/rich-text-convert

@@ -9,7 +9,7 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { prepareServerDom } from './dom';
-import { UpdateGate, type GateOptions } from './gate';
+import { UpdateGate, waitsForMissing, type GateOptions } from './gate';
 import type { CollabClaims } from './token';
 
 const MESSAGE_SYNC = 0;
@@ -47,8 +47,24 @@ export interface PersistedRoom {
 }
 
 export interface RoomStorage {
+  /** The stored room, with every change `append` kept since it was last stored. */
   load(room: string): Promise<PersistedRoom | null>;
-  store(room: string, state: PersistedRoom): Promise<void>;
+  /**
+   * Saves the whole room. Every change appended before the call is in `state`, so those may be dropped once it is
+   * saved. A storage several servers share merges `state` with what another server stored meanwhile instead of
+   * writing over it, and returns the merged room.
+   */
+  store(room: string, state: PersistedRoom): Promise<PersistedRoom | void>;
+  /**
+   * Optional. Keeps one change as soon as it is accepted; the room sends it on to everyone else only once this
+   * resolves (or after 2 s), so a crash loses nothing anyone else saw. `owners` holds only the client ids it claims.
+   */
+  append?(room: string, change: PersistedRoom): Promise<void>;
+  /**
+   * Optional, for a storage several servers share: the changes other servers appended to the rooms named since the
+   * last call. The server asks about once a second, so a room open on two servers stays in step.
+   */
+  poll?(rooms: string[]): Promise<Array<{ room: string; change: PersistedRoom }>>;
 }
 
 export interface RoomLimits {
@@ -58,7 +74,10 @@ export interface RoomLimits {
   maxDocumentBytes?: number;
   /** Most connections at once. Default 200. */
   maxConnections?: number;
-  /** Most messages per connection in 10 seconds. Default 600 (a fast typist sends about 150). */
+  /**
+   * Most messages per connection in 10 seconds. Default 600 (a fast typist sends about 150). Presence messages are
+   * allowed this many more than the connection was sent, since y-websocket passes on every one it hears.
+   */
   maxMessagesPer10s?: number;
 }
 
@@ -67,20 +86,53 @@ export interface RoomEvents {
   onRefused?(room: string, claims: CollabClaims, reason: string): void;
   /** Saving failed (it is retried with the next change). */
   onStoreError?(room: string, error: unknown): void;
+  /** A change was checked against the sender's role, taking `seconds` (for monitoring). */
+  onChecked?(room: string, claims: CollabClaims, seconds: number): void;
 }
+
+/** Changes from storage (another server's, or merged in a save) are applied with this origin. */
+const FROM_STORAGE = 'storage';
+/** How long a change waits for `append` before it is sent on anyway (storage slow or down). */
+const APPEND_WAIT_MS = 2000;
 
 export interface RoomOptions extends GateOptions, RoomEvents {
   storage?: RoomStorage | null;
   limits?: RoomLimits;
   /** How long to wait after a change before saving, in ms. Default 2000; it saves at least every 10 s while busy. */
   saveDelay?: number;
+  /**
+   * Reads what other servers stored (the server's `poll`), so a change that seems to build on or relay items this
+   * room lacks is checked again before it is refused.
+   */
+  catchUp?: () => Promise<void>;
 }
 
 interface Peer {
   claims: CollabClaims;
   /** Awareness client ids this connection speaks for. */
   awarenessIds: Set<number>;
-  window: { start: number; count: number };
+  /**
+   * Messages in the current 10 s: `count` everything but presence, `presence` presence messages, `presenceSent` the
+   * presence messages this connection was sent, and `presenceSentBefore` in the window before (a busy server reads
+   * the echoes late). y-websocket passes on every presence update it hears, see `receive`.
+   */
+  window: { start: number; count: number; presence: number; presenceSent: number; presenceSentBefore: number };
+  /** A change that arrived before the items it builds on, waiting for them (see `receiveSync`). */
+  early: { update: Uint8Array; timer: ReturnType<typeof setTimeout> } | null;
+  /** Messages that arrived while the room was catching up before deciding on this connection's change. */
+  paused: Uint8Array[] | null;
+}
+
+/** How long a change may wait for the items it builds on, and how large it may grow meanwhile. */
+const EARLY_WAIT_MS = 30_000;
+const EARLY_MAX_BYTES = 4 * 1024 * 1024;
+
+const newWindow = (before = 0): Peer['window'] => ({ start: Date.now(), count: 0, presence: 0, presenceSent: 0, presenceSentBefore: before });
+
+/** The window `peer` counts in now, started again every 10 s. */
+function windowOf(peer: Peer): Peer['window'] {
+  if (Date.now() - peer.window.start > 10_000) peer.window = newWindow(peer.window.presenceSent);
+  return peer.window;
 }
 
 function readUser(state: unknown): Record<string, unknown> | null {
@@ -102,6 +154,18 @@ export class Room {
   private closed = false;
   private updatesSinceSizeCheck = 0;
   private readonly limits: Required<RoomLimits>;
+  /** Accepted changes waiting for `append`, in order, each sent on once it is kept. */
+  private outgoing: Array<{
+    update: Uint8Array;
+    origin: unknown;
+    owners: Array<[number, string]>;
+  }> = [];
+  private appending: Promise<void> | null = null;
+  /** Storage missed the wait once: changes go on at once (still handed to it) until it keeps one again. */
+  private storageSlow = false;
+  private afterAppend: Array<() => void> = [];
+  /** How many of the gate's owners are stored (owners only grow, in order). */
+  private ownersKept = 0;
 
   constructor(readonly name: string, private readonly options: RoomOptions = {}) {
     this.doc = new Y.Doc({ gc: true });
@@ -117,12 +181,16 @@ export class Room {
     this.ready = this.load();
 
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
-      const encoder = encoding.createEncoder();
-      encoding.writeVarUint(encoder, MESSAGE_SYNC);
-      syncProtocol.writeUpdate(encoder, update);
-      const message = encoding.toUint8Array(encoder);
-      for (const connection of this.peers.keys()) if (connection !== origin) this.send(connection, message);
-      if (origin !== 'load') this.scheduleSave();
+      if (origin === 'load') return;
+      const fromStorage = origin === FROM_STORAGE;
+      if (this.options.storage?.append && !fromStorage) {
+        // Kept first, then sent on: whatever anyone was sent is in storage if the server dies.
+        const owners = Array.from(this.gate.owners).slice(this.ownersKept);
+        this.ownersKept = this.gate.owners.size;
+        this.outgoing.push({ update, origin, owners });
+        this.append();
+      } else this.broadcast(update, origin);
+      if (!fromStorage) this.scheduleSave();
     });
 
     this.awareness.on('update', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
@@ -136,7 +204,12 @@ export class Room {
       encoding.writeVarUint(encoder, MESSAGE_AWARENESS);
       encoding.writeVarUint8Array(encoder, awarenessProtocol.encodeAwarenessUpdate(this.awareness, changed));
       const message = encoding.toUint8Array(encoder);
-      for (const connection of this.peers.keys()) this.send(connection, message);
+      for (const [connection, each] of this.peers) {
+        // Its own update goes back to the sender too (alone in a room, that is all y-websocket hears, and it
+        // reconnects after 30 s of silence), but is not something it passes on.
+        if (connection !== origin) windowOf(each).presenceSent++;
+        this.send(connection, message);
+      }
     });
   }
 
@@ -146,6 +219,82 @@ export class Room {
     if (!stored) return;
     Y.applyUpdate(this.doc, stored.update, 'load');
     for (const [client, owner] of stored.owners ?? []) this.gate.owners.set(client, owner);
+    this.ownersKept = this.gate.owners.size;
+  }
+
+  private broadcast(update: Uint8Array, origin: unknown): void {
+    const encoder = encoding.createEncoder();
+    encoding.writeVarUint(encoder, MESSAGE_SYNC);
+    syncProtocol.writeUpdate(encoder, update);
+    const message = encoding.toUint8Array(encoder);
+    for (const connection of this.peers.keys()) if (connection !== origin) this.send(connection, message);
+  }
+
+  /** Hands the changes waiting in `outgoing` to storage, as one, and sends them on once kept. */
+  private append(): void {
+    if (this.appending || !this.outgoing.length) return;
+    const batch = this.outgoing.splice(0);
+    const change: PersistedRoom = {
+      update: batch.length === 1 ? batch[0].update : Y.mergeUpdates(batch.map((item) => item.update)),
+      owners: batch.flatMap((item) => item.owners)
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const kept = this.options.storage!.append!(this.name, change).then(
+      () => {
+        this.storageSlow = false;
+      },
+      (error) => {
+        // Saved with the room instead (the save was scheduled with the change).
+        this.options.onStoreError?.(this.name, error);
+      }
+    );
+    const sendOn = () => {
+      for (const item of batch) this.broadcast(item.update, item.origin);
+      this.afterAppend.splice(0).forEach((run) => run());
+    };
+    if (this.storageSlow) {
+      sendOn();
+      return;
+    }
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        this.storageSlow = true;
+        resolve();
+      }, APPEND_WAIT_MS);
+      (timer as { unref?: () => void }).unref?.();
+    });
+    this.appending = Promise.race([kept, waited]).then(() => {
+      clearTimeout(timer);
+      this.appending = null;
+      if (this.closed) return;
+      sendOn();
+      this.append();
+    });
+  }
+
+  /** Runs `run` once the changes accepted so far are kept (at once without `append`). */
+  private whenKept(run: () => void): void {
+    if (this.appending || this.outgoing.length) this.afterAppend.push(run);
+    else run();
+  }
+
+  /**
+   * Applies a change that is already stored: another server's, or what a save merged in. It is not checked (a
+   * server checked it before storing it) and goes to everyone here.
+   */
+  absorb(change: PersistedRoom): void {
+    if (this.closed) return;
+    for (const [client, owner] of change.owners ?? []) if (!this.gate.owners.has(client)) this.gate.owners.set(client, owner);
+    this.ownersKept = this.gate.owners.size;
+    Y.applyUpdate(this.doc, change.update, FROM_STORAGE);
+    // Changes held for items they build on may be complete now.
+    for (const [connection, peer] of Array.from(this.peers)) {
+      if (!peer.early || peer.paused) continue;
+      const { update, timer } = peer.early;
+      clearTimeout(timer);
+      peer.early = null;
+      this.accept(connection, peer, update);
+    }
   }
 
   /** Number of open connections. */
@@ -159,7 +308,7 @@ export class Room {
       connection.close(CLOSE.ROOM_FULL, 'room is full');
       return;
     }
-    this.peers.set(connection, { claims, awarenessIds: new Set(), window: { start: Date.now(), count: 0 } });
+    this.peers.set(connection, { claims, awarenessIds: new Set(), window: newWindow(), early: null, paused: null });
     try {
       await this.ready;
     } catch (error) {
@@ -189,14 +338,29 @@ export class Room {
     if (!peer) return;
     await this.ready;
     if (!this.peers.has(connection)) return;
+    if (peer.paused) {
+      if (peer.paused.length >= 1000) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
+      peer.paused.push(data);
+      return;
+    }
     if (data.byteLength > this.limits.maxMessageBytes) return this.drop(connection, CLOSE.TOO_LARGE, 'message too large');
-    const now = Date.now();
-    if (now - peer.window.start > 10_000) peer.window = { start: now, count: 0 };
-    if (++peer.window.count > this.limits.maxMessagesPer10s) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
+    let decoder: decoding.Decoder;
+    let type: number;
+    try {
+      decoder = decoding.createDecoder(data);
+      type = decoding.readVarUint(decoder);
+    } catch {
+      return this.drop(connection, 1007, 'malformed message');
+    }
+    // y-websocket passes on every presence update it hears, not only its own: in a busy room each client sends back
+    // all the cursor moves it is sent. Those count against what it was sent, so a big room does not trip the limit,
+    // and only the rest against the limit itself.
+    const window = windowOf(peer);
+    if (type === MESSAGE_AWARENESS) {
+      if (++window.presence > this.limits.maxMessagesPer10s + window.presenceSent + window.presenceSentBefore) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
+    } else if (++window.count > this.limits.maxMessagesPer10s) return this.drop(connection, CLOSE.RATE_LIMITED, 'too many messages');
 
     try {
-      const decoder = decoding.createDecoder(data);
-      const type = decoding.readVarUint(decoder);
       if (type === MESSAGE_SYNC) this.receiveSync(connection, peer, decoder);
       else if (type === MESSAGE_AWARENESS) this.receiveAwareness(connection, peer, decoding.readVarUint8Array(decoder));
       else if (type === MESSAGE_QUERY_AWARENESS) {
@@ -214,19 +378,49 @@ export class Room {
   private receiveSync(connection: Connection, peer: Peer, decoder: decoding.Decoder): void {
     const step = decoding.readVarUint(decoder);
     if (step === syncProtocol.messageYjsSyncStep1) {
-      const encoder = encoding.createEncoder();
-      encoding.writeVarUint(encoder, MESSAGE_SYNC);
-      syncProtocol.writeSyncStep2(encoder, this.doc, decoding.readVarUint8Array(decoder));
-      this.send(connection, encoding.toUint8Array(encoder));
+      const stateVector = decoding.readVarUint8Array(decoder);
+      // Only what is kept: a client must never hold a change that a crash could take from the server.
+      this.whenKept(() => {
+        if (!this.peers.has(connection)) return;
+        const encoder = encoding.createEncoder();
+        encoding.writeVarUint(encoder, MESSAGE_SYNC);
+        syncProtocol.writeSyncStep2(encoder, this.doc, stateVector);
+        this.send(connection, encoding.toUint8Array(encoder));
+      });
       return;
     }
     if (step !== syncProtocol.messageYjsSyncStep2 && step !== syncProtocol.messageYjsUpdate) throw new Error('unknown sync step');
-    const update = decoding.readVarUint8Array(decoder);
-    const verdict = this.gate.check(update, peer.claims);
-    if (!verdict.ok) {
-      this.options.onRefused?.(this.name, peer.claims, verdict.reason);
-      this.drop(connection, CLOSE.REFUSED, verdict.reason);
+    this.accept(connection, peer, decoding.readVarUint8Array(decoder));
+  }
+
+  private accept(connection: Connection, peer: Peer, incoming: Uint8Array, caughtUp = false): void {
+    let update = incoming;
+    // After a reconnect, y-websocket sends new changes at once and what it changed while offline only once the server
+    // answers: a change can arrive before the items it builds on. Hold it, with whatever this connection sends next,
+    // until they are here, and check it whole (part of a change cannot be checked, and Yjs would apply the rest later
+    // unchecked).
+    if (peer.early) {
+      clearTimeout(peer.early.timer);
+      update = Y.mergeUpdates([peer.early.update, update]);
+      peer.early = null;
+    }
+    if (waitsForMissing(update, this.doc)) {
+      if (update.byteLength > EARLY_MAX_BYTES) return this.refuse(connection, peer, 'arrives out of order');
+      const timer = setTimeout(() => {
+        if (this.peers.get(connection)?.early?.timer === timer) this.refuse(connection, peer, 'arrives out of order');
+      }, EARLY_WAIT_MS);
+      (timer as { unref?: () => void }).unref?.();
+      peer.early = { update, timer };
       return;
+    }
+    const started = performance.now();
+    const verdict = this.gate.check(update, peer.claims);
+    this.options.onChecked?.(this.name, peer.claims, (performance.now() - started) / 1000);
+    if (!verdict.ok) {
+      // The change may relay or build on what another server stored and this one has not read yet (a room open on
+      // two servers, or a client that moved here): read that first, and check again.
+      if (this.options.catchUp && !caughtUp) return this.catchUpThen(connection, peer, update);
+      return this.refuse(connection, peer, verdict.reason);
     }
     Y.applyUpdate(this.doc, update, connection);
     if (++this.updatesSinceSizeCheck >= 100 || update.byteLength > 64 * 1024) {
@@ -286,6 +480,24 @@ export class Room {
     }
   }
 
+  private catchUpThen(connection: Connection, peer: Peer, update: Uint8Array): void {
+    peer.paused = [];
+    void this.options.catchUp!()
+      .catch(() => {})
+      .then(() => {
+        const queued = peer.paused ?? [];
+        peer.paused = null;
+        if (!this.peers.has(connection) || this.closed) return;
+        this.accept(connection, peer, update, true);
+        for (const data of queued) void this.receive(connection, data);
+      });
+  }
+
+  private refuse(connection: Connection, peer: Peer, reason: string): void {
+    this.options.onRefused?.(this.name, peer.claims, reason);
+    this.drop(connection, CLOSE.REFUSED, reason);
+  }
+
   private drop(connection: Connection, code: number, reason: string): void {
     this.disconnect(connection);
     try {
@@ -300,6 +512,7 @@ export class Room {
     const peer = this.peers.get(connection);
     if (!peer) return;
     this.peers.delete(connection);
+    if (peer.early) clearTimeout(peer.early.timer);
     if (peer.awarenessIds.size) awarenessProtocol.removeAwarenessStates(this.awareness, Array.from(peer.awarenessIds), null);
     if (this.peers.size === 0) void this.flush();
   }
@@ -326,6 +539,10 @@ export class Room {
     const state: PersistedRoom = { update: Y.encodeStateAsUpdate(this.doc), owners: Array.from(this.gate.owners) };
     this.saving = this.options.storage
       .store(this.name, state)
+      .then((merged) => {
+        // Another server's changes the save merged in.
+        if (merged) this.absorb(merged);
+      })
       .catch((error) => {
         this.dirty = true;
         this.options.onStoreError?.(this.name, error);

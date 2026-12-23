@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { UpdateGate } from '../gate';
+import { UpdateGate, waitsForMissing } from '../gate';
 import { claims, client, del, edit, html, ins } from './helpers';
 
 const editor = claims('editor', 'Ed');
@@ -47,6 +47,21 @@ describe('update gate', () => {
     expect(gate.check(Y.encodeStateAsUpdate(new Y.Doc()), viewer)).toEqual({ ok: true });
   });
 
+  it('lets a viewer send back what the server already has, deletions included', () => {
+    const { attempt, gate, server } = setup();
+    expect(attempt(editor, '<p>The fox.</p><p>Second line.</p>')).toEqual({ ok: true });
+    const copy = client(server);
+    expect(gate.check(Y.encodeStateAsUpdate(copy), viewer)).toEqual({ ok: true });
+    expect(gate.check(Y.encodeStateAsUpdate(copy, Y.encodeStateVector(server)), viewer)).toEqual({ ok: true });
+  });
+
+  it('refuses a viewer deleting what the server still has', () => {
+    const { gate, server } = setup();
+    const copy = client(server);
+    const update = edit(copy, '<p>The fox.</p><p>Second line.</p>');
+    expect(gate.check(update, viewer)).toMatchObject({ ok: false });
+  });
+
   it('lets a reviewer suggest an insertion', () => {
     const { attempt, server } = setup();
     expect(attempt(reviewer, `<p>The quick ${ins('Rita', 'brown ')}fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
@@ -56,6 +71,37 @@ describe('update gate', () => {
   it('lets a reviewer suggest a deletion', () => {
     const { attempt } = setup();
     expect(attempt(reviewer, `<p>The ${del('Rita', 'quick ')}fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
+  });
+
+  it('lets a reviewer suggest deleting the text before a trailing space', () => {
+    // Found by the load test: the space left after the suggestion was trimmed as a block's trailing whitespace, while
+    // the same space inside "fox. " was kept, so the suggestion read as deleting the space.
+    const { attempt } = setup('<p>The quick fox. </p><p>Second line. </p>');
+    expect(attempt(reviewer, `<p>The quick fo${del('Rita', 'x.')} </p><p>Second line. </p>`)).toEqual({ ok: true });
+    expect(attempt(reviewer, (current) => current.replace('Second line. ', `Second ${del('Rita', 'line.')} `))).toEqual({ ok: true });
+  });
+
+  // Found by the load test: two reviewers suggesting on the same word at once.
+  it("lets a reviewer's insertion land inside a suggestion another reviewer made at the same time", () => {
+    const { attempt, server } = setup();
+    const rita = client(server);
+    expect(attempt(other, `<p>The ${del('Omar', 'quick')} fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
+    // Rita had not seen Omar's suggestion yet: she suggests a letter inside "quick".
+    expect(attempt(reviewer, `<p>The qu${ins('Rita', 'a')}ick fox.</p><p>Second line.</p>`, rita)).toEqual({ ok: true });
+    expect(html(server)).toContain('Omar');
+    expect(html(server)).toContain('Rita');
+  });
+
+  it("still refuses a reviewer taking letters out of someone else's suggestion", () => {
+    const { attempt } = setup();
+    expect(attempt(other, `<p>The ${del('Omar', 'quick')} fox.</p><p>Second line.</p>`)).toEqual({ ok: true });
+    expect(attempt(reviewer, (current) => current.replace('>quick<', '>qck<'))).toMatchObject({ ok: false });
+    expect(attempt(reviewer, (current) => current.replace(del('Omar', 'quick'), `${del('Omar', 'qu')}ick`))).toMatchObject({ ok: false });
+  });
+
+  it('still refuses a reviewer deleting a trailing space directly', () => {
+    const { attempt } = setup('<p>The quick fox.</p><p>Second line. x</p>');
+    expect(attempt(reviewer, '<p>The quick fox.</p><p>Second line.x</p>')).toMatchObject({ ok: false });
   });
 
   it('refuses a reviewer typing without a suggestion', () => {
@@ -190,5 +236,32 @@ describe('update gate', () => {
       expect(write((m) => m.set('r/3/x', { id: 'x', author: { id: 'rita', name: 'Rita' }, text: 'reply', createdAt: '' }))).toEqual({ ok: true });
       expect(write((m) => m.set('t/1', thread('1', { id: 'rita', name: 'Rita' }, { text: 'edited' })))).toEqual({ ok: true });
     });
+  });
+});
+
+describe('waitsForMissing', () => {
+  it('tells a change that builds on items the server lacks from one it can apply', () => {
+    const server = new Y.Doc();
+    const ed = client(server);
+    Y.applyUpdate(server, edit(ed, '<p>The fox.</p>'));
+    const first = edit(ed, '<p>The red fox.</p>');
+    const second = edit(ed, '<p>The red quick fox.</p>');
+    expect(waitsForMissing(first, server)).toBe(false);
+    expect(waitsForMissing(second, server)).toBe(true);
+    expect(waitsForMissing(Y.mergeUpdates([first, second]), server)).toBe(false);
+    expect(waitsForMissing(Y.mergeUpdates([second, first]), server)).toBe(false);
+  });
+
+  it('waits for deletions of items the server lacks', () => {
+    const server = new Y.Doc();
+    const ed = client(server);
+    Y.applyUpdate(server, edit(ed, '<p>The fox.</p>'));
+    const added = edit(ed, '<p>The red fox.</p>');
+    const before = Y.encodeStateVector(ed);
+    edit(ed, '<p>The fox.</p>');
+    const deletion = Y.encodeStateAsUpdate(ed, before);
+    expect(waitsForMissing(deletion, server)).toBe(true);
+    Y.applyUpdate(server, added);
+    expect(waitsForMissing(deletion, server)).toBe(false);
   });
 });

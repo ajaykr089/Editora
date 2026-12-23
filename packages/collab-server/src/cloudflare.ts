@@ -20,6 +20,7 @@
  * - `GET /admin/projects/<id>/rooms/<room>`: connections and size of a room that is open now.
  */
 import { CLOSE, Room, type Connection, type PersistedRoom, type RoomLimits, type RoomStorage } from './room';
+import { mergeRooms, packRoom, unpackRoom } from './storage';
 import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims } from './token';
 
 // Only what this module uses of the Workers runtime types, so the package needs no @cloudflare/workers-types.
@@ -40,6 +41,7 @@ interface DurableObjectStorage {
   get<T = unknown>(keys: string[]): Promise<Map<string, T>>;
   put(entries: Record<string, unknown>): Promise<void>;
   delete(keys: string[]): Promise<number>;
+  list<T = unknown>(options: { prefix?: string }): Promise<Map<string, T>>;
 }
 interface DurableObjectState {
   storage: DurableObjectStorage;
@@ -278,48 +280,124 @@ export default worker;
 /**
  * A room's document in Durable Object storage, in chunks (a stored value is limited in size). Each save writes a
  * new generation of chunks and then the record pointing at it, so a save cut off half-way leaves the previous one
- * whole; the old generation is removed after.
+ * whole; the old generation is removed after. Each change is also kept on its own as it is accepted (`c:` keys),
+ * until the next save holds it, so an object that is reset (a deploy, an eviction) loses none.
  */
 export function durableStorage(storage: DurableObjectStorage): RoomStorage {
   type Meta = { generation: number; chunks: number; owners?: PersistedRoom['owners'] };
   const key = (generation: number, index: number) => `g${generation}:${index}`;
-  return {
-    async load() {
-      const meta = await storage.get<Meta>('meta');
-      if (!meta) return null;
-      const keys = Array.from({ length: meta.chunks }, (_, i) => key(meta.generation, i));
-      const parts: Uint8Array[] = [];
-      for (let i = 0; i < keys.length; i += 128) {
-        const found = await storage.get<Uint8Array>(keys.slice(i, i + 128));
-        for (const name of keys.slice(i, i + 128)) {
-          const part = found.get(name);
-          if (!part) throw new Error(`room storage is missing ${name}`);
-          parts.push(new Uint8Array(part));
-        }
-      }
-      const update = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
-      let offset = 0;
-      for (const part of parts) {
-        update.set(part, offset);
-        offset += part.byteLength;
-      }
-      return { update, owners: meta.owners ?? [] };
-    },
-    async store(_room, state) {
-      const previous = await storage.get<Meta>('meta');
-      const generation = (previous?.generation ?? 0) + 1;
-      const entries: Array<[string, Uint8Array]> = [];
-      for (let offset = 0, i = 0; offset < state.update.byteLength || i === 0; offset += CHUNK_BYTES, i++) {
-        entries.push([key(generation, i), state.update.slice(offset, offset + CHUNK_BYTES)]);
-      }
-      for (let i = 0; i < entries.length; i += 128) await storage.put(Object.fromEntries(entries.slice(i, i + 128)));
-      await storage.put({ meta: { generation, chunks: entries.length, owners: state.owners ?? [] } satisfies Meta });
-      if (previous) {
-        const old = Array.from({ length: previous.chunks }, (_, i) => key(previous.generation, i));
-        for (let i = 0; i < old.length; i += 128) await storage.delete(old.slice(i, i + 128));
+  const changeKey = (seq: number, index: number) => `c:${String(seq).padStart(12, '0')}:${index}`;
+  /** Changes kept: their number, and how many chunks each has. */
+  const kept = new Map<number, number>();
+  let lastChange = 0;
+  const readChanges = async (): Promise<PersistedRoom[]> => {
+    const chunks = await storage.list<Uint8Array>({ prefix: 'c:' });
+    const bySeq = new Map<number, Uint8Array[]>();
+    for (const [name, value] of chunks) {
+      const [, seq, index] = name.split(':');
+      const list = bySeq.get(Number(seq)) ?? [];
+      list[Number(index)] = new Uint8Array(value);
+      bySeq.set(Number(seq), list);
+    }
+    const out: PersistedRoom[] = [];
+    for (const [seq, parts] of [...bySeq].sort((a, b) => a[0] - b[0])) {
+      kept.set(seq, parts.length);
+      lastChange = Math.max(lastChange, seq);
+      // A change whose chunks did not all land was never acknowledged.
+      if (parts.some((part) => !part)) continue;
+      try {
+        out.push(unpackRoom(join(parts)));
+      } catch {
+        // Likewise cut short.
       }
     }
+    return out;
   };
+  return {
+    async load() {
+      const changes = await readChanges();
+      const stored = await loadStored();
+      if (!changes.length) return stored;
+      return mergeRooms(stored ? [stored, ...changes] : changes);
+    },
+    async append(_room, change) {
+      const seq = ++lastChange;
+      const packed = packRoom(change);
+      const entries: Record<string, Uint8Array> = {};
+      let count = 0;
+      for (let offset = 0; offset < packed.byteLength || count === 0; offset += CHUNK_BYTES)
+        entries[changeKey(seq, count++)] = packed.slice(offset, offset + CHUNK_BYTES);
+      kept.set(seq, count);
+      const names = Object.keys(entries);
+      for (let i = 0; i < names.length; i += 128)
+        await storage.put(Object.fromEntries(names.slice(i, i + 128).map((name) => [name, entries[name]])));
+    },
+    async store(_room, state) {
+      // Changes appended so far are in `state`: drop them once it is saved.
+      const upTo = lastChange;
+      await storeWhole(state);
+      const done: string[] = [];
+      for (const [seq, count] of kept) {
+        if (seq > upTo) continue;
+        for (let i = 0; i < count; i++) done.push(changeKey(seq, i));
+        kept.delete(seq);
+      }
+      for (let i = 0; i < done.length; i += 128) await storage.delete(done.slice(i, i + 128));
+    }
+  };
+
+  async function loadStored(): Promise<PersistedRoom | null> {
+    const meta = await storage.get<Meta>('meta');
+    if (!meta) return null;
+    const keys = Array.from({ length: meta.chunks }, (_, i) => key(meta.generation, i));
+    const parts: Uint8Array[] = [];
+    for (let i = 0; i < keys.length; i += 128) {
+      const found = await storage.get<Uint8Array>(keys.slice(i, i + 128));
+      for (const name of keys.slice(i, i + 128)) {
+        const part = found.get(name);
+        if (!part) throw new Error(`room storage is missing ${name}`);
+        parts.push(new Uint8Array(part));
+      }
+    }
+    const update = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
+    let offset = 0;
+    for (const part of parts) {
+      update.set(part, offset);
+      offset += part.byteLength;
+    }
+    return { update, owners: meta.owners ?? [] };
+  }
+
+  async function storeWhole(state: PersistedRoom): Promise<void> {
+    const previous = await storage.get<Meta>('meta');
+    const generation = (previous?.generation ?? 0) + 1;
+    const entries: Array<[string, Uint8Array]> = [];
+    for (let offset = 0, i = 0; offset < state.update.byteLength || i === 0; offset += CHUNK_BYTES, i++) {
+      entries.push([key(generation, i), state.update.slice(offset, offset + CHUNK_BYTES)]);
+    }
+    for (let i = 0; i < entries.length; i += 128) await storage.put(Object.fromEntries(entries.slice(i, i + 128)));
+    await storage.put({
+      meta: {
+        generation,
+        chunks: entries.length,
+        owners: state.owners ?? []
+      } satisfies Meta
+    });
+    if (previous) {
+      const old = Array.from({ length: previous.chunks }, (_, i) => key(previous.generation, i));
+      for (let i = 0; i < old.length; i += 128) await storage.delete(old.slice(i, i + 128));
+    }
+  }
+}
+
+function join(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.byteLength;
+  }
+  return out;
 }
 
 /** One room. Durable Object class: bind it as `ROOMS` with class name `CollabRoom`. */
