@@ -12,7 +12,7 @@ Plugin import paths:
 
 - `@editora/plugins`: full catalog
 - `@editora/plugins/lite`: common/core subset
-- `@editora/plugins/enterprise`: advanced/specialized subset
+- `@editora/plugins/enterprise`: review, content checks, structured content and files
 - `@editora/plugins/<plugin-name>`: per-plugin imports
 
 All plugin entry paths are completely free and fully customizable.
@@ -32,6 +32,7 @@ import {
 } from '@editora/plugins';
 
 import "@editora/themes/themes/default.css";
+import "@editora/plugins/styles.css";
 ```
 
 ### 2. Create Component
@@ -39,16 +40,17 @@ import "@editora/themes/themes/default.css";
 ```tsx
 import { useState } from 'react';
 
+// Create the plugins once, outside the component, so the editor is not rebuilt on every render.
+const plugins = [
+  BoldPlugin(),
+  ItalicPlugin(),
+  HeadingPlugin(),
+  ListPlugin(),
+  HistoryPlugin()
+];
+
 function MyEditor() {
   const [content, setContent] = useState('<p>Start writing...</p>');
-
-  const plugins = [
-    BoldPlugin(),
-    ItalicPlugin(),
-    HeadingPlugin(),
-    ListPlugin(),
-    HistoryPlugin()
-  ];
 
   return (
     <EditoraEditor
@@ -81,8 +83,8 @@ const advancedPlugins = [
   ...plugins, // Previous plugins
   LinkPlugin(),
   MediaManagerPlugin({
-    upload: async (file) => {
-      // Upload logic
+    uploadHandler: async (file) => {
+      // Send the file to your server, and return its address
       return '/path/to/uploaded/image.jpg';
     }
   }),
@@ -100,7 +102,7 @@ function EditorWithStatusBar() {
       value={content}
       onChange={setContent}
       plugins={plugins}
-      statusbar={true} // Enable status bar
+      statusbar={{ enabled: true }}
     />
   );
 }
@@ -110,13 +112,21 @@ The status bar shows real-time cursor position, word count, and character count.
 
 ### Customize Theme
 
+Import a theme and put its name on any element around the editor:
+
 ```tsx
-// In your CSS file
-:root {
-  --editora-primary: #007bff;
-  --editora-toolbar-bg: #f8f9fa;
+import "@editora/themes/themes/dark.css";
+
+function DarkEditor() {
+  return (
+    <div data-theme="dark">
+      <EditoraEditor defaultValue="<p>Hello</p>" plugins={plugins} />
+    </div>
+  );
 }
 ```
+
+To write your own, see [@editora/themes](./packages/themes/README.md).
 
 ### Handle Form Submission
 
@@ -154,12 +164,9 @@ function BlogPostForm() {
 
 ## Examples
 
-Check out complete examples in the `/examples` directory:
-
-- **Basic** - Simple setup
-- **Advanced** - Full-featured editor
-- **Blog** - Blog post editor
-- **Docs** - Technical documentation
+- [Live examples](https://docs.editorakit.dev/docs/examples/live-examples)
+- [React editor with comments and track changes](https://docs.editorakit.dev/docs/tutorials/react-editor-comments-track-changes)
+- [The `examples` folder](./examples)
 
 ## Documentation
 
