@@ -23,18 +23,12 @@ const INDENT = '  ';
 const isBlock = (node: Node): node is HTMLElement =>
   node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((node as Element).tagName);
 
-const isBlank = (node: Node): boolean => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() === '';
+const isBlank = (node: Node): boolean => node.nodeType === Node.TEXT_NODE && /^[ \t\r\n\f]*$/.test(node.textContent ?? '');
 
-/** True when every child that is not blank text is a block element, so the children can go on lines of their own. */
-function holdsOnlyBlocks(parent: ParentNode): boolean {
-  let sawBlock = false;
-  for (const child of Array.from(parent.childNodes)) {
-    if (isBlank(child)) continue;
-    if (!isBlock(child)) return false;
-    sawBlock = true;
-  }
-  return sawBlock;
-}
+const holdsBlocks = (parent: ParentNode): boolean => Array.from(parent.childNodes).some(isBlock);
+
+/** A place where a line break means nothing: the edge of the parent, or of a block element. */
+const isEdge = (node: Node | null): boolean => !node || isBlock(node);
 
 function serialize(node: Node): string {
   const holder = document.createElement('template');
@@ -52,10 +46,20 @@ function tagsOf(element: Element): { open: string; close: string } {
 }
 
 function formatChildren(parent: ParentNode, depth: number, lines: string[]): void {
+  const indent = INDENT.repeat(depth);
+  // Text and inline elements next to a block (a list item with a list in it) stay together on one line.
+  let inline = '';
+  const endInline = () => {
+    if (inline) lines.push(indent + inline);
+    inline = '';
+  };
   for (const child of Array.from(parent.childNodes)) {
-    if (isBlank(child)) continue;
-    const indent = INDENT.repeat(depth);
-    if (isBlock(child) && !VERBATIM_TAGS.has(child.tagName) && holdsOnlyBlocks(child)) {
+    if (!isBlock(child)) {
+      if (!isBlank(child) || !isEdge(child.previousSibling) || !isEdge(child.nextSibling)) inline += serialize(child);
+      continue;
+    }
+    endInline();
+    if (!VERBATIM_TAGS.has(child.tagName) && holdsBlocks(child)) {
       const { open, close } = tagsOf(child);
       lines.push(indent + open);
       formatChildren(child, depth + 1, lines);
@@ -64,24 +68,33 @@ function formatChildren(parent: ParentNode, depth: number, lines: string[]): voi
       lines.push(indent + serialize(child));
     }
   }
+  endInline();
 }
 
 /** Formats editor HTML for reading; see the note at the top of this file. */
 export function formatSourceHtml(html: string): string {
   const template = document.createElement('template');
   template.innerHTML = html;
-  // Content that is not all blocks (bare text, inline elements) has no place where a line break is harmless.
-  if (!holdsOnlyBlocks(template.content)) return html;
+  // Bare text and inline elements have no place where a line break is harmless.
+  if (!holdsBlocks(template.content)) return html;
   const lines: string[] = [];
   formatChildren(template.content, 0, lines);
   return lines.join('\n');
 }
 
 function stripBetweenBlocks(parent: ParentNode): void {
-  if (holdsOnlyBlocks(parent)) {
-    Array.from(parent.childNodes).forEach((child) => {
-      if (isBlank(child)) parent.removeChild(child);
-    });
+  if (holdsBlocks(parent)) {
+    for (const child of Array.from(parent.childNodes)) {
+      if (child.nodeType !== Node.TEXT_NODE) continue;
+      const before = isEdge(child.previousSibling);
+      const after = isEdge(child.nextSibling);
+      let text = child.textContent ?? '';
+      if (before && after && isBlank(child)) text = '';
+      if (before) text = text.replace(/^[ \t\r\f]*\n[ \t\r\n\f]*/, '');
+      if (after) text = text.replace(/\n[ \t\r\n\f]*$/, '');
+      if (text) child.textContent = text;
+      else child.remove();
+    }
   }
   Array.from(parent.childNodes).forEach((child) => {
     if (child.nodeType === Node.ELEMENT_NODE && !VERBATIM_TAGS.has((child as Element).tagName)) {
