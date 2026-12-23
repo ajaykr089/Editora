@@ -1237,7 +1237,7 @@ function saveEdit(state: CommentsEditorState, value: string): void {
 }
 
 function dismissUndo(state: CommentsEditorState): void {
-  if (state.undoTimer !== null) window.clearTimeout(state.undoTimer);
+  if (state.undoTimer !== null) clearTimeout(state.undoTimer);
   state.undoTimer = null;
   state.undoEntry = null;
   const toast = state.panelElement?.querySelector<HTMLElement>('.rte-comments-toast');
@@ -1789,6 +1789,8 @@ function scheduleBubbleUpdate(): void {
  * ---------------------------------------------------------------------------------------------- */
 
 function scanForEditors(): void {
+  // This also runs from a timer, and the page may be gone by then.
+  if (typeof document === 'undefined') return;
   document.querySelectorAll<HTMLElement>('[data-editora-editor], .rte-editor, .editora-editor').forEach((candidate) => {
     const root = getEditorRootFromNode(candidate);
     if (!root) return;
