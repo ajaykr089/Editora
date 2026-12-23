@@ -107,6 +107,8 @@ export interface RoomLimits {
 export interface RoomEvents {
   /** A change was refused: who, why. */
   onRefused?(room: string, claims: CollabClaims, reason: string): void;
+  /** The document could not be loaded. The room is of no use: let go of it, so the next connection loads it again. */
+  onLoadFailed?(): void;
   /** Saving failed (it is retried with the next change). */
   onStoreError?(room: string, error: unknown): void;
   /** A change was checked against the sender's role, taking `seconds` (for monitoring). */
@@ -235,6 +237,7 @@ export class Room {
       maxMessagesPer10s: options.limits?.maxMessagesPer10s ?? 600
     };
     this.ready = this.load();
+    this.ready.catch(() => options.onLoadFailed?.());
 
     this.doc.on('update', (update: Uint8Array, origin: unknown) => {
       if (origin === 'load') return;
@@ -372,7 +375,10 @@ export class Room {
       await this.ready;
     } catch (error) {
       this.peers.delete(connection);
-      connection.close(1011, 'could not load the document');
+      // Not at once: a client takes a connection that opened as a success and tries again without waiting, so while the
+      // database is down everyone would come back several times a second.
+      const timer: unknown = setTimeout(() => connection.close(1011, 'could not load the document'), 2000 + Math.random() * 3000);
+      (timer as { unref?: () => void }).unref?.();
       throw error;
     }
     if (!this.peers.has(connection)) return;

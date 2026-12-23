@@ -50,6 +50,24 @@ function slowStorage() {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const isUpdate = (message: Uint8Array) => message[0] === 0 && message[1] === 2;
 
+describe('a room whose document cannot be loaded', () => {
+  it('hangs up after a few seconds, not at once, so clients do not come back in a tight loop', async () => {
+    vi.useFakeTimers();
+    try {
+      const room = new Room('doc', { storage: { load: async () => Promise.reject(new Error('connection refused')), store: async () => {} } });
+      const ed = connection();
+      await expect(room.connect(ed, claims('editor', 'Ed'))).rejects.toThrow('connection refused');
+      expect(room.size).toBe(0);
+      vi.advanceTimersByTime(1900);
+      expect(ed.closed).toEqual([]);
+      vi.advanceTimersByTime(3200);
+      expect(ed.closed).toEqual([1011]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('a room that keeps each change', () => {
   it('sends a change on only once storage has kept it', async () => {
     const { storage, appends } = slowStorage();
