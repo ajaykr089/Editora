@@ -319,6 +319,9 @@ const style = `
 
   .root {
     display: block;
+    /* Wider than its place, it scrolls inside itself; it never makes the page scroll sideways. */
+    max-inline-size: 100%;
+    overflow: auto hidden;
     min-inline-size: 0;
   }
 

@@ -120,7 +120,7 @@ export const WithInsetContent = () => (
 export const VariantGallery = () => (
   <ShowcasePage eyebrow="Visual language" title="Variant" description="Use the variant prop to control the visual style.">
     <ShowcaseSection title="Card variants" description="Choose a surface that matches the amount of visual weight the layout needs.">
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
         {[
           ['surface', 'Quick start'],
           ['outline', 'Documentation shell'],
@@ -237,7 +237,7 @@ export const InteractiveStates = () => (
       title="Focus and activation"
       description="Use interactive cards for clickable summary surfaces. They receive button semantics and keyboard activation by default."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         <Card
           interactive
           variant="surface"
@@ -276,7 +276,7 @@ export const ComposedComponentPattern = () => (
     description="Card sub-components are available as properties on the Card component, enabling clean and readable markup."
   >
     <ShowcaseSection title="Composed sub-components" description="All Card sub-components are available as properties: Card.Header, Card.Title, Card.Description, Card.Media, Card.Inset, Card.Footer.">
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
         <Card variant="soft" size="md" radius={10} style={{ minBlockSize: 200 }}>
           <Card.Header>
             <Card.Title>Project Dashboard</Card.Title>

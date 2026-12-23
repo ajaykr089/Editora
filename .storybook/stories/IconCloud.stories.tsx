@@ -436,7 +436,7 @@ export const VariantGallery = () => (
       title="Compare surface treatments"
       description="Each tile keeps the same item distribution and center structure while changing surface treatment and accent tone."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           { label: 'Surface', variant: 'surface', tone: 'brand' },
           { label: 'Soft', variant: 'soft', tone: 'success' },

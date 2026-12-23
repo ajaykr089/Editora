@@ -198,7 +198,7 @@ export abstract class ElementBase extends DOMElement {
   }
 
   /**
-   * Focuses the component. A component whose control is in its shadow root (`<ui-button>`) is not focusable
+   * Focuses the component. A component whose control is in its shadow root (`ui-button`) is not focusable
    * itself, and calling `focus()` on it did nothing: focus goes to its first control instead.
    */
   override focus(options?: FocusOptions): void {

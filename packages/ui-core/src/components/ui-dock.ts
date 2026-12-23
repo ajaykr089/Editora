@@ -172,6 +172,7 @@ const style = `
     --ui-dock-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     display: inline-block;
     min-inline-size: 0;
+    max-inline-size: 100%;
     color: var(--ui-dock-color);
     color-scheme: light dark;
     font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
@@ -383,6 +384,7 @@ const style = `
   .root {
     display: inline-block;
     min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .frame {
@@ -392,6 +394,7 @@ const style = `
     justify-content: center;
     gap: var(--ui-dock-gap);
     min-inline-size: 0;
+    max-inline-size: 100%;
     padding: var(--ui-dock-padding);
     border-radius: var(--ui-dock-radius);
     border: var(--ui-dock-border);
@@ -433,9 +436,10 @@ const style = `
     justify-content: center;
     inline-size: var(--ui-dock-item-size);
     block-size: var(--ui-dock-item-size);
-    min-inline-size: var(--ui-dock-item-size);
+    /* On a screen too narrow for all of them the items get narrower, down to a size a finger still hits. */
+    min-inline-size: 24px;
     min-block-size: var(--ui-dock-item-size);
-    flex: 0 0 var(--ui-dock-item-size);
+    flex: 0 1 var(--ui-dock-item-size);
     box-sizing: border-box;
     background: transparent;
     border: none;
@@ -925,9 +929,9 @@ export class UIDock extends ElementBase {
       el.style.setProperty('justify-content', 'center');
       el.style.setProperty('inline-size', 'var(--ui-dock-item-size)');
       el.style.setProperty('block-size', 'var(--ui-dock-item-size)');
-      el.style.setProperty('min-inline-size', 'var(--ui-dock-item-size)');
+      el.style.setProperty('min-inline-size', '24px');
       el.style.setProperty('min-block-size', 'var(--ui-dock-item-size)');
-      el.style.setProperty('flex', '0 0 var(--ui-dock-item-size)');
+      el.style.setProperty('flex', '0 1 var(--ui-dock-item-size)');
       el.style.setProperty('box-sizing', 'border-box');
       el.style.setProperty('background', 'transparent');
       el.style.setProperty('border', 'none');

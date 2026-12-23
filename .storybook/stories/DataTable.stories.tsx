@@ -61,7 +61,7 @@ const panelSubtitleStyle: React.CSSProperties = {
 
 const metricGridStyle: React.CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))',
   gap: 'var(--ui-space-sm, 8px)'
 };
 
@@ -255,7 +255,7 @@ export const ShapeVariants = () => (
       <p style={panelSubtitleStyle}>Use square corners and flat surfaces for utility-heavy enterprise screens, or softer/elevated styles for dashboards.</p>
     </Box>
 
-    <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--ui-space-md, 12px)' }}>
+    <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 'var(--ui-space-md, 12px)' }}>
       <Box style={panelStyle}>
         <h4 style={{ margin: 0, fontSize: 'var(--ui-font-size-lg, 16px)', color: 'var(--ui-color-text, #0f172a)' }}>Default</h4>
         <p style={{ ...panelSubtitleStyle, marginBottom: 'var(--ui-space-sm, 8px)' }}>Balanced rounded enterprise table</p>
@@ -644,7 +644,7 @@ export const LoadingErrorEmptyMatrix = () => (
       <p style={panelSubtitleStyle}>Demonstrates loading, error, empty, and success table states for production flows.</p>
     </Box>
 
-    <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+    <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 14 }}>
       <Box style={{ border: '1px solid var(--ui-color-border, #cbd5e1)', borderRadius: 'calc(var(--ui-radius, 12px) + 2px)', padding: 'var(--ui-space-lg, 16px)' }}>
         <h4 style={{ margin: '0 0 10px' }}>Loading</h4>
         <DataTable loading state="loading" stateText="Syncing billing records">

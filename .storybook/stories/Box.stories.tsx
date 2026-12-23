@@ -155,7 +155,7 @@ export const ResponsiveLayoutPattern: Story = {
         </Flex>
       </Box>
 
-      <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+      <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
         <Box variant="surface" tone="info" elevation="low" interactive p="16px" style={{ minHeight: 134, display: 'grid', gap: 10 }}>
           <Flex align="center" style={{ gap: 8 }}>
             <ActivityIcon size={16} />

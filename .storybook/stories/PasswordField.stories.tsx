@@ -212,7 +212,7 @@ export const VariantGallery = () => {
       title="Variant gallery"
       description="Each password field variant should keep the same affordances: direct typing, reveal control, and predictable password guidance."
     >
-      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
         {variants.map(([variant, title]) => (
           <Box key={variant} style={{ display: 'grid', gap: 10 }}>
             <strong style={{ color: 'var(--ui-color-text, #0f172a)', fontSize: 13 }}>{title}</strong>
@@ -242,7 +242,7 @@ export const StateMatrix = () => (
     title="Production state coverage"
     description="The component needs to hold up not just in the default state, but in readonly, invalid, success, no-reveal, and dense admin usage."
   >
-    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
       <PasswordField
         label="Readonly password"
         description="Used in audit views where reveal should not mutate the field."
@@ -307,7 +307,7 @@ export const DensityAndShape = () => (
     title="Density, size, and shape patterns"
     description="These are the combinations teams usually need when the same field moves from app shell forms into admin rails or console drawers."
   >
-    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
       <PasswordField
         label="Compact square"
         description="Toolbar-style administrative density."

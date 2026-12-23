@@ -62,7 +62,7 @@ export const showcasePanelStyle: React.CSSProperties = {
 export const showcaseMetaGridStyle: React.CSSProperties = {
   display: 'grid',
   gap: 12,
-  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))'
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))'
 };
 
 export const showcaseMetricStyle: React.CSSProperties = {

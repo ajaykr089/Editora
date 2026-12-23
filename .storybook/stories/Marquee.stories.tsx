@@ -215,7 +215,7 @@ export const VariantGallery = () => (
       title="Surface matrix"
       description="This gallery keeps the same interaction contract while changing only the surface treatment and accent tone."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { variant: 'default', tone: 'brand', label: 'Default' },
           { variant: 'soft', tone: 'info', label: 'Soft' },

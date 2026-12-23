@@ -263,7 +263,10 @@ const style = `
     --ui-animated-beam-trail-opacity: 0.72;
     --ui-animated-beam-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     display: block;
-    min-inline-size: var(--ui-animated-beam-required-width);
+    /* Wider than its place, the diagram scrolls inside itself; it never makes the page scroll sideways. */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
     color: var(--ui-animated-beam-color);
     color-scheme: light dark;
     font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);

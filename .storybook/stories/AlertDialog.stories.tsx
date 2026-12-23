@@ -203,7 +203,7 @@ export function StructuredComposition() {
             <Grid
               style={{
                 gap: 8,
-                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))'
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))'
               }}
             >
               <Box

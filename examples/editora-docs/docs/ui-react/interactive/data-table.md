@@ -71,7 +71,7 @@ function UsersTable() {
 | `resizableColumns` | `boolean` | Resize columns |
 | `bulkActionsLabel` | `string` | Bulk action label |
 | `bulkClearLabel` | `string` | Bulk clear label |
-| `virtualize` | `boolean` | Enable virtualization |
+| `virtualize` | `boolean` | Lay out and paint only the rows on screen; the others stay in the page, hidden |
 | `rowHeight` | `number` | Virtual row height |
 | `overscan` | `number` | Virtual overscan window |
 | `serverSide` | `boolean` | The rows are the current page, sorted and filtered by your server (see below) |

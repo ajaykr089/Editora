@@ -103,7 +103,7 @@ const rememberedHosts = new WeakMap<HTMLElement, HTMLElement>();
 
 /**
  * The control that has focus, for an overlay to give focus back to when it closes. Inside a component,
- * `document.activeElement` is only the component (`<ui-button>`), and focusing that does nothing.
+ * `document.activeElement` is only the component (`ui-button`), and focusing that does nothing.
  */
 export function rememberFocus(): HTMLElement | null {
   const active = deepActiveElement();
