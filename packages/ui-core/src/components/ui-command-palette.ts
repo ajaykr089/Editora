@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import OverlayManager from '../overlayManager';
 import './ui-command';
 import type { UICommand } from './ui-command';
@@ -186,12 +187,12 @@ export class UICommandPalette extends ElementBase {
 
   private _rememberFocus() {
     if (typeof document === 'undefined') return;
-    const active = document.activeElement as HTMLElement | null;
-    this._returnFocus = active && active !== document.body && active !== this ? active : null;
+    const active = document.activeElement;
+    this._returnFocus = active && active !== document.body && active !== this ? rememberFocus() : null;
   }
 
   private _restoreFocus() {
-    const target = this._returnFocus;
+    const target = focusReturnTarget(this._returnFocus);
     this._returnFocus = null;
     if (!target || !target.isConnected || typeof target.focus !== 'function') return;
     // Only when focus is still in the palette (or was dropped to <body> as it hid): if the page

@@ -98,6 +98,29 @@ export function deepActiveElement(): HTMLElement | null {
   return active;
 }
 
+/** The element each remembered control sits in, for when the control itself is rendered again and replaced. */
+const rememberedHosts = new WeakMap<HTMLElement, HTMLElement>();
+
+/**
+ * The control that has focus, for an overlay to give focus back to when it closes. Inside a component,
+ * `document.activeElement` is only the component (`<ui-button>`), and focusing that does nothing.
+ */
+export function rememberFocus(): HTMLElement | null {
+  const active = deepActiveElement();
+  const outer = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+  if (active && outer && active !== outer) {
+    const root = active.getRootNode();
+    rememberedHosts.set(active, root instanceof ShadowRoot ? (root.host as HTMLElement) : outer);
+  }
+  return active;
+}
+
+/** Where to put focus for what `rememberFocus()` returned: the control, or its component if it was replaced. */
+export function focusReturnTarget(remembered: HTMLElement | null): HTMLElement | null {
+  if (!remembered || remembered.isConnected) return remembered;
+  return rememberedHosts.get(remembered) ?? remembered;
+}
+
 /** Whether `node` is inside `container` in the composed tree (through slots and shadow hosts). */
 export function composedContains(container: Node, node: Node | null): boolean {
   let current: Node | null = node;

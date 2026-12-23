@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import { createPortalContainer } from '../portal';
 import { openOverlay } from '../primitives/overlay-motion';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
@@ -869,7 +870,7 @@ export class UIContextMenu extends ElementBase {
     this._syncGlobalListeners(nowOpen);
 
     if (nowOpen) {
-      this._restoreFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      this._restoreFocusEl = rememberFocus();
       this._mountPortal();
       this._normalizeMenuSemantics();
       this._syncSurfaceState();
@@ -889,9 +890,10 @@ export class UIContextMenu extends ElementBase {
     this._anchorEl = null;
     this._emitOpenState(false, true, source);
 
-    if (this._restoreFocusEl?.isConnected) {
+    const returnFocus = focusReturnTarget(this._restoreFocusEl);
+    if (returnFocus?.isConnected) {
       try {
-        this._restoreFocusEl.focus();
+        returnFocus.focus();
       } catch {
         // no-op
       }

@@ -1,5 +1,5 @@
 import { ElementBase } from '../ElementBase';
-import { getFocusable, deepActiveElement, composedContains } from '../primitives/focus-scope';
+import { getFocusable, deepActiveElement, composedContains, rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import OverlayManager from '../overlayManager';
 
 type DrawerSide = 'left' | 'right' | 'top' | 'bottom';
@@ -1032,7 +1032,7 @@ export class UIDrawer extends ElementBase {
     if (nowOpen) {
       this._cancelScheduledFocusWork();
       this._bindGlobalListeners();
-      this._restoreFocusEl = (document.activeElement as HTMLElement) || null;
+      this._restoreFocusEl = rememberFocus();
       this._closeReason = 'programmatic';
 
       try {
@@ -1085,7 +1085,7 @@ export class UIDrawer extends ElementBase {
       })
     );
 
-    const restoreTarget = this._restoreFocusEl;
+    const restoreTarget = focusReturnTarget(this._restoreFocusEl);
     this._restoreFocusEl = null;
     this._closeReason = 'programmatic';
 
