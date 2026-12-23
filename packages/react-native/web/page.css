@@ -1,0 +1,57 @@
+/* The page is the editor: no frame, no toolbar, and the page itself scrolls. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+editora-editor.editora-editor,
+.editora-editor.editora-editor:focus-within {
+  display: block;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.editora-editor .editora-content.editora-content {
+  min-height: 100vh;
+  padding: 12px 16px;
+  overflow: visible;
+  background: transparent;
+  /* Below 16px iOS zooms in on focus. */
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.auto-height .editora-editor .editora-content.editora-content {
+  min-height: 0;
+}
+/* The first and last blocks' own margins are space the padding already gives. */
+.editora-content > :first-child {
+  margin-top: 0;
+}
+.editora-content > :last-child {
+  margin-bottom: 0;
+}
+/* No height of its own, so the caret and the text start in the same place. */
+.editora-content[data-blank][data-placeholder]::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #71717a;
+  pointer-events: none;
+}
+.editora-theme-dark .editora-content[data-blank][data-placeholder]::before {
+  color: #a1a1aa;
+}
+/* The native review bar stands in for the card a desktop page opens beside a change. */
+.rte-track-card {
+  display: none !important;
+}

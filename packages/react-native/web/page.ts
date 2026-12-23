@@ -1,0 +1,345 @@
+import '../../core/src/webcomponent/styles.css';
+import '../../themes/src/index.css';
+import './page.css';
+import { PluginLoader } from '../../core/src/config/PluginLoader';
+import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
+import { RichTextEditorElement } from '../../core/src/webcomponent/RichTextEditor';
+import { BlockquotePlugin } from '../../plugins/blockquote/src/BlockquotePlugin.native';
+import { BoldPlugin } from '../../plugins/bold/src/BoldPlugin.native';
+import { ClearFormattingPlugin } from '../../plugins/clear-formatting/src/ClearFormattingPlugin.native';
+import { HeadingPlugin } from '../../plugins/heading/src/HeadingPlugin.native';
+import { HistoryPlugin } from '../../plugins/history/src/HistoryPlugin.native';
+import { ItalicPlugin } from '../../plugins/italic/src/ItalicPlugin.native';
+import { LinkPlugin } from '../../plugins/link/src/LinkPlugin.native';
+import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
+import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
+import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
+import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
+import type { FromPage, PageConfig, ToPage } from '../src/protocol';
+import { runCommand } from './commands';
+import { readState, TRACK_CHANGE_SELECTOR } from './state';
+
+const PLUGINS: Record<string, (config?: any) => any> = {
+  history: HistoryPlugin,
+  bold: BoldPlugin,
+  italic: ItalicPlugin,
+  underline: UnderlinePlugin,
+  strikethrough: StrikethroughPlugin,
+  clearFormatting: ClearFormattingPlugin,
+  heading: HeadingPlugin,
+  blockquote: BlockquotePlugin,
+  list: ListPlugin,
+  link: LinkPlugin,
+  trackChanges: TrackChangesPlugin,
+};
+
+const loader = new PluginLoader();
+Object.entries(PLUGINS).forEach(([name, factory]) => loader.register(name, factory));
+(RichTextEditorElement as any).__globalPluginLoader = loader;
+if (!customElements.get('editora-editor')) customElements.define('editora-editor', RichTextEditorElement as any);
+
+const host = window as unknown as {
+  ReactNativeWebView?: { postMessage(data: string): void };
+  __editora: { receive(message: ToPage): void };
+};
+const post = (message: FromPage) => host.ReactNativeWebView?.postMessage(JSON.stringify(message));
+
+const EMPTY = '<p><br></p>';
+
+let editor: RichTextEditorElement | null = null;
+/** The last selection in the text. Focus moving to a native field drops the live one. */
+let savedRange: Range | null = null;
+/** The change the user tapped: the caret can land outside it. */
+let tappedChange: HTMLElement | null = null;
+let lastState = '';
+let lastHeight = 0;
+let stateQueued = false;
+/** A word is being composed: on Android, every word is. */
+let composing = false;
+/** What arrived during a composition, to handle once it is over. */
+let waiting: ToPage[] = [];
+
+const contentOf = () => editor?.querySelector<HTMLElement>('.editora-content') ?? null;
+
+function sendState(): void {
+  const content = contentOf();
+  if (!editor || !content) return;
+  if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
+  const state = readState(editor, content, savedRange, tappedChange);
+  const json = JSON.stringify(state);
+  if (json === lastState) return;
+  lastState = json;
+  post({ type: 'state', state });
+}
+
+/** Once per burst of events. A timer, because a page that is not on screen gets no animation frames. */
+function queueState(): void {
+  if (stateQueued) return;
+  stateQueued = true;
+  setTimeout(() => {
+    stateQueued = false;
+    sendState();
+  }, 0);
+}
+
+function sendHeight(): void {
+  const content = contentOf();
+  if (!content) return;
+  const height = Math.ceil(content.getBoundingClientRect().height);
+  if (height === lastHeight) return;
+  lastHeight = height;
+  post({ type: 'height', height });
+}
+
+/** Opening the keyboard makes the page shorter, which can leave the caret under it. */
+function revealCaret(): void {
+  const content = contentOf();
+  if (!content || !savedRange || !content.contains(savedRange.startContainer) || document.activeElement !== content) return;
+  const range = savedRange.cloneRange();
+  range.collapse(false);
+  let rect: DOMRect | undefined = range.getClientRects()[0];
+  if (!rect) {
+    const node = range.startContainer;
+    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    rect = element?.getBoundingClientRect();
+  }
+  if (!rect) return;
+  const margin = 16;
+  const bottom = window.visualViewport?.height ?? window.innerHeight;
+  if (rect.bottom > bottom - margin) window.scrollBy(0, rect.bottom - bottom + margin);
+  else if (rect.top < 0) window.scrollBy(0, rect.top - margin);
+}
+
+/**
+ * Drawn by page.css over an empty first paragraph. The editor's own placeholder needs a document without any
+ * paragraph, and then adds one while the first letter is being typed: WebKit types that letter outside it.
+ */
+function showPlaceholder(content: HTMLElement): void {
+  const blank = content.children.length <= 1 && isStructurallyEmpty(content);
+  content.toggleAttribute('data-blank', blank);
+}
+
+const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, div';
+
+/**
+ * Enter in the middle of a word: Gboard sends the word and the line end as one text. The WebView makes the new
+ * paragraph but leaves the caret in the old one, where the next word would go.
+ */
+function followEnter(content: HTMLElement, composed: string): void {
+  const word = composed.endsWith('\n') ? composed.slice(0, -1) : '';
+  const selection = document.getSelection();
+  if (!word || !selection?.rangeCount) return;
+  const caret = selection.getRangeAt(0);
+  const block = (caret.startContainer.nodeType === 1 ? (caret.startContainer as Element) : caret.startContainer.parentElement)?.closest(BLOCKS);
+  const next = block?.nextElementSibling;
+  if (!block || !next || !content.contains(block) || !next.matches(BLOCKS) || !block.textContent?.endsWith(word)) return;
+  const rest = caret.cloneRange();
+  rest.selectNodeContents(block);
+  rest.setStart(caret.endContainer, caret.endOffset);
+  if (rest.toString()) return;
+  selection.collapse(next, 0);
+}
+
+/** Puts the selection back where it was, unless the text still has it. */
+function restoreSelection(content: HTMLElement, hadFocus = true): void {
+  const selection = document.getSelection();
+  if (!selection) return;
+  if (hadFocus && selection.rangeCount && content.contains(selection.anchorNode)) return;
+  const range = document.createRange();
+  if (savedRange && content.contains(savedRange.commonAncestorContainer)) {
+    range.setStart(savedRange.startContainer, savedRange.startOffset);
+    range.setEnd(savedRange.endContainer, savedRange.endOffset);
+  } else {
+    range.selectNodeContents(content);
+    range.collapse(false);
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function watch(content: HTMLElement, config: PageConfig): void {
+  document.addEventListener('selectionchange', () => {
+    const selection = document.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!content.contains(range.commonAncestorContainer)) return;
+    savedRange = range.cloneRange();
+    queueState();
+  });
+  content.addEventListener('input', () => {
+    tappedChange = null;
+    showPlaceholder(content);
+    queueState();
+  });
+  content.addEventListener('focus', queueState);
+  content.addEventListener('blur', queueState);
+  // Tracking that starts with the editor is switched on a moment after it is ready, without an event.
+  new MutationObserver(queueState).observe(content, { attributes: true, attributeFilter: ['data-track-changes'] });
+  content.addEventListener('compositionstart', () => {
+    composing = true;
+  });
+  content.addEventListener(
+    'compositionend',
+    (event) => {
+      composing = false;
+      followEnter(content, event.data);
+    },
+    // Before track changes reads where the caret is.
+    true,
+  );
+  editor!.addEventListener('content-change', (event) => {
+    // Track changes marks a word when it is finished, and the text is reported again then.
+    if (composing && content.getAttribute('data-track-changes') === 'true') return;
+    post({ type: 'change', html: (event as CustomEvent<{ html: string }>).detail.html });
+  });
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as Element | null;
+      const link = target?.closest?.('a[href]');
+      if (link) {
+        // The page must never navigate away from the editor. A tap while editing places the caret.
+        event.preventDefault();
+        if (content.contentEditable !== 'true') post({ type: 'link', url: link.getAttribute('href')! });
+      }
+      const change = target?.closest?.(TRACK_CHANGE_SELECTOR) as HTMLElement | null;
+      tappedChange = change && content.contains(change) ? change : null;
+      queueState();
+    },
+    true,
+  );
+  window.addEventListener('resize', revealCaret);
+  if (config.autoHeight) {
+    new ResizeObserver(sendHeight).observe(content);
+    sendHeight();
+  }
+}
+
+async function init(config: PageConfig): Promise<void> {
+  if (editor) return;
+  document.documentElement.classList.toggle('auto-height', config.autoHeight);
+  const element = document.createElement('editora-editor') as RichTextEditorElement;
+  editor = element;
+  element.addEventListener(
+    'editor-ready',
+    () => {
+      const content = contentOf()!;
+      // Phone keyboards offer these; the desktop editor leaves them to the browser.
+      content.setAttribute('autocapitalize', 'sentences');
+      content.setAttribute('autocorrect', 'on');
+      if (config.placeholder) {
+        content.dataset.placeholder = config.placeholder;
+        content.setAttribute('aria-placeholder', config.placeholder);
+      }
+      showPlaceholder(content);
+      watch(content, config);
+      post({ type: 'ready' });
+      sendState();
+    },
+    { once: true },
+  );
+  const { trackChanges } = config;
+  await element.setConfig({
+    plugins: Object.keys(PLUGINS).filter((name) => name !== 'trackChanges' || trackChanges).join(' '),
+    toolbar: false,
+    statusbar: false,
+    theme: config.theme,
+    readonly: !config.editable,
+    content: config.html || EMPTY,
+    pluginConfig: trackChanges
+      ? {
+          trackChanges: {
+            author: trackChanges.author,
+            role: trackChanges.role ?? 'editor',
+            enabledByDefault: trackChanges.enabled ?? false,
+            editableSuggestions: true,
+          },
+        }
+      : undefined,
+  } as any);
+  document.body.appendChild(element);
+}
+
+function handle(message: ToPage): void {
+  if (message.type === 'init') {
+    void init(message.config).catch((error) => post({ type: 'error', message: String(error?.message ?? error) }));
+    return;
+  }
+  const content = contentOf();
+  if (!editor || !content) return;
+  switch (message.type) {
+    case 'command':
+      restoreSelection(content);
+      runCommand(editor, content, message.name, message.value, tappedChange);
+      if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
+      showPlaceholder(content);
+      // Commands move the selection without an event for it in every browser.
+      queueState();
+      break;
+    case 'setHTML':
+      savedRange = null;
+      tappedChange = null;
+      editor.setContent(message.html || EMPTY);
+      showPlaceholder(content);
+      queueState();
+      break;
+    case 'getHTML':
+      post({ type: 'html', id: message.id, html: editor.value });
+      break;
+    case 'setEditable':
+      // Not the `readonly` attribute's rebuild: the text, undo history and suggestions stay as they are.
+      editor.setAttribute('readonly', String(!message.editable));
+      queueState();
+      break;
+    case 'focus': {
+      // Focusing puts the caret at the start of the text.
+      const hadFocus = document.activeElement === content;
+      content.focus({ preventScroll: true });
+      restoreSelection(content, hadFocus);
+      revealCaret();
+      break;
+    }
+    case 'blur':
+      content.blur();
+      break;
+  }
+}
+
+function receive(message: ToPage): void {
+  try {
+    handle(message);
+  } catch (error) {
+    post({ type: 'error', message: String((error as Error)?.message ?? error) });
+  }
+}
+
+/** Losing the focus is what makes the browser finish the word. Taken back at once, the keyboard stays open. */
+function finishComposition(): void {
+  const content = contentOf();
+  const selection = document.getSelection();
+  if (!content || !selection?.rangeCount) return;
+  const range = selection.getRangeAt(0).cloneRange();
+  content.blur();
+  content.focus({ preventScroll: true });
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+host.__editora = {
+  receive(message) {
+    if (!composing && !waiting.length) {
+      receive(message);
+      return;
+    }
+    waiting.push(message);
+    if (waiting.length > 1) return;
+    finishComposition();
+    // Track changes marks the word just after the composition ends.
+    setTimeout(() => {
+      const messages = waiting;
+      waiting = [];
+      messages.forEach(receive);
+    }, 30);
+  },
+};
+post({ type: 'loaded' });

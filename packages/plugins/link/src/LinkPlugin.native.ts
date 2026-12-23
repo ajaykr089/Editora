@@ -39,7 +39,7 @@ const LINK_URL_HINT = 'Enter an address such as https://example.com, /page, #sec
  * the plugin itself never checked the scheme. This accepts those forms, upgrades a
  * bare domain / email address, and refuses scripting schemes such as javascript:.
  */
-const normalizeLinkUrl = (raw: string): { url: string } | { error: string } => {
+export const normalizeLinkUrl = (raw: string): { url: string } | { error: string } => {
   const value = raw.trim();
   if (!value) return { error: 'Enter an address.' };
   if (/\s/.test(value)) return { error: 'An address cannot contain spaces.' };

@@ -1,0 +1,345 @@
+// Drives the built page in Chromium (Android's engine) and WebKit (iOS's), standing in for the native side.
+// Usage: node scripts/check-page.mjs <path to playwright-core>, after `npm run build:page`.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+const playwright = createRequire(import.meta.url)(process.argv[2] ? resolve(process.argv[2]) : 'playwright-core');
+const source = readFileSync(new URL('../src/editorPage.generated.ts', import.meta.url), 'utf8');
+const html = JSON.parse(source.slice(source.indexOf('string = ') + 9).trim().replace(/;$/, ''));
+
+const base = { html: '<p>Hello world</p>', editable: true, placeholder: 'Write', theme: 'light', autoHeight: false };
+const marker = (kind, text, author = 'Priya') =>
+  `<span class="rte-track-${kind}" data-track-change="${kind}" data-track-author="${author}" data-track-time="2026-12-20T09:30:00.000Z">${text}</span>`;
+
+async function open(browser, config = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.setDefaultTimeout(4000);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await page.addInitScript(() => {
+    window.__messages = [];
+    window.ReactNativeWebView = { postMessage: (data) => window.__messages.push(JSON.parse(data)) };
+  });
+  await page.route('http://page.test/**', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto('http://page.test/');
+  const send = (message) => page.evaluate((m) => window.__editora.receive(m), message);
+  const messages = (type) => page.evaluate((t) => window.__messages.filter((m) => m.type === t), type);
+  await send({ type: 'init', config: { ...base, ...config } });
+  await page.waitForFunction(() => window.__messages.some((m) => m.type === 'ready'));
+  let id = 0;
+  const editor = {
+    page, errors, send, messages,
+    run: async (name, value) => {
+      await send({ type: 'command', name, value });
+      await page.waitForTimeout(60);
+    },
+    html: async () => {
+      const current = ++id;
+      await send({ type: 'getHTML', id: current });
+      return (await messages('html')).find((m) => m.id === current).html;
+    },
+    state: async () => (await page.waitForTimeout(60), (await messages('state')).at(-1).state),
+    select: async (from, to, selector = '.editora-content p') => {
+      await page.evaluate(([f, t, s]) => {
+        const node = document.querySelector(s).firstChild;
+        document.querySelector('.editora-content').focus();
+        document.getSelection().setBaseAndExtent(node, f, node, t);
+      }, [from, to, selector]);
+      await page.waitForTimeout(60);
+    },
+    close: () => context.close(),
+  };
+  return editor;
+}
+
+const checks = {
+  async 'formats the selection and reports it'(b) {
+    const e = await open(b);
+    await e.select(0, 5);
+    await e.run('bold');
+    assert.equal(await e.html(), '<p><b>Hello</b> world</p>');
+    assert.equal((await e.state()).bold, true);
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.run('redo');
+    assert.match(await e.html(), /<b>Hello/);
+    return e;
+  },
+  async 'turns formatting on for the next typed text'(b) {
+    const e = await open(b);
+    await e.select(11, 11);
+    await e.run('italic');
+    assert.equal((await e.state()).italic, true);
+    await e.page.keyboard.type('!');
+    assert.match(await e.html(), /world<i>!<\/i>/);
+    return e;
+  },
+  async 'toggles headings, lists and quotes'(b) {
+    const e = await open(b);
+    await e.select(2, 2);
+    await e.run('heading2');
+    assert.equal(await e.html(), '<h2>Hello world</h2>');
+    let state = await e.state();
+    assert.equal(state.block, 'heading2');
+    assert.equal(state.bold, false);
+    await e.run('heading2');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.run('bulletList');
+    assert.equal((await e.state()).bulletList, true);
+    assert.match(await e.html(), /<ul>.*Hello world.*<\/ul>/);
+    await e.run('orderedList');
+    state = await e.state();
+    assert.deepEqual([state.bulletList, state.orderedList], [false, true]);
+    await e.run('orderedList');
+    await e.run('blockquote');
+    assert.equal((await e.state()).blockquote, true);
+    return e;
+  },
+  async 'links the selection after the focus went to a native field'(b) {
+    const e = await open(b);
+    await e.select(6, 11);
+    await e.page.evaluate(() => {
+      document.activeElement.blur();
+      document.getSelection().removeAllRanges();
+    });
+    await e.send({ type: 'focus' });
+    await e.run('setLink', { url: 'example.com' });
+    assert.equal(await e.html(), '<p>Hello <a href="https://example.com">world</a></p>');
+    assert.equal((await e.state()).link, 'https://example.com');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.run('setLink', { url: 'javascript:alert(1)' });
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    assert.equal((await e.messages('error')).length, 1);
+    return e;
+  },
+  async 'inserts a link into an empty document'(b) {
+    const e = await open(b, { html: '' });
+    await e.send({ type: 'focus' });
+    await e.run('setLink', { url: 'https://a.co', text: 'A' });
+    assert.equal(await e.html(), '<p><a href="https://a.co">A</a></p>');
+    return e;
+  },
+  async 'reports typing and an empty document'(b) {
+    const e = await open(b, { html: '' });
+    assert.equal((await e.state()).empty, true);
+    await e.send({ type: 'focus' });
+    await e.page.keyboard.type('Hi');
+    assert.equal(await e.html(), '<p>Hi</p>');
+    assert.equal((await e.state()).empty, false);
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'change'));
+    assert.equal((await e.messages('change')).at(-1).html, '<p>Hi</p>');
+    return e;
+  },
+  async 'keeps the caret in sight when the keyboard opens'(b) {
+    const e = await open(b, { html: Array.from({ length: 12 }, (_, i) => `<p>Line ${i}</p>`).join('') });
+    await e.select(3, 3, '.editora-content p:nth-child(11)');
+    await e.page.setViewportSize({ width: 390, height: 260 });
+    await e.page.waitForTimeout(150);
+    const bottom = await e.page.evaluate(() => document.getSelection().getRangeAt(0).startContainer.parentElement.getBoundingClientRect().bottom);
+    assert.ok(bottom <= 260 && bottom > 0, `caret line ends at ${bottom} of 260`);
+    return e;
+  },
+  async 'follows the height of the text, both ways'(b) {
+    const e = await open(b, { autoHeight: true, html: '<p>a</p>' });
+    await e.page.waitForTimeout(80);
+    const one = (await e.messages('height')).at(-1).height;
+    assert.ok(one < 80, `one line is ${one}`);
+    await e.send({ type: 'setHTML', html: '<p>a</p>'.repeat(10) });
+    await e.page.waitForTimeout(80);
+    assert.ok((await e.messages('height')).at(-1).height > one * 3);
+    await e.send({ type: 'setHTML', html: '<p>a</p>' });
+    await e.page.waitForTimeout(80);
+    assert.equal((await e.messages('height')).at(-1).height, one);
+    return e;
+  },
+  async 'is read-only on request, and hands taps on links over'(b) {
+    const e = await open(b, { html: '<p><a href="https://a.co/x">go</a></p>', editable: false });
+    await e.page.tap('a', { force: true });
+    assert.deepEqual((await e.messages('link')).map((m) => m.url), ['https://a.co/x']);
+    assert.equal(e.page.url(), 'http://page.test/');
+    await e.run('setLink', { url: 'https://evil.example' });
+    await e.run('bold');
+    assert.equal(await e.html(), '<p><a href="https://a.co/x">go</a></p>');
+    await e.send({ type: 'setEditable', editable: true });
+    await e.select(0, 2, 'a');
+    await e.run('bold');
+    assert.match(await e.html(), /<b>/);
+    return e;
+  },
+  async 'runs no script from the document'(b) {
+    const e = await open(b, { html: '<p>x<img src="data:," onerror="window.__pwned=1"></p><script>window.__pwned=2</script>' });
+    await e.page.evaluate(() => {
+      // Past the sanitizer: the page's own policy must stop it.
+      const script = document.createElement('script');
+      script.textContent = 'window.__pwned = 3';
+      document.body.append(script);
+      const img = document.createElement('img');
+      img.setAttribute('onerror', 'window.__pwned = 4');
+      img.src = 'data:,';
+      document.body.append(img);
+    });
+    await e.page.waitForTimeout(150);
+    assert.equal(await e.page.evaluate(() => window.__pwned), undefined);
+    e.errors.length = 0; // The refusals are logged as errors.
+    return e;
+  },
+  async 'tracks typing, deleting and formatting'(b) {
+    const e = await open(b, { trackChanges: { author: 'Me', enabled: true } });
+    assert.equal((await e.state()).trackChanges, true);
+    await e.select(11, 11);
+    await e.page.keyboard.type('!?');
+    let state = await e.state();
+    assert.equal(state.changeCount, 1);
+    assert.deepEqual([state.change?.kind, state.change?.author, state.change?.text], ['insert', 'Me', '!?']);
+    assert.equal(state.underline, false);
+    await e.select(0, 5);
+    await e.page.keyboard.press('Backspace');
+    assert.match(await e.html(), /rte-track-delete[^>]*>Hello</);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.select(0, 5);
+    await e.run('bold');
+    assert.match(await e.html(), /data-track-change="format"/);
+    await e.run('setLink', { url: 'https://a.co' });
+    assert.match(await e.html(), /href="https:\/\/a\.co"/);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.run('toggleTrackChanges');
+    assert.equal((await e.state()).trackChanges, false);
+    return e;
+  },
+  async 'reviews one change by tap and by stepping'(b) {
+    const e = await open(b, {
+      html: `<p>It starts ${marker('delete', 'slowly')}${marker('insert', 'quickly')} here</p>`,
+      trackChanges: { author: 'Me' },
+    });
+    assert.equal((await e.state()).changeCount, 2);
+    await e.page.tap('.rte-track-insert');
+    let state = await e.state();
+    assert.deepEqual([state.change?.kind, state.change?.author, state.change?.text], ['insert', 'Priya', 'quickly']);
+    assert.equal(await e.page.isVisible('.rte-track-card'), false);
+    await e.run('acceptChange');
+    state = await e.state();
+    assert.equal(state.changeCount, 1);
+    await e.run('nextChange');
+    state = await e.state();
+    assert.equal(state.change?.kind, 'delete');
+    await e.run('acceptChange');
+    assert.equal(await e.html(), '<p>It starts quickly here</p>');
+    assert.equal((await e.state()).change, null);
+    return e;
+  },
+  async 'steps on from a tapped change'(b) {
+    const e = await open(b, {
+      html: `<p>a ${marker('insert', 'one')} b ${marker('insert', 'two')} c ${marker('insert', 'three')}</p>`,
+      trackChanges: { author: 'Me' },
+    });
+    await e.page.tap('.rte-track-insert');
+    await e.run('nextChange');
+    assert.equal((await e.state()).change?.text, 'two');
+    await e.run('nextChange');
+    assert.equal((await e.state()).change?.text, 'three');
+    await e.run('previousChange');
+    assert.equal((await e.state()).change?.text, 'two');
+    return e;
+  },
+};
+
+/** What a phone keyboard does, through Chromium's own IME entry points: it composes every word. */
+async function keyboard(e) {
+  const client = await e.page.context().newCDPSession(e.page);
+  const compose = async (text, replacementStart, replacementEnd) => {
+    await client.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length, replacementStart, replacementEnd });
+    await e.page.waitForTimeout(20);
+  };
+  const commit = async (text) => {
+    await client.send('Input.insertText', { text });
+    await e.page.waitForTimeout(40);
+  };
+  return { compose, commit };
+}
+const TRACKING = { trackChanges: { author: 'Me', enabled: true } };
+const bare = (html) => html.replace(/ (data-track-(time|author|change)|class|contenteditable)="[^"]*"/g, '');
+
+const chromiumChecks = {
+  async 'tracks words a phone keyboard composes, as one insertion'(b) {
+    const e = await open(b, TRACKING);
+    await e.select(11, 11);
+    const { compose, commit } = await keyboard(e);
+    for (const word of ['one', 'two']) {
+      await commit(' ');
+      for (let i = 1; i <= word.length; i += 1) await compose(word.slice(0, i));
+      await commit(word);
+    }
+    assert.equal(bare(await e.html()), '<p>Hello world<span> one two</span></p>');
+    return e;
+  },
+  async 'goes on in the new paragraph after Enter in a word'(b) {
+    for (const config of [{}, TRACKING]) {
+      const e = await open(b, config);
+      await e.select(11, 11);
+      const { compose, commit } = await keyboard(e);
+      await compose('cat');
+      await commit('cat\n');
+      await compose('n');
+      await commit('next');
+      const html = bare(await e.html()).replace(/<\/?span>|<br>/g, '');
+      assert.equal(html, '<p>Hello worldcat</p><p>next</p>');
+      if (config === TRACKING) {
+        await e.run('rejectAllChanges');
+        assert.equal(await e.html(), '<p>Hello world</p>');
+        return e;
+      }
+      await e.close();
+    }
+  },
+  async 'does not touch a word the keyboard only picked up'(b) {
+    const e = await open(b, TRACKING);
+    await e.select(11, 11);
+    const { compose, commit } = await keyboard(e);
+    await compose('world', 6, 11);
+    await commit('world');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'finishes the word being composed before a command or a save'(b) {
+    const e = await open(b, TRACKING);
+    await e.select(11, 11);
+    const { compose } = await keyboard(e);
+    await compose('wor', 6, 11);
+    await e.send({ type: 'getHTML', id: 900 });
+    await e.page.waitForTimeout(80);
+    const saved = (await e.messages('html')).find((m) => m.id === 900).html;
+    assert.equal(bare(saved), '<p>Hello wor<span>ld</span></p>');
+    await compose('x');
+    await e.run('rejectAllChanges');
+    await e.page.waitForTimeout(60);
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+};
+
+let failed = 0;
+await Promise.all(
+  ['chromium', 'webkit'].map(async (name) => {
+    const browser = await playwright[name].launch();
+    for (const [title, check] of Object.entries(name === 'chromium' ? { ...checks, ...chromiumChecks } : checks)) {
+      try {
+        const editor = await check(browser);
+        assert.deepEqual(editor.errors, []);
+        await editor.close();
+        console.log(`ok   ${name}: ${title}`);
+      } catch (error) {
+        failed += 1;
+        console.log(`FAIL ${name}: ${title}\n     ${error.message.split('\n').slice(0, 12).join('\n     ')}`);
+      }
+    }
+    await browser.close();
+  }),
+);
+process.exit(failed ? 1 : 0);

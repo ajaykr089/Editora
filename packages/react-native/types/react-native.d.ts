@@ -1,0 +1,49 @@
+// react-native and react-native-webview are not installed in this repo: React Native needs another React major than
+// the rest of the workspace. These are only the parts the package uses, for building it; an app type-checks against
+// the real packages (examples/react-native-expo does).
+declare module 'react-native' {
+  import type { ComponentType, ReactNode } from 'react';
+  export type StyleProp<T> = T | null | undefined | false | ReadonlyArray<StyleProp<T>>;
+  export type ViewStyle = Record<string, unknown>;
+  export type TextStyle = Record<string, unknown>;
+  export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessibilityRole?: string; accessibilityLabel?: string }>;
+  export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }>;
+  export const ScrollView: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean }>;
+  export const Pressable: ComponentType<{
+    children?: ReactNode;
+    style?: StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
+    onPress?: () => void;
+    disabled?: boolean;
+    focusable?: boolean;
+    testID?: string;
+    accessibilityRole?: 'button';
+    accessibilityLabel?: string;
+    accessibilityState?: { selected?: boolean; disabled?: boolean };
+  }>;
+  export const TextInput: ComponentType<{
+    style?: StyleProp<TextStyle>;
+    value?: string;
+    onChangeText?: (text: string) => void;
+    onSubmitEditing?: () => void;
+    placeholder?: string;
+    placeholderTextColor?: string;
+    autoFocus?: boolean;
+    autoCapitalize?: 'none';
+    autoCorrect?: boolean;
+    keyboardType?: 'url';
+    returnKeyType?: 'done';
+    accessibilityLabel?: string;
+    testID?: string;
+  }>;
+  export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
+  export const Platform: { OS: 'ios' | 'android' | 'web' | 'windows' | 'macos' };
+}
+
+declare module 'react-native-webview' {
+  import type { Component } from 'react';
+  export interface WebViewMessageEvent { nativeEvent: { data: string } }
+  export class WebView extends Component<Record<string, unknown>> {
+    injectJavaScript(script: string): void;
+    requestFocus(): void;
+  }
+}

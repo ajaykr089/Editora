@@ -1,0 +1,45 @@
+{
+  "name": "@editora/react-native",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prototype: the Editora rich text editor for React Native and Expo, with a native toolbar and track changes.",
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build:page": "node scripts/build-page.mjs",
+    "build": "npm run build:page && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist src/editorPage.generated.ts"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.74",
+    "react-native-webview": ">=13"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-webview": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "jsdom": "^22.1.0",
+    "typescript": "^5.0.0",
+    "vite": "^7.3.1",
+    "vitest": "^1.0.0"
+  }
+}
