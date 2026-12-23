@@ -222,6 +222,8 @@ function changedRegion(beforeHTML: string, afterHTML: string): { start: number; 
 }
 
 /** Puts the caret at a text offset of the editor's content (setting innerHTML had left it at the start). */
+const TEXT_CONTAINERS = 'p, div, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, li, table, thead, tbody, tr, td, th';
+
 function placeCaretAtTextOffset(editor: HTMLElement, offset: number): void {
   const selection = activeSelection();
   if (!selection) return;
@@ -248,7 +250,10 @@ function placeCaretAtTextOffset(editor: HTMLElement, offset: number): void {
   if (last) {
     range.setStart(last, last.data.length);
   } else {
-    range.selectNodeContents(editor);
+    // No text at all: inside the empty paragraph, not in front of it, where Firefox would put what is typed next.
+    let block: Element = editor;
+    while (block.firstElementChild?.matches(TEXT_CONTAINERS)) block = block.firstElementChild;
+    range.selectNodeContents(block);
   }
   range.collapse(true);
   selection.removeAllRanges();

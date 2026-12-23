@@ -791,7 +791,10 @@ export const EditorContent: React.FC<EditorContentProps> = ({
           if (typeof window === 'undefined' || !(window as any).executeEditorCommand) return false;
           const editorContainer = contentRef.current?.closest('[data-editora-editor]') as HTMLElement | null;
           (window as any).__editoraCommandEditorRoot = editorContainer || null;
-          return (window as any).executeEditorCommand(command, params) === false ? false : true;
+          const ran = (window as any).executeEditorCommand(command, params) !== false;
+          // With nothing left to undo or redo, the key still must not reach the browser: its own undo knows nothing
+          // of the content the history has put back, and Firefox's then lost the caret, so typing did nothing.
+          return ran || command === 'undo' || command === 'redo';
         },
         hasCommand,
       );
