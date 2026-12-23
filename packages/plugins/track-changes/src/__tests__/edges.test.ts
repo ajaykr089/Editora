@@ -629,6 +629,17 @@ describe('edits the browser makes itself', () => {
     expect(content.textContent).toHaveLength('One twox'.length);
   });
 
+  it('tracks text composed in deleted text at the very start of the document', () => {
+    vi.useFakeTimers();
+    const { content, run } = editor('<p><span class="rte-track-delete" data-track-change="delete">Old</span> end</p>', { author: 'Bob', editableSuggestions: true });
+    compose(content, text(content, 'Old'), 0, 0, 'New');
+    vi.runAllTimers();
+    expect(content.querySelector('.rte-track-delete')!.textContent).toBe('Old');
+    expect(content.querySelector('.rte-track-insert')!.textContent).toBe('New');
+    run('acceptAllTrackChanges');
+    expect(content.textContent).toBe('New end');
+  });
+
   it('tracks an autocorrect or spelling replacement', () => {
     const { content, run } = editor('<p>teh cat</p>');
     const node = text(content, 'teh');
