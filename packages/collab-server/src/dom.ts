@@ -44,6 +44,17 @@ export function prepareServerDom(): Promise<Document> {
       document: Document;
     };
     const g = globalThis as Record<string, unknown>;
+    // linkedom has no splitText, which suggesting changes (the track-changes plugin's diffing) uses.
+    const text = (window.Text as { prototype?: Record<string, unknown> } | undefined)?.prototype;
+    if (text && typeof text.splitText !== 'function') {
+      text.splitText = function splitText(this: Text, offset: number): Text {
+        if (offset < 0 || offset > this.data.length) throw new RangeError('offset is outside the text');
+        const tail = this.ownerDocument.createTextNode(this.data.slice(offset));
+        this.data = this.data.slice(0, offset);
+        this.parentNode?.insertBefore(tail, this.nextSibling);
+        return tail;
+      };
+    }
     for (const name of GLOBALS) {
       if (g[name] !== undefined) continue;
       const value = name === 'window' ? window : name === 'document' ? document : window[name];

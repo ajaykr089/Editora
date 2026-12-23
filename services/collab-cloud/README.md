@@ -36,7 +36,7 @@ curl -X POST https://<worker-host>/admin/projects \
   -d '{"name": "Acme docs", "allowedOrigins": ["https://app.acme.com"], "limits": {"maxConnections": 50}}'
 ```
 
-The answer holds the project's `secret` and its `websocketUrl`. The secret is shown only here, so store it in the app's backend. The backend signs tokens with it (`createToken` from `@editora/collab-server`, or any HS256 JWT library). The editor connects with:
+The answer holds the project's `secret`, its `apiKey`, its `websocketUrl` and its `apiUrl`. The secret and the API key are shown only here, so store them in the app's backend. The backend signs tokens with it (`createToken` from `@editora/collab-server`, or any HS256 JWT library). The editor connects with:
 
 ```js
 collaboration: { websocketUrl: '<websocketUrl>', roomName: 'doc-123', token: () => fetch('/api/collab-token?doc=123').then((r) => r.text()) }
@@ -48,15 +48,21 @@ Every call needs `authorization: Bearer <ADMIN_TOKEN>`.
 
 | Call | Does |
 | --- | --- |
-| `POST /admin/projects` | Create a project: `name`, `limits`, `allowedOrigins`. Returns its secret once. |
-| `GET /admin/projects/<id>` | Read a project (without secrets). |
-| `PATCH /admin/projects/<id>` | Change `name`, `limits`, `allowedOrigins`, or `disabled` (true refuses every new connection). |
+| `POST /admin/projects` | Create a project: `name`, `limits`, `allowedOrigins`, `webhooks`. Returns its secret and API key once. |
+| `GET /admin/projects/<id>` | Read a project (without secrets, API keys or webhook secrets). |
+| `PATCH /admin/projects/<id>` | Change `name`, `limits`, `allowedOrigins`, `webhooks` (`[{ url, secret, events? }]`, https only, at most 10), or `disabled` (true refuses every new connection and API call). |
 | `DELETE /admin/projects/<id>` | Delete a project. Its rooms stop accepting connections. |
 | `POST /admin/projects/<id>/secrets` | Rotate: returns a new secret. Tokens signed with the previous one keep working until you retire it. |
 | `DELETE /admin/projects/<id>/secrets/previous` | Retire the previous secret. |
+| `POST /admin/projects/<id>/api-keys` | Rotate: returns a new document API key. The previous one keeps working until you retire it. |
+| `DELETE /admin/projects/<id>/api-keys/previous` | Retire the previous API key. |
 | `GET /admin/projects/<id>/rooms/<room>` | Room stats: whether it is open, and its connection count. |
 
 `GET /health` answers `ok`.
+
+## Document API
+
+A backend reads and changes documents at `<apiUrl>/rooms/<room>` with `Authorization: Bearer <apiKey>`: `GET` (`{ html, text, version }`), `PUT` (`{ html, author?, version? }`), `POST .../suggest` (`{ html, author }`, as tracked suggestions), `DELETE`, and `GET <apiUrl>/rooms?prefix=` to list. The calls, and the webhooks a project can send, are described in the [package README](../../packages/collab-server/README.md#reading-and-changing-documents-from-your-backend). Projects created before the API have no API key: create one with `POST /admin/projects/<id>/api-keys`.
 
 ## Going live
 

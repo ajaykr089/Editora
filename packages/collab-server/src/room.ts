@@ -9,7 +9,8 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as encoding from 'lib0/encoding';
 import * as decoding from 'lib0/decoding';
 import { prepareServerDom } from './dom';
-import { UpdateGate, waitsForMissing, type GateOptions } from './gate';
+import { DEFAULT_FRAGMENT, isEmptyUpdate, UpdateGate, waitsForMissing, type GateOptions } from './gate';
+import { readDocument, type DocumentContent } from './documents';
 import type { CollabClaims } from './token';
 
 const MESSAGE_SYNC = 0;
@@ -65,6 +66,28 @@ export interface RoomStorage {
    * last call. The server asks about once a second, so a room open on two servers stays in step.
    */
   poll?(rooms: string[]): Promise<Array<{ room: string; change: PersistedRoom }>>;
+  /**
+   * Optional, for the document API's list: the names of stored rooms that start with `prefix`, in code-point order,
+   * after `after` when given, at most `limit` of them.
+   */
+  list?(options: ListRoomsOptions): Promise<string[]>;
+  /** Optional, for the document API's delete: removes the room and the changes kept for it. */
+  delete?(room: string): Promise<void>;
+}
+
+export interface ListRoomsOptions {
+  prefix: string;
+  after?: string;
+  limit: number;
+}
+
+/** Picks the page `options` asks for out of every name (for storage that can only list them all). */
+export function pageOfNames(names: Iterable<string>, options: ListRoomsOptions): string[] {
+  const after = options.after;
+  return Array.from(new Set(names))
+    .filter((name) => name.startsWith(options.prefix) && (after === undefined || name > after))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, options.limit);
 }
 
 export interface RoomLimits {
@@ -88,10 +111,39 @@ export interface RoomEvents {
   onStoreError?(room: string, error: unknown): void;
   /** A change was checked against the sender's role, taking `seconds` (for monitoring). */
   onChecked?(room: string, claims: CollabClaims, seconds: number): void;
+  /** A change from `claims` (a connection, or the document API) was applied. */
+  onChanged?(room: string, claims: CollabClaims): void;
+  /** The room was saved. */
+  onSaved?(room: string): void;
+}
+
+/** A change made through `Room.change` that the user it was made as may not make. */
+export class ChangeRefusedError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = 'ChangeRefusedError';
+  }
+}
+
+/** The document changed since the version a change was based on. */
+export class VersionConflictError extends Error {
+  constructor(readonly current: string) {
+    super('the document changed since that version');
+    this.name = 'VersionConflictError';
+  }
+}
+
+/** A short name for the document's state: it changes whenever the document does. */
+export function versionOf(doc: Y.Doc): string {
+  let hash = 0x811c9dc5;
+  for (const byte of Y.encodeStateVector(doc)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return hash.toString(36);
 }
 
 /** Changes from storage (another server's, or merged in a save) are applied with this origin. */
 const FROM_STORAGE = 'storage';
+/** Changes made through `change` (the document API) are applied with this origin. */
+const API_ORIGIN = 'api';
 /** How long a change waits for `append` before it is sent on anyway (storage slow or down). */
 const APPEND_WAIT_MS = 2000;
 
@@ -161,11 +213,15 @@ export class Room {
     owners: Array<[number, string]>;
   }> = [];
   private appending: Promise<void> | null = null;
+  /** Settles once every change handed to `append` so far is written (or failed). */
+  private allAppended: Promise<void> = Promise.resolve();
   /** Storage missed the wait once: changes go on at once (still handed to it) until it keeps one again. */
   private storageSlow = false;
   private afterAppend: Array<() => void> = [];
   /** How many of the gate's owners are stored (owners only grow, in order). */
   private ownersKept = 0;
+  /** Whether storage had the room when it loaded. */
+  private stored = false;
 
   constructor(readonly name: string, private readonly options: RoomOptions = {}) {
     this.doc = new Y.Doc({ gc: true });
@@ -217,6 +273,7 @@ export class Room {
     await prepareServerDom();
     const stored = await this.options.storage?.load(this.name);
     if (!stored) return;
+    this.stored = true;
     Y.applyUpdate(this.doc, stored.update, 'load');
     for (const [client, owner] of stored.owners ?? []) this.gate.owners.set(client, owner);
     this.ownersKept = this.gate.owners.size;
@@ -239,7 +296,9 @@ export class Room {
       owners: batch.flatMap((item) => item.owners)
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const kept = this.options.storage!.append!(this.name, change).then(
+    const written = this.options.storage!.append!(this.name, change);
+    this.allAppended = Promise.all([this.allAppended, written.catch(() => {})]).then(() => {});
+    const kept = written.then(
       () => {
         this.storageSlow = false;
       },
@@ -416,6 +475,7 @@ export class Room {
     const started = performance.now();
     const verdict = this.gate.check(update, peer.claims);
     this.options.onChecked?.(this.name, peer.claims, (performance.now() - started) / 1000);
+    if (verdict.ok) this.options.onChanged?.(this.name, peer.claims);
     if (!verdict.ok) {
       // The change may relay or build on what another server stored and this one has not read yet (a room open on
       // two servers, or a client that moved here): read that first, and check again.
@@ -542,6 +602,7 @@ export class Room {
       .then((merged) => {
         // Another server's changes the save merged in.
         if (merged) this.absorb(merged);
+        this.options.onSaved?.(this.name);
       })
       .catch((error) => {
         this.dirty = true;
@@ -553,10 +614,67 @@ export class Room {
     await this.saving;
   }
 
-  /** Closes every connection and saves. */
-  async close(code: number = CLOSE.GOING_AWAY, reason = 'server shutting down'): Promise<void> {
+  /** The document as a backend reads it, once loaded. */
+  async read(): Promise<DocumentContent & { version: string; exists: boolean }> {
+    await this.ready;
+    return {
+      ...readDocument(this.doc, this.options.fragmentName ?? DEFAULT_FRAGMENT),
+      version: versionOf(this.doc),
+      // Stored, or written since it opened.
+      exists: this.stored || this.doc.store.clients.size > 0
+    };
+  }
+
+  /**
+   * Changes the document from the server's side as the user `claims` names: `make` edits a copy of the document,
+   * and what it changed is checked like that user's own change (an editor may change anything, a reviewer only
+   * suggest), then applied, kept, and sent to everyone connected. Resolves with whether anything changed, once the
+   * change is kept; rejects with `ChangeRefusedError` when the user may not make it, and with `VersionConflictError`
+   * when `version` is given and the document is no longer at it.
+   */
+  async change(claims: CollabClaims, make: (doc: Y.Doc, fragmentName: string) => void, options: { version?: string } = {}): Promise<boolean> {
+    await this.ready;
+    if (this.closed) throw new Error('the room is closed');
+    if (options.version !== undefined && options.version !== versionOf(this.doc)) throw new VersionConflictError(versionOf(this.doc));
+    const copy = new Y.Doc({ gc: true });
+    // A client id of the change's own, so it is recorded as this user's.
+    while (this.gate.owners.has(copy.clientID) || this.doc.store.clients.has(copy.clientID)) copy.clientID = Math.floor(Math.random() * 2 ** 31);
+    try {
+      Y.applyUpdate(copy, Y.encodeStateAsUpdate(this.doc));
+      const made: Uint8Array[] = [];
+      copy.on('update', (part: Uint8Array) => made.push(part));
+      make(copy, this.options.fragmentName ?? DEFAULT_FRAGMENT);
+      const update = made.length === 1 ? made[0] : Y.mergeUpdates(made);
+      if (!made.length || isEmptyUpdate(update)) return false;
+      const verdict = this.gate.check(update, claims);
+      if (!verdict.ok) {
+        this.options.onRefused?.(this.name, claims, verdict.reason);
+        throw new ChangeRefusedError(verdict.reason);
+      }
+      if (Y.encodeStateAsUpdate(this.doc).byteLength + update.byteLength > this.limits.maxDocumentBytes) {
+        throw new ChangeRefusedError('document is over the size limit');
+      }
+      Y.applyUpdate(this.doc, update, API_ORIGIN);
+      this.options.onChanged?.(this.name, claims);
+      await new Promise<void>((resolve) => this.whenKept(resolve));
+      return true;
+    } finally {
+      copy.destroy();
+    }
+  }
+
+  /** Closes every connection and saves (unless `save` is false: the document is being deleted). */
+  async close(code: number = CLOSE.GOING_AWAY, reason = 'server shutting down', options: { save?: boolean } = {}): Promise<void> {
     for (const connection of Array.from(this.peers.keys())) this.drop(connection, code, reason);
-    await this.flush();
+    if (options.save === false) {
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.dirty = false;
+      // Changes not handed to storage yet are dropped with the document; those being written are waited for, so
+      // they cannot bring it back after it is deleted.
+      this.outgoing = [];
+      await Promise.all([this.saving, this.allAppended]);
+    } else await this.flush();
     this.closed = true;
     this.awareness.destroy();
     this.doc.destroy();

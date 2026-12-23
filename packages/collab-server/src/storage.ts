@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import type { PersistedRoom, RoomStorage } from './room';
+import { pageOfNames, type ListRoomsOptions, type PersistedRoom, type RoomStorage } from './room';
 
 /** One room from several stored copies or changes: everything in any of them, and each client id's first owner. */
 export function mergeRooms(parts: PersistedRoom[]): PersistedRoom {
@@ -46,6 +46,12 @@ export function memoryStorage(): RoomStorage & { rooms: Map<string, PersistedRoo
     },
     async store(room, state) {
       rooms.set(room, state);
+    },
+    async list(options) {
+      return pageOfNames(rooms.keys(), options);
+    },
+    async delete(room) {
+      rooms.delete(room);
     }
   };
 }
@@ -57,6 +63,10 @@ export function memoryStorage(): RoomStorage & { rooms: Map<string, PersistedRoo
 export interface KeyValueStore {
   get(key: string): Promise<Uint8Array | ArrayBuffer | string | null | undefined>;
   set(key: string, value: Uint8Array | string): Promise<unknown>;
+  /** Optional, for the document API's delete. */
+  delete?(key: string): Promise<unknown>;
+  /** Optional, for the document API's list: every key that starts with `prefix`. */
+  list?(prefix: string): Promise<string[]>;
 }
 
 export interface KeyValueStorageOptions {
@@ -129,7 +139,21 @@ export function keyValueStorage(store: KeyValueStore, options: KeyValueStorageOp
         await store.set(prefix + room, base64 ? toBase64(packed) : packed);
         known.set(room, fingerprint(packed));
         return merged;
-      })
+      }),
+    ...(store.list && {
+      list: async (page: ListRoomsOptions) =>
+        pageOfNames(
+          (await store.list!(prefix + page.prefix)).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)),
+          page
+        )
+    }),
+    ...(store.delete && {
+      delete: (room: string) =>
+        inTurn(room, async () => {
+          await store.delete!(prefix + room);
+          known.delete(room);
+        })
+    })
   };
 }
 
@@ -346,6 +370,27 @@ export function postgresStorage(db: SqlQueryable, options: PostgresStorageOption
             }
           });
       return out;
+    },
+
+    async list(page) {
+      await prepare();
+      // Rooms saved, and rooms with changes kept but not saved yet. Compared byte by byte, whatever the collation.
+      const { rows } = await db.query(
+        `SELECT name FROM (SELECT name FROM ${table} UNION SELECT name FROM ${changes}) names
+         WHERE left(name, length($1)) = $1 AND ($2::text IS NULL OR name COLLATE "C" > $2::text COLLATE "C")
+         ORDER BY name COLLATE "C" LIMIT $3`,
+        [page.prefix, page.after ?? null, page.limit]
+      );
+      return rows.map((row) => String(row.name));
+    },
+
+    async delete(room) {
+      await prepare();
+      await db.query(`DELETE FROM ${changes} WHERE name = $1`, [room]);
+      await db.query(`DELETE FROM ${table} WHERE name = $1`, [room]);
+      versions.delete(room);
+      ownLast.delete(room);
+      readUntil.delete(room);
     }
   };
   return storage;
