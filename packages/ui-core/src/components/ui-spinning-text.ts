@@ -113,6 +113,7 @@ const style = `
     --ui-spinning-text-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
     display: inline-block;
     min-inline-size: 0;
+    max-inline-size: 100%;
     color: var(--ui-spinning-text-color);
     color-scheme: light dark;
     font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
@@ -256,9 +257,8 @@ const style = `
 
   .root {
     display: block;
-    /* Wider than its place, it scrolls inside itself; it never makes the page scroll sideways. */
+    /* Wider than its place, the ring is drawn smaller (see _fit); it never makes the page scroll sideways. */
     max-inline-size: 100%;
-    overflow: auto hidden;
     min-inline-size: 0;
   }
 
@@ -599,6 +599,7 @@ export class UISpinningText extends ElementBase {
   }
 
   private _lightDomObserver: MutationObserver | null = null;
+  private _fitObserver: ResizeObserver | null = null;
   private _mediaQuery: MediaQueryList | null = null;
 
   constructor() {
@@ -613,9 +614,30 @@ export class UISpinningText extends ElementBase {
     this._observeLightDom();
     this._bindReducedMotion();
     this._syncState();
+    if (typeof ResizeObserver !== 'undefined') {
+      // The parent, because this element is as narrow as the shrunken ring and would not grow back by itself.
+      this._fitObserver = new ResizeObserver(() => this._fit());
+      this._fitObserver.observe(this.parentElement ?? this);
+    }
+  }
+
+  /** Draw the ring smaller when it is wider than its place: a picture cannot be scrolled from the keyboard. */
+  private _fit(): void {
+    const box = this.root.querySelector('.root') as HTMLElement | null;
+    const surface = this.root.querySelector('.surface') as HTMLElement | null;
+    const stage = this.root.querySelector('.stage') as HTMLElement | null;
+    if (!box || !surface || !stage) return;
+    surface.style.removeProperty('zoom');
+    const style = getComputedStyle(surface);
+    const frame = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const needed = stage.offsetWidth + frame;
+    const place = box.clientWidth;
+    if (place > 0 && needed > place + 1) surface.style.setProperty('zoom', String(Math.floor((place / needed) * 1000) / 1000));
   }
 
   override disconnectedCallback(): void {
+    this._fitObserver?.disconnect();
+    this._fitObserver = null;
     if (this._lightDomObserver) {
       this._lightDomObserver.disconnect();
       this._lightDomObserver = null;
@@ -732,6 +754,7 @@ export class UISpinningText extends ElementBase {
     `);
 
     this._syncState();
+    this._fit();
   }
 
   private _observeLightDom(): void {

@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { scrollWhenWide } from '../scroll-when-wide';
 
 type OrbiterDirection = 'clockwise' | 'counterclockwise' | 'alternate';
 type OrbiterAnimation = 'calm' | 'smooth' | 'snappy' | 'bouncy';
@@ -321,8 +322,16 @@ const style = `
     display: block;
     /* Wider than its place, it scrolls inside itself; it never makes the page scroll sideways. */
     max-inline-size: 100%;
-    overflow: auto hidden;
     min-inline-size: 0;
+  }
+
+  .root[data-wide] {
+    overflow: auto hidden;
+  }
+
+  .root[data-wide]:focus-visible {
+    outline: 2px solid var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
+    outline-offset: 2px;
   }
 
   .surface {
@@ -719,7 +728,11 @@ export class UIOrbiter extends ElementBase {
     this._syncState();
   }
 
+  private _stopScrollWatch: (() => void) | null = null;
+
   override disconnectedCallback(): void {
+    this._stopScrollWatch?.();
+    this._stopScrollWatch = null;
     this._cancelAllAnimations();
     this._hovering = false;
     this._itemHovering = false;
@@ -753,6 +766,13 @@ export class UIOrbiter extends ElementBase {
     this._renderPaths();
     this._syncAnimations();
     this._syncState();
+
+    this._stopScrollWatch?.();
+    this._stopScrollWatch = scrollWhenWide(
+      this.root.querySelector('.root') as HTMLElement,
+      this.root.querySelector('.surface') as HTMLElement,
+      () => this.getAttribute('aria-label') || 'Items'
+    );
   }
 
   protected override shouldRenderOnAttributeChange(): boolean {

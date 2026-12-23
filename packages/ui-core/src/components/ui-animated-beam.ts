@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { scrollWhenWide } from '../scroll-when-wide';
 
 type AnimatedBeamTone = 'brand' | 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 type AnimatedBeamAnimation = 'calm' | 'smooth' | 'snappy' | 'surge' | 'pulse' | 'heartbeat';
@@ -266,7 +267,6 @@ const style = `
     /* Wider than its place, the diagram scrolls inside itself; it never makes the page scroll sideways. */
     min-inline-size: 0;
     max-inline-size: 100%;
-    overflow-x: auto;
     color: var(--ui-animated-beam-color);
     color-scheme: light dark;
     font-family: var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
@@ -513,11 +513,21 @@ const style = `
 
   .root {
     display: block;
-    min-inline-size: var(--ui-animated-beam-required-width);
+    max-inline-size: 100%;
+  }
+
+  .root[data-wide] {
+    overflow: auto hidden;
+  }
+
+  .root[data-wide]:focus-visible {
+    outline: 2px solid var(--ui-animated-beam-focus-ring);
+    outline-offset: 2px;
   }
 
   .surface {
     position: relative;
+    box-sizing: border-box;
     min-inline-size: var(--ui-animated-beam-required-width);
     inline-size: max(100%, var(--ui-animated-beam-required-width));
     border-radius: var(--ui-animated-beam-radius);
@@ -787,6 +797,7 @@ export class UIAnimatedBeam extends ElementBase {
   private readonly _boundReducedMotionChange = this._handleReducedMotionChange.bind(this);
   private readonly _boundResize = this._handleResize.bind(this);
   private _refreshScheduled = false;
+  private _stopScrollWatch: (() => void) | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -796,6 +807,8 @@ export class UIAnimatedBeam extends ElementBase {
   }
 
   override disconnectedCallback(): void {
+    this._stopScrollWatch?.();
+    this._stopScrollWatch = null;
     this._clearNodeEffectAnimations();
     this._disconnectResizeObserver();
     this._disconnectMutationObserver();
@@ -871,6 +884,13 @@ export class UIAnimatedBeam extends ElementBase {
 
     this._syncRuntimeStyles();
     this.refresh();
+
+    this._stopScrollWatch?.();
+    this._stopScrollWatch = scrollWhenWide(
+      this.root.querySelector('.root') as HTMLElement,
+      this.root.querySelector('.surface') as HTMLElement,
+      () => this.getAttribute('aria-label') || 'Diagram'
+    );
   }
 
   protected override shouldRenderOnAttributeChange(): boolean {
