@@ -15,7 +15,9 @@ const setup = (html: string) => {
 };
 
 describe('formatting around uneditable pieces', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   const html = '<p>a <span contenteditable="false">x<i contenteditable="false">y</i></span> b</p><p><span contenteditable="false">z</span></p>';
 
   it('holds the pieces in the selection while Firefox formats, unheard, and puts them back', () => {
