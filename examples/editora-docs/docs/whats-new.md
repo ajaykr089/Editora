@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New in @editora/plugins 1.9: a rebuilt accessibility checker, version diff, approval workflow and spell check, real Word and PDF files from the toolbar, and one design for every plugin panel. New: @editora/workflow 0.3, a workflow builder with multi-select, copy and paste, retries and error lines, values from earlier steps, and a runner for your server. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New in @editora/plugins 1.10 and @editora/ui-core 0.14: a flat toolbar, 32-colour pickers, tables of tens of thousands of rows, and focus that returns to the button that opened a dialog. New in @editora/plugins 1.9: a rebuilt accessibility checker, version diff, approval workflow and spell check, real Word and PDF files from the toolbar, and one design for every plugin panel. New: @editora/workflow 0.3, a workflow builder with multi-select, copy and paste, retries and error lines, values from earlier steps, and a runner for your server. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, workflow builder, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -8,6 +8,31 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 # What's new
 
 ## In the editor
+
+`@editora/plugins` **1.10**, with `@editora/core` **1.8**, `@editora/react` **1.5** and `@editora/themes` **1.2**, follows
+a test of every package in Chromium, Firefox and WebKit:
+
+- The toolbar is flat: no box around each button, thin lines between the groups, and the button that is on takes your
+  theme's main colour.
+- The text colour and highlight pickers have 32 named colours in four tones, the colours used last, and a field for any
+  hex colour. "Automatic" and "No highlight" take a colour off again.
+- A toolbar button works before anyone has clicked into the text, and the status bar counts words and lines correctly.
+- TypeScript projects compile with `skipLibCheck` off.
+
+`@editora/ui-core` **0.14** and `@editora/ui-react` **0.13** give focus back to the button that opened a dialog, menu or
+popover, show tables of tens of thousands of rows with only the visible ones in the page, and have flat badges whose
+text reads at 4.5:1 in every theme.
+
+`@editora/pdf` **0.3** asks for a font only when a document needs it. Its page now says
+[which font to supply for each language](./content-tools/pdf.md#languages-which-fonts-to-supply), and how to make a PDF of
+Hindi, Arabic, Hebrew or Thai text, which a font alone does not solve.
+
+```bash
+npm install @editora/core@^1.8.0 @editora/plugins@^1.10.0 @editora/react@^1.5.0 @editora/themes@^1.2.0
+```
+
+`@editora/ui-vue`, `@editora/ui-angular` and `@editora/ui-svelte` are no longer developed. Use `@editora/ui-core` in Vue,
+Angular and Svelte: the elements work there directly.
 
 `@editora/plugins` **1.9**, with `@editora/core` **1.7** and `@editora/react` **1.4**, is a large pass over the plugins
 for review, checks and files:
