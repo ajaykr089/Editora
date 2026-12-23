@@ -845,8 +845,8 @@ a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-ma
 from `package.json`) and VS Code HTML completion data (`html-custom-data.json`). See
 [Frameworks](https://docs.editorakit.dev/docs/ui-core/frameworks).
 
-`@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` are deprecated: they never grew past a few stub
-components. Use `@editora/ui-core` directly instead.
+The old `@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` packages are discontinued: they never grew past
+a few stub components. Use `@editora/ui-core` directly, as above.
 
 ## Good to know
 

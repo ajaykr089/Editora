@@ -17,17 +17,14 @@ bump for each, and a short summary. This writes a markdown file into
 
 You can add as many changesets as you like before a release; they accumulate.
 
-### Deprecated packages
+### Removed packages
 
-`@editora/ui-angular`, `@editora/ui-vue`, and `@editora/ui-svelte` are
-deprecated stubs. They are excluded via the `ignore` list in
-[`config.json`](./config.json), so `changeset add` won't offer them and
-`changeset version`/`changeset publish` will never touch them. Use
-`@editora/ui-core` directly in those frameworks.
+`@editora/ui-angular`, `@editora/ui-vue` and `@editora/ui-svelte` were stubs and are gone from the repo. Their last
+versions stay on npm, marked deprecated. Use `@editora/ui-core` directly in those frameworks.
 
 ### Tooling-only changes
 
-If a change affects the release process itself (like the `ignore` list above)
+If a change affects the release process itself (like the `ignore` list in `config.json`)
 rather than any package's published code, add an *empty* changeset instead —
 it records the change without bumping any version:
 

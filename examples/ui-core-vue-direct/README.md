@@ -1,6 +1,6 @@
 # ui-core Direct in Vue
 
-This example shows how to use `@editora/ui-core` directly in Vue 3 without `@editora/ui-vue`.
+This example shows how to use `@editora/ui-core` directly in Vue 3.
 
 It demonstrates:
 - standalone component imports such as `@editora/ui-core/button`

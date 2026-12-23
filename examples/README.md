@@ -189,7 +189,7 @@ Includes:
 - Toasts, confirmations, loading/empty/error states
 
 ### 8. ui-core Direct in Vue (`ui-core-vue-direct/`)
-Vue 3 example using `@editora/ui-core` custom elements directly, without `@editora/ui-vue`.
+Vue 3 example using `@editora/ui-core` custom elements directly.
 
 ```bash
 source /usr/local/opt/nvm/nvm.sh
@@ -204,7 +204,7 @@ Includes:
 - direct `ui-sortable` property assignment through refs
 
 ### 9. ui-core Direct in Svelte (`ui-core-svelte-direct/`)
-Svelte 3 showcase of `@editora/ui-core` components, without `@editora/ui-svelte`. To start a Svelte 5 app, copy [`svelte-starter/`](svelte-starter/) instead.
+Svelte 3 showcase of `@editora/ui-core` components. To start a Svelte 5 app, copy [`svelte-starter/`](svelte-starter/) instead.
 
 ```bash
 source /usr/local/opt/nvm/nvm.sh
@@ -219,7 +219,7 @@ Includes:
 - `bind:this` for `ui-sortable` property bridging
 
 ### 9. ui-core Direct in Angular (`ui-core-angular-direct/`)
-Production-style Angular integration example showing direct `ui-core` usage without `@editora/ui-angular`.
+Production-style Angular integration example showing direct `ui-core` usage.
 
 This example is documented and source-backed, but not runnable in the current workspace because the Angular bootstrap/compiler packages are not installed locally.
 
