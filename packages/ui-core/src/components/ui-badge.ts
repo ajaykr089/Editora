@@ -85,17 +85,6 @@ const style = `
       opacity var(--ui-badge-duration) cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .badge::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background:
-      linear-gradient(180deg, color-mix(in srgb, #ffffff 34%, transparent), transparent 42%),
-      radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--ui-badge-accent) 20%, transparent), transparent 62%);
-  }
-
   :host([variant="surface"]) {
     --ui-badge-bg: var(--ui-badge-bg-base);
   }

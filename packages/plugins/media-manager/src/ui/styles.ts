@@ -1372,6 +1372,12 @@ export const injectMediaDialogStyles = (): void => {
       color: var(--rte-media-toolbar-danger-hover-text);
     }
 
+    /* A selected picture shows its frame and handles; the browser's blue wash would change its colours. */
+    [contenteditable="true"] img::selection,
+    [contenteditable="true"] video::selection {
+      background: transparent;
+    }
+
     /* While editing, an embedded player does not take the mouse: a click on it selects its figure instead. */
     [contenteditable="true"] figure.rte-embed iframe {
       pointer-events: none;
