@@ -65,6 +65,7 @@ export class View {
   /** Sees edits the browser makes itself (IME composition, drag and drop): after one, the DOM is read again. */
   private contentObserver: MutationObserver | null = null;
   private domDirty = true;
+  private lastLineIndex = 0;
   /**
    * While something is folded: for each line of the document, the line it is shown on, or -1 inside a fold. Line
    * numbers, line decorations and scrolling to a line go through it; they used to count shown lines as document
@@ -1331,6 +1332,20 @@ export class View {
     return output;
   }
 
+  /**
+   * Where a child of the content is among its siblings, or -1. Asked several times a key, nearly always about the line
+   * asked about before or one next to it, so those are looked at before all of them.
+   */
+  private lineIndexOf(child: Node): number {
+    const children = this.contentElement.childNodes;
+    for (const near of [this.lastLineIndex, this.lastLineIndex + 1, this.lastLineIndex - 1]) {
+      if (children[near] === child) return (this.lastLineIndex = near);
+    }
+    const index = Array.prototype.indexOf.call(children, child);
+    if (index >= 0) this.lastLineIndex = index;
+    return index;
+  }
+
   private sourceOffsetFromBoundary(container: Node, offset: number): number {
     const children = this.contentElement.childNodes;
 
@@ -1341,7 +1356,7 @@ export class View {
         return offset >= children.length ? this.getText().length : starts[Math.max(0, offset)];
       }
       const top = this.topLevelChildOf(container);
-      const index = top ? Array.prototype.indexOf.call(children, top) : -1;
+      const index = top ? this.lineIndexOf(top) : -1;
       if (!top || index < 0 || index >= lines.length) return 0;
       return starts[index] + Math.min(this.sourceOffsetWithinNode(top, container, offset), lines[index].length);
     }

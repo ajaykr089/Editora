@@ -1,7 +1,7 @@
 import { ElementBase } from '../ElementBase';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '../scroll-lock';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
-import { createFocusScope, type FocusScopeHandle } from '../primitives/focus-scope';
+import { createFocusScope, type FocusScopeHandle, rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import { closeOverlay, liftToTopLayer } from '../primitives/overlay-motion';
 
 const style = `
@@ -783,7 +783,7 @@ export class UIDialog extends ElementBase {
       UIDialog._openStack.push(this);
     }
 
-    this._lastFocused = (document.activeElement as HTMLElement) || null;
+    this._lastFocused = rememberFocus();
     acquireBodyScrollLock();
 
     const id = this.dialogId || this._uid;
@@ -829,7 +829,7 @@ export class UIDialog extends ElementBase {
       this._closeMeta = null;
     }
 
-    const returnFocus = this._lastFocused;
+    const returnFocus = focusReturnTarget(this._lastFocused);
     this._lastFocused = null;
     if (returnFocus && this._canRestoreFocus(returnFocus)) {
       if (this._restoreFocusFrame) cancelDeferredFrame(this._restoreFocusFrame);

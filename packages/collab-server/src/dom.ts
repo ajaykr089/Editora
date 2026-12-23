@@ -5,7 +5,7 @@
  * the globals they use. In a browser, or under jsdom in tests, the existing DOM is used.
  *
  * linkedom is loaded with import() when first needed, not at start-up: importing this package only to sign tokens
- * never loads it, and import() reaches its ES module build from CommonJS too (its CommonJS build needs Node 20.19+).
+ * never loads it. The build includes it (see vite.config.ts), so it is not a dependency people install.
  */
 
 const GLOBALS = [

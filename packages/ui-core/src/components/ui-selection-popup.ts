@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 
 type PopupPlacement = 'top' | 'bottom' | 'left' | 'right' | 'auto';
 
@@ -323,7 +324,7 @@ export class UISelectionPopup extends ElementBase {
   private _syncOpenLifecycle(wasOpen: boolean): void {
     const isOpen = this.open;
     if (!wasOpen && isOpen) {
-      this._previousFocused = (document.activeElement as HTMLElement | null) || null;
+      this._previousFocused = rememberFocus();
       this._bindGlobalListeners();
       this._ensureObservers();
       this._schedulePosition();
@@ -335,7 +336,7 @@ export class UISelectionPopup extends ElementBase {
         cancelAnimationFrame(this._raf);
         this._raf = null;
       }
-      const restore = this._anchor || this._previousFocused;
+      const restore = this._anchor || focusReturnTarget(this._previousFocused);
       if (restore && typeof restore.focus === 'function') {
         try {
           restore.focus({ preventScroll: true });

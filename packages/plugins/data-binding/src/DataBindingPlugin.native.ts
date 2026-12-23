@@ -181,7 +181,6 @@ function isThemeDarkFromElement(element: Element | null): boolean {
   );
 }
 
-
 function resolveEditorFromContext(
   context?: { editorElement?: unknown; contentElement?: unknown },
   allowFirstMatch = true,
@@ -302,32 +301,6 @@ function ensureStylesInjected(): void {
       color: #991b1b;
     }
 
-    .rte-toolbar-group-items.data-binding,
-    .editora-toolbar-group-items.data-binding {
-      display: flex;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      overflow: hidden;
-      background: #ffffff;
-    }
-
-    .rte-toolbar-group-items.data-binding .rte-toolbar-item,
-    .editora-toolbar-group-items.data-binding .editora-toolbar-item {
-      display: flex;
-    }
-
-    .rte-toolbar-group-items.data-binding .rte-toolbar-button,
-    .editora-toolbar-group-items.data-binding .editora-toolbar-button {
-      border: 0;
-      border-radius: 0;
-      border-right: 1px solid #cbd5e1;
-    }
-
-    .rte-toolbar-group-items.data-binding .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.data-binding .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: 0;
-    }
-
     ${DARK_THEME_SELECTOR} .rte-data-binding {
       background: linear-gradient(180deg, #3b0764 0%, #2e1065 100%);
       border-color: #a78bfa;
@@ -349,19 +322,6 @@ function ensureStylesInjected(): void {
       background: #7f1d1d;
       border-color: #ef4444;
       color: #fee2e2;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.data-binding,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.data-binding {
-      display: flex;
-      border: 1px solid #566275;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.data-binding .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.data-binding .editora-toolbar-button {
-      border-right-color: #566275;
     }
 
   `;

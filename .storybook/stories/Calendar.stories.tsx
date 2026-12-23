@@ -384,7 +384,7 @@ export const Localization: Story = {
         </Flex>
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12 }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 12 }}>
         <Box variant="elevated" p="14px" radius="xl">
           <Grid style={{ gap: 10 }}>
             <Badge tone="info">Built-in locale</Badge>

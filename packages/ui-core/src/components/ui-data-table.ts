@@ -147,6 +147,11 @@ const style = `
     animation: ui-data-table-spin 700ms linear infinite;
   }
 
+  /* The browser must not move the view to follow a row whose place is taken by room, or the other way round. */
+  :host([row-offset]) .frame {
+    overflow-anchor: none;
+  }
+
   :host([virtualize]) .frame {
     max-height: var(--ui-data-table-virtual-height, 420px);
   }
@@ -420,6 +425,11 @@ const lightDomStyle = `
      column grows) instead of an equal share. Long text then widens the table and it scrolls, so set
      widths on the th for columns that should truncate. Resizable or virtualized tables keep fixed
      columns: their widths must not jump as rows change. */
+  /* The room for the rows that are not in the page is counted in rows of this height, so rows get it. */
+  ui-data-table[virtualize][row-offset] > table > tbody > tr:not([data-virtual-spacer]) {
+    height: var(--ui-data-table-window-row, 44px);
+  }
+
   ui-data-table[layout="auto"]:not([headless]):not([resizable-columns]):not([virtualize]) > table {
     table-layout: auto;
   }
@@ -546,8 +556,12 @@ const lightDomStyle = `
   ui-data-table[sortable]:not([headless]) > table thead th[data-sortable="true"] {
     cursor: pointer;
     user-select: none;
-    position: relative;
     padding-right: 24px;
+  }
+
+  /* The sort arrows need a positioned heading. A sticky one is that already, and must stay sticky. */
+  ui-data-table[sortable]:not([headless]):not([sticky-header]) > table thead th[data-sortable="true"]:not([data-pinned]) {
+    position: relative;
   }
 
   ui-data-table[sortable]:not([headless]) > table thead th[data-sortable="true"]:hover {
@@ -609,7 +623,7 @@ const lightDomStyle = `
     pointer-events: none;
   }
 
-  ui-data-table[resizable-columns]:not([headless]) > table thead th[data-resizable="true"] {
+  ui-data-table[resizable-columns]:not([headless]):not([sticky-header]) > table thead th[data-resizable="true"]:not([data-pinned]) {
     position: relative;
   }
 
@@ -976,6 +990,7 @@ export class UIDataTable extends ElementBase {
       'hide-summary',
       'server-side',
       'total-rows',
+      'row-offset',
       'hidden-columns',
       'aggregate-label'
     ];
@@ -986,6 +1001,8 @@ export class UIDataTable extends ElementBase {
   private _sortColumnIndex = -1;
   private _sortDirection: SortDirection = 'asc';
   private _selectedRows = new Set<HTMLTableRowElement>();
+  /** With `row-offset`: the ids of the selected rows, kept while the rows themselves come and go. */
+  private _windowSelectedIds = new Set<string>();
   /** The cell being edited, its editor, and what it held before. */
   private _editing: {
     cell: HTMLTableCellElement;
@@ -1140,6 +1157,9 @@ export class UIDataTable extends ElementBase {
     }
 
     if (!this.isConnected) return;
+
+    // Straight away: a layout before the room is made would find a shorter table and cut the scroll position to it.
+    if (name === 'row-offset' && this._table && this._isWindowed()) this._sizeWindowRoom();
 
     if (DATA_TABLE_LIGHT_SYNC_ATTRS.has(name)) {
       if (name === 'pagination-id') {
@@ -1785,7 +1805,7 @@ export class UIDataTable extends ElementBase {
       if (!this._table) {
         if (emptyEl) emptyEl.removeAttribute('hidden');
         if (summaryEl) summaryEl.textContent = '';
-        this._selectedRows.clear();
+        this._clearSelectedRows();
         this._page = 1;
         this._pageCount = 1;
         this._totalRows = 0;
@@ -1913,6 +1933,18 @@ export class UIDataTable extends ElementBase {
     return this.hasAttribute('server-side');
   }
 
+  /**
+   * The app has put only some of the rows in the page (`virtualize`, `server-side`, `total-rows` and `row-offset`, the
+   * position of the first of them): the table makes room for the others and says which it wants as it is scrolled.
+   */
+  private _isWindowed(): boolean {
+    return this._isServerSide() && ['virtualize', 'total-rows', 'row-offset'].every((name) => this.hasAttribute(name));
+  }
+
+  private _rowOffset(): number {
+    return Math.max(0, Math.floor(numberAttribute(this.getAttribute('row-offset'), 0)));
+  }
+
   private _applyServerPagination(rows: HTMLTableRowElement[], emitChange: boolean) {
     const desiredPage = this._parsePage();
     const totalAttr = this.getAttribute('total-rows');
@@ -1925,11 +1957,17 @@ export class UIDataTable extends ElementBase {
     // The server holds the other pages: totals cover the rows the table has.
     this._updateAggregates(rows);
     queueMicrotask(() => this._syncDetailRows());
-    this._pageCount = known ? Math.max(1, Math.ceil(total / this._pageSize)) : Math.max(1, desiredPage);
-    this._page = Math.min(this._pageCount, Math.max(1, desiredPage));
-    if (this._page !== desiredPage) this._setPageAttribute(this._page);
+    const windowed = this._isWindowed();
+    if (windowed) {
+      this._pageCount = 1;
+      this._page = 1;
+    } else {
+      this._pageCount = known ? Math.max(1, Math.ceil(total / this._pageSize)) : Math.max(1, desiredPage);
+      this._page = Math.min(this._pageCount, Math.max(1, desiredPage));
+      if (this._page !== desiredPage) this._setPageAttribute(this._page);
+    }
 
-    const start = (this._page - 1) * this._pageSize;
+    const start = windowed ? this._rowOffset() : (this._page - 1) * this._pageSize;
     rows.forEach((row, index) => {
       row.hidden = false;
       row.removeAttribute('data-hidden-by-filter');
@@ -2107,10 +2145,64 @@ export class UIDataTable extends ElementBase {
     td.style.fontSize = '0';
   }
 
+  private _sizeWindowRoom() {
+    const rows = this._bodyRows();
+    const rowHeight = this._parseRowHeight();
+    const first = this._rowOffset();
+    const total = Math.max(0, Math.floor(numberAttribute(this.getAttribute('total-rows'), 0)));
+    const columnCount = Math.max(1, this._headerCells().length || rows[0]?.cells.length || 1);
+    this.style.setProperty('--ui-data-table-window-row', `${rowHeight}px`);
+    this._setVirtualSpacerHeight(this._ensureVirtualSpacer('top'), first * rowHeight, columnCount);
+    this._setVirtualSpacerHeight(this._ensureVirtualSpacer('bottom'), (total - first - rows.length) * rowHeight, columnCount);
+  }
+
+  /** Room above and below the rows the app has rendered, and an event when others are needed. Hides nothing. */
+  private _applyWindow(emitEvent: boolean) {
+    const rows = this._bodyRows();
+    const total = this._totalRows;
+    const rowHeight = this._parseRowHeight();
+    const overscan = this._parseOverscan();
+    const first = this._rowOffset();
+    this._sizeWindowRoom();
+    // The app adds rows at the end of the body, past the room below them.
+    const tbody = this._table!.tBodies[0];
+    const top = this._virtualTopSpacer;
+    const bottom = this._virtualBottomSpacer;
+    if (top && tbody.firstElementChild !== top) tbody.prepend(top);
+    if (bottom && tbody.lastElementChild !== bottom) tbody.append(bottom);
+
+    const viewport = this._frameEl!.clientHeight || rowHeight * 8;
+    const scrollTop = this._frameEl!.scrollTop;
+    // Fewer rows than before (a filter) can leave the scroll position past the end.
+    const start = Math.max(0, Math.min(Math.floor(scrollTop / rowHeight), total - 1) - overscan);
+    const end = Math.min(total, Math.ceil((scrollTop + viewport) / rowHeight) + overscan);
+    if (this._virtualStart === start && this._virtualEnd === end && this._virtualVisibleTotal === total) return;
+    this._virtualStart = start;
+    this._virtualEnd = end;
+    this._virtualVisibleTotal = total;
+    // Also when nothing was scrolled: how many rows fit is known only once the table has its size.
+    if (emitEvent || first > start || first + rows.length < end) this._emitVirtualRange(start, end, total);
+  }
+
+  private _emitVirtualRange(start: number, end: number, total: number) {
+    this.dispatchEvent(
+      new CustomEvent('virtual-range-change', {
+        detail: { start, end: Math.max(start, end - 1), visible: Math.max(0, end - start), total },
+        bubbles: true
+      })
+    );
+  }
+
   private _applyVirtualization(emitEvent: boolean) {
     const virtualize = this.hasAttribute('virtualize');
+    if (!this._isWindowed()) this.style.removeProperty('--ui-data-table-window-row');
     if (!virtualize || !this._frameEl || !this._table) {
       this._clearVirtualization(true);
+      return;
+    }
+
+    if (this._isWindowed()) {
+      this._applyWindow(emitEvent);
       return;
     }
 
@@ -2184,19 +2276,7 @@ export class UIDataTable extends ElementBase {
     this._virtualEnd = end;
     this._virtualVisibleTotal = activeRows.length;
 
-    if (emitEvent) {
-      this.dispatchEvent(
-        new CustomEvent('virtual-range-change', {
-          detail: {
-            start,
-            end: Math.max(start, end - 1),
-            visible: Math.max(0, end - start),
-            total: activeRows.length
-          },
-          bubbles: true
-        })
-      );
-    }
+    if (emitEvent) this._emitVirtualRange(start, end, activeRows.length);
   }
 
   private _updateSummary() {
@@ -2206,6 +2286,10 @@ export class UIDataTable extends ElementBase {
     const filtered = this._filteredRows;
     if (!total || !filtered) {
       summaryEl.textContent = 'No records';
+      return;
+    }
+    if (this._isWindowed()) {
+      summaryEl.textContent = `${total} records`;
       return;
     }
     const start = (this._page - 1) * this._pageSize + 1;
@@ -2501,6 +2585,9 @@ export class UIDataTable extends ElementBase {
     const selectable = this.hasAttribute('selectable');
     const rows = this._bodyRows();
 
+    if (this._isWindowed()) {
+      this._selectedRows = new Set(rows.filter((row) => this._windowSelectedIds.has(row.getAttribute('data-id') || '')));
+    }
     for (const row of Array.from(this._selectedRows)) {
       if (!rows.includes(row)) this._selectedRows.delete(row);
     }
@@ -2553,16 +2640,30 @@ export class UIDataTable extends ElementBase {
     }
   }
 
+  private _setRowSelected(row: HTMLTableRowElement, selected: boolean) {
+    const id = row.getAttribute('data-id');
+    if (selected) this._selectedRows.add(row);
+    else this._selectedRows.delete(row);
+    if (id && selected) this._windowSelectedIds.add(id);
+    else if (id) this._windowSelectedIds.delete(id);
+  }
+
+  private _clearSelectedRows() {
+    this._selectedRows.clear();
+    this._windowSelectedIds.clear();
+  }
+
+  /** With `row-offset`, selected rows that are not in the page now count too. */
+  private _selectedCount(): number {
+    return this._isWindowed() ? this._windowSelectedIds.size : this._selectedRows.size;
+  }
+
   private _toggleRowSelection(row: HTMLTableRowElement, additive = false) {
     const multiSelect = additive || this.hasAttribute('multi-select');
     const wasSelected = this._selectedRows.has(row);
 
-    if (!multiSelect) {
-      this._selectedRows.clear();
-    }
-
-    if (wasSelected && multiSelect) this._selectedRows.delete(row);
-    else this._selectedRows.add(row);
+    if (!multiSelect) this._clearSelectedRows();
+    this._setRowSelected(row, !(wasSelected && multiSelect));
 
     this._syncRowSelectionState();
     this._updateBulkActions();
@@ -2577,7 +2678,7 @@ export class UIDataTable extends ElementBase {
   private _toggleAllRows() {
     const rows = this._selectableRows();
     const allSelected = rows.length > 0 && rows.every((row) => this._selectedRows.has(row));
-    rows.forEach((row) => (allSelected ? this._selectedRows.delete(row) : this._selectedRows.add(row)));
+    rows.forEach((row) => this._setRowSelected(row, !allSelected));
     this._syncRowSelectionState();
     this._updateBulkActions();
     this._emitRowSelect(null);
@@ -2585,16 +2686,20 @@ export class UIDataTable extends ElementBase {
 
   private _emitRowSelect(row: HTMLTableRowElement | null) {
     const rows = this._bodyRows();
-    const selectedIndices = rows.flatMap((r, index) => (this._selectedRows.has(r) ? [index] : []));
+    const windowed = this._isWindowed();
+    const first = windowed ? this._rowOffset() : 0;
+    const selectedIndices = rows.flatMap((r, index) => (this._selectedRows.has(r) ? [first + index] : []));
     const selectedRows = rows.filter((r) => this._selectedRows.has(r)).map((r) => this._rowValues(r));
     // The app's own ids (data-id on each row), so it can act on the records, not on cell text.
-    const selectedIds = rows.filter((r) => this._selectedRows.has(r)).map((r) => r.getAttribute('data-id') || '').filter(Boolean);
+    const selectedIds = windowed
+      ? Array.from(this._windowSelectedIds)
+      : rows.filter((r) => this._selectedRows.has(r)).map((r) => r.getAttribute('data-id') || '').filter(Boolean);
 
     this.dispatchEvent(
       new CustomEvent('row-select', {
         detail: {
-          index: row ? rows.indexOf(row) : -1,
-          selected: row ? this._selectedRows.has(row) : this._selectedRows.size > 0,
+          index: row ? first + rows.indexOf(row) : -1,
+          selected: row ? this._selectedRows.has(row) : this._selectedCount() > 0,
           indices: selectedIndices,
           rows: selectedRows,
           ids: selectedIds,
@@ -2740,9 +2845,9 @@ export class UIDataTable extends ElementBase {
     const target = pathTarget || (event.target as HTMLElement);
     const clearBtn = target.closest('.bulk-clear');
     if (clearBtn) {
-      const count = this._selectedRows.size;
+      const count = this._selectedCount();
       if (count > 0) {
-        this._selectedRows.clear();
+        this._clearSelectedRows();
         this._syncRowSelectionState();
         this._updateBulkActions();
         this.dispatchEvent(new CustomEvent('bulk-clear', { detail: { count, page: this._page }, bubbles: true }));
@@ -2862,9 +2967,9 @@ export class UIDataTable extends ElementBase {
     const key = event.key;
     const target = event.target as HTMLElement;
 
-    if (key === 'Escape' && this._selectedRows.size) {
-      const count = this._selectedRows.size;
-      this._selectedRows.clear();
+    if (key === 'Escape' && this._selectedCount()) {
+      const count = this._selectedCount();
+      this._clearSelectedRows();
       this._syncRowSelectionState();
       this._updateBulkActions();
       this.dispatchEvent(new CustomEvent('bulk-clear', { detail: { count, page: this._page }, bubbles: true }));
@@ -2983,7 +3088,7 @@ export class UIDataTable extends ElementBase {
     if (!bulk) return;
 
     const selectable = this.hasAttribute('selectable');
-    const selectedCount = this._selectedRows.size;
+    const selectedCount = this._selectedCount();
     const shouldShow = selectable && selectedCount > 0;
     if (!shouldShow) {
       bulk.setAttribute('hidden', '');

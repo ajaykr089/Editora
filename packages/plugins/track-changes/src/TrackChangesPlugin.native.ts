@@ -2459,37 +2459,6 @@ function ensureStylesInjected(): void {
       caret-color: currentColor;
     }
 
-    .rte-toolbar-group-items.track-changes,
-    .editora-toolbar-group-items.track-changes {
-      display: flex;
-      border: 1px solid #ccc;
-      border-radius: 3px;
-      background: #fff;
-    }
-    .rte-toolbar-group-items.track-changes .rte-toolbar-button,
-    .editora-toolbar-group-items.track-changes .editora-toolbar-button {
-      border: none;
-      border-radius: 0px; 
-    }
-    .rte-toolbar-group-items.track-changes .rte-toolbar-button,
-    .editora-toolbar-group-items.track-changes .editora-toolbar-button {
-      border-right: 1px solid #ccc;
-    }
-    .rte-toolbar-group-items.track-changes .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.track-changes .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-
-    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-toolbar-group-items.track-changes,
-    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .editora-toolbar-group-items.track-changes {
-      border-color: var(--editora-page-field-border, #566275);
-    }
-
-    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-toolbar-group-items.track-changes .rte-toolbar-button,
-    :is([data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .editora-toolbar-group-items.track-changes .editora-toolbar-button {
-      border-right-color: var(--editora-page-field-border, #566275);
-    }
-
     .rte-track-insert[data-track-change="insert"],
     .rte-track-delete[data-track-change="delete"] {
       cursor: pointer;
@@ -2596,10 +2565,6 @@ function ensureStylesInjected(): void {
     .rte-track-card--dark .rte-track-card__button--accept { border-color: #15803d; background: #15803d; color: #ffffff; }
     .rte-track-card--dark .rte-track-card__button:focus-visible { outline-color: #60a5fa; }
 
-    .rte-toolbar-button[data-command="toggleTrackChanges"].active,
-    .editora-toolbar-button[data-command="toggleTrackChanges"].active {
-      background-color: #ccc;
-    }
   `;
 
   document.head.appendChild(style);

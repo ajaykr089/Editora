@@ -3,7 +3,7 @@
 import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
 import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
 import { deflate } from './compress.js';
-import { FontSet, type FontOptions, type StandardFamily } from './fonts.js';
+import { FontSet, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
 import { drawLine, drawPlaced, layoutDocument, slug, type Heading } from './layout.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
@@ -282,6 +282,16 @@ function listMissing(missing: Set<string>): string {
   return chars.length > 12 ? `${shown.join(' ')} and ${chars.length - 12} more` : shown.join(' ');
 }
 
+/** Every string that may end up on a page. */
+function* allText(value: unknown, options?: PdfOptions): Iterable<string> {
+  if (typeof value === 'string') yield value;
+  else if (Array.isArray(value)) for (const item of value) yield* allText(item);
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) if (key !== 'src' && key !== 'href') yield* allText(item);
+  }
+  for (const text of [options?.header, options?.footer]) if (text && typeof text !== 'function') yield* allText(text);
+}
+
 export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions = {}): Promise<PdfResult> {
   const page = typeof options.page === 'object' ? options.page : PAGES[options.page ?? 'letter'];
   if (!(page.width > 0 && page.height > 0)) throw new RangeError('page width and height must be positive numbers of points');
@@ -296,7 +306,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const fontSize = options.fontSize ?? 11;
   if (!(fontSize > 0)) throw new RangeError('fontSize must be a positive number');
 
-  const fonts = new FontSet(options.font ?? 'Helvetica', options.fonts);
+  const fonts = new FontSet(options.font ?? 'Helvetica', await withLoadedFonts(allText(doc, options), options.font, options.fonts));
   const root = new StructElem('Document', null);
   const { images, problems } = await loadImages(doc.children, options);
   const headings: Heading[] = [];
@@ -442,7 +452,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
 
   if (fonts.missing.size) {
     const which = options.fonts ? 'the fonts' : 'the standard PDF fonts';
-    report.warn(`Characters ${which} cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ${listMissing(fonts.missing)}`);
+    report.warn(`Characters ${which} cannot show were replaced by "?" (pass a font that has them in fonts.fallback, or fonts.load): ${listMissing(fonts.missing)}`);
   }
   if (fonts.replaced.size) {
     report.warn(`Text in ${Array.from(fonts.replaced).join(', ')} was written in ${options.fonts?.body ? 'the body font' : 'the closest standard font'}`);

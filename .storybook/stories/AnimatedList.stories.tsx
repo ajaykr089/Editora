@@ -218,7 +218,7 @@ export const VariantGallery = () => (
       title="Compare visual treatments"
       description="Each card keeps the same list content and only changes the surface and reveal style."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           { label: 'Surface', variant: 'surface', tone: 'brand', effect: 'fade-up', animation: 'smooth' },
           { label: 'Soft', variant: 'soft', tone: 'success', effect: 'slide-left', animation: 'calm' },
@@ -266,7 +266,7 @@ export const VariantGallery = () => (
       title="Compare motion profiles"
       description="The same list can feel restrained, editorial, product-like, or playful by switching the motion preset instead of changing the content."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           {
             label: 'Calm',
@@ -342,7 +342,7 @@ export const MotionGallery = () => (
       title="Same content, different energy"
       description="Each column uses the same feed copy and a different motion profile so you can compare timing, overshoot, and pacing directly."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
         {[
           { label: 'Calm / float-up', animation: 'calm', effect: 'float-up', tone: 'neutral' },
           { label: 'Smooth / blur-in', animation: 'smooth', effect: 'blur-in', tone: 'info' },

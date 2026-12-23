@@ -37,22 +37,7 @@ function selectedText(editor: HTMLElement, range: Range): Text[] {
   });
 }
 
-/** `false` when nothing is selected in an editor that can be edited, or the value is not one the style can have. */
-export function applyInlineStyle(property: string, value: string): boolean {
-  const selection = activeSelection();
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
-  const range = selection.getRangeAt(0);
-  const common = range.commonAncestorContainer;
-  const editor = (common instanceof HTMLElement ? common : common.parentElement)?.closest<HTMLElement>('.rte-content, .editora-content');
-  if (!editor || editor.getAttribute('contenteditable') === 'false') return false;
-  const sample = document.createElement('span');
-  sample.style.setProperty(property, value);
-  if (!sample.style.getPropertyValue(property)) return false;
-
-  const beforeHTML = editor.innerHTML;
-  const nodes = selectedText(editor, range);
-  if (nodes.length === 0) return false;
-
+function giveStyle(editor: HTMLElement, nodes: Text[], sample: HTMLElement, property: string, value: string): void {
   const spans = nodes.map((node) => {
     const parent = node.parentElement!;
     const span = styleOnly(parent) && onlyText(parent, node) ? parent : (sample.cloneNode() as HTMLElement);
@@ -90,6 +75,69 @@ export function applyInlineStyle(property: string, value: string): boolean {
     span.remove();
     spans[index] = previous;
   });
+}
+
+/** Inline elements a style can sit on. A paragraph's own style is the paragraph's, not these words'. */
+const INLINE = /^(SPAN|FONT|MARK|A|B|STRONG|I|EM|U|INS|S|STRIKE|DEL|SUB|SUP|SMALL|CODE)$/;
+
+/** Takes `property` off `node` alone: what surrounds it in the elements that carry the style keeps it. */
+function clearStyle(editor: HTMLElement, node: Text, property: string): void {
+  const carries = (element: HTMLElement) =>
+    INLINE.test(element.tagName) &&
+    (!!element.style.getPropertyValue(property) ||
+      (property === 'background-color' && element.tagName === 'MARK') ||
+      (property === 'color' && element.tagName === 'FONT' && element.hasAttribute('color')));
+  const cutOff = (element: HTMLElement, side: 'before' | 'after') => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    if (side === 'before') range.setEndBefore(node);
+    else range.setStartAfter(node);
+    const contents = range.cloneContents();
+    if (!contents.textContent && !contents.querySelector('img, br, [contenteditable]')) return;
+    const rest = element.cloneNode() as HTMLElement;
+    rest.removeAttribute('id');
+    rest.append(range.extractContents());
+    element[side](rest);
+  };
+  for (let element = node.parentElement; element && element !== editor; ) {
+    const parent: HTMLElement | null = element.parentElement;
+    if (carries(element)) {
+      cutOff(element, 'before');
+      cutOff(element, 'after');
+      element.style.removeProperty(property);
+      if (property === 'color') element.removeAttribute('color');
+      if (!element.getAttribute('style')) element.removeAttribute('style');
+      if (element.tagName === 'SPAN') element.classList.remove('rte-text-color', 'rte-bg-color');
+      if (!element.getAttribute('class')) element.removeAttribute('class');
+      if (/^(SPAN|MARK|FONT)$/.test(element.tagName) && !element.attributes.length) {
+        element.replaceWith(...Array.from(element.childNodes));
+      }
+    }
+    element = parent;
+  }
+}
+
+/**
+ * `false` when nothing is selected in an editor that can be edited, or the value is not one the style can have.
+ * An empty value takes the style off the selected words.
+ */
+export function applyInlineStyle(property: string, value: string): boolean {
+  const selection = activeSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
+  const range = selection.getRangeAt(0);
+  const common = range.commonAncestorContainer;
+  const editor = (common instanceof HTMLElement ? common : common.parentElement)?.closest<HTMLElement>('.rte-content, .editora-content');
+  if (!editor || editor.getAttribute('contenteditable') === 'false') return false;
+  const sample = document.createElement('span');
+  sample.style.setProperty(property, value);
+  if (value && !sample.style.getPropertyValue(property)) return false;
+
+  const beforeHTML = editor.innerHTML;
+  const nodes = selectedText(editor, range);
+  if (nodes.length === 0) return false;
+
+  if (value) giveStyle(editor, nodes, sample, property, value);
+  else nodes.forEach((node) => clearStyle(editor, node, property));
 
   const last = nodes[nodes.length - 1];
   range.setStart(nodes[0], 0);

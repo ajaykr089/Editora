@@ -1,5 +1,22 @@
 # @editora/text-color
 
+## 1.1.0
+
+### Minor Changes
+
+- 1b5c12c: The text colour and highlight pickers offer 32 named colours in four tones instead of 12 plain ones, the colours used
+  last, and a field for any hex colour. "Automatic" and "No highlight" take a colour off again, also from part of a coloured
+  run. The grid works with the arrow keys and says which colour the text has.
+
+### Patch Changes
+
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/core@1.8.0
+
 ## 1.0.11
 
 ### Patch Changes

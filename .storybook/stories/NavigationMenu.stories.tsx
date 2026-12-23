@@ -165,6 +165,7 @@ const sectionBodyStyle: React.CSSProperties = {
 const galleryFrameStyle: React.CSSProperties = {
   position: 'relative',
   display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   justifyItems: 'center',
   alignItems: 'start',
   minHeight: 520,
@@ -338,9 +339,9 @@ export const SizeGallery: Story = {
       title="Small, medium, large"
       description="The size prop affects trigger rhythm and viewport padding so the menu can sit comfortably inside compact tools or spacious landing sections."
     >
-      <div style={{ display: 'grid', gap: 22 }}>
+      <div style={{ display: 'grid', gap: 22, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {(['sm', 'md', 'lg'] as const).map((size) => (
-          <div key={size} style={{ display: 'grid', gap: 10 }}>
+          <div key={size} style={{ display: 'grid', gap: 10, gridTemplateColumns: 'minmax(0, 1fr)' }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--ui-color-muted, #475569)', textTransform: 'capitalize' }}>{size}</div>
             <GalleryNavigationPreview size={size} frameStyle={compactGalleryFrameStyle} />
           </div>

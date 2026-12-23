@@ -1,5 +1,11 @@
 # create-editora
 
+## 0.1.2
+
+### Patch Changes
+
+- 5354a85: The tests of a new Express app pass: one of them read a label in the editor's code as an import.
+
 ## 0.1.1
 
 ### Patch Changes

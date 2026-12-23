@@ -515,3 +515,26 @@ describe('storage', () => {
     }
   });
 });
+
+describe('a database that was away', () => {
+  it('opens the document once the database is back, while clients keep trying', async () => {
+    await server.close();
+    const kept = memoryStorage();
+    let away = true;
+    await start({
+      secret: SECRET,
+      storage: { load: (room) => (away ? Promise.reject(new Error('connection refused')) : kept.load(room)), store: (room, state) => kept.store(room, state) }
+    });
+    const provider = new WebsocketProvider(url, 'doc', new Y.Doc(), { WebSocketPolyfill: WebSocket as never, params: { token: await token('editor', 'Ed') } });
+    open.push(provider);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(provider.synced).toBe(false);
+    away = false;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('never synced')), 9000);
+      provider.on('sync', (synced: boolean) => {
+        if (synced) resolve(clearTimeout(timer) as undefined);
+      });
+    });
+  }, 15000);
+});

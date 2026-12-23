@@ -36,10 +36,26 @@ process.on('exit', () => {
   for (const dir of projects.values()) fs.rmSync(path.dirname(dir), { recursive: true, force: true });
 });
 
+// Commands whose output or success depends on more than the sample project (installed versions, files copied before, your
+// registry). Here they only have to say what is missing; packages/cli's own tests cover what they do with it.
+const NEEDS = [
+  [/ (diff|update)\b/, /nothing has been copied with --copy yet/],
+  [/ registry build /, /is not a folder/],
+  [/ upgrade$/, /nothing to upgrade|is on its latest release/],
+  [/ doctor$/, /Editora doctor/],
+  [/ theme --brand /, /Writing the theme needs @editora\/ui-core/],
+  [/--registry https:\/\/acme\.example\.com/, /Could not copy: .*acme\.example\.com/],
+];
+const missing = (command) => NEEDS.find(([pattern]) => pattern.test(command.replace(/ --dry-run$/, '')))?.[1];
+
+// In the README, a line with only "..." stands for output left out.
+const matches = (real, shown) =>
+  new RegExp(`^${shown.split('\n').map((line) => line === '...' ? '[^]*' : line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\n')}$`).test(real);
+
 // What the README calls the command, run as the local copy in the sample project. The user agent is cleared, as it is
 // when run by npx.
 export function runCommand(command, { lockfile = 'package-lock.json' } = {}) {
-  const local = command.replace(/^npx @editora\/cli\b/, `node "${bin}"`).replace(/^editora\b/, `node "${bin}"`);
+  const local = command.replace(/^npx @editora\/cli\b(@latest)?/, `node "${bin}"`).replace(/^editora\b/, `node "${bin}"`);
   const env = { ...process.env };
   delete env.npm_config_user_agent;
   return spawnSync('/bin/sh', ['-c', `${local} 2>&1`], { encoding: 'utf8', env, cwd: sampleProject(lockfile) });
@@ -58,7 +74,10 @@ export function checkCli({ ok, fail }) {
       const command = first.slice(2).trim();
       const result = runCommand(command);
       const real = clean(result.stdout);
-      if (real === clean(rest.join('\n'))) {
+      if (missing(command)) {
+        if (missing(command).test(real)) ok(`$ ${command} (says what it needs)`);
+        else fail(`$ ${command}: does not say what it needs\n${real}`);
+      } else if (matches(real, clean(rest.join('\n')))) {
         shown++;
         ok(`$ ${command}`);
       } else {
@@ -74,7 +93,13 @@ export function checkCli({ ok, fail }) {
       const line = raw.replace(/\s+#.*$/, '').trim();
       if (!/^(npx @editora\/cli|editora)\b/.test(line)) continue;
       const safe = /--(dry-run|help|version)\b/.test(line) ? line : `${line} --dry-run`;
-      const result = runCommand(safe);
+      // The copied source comes from this checkout: the published commit may not have these files yet.
+      const result = runCommand(/ --copy\b/.test(safe) && !/--registry/.test(safe) ? `${safe} --source "${root}"` : safe);
+      if (missing(line)) {
+        if (missing(line).test(result.stdout)) ok(`${line} (says what it needs)`);
+        else fail(`${line}: does not say what it needs\n${clean(result.stdout)}`);
+        continue;
+      }
       // `init` with no names asks what to set up; here, with no terminal, it lists the choices and exits with 1.
       if (/^(npx @editora\/cli|editora) init$/.test(line)) {
         if (/What do you want to set up\?/.test(result.stdout)) ok(line);

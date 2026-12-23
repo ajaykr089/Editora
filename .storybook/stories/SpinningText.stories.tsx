@@ -45,14 +45,14 @@ const meta: Meta<typeof SpinningText> = {
   title: 'UI/SpinningText',
   component: SpinningText,
   args: {
-    text: 'Editora launch systems editorial motion',
+    text: 'Editora launch systems',
     repeat: 2,
     separator: ' • ',
     speed: 4,
     direction: 'clockwise',
     variant: 'glass',
     tone: 'brand',
-    size: 'xl',
+    size: 'lg',
     elevation: 'high',
     pauseOnHover: true,
     pauseOnFocus: true,
@@ -149,7 +149,7 @@ export const EditorialSeal = () => (
       title="Launch badge treatment"
       description="These examples lean into a premium editorial look: large radius, stronger tracking, and rich center imagery instead of plain initials."
     >
-      <Grid style={{ gap: 22, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 22, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           {
             title: 'Publish window',
@@ -210,7 +210,7 @@ export const VariantGallery = () => (
       title="Comparative gallery"
       description="Each card keeps the same structure but changes the motion tone, surface, and center content so it is easy to judge what belongs in a real product surface."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
         {[
           { label: 'Default', variant: 'default', tone: 'brand', icon: <SparklesIcon size={28} /> },
           { label: 'Soft', variant: 'soft', tone: 'success', icon: <ShieldIcon size={28} /> },

@@ -3144,6 +3144,9 @@
               "name": "--ui-badge-color"
             },
             {
+              "name": "--ui-badge-color-mix"
+            },
+            {
               "name": "--ui-badge-dot-color"
             },
             {
@@ -8005,6 +8008,13 @@
               "type": {
                 "text": "number"
               }
+            },
+            {
+              "name": "row-offset",
+              "type": {
+                "text": "number"
+              },
+              "description": "With `virtualize`, `serverSide` and `totalRows`: where in the whole the first of the rows passed in is (0-based). The table makes room for the rows that are not there, and `onVirtualRangeChange` says which to pass in as it is scrolled. `useVirtualRows` does this for rows held in memory."
             },
             {
               "name": "selectable",

@@ -27,65 +27,7 @@ const EDITOR_PLUGINS = Symbol.for('editora.plugins');
 const LOOK_FOR_EDITOR = [0, 50, 200, 600, 1500, 4000];
 
 const CSS = `
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
-      display: flex;
-      border: 1px solid #ccc;
-      border-radius: 3px;
-      background: #fff;
-    }
 
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button,
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-button {
-      border: none;
-      border-radius: 0;
-      border-right: 1px solid #ccc;
-    }
-
-    .rte-toolbar-button[data-command="toggleApprovalWorkflowPanel"].active,
-    .editora-toolbar-button[data-command="toggleApprovalWorkflowPanel"].active,
-    .rte-toolbar-button[data-command="reopenDraft"].active,
-    .editora-toolbar-button[data-command="reopenDraft"].active {
-      background-color: #ccc;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleApprovalWorkflowPanel"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleApprovalWorkflowPanel"].active,
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="reopenDraft"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="reopenDraft"].active {
-      background: linear-gradient(180deg, #5eaaf6 0%, #4a95de 100%);
-    }
-
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-item:last-child .editora-toolbar-button,
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
-      border-color: var(--editora-page-field-border, #566275);
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-button svg
-    {
-      fill: none;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button
-    {
-      border-color: #566275;
-    }
     .rte-approval-locked-editor { box-shadow: inset 0 3px 0 #2f9e55; }
   ${PANEL_CSS}
 `;

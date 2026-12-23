@@ -1,6 +1,6 @@
 {
   "name": "@editora/comments",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Comments plugin for Rich Text Editor - Inline threaded comments with side panel",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -26,8 +26,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0",
-    "@editora/toast": "^2.2.1"
+    "@editora/core": "^1.8.0",
+    "@editora/toast": "^2.2.3"
   },
   "devDependencies": {
     "react": "^18.2.0",

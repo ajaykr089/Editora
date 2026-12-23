@@ -1,5 +1,39 @@
 # Change Log
 
+## 1.5.0
+
+### Minor Changes
+
+- cedf4da: The editor toolbar is flat: buttons have no box of their own, a thin line separates the groups, and the button that is on
+  has a tint of the theme's main colour. This is the default look of the React editor and of the web component, in the
+  light, dark and acme themes. The comments icons are drawn as outlines like the others, and plugins no longer draw their
+  own frame around their buttons.
+
+  The status bar is as wide as the editor when a side panel is open, the React editor has its bottom border with the status
+  bar on, and the web component shows its counts from the start, not only after the first click.
+
+  If your CSS relied on the boxes around toolbar buttons, look at your editor before you ship.
+
+### Patch Changes
+
+- ac45762: The status bar counts words and lines correctly. The last word of a paragraph and the first of the next were counted as
+  one word, the caret was always on "Ln 1", and nested blocks counted as extra lines. Chinese and Japanese text is counted
+  by character. New `getContentText()` returns a document's text with a line end between its blocks.
+- dcaf7a1: A toolbar button works before anyone has clicked into the text: the command runs at the end of the document. Insert table,
+  for one, did nothing until the editor had a caret.
+- Updated dependencies [1b5c12c]
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [b0a88ba]
+- Updated dependencies [ff8829a]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/plugins@1.10.0
+  - @editora/core@1.8.0
+  - @editora/themes@1.2.0
+  - @editora/light-code-editor@1.2.5
+
 ## 1.4.0
 
 ### Minor Changes

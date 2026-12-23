@@ -1,5 +1,28 @@
 # Change Log
 
+## 1.8.0
+
+### Minor Changes
+
+- ac45762: The status bar counts words and lines correctly. The last word of a paragraph and the first of the next were counted as
+  one word, the caret was always on "Ln 1", and nested blocks counted as extra lines. Chinese and Japanese text is counted
+  by character. New `getContentText()` returns a document's text with a line end between its blocks.
+- cedf4da: The editor toolbar is flat: buttons have no box of their own, a thin line separates the groups, and the button that is on
+  has a tint of the theme's main colour. This is the default look of the React editor and of the web component, in the
+  light, dark and acme themes. The comments icons are drawn as outlines like the others, and plugins no longer draw their
+  own frame around their buttons.
+
+  The status bar is as wide as the editor when a side panel is open, the React editor has its bottom border with the status
+  bar on, and the web component shows its counts from the start, not only after the first click.
+
+  If your CSS relied on the boxes around toolbar buttons, look at your editor before you ship.
+
+### Patch Changes
+
+- 70c09a9: The `<editora-editor>` element is defined as soon as the package is imported. Calling `editor.setConfig()` right after the import, as the READMEs show, threw "setConfig is not a function".
+- 70c09a9: An editor created from script keeps its content when `setConfig()` is called right after it is added to the page. The content was lost.
+- 0d8960d: Links are readable in the dark theme, also those not made with the editor. A page's own margin on `button` no longer pushes the toolbar's buttons out of line.
+
 ## 1.7.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.6.1
+
+### Patch Changes
+
+- 51f3773: The examples in the READMEs work as written again. The CDN import map lacked `@editora/icons/renderer`, so a page made
+  from it registered no component at all: add that line if you copied the map. Links in the `@editora/ui-react` README
+  pointed at a placeholder.
+
 ## 1.6.0
 
 ### Minor Changes

@@ -56,7 +56,7 @@ export const ScaleParity = () => (
         4px spacing rhythm + consistent radius/typography/elevation across all primitives.
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 }}>
         <Swatch label="Space XS" value="4px" />
         <Swatch label="Space SM" value="8px" />
         <Swatch label="Space MD" value="12px" />
@@ -67,7 +67,7 @@ export const ScaleParity = () => (
         <Swatch label="Radius" value="10px" />
       </Grid>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
         <Box style={{ border: '1px solid var(--ui-color-border)', borderRadius: 'var(--ui-radius)', background: 'var(--ui-color-surface)', boxShadow: 'var(--ui-shadow-sm)', padding: 12, display: 'grid', gap: 8 }}>
           <Box style={{ fontWeight: 600 }}>Tokenized Card</Box>
           <Box style={{ color: 'var(--ui-color-muted)', fontSize: 13 }}>Spacing, border, shadow, and typography all come from tokens.</Box>

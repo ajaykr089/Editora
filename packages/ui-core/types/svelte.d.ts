@@ -775,7 +775,7 @@ declare module 'svelte/elements' {
       /** Width of the label column (a CSS length; a number is px). Default 10rem. */
       'label-width'?: number | `${number}` | string | true | null;
     };
-    'ui-data-table': Omit<HTMLAttributes<HTMLElement>, 'aggregate-label' | 'bordered' | 'bulk-actions-label' | 'bulk-clear-label' | 'column-order' | 'compact' | 'draggable-columns' | 'elevation' | 'empty-text' | 'filter-column' | 'filter-query' | 'filters' | 'headless' | 'hidden-columns' | 'hide-summary' | 'hover' | 'loading' | 'multi-select' | 'overscan' | 'page' | 'page-size' | 'pagination-id' | 'pin-columns' | 'resizable-columns' | 'row-height' | 'selectable' | 'server-side' | 'shape' | 'sortable' | 'state' | 'state-text' | 'sticky-footer' | 'sticky-header' | 'striped' | 'total-rows' | 'variant' | 'virtualize'> & {
+    'ui-data-table': Omit<HTMLAttributes<HTMLElement>, 'aggregate-label' | 'bordered' | 'bulk-actions-label' | 'bulk-clear-label' | 'column-order' | 'compact' | 'draggable-columns' | 'elevation' | 'empty-text' | 'filter-column' | 'filter-query' | 'filters' | 'headless' | 'hidden-columns' | 'hide-summary' | 'hover' | 'loading' | 'multi-select' | 'overscan' | 'page' | 'page-size' | 'pagination-id' | 'pin-columns' | 'resizable-columns' | 'row-height' | 'row-offset' | 'selectable' | 'server-side' | 'shape' | 'sortable' | 'state' | 'state-text' | 'sticky-footer' | 'sticky-header' | 'striped' | 'total-rows' | 'variant' | 'virtualize'> & {
       /** Text in the footer totals row's label cell (columns with `data-aggregate` on their header). Default `'Total'`. */
       'aggregate-label'?: string | true | null;
       bordered?: boolean | '' | 'true' | 'false' | null;
@@ -803,6 +803,8 @@ declare module 'svelte/elements' {
       'pin-columns'?: string | true | null;
       'resizable-columns'?: boolean | '' | 'true' | 'false' | null;
       'row-height'?: number | `${number}` | null;
+      /** With `virtualize`, `serverSide` and `totalRows`: where in the whole the first of the rows passed in is (0-based). The table makes room for the rows that are not there, and `onVirtualRangeChange` says which to pass in as it is scrolled. `useVirtualRows` does this for rows held in memory. */
+      'row-offset'?: number | `${number}` | null;
       selectable?: boolean | '' | 'true' | 'false' | null;
       /** The rows passed in are the current page, already sorted and filtered by the server: the table shows them as they are and still reports sort, filter and page changes for you to fetch the next set. Use with `totalRows`. */
       'server-side'?: boolean | '' | 'true' | 'false' | null;

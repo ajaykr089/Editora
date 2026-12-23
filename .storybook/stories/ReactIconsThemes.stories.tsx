@@ -97,7 +97,7 @@ function Section({
 function DarkThemeExamples(): React.ReactElement {
   return (
     <IconProvider value={{ size: 26, strokeWidth: 1.75, absoluteStrokeWidth: true }}>
-      <Grid columns="repeat(auto-fit, minmax(220px, 1fr))" gap="16px">
+      <Grid columns="repeat(auto-fit, minmax(min(220px, 100%), 1fr))" gap="16px">
         <Box style={darkCardStyle}>
           <div style={iconRowStyle}>
             <LogoGithubIcon color="#f8fafc" ariaLabel="GitHub on dark surface" />
@@ -146,7 +146,7 @@ function DarkThemeExamples(): React.ReactElement {
 function ColoredIconExamples(): React.ReactElement {
   return (
     <IconProvider value={{ size: 28, strokeWidth: 1.75, absoluteStrokeWidth: true }}>
-      <Grid columns="repeat(auto-fit, minmax(220px, 1fr))" gap="16px">
+      <Grid columns="repeat(auto-fit, minmax(min(220px, 100%), 1fr))" gap="16px">
         <Box style={colorCardStyle}>
           <div style={iconRowStyle}>
             <CheckCircleIcon color="#16a34a" ariaLabel="Green check icon" />
@@ -212,7 +212,7 @@ function WeightVariationExamples(): React.ReactElement {
   };
 
   return (
-    <Grid columns="repeat(auto-fit, minmax(220px, 1fr))" gap="16px">
+    <Grid columns="repeat(auto-fit, minmax(min(220px, 100%), 1fr))" gap="16px">
       <IconProvider value={{ size: 28, iconWeight: 'thin', absoluteStrokeWidth: true }}>
         <Box style={cardStyle}>
           <div style={iconRowStyle}>

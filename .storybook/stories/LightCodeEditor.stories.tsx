@@ -2193,6 +2193,8 @@ export const FeatureShowcase: Story = {
         {/* Tab Navigation */}
         <Flex style={{
           display: "flex",
+          flexShrink: 0,
+          overflowX: "auto",
           borderBottom: "1px solid #ddd",
           backgroundColor: "var(--ui-color-surface, #f8f9fa)",
           padding: "0 20px"
@@ -2202,6 +2204,7 @@ export const FeatureShowcase: Story = {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               style={{
+                flexShrink: 0,
                 padding: "15px 20px",
                 border: "none",
                 backgroundColor: activeTab === tab.id ? "white" : "transparent",

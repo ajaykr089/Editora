@@ -1,5 +1,34 @@
 # Change Log
 
+## 1.10.0
+
+### Minor Changes
+
+- 1b5c12c: The text colour and highlight pickers offer 32 named colours in four tones instead of 12 plain ones, the colours used
+  last, and a field for any hex colour. "Automatic" and "No highlight" take a colour off again, also from part of a coloured
+  run. The grid works with the arrow keys and says which colour the text has.
+- cedf4da: The editor toolbar is flat: buttons have no box of their own, a thin line separates the groups, and the button that is on
+  has a tint of the theme's main colour. This is the default look of the React editor and of the web component, in the
+  light, dark and acme themes. The comments icons are drawn as outlines like the others, and plugins no longer draw their
+  own frame around their buttons.
+
+  The status bar is as wide as the editor when a side panel is open, the React editor has its bottom border with the status
+  bar on, and the web component shows its counts from the start, not only after the first click.
+
+  If your CSS relied on the boxes around toolbar buttons, look at your editor before you ship.
+
+### Patch Changes
+
+- b0a88ba: Badges are flat, as the rest of the library: in the dark theme they had a white sheen. Their text now reads at 4.5:1 or better in every theme: amber and warning badges had 4.1:1, solid neutral ones 2.1:1. The markdown editor's heading menu has the same arrow as the other toolbars. A selected picture keeps its colours; the browser laid its blue selection over it.
+- Updated dependencies [70c09a9]
+- Updated dependencies [70c09a9]
+- Updated dependencies [0d8960d]
+- Updated dependencies [ff8829a]
+- Updated dependencies [ac45762]
+- Updated dependencies [cedf4da]
+  - @editora/core@1.8.0
+  - @editora/light-code-editor@1.2.5
+
 ## 1.9.0
 
 ### Minor Changes

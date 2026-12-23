@@ -104,6 +104,7 @@ $ npx @editora/cli add editor --write
 Added to src/main.tsx:
   + import '@editora/themes/themes/default.css';
   + import '@editora/plugins/styles.css';
+...
 ```
 
 It finds the entry file the same way the next steps do: `src/main.tsx` and the like for Vite and Create React App,
@@ -165,6 +166,9 @@ and searches them:
 $ npx @editora/cli list date
 UI components  from @editora/ui-react, add any of them by name
   date-field  date-picker  date-range-picker  date-range-time-picker  date-time-picker
+
+Blocks (copied into your project)
+  block-post-editor   A CMS post editor: title, slug, excerpt and body, with status, publish date and tags beside them.
 ```
 
 How names are read:

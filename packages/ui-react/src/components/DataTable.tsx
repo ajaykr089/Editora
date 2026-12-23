@@ -221,6 +221,12 @@ export type DataTableProps = React.HTMLAttributes<HTMLElement> & {
   serverSide?: boolean;
   /** With `serverSide`: the number of rows in the whole result, for the summary and paging. */
   totalRows?: number;
+  /**
+   * With `virtualize`, `serverSide` and `totalRows`: where in the whole the first of the rows passed in is (0-based).
+   * The table makes room for the rows that are not there, and `onVirtualRangeChange` says which to pass in as it is
+   * scrolled. `useVirtualRows` does this for rows held in memory.
+   */
+  rowOffset?: number;
   /** Columns to hide, by key (`data-key` or header text) or 0-based index. */
   hiddenColumns?: Array<string | number>;
   /**
@@ -284,6 +290,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
     overscan,
     serverSide,
     totalRows,
+    rowOffset,
     hiddenColumns,
     onNavigate,
     onSortChange,
@@ -465,6 +472,7 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
       ...(typeof overscan === 'number' && Number.isFinite(overscan) ? { overscan: String(overscan) } : {}),
       ...(serverSide ? { 'server-side': '' } : {}),
       ...(typeof totalRows === 'number' && Number.isFinite(totalRows) ? { 'total-rows': String(totalRows) } : {}),
+      ...(typeof rowOffset === 'number' && Number.isFinite(rowOffset) ? { 'row-offset': String(rowOffset) } : {}),
       ...(hiddenColumns && hiddenColumns.length ? { 'hidden-columns': hiddenColumns.map(String).join(',') } : {})
     },
     children
@@ -472,5 +480,43 @@ export const DataTable = React.forwardRef<HTMLElement, DataTableProps>(function 
 });
 
 DataTable.displayName = 'DataTable';
+
+export type UseVirtualRowsOptions = {
+  /** The height of every row in pixels. Default 44. */
+  rowHeight?: number;
+  /** Rows kept ready above and below the ones on screen. Default 6. */
+  overscan?: number;
+};
+
+/**
+ * Only the rows on screen are rendered: for tables of tens of thousands of rows. Sort and filter the data before passing
+ * it in, and give each `<tr>` a `key`, and a `data-id` if rows can be selected.
+ *
+ * ```tsx
+ * const { visibleRows, tableProps } = useVirtualRows(orders);
+ * <DataTable {...tableProps}><table>…<tbody>{visibleRows.map((order) => <tr key={order.id}>…</tr>)}</tbody></table></DataTable>
+ * ```
+ */
+export function useVirtualRows<T>(rows: readonly T[], { rowHeight = 44, overscan = 6 }: UseVirtualRowsOptions = {}) {
+  const [range, setRange] = React.useState({ start: 0, end: 20 + overscan });
+  const onVirtualRangeChange = React.useCallback(({ start, end }: DataTableVirtualRangeChangeDetail) => {
+    setRange((last) => (last.start === start && last.end === end + 1 ? last : { start, end: end + 1 }));
+  }, []);
+  // After a filter there may be fewer rows than where the last range began.
+  const rowOffset = Math.min(range.start, Math.max(0, rows.length - 1));
+  return {
+    visibleRows: rows.slice(rowOffset, Math.max(range.end, rowOffset + 1)),
+    rowOffset,
+    tableProps: {
+      virtualize: true,
+      serverSide: true,
+      totalRows: rows.length,
+      rowOffset,
+      rowHeight,
+      overscan,
+      onVirtualRangeChange
+    }
+  };
+}
 
 export default DataTable;

@@ -43,6 +43,7 @@ const style = `
   .root {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     align-content: start;
     gap: 0;
@@ -52,6 +53,7 @@ const style = `
   .bar {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     width: 100%;
     z-index: 20;
@@ -60,6 +62,9 @@ const style = `
   .list {
     position: relative;
     display: inline-flex;
+    /* On a phone the links go on to a second row rather than off the screen. */
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: var(--ui-nav-gap);
     width: max-content;

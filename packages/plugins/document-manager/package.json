@@ -1,6 +1,6 @@
 {
   "name": "@editora/document-manager",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Document import/export plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@editora/docx": "^0.3.1",
-    "@editora/pdf": "^0.2.0",
+    "@editora/pdf": "^0.3.0",
     "@editora/rich-text-convert": "^0.3.0"
   },
   "devDependencies": {
@@ -40,7 +40,7 @@
     "typescript": "^5.0.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.8.0"
   },
   "exports": {
     "./package.json": "./package.json",

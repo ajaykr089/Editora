@@ -10,7 +10,7 @@ import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { mergeConfig } from '../utils/mergeConfig';
 import { runPluginInitHooks } from '../utils/runPluginInitHooks';
 import { useIsPastHydration } from '../hooks/useIsPastHydration';
-import { getCursorPosition, countLines, calculateTextStats, getSelectionInfo } from '@editora/core';
+import { getContentText, getCursorPosition, calculateTextStats, getSelectionInfo } from '@editora/core';
 
 // Plugin Providers - These are now handled by DynamicProviderWrapper
 // Each plugin can define its own provider through the context property
@@ -300,17 +300,21 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
             return;
           }
 
-          const text = contentEl.textContent || '';
-          const { words, chars } = calculateTextStats(text);
-          const lines = countLines(contentEl);
+          const textLines = getContentText(contentEl).split('\n');
+          const { words } = calculateTextStats(textLines.join('\n'));
+          const chars = textLines.reduce((total, line) => total + line.length, 0);
+          const lines = textLines.length;
 
           let cursorPosition, selectionInfo;
 
           if (rangeInEditor) {
             cursorPosition = getCursorPosition(contentEl, rangeInEditor);
 
-            if (!rangeInEditor.collapsed) {
-              selectionInfo = getSelectionInfo(rangeInEditor, cursorPosition);
+            // A selection with no text in it (from the end of one paragraph to the start of the next) reads as a caret.
+            if (rangeInEditor.toString()) {
+              const end = rangeInEditor.cloneRange();
+              end.collapse(false);
+              selectionInfo = getSelectionInfo(rangeInEditor, cursorPosition, getCursorPosition(contentEl, end));
               cursorPosition = undefined; // Don't show cursor position when text is selected
             }
           }

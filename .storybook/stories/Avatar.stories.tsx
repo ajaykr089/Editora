@@ -191,7 +191,7 @@ export const ClinicalRosterWorkflow: Story = {
           </Flex>
         </Box>
 
-        <Grid style={{ gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+        <Grid style={{ gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
           {clinicians.map((member) => {
             const isActive = member.id === selected;
             return (

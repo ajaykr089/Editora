@@ -1,5 +1,5 @@
 import { ElementBase } from '../ElementBase';
-import { getFocusable, deepActiveElement, composedContains } from '../primitives/focus-scope';
+import { getFocusable, deepActiveElement, composedContains, rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import { closeOverlay, liftToTopLayer } from '../primitives/overlay-motion';
 import { acquireBodyScrollLock, releaseBodyScrollLock } from '../scroll-lock';
 
@@ -679,12 +679,6 @@ function isBrowser(): boolean {
   return typeof window !== 'undefined' && typeof document !== 'undefined';
 }
 
-function getDocumentActiveElement(): HTMLElement | null {
-  if (!isBrowser()) return null;
-  const active = document.activeElement;
-  return active instanceof HTMLElement ? active : null;
-}
-
 function scheduleDeferredFrame(callback: () => void): number {
   if (typeof requestAnimationFrame === 'function') {
     return requestAnimationFrame(() => callback());
@@ -1087,7 +1081,7 @@ export class UIAlertDialog extends ElementBase {
       UIAlertDialog._openStack.push(this);
     }
 
-    this._lastActive = this.headless ? null : getDocumentActiveElement();
+    this._lastActive = this.headless ? null : rememberFocus();
     if (!this.headless) acquireBodyScrollLock();
 
     if (isBrowser() && !this.headless) {
@@ -1146,7 +1140,7 @@ export class UIAlertDialog extends ElementBase {
       this._closeMeta = null;
     }
 
-    const returnFocus = this._lastActive;
+    const returnFocus = focusReturnTarget(this._lastActive);
     this._lastActive = null;
     if (returnFocus && !this._activeHeadless) {
       if (this._restoreFocusFrame) cancelDeferredFrame(this._restoreFocusFrame);
@@ -1178,7 +1172,7 @@ export class UIAlertDialog extends ElementBase {
       return;
     }
 
-    this._lastActive = getDocumentActiveElement();
+    this._lastActive = rememberFocus();
     acquireBodyScrollLock();
     if (isBrowser()) {
       document.addEventListener('focusin', this._onFocusIn as EventListener, true);

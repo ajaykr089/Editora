@@ -257,7 +257,7 @@ function IconGridSection({ section }: { section: LogoSection }): React.ReactElem
   return (
     <Box style={{ marginBottom: 32 }}>
       <div style={sectionTitleStyle}>{formatSectionTitle(section)}</div>
-      <Grid columns={`repeat(${section.columns ?? 4}, minmax(100px, 1fr))`} gap="12px">
+      <Grid columns={`repeat(auto-fill, minmax(max(100px, calc((100% - ${((section.columns ?? 4) - 1) * 12}px) / ${section.columns ?? 4})), 1fr))`} gap="12px">
         {section.items.map((item) => (
           <LogoCard
             key={`${section.title}-${item.name}`}

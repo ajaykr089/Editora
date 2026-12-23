@@ -11,7 +11,7 @@
  * `<room>` is the room's name with encodeURIComponent, so a name with `/` in it is one path segment.
  */
 import { ChangeRefusedError, VersionConflictError, type Room } from './room';
-import { replaceContent, suggestContent, type SuggestionAuthor } from './documents';
+import { ContentError, replaceContent, suggestContent, type SuggestionAuthor } from './documents';
 import type { CollabClaims } from './token';
 
 /** Who an API change is recorded as. Default for `PUT`: `{ id: 'api', name: 'API' }`. */
@@ -167,6 +167,7 @@ export function readBody(text: string): Record<string, unknown> {
 export function apiErrorAnswer(error: unknown): { status: number; body: Record<string, unknown> } {
   if (error instanceof ApiError) return { status: error.status, body: { error: error.message } };
   if (error instanceof VersionConflictError) return { status: 409, body: { error: error.message, version: error.current } };
+  if (error instanceof ContentError) return { status: 400, body: { error: error.message } };
   if (error instanceof ChangeRefusedError) return { status: 422, body: { error: `refused: ${error.reason}` } };
   return { status: 500, body: { error: 'internal error' } };
 }

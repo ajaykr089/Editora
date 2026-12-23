@@ -122,7 +122,7 @@ export const EffectGallery = () => (
       title="Effect matrix"
       description="Each card uses the same component API and only changes the animation effect. This makes it easy to compare motion tone without changing the surrounding composition."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           ['fade-up', 'Ready for release'],
           ['fade-down', 'Visible the moment it matters'],
@@ -300,7 +300,7 @@ export const CustomKeyframes = () => (
       title="Custom motion recipes"
       description="This is the extension point for product teams that already have a motion language. The component handles segmentation, staggering, reduced motion, and playback state while your keyframes define the visual flavor."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         <Card variant="surface" radius={22} style={{ padding: 20, display: 'grid', gap: 14 }}>
           <Card.Description as="div">Custom animation name passed directly with `effect`</Card.Description>
           <AnimatedText
@@ -353,7 +353,7 @@ export const TightFrameRegression = () => (
       title="Constrained layout samples"
       description="Use this story when adjusting typography, animation transforms, or safe-area spacing in the component. It is meant to make clipping regressions obvious."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         <Card variant="surface" radius={24} style={{ overflow: 'hidden', padding: 18, display: 'grid', gap: 12 }}>
           <div style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ui-color-muted, #526175)' }}>
             Gradient hero

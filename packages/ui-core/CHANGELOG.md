@@ -1,5 +1,30 @@
 # Change Log
 
+## 0.14.0
+
+### Minor Changes
+
+- 3bea964: Tables of tens of thousands of rows: with `virtualize`, `server-side`, `total-rows` and the new `row-offset`, only the rows on screen are in the page. The table makes room for the others, asks for rows as it is scrolled, and keeps the selection by `data-id`. In React, `useVirtualRows(rows)` does it for you.
+
+### Patch Changes
+
+- 231b82e: A chart with one line, area or set of bars shows the name of its series in the legend, not a list of its points. A series without a name has no legend. The arrow keys move between the points either way.
+- 8a2006e: Line charts have round points (they were stretched into ovals) and every label is under its point. The legend of a line, area or bar chart with one series shows the colour the chart is drawn in; it used to give every
+  point a colour that was nowhere in the chart. Dock, Animated Beam, Orbiter and Spinning Text no longer make a narrow page
+  scroll sideways: a diagram wider than its place scrolls inside itself, also from the keyboard, and Spinning Text is drawn
+  smaller.
+- b0a88ba: Badges are flat, as the rest of the library: in the dark theme they had a white sheen. Their text now reads at 4.5:1 or better in every theme: amber and warning badges had 4.1:1, solid neutral ones 2.1:1. The markdown editor's heading menu has the same arrow as the other toolbars. A selected picture keeps its colours; the browser laid its blue selection over it.
+- 1809168: Closing a dialog, alert dialog, drawer, popover, menu, colour picker or command palette gives focus back to the
+  `<ui-button>` that opened it. Focus went to the top of the page instead, so a keyboard user lost their place. Calling
+  `focus()` on a component such as `<ui-button>` now focuses the control in it.
+- 51e129c: Vertical tabs put the panel below the tabs on a phone, where it had 36px beside them. A navigation menu that is wider than its place goes on to a second row.
+- 51f3773: The examples in the READMEs work as written again. The CDN import map lacked `@editora/icons/renderer`, so a page made
+  from it registered no component at all: add that line if you copied the map. Links in the `@editora/ui-react` README
+  pointed at a placeholder.
+- 299014c: In a table with a sticky header, headings that can be sorted or resized stay in view too. They scrolled away with the rows.
+- Updated dependencies [51f3773]
+  - @editora/icons@0.3.4
+
 ## 0.13.2
 
 ### Patch Changes

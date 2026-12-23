@@ -91,6 +91,8 @@ const shots = [
     async act(page) {
       await page.click('[data-command="insertMath"]');
       await page.waitForTimeout(500);
+      await page.locator('dialog[open] textarea, [role="dialog"] textarea').first().fill('x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}');
+      await page.waitForTimeout(700);
     },
   },
   {

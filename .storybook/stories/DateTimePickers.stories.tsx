@@ -85,7 +85,7 @@ export const DatePickerEnterpriseStates = () => {
         </Grid>
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '12px' }}>
         <Box variant="elevated" p="14px" radius="lg">
           <Grid gap="8px">
             <Badge tone="info">Default</Badge>
@@ -187,7 +187,7 @@ export const DateRangeEnterpriseStates = () => {
         </Grid>
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '12px' }}>
         <Box variant="elevated" p="14px" radius="lg">
           <Grid gap="8px">
             <Badge tone="info">Two-field default</Badge>
@@ -348,7 +348,7 @@ export const BareAndFooterVariants = () => {
         </Grid>
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '12px' }}>
         <Box variant="elevated" p="14px" radius="lg">
           <Grid gap="8px">
             <Badge tone="info">Date picker: calendar-only</Badge>
@@ -461,7 +461,7 @@ export const Localization = () => {
         </Grid>
       </Box>
 
-      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
+      <Grid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '12px' }}>
         <Box variant="elevated" p="14px" radius="lg">
           <DatePicker
             label="Admission date"

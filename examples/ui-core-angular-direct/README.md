@@ -1,6 +1,6 @@
 # ui-core Direct in Angular
 
-This example shows the recommended pattern for using `@editora/ui-core` directly in Angular without `@editora/ui-angular`.
+This example shows the recommended pattern for using `@editora/ui-core` directly in Angular.
 
 It is a real application-shaped example, but it is not runnable in this workspace because the repo currently does not have the Angular runtime/compiler packages required to bootstrap an Angular app. The files are intended as copy-ready integration guidance for a standard Angular project.
 

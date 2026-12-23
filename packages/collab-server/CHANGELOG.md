@@ -1,5 +1,20 @@
 # @editora/collab-server
 
+## 0.3.0
+
+### Minor Changes
+
+- 02baea4: Installing the server no longer brings in packages with known denial-of-service advisories (GHSA-42h4-gpjh-8xhf,
+  GHSA-qx47-vpjg-465w). The HTML parser it uses is built in, in a patched version, and `linkedom` is no longer a
+  dependency. HTML nested more than 256 levels deep is refused with 400 instead of failing with 500. New exports:
+  `ContentError`, `MAX_CONTENT_DEPTH`.
+
+### Patch Changes
+
+- b009701: While the database cannot be reached, the server waits a few seconds before it closes the connections of a document it could not load. Clients came back several times a second each.
+
+  A document that could not be loaded is loaded again for the next connection. Before, it stayed locked for as long as anyone kept trying, even after the database was back.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,7 @@
 # Production QA Matrix
 
+> Historical record from March 2026: it describes the packages as they were then and is not kept up to date.
+
 Date: March 2, 2026  
 Scope: multi-instance behavior, dark-theme dialogs, spellcheck/comments sidebars, checklist/history undo, plugin bundle entry strategy, SourceView/light-code-editor dialog performance.
 

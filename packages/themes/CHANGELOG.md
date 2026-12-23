@@ -1,5 +1,23 @@
 # Change Log
 
+## 1.2.0
+
+### Minor Changes
+
+- cedf4da: The editor toolbar is flat: buttons have no box of their own, a thin line separates the groups, and the button that is on
+  has a tint of the theme's main colour. This is the default look of the React editor and of the web component, in the
+  light, dark and acme themes. The comments icons are drawn as outlines like the others, and plugins no longer draw their
+  own frame around their buttons.
+
+  The status bar is as wide as the editor when a side panel is open, the React editor has its bottom border with the status
+  bar on, and the web component shows its counts from the start, not only after the first click.
+
+  If your CSS relied on the boxes around toolbar buttons, look at your editor before you ship.
+
+### Patch Changes
+
+- 0d8960d: Links are readable in the dark theme, also those not made with the editor. A page's own margin on `button` no longer pushes the toolbar's buttons out of line.
+
 ## 1.1.7
 
 ### Patch Changes

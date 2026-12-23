@@ -171,4 +171,17 @@ describe('per-block proposals', () => {
     dom.acceptAll();
     expect(Array.from(root.querySelectorAll('p')).map((p) => p.textContent)).toEqual(['Keep this.', 'Added paragraph.']);
   });
+
+  it('gives the document the focus back, with the caret after the reviewed text', () => {
+    const root = editor('<p>Keep this.</p><p>After.</p>');
+    root.tabIndex = 0;
+    const block = root.querySelector<HTMLElement>('p')!;
+    const dom = createDomReview({ root, targets: [{ block, start: 0, end: buildTextMap(block).text.length }] });
+    dom.review.finish(['Keep that.']);
+    document.querySelector<HTMLElement>('.air-bar button:not([hidden])')!.focus();
+    dom.acceptAll();
+    expect(document.activeElement).toBe(root);
+    const selection = document.getSelection()!;
+    expect(selection.isCollapsed && block.contains(selection.anchorNode)).toBe(true);
+  });
 });

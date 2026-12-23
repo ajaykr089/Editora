@@ -112,7 +112,8 @@ With no build step, map the package to a CDN and import it in a module script:
   {
     "imports": {
       "@editora/ui-core": "https://cdn.jsdelivr.net/npm/@editora/ui-core/dist/index.esm.js",
-      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js"
+      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js",
+      "@editora/icons/renderer": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/renderer.esm.js"
     }
   }
 </script>
@@ -261,7 +262,22 @@ A table in `<ui-data-table>` gets sorting, selection and paging; a `<ui-paginati
   <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/data-table.png" alt="A table with sortable ID, Name and Role columns showing two rows, and a pager that reads Showing 1-2 of 4" width="900">
 </p>
 
-For long tables, `virtualize` renders only the rows that are on screen.
+For long tables, `virtualize` lays out and paints only the rows that are on screen; the others stay in the page, hidden, so
+sorting, filtering and selection still see every row. That is fine for a few thousand rows.
+
+For tens of thousands, put only the rows on screen in the page. Add `server-side`, `total-rows` (how many there are) and
+`row-offset` (which one your first `<tr>` is), and render the rows that `virtual-range-change` asks for. You sort and filter
+the data; selection keeps rows that have scrolled away, by their `data-id`. Rows must all be `row-height` tall, and a
+select-all checkbox covers only the rows in the page:
+
+```js
+table.addEventListener('virtual-range-change', ({ detail }) => {
+  const shown = orders.slice(detail.start, detail.end + 1);
+  table.querySelectorAll('tbody tr[data-id]').forEach((row) => row.remove());
+  table.querySelector('tbody').append(...shown.map(orderRow)); // your function: an order to a <tr data-id>
+  table.setAttribute('row-offset', detail.start);
+});
+```
 
 ## Gantt chart
 
@@ -645,10 +661,11 @@ stay on theme.
 
 ### The default look
 
-Light and dark, with the default amber accent (`radius` is 6px):
+The default theme, light and dark, with its amber accent (`radius` is 6px). Apply it with `applyTheme(defaultTokens)`; on a page
+without a theme the components have a blue accent, as in the pictures above:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-light.png" alt="Buttons, fields, checkboxes, switches, badges, tabs and a card in the light theme" width="49%">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-light.png" alt="Buttons, fields, checkboxes, switches, a slider, badges, tabs and a card in the light theme" width="49%">
   <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-dark.png" alt="The same components in the dark theme" width="49%">
 </p>
 
@@ -828,8 +845,8 @@ a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-ma
 from `package.json`) and VS Code HTML completion data (`html-custom-data.json`). See
 [Frameworks](https://docs.editorakit.dev/docs/ui-core/frameworks).
 
-`@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` are deprecated: they never grew past a few stub
-components. Use `@editora/ui-core` directly instead.
+The old `@editora/ui-vue`, `@editora/ui-svelte` and `@editora/ui-angular` packages are discontinued: they never grew past
+a few stub components. Use `@editora/ui-core` directly, as above.
 
 ## Good to know
 

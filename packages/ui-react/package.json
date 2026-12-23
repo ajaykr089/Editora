@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-react",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "description": "Enterprise React component library with SaaS UI components, modern design system patterns, and wrappers for Editora UI Core.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react",
   "bugs": {
@@ -1183,8 +1183,8 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/toast": "^2.2.2",
-    "@editora/ui-core": "^0.13.2"
+    "@editora/toast": "^2.2.3",
+    "@editora/ui-core": "^0.14.0"
   },
   "keywords": [
     "editora",

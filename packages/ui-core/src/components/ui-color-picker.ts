@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase'
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope'
 import {
   computePopoverPosition,
   eventOriginatesWithin,
@@ -1486,7 +1487,7 @@ export class UIColorPicker extends ElementBase {
     this._syncOpenAttribute(next)
     const detail: OpenDetail = { open: next, previousOpen, source }
     if (next) {
-      this._restoreFocusEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+      this._restoreFocusEl = rememberFocus()
       this.dispatchEvent(new CustomEvent<OpenDetail>('open', { detail, bubbles: true, composed: true }))
       this.dispatchEvent(new CustomEvent<OpenDetail>('ui-open', { detail, bubbles: true, composed: true }))
     } else {
@@ -1494,9 +1495,10 @@ export class UIColorPicker extends ElementBase {
       this.dispatchEvent(new CustomEvent<OpenDetail>('ui-close', { detail, bubbles: true, composed: true }))
     }
     this.requestRender()
-    if (!next && this._restoreFocusEl && this._restoreFocusEl.isConnected) {
+    const returnFocus = next ? null : focusReturnTarget(this._restoreFocusEl)
+    if (returnFocus?.isConnected) {
       try {
-        this._restoreFocusEl.focus()
+        returnFocus.focus()
       } catch {
         // ignore focus errors
       }

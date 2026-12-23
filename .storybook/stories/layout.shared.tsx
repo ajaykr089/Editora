@@ -211,7 +211,7 @@ export function LayoutVisualModes() {
 
 export function LayoutOperationalModes() {
   return (
-    <Grid style={{ display: 'grid', gap: 18 }}>
+    <Grid style={{ display: 'grid', gap: 18, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <Layout maxWidth="xl" sidebarWidth="264px" asideWidth="300px" style={{ width: '100%' }}>
         <Layout.Header><strong>Dashboard shell</strong></Layout.Header>
         <Layout.Sidebar>Primary navigation</Layout.Sidebar>
@@ -225,7 +225,7 @@ export function LayoutOperationalModes() {
         <Layout.Aside>Live metadata</Layout.Aside>
       </Layout>
 
-      <div style={{ width: 760 }}>
+      <div style={{ width: 760, maxWidth: '100%' }}>
         <Layout maxWidth="xl" sidebarWidth="250px" asideWidth="290px" style={{ width: '100%' }}>
           <Layout.Header><strong>Narrow responsive shell</strong></Layout.Header>
           <Layout.Sidebar>Filters</Layout.Sidebar>

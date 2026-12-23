@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Simple Media Upload Server for Rich Text Editor
- * Usage: node upload-server.js
+ * Example upload server for the media manager plugin: copy it and make it yours.
+ * It is not published to npm. Put this file and upload-server-package.json (renamed to package.json) in a folder,
+ * then: npm install && npm start
  * 
  * Environment variables:
  * - PORT: Server port (default: 3001)
@@ -31,6 +32,18 @@ const SERVER_URL = process.env.SERVER_URL || `http://localhost:${PORT}`;
 const ALLOWED_TYPES = (process.env.ALLOWED_TYPES || 'image/jpeg,image/png,image/webp,image/gif').split(',');
 const MAX_FILE_SIZE = (process.env.MAX_FILE_SIZE || 50) * 1024 * 1024;
 
+// The extension a file is stored under comes from its type, never from the name it was sent with: "photo.html" sent as
+// an image would otherwise be served as a web page. SVG files can carry scripts, so they are not accepted.
+const EXTENSIONS = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/avif': '.avif',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm'
+};
+
 // Create upload directory
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -48,8 +61,8 @@ const storage = multer.diskStorage({
     cb(null, UPLOAD_DIR);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const name = path.basename(file.originalname, ext);
+    const ext = EXTENSIONS[file.mimetype];
+    const name = path.basename(file.originalname, path.extname(file.originalname)).slice(0, 80);
     const timestamp = Date.now();
     const random = Math.round(Math.random() * 1e9);
     const sanitized = name.replace(/[^a-z0-9]/gi, '-').toLowerCase();
@@ -61,10 +74,10 @@ const upload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (req, file, cb) => {
-    if (ALLOWED_TYPES.includes(file.mimetype)) {
+    if (ALLOWED_TYPES.includes(file.mimetype) && EXTENSIONS[file.mimetype]) {
       cb(null, true);
     } else {
-      cb(new Error(`Invalid file type: ${file.mimetype}`));
+      cb(Object.assign(new Error(`Invalid file type: ${file.mimetype}`), { status: 415 }));
     }
   }
 });
@@ -105,8 +118,8 @@ async function processImage(filePath) {
       thumbnail: `${SERVER_URL}/uploads/${path.basename(thumbnailPath)}`
     };
   } catch (error) {
-    console.error('Image processing error:', error);
-    return { width: 0, height: 0 };
+    console.error('Image processing error:', error.message);
+    return null;
   }
 }
 
@@ -134,6 +147,10 @@ app.post('/api/upload', verifyToken, upload.single('file'), async (req, res) => 
 
     // Process image (dimensions and thumbnail)
     const imageInfo = await processImage(req.file.path);
+    if (!imageInfo && req.file.mimetype.startsWith('image/')) {
+      fs.unlinkSync(req.file.path);
+      return res.status(415).json({ error: 'The file is not a readable image' });
+    }
 
     const fileUrl = `${SERVER_URL}/uploads/${req.file.filename}`;
 
@@ -143,10 +160,10 @@ app.post('/api/upload', verifyToken, upload.single('file'), async (req, res) => 
       filename: req.file.filename,
       originalName: req.file.originalname,
       size: req.file.size,
-      width: imageInfo.width,
-      height: imageInfo.height,
-      format: imageInfo.format,
-      thumbnailUrl: imageInfo.thumbnail || fileUrl,
+      width: imageInfo?.width ?? 0,
+      height: imageInfo?.height ?? 0,
+      format: imageInfo?.format,
+      thumbnailUrl: imageInfo?.thumbnail ?? fileUrl,
       mimeType: req.file.mimetype,
       uploadedAt: new Date().toISOString(),
       message: 'File uploaded successfully'
@@ -180,14 +197,18 @@ app.post('/api/upload-multiple', verifyToken, upload.array('files', 10), async (
     const results = await Promise.all(
       req.files.map(async (file) => {
         const imageInfo = await processImage(file.path);
+        if (!imageInfo && file.mimetype.startsWith('image/')) {
+          fs.unlinkSync(file.path);
+          return { success: false, originalName: file.originalname, error: 'The file is not a readable image' };
+        }
         return {
           success: true,
           url: `${SERVER_URL}/uploads/${file.filename}`,
           filename: file.filename,
           size: file.size,
-          width: imageInfo.width,
-          height: imageInfo.height,
-          thumbnailUrl: imageInfo.thumbnail || `${SERVER_URL}/uploads/${file.filename}`,
+          width: imageInfo?.width ?? 0,
+          height: imageInfo?.height ?? 0,
+          thumbnailUrl: imageInfo?.thumbnail ?? `${SERVER_URL}/uploads/${file.filename}`,
           mimeType: file.mimetype
         };
       })
@@ -281,6 +302,7 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
   etag: false,
   setHeaders: (res, path) => {
     res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
   }
 }));
 
@@ -298,7 +320,7 @@ app.use((error, req, res, next) => {
   }
 
   if (error) {
-    return res.status(500).json({
+    return res.status(error.status || 500).json({
       error: error.message || 'Server error',
       details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
@@ -347,17 +369,14 @@ app.listen(PORT, () => {
   console.log('    MAX_FILE_SIZE=50 (MB)');
   console.log('    NODE_ENV=production (for cleaner errors)');
   
-  console.log('\n📄 Usage in Rich Text Editor:');
-  console.log(`\nconst config = {`);
-  console.log(`  offline: {`);
-  console.log(`    customUploadUrl: '${SERVER_URL}/api/upload',`);
-  console.log(`    customUploadHeaders: {`);
-  console.log(`      'Authorization': 'Bearer YOUR_TOKEN'`);
-  console.log(`    },`);
-  console.log(`    fallbackToBase64: true`);
-  console.log(`  }`);
-  console.log(`};\n`);
-  
+  console.log('\n📄 In your app:');
+  console.log(`\nimport { setMediaManagerConfig } from '@editora/plugins/media-manager';`);
+  console.log(`\nsetMediaManagerConfig({`);
+  console.log(`  apiUrl: '${SERVER_URL}',`);
+  console.log(`  apiEndpoints: { upload: '/api/upload' },`);
+  if (API_TOKEN) console.log(`  headers: { Authorization: 'Bearer YOUR_TOKEN' },`);
+  console.log(`});\n`);
+
   console.log('='.repeat(60) + '\n');
 });
 

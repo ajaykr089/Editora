@@ -588,7 +588,7 @@ When you want your own markup and classes, the headless hooks give you the behav
 ```tsx
 import { useHeadlessSelect } from '@editora/ui-react';
 
-function PlanSelect() {
+export default function PlanSelect() {
   const select = useHeadlessSelect({ name: 'plan', placeholder: 'Choose a plan' });
   return (
     <>
@@ -603,11 +603,11 @@ function PlanSelect() {
 }
 ```
 
-Guide: [Headless hooks]({DOCS}/ui-react/headless). Without React, the same controllers are in `@editora/ui-core/headless` (`createSelect`, `createDialog`, …).
+Guide: [Headless hooks](https://docs.editorakit.dev/docs/ui-react/headless). Without React, the same controllers are in `@editora/ui-core/headless` (`createSelect`, `createDialog`, …).
 
 ## Copy the source
 
-Prefer to own the code, the way shadcn/ui works? `npx @editora/cli add button --copy` copies a component and exactly the files it imports into your project. `npx @editora/cli add block-pricing` copies a whole page section. `npx @editora/cli diff` shows what changed, yours and upstream. See [the blocks tutorial]({DOCS}/tutorials/build-pages-from-blocks).
+Prefer to own the code, the way shadcn/ui works? `npx @editora/cli add button --copy` copies a component and exactly the files it imports into your project. `npx @editora/cli add block-pricing` copies a whole page section. `npx @editora/cli diff` shows what changed, yours and upstream. See [the blocks tutorial](https://docs.editorakit.dev/docs/tutorials/build-pages-from-blocks).
 
 ## Server rendering
 

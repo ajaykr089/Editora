@@ -361,6 +361,30 @@ const style = `
     text-align: center;
   }
 
+  /* A line's points stand on the edges of the plot and at equal steps between them, so each label goes under its
+     point. The last one ends at the plot's edge: centred, it would stick out and add a scrollbar. */
+  .axis-x[data-points] {
+    display: block;
+    position: relative;
+    block-size: 1.2em;
+    padding-inline: 0;
+    margin-block: 6px 8px;
+    padding-block: 0;
+  }
+
+  .axis-x[data-points] .axis-x-label {
+    position: absolute;
+    left: var(--x);
+    transform: translateX(-50%);
+    max-inline-size: 100%;
+  }
+
+  .axis-x[data-points] .axis-x-label:last-child:not(:first-child) {
+    left: auto;
+    right: -8px;
+    transform: none;
+  }
+
   .axis-x-label[data-hidden="true"] {
     visibility: hidden;
   }
@@ -376,6 +400,21 @@ const style = `
   .plot-grid line,
   .plot-grid path {
     transition: stroke 140ms ease;
+  }
+
+  .marker {
+    position: absolute;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    forced-color-adjust: none;
+  }
+
+  .marker[data-active] {
+    inline-size: 11px;
+    block-size: 11px;
   }
 
   .plot-hit-layer {
@@ -1377,9 +1416,9 @@ export class UIChart extends ElementBase {
   }
 
   private _focusIndex(index: number): void {
-    const target = this.root.querySelector(
-      `.legend-item[data-point-index="${index}"]`
-    ) as HTMLButtonElement | null;
+    // The legend lists the points of a pie or a ring; other charts have only the points themselves.
+    const target = (this.root.querySelector(`.legend-item[data-point-index="${index}"]`) ??
+      this.root.querySelector(`.plot-hit[data-point-index="${index}"]`)) as HTMLButtonElement | null;
     if (!target) return;
     try {
       target.focus({ preventScroll: true });
@@ -1593,6 +1632,7 @@ export class UIChart extends ElementBase {
       };
     }
 
+    let markers = '';
     const renderSeries = series
       .map((entry, seriesIndex) => {
         const seriesTone = this._seriesTone(entry, seriesIndex);
@@ -1646,17 +1686,17 @@ export class UIChart extends ElementBase {
               })
               .join('');
 
-        const circles = mapped
+        markers += mapped
           .map((item) => {
             if (!item.point || item.y == null) return '';
             const active = activeIndex === item.index;
-            const radius = active ? 2.35 : 1.6;
             const opacity = activeIndex == null || active ? entry.opacity ?? 1 : 0.72;
-            return `<circle cx="${item.x.toFixed(2)}" cy="${item.y.toFixed(2)}" r="${radius.toFixed(2)}" fill="${escapeHtml(this._pointTone(item.point, item.index, seriesTone))}" opacity="${opacity}" />`;
+            // In HTML over the plot, not in it: the plot is stretched to its box, which made ovals of circles.
+            return `<span class="marker"${active ? ' data-active' : ''} style="left:${((item.x / width) * 100).toFixed(3)}%;top:${((item.y / height) * 100).toFixed(3)}%;background:${escapeHtml(this._pointTone(item.point, item.index, seriesTone))};opacity:${opacity}"></span>`;
           })
           .join('');
 
-        return `${fills}${strokePaths}${circles}`;
+        return `${fills}${strokePaths}`;
       })
       .join('');
 
@@ -1667,7 +1707,7 @@ export class UIChart extends ElementBase {
           ${renderSeries}
         </svg>
       `,
-      hits,
+      hits: markers + hits,
       anchors,
       yTicks: this._buildCartesianTicks(min, max)
     };
@@ -2126,8 +2166,12 @@ export class UIChart extends ElementBase {
     const plot = this._plot(data, type, this._activeIndex);
     const xVisibility = this._axisXLabels(data.labels);
 
-    const legend = data.series.length > 1
-      ? data.series
+    // One line, area or set of bars is one colour: its legend is the name of the series, not a list of the points (the
+    // axis has those). Points with colours of their own, and a pie's or a ring's slices, are listed.
+    const bySeries = data.series.length > 1 || !(isRound(type) || primary.data.some((point) => point.tone));
+    const unnamed = data.series.length === 1 && (primary.name === 'Value' || primary.name === 'Series 1');
+    const legend = bySeries
+      ? (unnamed ? [] : data.series)
           .map(
             (entry, index) => `
               <div class="legend-item" aria-label="${escapeHtml(entry.name)}">
@@ -2140,7 +2184,8 @@ export class UIChart extends ElementBase {
       : primary.data
           .map((point, index) => {
             const active = this._activeIndex === index;
-            const tone = this._pointTone(point, index);
+            // Bars, lines and areas are drawn in the series' colour: only a pie's or a ring's slices have one each.
+            const tone = this._pointTone(point, index, isRound(type) ? undefined : this._seriesTone(primary, 0));
             const label = `${point.label}: ${this._formatValue(point.value)}`;
             return `
               <button
@@ -2236,10 +2281,10 @@ export class UIChart extends ElementBase {
               ${state === 'loading' ? '<div class="loading-overlay" part="loading-overlay" aria-hidden="true"></div>' : ''}
             </div>
             ${isRound(type) ? '' : `
-              <div class="axis-x" part="axis-x">
+              <div class="axis-x" part="axis-x"${type === 'bar' ? '' : ' data-points'}>
                 ${data.labels
                   .map(
-                    (label, index) => `<span class="axis-x-label" data-hidden="${xVisibility[index] === 'hidden' ? 'true' : 'false'}">${escapeHtml(label)}</span>`
+                    (label, index) => `<span class="axis-x-label" data-hidden="${xVisibility[index] === 'hidden' ? 'true' : 'false'}"${type === 'bar' || !plot.anchors[index] ? '' : ` style="--x:${plot.anchors[index].xPct.toFixed(3)}%"`}>${escapeHtml(label)}</span>`
                   )
                   .join('')}
               </div>
@@ -2249,7 +2294,7 @@ export class UIChart extends ElementBase {
 
         ${this._showInsight() ? this._activeInsight(data) : ''}
 
-        ${showLegend ? `<section class="legend" part="legend">${legend}</section>` : ''}
+        ${showLegend && legend ? `<section class="legend" part="legend">${legend}</section>` : ''}
 
         ${data.truncated > 0 ? `<div class="message" part="message">Showing last ${data.truncated + data.labels.length} records (truncated to ${MAX_POINTS}).</div>` : ''}
 

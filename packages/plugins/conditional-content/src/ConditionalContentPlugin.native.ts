@@ -376,36 +376,6 @@ function ensureStylesInjected(): void {
       display: none !important;
     }
 
-    .rte-toolbar-group-items.conditional-content,
-    .editora-toolbar-group-items.conditional-content {
-      display: flex;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-    }
-
-    .rte-toolbar-group-items.conditional-content .rte-toolbar-item,
-    .editora-toolbar-group-items.conditional-content .editora-toolbar-item {
-      display: flex;
-    }
-
-    .rte-toolbar-group-items.conditional-content .rte-toolbar-button,
-    .editora-toolbar-group-items.conditional-content .editora-toolbar-button {
-      border: none;
-      border-right: 1px solid #cbd5e1;
-      border-radius: 0;
-    }
-
-    .rte-toolbar-group-items.conditional-content .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.conditional-content .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-
-    .rte-toolbar-button[data-command="toggleConditionalPreview"].active,
-    .editora-toolbar-button[data-command="toggleConditionalPreview"].active {
-      background: #ccc;
-    }
-
     .rte-conditional-block.rte-conditional-preview {
       border-style: dashed;
     }
@@ -494,18 +464,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-conditional-body,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-body,
 
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-toolbar-group-items.conditional-content,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content {
-      border-color: #566275;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content .rte-toolbar-button,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-toolbar-group-items.conditional-content .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content .editora-toolbar-button {
-      border-right-color: #566275;
-    }
-
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS},
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark {
       background: rgba(17, 24, 39, 0.98);
@@ -549,18 +507,6 @@ function ensureStylesInjected(): void {
 
     ${ACME_THEME_SELECTOR} .rte-conditional-body,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-body,
-
-    ${ACME_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-toolbar-group-items.conditional-content,
-    ${ACME_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content {
-      border-color: #bfd0e2;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content .rte-toolbar-button,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-toolbar-group-items.conditional-content .rte-toolbar-button,
-    ${ACME_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content .editora-toolbar-button {
-      border-right-color: #bfd0e2;
-    }
 
     ${ACME_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS},
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-acme {

@@ -230,6 +230,13 @@ const style = `
     align-items: start;
   }
 
+  /* A phone has no room for a panel beside a 200px column of tabs: it goes below them. */
+  @media (max-width: 560px) {
+    :host([orientation="vertical"]) .shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   :host([orientation="vertical"]) .nav {
     flex-direction: column;
     overflow-x: visible;

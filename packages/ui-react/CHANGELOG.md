@@ -1,5 +1,34 @@
 # Change Log
 
+## 0.13.0
+
+### Minor Changes
+
+- 3bea964: Tables of tens of thousands of rows: with `virtualize`, `server-side`, `total-rows` and the new `row-offset`, only the rows on screen are in the page. The table makes room for the others, asks for rows as it is scrolled, and keeps the selection by `data-id`. In React, `useVirtualRows(rows)` does it for you.
+
+### Patch Changes
+
+- 8a2006e: Line charts have round points (they were stretched into ovals) and every label is under its point. The legend of a line, area or bar chart with one series shows the colour the chart is drawn in; it used to give every
+  point a colour that was nowhere in the chart. Dock, Animated Beam, Orbiter and Spinning Text no longer make a narrow page
+  scroll sideways: a diagram wider than its place scrolls inside itself, also from the keyboard, and Spinning Text is drawn
+  smaller.
+- 51f3773: The examples in the READMEs work as written again. The CDN import map lacked `@editora/icons/renderer`, so a page made
+  from it registered no component at all: add that line if you copied the map. Links in the `@editora/ui-react` README
+  pointed at a placeholder.
+- 1b99c32: Export the `ToastGroup` type. Without it the typings of `@editora/ui-react` pointed at a file `@editora/toast` does not
+  have, which failed a TypeScript build with `skipLibCheck` off.
+- Updated dependencies [231b82e]
+- Updated dependencies [8a2006e]
+- Updated dependencies [3bea964]
+- Updated dependencies [b0a88ba]
+- Updated dependencies [1809168]
+- Updated dependencies [51e129c]
+- Updated dependencies [51f3773]
+- Updated dependencies [299014c]
+- Updated dependencies [1b99c32]
+  - @editora/ui-core@0.14.0
+  - @editora/toast@2.2.3
+
 ## 0.12.2
 
 ### Patch Changes

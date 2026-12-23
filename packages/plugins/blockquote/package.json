@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-blockquote",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Blockquote plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -27,7 +27,7 @@
   ],
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
-  "types": "src/index.ts",
+  "types": "dist/index.d.ts",
   "files": [
     "dist",
     "src"
@@ -38,7 +38,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.8.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
@@ -47,7 +47,7 @@
   "exports": {
     "./package.json": "./package.json",
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/index.d.ts",
       "module": "./dist/index.esm.js",
       "import": "./dist/index.esm.mjs",
       "require": "./dist/index.cjs.js",

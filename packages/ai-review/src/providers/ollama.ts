@@ -46,6 +46,16 @@ export interface OllamaProviderOptions {
 
 export const DEFAULT_OLLAMA_MODEL = 'gemma4:31b-cloud';
 
+/**
+ * Ollama answers only pages on this computer unless it is told otherwise, and a browser reports its refusal like a
+ * server that is not there: on any other page, say so too.
+ */
+export function blockedHint(): string {
+  const page = globalThis.location;
+  if (!page || !/^https?:$/.test(page.protocol) || /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(page.hostname)) return '';
+  return ` If it is running, let it accept this site: start it with OLLAMA_ORIGINS=${page.origin}`;
+}
+
 export function createOllamaProvider(options: OllamaProviderOptions = {}): AIProvider {
   const baseUrl = (options.baseUrl ?? OLLAMA_LOCAL_URL).replace(/\/+$/, '');
   const model = options.model ?? (options.apiKey ? 'gemma4:31b' : DEFAULT_OLLAMA_MODEL);
@@ -85,7 +95,7 @@ export function createOllamaProvider(options: OllamaProviderOptions = {}): AIPro
         throw new AIProviderError(
           'ollama',
           baseUrl === OLLAMA_LOCAL_URL
-            ? 'Ollama is not running on this computer. Install it from https://ollama.com/download and start it, or choose an online model.'
+            ? `Ollama is not running on this computer. Install it from https://ollama.com/download and start it, or choose an online model.${blockedHint()}`
             : `Could not reach Ollama at ${baseUrl}. Check that it is running and allows requests from this page (OLLAMA_ORIGINS).`,
         );
       }
