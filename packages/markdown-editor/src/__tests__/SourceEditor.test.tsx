@@ -412,10 +412,10 @@ describe('SourceEditor', () => {
       render({ value: 'plain\n## Two' });
       editor().userSelects(0);
       act(() => editor().emit('cursor', {}));
-      expect(button('heading').textContent).toBe('P ▼');
+      expect(button('heading').textContent).toBe('P');
       editor().userSelects(8);
       act(() => editor().emit('cursor', {}));
-      expect(button('heading').textContent).toBe('H2 ▼');
+      expect(button('heading').textContent).toBe('H2');
     });
 
     it('opens, marks the current level, applies a level and closes', () => {
@@ -715,10 +715,9 @@ describe('SourceEditor', () => {
       act(() => editor().emit('cursor', {}));
       const heading = button('heading');
       expect(heading.getAttribute('aria-label')).toBe('H2 Heading level: Heading 2');
-      const arrow = heading.querySelector('span');
+      const arrow = heading.querySelector('svg');
       expect(arrow?.getAttribute('aria-hidden')).toBe('true');
-      expect(arrow?.textContent).toBe('▼');
-      expect(heading.textContent).toBe('H2 ▼');
+      expect(heading.textContent).toBe('H2');
     });
 
     it('names the heading menu and its levels', () => {
