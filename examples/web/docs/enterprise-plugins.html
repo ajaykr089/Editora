@@ -60,7 +60,7 @@
  <section style="background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: white; padding: 3rem 0;">
  <div class="container">
  <h1 style="color: white; margin-bottom: 0.5rem;">Enterprise Plugins</h1>
- <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.1rem;">Detailed React and Web Component examples for advanced workflows</p>
+ <p style="color: rgba(255, 255, 255, 0.95); font-size: 1.1rem;">React and web component examples for the plugins that review, check and structure documents</p>
  </div>
  </section>
 
@@ -95,7 +95,7 @@
 
  <main class="docs-content">
  <h2>Overview</h2>
- <p>Enterprise plugins are available at <code>@editora/plugins/enterprise</code> for React and by plugin IDs in Web Components. Full, lite, and enterprise plugin paths are all free and customizable.</p>
+ <p>Enterprise plugins are available at <code>@editora/plugins/enterprise</code> for React and by plugin IDs in Web Components. They are all free. What each one can and cannot do is in the <a href="https://docs.editorakit.dev/docs/plugins/plugin-directory">plugin directory</a>.</p>
 
  <h3>React Setup Pattern</h3>
  <pre><code class="language-ts">import { EditoraEditor } from "@editora/react";
@@ -132,7 +132,7 @@ await editor.setConfig({
  <h3>Detailed Plugin Examples</h3>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Mention</strong> - contextual @mentions with API/local suggestions</summary>
+ <summary><strong>Mention</strong> - <code>@</code> suggestions from a list, your search or your API</summary>
  <pre><code class="language-ts">MentionPlugin({
  triggerChars: ["@"],
  minChars: 1,
@@ -151,7 +151,7 @@ await document.getElementById("mention-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Track Changes</strong> - reviewer-author diffs and accept/reject workflow</summary>
+ <summary><strong>Track Changes</strong> - edits as suggestions with an author, to accept or reject</summary>
  <pre><code class="language-ts">TrackChangesPlugin({
  author: "Legal Reviewer",
  enabledByDefault: true,
@@ -168,7 +168,7 @@ await document.getElementById("track-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Version Diff</strong> - compare baseline vs current draft</summary>
+ <summary><strong>Version Diff</strong> - compare the text with an earlier version you stored (the plugin keeps no history)</summary>
  <pre><code class="language-ts">VersionDiffPlugin({
  mode: "word",
  ignoreWhitespace: true,
@@ -183,7 +183,7 @@ await document.getElementById("diff-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Conditional Content</strong> - audience/locale-driven blocks</summary>
+ <summary><strong>Conditional Content</strong> - blocks for a condition, an audience or a language. The saved document holds every branch: choose one on your server</summary>
  <pre><code class="language-ts">ConditionalContentPlugin({
  defaultCondition: "country === 'US'",
  currentAudience: ["enterprise"],
@@ -206,7 +206,7 @@ await document.getElementById("conditional-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Data Binding</strong> - runtime token resolution from data sources</summary>
+ <summary><strong>Data Binding</strong> - fields previewed with your data, filled in with <code>resolveDataBindings</code> when you publish</summary>
  <pre><code class="language-ts">DataBindingPlugin({
  data: {
  customer: { name: "Acme Corp", tier: "Gold" },
@@ -233,7 +233,7 @@ await document.getElementById("binding-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Content Rules</strong> - policy linting and editorial quality gates</summary>
+ <summary><strong>Content Rules</strong> - banned words, required headings and sentence length</summary>
  <pre><code class="language-ts">ContentRulesPlugin({
  bannedWords: ["obviously", "simply"],
  requiredHeadings: ["Overview", "Risks"],
@@ -256,7 +256,7 @@ await document.getElementById("rules-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Citations</strong> - legal/academic citation and bibliography support</summary>
+ <summary><strong>Citations</strong> - author-date citations and a bibliography (APA, MLA, Chicago), with one general entry form</summary>
  <pre><code class="language-ts">CitationsPlugin({
  defaultStyle: "apa",
  enableFootnoteSync: true,
@@ -273,22 +273,22 @@ await document.getElementById("citations-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Approval Workflow</strong> - draft/review/approved lifecycle</summary>
+ <summary><strong>Approval Workflow</strong> - draft, review and approval. It runs in the browser, so your server has to check the approval</summary>
  <pre><code class="language-ts">ApprovalWorkflowPlugin({
- defaultStatus: "draft",
+ user: { id: "u-1", name: "Dana" },
+ requiredApprovals: 2,
  lockOnApproval: true,
- requireCommentOnApprove: true,
- defaultActor: "Ops Lead"
+ requireCommentOnApprove: true
 });</code></pre>
  <pre><code class="language-html">&lt;editora-editor id="approval-demo" plugins="approval-workflow"&gt;&lt;/editora-editor&gt;
 &lt;script type="module"&gt;
 await document.getElementById("approval-demo").setConfig({
  pluginConfig: {
  "approval-workflow": {
- defaultStatus: "draft",
+ user: { id: "u-1", name: "Dana" },
+ requiredApprovals: 2,
  lockOnApproval: true,
- requireCommentOnApprove: true,
- defaultActor: "Ops Lead"
+ requireCommentOnApprove: true
  }
  }
 });
@@ -296,7 +296,7 @@ await document.getElementById("approval-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>PII Redaction</strong> - scan and redact sensitive information</summary>
+ <summary><strong>PII Redaction</strong> - finds and redacts data that follows a pattern, such as emails and card numbers. It cannot find names or addresses</summary>
  <pre><code class="language-ts">PIIRedactionPlugin({
  enableRealtime: true,
  redactionMode: "mask",
@@ -321,7 +321,7 @@ await document.getElementById("pii-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Smart Paste</strong> - source-aware cleanup for Word/Docs/HTML</summary>
+ <summary><strong>Smart Paste</strong> - cleans pastes from Word, Google Docs and web pages</summary>
  <pre><code class="language-ts">SmartPastePlugin({
  enabled: true,
  defaultProfile: "balanced",
@@ -350,7 +350,7 @@ await document.getElementById("paste-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Blocks Library</strong> - reusable content block insertion</summary>
+ <summary><strong>Blocks Library</strong> - a searchable list of your own blocks</summary>
  <pre><code class="language-ts">BlocksLibraryPlugin({
  maxResults: 50,
  maxRecentBlocks: 10,
@@ -376,7 +376,7 @@ await document.getElementById("blocks-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Document Schema</strong> - enforce document section structure</summary>
+ <summary><strong>Document Schema</strong> - checks which sections a document has, and in what order</summary>
  <pre><code class="language-ts">DocSchemaPlugin({
  enableRealtime: true,
  defaultSchemaId: "release-notes",
@@ -417,7 +417,7 @@ await document.getElementById("schema-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Translation Workflow</strong> - source capture, segment locks, locale QA</summary>
+ <summary><strong>Translation Workflow</strong> - compares a translation with its source and locks finished segments. It does not translate</summary>
  <pre><code class="language-ts">TranslationWorkflowPlugin({
  sourceLocale: "en-US",
  targetLocale: "fr-FR",
@@ -452,7 +452,7 @@ await document.getElementById("translation-demo").setConfig({
  minChars: 0,
  includeDefaultItems: true,
  items: [
- { id: "insert-warning", label: "Warning Box", insertHTML: "&lt;blockquote&gt;⚠ Review required&lt;/blockquote&gt;" }
+ { id: "insert-warning", label: "Warning Box", insertHTML: "&lt;blockquote&gt;Review required&lt;/blockquote&gt;" }
  ]
 });</code></pre>
  <pre><code class="language-html">&lt;editora-editor id="slash-demo" plugins="slash-commands"&gt;&lt;/editora-editor&gt;
@@ -464,7 +464,7 @@ await document.getElementById("slash-demo").setConfig({
  minChars: 0,
  includeDefaultItems: true,
  items: [
- { id: "insert-warning", label: "Warning Box", insertHTML: "&lt;blockquote&gt;⚠ Review required&lt;/blockquote&gt;" }
+ { id: "insert-warning", label: "Warning Box", insertHTML: "&lt;blockquote&gt;Review required&lt;/blockquote&gt;" }
  ]
  }
  }
@@ -473,17 +473,16 @@ await document.getElementById("slash-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Spell Check</strong> - in-editor spelling diagnostics</summary>
+ <summary><strong>Spell Check</strong> - underlines misspelled words, with an English dictionary built in</summary>
  <pre><code class="language-ts">SpellCheckPlugin();</code></pre>
  <pre><code class="language-html">&lt;editora-editor
  id="spell-demo"
  plugins="spellCheck"
- spellcheck='{"enabled":true,"provider":"browser"}'
 &gt;&lt;/editora-editor&gt;</code></pre>
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>A11y Checker</strong> - content accessibility checks</summary>
+ <summary><strong>A11y Checker</strong> - 28 rules, with fixes for many. A clean list is not WCAG conformance</summary>
  <pre><code class="language-ts">A11yCheckerPlugin();</code></pre>
  <pre><code class="language-html">&lt;editora-editor
  id="a11y-demo"
@@ -493,13 +492,13 @@ await document.getElementById("slash-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Comments</strong> - inline review comments and discussion threads</summary>
+ <summary><strong>Comments</strong> - threads on selected text. You store them</summary>
  <pre><code class="language-ts">CommentsPlugin();</code></pre>
  <pre><code class="language-html">&lt;editora-editor id="comments-demo" plugins="comments"&gt;&lt;/editora-editor&gt;</code></pre>
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Merge Tag</strong> - CRM/transactional personalization tokens</summary>
+ <summary><strong>Merge Tag</strong> - fields your mail or print system fills in</summary>
  <pre><code class="language-ts">MergeTagPlugin({
  categories: [
  {
@@ -536,7 +535,7 @@ await document.getElementById("mergetag-demo").setConfig({
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Template</strong> - curated starter documents</summary>
+ <summary><strong>Template</strong> - starting documents, yours or built in</summary>
  <pre><code class="language-ts">import { TemplatePlugin, addCustomTemplate } from "@editora/plugins/enterprise";
 
 addCustomTemplate({
@@ -553,7 +552,7 @@ TemplatePlugin();</code></pre>
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Media Manager</strong> - managed uploads and media library</summary>
+ <summary><strong>Media Manager</strong> - a media library and uploads, on your storage</summary>
  <pre><code class="language-ts">import { MediaManagerPlugin, setMediaManagerConfig } from "@editora/plugins/enterprise";
 
 setMediaManagerConfig({
@@ -573,14 +572,8 @@ MediaManagerPlugin();</code></pre>
  </details>
 
  <details style="margin-bottom: 1rem;">
- <summary><strong>Document Manager</strong> - export workflows (Word and fallback)</summary>
- <pre><code class="language-ts">import { DocumentManagerPlugin, setDocumentManagerConfig } from "@editora/plugins/enterprise";
-
-setDocumentManagerConfig({
- apiUrl: "https://api.acme.com",
- apiEndpoints: { exportWord: "/documents/export-word" },
- useClientSideFallback: true
-});
+ <summary><strong>Document Manager</strong> - opens Word files, saves Word and PDF in the browser</summary>
+ <pre><code class="language-ts">import { DocumentManagerPlugin } from "@editora/plugins/enterprise";
 
 DocumentManagerPlugin();</code></pre>
  <pre><code class="language-html">&lt;editora-editor id="document-demo" plugins="document-manager"&gt;&lt;/editora-editor&gt;</code></pre>

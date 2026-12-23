@@ -1,3 +1,5 @@
+> **Old page.** It describes a static site that has been replaced, and its numbers are out of date. See <https://docs.editorakit.dev/docs/getting-started/quick-start> and [sites/web](../../sites/web/README.md).
+
 # ✅ PROJECT COMPLETE - Editora Documentation Website
 
 ## 🎉 Your Professional Website is Ready!
