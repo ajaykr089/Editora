@@ -79,7 +79,7 @@
  <h2>1️⃣ Basic Usage (TinyMCE-Style)</h2>
  <p>Simple drop-in replacement with zero configuration:</p>
  
- <pre class="code-block"><code>&lt;!-- Core: common formatting, about 77 KB gzipped in total --&gt;
+ <pre class="code-block" tabindex="0"><code>&lt;!-- Core: common formatting, about 77 KB gzipped in total --&gt;
 &lt;script type="module" src="dist/webcomponent-core.js"&gt;&lt;/script&gt;
 
 &lt;!-- Full: every plugin, loaded when used; about 100 KB gzipped for a plain editor --&gt;
@@ -116,7 +116,7 @@
  <h2>2️⃣ Custom Configuration</h2>
  <p>Configure via attributes or JavaScript API:</p>
  
- <pre class="code-block"><code>&lt;rich-text-editor
+ <pre class="code-block" tabindex="0"><code>&lt;rich-text-editor
  height="300"
  theme="dark"
  placeholder="Start writing..."
@@ -145,7 +145,7 @@
  <h2>3️⃣ JavaScript API (TinyMCE-Style)</h2>
  <p>Programmatic control via the Editora global object:</p>
  
- <pre class="code-block"><code>// Get editor API
+ <pre class="code-block" tabindex="0"><code>// Get editor API
 const editor = document.querySelector('#editor3').getAPI();
 
 // Or use TinyMCE-style init
@@ -236,7 +236,7 @@ const editor = Editora.init('#editor3', {
  <div class="demo-section">
  <h2>Plugins in this core build</h2>
  
- <pre class="code-block"><code id="plugin-list">Loading plugins...</code></pre>
+ <pre class="code-block" tabindex="0"><code id="plugin-list">Loading plugins...</code></pre>
  </div>
 
  <!-- Load the editor script (Core Bundle - Optimized) -->
