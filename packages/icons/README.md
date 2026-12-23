@@ -106,7 +106,7 @@ const menu: Array<{ label: string; icon: IconName }> = [
   // { label: 'Reports', icon: 'reprot' },  // error: Type '"reprot"' is not assignable to type 'IconName'. Did you mean '"report"'?
 ];
 
-const html = menu.map((item) => `${renderIconSvg(item.icon)} ${item.label}`);
+document.getElementById('editor')!.innerHTML = menu.map((item) => `<p>${renderIconSvg(item.icon)} ${item.label}</p>`).join('');
 ```
 
 `IconName` lists the built-in names only, not their aliases (`check`, not `tick`).
@@ -301,7 +301,8 @@ no setup, and accept most of these options as attributes or props.
   {
     "imports": {
       "@editora/ui-core": "https://cdn.jsdelivr.net/npm/@editora/ui-core/dist/index.esm.js",
-      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js"
+      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js",
+      "@editora/icons/renderer": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/renderer.esm.js"
     }
   }
 </script>

@@ -49,7 +49,7 @@ export default async function checks({ run }) {
   const alone = {
     name: 'ui-editor-alone',
     kind: 'html',
-    source: `<script type="importmap">{ "imports": { "@editora/ui-core": "${UI_CORE}", "@editora/icons": "${ICONS}" } }</script>
+    source: `<script type="importmap">{ "imports": { "@editora/ui-core": "${UI_CORE}", "@editora/icons": "${ICONS}", "@editora/icons/renderer": "${ICONS.replace('index.esm', 'renderer.esm')}" } }</script>
 <script type="module">import '${UI_EDITOR}';</script>`,
   };
   await run(

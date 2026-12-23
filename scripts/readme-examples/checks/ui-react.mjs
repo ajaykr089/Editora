@@ -108,4 +108,12 @@ export default async function checks({ run, ok, fail }) {
     const missing = await page.evaluate((list) => list.filter((tag) => !document.querySelector(tag)?.shadowRoot), tags);
     return missing.length ? `did not render: ${missing.join(', ')}` : true;
   });
+
+  await run('ui-react-headless', async (page) => {
+    await page.locator('#plan').click();
+    await page.keyboard.press('ArrowDown');
+    await page.getByRole('option', { name: 'Pro' }).click();
+    const text = await page.locator('[data-select-value]').textContent();
+    return text === 'Pro' ? true : `the button reads "${text}" after picking Pro`;
+  });
 }

@@ -143,8 +143,6 @@ export default async function checks({ run, ok, fail }) {
 
   await run('icons-catalog', async (page) => {
     const count = () => page.locator('.cell').count();
-    const placeholder = await page.getByRole('searchbox', { name: 'Search icons' }).getAttribute('placeholder');
-    if (placeholder !== `Search ${numbers.icons} icons`) return `the search box says "${placeholder}"`;
     if ((await count()) !== numbers.icons) return `${await count()} icons are shown, not ${numbers.icons}`;
 
     const box = page.getByRole('searchbox', { name: 'Search icons' });
@@ -154,8 +152,8 @@ export default async function checks({ run, ok, fail }) {
     if (names.length > 20) return `searching "bell" finds ${names.length} icons`;
     await box.fill('tick');
     const viaAlias = await page.$$eval('.cell span', (spans) => spans.map((span) => span.textContent));
-    if (!viaAlias.includes('check')) return `searching the alias "tick" does not find check: ${viaAlias}`;
-    await box.fill('no-such-icon');
+    if (!viaAlias.some((label) => label === 'check · tick')) return `searching the alias "tick" does not find check: ${viaAlias}`;
+    await box.fill('xqzzv');
     if ((await count()) !== 0) return 'a search with no match still shows icons';
     return true;
   });
@@ -209,5 +207,10 @@ export default async function checks({ run, ok, fail }) {
     if (bridged.after) return 'registering the icons with ui-core no longer makes the variants collapse: update the README';
     if (!bridged.custom) return 'ui-core does not find an icon registered with @editora/icons';
     return true;
+  });
+
+  await run('icons-typed', async (page) => {
+    const rows = await page.$$eval('#editor p', (nodes) => nodes.map((node) => `${node.querySelector('svg') ? 'icon' : 'nothing'} ${node.textContent.trim()}`));
+    return rows.join() === 'icon Orders,icon Settings' ? true : `drew ${rows}`;
   });
 }

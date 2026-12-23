@@ -112,7 +112,8 @@ With no build step, map the package to a CDN and import it in a module script:
   {
     "imports": {
       "@editora/ui-core": "https://cdn.jsdelivr.net/npm/@editora/ui-core/dist/index.esm.js",
-      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js"
+      "@editora/icons": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/index.esm.js",
+      "@editora/icons/renderer": "https://cdn.jsdelivr.net/npm/@editora/icons/dist/renderer.esm.js"
     }
   }
 </script>
@@ -261,7 +262,8 @@ A table in `<ui-data-table>` gets sorting, selection and paging; a `<ui-paginati
   <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/data-table.png" alt="A table with sortable ID, Name and Role columns showing two rows, and a pager that reads Showing 1-2 of 4" width="900">
 </p>
 
-For long tables, `virtualize` renders only the rows that are on screen.
+For long tables, `virtualize` lays out and paints only the rows that are on screen; the others stay in the page, hidden, so
+sorting, filtering and selection still see every row. For tens of thousands of rows, page them or load them from the server.
 
 ## Gantt chart
 
