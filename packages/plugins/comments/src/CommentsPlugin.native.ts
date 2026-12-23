@@ -540,10 +540,9 @@ function updateOrphans(state: CommentsEditorState): void {
  * rather than from the panel is reported.
  */
 function syncDocument(state: CommentsEditorState): void {
-  if (state.syncTimer !== null) {
-    window.clearTimeout(state.syncTimer);
-    state.syncTimer = null;
-  }
+  // The page may be gone when the timer runs, so nothing of it is used before the check below.
+  if (state.syncTimer !== null) clearTimeout(state.syncTimer);
+  state.syncTimer = null;
   if (!state.root.isConnected) return;
   watchContent(state);
 
