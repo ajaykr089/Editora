@@ -10,22 +10,21 @@ export const injectMediaDialogStyles = (): void => {
   style.id = 'rte-media-dialog-styles';
   style.textContent = `
     .rte-media-overlay {
-      --rte-media-overlay-bg: rgba(15, 23, 36, 0.56);
-      --rte-media-bg: #ffffff;
-      --rte-media-text: #101828;
-      --rte-media-muted: #5f6b7d;
-      --rte-media-border: #d6dbe4;
-      --rte-media-surface: #f7f9fc;
-      --rte-media-surface-hover: #eef2f7;
-      --rte-media-accent: #1560e8;
-      --rte-media-primary: #101828;
-      --rte-media-primary-hover: #2a3345;
-      --rte-media-primary-text: #ffffff;
-      --rte-media-accent-hover: #165fd6;
-      --rte-media-danger: #dc3545;
-      --rte-media-danger-hover: #b92735;
-      --rte-media-danger-text: #b92735;
-      --rte-media-ring: rgba(31, 117, 254, 0.18);
+      --rte-media-overlay-bg: rgba(15, 23, 36, 0.5);
+      --rte-media-bg: var(--rte-ui-bg);
+      --rte-media-text: var(--rte-ui-text);
+      --rte-media-muted: var(--rte-ui-muted);
+      --rte-media-border: var(--rte-ui-line-strong);
+      --rte-media-surface: var(--rte-ui-subtle);
+      --rte-media-surface-hover: var(--rte-ui-hover);
+      --rte-media-accent: var(--rte-ui-accent-line);
+      --rte-media-primary: var(--rte-ui-accent);
+      --rte-media-primary-hover: var(--rte-ui-accent-hover);
+      --rte-media-primary-text: var(--rte-ui-on-accent);
+      --rte-media-danger: #b42318;
+      --rte-media-danger-hover: #912018;
+      --rte-media-danger-text: var(--rte-ui-error);
+      --rte-media-ring: color-mix(in srgb, var(--rte-ui-accent-line) 22%, transparent);
       position: fixed;
       top: 0;
       left: 0;
@@ -39,25 +38,6 @@ export const injectMediaDialogStyles = (): void => {
       z-index: 99999;
       padding: 16px;
       box-sizing: border-box;
-    }
-
-    .rte-media-overlay.rte-ui-theme-dark {
-      --rte-media-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-media-bg: var(--editora-page-menu, #202938);
-      --rte-media-text: var(--editora-page-text, #e8effc);
-      --rte-media-muted: var(--editora-page-text-muted, #a5b1c5);
-      --rte-media-border: var(--editora-page-field-border, #49566c);
-      --rte-media-surface: var(--editora-page-button, #2a3444);
-      --rte-media-surface-hover: var(--editora-page-button-hover, #344256);
-      --rte-media-accent: #1f6feb;
-      --rte-media-accent-hover: #4598f4;
-      --rte-media-primary: #e8effc;
-      --rte-media-primary-hover: #ffffff;
-      --rte-media-primary-text: var(--editora-page-text, #101828);
-      --rte-media-danger: #ff7b72;
-      --rte-media-danger-hover: #ff645b;
-      --rte-media-danger-text: var(--editora-page-text, #ffa39d);
-      --rte-media-ring: rgba(88, 166, 255, 0.22);
     }
 
     .rte-media-dialog {
@@ -81,29 +61,28 @@ export const injectMediaDialogStyles = (): void => {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--rte-media-border);
-      background: linear-gradient(180deg, rgba(127, 154, 195, 0.08) 0%, rgba(127, 154, 195, 0) 100%);
+      padding: 14px 14px 10px 20px;
     }
 
     .rte-media-title {
       margin: 0;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 600;
       color: var(--rte-media-text);
     }
 
     .rte-media-close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       width: 32px;
       height: 32px;
+      padding: 0;
       border: none;
-      border-radius: 8px;
+      border-radius: 6px;
       background: transparent;
       color: var(--rte-media-muted);
-      font-size: 24px;
-      line-height: 1;
       cursor: pointer;
-      transition: background-color 0.16s ease, color 0.16s ease;
     }
 
     .rte-media-close-btn:hover {
@@ -140,8 +119,8 @@ export const injectMediaDialogStyles = (): void => {
     }
 
     .rte-media-tab.active {
-      background: var(--rte-media-accent);
-      color: #fff;
+      background: var(--rte-media-primary);
+      color: var(--rte-media-primary-text);
     }
 
     .rte-media-body {
@@ -256,7 +235,7 @@ export const injectMediaDialogStyles = (): void => {
     .rte-media-progress-bar {
       height: 100%;
       width: 0;
-      background: var(--rte-media-accent);
+      background: var(--rte-media-primary);
       transition: width 0.3s ease;
     }
 
@@ -511,8 +490,8 @@ export const injectMediaDialogStyles = (): void => {
       min-width: 18px;
       padding: 0 6px;
       border-radius: 999px;
-      background: var(--rte-media-accent);
-      color: #fff;
+      background: var(--rte-media-primary);
+      color: var(--rte-media-primary-text);
       font-size: 11px;
       line-height: 18px;
       text-align: center;
@@ -671,8 +650,8 @@ export const injectMediaDialogStyles = (): void => {
       align-items: center;
       justify-content: center;
       border-radius: 50%;
-      background: var(--rte-media-accent);
-      color: #fff;
+      background: var(--rte-media-primary);
+      color: var(--rte-media-primary-text);
     }
 
     .rte-mp-tile[aria-selected="true"] .rte-mp-tile-check,
@@ -729,7 +708,7 @@ export const injectMediaDialogStyles = (): void => {
       display: block;
       height: 100%;
       width: 0;
-      background: var(--rte-media-accent);
+      background: var(--rte-media-primary);
       transition: width 0.15s ease;
     }
 

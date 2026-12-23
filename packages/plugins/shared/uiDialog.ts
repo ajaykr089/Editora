@@ -31,6 +31,8 @@ export interface UiDialogOptions {
   width?: number;
   /** Escape, the close button, a click outside. Closes the dialog when left out. */
   onCancel?: () => void;
+  /** Instead of `onCancel` for Escape. Returning false leaves the key to whatever has the focus. */
+  onEscape?: (event: KeyboardEvent) => boolean | void;
   onClosed?: () => void;
 }
 
@@ -77,9 +79,13 @@ export function createUiDialog(options: UiDialogOptions): UiDialog {
     // Another dialog opened from this one is closed first.
     const open = document.querySelectorAll('.rte-ui-overlay');
     if (open[open.length - 1] !== overlay) return;
+    if (options.onEscape) {
+      if (options.onEscape(event) === false) return;
+    } else {
+      cancel();
+    }
     event.preventDefault();
     event.stopPropagation();
-    cancel();
   };
   let closed = false;
   function close(): void {

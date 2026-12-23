@@ -1,4 +1,4 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, soleEditor } from '../../shared/editorPlugins';
 import { conditionError, evaluateCondition as defaultEvaluateCondition } from './expression';
@@ -103,11 +103,11 @@ const defaultLabels: Required<ConditionalContentLabels> = {
   dialogTitleEdit: 'Edit Conditional Content',
   conditionLabel: 'Condition',
   conditionPlaceholder: 'user.role == "admin"',
-  audienceLabel: 'Audience (comma separated)',
+  audienceLabel: 'Audience, separated by commas',
   audiencePlaceholder: 'all',
-  localeLabel: 'Locale (comma separated)',
+  localeLabel: 'Languages, separated by commas',
   localePlaceholder: 'all',
-  elseLabel: 'Enable Else Block',
+  elseLabel: 'Add other text for everyone else',
   saveText: 'Save',
   cancelText: 'Cancel',
   blockIfLabel: 'IF',
@@ -414,131 +414,6 @@ function ensureStylesInjected(): void {
       cursor: default;
     }
 
-    .${DIALOG_OVERLAY_CLASS} {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.5);
-      z-index: 2147483646;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .rte-conditional-dialog {
-      width: min(560px, 96vw);
-      max-height: min(88vh, 760px);
-      border: 1px solid #dbe3ec;
-      border-radius: 8px;
-      background: #ffffff;
-      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.25);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .rte-conditional-dialog-header,
-    .rte-conditional-dialog-footer {
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f8fafc;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .rte-conditional-dialog-footer {
-      border-top: 1px solid #e2e8f0;
-      border-bottom: none;
-      justify-content: flex-end;
-    }
-
-    .rte-conditional-dialog-title {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      color: #0f172a;
-    }
-
-    .rte-conditional-dialog-body {
-      padding: 14px;
-      overflow: auto;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-
-    .rte-conditional-field {
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-conditional-field label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-    }
-
-    .rte-conditional-field input[type="text"] {
-      width: 100%;
-      min-height: 36px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 13px;
-      line-height: 1.4;
-      box-sizing: border-box;
-      color: #0f172a;
-      background: #ffffff;
-    }
-
-    .rte-conditional-field input[type="text"]:focus-visible,
-    .rte-conditional-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .rte-conditional-checkbox {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: #334155;
-      min-height: 36px;
-    }
-
-    .rte-conditional-error { margin: 0; font-size: 12px; color: #b91c1c; }
-    .rte-conditional-error:empty { display: none; }
-    .rte-conditional-theme-dark .rte-conditional-error { color: #fca5a5; }
-    .rte-conditional-help {
-      margin: 0;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .rte-conditional-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      min-height: 34px;
-      padding: 6px 12px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .rte-conditional-btn-primary {
-      border-color: #2563eb;
-      background: #2563eb;
-      color: #ffffff;
-    }
-
-    .rte-conditional-btn-primary:hover {
-      background: #1d4ed8;
-    }
-
     .${FLOATING_TOOLBAR_CLASS} {
       position: fixed;
       z-index: 2147483645;
@@ -595,119 +470,31 @@ function ensureStylesInjected(): void {
 
     ${DARK_THEME_SELECTOR} .rte-conditional-preview-on ${BLOCK_SELECTOR} .rte-conditional-header,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-preview-on ${BLOCK_SELECTOR} .rte-conditional-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-preview-on ${BLOCK_SELECTOR} .rte-conditional-header {
-      background: #0c2b36;
-      border-color: #155e75;
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-block,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-block,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-block {
-      background: var(--editora-page-content, #111827);
-      border-color: var(--editora-page-border, #334155);
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-header,
     ${DARK_THEME_SELECTOR} .rte-conditional-else-label,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-header,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-else-label,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-else-label {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-border, #334155);
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-summary,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-summary,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-summary {
-      color: var(--editora-page-text, #e2e8f0);
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-meta,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-meta,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-meta {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-chip,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-chip,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-chip {
-      background: #1e3a8a;
-      border-color: #3b82f6;
-      color: #dbeafe;
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-chip-else,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-chip-else,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-chip-else {
-      background: #7f1d1d;
-      border-color: #ef4444;
-      color: #fee2e2;
-    }
 
     ${DARK_THEME_SELECTOR} .rte-conditional-body,
     ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-body,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-body {
-      background: var(--editora-page-menu, #1f2937);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-dialog,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog {
-      background: var(--editora-page-menu, #1f2937);
-      border-color: var(--editora-page-border, #334155);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-dialog-header,
-    ${DARK_THEME_SELECTOR} .rte-conditional-dialog-footer,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog-header,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog-footer,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-footer {
-      background: var(--editora-page-content, #111827);
-      border-color: var(--editora-page-border, #334155);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-dialog-title,
-    ${DARK_THEME_SELECTOR} .rte-conditional-field label,
-    ${DARK_THEME_SELECTOR} .rte-conditional-checkbox,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-dialog-title,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-field label,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-checkbox,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-dialog-title,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-field label,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-checkbox {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-help,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-help,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-help {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-field input[type="text"],
-    ${DARK_THEME_SELECTOR} .rte-conditional-btn,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-field input[type="text"],
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-btn,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-field input[type="text"],
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-conditional-btn-primary,
-    ${LOCAL_DARK_THEME_SCOPE} .rte-conditional-btn-primary,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-conditional-btn-primary {
-      border-color: #3b82f6;
-      background: #2563eb;
-      color: #ffffff;
-    }
 
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .rte-toolbar-group-items.conditional-content,
     ${LOCAL_DARK_THEME_SCOPE} .rte-toolbar-group-items.conditional-content,
     ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content {
       border-color: #566275;
@@ -720,7 +507,6 @@ function ensureStylesInjected(): void {
     }
 
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS},
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .${FLOATING_TOOLBAR_CLASS},
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark {
       background: rgba(17, 24, 39, 0.98);
       border-color: var(--editora-page-border, #334155);
@@ -728,7 +514,6 @@ function ensureStylesInjected(): void {
     }
 
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark .rte-conditional-float-btn {
       background: var(--editora-page-content, #0f172a);
       border-color: var(--editora-page-field-border, #475569);
@@ -736,7 +521,6 @@ function ensureStylesInjected(): void {
     }
 
     ${DARK_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn[data-action="delete"],
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-dark .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn[data-action="delete"],
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-dark .rte-conditional-float-btn[data-action="delete"] {
       border-color: #ef4444;
       color: #fecaca;
@@ -745,113 +529,28 @@ function ensureStylesInjected(): void {
 
     ${ACME_THEME_SELECTOR} .rte-conditional-block,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-block,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-block {
-      background: #f8fbff;
-      border-color: #cbd8e8;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-header,
     ${ACME_THEME_SELECTOR} .rte-conditional-else-label,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-header,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-else-label,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-else-label {
-      background: linear-gradient(180deg, #eef4fb 0%, #e6eef8 100%);
-      border-color: #cbd8e8;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-summary,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-summary,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-summary {
-      color: #0f172a;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-meta,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-meta,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-meta {
-      color: #587089;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-chip,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-chip,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-chip {
-      background: #d9f5ee;
-      border-color: #66c6b3;
-      color: #0f4f4a;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-chip-else,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-chip-else,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-chip-else {
-      background: #fde8ea;
-      border-color: #f1a7b2;
-      color: #8b1f2f;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-conditional-body,
     ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-body,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-body {
-      background: #fcfeff;
-      color: #0f172a;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-dialog,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-dialog,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-dialog {
-      background: #ffffff;
-      border-color: #cbd8e8;
-      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-dialog-header,
-    ${ACME_THEME_SELECTOR} .rte-conditional-dialog-footer,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-dialog-header,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-dialog-footer,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-dialog-header,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-dialog-footer {
-      background: #f3f8fd;
-      border-color: #d8e4f1;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-dialog-title,
-    ${ACME_THEME_SELECTOR} .rte-conditional-field label,
-    ${ACME_THEME_SELECTOR} .rte-conditional-checkbox,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-dialog-title,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-field label,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-checkbox,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-dialog-title,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-field label,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-checkbox {
-      color: #1f334a;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-help,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-help,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-help {
-      color: #5f738d;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-field input[type="text"],
-    ${ACME_THEME_SELECTOR} .rte-conditional-btn,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-field input[type="text"],
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-btn,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-field input[type="text"],
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-btn {
-      background: #ffffff;
-      border-color: #bfd0e2;
-      color: #0f172a;
-    }
-
-    ${ACME_THEME_SELECTOR} .rte-conditional-btn-primary,
-    ${LOCAL_ACME_THEME_SCOPE} .rte-conditional-btn-primary,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-conditional-btn-primary {
-      border-color: #0f766e;
-      background: #0f766e;
-      color: #ffffff;
-    }
 
     ${ACME_THEME_SELECTOR} .rte-toolbar-group-items.conditional-content,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .rte-toolbar-group-items.conditional-content,
     ${LOCAL_ACME_THEME_SCOPE} .rte-toolbar-group-items.conditional-content,
     ${ACME_THEME_SELECTOR} .editora-toolbar-group-items.conditional-content {
       border-color: #bfd0e2;
@@ -864,7 +563,6 @@ function ensureStylesInjected(): void {
     }
 
     ${ACME_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS},
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .${FLOATING_TOOLBAR_CLASS},
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-acme {
       background: rgba(255, 255, 255, 0.98);
       border-color: #bfd0e2;
@@ -872,7 +570,6 @@ function ensureStylesInjected(): void {
     }
 
     ${ACME_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn,
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-acme .rte-conditional-float-btn {
       background: #ffffff;
       border-color: #bfd0e2;
@@ -880,14 +577,12 @@ function ensureStylesInjected(): void {
     }
 
     ${ACME_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn:hover,
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn:hover,
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-acme .rte-conditional-float-btn:hover {
       background: #eef7f5;
       color: #0f4f4a;
     }
 
     ${ACME_THEME_SELECTOR} .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn[data-action="delete"],
-    .${DIALOG_OVERLAY_CLASS}.rte-conditional-theme-acme .${FLOATING_TOOLBAR_CLASS} .rte-conditional-float-btn[data-action="delete"],
     .${FLOATING_TOOLBAR_CLASS}.rte-conditional-theme-acme .rte-conditional-float-btn[data-action="delete"] {
       border-color: #f1a7b2;
       color: #8b1f2f;
@@ -1561,16 +1256,21 @@ function openConditionalDialog(
   const labels = options.labels;
   const savedRange = mode === 'insert' ? getSelectionRangeInEditor(editor) : null;
 
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = DIALOG_OVERLAY_CLASS;
-  applyThemeClass(overlay, editor);
-
-  const dialog = document.createElement('section');
-  dialog.className = 'rte-conditional-dialog';
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'rte-conditional-dialog-title');
+  const ui = createUiDialog({
+    source: editor,
+    title: mode === 'edit' ? labels.dialogTitleEdit : labels.dialogTitleInsert,
+    name: 'rte-conditional-dialog',
+    overlayClass: DIALOG_OVERLAY_CLASS,
+    dialogClass: 'rte-conditional-dialog',
+    width: 520,
+    onClosed: () => {
+      activeDialogState = null;
+      editor.focus({ preventScroll: true });
+      updateFloatingToolbarForEditor(editor);
+    },
+  });
+  const { dialog } = ui;
+  const closeDialog = ui.close;
 
   const blockConfig = targetBlock ? extractCurrentBlockConfig(targetBlock) : undefined;
   const seed = initialConfig || blockConfig || {};
@@ -1580,101 +1280,42 @@ function openConditionalDialog(
   const locale = seed.locale ?? options.defaultLocale;
   const hasElse = seed.hasElse ?? options.enableElseByDefault;
 
-  dialog.innerHTML = `
-    <header class="rte-conditional-dialog-header">
-      <h2 id="rte-conditional-dialog-title" class="rte-conditional-dialog-title">${escapeHtml(
-        mode === 'edit' ? labels.dialogTitleEdit : labels.dialogTitleInsert,
-      )}</h2>
-      <button type="button" class="rte-conditional-btn" data-action="cancel" aria-label="${escapeHtml(labels.cancelText)}">✕</button>
-    </header>
-    <div class="rte-conditional-dialog-body">
-      <div class="rte-conditional-field">
+  ui.body.innerHTML = `
+      <div class="rte-ui-field rte-conditional-field">
         <label for="rte-conditional-condition">${escapeHtml(labels.conditionLabel)}</label>
-        <input id="rte-conditional-condition" class="rte-conditional-input-condition" type="text" value="${escapeHtml(
+        <input id="rte-conditional-condition" class="rte-ui-input rte-conditional-input-condition" type="text" value="${escapeHtml(
           condition || '',
         )}" placeholder="${escapeHtml(labels.conditionPlaceholder)}" aria-describedby="rte-conditional-condition-error" />
-        <p id="rte-conditional-condition-error" class="rte-conditional-error" role="alert"></p>
+        <p id="rte-conditional-condition-error" class="rte-ui-error-text rte-conditional-error" role="alert"></p>
       </div>
-      <div class="rte-conditional-field">
+      <div class="rte-ui-field rte-conditional-field">
         <label for="rte-conditional-audience">${escapeHtml(labels.audienceLabel)}</label>
-        <input id="rte-conditional-audience" class="rte-conditional-input-audience" type="text" value="${escapeHtml(
+        <input id="rte-conditional-audience" class="rte-ui-input rte-conditional-input-audience" type="text" value="${escapeHtml(
           toCsv(audience),
         )}" placeholder="${escapeHtml(labels.audiencePlaceholder)}" />
       </div>
-      <div class="rte-conditional-field">
+      <div class="rte-ui-field rte-conditional-field">
         <label for="rte-conditional-locale">${escapeHtml(labels.localeLabel)}</label>
-        <input id="rte-conditional-locale" class="rte-conditional-input-locale" type="text" value="${escapeHtml(
+        <input id="rte-conditional-locale" class="rte-ui-input rte-conditional-input-locale" type="text" value="${escapeHtml(
           toCsv(locale),
         )}" placeholder="${escapeHtml(labels.localePlaceholder)}" />
       </div>
-      <label class="rte-conditional-checkbox">
+      <label class="rte-ui-check rte-conditional-checkbox">
         <input class="rte-conditional-input-else" type="checkbox" ${hasElse ? 'checked' : ''} />
         <span>${escapeHtml(labels.elseLabel)}</span>
       </label>
-      <p class="rte-conditional-help">Example condition: <code>user.role == "admin"</code>, <code>order.total &gt;= 100 &amp;&amp; !user.isGuest</code>, <code>user.plan in ["pro", "team"]</code></p>
-    </div>
-    <footer class="rte-conditional-dialog-footer">
-      <button type="button" class="rte-conditional-btn" data-action="cancel">${escapeHtml(labels.cancelText)}</button>
-      <button type="button" class="rte-conditional-btn rte-conditional-btn-primary" data-action="save">${escapeHtml(labels.saveText)}</button>
-    </footer>
+      <p class="rte-ui-help rte-conditional-help">Example condition: <code>user.role == "admin"</code>, <code>order.total &gt;= 100 &amp;&amp; !user.isGuest</code>, <code>user.plan in ["pro", "team"]</code></p>
   `;
-
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button rte-conditional-btn" data-action="cancel">${escapeHtml(labels.cancelText)}</button>
+    <button type="button" class="rte-ui-button primary rte-conditional-btn rte-conditional-btn-primary" data-action="save">${escapeHtml(labels.saveText)}</button>
+  `;
+  ui.open();
 
   const conditionInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-condition');
   const audienceInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-audience');
   const localeInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-locale');
   const elseInput = dialog.querySelector<HTMLInputElement>('.rte-conditional-input-else');
-
-  const closeDialog = () => {
-    overlay.removeEventListener('click', onOverlayClick);
-    overlay.removeEventListener('keydown', onDialogKeyDown, true);
-    document.removeEventListener('keydown', onDocumentEscape, true);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    activeDialogState = null;
-    editor.focus({ preventScroll: true });
-    updateFloatingToolbarForEditor(editor);
-  };
-
-  const onDocumentEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    closeDialog();
-  };
-
-  const onOverlayClick = (event: MouseEvent) => {
-    if (event.target === overlay) {
-      closeDialog();
-    }
-  };
-
-  const trapFocus = (event: KeyboardEvent) => {
-    // The shared dialog handler has usually moved the focus already.
-    if (event.key !== 'Tab' || event.defaultPrevented) return;
-
-    const focusable = Array.from(
-      dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
-    );
-
-    if (focusable.length === 0) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement as HTMLElement | null;
-
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-      return;
-    }
-
-    if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
 
   const saveDialog = async () => {
     const nextConfig: ConditionalBlockConfig = {
@@ -1723,20 +1364,11 @@ function openConditionalDialog(
     closeDialog();
   };
 
-  const onDialogKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-
-    trapFocus(event);
-
-    if (event.key === 'Enter' && !event.shiftKey && event.target instanceof HTMLInputElement) {
-      event.preventDefault();
-      void saveDialog();
-    }
-  };
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    void saveDialog();
+  });
 
   dialog.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -1751,10 +1383,6 @@ function openConditionalDialog(
       void saveDialog();
     }
   });
-
-  overlay.addEventListener('click', onOverlayClick);
-  overlay.addEventListener('keydown', onDialogKeyDown, true);
-  document.addEventListener('keydown', onDocumentEscape, true);
 
   activeDialogState = { cleanup: closeDialog };
   conditionInput?.focus();

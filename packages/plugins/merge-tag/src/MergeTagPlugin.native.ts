@@ -1,8 +1,7 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import { commandContent } from '../../shared/editorPlugins';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -211,111 +210,19 @@ function injectMergeTagStyles(): void {
   const style = createStyleElement();
   style.id = 'merge-tag-plugin-styles';
   style.textContent = `
-    .rte-merge-tag-overlay {
-      --rte-mt-overlay-bg: rgba(15, 23, 36, 0.56);
-      --rte-mt-dialog-bg: #ffffff;
-      --rte-mt-dialog-text: #101828;
-      --rte-mt-border: #d6dbe4;
-      --rte-mt-subtle-bg: #f7f9fc;
-      --rte-mt-subtle-hover: #eef2f7;
-      --rte-mt-muted-text: #5f6b7d;
-      --rte-mt-accent: #1976d2;
-      --rte-mt-accent-fill: #1976d2;
-      --rte-mt-accent-strong: #1565c0;
-      position: fixed;
-      inset: 0;
-      background-color: var(--rte-mt-overlay-bg);
-      backdrop-filter: blur(2px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 10000;
-      padding: 16px;
-      box-sizing: border-box;
-    }
 
-    .rte-merge-tag-overlay.rte-ui-theme-dark {
-      --rte-mt-overlay-bg: rgba(2, 8, 20, 0.72);
-      --rte-mt-dialog-bg: var(--editora-page-menu, #202938);
-      --rte-mt-dialog-text: var(--editora-page-text, #e8effc);
-      --rte-mt-border: var(--editora-page-field-border, #49566c);
-      --rte-mt-subtle-bg: var(--editora-page-menu, #2a3444);
-      --rte-mt-subtle-hover: var(--editora-page-button-hover, #344256);
-      --rte-mt-muted-text: var(--editora-page-text, #a5b1c5);
-      --rte-mt-accent: #58a6ff;
-      --rte-mt-accent-fill: #1f6feb;
-      --rte-mt-accent-strong: #1a5fd0;
+    .rte-merge-tag-dialog .rte-ui-segments { flex-wrap: wrap; flex: none; }
+    .rte-merge-tag-dialog .rte-ui-segments button { flex: 1 0 auto; }
+    .rte-merge-tag-dialog .rte-merge-tag-list {
+      flex: 1 1 260px; min-height: 140px; max-height: 320px; padding: 4px; overflow: hidden auto;
+      border: 1px solid var(--rte-ui-line); border-radius: 10px;
     }
-
-    .rte-merge-tag-dialog {
-      background: var(--rte-mt-dialog-bg);
-      color: var(--rte-mt-dialog-text);
-      border: 1px solid var(--rte-mt-border);
-      border-radius: 12px;
-      box-shadow: 0 24px 48px rgba(10, 15, 24, 0.28);
-      width: 500px;
-      max-width: 90vw;
-      max-height: 80vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .rte-merge-tag-header { padding: 16px; border-bottom: 1px solid var(--rte-mt-border); display:flex; justify-content:space-between; align-items:center; }
-    .rte-merge-tag-body {
-      padding: 16px;
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .rte-merge-tag-input {
-      width:100%;
-      padding:11px 12px;
-      border:1px solid var(--rte-mt-border);
-      border-radius:6px;
-      background:var(--rte-mt-subtle-bg);
-      color:var(--rte-mt-dialog-text);
-      font-size:14px;
-      line-height:1.45;
-      box-sizing:border-box;
-    }
-    .rte-merge-tag-tabs { display:flex; flex-wrap: wrap; gap:8px; margin: 12px 0; }
-    .rte-merge-tag-tab { padding:8px 12px; background:none; border:none; cursor:pointer; color:var(--rte-mt-muted-text); border-bottom:3px solid transparent; }
-    .rte-merge-tag-tab.active { color:var(--rte-mt-accent); border-bottom-color:var(--rte-mt-accent); }
-    .rte-merge-tag-list {
-      border:1px solid var(--rte-mt-border);
-      border-radius:4px;
-      flex: 1;
-      min-height: 180px;
-      max-height: 300px;
-      overflow-y:auto;
-      overflow-x:hidden;
-      margin-bottom:12px;
-      background:var(--rte-mt-subtle-bg);
-    }
-    .rte-merge-tag-item {
-      padding:8px 12px;
-      border-bottom:1px solid var(--rte-mt-border);
-      cursor:pointer;
-      transition:background-color 0.16s;
-      color:var(--rte-mt-dialog-text);
-      overflow-wrap:anywhere;
-      word-break:break-word;
-    }
-    .rte-merge-tag-item:last-child { border-bottom: none; }
-    .rte-merge-tag-item.selected, .rte-merge-tag-item:hover { background-color:var(--rte-mt-subtle-hover); }
-    .rte-merge-tag-item-label { font-weight: 600; }
-    .rte-merge-tag-item-preview { font-size: 12px; color: var(--rte-mt-muted-text); margin-top: 2px; overflow-wrap:anywhere; word-break:break-word; }
-    .rte-merge-tag-empty { padding: 24px; text-align: center; color: var(--rte-mt-muted-text); }
-    .rte-merge-tag-preview { padding:8px; background:var(--rte-mt-subtle-bg); border-radius:4px; font-family:monospace; font-size:12px; color:var(--rte-mt-dialog-text); overflow-wrap:anywhere; word-break:break-word; }
-    .rte-merge-tag-footer { padding:12px 16px; border-top:1px solid var(--rte-mt-border); display:flex; gap:8px; justify-content:flex-end; background:var(--rte-mt-subtle-bg); }
-    .rte-merge-tag-btn-primary { padding:8px 16px; border:none; border-radius:4px; background:var(--rte-mt-accent-fill); color:#fff; cursor:pointer; }
-    .rte-merge-tag-btn-primary:hover { background: var(--rte-mt-accent-strong); }
-    .rte-merge-tag-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-    .rte-merge-tag-btn-secondary { padding:8px 16px; border:1px solid var(--rte-mt-border); border-radius:4px; background:var(--rte-mt-subtle-bg); color:var(--rte-mt-dialog-text); cursor:pointer; }
-
+    .rte-merge-tag-dialog .rte-merge-tag-item { padding: 8px 10px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
+    .rte-merge-tag-dialog .rte-merge-tag-item:is(:hover, .selected) { background: var(--rte-ui-hover); }
+    .rte-merge-tag-dialog .rte-merge-tag-item.selected { box-shadow: inset 3px 0 0 var(--rte-ui-accent-line); }
+    .rte-merge-tag-dialog .rte-merge-tag-item-label { font-weight: 500; }
+    .rte-merge-tag-dialog .rte-merge-tag-item-preview { margin-top: 2px; font-size: 12px; color: var(--rte-ui-muted); }
+    .rte-merge-tag-dialog .rte-merge-tag-preview { flex: none; color: var(--rte-ui-muted); overflow-wrap: anywhere; }
     .rte-merge-tag {
       display: inline-flex;
       align-items: center;
@@ -573,11 +480,6 @@ function initializeMergeTagInteractions(): void {
   });
 }
 
-function isDarkThemeContext(editorContent: HTMLElement | null): boolean {
-  if (!editorContent) return false;
-  return Boolean(editorContent.closest(DARK_THEME_SELECTOR));
-}
-
 function closeActiveDialog(): void {
   if (activeCleanup) {
     activeCleanup();
@@ -712,45 +614,24 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     searchRaf: null,
   };
 
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'rte-merge-tag-overlay';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', runtimeConfig.dialog.title);
-  if (isDarkThemeContext(editorContent)) {
-    overlay.classList.add('rte-ui-theme-dark');
-  }
-
-  const dialog = document.createElement('div');
-  dialog.className = 'rte-merge-tag-dialog';
-
-  const header = document.createElement('div');
-  header.className = 'rte-merge-tag-header';
-  const title = document.createElement('h2');
-  title.style.margin = '0';
-  title.style.fontSize = '18px';
-  title.style.fontWeight = '700';
-  title.textContent = runtimeConfig.dialog.title;
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.className = 'rte-merge-tag-close';
-  closeButton.setAttribute('aria-label', 'Close');
-  closeButton.style.background = 'none';
-  closeButton.style.border = 'none';
-  closeButton.style.color = 'inherit';
-  closeButton.style.cursor = 'pointer';
-  closeButton.style.fontSize = '20px';
-  closeButton.textContent = '✕';
-  header.appendChild(title);
-  header.appendChild(closeButton);
-
-  const body = document.createElement('div');
-  body.className = 'rte-merge-tag-body';
+  const ui = createUiDialog({
+    source: editorContent,
+    title: runtimeConfig.dialog.title,
+    name: 'rte-merge-tag',
+    onClosed: () => {
+      if (state.searchRaf !== null) cancelAnimationFrame(state.searchRaf);
+      state.searchRaf = null;
+      if (activeOverlay !== ui.overlay) return;
+      activeOverlay = null;
+      activeCleanup = null;
+    },
+  });
+  const { overlay, dialog, body, footer } = ui;
 
   const searchInput = document.createElement('input');
   searchInput.type = 'text';
-  searchInput.className = 'rte-merge-tag-input';
+  searchInput.className = 'rte-ui-input rte-merge-tag-input';
+  searchInput.style.flex = 'none';
   searchInput.placeholder = runtimeConfig.dialog.searchPlaceholder;
   searchInput.setAttribute('aria-label', runtimeConfig.dialog.searchPlaceholder.replace(/[.…]+$/, ''));
   searchInput.setAttribute('role', 'combobox');
@@ -760,7 +641,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   searchInput.autocomplete = 'off';
 
   const tabs = document.createElement('div');
-  tabs.className = 'rte-merge-tag-tabs';
+  tabs.className = 'rte-ui-segments rte-merge-tag-tabs';
 
   runtimeConfig.catalog.categoryKeys.forEach((categoryKey) => {
     const tab = document.createElement('button');
@@ -788,27 +669,20 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   body.appendChild(list);
   body.appendChild(preview);
 
-  const footer = document.createElement('div');
-  footer.className = 'rte-merge-tag-footer';
-
   const cancelBtn = document.createElement('button');
   cancelBtn.type = 'button';
-  cancelBtn.className = 'rte-merge-tag-btn-secondary';
+  cancelBtn.className = 'rte-ui-button rte-merge-tag-btn-secondary';
   cancelBtn.textContent = runtimeConfig.dialog.cancelText;
 
   const insertBtn = document.createElement('button');
   insertBtn.type = 'button';
-  insertBtn.className = 'rte-merge-tag-btn-primary';
+  insertBtn.className = 'rte-ui-button primary rte-merge-tag-btn-primary';
   insertBtn.textContent = runtimeConfig.dialog.insertText;
 
   footer.appendChild(cancelBtn);
   footer.appendChild(insertBtn);
 
-  dialog.appendChild(header);
-  dialog.appendChild(body);
-  dialog.appendChild(footer);
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
+  ui.open();
 
   activeOverlay = overlay;
 
@@ -884,7 +758,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
 
     if (state.filteredTags.length === 0) {
       const empty = document.createElement('div');
-      empty.className = 'rte-merge-tag-empty';
+      empty.className = 'rte-ui-empty rte-merge-tag-empty';
       empty.textContent = state.searchTerm ? runtimeConfig.dialog.emptyStateText : runtimeConfig.dialog.notSetUpText;
       searchInput.removeAttribute('aria-activedescendant');
       list.appendChild(empty);
@@ -935,18 +809,7 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     });
   };
 
-  const closeDialog = () => {
-    if (state.searchRaf !== null) {
-      cancelAnimationFrame(state.searchRaf);
-      state.searchRaf = null;
-    }
-
-    overlay.remove();
-    if (activeOverlay === overlay) {
-      activeOverlay = null;
-      activeCleanup = null;
-    }
-  };
+  const closeDialog = ui.close;
 
   const insertSelectedTag = () => {
     clampSelectedIndex();
@@ -1000,12 +863,6 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (state.filteredTags.length === 0) return;
@@ -1028,48 +885,21 @@ function showMergeTagDialog(editorContent: HTMLElement, runtimeConfig: MergeTagR
     }
   };
 
-  const onOverlayClick = (event: MouseEvent) => {
-    if (event.target === overlay) {
-      closeDialog();
-    }
-  };
-
   tabs.addEventListener('click', onTabClick);
   list.addEventListener('click', onListClick);
   list.addEventListener('dblclick', onListDoubleClick);
   searchInput.addEventListener('input', applySearchSoon);
-  overlay.addEventListener('click', onOverlayClick);
   dialog.addEventListener('keydown', onKeyDown);
 
-  closeButton?.addEventListener('click', closeDialog);
   cancelBtn.addEventListener('click', closeDialog);
   insertBtn.addEventListener('click', insertSelectedTag);
 
-  activeCleanup = () => {
-    tabs.removeEventListener('click', onTabClick);
-    list.removeEventListener('click', onListClick);
-    list.removeEventListener('dblclick', onListDoubleClick);
-    searchInput.removeEventListener('input', applySearchSoon);
-    overlay.removeEventListener('click', onOverlayClick);
-    dialog.removeEventListener('keydown', onKeyDown);
-    closeButton?.removeEventListener('click', closeDialog);
-    cancelBtn.removeEventListener('click', closeDialog);
-    insertBtn.removeEventListener('click', insertSelectedTag);
-
-    if (state.searchRaf !== null) {
-      cancelAnimationFrame(state.searchRaf);
-      state.searchRaf = null;
-    }
-
-    overlay.remove();
-  };
+  activeCleanup = ui.close;
 
   renderTabs();
   renderList();
 
-  setTimeout(() => {
-    searchInput.focus();
-  }, 0);
+  searchInput.focus();
 }
 
 export const MergeTagPlugin = (options?: MergeTagPluginOptions): Plugin => ({

@@ -1,9 +1,8 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import { commandContent } from '../../shared/editorPlugins';
 import { getCleanEditorHTML } from '../../shared/editorOutput';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 
 /**
@@ -17,8 +16,6 @@ import { createStyleElement } from '../../shared/injectedStyles';
  * - Escape key to close
  */
 
-// Module-level flag to prevent multiple dialogs
-let isPreviewDialogOpen = false;
 let closeActivePreviewDialog: (() => void) | null = null;
 
 /**
@@ -33,104 +30,15 @@ const injectStyles = (): void => {
   const style = createStyleElement();
   style.id = styleId;
   style.textContent = `
-    /* Preview Editor Dialog Styles */
-    .rte-preview-editor-overlay {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      background-color: rgba(0, 0, 0, 0.6) !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      z-index: 10000 !important;
-      padding: 20px !important;
-      box-sizing: border-box !important;
-      margin: 0 !important;
-    }
-
-    .rte-preview-editor-modal {
-      background: white;
-      border-radius: 8px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-      width: 100%;
-      max-width: 1200px;
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .rte-preview-editor-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid #e1e5e9;
-      background: #f8f9fa;
-      border-radius: 8px 8px 0 0;
-    }
-
-    .rte-preview-editor-header h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-      color: #1a1a1a;
-    }
-
-    .rte-preview-editor-header-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .rte-preview-editor-close-btn {
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 4px;
-      border-radius: 4px;
-      color: #666;
-      font-size: 16px;
-      line-height: 1;
-      transition: all 0.2s ease;
-    }
-
-    .rte-preview-editor-close-btn:hover {
-      background: #e1e5e9;
-      color: #1a1a1a;
-    }
-
-    .rte-preview-editor-body {
-      flex: 1;
-      overflow: auto;
-      display: flex;
-      flex-direction: column;
-      padding: 25px;
-    }
-
-    .rte-preview-editor-content {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
+    .rte-preview-editor-modal { height: min(860px, 100%); }
     .rte-preview-editor-light-editor {
-      flex: 1;
-      overflow: auto;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      flex: 1 0 auto;
       font-size: 16px;
       line-height: 1.6;
-      color: #1a1a1a;
-      padding: 20px;
-      background: #fafafa;
-      border: 1px solid #e1e5e9;
-      border-radius: 4px;
-      min-height: 400px;
+      color: var(--rte-ui-text);
+      overflow-wrap: anywhere;
     }
+    .rte-preview-editor-light-editor > :first-child { margin-top: 0; }
 
     .rte-preview-editor-light-editor h1,
     .rte-preview-editor-light-editor h2,
@@ -177,24 +85,24 @@ const injectStyles = (): void => {
 
     .rte-preview-editor-light-editor table td,
     .rte-preview-editor-light-editor table th {
-      border: 1px solid #ddd;
+      border: 1px solid var(--rte-ui-line-strong);
       padding: 0.5em;
     }
 
     .rte-preview-editor-light-editor table th {
-      background: #f5f5f5;
+      background: var(--rte-ui-hover);
       font-weight: 600;
     }
 
     .rte-preview-editor-light-editor blockquote {
-      border-left: 4px solid #ddd;
+      border-left: 4px solid var(--rte-ui-line-strong);
       margin: 1em 0;
       padding-left: 1em;
-      color: #666;
+      color: var(--rte-ui-muted);
     }
 
     .rte-preview-editor-light-editor code {
-      background: #f5f5f5;
+      background: var(--rte-ui-hover);
       padding: 2px 6px;
       border-radius: 3px;
       font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
@@ -202,7 +110,7 @@ const injectStyles = (): void => {
     }
 
     .rte-preview-editor-light-editor pre {
-      background: #f5f5f5;
+      background: var(--rte-ui-hover);
       padding: 1em;
       border-radius: 4px;
       overflow-x: auto;
@@ -220,37 +128,11 @@ const injectStyles = (): void => {
     }
 
     .rte-preview-editor-light-editor a {
-      color: #007acc;
+      color: var(--rte-ui-accent-line);
       text-decoration: underline;
     }
 
-    .rte-preview-editor-light-editor a:hover {
-      color: #0056b3;
-    }
 
-    /* Responsive design */
-    @media (max-width: 768px) {
-      .rte-preview-editor-overlay {
-        padding: 10px;
-      }
-
-      .rte-preview-editor-modal {
-        max-height: 95vh;
-      }
-
-      .rte-preview-editor-header {
-        padding: 12px 16px;
-      }
-
-      .rte-preview-editor-body {
-        padding: 16px;
-      }
-
-      .rte-preview-editor-light-editor {
-        padding: 12px;
-        font-size: 14px;
-      }
-    }
   `;
   
   document.head.appendChild(style);
@@ -278,104 +160,35 @@ const sanitizeHTML = (html: string): string => {
  * Show the preview dialog
  */
 const showPreviewDialog = (context?: { editorElement?: unknown; contentElement?: unknown }): boolean => {
-  if (typeof window === 'undefined' || isPreviewDialogOpen) return false;
+  if (typeof window === 'undefined') return false;
   const source = commandContent(context);
   if (!source) return false;
-  
-  isPreviewDialogOpen = true;
   injectStyles();
 
-  // Serialize and sanitize content
-  const cleanHtml = sanitizeHTML(getCleanEditorHTML(source));
-
-  // Create dialog overlay
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'rte-preview-editor-overlay';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-labelledby', 'preview-editor-title');
-
-  // Create modal
-  const modal = document.createElement('div');
-  modal.className = 'rte-preview-editor-modal';
-
-  // Create header
-  const header = document.createElement('div');
-  header.className = 'rte-preview-editor-header';
-  header.innerHTML = `
-    <h2 id="preview-editor-title">Preview</h2>
-    <div class="rte-preview-editor-header-actions">
-      <button type="button" class="rte-preview-editor-close-btn" aria-label="Close preview">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      </button>
-    </div>
-  `;
-
-  // Create body
-  const body = document.createElement('div');
-  body.className = 'rte-preview-editor-body';
-
-  const content = document.createElement('div');
-  content.className = 'rte-preview-editor-content';
-
-  const editor = document.createElement('div');
-  editor.className = 'rte-preview-editor-light-editor';
-  editor.innerHTML = cleanHtml;
-
-  content.appendChild(editor);
-  body.appendChild(content);
-
-  // Assemble modal
-  modal.appendChild(header);
-  modal.appendChild(body);
-  overlay.appendChild(modal);
-
-  // Close dialog function
-  const closeDialog = () => {
-    if (overlay.parentNode) {
-      overlay.parentNode.removeChild(overlay);
-    }
-    isPreviewDialogOpen = false;
-    closeActivePreviewDialog = null;
-    document.removeEventListener('keydown', handleEscape);
-  };
-  closeActivePreviewDialog = closeDialog;
-
-  // Handle escape key
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      closeDialog();
-    }
-  };
-
-  // Event listeners
-  const closeBtn = header.querySelector('.rte-preview-editor-close-btn');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closeDialog();
-    });
-  }
-
-  // Close on overlay click (but not modal click)
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
-      closeDialog();
-    }
+  const ui = createUiDialog({
+    source,
+    title: 'Preview',
+    name: 'rte-preview-editor',
+    dialogClass: 'rte-preview-editor-modal',
+    closeClass: 'rte-preview-editor-close-btn',
+    closeLabel: 'Close preview',
+    width: 880,
+    onClosed: () => {
+      closeActivePreviewDialog = null;
+    },
   });
+  ui.footer.remove();
+  const page = document.createElement('div');
+  page.className = 'rte-preview-editor-light-editor';
+  page.innerHTML = sanitizeHTML(getCleanEditorHTML(source));
+  ui.body.append(page);
+  // The document is longer than the dialog: the arrow keys scroll it.
+  ui.body.tabIndex = 0;
+  ui.body.setAttribute('role', 'region');
+  ui.body.setAttribute('aria-label', 'Preview');
 
-  // Add escape key listener
-  document.addEventListener('keydown', handleEscape);
-
-  // Add to DOM
-  mountOverlay(overlay);
+  closeActivePreviewDialog = ui.close;
+  ui.open();
   return true;
 };
 
@@ -392,8 +205,8 @@ export const PreviewPlugin = (): Plugin => ({
   
   commands: {
     togglePreview: (_value?: unknown, context?: { editorElement?: unknown; contentElement?: unknown }) => {
-      if (!isPreviewDialogOpen) return showPreviewDialog(context);
-      closeActivePreviewDialog?.();
+      if (!closeActivePreviewDialog) return showPreviewDialog(context);
+      closeActivePreviewDialog();
       return true;
     }
   },

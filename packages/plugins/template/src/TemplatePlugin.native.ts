@@ -1,8 +1,8 @@
 import type { Plugin } from '@editora/core';
-import { initDialogOverlay, returnFocusToText } from '../../shared/dialogHelpers';
+import { returnFocusToText } from '../../shared/dialogHelpers';
+import { createUiDialog } from '../../shared/uiDialog';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { createStyleElement } from '../../shared/injectedStyles';
-import { mountOverlay } from '../../shared/overlayHost';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { selectionRangeIn } from '../../shared/shadowSelection';
 
@@ -261,7 +261,6 @@ function replaceWithTemplate(content: HTMLElement, template: Template): void {
 // Dialog
 // ============================================================================
 
-const DARK_THEME_SELECTOR = '[theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark';
 const ALL = '';
 let closeOpenDialog: (() => void) | null = null;
 let idCounter = 0;
@@ -302,44 +301,28 @@ function openTemplateDialog(content: HTMLElement): void {
   let shown: Template[] = [];
   let selected: Template | null = null;
 
-  const overlay = el('div', 'rte-template-overlay');
-  initDialogOverlay(overlay);
-  if (content.closest(DARK_THEME_SELECTOR)) overlay.classList.add('rte-ui-theme-dark');
-  const dialog = el('div', 'rte-template-dialog');
-  overlay.append(dialog);
-
-  const close = () => {
-    if (closeOpenDialog !== close) return;
-    closeOpenDialog = null;
-    document.removeEventListener('keydown', onKeydown, true);
-    overlay.remove();
-  };
   const cancel = () => {
     close();
     returnFocusToText(content, savedRange);
   };
-  const onKeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.isComposing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (confirming) showPicker();
-    else cancel();
-  };
-
-  // ---- Header
-  const header = el('div', 'rte-template-header');
-  const title = el('h2', '', 'Insert template');
-  title.id = `rte-template-title-${++idCounter}`;
-  dialog.setAttribute('aria-labelledby', title.id);
-  const closeButton = button('rte-template-close', '', cancel);
-  closeButton.setAttribute('aria-label', 'Close');
-  closeButton.innerHTML =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  header.append(title, closeButton);
+  const ui = createUiDialog({
+    source: content,
+    title: 'Insert template',
+    name: 'rte-template',
+    width: 860,
+    onCancel: cancel,
+    onEscape: () => (confirming ? showPicker() : cancel()),
+    onClosed: () => {
+      if (closeOpenDialog === close) closeOpenDialog = null;
+    },
+  });
+  const { dialog, heading: title } = ui;
+  const close = ui.close;
+  const header = title.parentElement!;
 
   // ---- Picker
-  const picker = el('div', 'rte-template-body');
-  const search = el('input', 'rte-template-search');
+  const picker = el('div', 'rte-ui-dialog-body rte-template-body');
+  const search = el('input', 'rte-ui-input rte-template-search');
   search.type = 'search';
   search.placeholder = 'Search templates';
   search.setAttribute('aria-label', 'Search templates');
@@ -362,7 +345,7 @@ function openTemplateDialog(content: HTMLElement): void {
   list.tabIndex = 0;
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Templates');
-  const empty = el('p', 'rte-template-empty');
+  const empty = el('p', 'rte-ui-empty rte-template-empty');
   empty.setAttribute('role', 'status');
   const preview = el('div', 'rte-template-preview');
   preview.tabIndex = 0;
@@ -379,22 +362,22 @@ function openTemplateDialog(content: HTMLElement): void {
   search.setAttribute('aria-expanded', 'true');
 
   // ---- Footer
-  const footer = el('div', 'rte-template-footer');
-  const cancelButton = button('rte-template-button', 'Cancel', cancel);
-  const replaceButton = button('rte-template-button', 'Replace document', () => {
+  const footer = el('div', 'rte-ui-dialog-footer rte-template-footer');
+  const cancelButton = button('rte-ui-button rte-template-button', 'Cancel', cancel);
+  const replaceButton = button('rte-ui-button rte-template-button', 'Replace document', () => {
     if (!selected) return;
     if (hasContent(content)) showConfirm();
     else apply('replace');
   });
-  const insertButton = button('rte-template-button rte-template-primary', 'Insert', () => apply('insert'));
+  const insertButton = button('rte-ui-button primary rte-template-button rte-template-primary', 'Insert', () => apply('insert'));
   footer.append(cancelButton, replaceButton, insertButton);
 
   // ---- Replacing asks first
   let confirming = false;
-  const confirm = el('div', 'rte-template-body rte-template-confirm');
-  const confirmFooter = el('div', 'rte-template-footer');
-  const backButton = button('rte-template-button', 'Back', () => showPicker());
-  confirmFooter.append(backButton, button('rte-template-button rte-template-danger', 'Replace document', () => apply('replace')));
+  const confirm = el('div', 'rte-ui-dialog-body rte-template-confirm');
+  const confirmFooter = el('div', 'rte-ui-dialog-footer rte-template-footer');
+  const backButton = button('rte-ui-button rte-template-button', 'Back', () => showPicker());
+  confirmFooter.append(backButton, button('rte-ui-button danger rte-template-button rte-template-danger', 'Replace document', () => apply('replace')));
 
   const showConfirm = () => {
     confirming = true;
@@ -487,15 +470,11 @@ function openTemplateDialog(content: HTMLElement): void {
     update();
   });
 
-  overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) cancel();
-  });
-  document.addEventListener('keydown', onKeydown, true);
   closeOpenDialog = close;
 
   update();
-  dialog.append(header, picker, footer);
-  mountOverlay(overlay, content);
+  dialog.replaceChildren(header, picker, footer);
+  ui.open();
   search.focus();
 }
 
@@ -506,84 +485,37 @@ function injectStyles(): void {
   const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
-    .rte-template-overlay {
-      --rte-tmpl-bg: #ffffff; --rte-tmpl-text: #111827; --rte-tmpl-muted: #526071; --rte-tmpl-border: #d8dee7;
-      --rte-tmpl-field: #8791a0; --rte-tmpl-subtle: #f5f7fa; --rte-tmpl-accent: #2563eb; --rte-tmpl-selected: #eaf1ff;
-      --rte-tmpl-danger: #b42318;
-      position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px;
-      box-sizing: border-box; background: rgba(15, 23, 42, 0.5); font-size: 14px; line-height: 1.45;
-    }
-    .rte-template-overlay.rte-ui-theme-dark {
-      --rte-tmpl-bg: #1e2633; --rte-tmpl-text: #e8edf6; --rte-tmpl-muted: #aeb9ca; --rte-tmpl-border: #3a4659;
-      --rte-tmpl-field: #7d8aa0; --rte-tmpl-subtle: #263041; --rte-tmpl-selected: #26406e;
-      background: rgba(2, 8, 20, 0.7); color-scheme: dark;
-    }
-    .rte-template-overlay *, .rte-template-overlay { box-sizing: border-box; }
-    .rte-template-overlay [hidden] { display: none; }
-    .rte-template-dialog {
-      display: flex; flex-direction: column; width: min(860px, 100%); max-height: min(640px, 100%); overflow: hidden;
-      border: 1px solid var(--rte-tmpl-border); border-radius: 14px; background: var(--rte-tmpl-bg); color: var(--rte-tmpl-text);
-      box-shadow: 0 24px 60px rgba(10, 15, 24, 0.3);
-    }
-    .rte-template-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px 20px; }
-    .rte-template-header h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; color: inherit; }
-    .rte-template-close {
-      display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0;
-      border-radius: 8px; background: transparent; color: var(--rte-tmpl-muted); cursor: pointer;
-    }
-    .rte-template-close:hover { background: var(--rte-tmpl-subtle); color: var(--rte-tmpl-text); }
-    .rte-template-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 8px 20px 16px; }
-    .rte-template-search {
-      width: 100%; height: 38px; flex: none; padding: 0 12px; border: 1px solid var(--rte-tmpl-field); border-radius: 8px;
-      background: var(--rte-tmpl-bg); color: inherit; font-size: 14px;
-    }
-    .rte-template-search::placeholder { color: var(--rte-tmpl-muted); opacity: 1; }
-    .rte-template-categories { display: flex; flex-wrap: wrap; flex: none; gap: 6px; }
+    .rte-template-search, .rte-template-categories { flex: none; }
+    .rte-template-categories { display: flex; flex-wrap: wrap; gap: 6px; }
     .rte-template-category {
-      min-height: 30px; padding: 3px 12px; border: 1px solid var(--rte-tmpl-border); border-radius: 999px; background: transparent;
-      color: var(--rte-tmpl-muted); font-size: 13px; cursor: pointer;
+      min-height: 30px; margin: 0; padding: 3px 12px; border: 1px solid var(--rte-ui-line-strong); border-radius: 999px; background: transparent;
+      color: var(--rte-ui-muted); font: inherit; cursor: pointer;
     }
-    .rte-template-category:hover { background: var(--rte-tmpl-subtle); color: var(--rte-tmpl-text); }
-    .rte-template-category[aria-pressed="true"] { border-color: var(--rte-tmpl-accent); background: var(--rte-tmpl-selected); color: var(--rte-tmpl-text); }
+    .rte-template-category:hover { background: var(--rte-ui-hover); color: var(--rte-ui-text); }
+    .rte-template-category[aria-pressed="true"] { border-color: var(--rte-ui-accent-line); background: var(--rte-ui-hover); color: var(--rte-ui-text); }
     .rte-template-columns { display: grid; grid-template-columns: minmax(220px, 2fr) 3fr; gap: 12px; height: 340px; min-height: 0; }
-    .rte-template-list, .rte-template-preview { min-height: 0; overflow: auto; border: 1px solid var(--rte-tmpl-border); border-radius: 10px; }
+    .rte-template-list, .rte-template-preview { min-height: 0; overflow: auto; border: 1px solid var(--rte-ui-line); border-radius: 10px; }
     .rte-template-list { padding: 4px; }
     .rte-template-item { padding: 10px 12px; border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
-    .rte-template-item:hover { background: var(--rte-tmpl-subtle); }
-    .rte-template-item[aria-selected="true"] { background: var(--rte-tmpl-selected); box-shadow: inset 3px 0 0 var(--rte-tmpl-accent); }
-    .rte-template-name { font-weight: 600; }
-    .rte-template-description { margin-top: 2px; color: var(--rte-tmpl-muted); font-size: 13px; }
+    .rte-template-item:is(:hover, [aria-selected="true"]) { background: var(--rte-ui-hover); }
+    .rte-template-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--rte-ui-accent-line); }
+    .rte-template-name { font-weight: 500; }
+    .rte-template-description { margin-top: 2px; color: var(--rte-ui-muted); }
     /* contain: a template's own styles cannot place anything outside the preview. */
-    .rte-template-preview { contain: content; padding: 14px 18px; background: var(--rte-tmpl-subtle); font-size: 13px; overflow-wrap: anywhere; }
+    .rte-template-preview { contain: content; padding: 14px 18px; background: var(--rte-ui-subtle); overflow-wrap: anywhere; }
     .rte-template-preview > :first-child { margin-top: 0; }
     .rte-template-preview h1 { font-size: 1.6em; } .rte-template-preview h2 { font-size: 1.35em; } .rte-template-preview h3 { font-size: 1.15em; }
     .rte-template-preview img, .rte-template-preview table { max-width: 100%; }
     .rte-template-preview img { height: auto; }
     .rte-template-preview table { border-collapse: collapse; }
-    .rte-template-preview :is(td, th) { padding: 4px 8px; border: 1px solid var(--rte-tmpl-border); }
-    .rte-template-empty { margin: 0; padding: 48px 16px; text-align: center; color: var(--rte-tmpl-muted); }
-    .rte-template-empty:empty { padding: 0; margin-top: -12px; }
-    .rte-template-confirm { display: block; padding: 8px 20px 20px; overflow-wrap: anywhere; }
-    .rte-template-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--rte-tmpl-border); }
-    .rte-template-button {
-      min-height: 36px; padding: 6px 16px; border: 1px solid var(--rte-tmpl-border); border-radius: 8px; background: var(--rte-tmpl-bg);
-      color: var(--rte-tmpl-text); font-size: 14px; font-weight: 500; cursor: pointer;
-    }
-    .rte-template-button:hover:not(:disabled) { background: var(--rte-tmpl-subtle); }
-    .rte-template-button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .rte-template-button.rte-template-primary { border-color: transparent; background: #2563eb; color: #ffffff; }
-    .rte-template-button.rte-template-primary:hover:not(:disabled) { background: #1d4ed8; }
-    .rte-template-button.rte-template-danger { border-color: transparent; background: #b42318; color: #ffffff; }
-    .rte-template-button.rte-template-danger:hover { background: #912018; }
-    .rte-template-overlay :is(button, input, [tabindex]):focus-visible { outline: 2px solid var(--rte-tmpl-accent); outline-offset: 2px; }
-    .rte-template-overlay.rte-ui-theme-dark :is(button, input, [tabindex]):focus-visible { outline-color: #8ab4ff; }
-    @media (max-width: 640px) {
-      .rte-template-overlay { align-items: flex-end; padding: 0; }
-      .rte-template-dialog { max-height: 92vh; border-radius: 16px 16px 0 0; }
+    .rte-template-preview :is(td, th) { padding: 4px 8px; border: 1px solid var(--rte-ui-line-strong); }
+    .rte-template-empty { margin: 0; padding: 48px 16px; }
+    .rte-template-empty:empty { padding: 0; margin-top: -14px; }
+    .rte-ui-dialog .rte-template-confirm { display: block; overflow-wrap: anywhere; }
+    .rte-template-overlay :is(.rte-template-category, .rte-template-list, .rte-template-preview):focus-visible { outline: 2px solid var(--rte-ui-accent-line); outline-offset: 1px; }
+    @media (max-width: 560px) {
       .rte-template-columns { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: 44vh; }
-      .rte-template-search { height: 42px; font-size: 16px; } /* below 16px iOS zooms the page when a field is focused */
       .rte-template-category { min-height: 36px; }
-      .rte-template-button { min-height: 42px; }
     }
   `;
   document.head.appendChild(style);

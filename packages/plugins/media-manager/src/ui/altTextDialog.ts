@@ -1,5 +1,6 @@
 import { escapeHtml } from '../../../shared/escapeHtml';
 import type { MediaManagerConfig } from '../types/media';
+import { UI_ICONS } from '../../../shared/uiKit';
 import { attachEscapeCloseHandler, createDialogOverlay, createDialogShell } from './dialogKit';
 import { canSuggestAlt, createSuggestControl } from './suggestAlt';
 import { mountOverlay } from '../../../shared/overlayHost';
@@ -12,7 +13,7 @@ export const showAltTextDialog = (img: HTMLImageElement, onChanged?: () => void,
   dialog.innerHTML = `
     <div class="rte-media-header">
       <h2 class="rte-media-title">Edit Alt Text</h2>
-      <button class="close-btn rte-media-close-btn" type="button" aria-label="Close">×</button>
+      <button class="close-btn rte-media-close-btn" type="button" aria-label="Close">${UI_ICONS.close}</button>
     </div>
     <div class="rte-media-body">
       <label class="rte-media-label">Alternative Text (for accessibility)</label>

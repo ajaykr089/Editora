@@ -2,6 +2,7 @@ import { escapeHtml } from './escapeHtml';
 import { initDialogOverlay } from './dialogHelpers';
 import { mountOverlay } from './overlayHost';
 import { createStyleElement } from './injectedStyles';
+import { themeUi } from './uiKit';
 
 /**
  * An accessible stand-in for `confirm()` and `prompt()`.
@@ -33,7 +34,6 @@ export interface PromptOptions extends ConfirmOptions {
 }
 
 const STYLE_ID = 'rte-confirm-styles';
-const DARK_THEME = '[data-theme="dark"], .dark, .editora-theme-dark';
 let sequence = 0;
 
 function injectStyles(): void {
@@ -41,38 +41,14 @@ function injectStyles(): void {
   const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
-    .rte-confirm-overlay {
-      position: fixed; inset: 0; z-index: 100002; display: flex; align-items: center; justify-content: center;
-      padding: 16px; background: rgba(15, 23, 36, 0.56);
-      --rte-confirm-bg: #ffffff; --rte-confirm-text: #101828; --rte-confirm-muted: #5f6b7d; --rte-confirm-border: #d6dbe4;
-      --rte-confirm-accent: #1f75fe; --rte-confirm-danger: #c62828;
-    }
-    .rte-confirm-overlay.rte-confirm-dark {
-      --rte-confirm-bg: #1f2937; --rte-confirm-text: #e5e7eb; --rte-confirm-muted: #9ca3af; --rte-confirm-border: #3b4657;
-      --rte-confirm-accent: #3b82f6; --rte-confirm-danger: #ef4444;
-    }
-    .rte-confirm-dialog {
-      box-sizing: border-box; width: min(100%, 420px); padding: 20px; border-radius: 10px;
-      background: var(--rte-confirm-bg); color: var(--rte-confirm-text); border: 1px solid var(--rte-confirm-border);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.45;
-    }
-    .rte-confirm-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
-    .rte-confirm-message { margin: 0 0 14px; color: var(--rte-confirm-muted); }
-    .rte-confirm-field { display: block; margin: 0 0 6px; }
-    .rte-confirm-input {
-      box-sizing: border-box; width: 100%; padding: 8px 10px; border-radius: 6px; font: inherit;
-      border: 1px solid var(--rte-confirm-border); background: transparent; color: inherit;
-    }
-    .rte-confirm-input[aria-invalid="true"] { border-color: var(--rte-confirm-danger); }
-    .rte-confirm-error { margin: 6px 0 0; color: var(--rte-confirm-danger); font-size: 13px; }
-    .rte-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-    .rte-confirm-button {
-      padding: 8px 14px; border-radius: 6px; font: inherit; cursor: pointer;
-      border: 1px solid var(--rte-confirm-border); background: transparent; color: inherit;
-    }
-    .rte-confirm-button.primary { background: var(--rte-confirm-accent); border-color: var(--rte-confirm-accent); color: #fff; }
-    .rte-confirm-button.danger { background: var(--rte-confirm-danger); border-color: var(--rte-confirm-danger); color: #fff; }
-    .rte-confirm-button:focus-visible, .rte-confirm-input:focus-visible { outline: 2px solid var(--rte-confirm-accent); outline-offset: 2px; }
+    .rte-ui-overlay.rte-confirm-overlay { z-index: 100002; }
+    .rte-confirm-dialog { padding: 20px; }
+    .rte-confirm-title { margin-bottom: 6px; }
+    .rte-confirm-message { margin: 0 0 14px; font-size: 14px; }
+    .rte-confirm-field { display: block; margin: 0 0 6px; font-weight: 500; }
+    .rte-confirm-error { margin-top: 6px; }
+    .rte-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+    @media (max-width: 560px) { .rte-confirm-actions .rte-ui-button { flex: 1; } }
   `;
   document.head.appendChild(style);
 }
@@ -90,9 +66,9 @@ function build(message: string, options: ConfirmOptions, prompt: PromptOptions |
   const id = `rte-confirm-${++sequence}`;
   const overlay = document.createElement('div');
   initDialogOverlay(overlay);
-  overlay.className = 'rte-confirm-overlay';
+  overlay.className = 'rte-ui-overlay rte-confirm-overlay';
   const opener = options.context ?? (document.activeElement instanceof Element ? document.activeElement : null);
-  if (opener?.closest(DARK_THEME)) overlay.classList.add('rte-confirm-dark');
+  themeUi(overlay, opener);
 
   const title = options.title ?? (prompt ? 'Enter a value' : 'Please confirm');
   const confirmText = options.confirmText ?? (prompt ? 'OK' : 'Confirm');
@@ -100,7 +76,8 @@ function build(message: string, options: ConfirmOptions, prompt: PromptOptions |
   const danger = options.danger === true;
 
   const dialog = document.createElement('div');
-  dialog.className = 'rte-confirm-dialog';
+  dialog.className = 'rte-ui-dialog rte-confirm-dialog';
+  dialog.style.setProperty('--rte-ui-dialog-width', '420px');
   // A question that needs an answer is an alert dialog; a form is a plain dialog.
   dialog.setAttribute('role', prompt ? 'dialog' : 'alertdialog');
   dialog.setAttribute('aria-modal', 'true');
@@ -108,20 +85,20 @@ function build(message: string, options: ConfirmOptions, prompt: PromptOptions |
   dialog.setAttribute('aria-describedby', `${id}-message`);
   // Cancel comes first: it is the choice that does no harm, and the one the focus starts on.
   dialog.innerHTML = `
-    <h2 class="rte-confirm-title" id="${id}-title">${escapeHtml(title)}</h2>
-    <p class="rte-confirm-message" id="${id}-message">${escapeHtml(message)}</p>
+    <h2 class="rte-ui-dialog-title rte-confirm-title" id="${id}-title">${escapeHtml(title)}</h2>
+    <p class="rte-ui-summary rte-confirm-message" id="${id}-message">${escapeHtml(message)}</p>
     ${
       prompt
         ? `<label class="rte-confirm-field" for="${id}-input">${escapeHtml(prompt.label ?? message)}</label>
-           <input class="rte-confirm-input" id="${id}-input" type="text" inputmode="${prompt.inputMode ?? 'text'}"
+           <input class="rte-ui-input rte-confirm-input" id="${id}-input" type="text" inputmode="${prompt.inputMode ?? 'text'}"
              autocomplete="off" value="${escapeHtml(prompt.initialValue ?? '')}" placeholder="${escapeHtml(prompt.placeholder ?? '')}"
              aria-describedby="${id}-error">
-           <p class="rte-confirm-error" id="${id}-error" role="alert" hidden></p>`
+           <p class="rte-ui-error-text rte-confirm-error" id="${id}-error" role="alert" hidden></p>`
         : ''
     }
     <div class="rte-confirm-actions">
-      <button type="button" class="rte-confirm-button" data-action="cancel">${escapeHtml(cancelText)}</button>
-      <button type="button" class="rte-confirm-button ${danger ? 'danger' : 'primary'}" data-action="confirm">${escapeHtml(confirmText)}</button>
+      <button type="button" class="rte-ui-button rte-confirm-button" data-action="cancel">${escapeHtml(cancelText)}</button>
+      <button type="button" class="rte-ui-button rte-confirm-button ${danger ? 'danger' : 'primary'}" data-action="confirm">${escapeHtml(confirmText)}</button>
     </div>
   `;
   overlay.appendChild(dialog);

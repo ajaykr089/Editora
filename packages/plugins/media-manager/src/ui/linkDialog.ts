@@ -1,5 +1,6 @@
 import { escapeHtml } from '../../../shared/escapeHtml';
 import { confirmAction } from '../../../shared/confirmDialog';
+import { UI_ICONS } from '../../../shared/uiKit';
 import { attachEscapeCloseHandler, createDialogOverlay, createDialogShell } from './dialogKit';
 import { mountOverlay } from '../../../shared/overlayHost';
 
@@ -20,7 +21,7 @@ export const showLinkDialogForMedia = (
   dialog.innerHTML = `
     <div class="rte-media-header">
       <h2 class="rte-media-title">${existingLink ? 'Edit Link' : 'Add Link'}</h2>
-      <button class="close-btn rte-media-close-btn" type="button" aria-label="Close">×</button>
+      <button class="close-btn rte-media-close-btn" type="button" aria-label="Close">${UI_ICONS.close}</button>
     </div>
     <div class="rte-media-body">
       <div class="rte-media-field">
