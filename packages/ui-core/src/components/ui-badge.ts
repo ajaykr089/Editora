@@ -15,7 +15,9 @@ const style = `
     --ui-badge-on-accent: var(--ui-color-foreground-on-primary, #ffffff);
     --ui-badge-bg-base: color-mix(in srgb, var(--ui-badge-accent) 14%, var(--ui-color-surface, #ffffff));
     --ui-badge-bg: var(--ui-badge-bg-base);
-    --ui-badge-color: color-mix(in srgb, var(--ui-badge-accent) 50%, var(--ui-color-text-strong, var(--ui-color-text, #0f172a)));
+    /* The theme's text version of the colour reads at 4.5:1 on the tint; the mix is for pages without a theme. */
+    --ui-badge-color-mix: color-mix(in srgb, var(--ui-badge-accent) 50%, var(--ui-color-text-strong, var(--ui-color-text, #0f172a)));
+    --ui-badge-color: var(--ui-color-accent-text, var(--ui-badge-color-mix));
     --ui-badge-border: transparent;
     --ui-badge-shadow: var(--base-badge-shadow, none);
     --ui-badge-dot-size: 7px;
@@ -31,6 +33,8 @@ const style = `
 
   :host([tone="neutral"]) {
     --ui-badge-accent: color-mix(in srgb, var(--ui-color-muted, #526175) 74%, var(--ui-color-text, #0f172a) 26%);
+    --ui-badge-color: var(--ui-badge-color-mix);
+    --ui-badge-on-accent: var(--ui-color-surface, #ffffff);
   }
 
   :host([tone="brand"]),
@@ -40,23 +44,28 @@ const style = `
 
   :host([tone="success"]) {
     --ui-badge-accent: var(--ui-color-success, #15803d);
+    --ui-badge-color: var(--ui-color-success-text, var(--ui-badge-color-mix));
     --ui-badge-fill: color-mix(in srgb, var(--ui-badge-accent) 76%, #000000);
     --ui-badge-on-accent: #ffffff;
   }
 
   :host([tone="warning"]) {
     --ui-badge-accent: var(--ui-color-warning, #b45309);
+    --ui-badge-color: var(--ui-color-warning-text, var(--ui-badge-color-mix));
     --ui-badge-on-accent: var(--ui-color-foreground-on-warning, #ffffff);
   }
 
   :host([tone="danger"]) {
     --ui-badge-accent: var(--ui-color-danger, #dc2626);
+    --ui-badge-color: var(--ui-color-danger-text, var(--ui-badge-color-mix));
     --ui-badge-fill: color-mix(in srgb, var(--ui-badge-accent) 80%, #000000);
     --ui-badge-on-accent: #ffffff;
   }
 
   :host([tone="purple"]) {
     --ui-badge-accent: #7c3aed;
+    --ui-badge-color: var(--ui-badge-color-mix);
+    --ui-badge-on-accent: #ffffff;
   }
 
   .badge {
@@ -207,11 +216,13 @@ const style = `
 
   :host([state="error"]) {
     --ui-badge-accent: var(--ui-color-danger, #dc2626);
+    --ui-badge-color: var(--ui-color-danger-text, var(--ui-badge-color-mix));
     --ui-badge-border: color-mix(in srgb, var(--ui-badge-accent) 46%, var(--ui-color-border, rgba(15, 23, 42, 0.16)));
   }
 
   :host([state="success"]) {
     --ui-badge-accent: var(--ui-color-success, #15803d);
+    --ui-badge-color: var(--ui-color-success-text, var(--ui-badge-color-mix));
     --ui-badge-border: color-mix(in srgb, var(--ui-badge-accent) 46%, var(--ui-color-border, rgba(15, 23, 42, 0.16)));
   }
 
