@@ -1,5 +1,27 @@
 # @editora/slash-commands
 
+## 1.0.9
+
+### Patch Changes
+
+- 3f706b0: Mentions show only your people.
+
+  - **There are no sample people any more** (John Doe and others appeared when nothing was configured). Without `items`, `search` or `api`, typing `@` opens nothing.
+  - An answer that comes late no longer replaces a newer one. When the search fails, the list says so (`errorText`).
+  - Enter, Tab and the arrow keys work as usual while nothing matches, and the lists leave text being composed (Japanese, Chinese, Korean) alone.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

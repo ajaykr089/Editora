@@ -1,5 +1,50 @@
 # @editora/citations
 
+## 1.1.0
+
+### Minor Changes
+
+- 3f706b0: Citations follow APA, MLA and Chicago author-date.
+
+  - Authors are read from `Family, Given; Family, Given`, with the right order, initials, `&` or `and`, and `et al.` for each style. Works without a date and two works of one author in one year are told apart, and the list is sorted.
+  - Changes of style, inserting and deleting are undo steps and reach the app at once. The style is read back from a saved document.
+  - A citation from the panel goes to where the caret was.
+  - Nothing changes in a read-only editor.
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+### Patch Changes
+
+- 3f706b0: Page breaks, footnotes, code samples and indents go where they should.
+
+  - **Backspace at the end of a word after a page break, a footnote or a citation deleted the page break, the note or the citation instead of the last letter.** Fixed, and Backspace right after one now deletes it.
+  - In Chrome and Safari, a triple click on a paragraph followed by a heading, quote, checklist, alignment, indent, line height, direction or Clear Formatting changed the next paragraph too. Fixed.
+  - A page break or code sample goes after the whole list or quote with the caret, not between its items.
+  - Deleting text that holds a footnote reference deletes its note too, in the same undo step.
+  - Footnotes are saved without `contenteditable`, so readers of a published page cannot type in them. They can be edited again when the document is loaded.
+  - `insertFootnote` takes the text of the note.
+  - Indent, line height and alignment change each paragraph once (a paragraph in a quote moved twice), indent works from the right in right-to-left text, and taking an indent back leaves clean markup.
+  - How a formula, embed or footnote looks while it is selected is no longer saved.
+  - The source view no longer opens the first editor on the page when it cannot tell which one is meant.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

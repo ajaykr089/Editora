@@ -1,5 +1,30 @@
 # @editora/background-color
 
+## 1.0.9
+
+### Patch Changes
+
+- 3f706b0: Fonts, sizes, colours and formatting change the selected words, the same in every browser.
+
+  - Changing the font, size or colour of part of some words that had one before no longer changes the words around them.
+  - Font size works in Firefox, where it did nothing.
+  - Strikethrough can be turned on before typing in Safari.
+  - Clear Formatting clears only the selected words, not everything in the tag around them.
+  - The words stay selected after a quote, checklist or colour, so the next command works on them.
+  - The spans from earlier changes no longer pile up inside each other.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

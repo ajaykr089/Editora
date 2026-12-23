@@ -1,5 +1,43 @@
 # @editora/a11y-checker
 
+## 1.1.0
+
+### Minor Changes
+
+- 00b2fb1: The accessibility checker is rebuilt on the checks of `@editora/content-a11y`.
+
+  - It now finds low contrast, bold paragraphs used as headings, file names used as alt text, fake lists and more. The old checker gave such content 100/100 and said it "meets WCAG 2.1 AA standards"; the score and that claim are gone, because no automatic check can know it.
+  - Link text is no longer reported only because it contains a word such as "here" or "link" ("LinkedIn page").
+  - Every fix is one undo step and reaches `onChange` straight away. Before, a fix could not be undone and was only saved with the next keystroke.
+  - Making a table's first row its header keeps merged cells.
+  - The panel sits beside the text instead of on top of it, and is a sheet at the bottom of narrow editors. The frame around a problem is no longer written into the document.
+  - `A11yCheckerPlugin()` takes options: rules to turn off, the highest heading level, your own messages and more. With the web component, pass them in `pluginConfig.a11yChecker`.
+  - Opening the comments panel closes the checker and the other way round, as both sit in the same place.
+
+### Patch Changes
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [a997c9f]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+  - @editora/content-a11y@0.2.0
+
 ## 1.0.11
 
 ### Patch Changes

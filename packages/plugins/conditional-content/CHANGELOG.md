@@ -1,5 +1,39 @@
 # @editora/conditional-content
 
+## 1.1.0
+
+### Minor Changes
+
+- 3f706b0: Merge tags, data tokens and conditional blocks can be published.
+
+  - **New:** `resolveDataBindings(html, data)` fills in the values and `resolveConditionalContent(html, reader)` keeps the branches for one reader, on your server or in the browser, by the same rules as the previews.
+  - **A preview was saved as the document**: one reader's values took the place of the tokens. Previews are never saved now.
+  - Conditions with `&&`, `||`, `!` and brackets are read properly, and the dialog says why one cannot be read.
+  - **There are no sample merge tags any more.** Without `tags` or `categories` the dialog says that none have been set up. They used to offer "First Name" and others that nothing would replace.
+  - Enter inserts one merge tag, not two.
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+### Patch Changes
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

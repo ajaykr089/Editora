@@ -1,6 +1,6 @@
 {
   "name": "@editora/a11y-checker",
-  "version": "1.0.11",
+  "version": "1.1.0",
   "description": "Accessibility checker panel for the Editora rich text editor: finds common problems in the content, shows where they are and fixes them",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -27,8 +27,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/content-a11y": "^0.1.3",
-    "@editora/core": "^1.6.0"
+    "@editora/content-a11y": "^0.2.0",
+    "@editora/core": "^1.7.0"
   },
   "exports": {
     "./package.json": "./package.json",

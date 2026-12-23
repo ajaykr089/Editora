@@ -1,5 +1,42 @@
 # @editora/approval-workflow
 
+## 1.1.0
+
+### Minor Changes
+
+- 3686e0b: Approval workflow: an approval has a name, belongs to one exact text, and can be saved.
+
+  - An approval used to stand after the text was changed. Now it is withdrawn and the document goes back to review. Each sign-off has the SHA-256 of the approved HTML (`contentHash`), so your server can check it.
+  - Nobody can approve without a name any more; it was recorded as "system". New options: `user`, `canApprove` and `requiredApprovals` (that many different people).
+  - The state can be saved and restored: `onStateChange`, `state` and the command `setApprovalWorkflowState`. It was lost with the page before.
+  - An approved text is locked for toolbar buttons, shortcuts and commands too, in React and in the web component. Only typing was blocked before.
+  - The approval buttons work in a read-only editor, for reviewers who may not edit. In React, so do the others that change nothing, such as print and export.
+  - The panel sits beside the text, asks for "Your name" instead of an "Actor", and shows withdrawn sign-offs.
+
+  **Behaviour to know about:** the Approve button and `Ctrl/Cmd+Alt+Shift+P` now open the form to sign off instead of approving at once. `approveDocument` returns `false` when there is no `user`, `defaultActor` or `author`. A comment given with an approval is on the sign-off only, not also in `comments`.
+
+### Patch Changes
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

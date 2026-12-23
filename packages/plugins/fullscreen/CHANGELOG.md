@@ -1,5 +1,22 @@
 # @editora/plugin-fullscreen
 
+## 1.0.9
+
+### Patch Changes
+
+- 3f706b0: Print, Preview and Fullscreen act on the editor they were started from, work in a read-only editor, and keep the styles of the content. Scripts in the content are left out. Escape leaves full screen after an open dialog has had it, and an editor that is removed does not leave the page locked.
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.8
 
 ### Patch Changes

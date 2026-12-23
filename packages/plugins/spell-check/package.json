@@ -1,6 +1,6 @@
 {
   "name": "@editora/spell-check",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "Spell checker for the Editora rich text editor: runs in the browser with an English dictionary, or with one of your own",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -27,7 +27,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.6.0",
+    "@editora/core": "^1.7.0",
     "@editora/toast": "^2.2.1"
   },
   "devDependencies": {

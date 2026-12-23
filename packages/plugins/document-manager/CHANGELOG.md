@@ -1,5 +1,37 @@
 # @editora/document-manager
 
+## 1.1.0
+
+### Minor Changes
+
+- 9132f80: The document manager reads and writes real Word and PDF files.
+
+  - **PDF export** writes text that can be selected, searched and read aloud, with headings, links and bookmarks. It used to be a picture of the page.
+  - **Word import and export** keep links, pictures, merged cells, colours, sizes, fonts, alignment and comments. Many of these were lost before.
+  - An import is one step that Undo takes back, and the button works on its own editor when there are several on the page. The import used to skip the undo history.
+  - A card says what could not be kept, and gives the reason when a file cannot be read or made. A server that fails is no longer hidden.
+  - A PDF with text its fonts cannot show is not saved without asking: the browser's print dialog is offered instead.
+  - Files are named after the first heading instead of always `document`. New options: `fileName`, `word`, `pdf`, `wordImport`, `onImport`, `onExport` and `labels`, for one editor or for all.
+  - mammoth, docx, jsPDF and html2canvas are no longer installed.
+
+### Patch Changes
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [0d797a4]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [af5fc91]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+  - @editora/docx@0.3.1
+  - @editora/pdf@0.2.0
+
 ## 1.0.10
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @editora/collaboration
 
+## 0.3.1
+
+### Patch Changes
+
+- cdc88e9: The provider the plugin creates passes on only its user's own presence, not every cursor move it hears from the server. In a busy room this cuts presence traffic by the number of people in it.
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 0.3.0
 
 ### Minor Changes

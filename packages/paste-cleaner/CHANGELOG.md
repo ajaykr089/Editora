@@ -1,5 +1,15 @@
 # @editora/paste-cleaner
 
+## 0.4.0
+
+### Minor Changes
+
+- 3f706b0: Smart paste cleans Word and Google Docs with `@editora/paste-cleaner`.
+
+  - Lists, headings and tables come in as real ones, and the pictures Word puts on the clipboard come along. A picture that cannot be read is reported.
+  - Fidelity keeps colours, fonts and sizes. For this, `cleanPaste` has a new option, `keepFonts`.
+  - Spaces between formatted words and the line breaks of code are kept.
+
 ## 0.3.0
 
 ### Minor Changes

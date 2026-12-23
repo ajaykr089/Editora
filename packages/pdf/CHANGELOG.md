@@ -1,5 +1,16 @@
 # @editora/pdf
 
+## 0.2.0
+
+### Minor Changes
+
+- af5fc91: PDFs keep how the document looks: text and background colours, sizes, fonts (the closest standard one, or yours), centred, right-aligned and justified text, image sizes, alignment and links, column widths and cell colours. Links to a paragraph with an id work. The result has `unreadable`: the characters and scripts the file cannot show, so an app can ask before handing it over.
+
+### Patch Changes
+
+- Updated dependencies [0d797a4]
+  - @editora/docx@0.3.1
+
 ## 0.1.2
 
 ### Patch Changes

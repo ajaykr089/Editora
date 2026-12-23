@@ -1,6 +1,6 @@
 {
   "name": "@editora/smart-paste",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Native smart paste plugin for Editora with Word/Google Docs cleanup profiles",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -26,7 +26,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.5.2"
+    "@editora/core": "^1.7.0"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -43,6 +43,6 @@
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
   "devDependencies": {
-    "@editora/paste-cleaner": "^0.3.0"
+    "@editora/paste-cleaner": "^0.4.0"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-italic",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Italic plugin for Rich Text Editor",
   "keywords": [
     "editora",
@@ -28,7 +28,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.5.2"
+    "@editora/core": "^1.7.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

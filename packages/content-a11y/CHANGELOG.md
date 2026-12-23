@@ -1,5 +1,11 @@
 # @editora/content-a11y
 
+## 0.2.0
+
+### Minor Changes
+
+- a997c9f: Three new checks: content placed straight in a list outside its items (`list-structure`), lists with no items (`list-empty`), and buttons and form fields without a name (`control-name`). Each comes with a fix. If you fail a build on errors, the first and the last can report problems that passed before; turn a rule off with `rules: { 'control-name': 'off' }`.
+
 ## 0.1.3
 
 ### Patch Changes

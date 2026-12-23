@@ -1,6 +1,6 @@
 {
   "name": "@editora/line-height",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Line height plugin for Editora",
   "keywords": [
     "editora",
@@ -43,7 +43,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.5.2"
+    "@editora/core": "^1.7.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

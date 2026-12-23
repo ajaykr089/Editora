@@ -1,5 +1,42 @@
 # @editora/comments
 
+## 1.2.2
+
+### Patch Changes
+
+- 00b2fb1: The accessibility checker is rebuilt on the checks of `@editora/content-a11y`.
+
+  - It now finds low contrast, bold paragraphs used as headings, file names used as alt text, fake lists and more. The old checker gave such content 100/100 and said it "meets WCAG 2.1 AA standards"; the score and that claim are gone, because no automatic check can know it.
+  - Link text is no longer reported only because it contains a word such as "here" or "link" ("LinkedIn page").
+  - Every fix is one undo step and reaches `onChange` straight away. Before, a fix could not be undone and was only saved with the next keystroke.
+  - Making a table's first row its header keeps merged cells.
+  - The panel sits beside the text instead of on top of it, and is a sheet at the bottom of narrow editors. The frame around a problem is no longer written into the document.
+  - `A11yCheckerPlugin()` takes options: rules to turn off, the highest heading level, your own messages and more. With the web component, pass them in `pluginConfig.a11yChecker`.
+  - Opening the comments panel closes the checker and the other way round, as both sit in the same place.
+
+- 31d41de: Comments: the plugin no longer throws "document is not defined" when its delayed search for editors runs after the page is gone, which could fail a test run in which every test had passed.
+- 9132f80: The document manager reads and writes real Word and PDF files.
+
+  - **PDF export** writes text that can be selected, searched and read aloud, with headings, links and bookmarks. It used to be a picture of the page.
+  - **Word import and export** keep links, pictures, merged cells, colours, sizes, fonts, alignment and comments. Many of these were lost before.
+  - An import is one step that Undo takes back, and the button works on its own editor when there are several on the page. The import used to skip the undo history.
+  - A card says what could not be kept, and gives the reason when a file cannot be read or made. A server that fails is no longer hidden.
+  - A PDF with text its fonts cannot show is not saved without asking: the browser's print dialog is offered instead.
+  - Files are named after the first heading instead of always `document`. New options: `fileName`, `word`, `pdf`, `wordImport`, `onImport`, `onExport` and `labels`, for one editor or for all.
+  - mammoth, docx, jsPDF and html2canvas are no longer installed.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.2.1
 
 ### Patch Changes

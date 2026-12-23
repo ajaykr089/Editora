@@ -1,5 +1,43 @@
 # @editora/spell-check
 
+## 1.1.0
+
+### Minor Changes
+
+- cdbd90c: Spell check has a real dictionary, and no longer touches the document while it checks.
+
+  - The built-in English dictionary has about 92,000 words instead of 10,000, in American and British spelling, so ordinary words such as "onboarding", "workflows" and "colour" are not flagged any more. It is loaded when spell check is first opened. It is derived from SCOWL; the notices are in `DICTIONARY-LICENSE`.
+  - Suggestions no longer come from a list of common web search words, which had explicit terms in it.
+  - Checking used to wrap each word in a `<span>` inside the document, which could be saved with it. Words are now underlined without changing the HTML.
+  - Replacing a word is one undo step, keeps the formatting, and can be done for every occurrence at once.
+  - Addresses, file names, merge tags, mentions and names are left alone; the parts of hyphenated words and a misspelled first word of a sentence are now checked.
+  - New options: `words`, `dictionary` (another language or your own engine), `language`, `storageKey` and `onAddWord`.
+  - The panel sits beside the text instead of over it, is a sheet on phones, and both it and the right-click menu work from the keyboard.
+
+  Escape pressed in the text no longer closes spell check; press it in the panel, or use `F7`.
+
+### Patch Changes
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.9
 
 ### Patch Changes

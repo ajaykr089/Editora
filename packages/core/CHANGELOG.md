@@ -1,5 +1,95 @@
 # Change Log
 
+## 1.7.0
+
+### Minor Changes
+
+- 00b2fb1: The accessibility checker is rebuilt on the checks of `@editora/content-a11y`.
+
+  - It now finds low contrast, bold paragraphs used as headings, file names used as alt text, fake lists and more. The old checker gave such content 100/100 and said it "meets WCAG 2.1 AA standards"; the score and that claim are gone, because no automatic check can know it.
+  - Link text is no longer reported only because it contains a word such as "here" or "link" ("LinkedIn page").
+  - Every fix is one undo step and reaches `onChange` straight away. Before, a fix could not be undone and was only saved with the next keystroke.
+  - Making a table's first row its header keeps merged cells.
+  - The panel sits beside the text instead of on top of it, and is a sheet at the bottom of narrow editors. The frame around a problem is no longer written into the document.
+  - `A11yCheckerPlugin()` takes options: rules to turn off, the highest heading level, your own messages and more. With the web component, pass them in `pluginConfig.a11yChecker`.
+  - Opening the comments panel closes the checker and the other way round, as both sit in the same place.
+
+- 3686e0b: Approval workflow: an approval has a name, belongs to one exact text, and can be saved.
+
+  - An approval used to stand after the text was changed. Now it is withdrawn and the document goes back to review. Each sign-off has the SHA-256 of the approved HTML (`contentHash`), so your server can check it.
+  - Nobody can approve without a name any more; it was recorded as "system". New options: `user`, `canApprove` and `requiredApprovals` (that many different people).
+  - The state can be saved and restored: `onStateChange`, `state` and the command `setApprovalWorkflowState`. It was lost with the page before.
+  - An approved text is locked for toolbar buttons, shortcuts and commands too, in React and in the web component. Only typing was blocked before.
+  - The approval buttons work in a read-only editor, for reviewers who may not edit. In React, so do the others that change nothing, such as print and export.
+  - The panel sits beside the text, asks for "Your name" instead of an "Actor", and shows withdrawn sign-offs.
+
+  **Behaviour to know about:** the Approve button and `Ctrl/Cmd+Alt+Shift+P` now open the form to sign off instead of approving at once. `approveDocument` returns `false` when there is no `user`, `defaultActor` or `author`. A comment given with an approval is on the sign-off only, not also in `comments`.
+
+- 9132f80: The document manager reads and writes real Word and PDF files.
+
+  - **PDF export** writes text that can be selected, searched and read aloud, with headings, links and bookmarks. It used to be a picture of the page.
+  - **Word import and export** keep links, pictures, merged cells, colours, sizes, fonts, alignment and comments. Many of these were lost before.
+  - An import is one step that Undo takes back, and the button works on its own editor when there are several on the page. The import used to skip the undo history.
+  - A card says what could not be kept, and gives the reason when a file cannot be read or made. A server that fails is no longer hidden.
+  - A PDF with text its fonts cannot show is not saved without asking: the browser's print dialog is offered instead.
+  - Files are named after the first heading instead of always `document`. New options: `fileName`, `word`, `pdf`, `wordImport`, `onImport`, `onExport` and `labels`, for one editor or for all.
+  - mammoth, docx, jsPDF and html2canvas are no longer installed.
+
+### Patch Changes
+
+- 3f706b0: Page breaks, footnotes, code samples and indents go where they should.
+
+  - **Backspace at the end of a word after a page break, a footnote or a citation deleted the page break, the note or the citation instead of the last letter.** Fixed, and Backspace right after one now deletes it.
+  - In Chrome and Safari, a triple click on a paragraph followed by a heading, quote, checklist, alignment, indent, line height, direction or Clear Formatting changed the next paragraph too. Fixed.
+  - A page break or code sample goes after the whole list or quote with the caret, not between its items.
+  - Deleting text that holds a footnote reference deletes its note too, in the same undo step.
+  - Footnotes are saved without `contenteditable`, so readers of a published page cannot type in them. They can be edited again when the document is loaded.
+  - `insertFootnote` takes the text of the note.
+  - Indent, line height and alignment change each paragraph once (a paragraph in a quote moved twice), indent works from the right in right-to-left text, and taking an indent back leaves clean markup.
+  - How a formula, embed or footnote looks while it is selected is no longer saved.
+  - The source view no longer opens the first editor on the page when it cannot tell which one is meant.
+
+- 3f706b0: Merge tags, data tokens and conditional blocks can be published.
+
+  - **New:** `resolveDataBindings(html, data)` fills in the values and `resolveConditionalContent(html, reader)` keeps the branches for one reader, on your server or in the browser, by the same rules as the previews.
+  - **A preview was saved as the document**: one reader's values took the place of the tokens. Previews are never saved now.
+  - Conditions with `&&`, `||`, `!` and brackets are read properly, and the dialog says why one cannot be read.
+  - **There are no sample merge tags any more.** Without `tags` or `categories` the dialog says that none have been set up. They used to offer "First Name" and others that nothing would replace.
+  - Enter inserts one merge tag, not two.
+
+- a58e878: The READMEs match the plugins again: the shortcuts, the bundle sizes, the options, and what each plugin cannot do. A test
+  compares the shortcuts in the READMEs with the code. In the media manager typings, each key of `apiEndpoints` is
+  optional, as it always was at run time.
+- cdbd90c: Spell check has a real dictionary, and no longer touches the document while it checks.
+
+  - The built-in English dictionary has about 92,000 words instead of 10,000, in American and British spelling, so ordinary words such as "onboarding", "workflows" and "colour" are not flagged any more. It is loaded when spell check is first opened. It is derived from SCOWL; the notices are in `DICTIONARY-LICENSE`.
+  - Suggestions no longer come from a list of common web search words, which had explicit terms in it.
+  - Checking used to wrap each word in a `<span>` inside the document, which could be saved with it. Words are now underlined without changing the HTML.
+  - Replacing a word is one undo step, keeps the formatting, and can be done for every occurrence at once.
+  - Addresses, file names, merge tags, mentions and names are left alone; the parts of hyphenated words and a misspelled first word of a sentence are now checked.
+  - New options: `words`, `dictionary` (another language or your own engine), `language`, `storageKey` and `onAddWord`.
+  - The panel sits beside the text instead of over it, is a sheet on phones, and both it and the right-click menu work from the keyboard.
+
+  Escape pressed in the text no longer closes spell check; press it in the panel, or use `F7`.
+
+- 5125421: Templates are safe to load from a server, and keep their formatting.
+
+  - **Security:** the preview showed a template's HTML, name and description without sanitizing them, so a template written by someone else could run a script when it was selected. The preview is now sanitized like the inserted template, and names are only shown as text.
+  - Images, rules, h5 and h6, code, alignment and other styles are no longer lost on insertion. `sanitizeTemplate()` keeps them too; scripts, event handlers, script URLs, style sheets and form controls are still removed.
+  - A template inserted from a list goes after the list, and from a table cell into the cell; before, it could break either. It replaces an empty paragraph, and the caret ends up in its last line.
+  - The template goes into the editor whose toolbar was used, whatever is selected in another one.
+  - New dialog: list and preview side by side, usable from the keyboard, and a full-width sheet on phones. Its styles no longer change other dialogs.
+
+- 4443a5c: Delayed work in the plugins no longer throws when the page is gone by the time it runs. A test run in which every test
+  passed could fail with "document is not defined" after its test environment was removed.
+- 20e54fd: Version diff no longer misses changes.
+
+  - It compared only the text, so new formatting, another link address, a heading level, a replaced picture or its alternative text were reported as "no changes". All of these are now found and described, and so are changes to lists, tables, alignment and other attributes.
+  - Changes are shown in the formatted document, in one text or side by side, with buttons to step through them and a view of only what changed. An earlier version is never drawn as HTML.
+  - A `getBaselineHtml` that fails is reported in the dialog, with a button to try again, instead of comparing with something else.
+  - The comparison is loaded when it is first opened.
+  - **Web component:** toolbar items can be named by the id the plugins document. `versionDiff` in `toolbar.items` was left out without a word before.
+
 ## 1.6.3
 
 ### Patch Changes

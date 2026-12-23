@@ -1,5 +1,23 @@
 # @editora/track-changes
 
+## 1.1.2
+
+### Patch Changes
+
+- 33bb92b: Turning content changes into suggestions also works with server-side DOMs (linkedom), which `@editora/collab-server` uses to suggest changes made through its document API.
+- 415d570: A change made without an `author` option is recorded as "Unknown author" instead of "system".
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.1.1
 
 ### Patch Changes

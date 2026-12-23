@@ -1,5 +1,39 @@
 # @editora/version-diff
 
+## 1.1.0
+
+### Minor Changes
+
+- 415d570: Every plugin panel and dialog shares one design.
+
+  - One accent, taken from the theme's `--rte-color-primary`, one header, one close button and one set of icons, in light and dark.
+  - Side panels sit beside the text, as comments does, and become a sheet at the bottom of a phone. They no longer cover the toolbar or the text.
+  - Dialogs become a sheet on a phone too.
+  - Internal names and shortcut lists are gone from the panels. Labels that nothing shows any more are marked `@deprecated`.
+  - Emoji and special characters can be picked with the arrow keys, and Enter in the search inserts the first match.
+
+- 20e54fd: Version diff no longer misses changes.
+
+  - It compared only the text, so new formatting, another link address, a heading level, a replaced picture or its alternative text were reported as "no changes". All of these are now found and described, and so are changes to lists, tables, alignment and other attributes.
+  - Changes are shown in the formatted document, in one text or side by side, with buttons to step through them and a view of only what changed. An earlier version is never drawn as HTML.
+  - A `getBaselineHtml` that fails is reported in the dialog, with a button to try again, instead of comparing with something else.
+  - The comparison is loaded when it is first opened.
+  - **Web component:** toolbar items can be named by the id the plugins document. `versionDiff` in `toolbar.items` was left out without a word before.
+
+### Patch Changes
+
+- Updated dependencies [00b2fb1]
+- Updated dependencies [3686e0b]
+- Updated dependencies [9132f80]
+- Updated dependencies [3f706b0]
+- Updated dependencies [3f706b0]
+- Updated dependencies [a58e878]
+- Updated dependencies [cdbd90c]
+- Updated dependencies [5125421]
+- Updated dependencies [4443a5c]
+- Updated dependencies [20e54fd]
+  - @editora/core@1.7.0
+
 ## 1.0.9
 
 ### Patch Changes
