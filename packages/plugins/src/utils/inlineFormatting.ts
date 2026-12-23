@@ -145,6 +145,51 @@ function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string, af
   }
 }
 
+/**
+ * Firefox joins the text it formats across an uneditable inline element (a formula, a mention), which ends up after
+ * the text it was in the middle of. An image is formatted along with the text around it, so each such element in the
+ * selection is an image while `run` works. Nothing hears of the change until they are back.
+ */
+export function withUneditablesHeld(editorContent: HTMLElement, run: () => void): void {
+  const selection = activeSelection();
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  const held = !range || range.collapsed || !/firefox/i.test(navigator.userAgent)
+    ? []
+    : Array.from(editorContent.querySelectorAll<HTMLElement>('[contenteditable="false"]')).filter(
+        (element) =>
+          range.intersectsNode(element) &&
+          element.parentElement?.closest('[contenteditable]') === editorContent &&
+          !/^(?:block|flex|flow-root|grid|list-item|table)/.test(getComputedStyle(element).display),
+      );
+  if (!selection || held.length === 0) {
+    run();
+    return;
+  }
+
+  // One element for another, so the ends of the selection are the same places before and after.
+  const swap = (from: Element, to: Element) => {
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    from.replaceWith(to);
+    if (anchorNode && focusNode && editorContent.contains(anchorNode) && editorContent.contains(focusNode)) {
+      selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    }
+  };
+  const silence = (event: Event) => event.stopImmediatePropagation();
+  const stand = held.map(() => document.createElement('img'));
+  window.addEventListener('beforeinput', silence, true);
+  window.addEventListener('input', silence, true);
+  try {
+    held.forEach((element, i) => swap(element, stand[i]));
+    run();
+  } finally {
+    held.forEach((element, i) => {
+      if (stand[i].isConnected) swap(stand[i], element);
+    });
+    window.removeEventListener('beforeinput', silence, true);
+    window.removeEventListener('input', silence, true);
+  }
+}
+
 export function applyInlineFormatting(options: ApplyInlineFormattingOptions): boolean {
   const editorContent = resolveEditorContent(options.context);
   if (!editorContent) return false;
@@ -156,7 +201,9 @@ export function applyInlineFormatting(options: ApplyInlineFormattingOptions): bo
 
   let executed = false;
   try {
-    executed = document.execCommand(options.command, false);
+    withUneditablesHeld(editorContent, () => {
+      executed = document.execCommand(options.command, false);
+    });
   } catch {
     executed = false;
   }
