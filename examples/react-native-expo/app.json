@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Editora prototype",
+    "slug": "editora-prototype",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.editorakit.prototype"
+    },
+    "android": {
+      "package": "dev.editorakit.prototype"
+    },
+    "experiments": {
+      "tsconfigPaths": false
+    }
+  }
+}
