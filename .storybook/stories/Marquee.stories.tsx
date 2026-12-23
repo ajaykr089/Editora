@@ -264,7 +264,7 @@ export const VerticalOperationsFeed = () => (
       title="Incident and release updates"
       description="The marquee keeps cards readable while continuously cycling incident state, deployment notes, and audit milestones."
     >
-      <div style={{ maxInlineSize: 420 }}>
+      <div style={{ maxInlineSize: 420, minInlineSize: 0 }}>
         <Marquee
           direction="up"
           variant="contrast"

@@ -374,6 +374,8 @@ export const LogoOrbit = () => (
             padding: 24,
             minBlockSize: 620,
             inlineSize: '100%',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             display: 'grid',
             placeItems: 'center',
             background: 'linear-gradient(180deg, var(--ui-color-surface, #ffffff) 0%, var(--ui-color-surface, #fafafa) 100%)'
