@@ -44,7 +44,7 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "How does Editora compare with TinyMCE, CKEditor, Tiptap, Quill and Lexical?",
-      a: "Editora ships the editor, 58 plugins and a 154-component UI kit as one MIT-licensed system, with no features held back for a paid plan. The comparison page goes through licences, bundle size and features one by one.",
+      a: "Editora ships the editor, 58 plugins and a 156-component UI kit as one MIT-licensed system, with no features held back for a paid plan. The comparison page goes through licences, bundle size and features one by one.",
       link: {
         label: "Editor comparison",
         href: docs("getting-started/alternatives"),
