@@ -16,6 +16,29 @@ function typeStart(content: HTMLElement) {
   content.dispatchEvent(event);
 }
 
+/** WebKit puts typed text where the caret was before `beforeinput`: in front of the paragraph made there. */
+function typeLikeSafari(content: HTMLElement, data: string) {
+  content.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data, bubbles: true, cancelable: true }));
+  const text = document.createTextNode(data);
+  content.prepend(text);
+  window.getSelection()!.collapse(text, data.length);
+  content.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data, bubbles: true }));
+  return text;
+}
+
+const compose = (content: HTMLElement, type: string, inputType = 'insertCompositionText') =>
+  content.dispatchEvent(
+    type === 'input'
+      ? new InputEvent('input', { inputType, bubbles: true, isComposing: true })
+      : new CompositionEvent(type, { bubbles: true })
+  );
+
+async function mountEmpty() {
+  const { container } = render(<EditoraEditor value="" onChange={() => {}} placeholder="Write…" plugins={[]} />);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return container.querySelector('.rte-content') as HTMLElement;
+}
+
 describe('typing into an empty editor', () => {
   it('starts a paragraph first, so text does not land at the root', async () => {
     const { container } = render(<EditoraEditor value="" onChange={() => {}} placeholder="Write…" plugins={[]} />);
@@ -34,6 +57,36 @@ describe('typing into an empty editor', () => {
     const content = container.querySelector('.rte-content') as HTMLElement;
     typeStart(content);
     expect(content.innerHTML).toBe('<p>Already here</p>');
+  });
+
+  it('moves the text into the paragraph when Safari puts it in front, and keeps the caret', async () => {
+    const content = await mountEmpty();
+    const text = typeLikeSafari(content, 'H');
+    expect(content.innerHTML).toBe('<p>H</p>');
+    const selection = window.getSelection()!;
+    expect(selection.anchorNode).toBe(text);
+    expect(selection.anchorOffset).toBe(1);
+  });
+
+  it('starts the paragraph when a composition begins, and does not empty it while composing', async () => {
+    const content = await mountEmpty();
+    compose(content, 'compositionstart');
+    expect(content.innerHTML).toBe('<p><br></p>');
+    // Safari deletes the composed text before it inserts the final text.
+    compose(content, 'input', 'deleteCompositionText');
+    expect(content.innerHTML).toBe('<p><br></p>');
+    content.firstElementChild!.textContent = '日本';
+    compose(content, 'input', 'insertFromComposition');
+    compose(content, 'compositionend');
+    expect(content.innerHTML).toBe('<p>日本</p>');
+  });
+
+  it('shows the placeholder again after a cancelled composition', async () => {
+    const content = await mountEmpty();
+    compose(content, 'compositionstart');
+    compose(content, 'input', 'deleteCompositionText');
+    compose(content, 'compositionend');
+    expect(content.innerHTML).toBe('');
   });
 });
 

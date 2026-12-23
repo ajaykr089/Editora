@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, type InlineStyles } from '@editora/core';
+import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, type InlineStyles } from '@editora/core';
 import { useAutosave } from '../hooks/useAutosave';
 
 const isStructurallyEmpty = (el: HTMLElement): boolean => {
@@ -8,27 +8,6 @@ const isStructurallyEmpty = (el: HTMLElement): boolean => {
 
   // If there is embedded/media content, treat as non-empty.
   return !el.querySelector('img, video, table, iframe, hr, pre, blockquote, ul, ol');
-};
-
-
-/**
- * When the editor holds no block yet (empty, or only whitespace/<br>), put an empty paragraph in
- * it and the caret inside, so the next insertion lands in a <p>. Leaves real content alone.
- */
-const ensureParagraphForTyping = (root: HTMLElement): void => {
-  const hasBlock = Array.from(root.childNodes).some((node) => node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName !== 'BR');
-  if (hasBlock) return;
-  if ((root.textContent || '').replace(/\u200B/g, '').trim()) return;
-  const paragraph = document.createElement('p');
-  paragraph.appendChild(document.createElement('br'));
-  root.replaceChildren(paragraph);
-  const selection = window.getSelection();
-  if (!selection) return;
-  const range = document.createRange();
-  range.setStart(paragraph, 0);
-  range.collapse(true);
-  selection.removeAllRanges();
-  selection.addRange(range);
 };
 
 const setPlaceholderVisualState = (el: HTMLElement, placeholder?: string): void => {
@@ -338,6 +317,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
   const pasteInProgressRef = useRef(false);
   /** Style spans already in the blocks the current edit can change (see joinStyles in core). */
   const spansBeforeInputRef = useRef<InlineStyles | null>(null);
+  /** The paragraph made for the keystroke now being handled (see gatherTypedText). */
+  const startedParagraphRef = useRef<HTMLElement | null>(null);
   const autoHeightEnabled = contentConfig?.autoHeight === true;
   const minEditorHeight = typeof contentConfig?.minHeight === 'number' ? contentConfig.minHeight : 200;
   const maxEditorHeight = typeof contentConfig?.maxHeight === 'number' ? contentConfig.maxHeight : 0;
@@ -519,8 +500,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       // Typing into an empty editor (kept empty so the placeholder shows) put bare text at the
       // root, and Enter then added <div>s: "Hello<div>Second line</div>". Start a paragraph
       // first, with the caret in it, so the browser types into <p>.
-      if (inputType && /^insert(Text|Paragraph|LineBreak|ReplacementText|CompositionText)$/.test(inputType)) {
-        ensureParagraphForTyping(contentRef.current);
+      if (inputType && TYPING_INPUT_TYPE.test(inputType)) {
+        startedParagraphRef.current = ensureParagraphForTyping(contentRef.current) ?? startedParagraphRef.current;
       }
       if (inputType === 'historyUndo' || inputType === 'historyRedo') {
         pendingHistorySnapshotRef.current = null;
@@ -537,14 +518,28 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       };
     };
 
+    // Composed text needs its paragraph before the composition begins (see ensureParagraphForTyping).
+    const handleCompositionStart = () => {
+      if (contentRef.current && !readonly) ensureParagraphForTyping(contentRef.current);
+    };
+    // Cancelled in an empty editor: handleInput empties it again, now that nothing is being composed.
+    const handleCompositionEnd = () => {
+      const el = contentRef.current;
+      if (placeholder && !readonly && el?.firstChild && isStructurallyEmpty(el)) el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
     const handleInput = (event?: Event) => {
       if (!contentRef.current) return;
       if (readonly) return;
 
+      gatherTypedText(contentRef.current, startedParagraphRef.current);
+      startedParagraphRef.current = null;
+
       removeJoinStyles(contentRef.current, spansBeforeInputRef.current);
       spansBeforeInputRef.current = null;
 
-      if (placeholder && isStructurallyEmpty(contentRef.current)) {
+      // Not while composing: Safari takes the composed text out just before it puts the final text in the same place.
+      if (!(event as InputEvent | undefined)?.isComposing && placeholder && isStructurallyEmpty(contentRef.current)) {
         contentRef.current.innerHTML = '';
       }
 
@@ -729,6 +724,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
     el.addEventListener('focus', setParagraphSeparator);
     el.addEventListener('beforeinput', handleBeforeInput as EventListener);
     el.addEventListener('input', handleInput);
+    el.addEventListener('compositionstart', handleCompositionStart);
+    el.addEventListener('compositionend', handleCompositionEnd);
     el.addEventListener('paste', handlePaste);
     el.addEventListener('contextmenu', handleContextMenu);
     el.addEventListener('focus', handleFocusOrBlur);
@@ -743,6 +740,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       el.removeEventListener('focus', setParagraphSeparator);
       el.removeEventListener('beforeinput', handleBeforeInput as EventListener);
       el.removeEventListener('input', handleInput);
+      el.removeEventListener('compositionstart', handleCompositionStart);
+      el.removeEventListener('compositionend', handleCompositionEnd);
       el.removeEventListener('paste', handlePaste);
       el.removeEventListener('contextmenu', handleContextMenu);
       el.removeEventListener('focus', handleFocusOrBlur);
