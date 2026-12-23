@@ -40,22 +40,25 @@ const pluginRegistry: Record<string, (config?: any) => Promise<any>> = {
   'history': (config?: any) => import("../../../plugins/history/src/HistoryPlugin.native").then(m => withPluginConfig(m.HistoryPlugin, config)),
 };
 
-/**
- * Initialize web component with core plugins only
- */
-export async function initWebComponent() {
-  // Register core plugins
+function registerPlugins() {
   Object.entries(pluginRegistry).forEach(([name, loader]) => {
     globalPluginLoader.register(name, loader);
   });
-
   return globalPluginLoader;
+}
+
+/**
+ * Initialize the web component; plugins load when an editor asks for them
+ */
+export async function initWebComponent() {
+  return registerPlugins();
 }
 
 // Auto-initialize when script loads
 if (typeof window !== 'undefined') {
-  // Initialize plugins first (async)
-  initWebComponent().then(pluginLoader => {
+  // At once, not in a promise: a page that imports this and calls `editor.setConfig()` on the next line needs the
+  // element to exist by then.
+  const start = (pluginLoader: typeof globalPluginLoader) => {
     // Attach plugin loader to the element class
     (RichTextEditorElement as any).__globalPluginLoader = pluginLoader;
 
@@ -86,5 +89,6 @@ if (typeof window !== 'undefined') {
         }
       }
     });
-  });
+  };
+  start(registerPlugins());
 }

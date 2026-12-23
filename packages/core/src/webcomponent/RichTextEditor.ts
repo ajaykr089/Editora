@@ -544,14 +544,7 @@ export class RichTextEditorElement extends ElementBase {
       }
     });
     
-    // Elements created from script get their children after the constructor ran, so
-    // pick up light-DOM content here too (before it is replaced by the editor chrome).
-    if (!this.hasAttribute('data-initial-content') && !this.contentElement) {
-      const lightDomContent = this.innerHTML.trim();
-      if (lightDomContent) {
-        this.setAttribute('data-initial-content', lightDomContent);
-      }
-    }
+    this.keepOwnMarkup();
 
     // Get initial content before clearing innerHTML. It comes from markup, an attribute or
     // localStorage - none of it trusted - so sanitise it before it is ever parsed into the live
@@ -588,6 +581,16 @@ export class RichTextEditorElement extends ElementBase {
       detail: { api: this.getAPI() },
       bubbles: true,
     }));
+  }
+
+  /**
+   * Elements created from script get their children after the constructor ran, so their light-DOM content is picked
+   * up here too, before the editor's own elements take its place.
+   */
+  private keepOwnMarkup(): void {
+    if (this.hasAttribute('data-initial-content') || this.contentElement) return;
+    const lightDomContent = this.innerHTML.trim();
+    if (lightDomContent) this.setAttribute('data-initial-content', lightDomContent);
   }
 
   /**
@@ -2123,6 +2126,8 @@ export class RichTextEditorElement extends ElementBase {
 
     this.dropPendingChange();
 
+    // Taken down before it was ever built, by a setConfig() right after the element was added to the page.
+    this.keepOwnMarkup();
     if (this.contentElement) {
       this.preservedContent = getCleanEditorHTML(this.contentElement);
       this.persistAutosave(this.preservedContent);

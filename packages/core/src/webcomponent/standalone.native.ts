@@ -22,22 +22,25 @@ const globalPluginLoader = new PluginLoader();
 (RichTextEditorElement as any).__globalPluginLoader = globalPluginLoader;
 
 
-/**
- * Initialize web component with lazy plugin loading
- */
-export async function initWebComponent() {
-  // Register lazy-loaded plugins
+function registerPlugins() {
   Object.entries(BUILT_IN_PLUGIN_REGISTRY).forEach(([name, loader]) => {
     globalPluginLoader.register(name, loader);
   });
-
   return globalPluginLoader;
+}
+
+/**
+ * Initialize the web component; plugins load when an editor asks for them
+ */
+export async function initWebComponent() {
+  return registerPlugins();
 }
 
 // Auto-initialize when script loads
 if (typeof window !== 'undefined') {
-  // Initialize plugins first (async)
-  initWebComponent().then(pluginLoader => {
+  // At once, not in a promise: a page that imports this and calls `editor.setConfig()` on the next line needs the
+  // element to exist by then.
+  const start = (pluginLoader: typeof globalPluginLoader) => {
     // Attach plugin loader to the element class
     (RichTextEditorElement as any).__globalPluginLoader = pluginLoader;
     
@@ -83,7 +86,8 @@ if (typeof window !== 'undefined') {
         return null;
       }
     };
-  });
+  };
+  start(registerPlugins());
 }
 
 // Export for module usage (initWebComponent already exported above)

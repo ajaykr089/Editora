@@ -38,6 +38,15 @@ describe('<editora-editor> setConfig()', () => {
   });
 
   describe('content', () => {
+    it('keeps the markup of an element that is configured right after it is added to the page', async () => {
+      const el = document.createElement('editora-editor') as any;
+      el.innerHTML = '<p>from script</p>';
+      document.body.appendChild(el);
+      await el.setConfig({ plugins: 'bold', toolbar: 'bold' });
+      await settle(el);
+      expect(el.getContent()).toBe('<p>from script</p>');
+    });
+
     it('replaces the content of an editor that is already running', async () => {
       const el = await mount();
       await el.setConfig({ content: '<p>new text</p>' });
