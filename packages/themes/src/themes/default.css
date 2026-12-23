@@ -114,6 +114,8 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 .rte-toolbar-button {
   min-width: 32px;
   height: 32px;
+  /* A page's own rule for `button` must not move the toolbar's. */
+  margin: 0;
   padding: 0 5px;
   border: 1px solid transparent;
   background: transparent;
@@ -327,6 +329,7 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 /* Responsive Toolbar - More Button */
 .rte-toolbar-more-button {
   flex: none;
+  margin: 0;
   width: 32px;
   height: 32px;
   padding: 0;

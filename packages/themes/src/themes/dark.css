@@ -739,13 +739,19 @@ body.editora-theme-dark,
 
 [data-theme="dark"] .rte-link,
 .dark .rte-link,
-.editora-theme-dark .rte-link {
+.editora-theme-dark .rte-link,
+[data-theme="dark"] .rte-content a,
+.dark .rte-content a,
+.editora-theme-dark .rte-content a {
   color: var(--rte-color-primary);
 }
 
 [data-theme="dark"] .rte-link:hover,
 .dark .rte-link:hover,
-.editora-theme-dark .rte-link:hover {
+.editora-theme-dark .rte-link:hover,
+[data-theme="dark"] .rte-content a:hover,
+.dark .rte-content a:hover,
+.editora-theme-dark .rte-content a:hover {
   color: var(--rte-color-primary-hover);
 }
 

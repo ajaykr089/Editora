@@ -160,6 +160,8 @@ html[data-ui-mode="dark"],
 .editora-toolbar-button {
   min-width: 32px;
   height: 32px;
+  /* A page's own rule for `button` must not move the toolbar's. */
+  margin: 0;
   padding: 0 3px;
   border: 1px solid transparent;
   background: transparent;
@@ -458,6 +460,7 @@ html[data-ui-mode="dark"],
 }
 
 .editora-toolbar-more-button {
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
