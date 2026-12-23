@@ -4,7 +4,7 @@ import {
   Badge,
   Box,
   Button,
-  DataTable,
+  DataTable, useVirtualRows,
   EmptyState,
   Flex,
   Grid,
@@ -952,5 +952,45 @@ export const ExportTotalsEditingDetails = () => {
       </DataTable>
       <Box role="status" style={{ color: 'var(--ui-color-muted, #526175)', fontSize: 'var(--ui-font-size-md, 14px)' }}>{log}</Box>
     </Grid>
+  );
+};
+
+const hundredThousand = Array.from({ length: 100_000 }, (_, i) => ({
+  id: `ORD-${i + 1}`,
+  customer: ['Asha', 'Marco', 'Lena', 'Tariq', 'Wei'][i % 5] + ' ' + (i + 1),
+  total: ((i * 7919) % 90000) / 100
+}));
+
+export const HundredThousandRows = () => {
+  const [query, setQuery] = React.useState('');
+  const [sort, setSort] = React.useState<{ key: string; direction: string } | null>(null);
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const rows = React.useMemo(() => {
+    const found = hundredThousand.filter((row) => row.customer.toLowerCase().includes(query.toLowerCase()));
+    if (sort?.key === 'total') found.sort((a, b) => (sort.direction === 'asc' ? a.total - b.total : b.total - a.total));
+    return found;
+  }, [query, sort]);
+  const { visibleRows, tableProps } = useVirtualRows(rows);
+
+  return (
+    <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <label style={{ display: 'grid', gap: 4, maxWidth: 320 }}>
+        Filter by customer
+        <input value={query} onChange={(event) => setQuery(event.target.value)} />
+      </label>
+      <div data-testid="selected">Selected: {selected.join(', ') || 'none'}</div>
+      <DataTable {...tableProps} sortable selectable multiSelect hover stickyHeader
+        onSortChange={(detail) => setSort(detail)} onRowSelect={(detail) => setSelected(detail.ids)}>
+        <table>
+          <caption>Only the orders on screen are in the page</caption>
+          <thead><tr><th data-key="id" data-sort="false">Order</th><th data-key="customer" data-sort="false">Customer</th><th data-key="total">Total</th></tr></thead>
+          <tbody>
+            {visibleRows.map((row) => (
+              <tr key={row.id} data-id={row.id}><td>{row.id}</td><td>{row.customer}</td><td>{row.total.toFixed(2)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </DataTable>
+    </div>
   );
 };

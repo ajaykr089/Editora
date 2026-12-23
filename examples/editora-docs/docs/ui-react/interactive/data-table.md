@@ -72,6 +72,7 @@ function UsersTable() {
 | `bulkActionsLabel` | `string` | Bulk action label |
 | `bulkClearLabel` | `string` | Bulk clear label |
 | `virtualize` | `boolean` | Lay out and paint only the rows on screen; the others stay in the page, hidden |
+| `rowOffset` | `number` | With `virtualize`, `serverSide` and `totalRows`: where the first row passed in is in the whole. See [Very long tables](#very-long-tables) |
 | `rowHeight` | `number` | Virtual row height |
 | `overscan` | `number` | Virtual overscan window |
 | `serverSide` | `boolean` | The rows are the current page, sorted and filtered by your server (see below) |
@@ -225,6 +226,32 @@ A `<tr data-detail-row>` right after a row holds more about it, shown when the r
 - `data-expanded="true"` on a row starts it open. `ref.current.toggleRow(index, open?)`, `expandAllRows()` and `collapseAllRows()` work from code; `onRowToggle` reports each change.
 - A detail row is not a row of data: it is not selected, exported, totalled or edited, and clicks inside it do not select or follow its row.
 - Detail rows are not supported with `virtualize` (row heights must be equal there).
+
+## Very long tables
+
+`virtualize` alone hides the rows that are off screen but keeps them in the page, which is fine for a few thousand. For tens of thousands, `useVirtualRows` renders only the ones on screen:
+
+```tsx
+import { DataTable, useVirtualRows } from '@editora/ui-react';
+
+const { visibleRows, tableProps } = useVirtualRows(orders);
+
+<DataTable {...tableProps} selectable multiSelect onRowSelect={({ ids }) => setSelected(ids)}>
+  <table>
+    <thead><tr><th data-key="number">Order</th><th data-key="total">Total</th></tr></thead>
+    <tbody>
+      {visibleRows.map((order) => (
+        <tr key={order.id} data-id={order.id}><td>{order.number}</td><td>{order.total}</td></tr>
+      ))}
+    </tbody>
+  </table>
+</DataTable>
+```
+
+- The table does not have the other rows, so sort and filter `orders` yourself; `onSortChange` says which column was clicked.
+- Selection is kept by `data-id` while rows scroll away and back. A select-all checkbox covers only the rows in the page.
+- Every row must be `rowHeight` pixels tall (44 by default). The browser's find-in-page sees only the rows on screen.
+- Loading from a server? Pass `virtualize`, `serverSide`, `totalRows` and `rowOffset`, and fetch in `onVirtualRangeChange`.
 
 ## Notes
 

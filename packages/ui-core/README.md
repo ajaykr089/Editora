@@ -263,7 +263,21 @@ A table in `<ui-data-table>` gets sorting, selection and paging; a `<ui-paginati
 </p>
 
 For long tables, `virtualize` lays out and paints only the rows that are on screen; the others stay in the page, hidden, so
-sorting, filtering and selection still see every row. For tens of thousands of rows, page them or load them from the server.
+sorting, filtering and selection still see every row. That is fine for a few thousand rows.
+
+For tens of thousands, put only the rows on screen in the page. Add `server-side`, `total-rows` (how many there are) and
+`row-offset` (which one your first `<tr>` is), and render the rows that `virtual-range-change` asks for. You sort and filter
+the data; selection keeps rows that have scrolled away, by their `data-id`. Rows must all be `row-height` tall, and a
+select-all checkbox covers only the rows in the page:
+
+```js
+table.addEventListener('virtual-range-change', ({ detail }) => {
+  const shown = orders.slice(detail.start, detail.end + 1);
+  table.querySelectorAll('tbody tr[data-id]').forEach((row) => row.remove());
+  table.querySelector('tbody').append(...shown.map(orderRow)); // your function: an order to a <tr data-id>
+  table.setAttribute('row-offset', detail.start);
+});
+```
 
 ## Gantt chart
 
