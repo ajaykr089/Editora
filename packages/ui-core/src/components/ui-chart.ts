@@ -1416,9 +1416,9 @@ export class UIChart extends ElementBase {
   }
 
   private _focusIndex(index: number): void {
-    const target = this.root.querySelector(
-      `.legend-item[data-point-index="${index}"]`
-    ) as HTMLButtonElement | null;
+    // The legend lists the points of a pie or a ring; other charts have only the points themselves.
+    const target = (this.root.querySelector(`.legend-item[data-point-index="${index}"]`) ??
+      this.root.querySelector(`.plot-hit[data-point-index="${index}"]`)) as HTMLButtonElement | null;
     if (!target) return;
     try {
       target.focus({ preventScroll: true });
@@ -2166,8 +2166,12 @@ export class UIChart extends ElementBase {
     const plot = this._plot(data, type, this._activeIndex);
     const xVisibility = this._axisXLabels(data.labels);
 
-    const legend = data.series.length > 1
-      ? data.series
+    // One line, area or set of bars is one colour: its legend is the name of the series, not a list of the points (the
+    // axis has those). Points with colours of their own, and a pie's or a ring's slices, are listed.
+    const bySeries = data.series.length > 1 || !(isRound(type) || primary.data.some((point) => point.tone));
+    const unnamed = data.series.length === 1 && (primary.name === 'Value' || primary.name === 'Series 1');
+    const legend = bySeries
+      ? (unnamed ? [] : data.series)
           .map(
             (entry, index) => `
               <div class="legend-item" aria-label="${escapeHtml(entry.name)}">
@@ -2290,7 +2294,7 @@ export class UIChart extends ElementBase {
 
         ${this._showInsight() ? this._activeInsight(data) : ''}
 
-        ${showLegend ? `<section class="legend" part="legend">${legend}</section>` : ''}
+        ${showLegend && legend ? `<section class="legend" part="legend">${legend}</section>` : ''}
 
         ${data.truncated > 0 ? `<div class="message" part="message">Showing last ${data.truncated + data.labels.length} records (truncated to ${MAX_POINTS}).</div>` : ''}
 
