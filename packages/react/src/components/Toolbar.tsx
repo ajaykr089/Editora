@@ -412,7 +412,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       }
     }
 
-    return false;
+    // Nobody has clicked into this editor yet: work at the end of the document, as the web component does. Without a
+    // caret, commands such as Insert table did nothing at all.
+    contentEl.focus({ preventScroll: true });
+    const caret = document.createRange();
+    caret.selectNodeContents(contentEl.lastElementChild ?? contentEl);
+    caret.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(caret);
+    return true;
   };
 
   // Calculate visible items based on available space
