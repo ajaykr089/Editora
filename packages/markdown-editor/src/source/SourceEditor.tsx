@@ -23,6 +23,10 @@ import { readEditoraTheme, useEditoraTheme } from './useEditoraTheme';
 
 type CodeEditor = ReturnType<typeof createEditor>;
 
+/** Documents longer than this (in characters) have their words counted when the typing pauses. */
+const COUNT_LATER_FROM = 20_000;
+const COUNT_DELAY = 200;
+
 // Each editor names its own hint, so that two on a page do not share one.
 let hintCounter = 0;
 
@@ -209,20 +213,46 @@ export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(fu
     return { text, start: caret, end: caret };
   }, []);
 
+  // The status is refreshed several times for a keystroke (the text, the cursor and the selection each say they
+  // changed), and counting the words of a long document takes longer than all the rest of the keystroke. So a text
+  // is counted once, and a long one when the typing pauses; until then the last count stays on show.
+  const counted = useRef<{ text: string | null; words: number }>({ text: null, words: 0 });
+  const countTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRef = useRef<() => void>(() => undefined);
+  const wordsOf = useCallback((text: string): number => {
+    const last = counted.current;
+    if (last.text === text) return last.words;
+    if (countTimer.current !== null) clearTimeout(countTimer.current);
+    countTimer.current = null;
+    if (last.text !== null && last.text.length > COUNT_LATER_FROM && text.length > COUNT_LATER_FROM) {
+      countTimer.current = setTimeout(() => {
+        countTimer.current = null;
+        const editor = editorRef.current;
+        if (!editor) return;
+        const latest = editor.getValue();
+        counted.current = { text: latest, words: calculateTextStats(latest).words };
+        refreshRef.current();
+      }, COUNT_DELAY);
+      return last.words;
+    }
+    counted.current = { text, words: calculateTextStats(text).words };
+    return counted.current.words;
+  }, []);
+
   const refreshStatus = useCallback(() => {
     const state = currentState();
     const bar = statusBarRef.current;
-    if (!state || !bar) return;
+    const model = editorRef.current?.getTextModel();
+    if (!state || !bar || !model) return;
 
-    const { words, chars } = calculateTextStats(state.text);
-    const from = offsetToPosition(state.text, state.start);
-    const to = offsetToPosition(state.text, state.end);
+    const from = model.offsetToPosition(state.start);
+    const to = model.offsetToPosition(state.end);
     const collapsed = state.start === state.end;
     bar.update({
       language: labelsRef.current.statusLanguage,
-      wordCount: words,
-      charCount: chars,
-      lineCount: state.text.split('\n').length,
+      wordCount: wordsOf(state.text),
+      charCount: state.text.length,
+      lineCount: model.getLineCount(),
       cursorPosition: collapsed ? { line: from.line + 1, column: from.column + 1 } : undefined,
       selectionInfo: collapsed
         ? undefined
@@ -236,7 +266,8 @@ export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(fu
           },
     });
     setHeadingLevelState(headingLevelAt(state.text, state.start));
-  }, [currentState]);
+  }, [currentState, wordsOf]);
+  refreshRef.current = refreshStatus;
 
   /** Apply one command's edit as a single replace (one undo step) and select what it asks for. */
   const applyTextEdit = useCallback(
@@ -366,6 +397,9 @@ export const SourceEditor = forwardRef<SourceEditorHandle, SourceEditorProps>(fu
     return () => {
       scroller.removeEventListener('scroll', handleScroll);
       document.removeEventListener('selectionchange', handleSelectionChange);
+      if (countTimer.current !== null) clearTimeout(countTimer.current);
+      countTimer.current = null;
+      counted.current = { text: null, words: 0 };
       editor.destroy();
       bar.destroy();
       editorRef.current = null;
