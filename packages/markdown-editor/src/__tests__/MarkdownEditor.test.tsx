@@ -471,6 +471,62 @@ describe('MarkdownEditor front matter and footnotes', () => {
     expect(onChange).toHaveBeenLastCalledWith('---\ntitle: Post\n---\n\n# Heading\n\nEdited again');
   });
 
+  describe('math in the rich pane', () => {
+    const typeset = (tex: string) => `<span>${tex}</span>`;
+    const other = (tex: string) => `<span>${tex}</span>`;
+
+    it('loads formulas as pieces that come back as they were', () => {
+      const onChange = vi.fn();
+      mount({ value: 'a $x_1 * y$', onChange, renderMath: typeset });
+      const html = lastEditorProps().defaultValue;
+      expect(html).toContain('data-md-tex');
+      typeInEditor(html.replace('<p>a ', '<p>b '));
+      expect(onChange).toHaveBeenLastCalledWith('b $x_1 * y$');
+    });
+
+    it('loads the document again when the typesetter arrives after it, but not for a new function', () => {
+      mount({ value: 'a $x$' });
+      const before = rte.mounts;
+      mount({ value: 'a $x$', renderMath: typeset });
+      expect(rte.mounts).toBe(before + 1);
+      expect(lastEditorProps().defaultValue).toContain('data-md-tex');
+      mount({ value: 'a $x$', renderMath: other });
+      expect(rte.mounts).toBe(before + 1);
+    });
+
+    it('leaves a document that is being edited, or has no dollar sign, where it is', () => {
+      mount({ value: 'plain' });
+      const before = rte.mounts;
+      mount({ value: 'plain', renderMath: typeset });
+      expect(rte.mounts).toBe(before);
+
+      mount({ value: 'plain' });
+      typeInEditor('<p>typed $x$</p>');
+      mount({ value: 'typed $x$' });
+      mount({ value: 'typed $x$', renderMath: typeset });
+      expect(rte.mounts).toBe(before);
+    });
+  });
+
+  it('makes only the code blocks that scroll sideways tab stops', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return (this.textContent || '').length;
+    });
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(20);
+    try {
+      const code = (text: string) => `\`\`\`\n${text}\n\`\`\``;
+      const stops = () => Array.from(host.querySelectorAll('.md-code-block'), (block) => block.getAttribute('tabindex'));
+      const wide = 'x'.repeat(50);
+      mount({ editorType: 'source', value: `${code(wide)}\n\n${code('short')}` });
+      expect(stops()).toEqual(['0', null]);
+      mount({ editorType: 'source', value: `${code('short')}\n\n${code(wide)}` });
+      expect(stops()).toEqual([null, '0']);
+    } finally {
+      width.mockRestore();
+      room.mockRestore();
+    }
+  });
+
   it('leaves a document without front matter exactly as the rich pane reports it', () => {
     const onChange = vi.fn();
     mount({ defaultValue: '# Heading', onChange });

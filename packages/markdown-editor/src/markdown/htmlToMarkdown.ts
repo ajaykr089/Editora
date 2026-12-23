@@ -10,7 +10,10 @@
  * single newline inside a paragraph is a line break.
  */
 
-type BlockKind = 'text' | 'list' | 'other';
+import { formulaAt, formulaSourceOf } from './math';
+import { labelFrom, referenceAt } from './richFootnotes';
+
+type BlockKind = 'text' | 'list' | 'note' | 'other';
 
 interface Block {
   kind: BlockKind;
@@ -28,13 +31,34 @@ const BLOCK_TAGS = new Set([
 
 const PLAIN_LANGUAGES = new Set(['', 'plaintext', 'plain', 'text', 'txt']);
 
-export function htmlToMarkdown(html: string): string {
+export interface HtmlToMarkdownOptions {
+  /** The editor reads `$x$` as math, so a formula typed as text is one too and is not escaped. */
+  math?: boolean;
+}
+
+// The formulas of the conversion under way. They are written exactly as they are, so they are held aside while
+// the text around them is escaped and trimmed, and put back by `settle`. (A conversion is synchronous.)
+let math = false;
+let formulas: string[] = [];
+let notes: ReadonlySet<string> = new Set();
+const hold = (formula: string): string => `\ue000${formulas.push(formula) - 1}\ue001`;
+const settle = (text: string): string => text.replace(/\ue000(\d+)\ue001/g, (whole, index: string) => formulas[Number(index)] ?? whole);
+
+export function htmlToMarkdown(html: string, options: HtmlToMarkdownOptions = {}): string {
   if (!html || !html.trim()) return '';
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  math = options.math === true;
+  formulas = [];
+  notes = new Set(Array.from(doc.querySelectorAll('[data-md-note]'), (note) => labelFrom(note, 'data-md-note')));
   return joinBlocks(blocksOf(doc.body)).trim();
 }
 
-const joinBlocks = (blocks: Block[]): string => blocks.map((block) => block.text).join('\n\n');
+/** Blocks are a blank line apart, except that notes that follow each other are written as a list of notes. */
+const joinBlocks = (blocks: Block[]): string =>
+  blocks.reduce((text, block, i) => {
+    if (i === 0) return block.text;
+    return `${text}${block.kind === 'note' && blocks[i - 1].kind === 'note' ? '\n' : '\n\n'}${block.text}`;
+  }, '');
 
 // ---------------------------------------------------------------------------------------------
 // Blocks
@@ -57,7 +81,11 @@ function blocksOf(parent: ParentNode): Block[] {
       run.push(node);
     } else if (node.nodeType === ELEMENT_NODE) {
       const element = node as Element;
-      if (BLOCK_TAGS.has(element.tagName)) {
+      const formula = formulaSourceOf(element);
+      if (formula && BLOCK_TAGS.has(element.tagName)) {
+        flush();
+        blocks.push({ kind: 'other', text: formula });
+      } else if (BLOCK_TAGS.has(element.tagName)) {
         flush();
         blocks.push(...blockOf(element));
       } else {
@@ -75,7 +103,7 @@ function blockOf(element: Element): Block[] {
   if (/^H[1-6]$/.test(tag)) {
     const level = Number(tag.charAt(1));
     // A trailing " #" would be read back as the closing sequence of the heading.
-    const text = inlineOf(element.childNodes)
+    const text = settle(inlineOf(element.childNodes))
       .replace(/\s*\n\s*/g, ' ')
       .trim()
       .replace(/(\s)(#+)$/, '$1\\$2');
@@ -105,10 +133,21 @@ function blockOf(element: Element): Block[] {
       return [{ kind: 'other', text: '---' }];
     case 'TABLE':
       return tableOf(element);
+    case 'DIV': {
+      const label = labelFrom(element, 'data-md-note');
+      return label ? [noteOf(element, label)] : blocksOf(element);
+    }
     default:
-      // DIV, SECTION, FIGURE, stray LI, ...: transparent containers.
+      // SECTION, FIGURE, stray LI, ...: transparent containers.
       return blocksOf(element);
   }
+}
+
+/** A footnote's text: its first line follows the label, and the rest is indented under it. */
+function noteOf(element: Element, label: string): Block {
+  const [first, ...rest] = joinBlocks(blocksOf(element)).split('\n');
+  const lines = [`[^${label}]:${first ? ` ${first}` : ''}`, ...rest.map((line) => (line ? `    ${line}` : ''))];
+  return { kind: 'note', text: lines.join('\n') };
 }
 
 function paragraphOf(nodes: Node[]): string {
@@ -118,7 +157,7 @@ function paragraphOf(nodes: Node[]): string {
     .map((line) => line.trim())
     .join('\n')
     .trim();
-  return tidy ? escapeLineStarts(tidy) : '';
+  return tidy ? settle(escapeLineStarts(tidy)) : '';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -251,11 +290,18 @@ function inlineOf(nodes: ArrayLike<Node>): string {
 
 function inlineNode(node: Node): string {
   if (node.nodeType === TEXT_NODE) {
-    return escapeText(((node as Text).data || '').replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' '));
+    return textOf(((node as Text).data || '').replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' '));
   }
   if (node.nodeType !== ELEMENT_NODE) return '';
 
   const element = node as Element;
+  const formula = formulaSourceOf(element);
+  if (formula) return hold(formula);
+  const label = labelFrom(element, 'data-md-ref');
+  if (label) return `[^${label}]`;
+  // A character that was written escaped (see richFootnotes.ts).
+  if (element.hasAttribute('data-md-literal')) return escapeText(element.textContent || '').replace(/\$/g, '\\$');
+
   switch (element.tagName) {
     case 'BR':
       return '\n';
@@ -328,6 +374,21 @@ function imageOf(image: Element): string {
 // ---------------------------------------------------------------------------------------------
 // Escaping: text typed in the rich editor must not become markup when the markdown is read back.
 // ---------------------------------------------------------------------------------------------
+
+/** Text, escaped, except for the formulas and footnote references that were typed in it. */
+function textOf(text: string): string {
+  let out = '';
+  let from = 0;
+  for (let at = text.search(/[$[]/); at !== -1 && at < text.length; at += 1) {
+    const rest = text[at] === '$' ? math && formulaAt(text.slice(at)) : text[at] === '[' && referenceAt(text.slice(at), notes);
+    if (rest) {
+      out += escapeText(text.slice(from, at)) + hold(rest);
+      from = at + rest.length;
+      at = from - 1;
+    }
+  }
+  return out + escapeText(text.slice(from));
+}
 
 function escapeText(text: string): string {
   return text
