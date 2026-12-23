@@ -34,6 +34,10 @@ export function Footer({ version }: { version: string }) {
           <span>
             Docs at <a href={DOCS_URL}>{DOCS_URL.replace(/^https:\/\//, "")}</a>
           </span>
+          {/* Shown and handled by public/consent.js, where analytics can run. */}
+          <button type="button" data-cookie-settings>
+            Cookie settings
+          </button>
         </div>
       </div>
     </footer>

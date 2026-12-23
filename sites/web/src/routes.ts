@@ -65,6 +65,14 @@ export const routes: RouteDef[] = [
     source: "src/pages/Support.tsx",
     load: () => import("./pages/Support"),
   },
+  {
+    path: "/privacy",
+    title: `Privacy Policy${suffix}`,
+    description:
+      "What editorakit.dev and the Editora docs collect when you visit: analytics only if you accept, Google ads, which cookies are set and how to change your choice.",
+    source: "src/pages/Privacy.tsx",
+    load: () => import("./pages/Privacy"),
+  },
 ];
 
 export const notFound: RouteDef = {

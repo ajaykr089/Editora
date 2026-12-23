@@ -420,6 +420,16 @@ main:focus {
 .footer-base a {
   color: inherit;
 }
+.footer-base [data-cookie-settings] {
+  display: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 @media (max-width: 900px) {
   .footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

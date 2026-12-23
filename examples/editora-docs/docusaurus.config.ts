@@ -121,6 +121,8 @@ const config: Config = {
   },
   customFields: { editoraUrl },
   clientModules: [require.resolve("./src/css/fonts.js")],
+  // Google Analytics, only after the visitor accepts. Copied from sites/web/public/consent.js.
+  scripts: [{ src: "/consent.js", defer: true }],
   headTags: [
     {
       tagName: "link",
@@ -334,12 +336,14 @@ const config: Config = {
             { label: "Why try Editora (dev.to)", href: "https://dev.to/ajaykr089/every-web-developer-should-try-editora-at-least-once-heres-why-2cag" },
             { label: "Contributing", to: "/docs/contributing/overview" },
             { label: "Getting help", to: "/docs/support" },
+            { label: "Privacy", href: `${editoraUrl}/privacy/`, target: "_self", className: "editora-site-link" },
             { label: "npm", href: "https://www.npmjs.com/org/editora" },
             { label: "Storybook", href: storybookUrl },
           ],
         },
       ],
-      copyright: `Copyright ${new Date().getFullYear()} Editora`,
+      // The button is shown and handled by consent.js, where analytics can run.
+      copyright: `Copyright ${new Date().getFullYear()} Editora <button type="button" data-cookie-settings>Cookie settings</button>`,
     },
     prism: {
       theme: codeLight,

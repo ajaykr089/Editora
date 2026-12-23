@@ -145,6 +145,7 @@ export const footerColumns: FooterColumn[] = [
       },
       { label: "Issues", href: `${GITHUB_URL}/issues`, external: true },
       { label: "Support", href: "/support/" },
+      { label: "Privacy", href: "/privacy/" },
       { label: "npm", href: NPM_URL, external: true },
       { label: "Storybook", href: STORYBOOK_URL, external: true },
     ],
