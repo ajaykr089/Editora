@@ -1,6 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
-import { findOwnInstance } from '../../shared/editorPlugins';
+import { findOwnInstance, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
@@ -30,6 +30,8 @@ export interface MentionPluginOptions {
   emptyStateText?: string;
   noResultsText?: string;
   loadingText?: string;
+  /** Shown when `search` or `api` fails. */
+  errorText?: string;
   insertSpaceAfterMention?: boolean;
 }
 
@@ -69,6 +71,7 @@ type NormalizedMentionPluginOptions = Omit<
   Pick<MentionPluginOptions, 'api' | 'search' | 'itemRenderer'>;
 
 interface MentionState {
+  failed?: boolean;
   editor: HTMLElement;
   panel: HTMLDivElement | null;
   list: HTMLDivElement | null;
@@ -234,7 +237,7 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
     if (content) return content;
   }
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function escapeHtml(text: string): string {
@@ -452,6 +455,8 @@ function renderMentionList(state: MentionState, options: NormalizedMentionPlugin
 
   const list = state.list;
   list.innerHTML = '';
+  // A message is not something to choose.
+  list.setAttribute('role', !state.loading && state.items.length > 0 ? 'listbox' : 'status');
 
   if (state.loading) {
     const loading = document.createElement('div');
@@ -465,7 +470,7 @@ function renderMentionList(state: MentionState, options: NormalizedMentionPlugin
   if (state.items.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'rte-mention-empty';
-    empty.textContent = state.query.length > 0 ? options.noResultsText : options.emptyStateText;
+    empty.textContent = state.failed ? options.errorText : state.query.length > 0 ? options.noResultsText : options.emptyStateText;
     list.appendChild(empty);
     announceActiveOption(state.editor, null, null);
     return;
@@ -653,7 +658,7 @@ async function fetchMentionItemsFromApi(
     if ((error as any)?.name !== 'AbortError') {
       api.onError?.(error, ctx);
     }
-    return [];
+    throw error;
   } finally {
     if (timeoutHandle !== null) {
       window.clearTimeout(timeoutHandle);
@@ -669,7 +674,7 @@ async function resolveSuggestions(
   options: NormalizedMentionPluginOptions,
   query: string,
   trigger: string,
-): Promise<MentionItem[]> {
+): Promise<MentionItem[] | null> {
   const requestId = ++state.requestId;
   let items: MentionItem[] = [];
 
@@ -686,9 +691,8 @@ async function resolveSuggestions(
     });
   }
 
-  if (requestId !== state.requestId) {
-    return [];
-  }
+  // An answer to an earlier query: the later one stands.
+  if (requestId !== state.requestId) return null;
 
   return normalizeMentionItems(items, options.maxSuggestions);
 }
@@ -743,8 +747,8 @@ function insertMentionToken(state: MentionState, options: NormalizedMentionPlugi
 
   closeMentionPanel(state);
   normalizeMentionNodes(editor);
-  dispatchEditorInput(editor);
   recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
   return true;
 }
 
@@ -858,8 +862,8 @@ function removeAdjacentMention(editor: HTMLElement, direction: 'backward' | 'for
   nextRange.collapse(true);
   setSelectionRange(editor, nextRange);
 
-  dispatchEditorInput(editor);
   recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
   return true;
 }
 
@@ -875,7 +879,8 @@ function updateMentionPanel(
   state.query = query;
   state.trigger = trigger;
   state.replaceRange = replaceRange.cloneRange();
-  state.loading = Boolean(options.api && !options.search);
+  state.loading = Boolean(options.api || options.search);
+  state.failed = false;
 
   if (state.debounceHandle !== null) {
     window.clearTimeout(state.debounceHandle);
@@ -895,7 +900,14 @@ function updateMentionPanel(
 
   const runQuery = () => {
     state.debounceHandle = null;
-    void resolveSuggestions(state, options, query, trigger).then((items) => {
+    const requestId = state.requestId + 1;
+    void resolveSuggestions(state, options, query, trigger).catch((error) => {
+      console.error('[mentions] The suggestions could not be loaded.', error);
+      if (requestId !== state.requestId) return null;
+      state.failed = true;
+      return [];
+    }).then((items) => {
+      if (!items) return;
       state.loading = false;
       state.items = items;
       state.activeIndex = 0;
@@ -920,6 +932,8 @@ function updateMentionPanel(
 function handleEditorInput(state: MentionState, options: NormalizedMentionPluginOptions): void {
   const editor = state.editor;
   normalizeMentionNodes(editor);
+  // Nobody to suggest: an @ is only an @.
+  if (options.items.length === 0 && !options.search && !options.api) return;
   let range = getSelectionRangeInEditor(editor);
   if (!range || !range.collapsed) {
     closeMentionPanel(state);
@@ -1047,19 +1061,21 @@ function attachEditorHandlers(editor: HTMLElement, state: MentionState, options:
     },
     keydown: (event: KeyboardEvent) => {
       if (state.isOpen) {
-        if (event.key === 'ArrowDown') {
+        // With nothing to choose from, the keys do what they do in any text.
+        const choosing = state.items.length > 0;
+        if (choosing && event.key === 'ArrowDown') {
           event.preventDefault();
           moveActiveMention(state, 1);
           return;
         }
 
-        if (event.key === 'ArrowUp') {
+        if (choosing && event.key === 'ArrowUp') {
           event.preventDefault();
           moveActiveMention(state, -1);
           return;
         }
 
-        if (event.key === 'Enter' || event.key === 'Tab') {
+        if (choosing && !event.isComposing && (event.key === 'Enter' || event.key === 'Tab')) {
           event.preventDefault();
           selectMentionAtIndex(state, options, state.activeIndex);
           return;
@@ -1284,17 +1300,14 @@ function normalizeOptions(options: MentionPluginOptions): NormalizedMentionPlugi
     minChars: Math.max(0, options.minChars ?? 1),
     maxQueryLength: Math.max(1, options.maxQueryLength ?? 32),
     maxSuggestions: Math.max(1, options.maxSuggestions ?? 8),
-    items: options.items || [
-      { id: 'john.doe', label: 'John Doe', meta: 'john@acme.com' },
-      { id: 'sarah.lee', label: 'Sarah Lee', meta: 'sarah@acme.com' },
-      { id: 'alex.chen', label: 'Alex Chen', meta: 'alex@acme.com' },
-    ],
+    items: options.items || [],
     api: options.api,
     search: options.search,
     itemRenderer: options.itemRenderer,
     emptyStateText: options.emptyStateText || 'Type to search mentions',
     noResultsText: options.noResultsText || 'No matching mentions',
     loadingText: options.loadingText || 'Loading...',
+    errorText: options.errorText || 'The suggestions could not be loaded.',
     insertSpaceAfterMention: options.insertSpaceAfterMention !== false,
   };
 }

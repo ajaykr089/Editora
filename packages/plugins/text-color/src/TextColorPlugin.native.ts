@@ -149,15 +149,7 @@ function isDarkThemeContext(anchor?: HTMLElement | null): boolean {
  * Apply text color to selection
  */
 function applyTextColor(color: string): boolean {
-  return applyColorToSelection({
-    color,
-    className: 'rte-text-color',
-    styleProperty: 'color',
-    commands: ['foreColor'],
-    savedRange,
-    getActiveEditorRoot,
-    warnMessage: '[TextColor] Could not apply color for current selection',
-  });
+  return applyColorToSelection({ color, styleProperty: 'color', savedRange });
 }
 function getCurrentTextColor(): string {
   const selection = activeSelection();

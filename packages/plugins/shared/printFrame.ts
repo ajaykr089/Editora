@@ -16,11 +16,21 @@ const PRINT_CSS = `
 /** Long enough for a slow image, short enough that a broken one does not stop the printing. */
 const IMAGE_WAIT = 5000;
 
+export interface PrintOptions {
+  title?: string;
+  lang?: string;
+  dir?: string;
+  /** Added after the print styles. */
+  css?: string;
+  /** `<style>` and `<link>` elements of this page to use there too. */
+  styles?: Element[];
+}
+
 /**
  * Open the browser's print dialog for a document of its own, where the person can also choose "Save as PDF".
  * `html` must be safe already: it is shown in a frame of this page.
  */
-export async function printHtml(html: string, options: { title?: string; lang?: string } = {}): Promise<void> {
+export async function printHtml(html: string, options: PrintOptions = {}): Promise<void> {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
@@ -35,14 +45,20 @@ export async function printHtml(html: string, options: { title?: string; lang?: 
   page.title = options.title || document.title;
   if (options.lang) page.documentElement.lang = options.lang;
   const style = createStyleElement();
-  style.textContent = PRINT_CSS;
+  style.textContent = PRINT_CSS + (options.css ?? '');
   page.head.appendChild(page.adoptNode(style));
+  const sheets = (options.styles ?? []).map((sheet) => page.head.appendChild(page.importNode(sheet, true)));
+  if (options.dir) page.body.dir = options.dir;
   page.body.innerHTML = html;
 
-  const loading = Array.from(page.images)
-    .filter((image) => !image.complete)
+  const waitFor = [
+    ...Array.from(page.images).filter((image) => !image.complete),
+    ...sheets.filter((sheet) => sheet instanceof (view as any).HTMLLinkElement),
+  ];
+  const loading = waitFor
     .map((image) => new Promise<void>((done) => ['load', 'error'].forEach((type) => image.addEventListener(type, () => done(), { once: true }))));
-  await Promise.race([Promise.all(loading), new Promise((done) => window.setTimeout(done, IMAGE_WAIT))]);
+  const ready = Promise.all(loading).then(() => page.fonts?.ready);
+  await Promise.race([ready, new Promise((done) => window.setTimeout(done, IMAGE_WAIT))]);
 
   // Browsers differ in when print() returns: the frame has to stay until the dialog is closed.
   let gone = false;

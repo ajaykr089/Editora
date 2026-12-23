@@ -16,7 +16,7 @@
 
 - Native framework-agnostic plugin (no framework dependency)
 - Works in React (Vite/CRA) and Web Components without modification
-- Built-in detectors: email, phone, SSN, credit card, IPv4, API key, JWT
+- Built-in detectors: email, phone, US Social Security number, credit card, IBAN, IPv4, API key, JWT
 - Realtime debounced scanning for performance-sensitive typing
 - Redact one finding or redact all findings in one command
 - Accessible panel (`role="dialog"`, keyboard navigation, `aria-live` updates)
@@ -66,6 +66,14 @@ export default function App() {
 ```
 
 Accepted aliases: `piiRedaction`, `pii-redaction`, `piiredaction`.
+
+## What it can and cannot find
+
+It looks for **patterns**. Names, street addresses, dates of birth, health details and other personal information have no pattern, so it cannot find them. A document with no findings can still hold personal data: have a person read it before it leaves your organisation.
+
+- It reads text split by formatting, links and their addresses, image descriptions and tooltips, and code (leave code out with `skipInCodeBlocks: true`).
+- Comment threads, the undo history, earlier saved versions and text inside pictures are not searched.
+- Redacting replaces the value in the document. Undo brings it back until the page is closed, and copies saved before still have it.
 
 ## Practical Scenario
 

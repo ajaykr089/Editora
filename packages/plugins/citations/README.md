@@ -16,7 +16,7 @@
 
 - Native framework-agnostic plugin (no framework dependency)
 - Works in React (Vite/CRA) and Web Component without code changes
-- Inline citations with APA / MLA / Chicago style switching
+- Inline citations in APA, MLA or Chicago author-date style. The style is saved with the document
 - Auto-generated bibliography section (`References`)
 - Optional citation-note sync (`Citation Notes` section)
 - Multi-instance safe (state, panel, and debounce timers isolated per editor)
@@ -83,8 +83,6 @@ Accepted aliases: `citations`, `citation`.
 ## Keyboard Shortcuts
 
 - `Ctrl/Cmd + Alt + Shift + C` -> open/close citations panel
-- `Ctrl/Cmd + Alt + Shift + B` -> refresh bibliography and notes
-- `Ctrl/Cmd + Alt + Shift + J` -> cycle citation style
 - `Esc` -> close panel
 
 ## Advanced Usage
@@ -125,6 +123,12 @@ document.addEventListener('editora:citations-data', (event) => {
   console.log('records via event', records);
 });
 ```
+
+## Authors and styles
+
+Write people as `Family, Given` and separate them with semicolons: `Smith, Jane Ann; Doe, Alex`. A name without a comma, such as `World Health Organization`, is used as it is. A DOI in `url` is written as `https://doi.org/...`.
+
+The styles follow the author-date rules for a work with authors, year, title, source and address: several authors, no date (`n.d.`), and two works by one author in one year (`2020a`, `2020b`). They do not know the special forms for book chapters, editors, editions, newspapers, court cases and the like, and there are no page numbers in the text. For those, correct the reference by hand after the final refresh, or use a reference manager.
 
 ## Edge Cases Covered
 

@@ -574,7 +574,7 @@ function insertAnchor(anchorId: string, savedRange?: Range) {
   anchorRegistry.add(anchorId);
 
   // Move cursor after anchor
-  range.setStart(anchor.nextSibling || anchor.parentNode!, 0);
+  range.setStartAfter(anchor);
   range.collapse(true);
   const sel = activeSelection();
   if (sel) {

@@ -73,6 +73,8 @@ Notes:
 - Use plugin name `mentions` (alias `mention` also works).
 - If `search` is provided, it overrides `api` and static `items`.
 
+There are no people until you give some: without `items`, `search` or `api`, typing `@` opens nothing.
+
 ## Data Source Modes
 
 Mentions can load suggestions from three sources:
@@ -312,6 +314,7 @@ const mentions = MentionPlugin({
 - `emptyStateText?: string`
 - `noResultsText?: string`
 - `loadingText?: string`
+- `errorText?: string`, shown when `search` or `api` fails
 - `insertSpaceAfterMention?: boolean`
 
 ## Security Note

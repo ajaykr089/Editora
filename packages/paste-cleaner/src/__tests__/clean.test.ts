@@ -149,6 +149,14 @@ describe('web pages and code', () => {
   });
 });
 
+describe('keepFonts', () => {
+  it('keeps the fonts and sizes only when asked, and only values that are fonts and sizes', () => {
+    const html = '<p><span style="font-family:Georgia, serif;font-size:14pt">big</span> <span style="font-family:url(x);font-size:calc(1px*9)">odd</span></p>';
+    expect(cleanPaste(html).html).toBe('<p>big odd</p>');
+    expect(cleanPaste(html, { keepFonts: true }).html).toBe('<p><span style="font-family: Georgia, serif; font-size: 14pt">big</span> odd</p>');
+  });
+});
+
 describe('security', () => {
   const result = cleanPaste(fixture('xss.html'), { keepColors: true });
 

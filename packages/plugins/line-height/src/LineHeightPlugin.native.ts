@@ -1,4 +1,6 @@
+import { selectedTextBlocks } from '../../shared/blockPlacement';
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -31,26 +33,7 @@ const lineHeights = [
   { label: '3.0', value: '3.0' }
 ];
 
-const BLOCK_ELEMENTS = new Set([
-  'P',
-  'DIV',
-  'H1',
-  'H2',
-  'H3',
-  'H4',
-  'H5',
-  'H6',
-  'LI',
-  'BLOCKQUOTE',
-  'PRE',
-]);
-
-const isBlockElement = (element: HTMLElement): boolean => {
-  return (
-    BLOCK_ELEMENTS.has(element.tagName) &&
-    element.getAttribute('contenteditable') !== 'true'
-  );
-};
+const SPACED = 'p, div, h1, h2, h3, h4, h5, h6, li, blockquote, pre';
 
 const findActiveEditor = (): HTMLElement | null => {
   const selection = activeSelection();
@@ -76,81 +59,7 @@ const findActiveEditor = (): HTMLElement | null => {
     if (editor) return editor as HTMLElement;
   }
 
-  return document.querySelector('[contenteditable="true"]');
-};
-
-/**
- * Find the containing block element for line height
- */
-const findBlockElement = (node: Node): HTMLElement | null => {
-  let current: Node | null = node;
-
-  while (current) {
-    if (current.nodeType === Node.ELEMENT_NODE) {
-      const element = current as HTMLElement;
-      if (isBlockElement(element)) {
-        return element;
-      }
-      if (element.getAttribute('contenteditable') === 'true') break;
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-};
-
-const getSelectedBlocks = (range: Range, editor: HTMLElement): HTMLElement[] => {
-  const blocks: HTMLElement[] = [];
-  const seen = new Set<HTMLElement>();
-
-  const pushBlock = (element: HTMLElement | null) => {
-    if (!element || seen.has(element)) return;
-    if (!editor.contains(element)) return;
-    if (!isBlockElement(element)) return;
-    seen.add(element);
-    blocks.push(element);
-  };
-
-  if (range.collapsed) {
-    pushBlock(findBlockElement(range.startContainer));
-    return blocks;
-  }
-
-  const walker = document.createTreeWalker(
-    editor,
-    NodeFilter.SHOW_ELEMENT,
-    {
-      acceptNode: (node: Node) => {
-        const element = node as HTMLElement;
-        if (!isBlockElement(element)) return NodeFilter.FILTER_SKIP;
-
-        if (typeof range.intersectsNode === 'function') {
-          return range.intersectsNode(element)
-            ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_SKIP;
-        }
-
-        const nodeRange = document.createRange();
-        nodeRange.selectNodeContents(element);
-        const intersects =
-          range.compareBoundaryPoints(Range.END_TO_START, nodeRange) > 0 &&
-          range.compareBoundaryPoints(Range.START_TO_END, nodeRange) < 0;
-        return intersects ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      },
-    },
-  );
-
-  let current = walker.nextNode();
-  while (current) {
-    pushBlock(current as HTMLElement);
-    current = walker.nextNode();
-  }
-
-  if (blocks.length === 0) {
-    pushBlock(findBlockElement(range.commonAncestorContainer));
-  }
-
-  return blocks;
+  return soleEditor('.rte-content, .editora-content');
 };
 
 const dispatchEditorInput = (editor: HTMLElement) => {
@@ -185,7 +94,7 @@ export const setLineHeight = (height?: string): boolean => {
     const range = selection.getRangeAt(0);
     if (!editor.contains(range.commonAncestorContainer)) return false;
 
-    const blocks = getSelectedBlocks(range, editor);
+    const blocks = selectedTextBlocks(editor, range, SPACED);
     if (blocks.length === 0) return false;
     const beforeHTML = editor.innerHTML;
 

@@ -80,6 +80,7 @@ Other editors: call `cleanPaste` wherever they let you intercept pasted HTML.
 | Option | Default | |
 | --- | --- | --- |
 | `keepColors` | `false` | Keep text and highlight colours |
+| `keepFonts` | `false` | Keep fonts and text sizes |
 | `keepAlignment` | `true` | Keep centred / right / justified text |
 | `keepTables` | `true` | `false` turns rows into paragraphs |
 | `keepImages` | `true` | |

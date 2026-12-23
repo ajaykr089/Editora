@@ -1,3 +1,4 @@
+import { selectedTextBlocks } from '../../shared/blockPlacement';
 import { Plugin } from '@editora/core';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -22,103 +23,7 @@ declare global {
 }
 
 // Block-level elements that can have text-align applied
-const BLOCK_LEVEL_TAGS = ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'TD', 'TH'];
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Helper function to find the containing block-level element
- */
-function findContainingBlock(node: Node): HTMLElement | null {
-  let current: Node | null = node;
-
-  // If the node itself is a block element, return it
-  if (current.nodeType === Node.ELEMENT_NODE) {
-    const element = current as HTMLElement;
-    if (BLOCK_LEVEL_TAGS.includes(element.tagName)) {
-      return element;
-    }
-  }
-
-  // Traverse up the DOM tree to find the nearest block element
-  while (current) {
-    if (current.nodeType === Node.ELEMENT_NODE) {
-      const element = current as HTMLElement;
-      if (BLOCK_LEVEL_TAGS.includes(element.tagName)) {
-        return element;
-      }
-      // Stop at contenteditable boundary
-      if (element.hasAttribute('contenteditable')) {
-        return null;
-      }
-    }
-    current = current.parentNode;
-  }
-
-  return null;
-}
-
-/**
- * Helper function to find all block elements that intersect with the range
- */
-function getBlocksInRange(range: Range): HTMLElement[] {
-  const blocks: HTMLElement[] = [];
-  const startBlock = findContainingBlock(range.startContainer);
-  const endBlock = findContainingBlock(range.endContainer);
-
-  // If no block elements found, return empty array
-  if (!startBlock && !endBlock) return blocks;
-
-  // If range is collapsed (just cursor), return the block containing the cursor
-  if (range.collapsed) {
-    if (startBlock) blocks.push(startBlock);
-    return blocks;
-  }
-
-  // For actual selections, find all blocks between start and end
-  if (startBlock === endBlock) {
-    // Selection is within a single block
-    if (startBlock) blocks.push(startBlock);
-  } else {
-    // Selection spans multiple blocks - find all blocks in between
-    let current: HTMLElement | null = startBlock;
-    const visited = new Set<HTMLElement>();
-    
-    if (startBlock) {
-      blocks.push(startBlock);
-      visited.add(startBlock);
-    }
-    
-    while (current && current !== endBlock && !visited.has(endBlock as HTMLElement)) {
-      let nextSibling = current.nextElementSibling as HTMLElement | null;
-      
-      // Find the next block-level element
-      while (nextSibling) {
-        if (BLOCK_LEVEL_TAGS.includes(nextSibling.tagName)) {
-          current = nextSibling;
-          if (!visited.has(current)) {
-            blocks.push(current);
-            visited.add(current);
-          }
-          break;
-        }
-        nextSibling = nextSibling.nextElementSibling as HTMLElement | null;
-      }
-      
-      // If no more siblings, break
-      if (!nextSibling) break;
-    }
-    
-    // Add the end block if it's different and not already included
-    if (endBlock && !blocks.includes(endBlock)) {
-      blocks.push(endBlock);
-    }
-  }
-
-  return blocks;
-}
+const ALIGNABLE = 'p, div, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th';
 
 function resolveEditorFromRange(range: Range): HTMLElement | null {
   const element = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
@@ -162,8 +67,9 @@ export const setTextAlignmentCommand = (alignment?: string) => {
 
   const range = selection.getRangeAt(0).cloneRange();
   const editorElement = resolveEditorFromRange(range);
-  const beforeHTML = editorElement?.innerHTML || '';
-  const blocks = getBlocksInRange(range);
+  if (!editorElement || editorElement.getAttribute('contenteditable') === 'false') return false;
+  const beforeHTML = editorElement.innerHTML;
+  const blocks = selectedTextBlocks(editorElement, range, ALIGNABLE);
 
   // If we found block elements, apply alignment to them
   if (blocks.length > 0) {

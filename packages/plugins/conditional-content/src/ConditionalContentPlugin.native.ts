@@ -1,5 +1,9 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, soleEditor } from '../../shared/editorPlugins';
+import { conditionError, evaluateCondition as defaultEvaluateCondition } from './expression';
+import { blockApplies } from './resolve';
+import { notify } from '../../shared/notify';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -30,6 +34,10 @@ export interface ConditionalContentLabels {
   blockElseLabel?: string;
   allAudiencesText?: string;
   allLocalesText?: string;
+  conditionErrorText?: string;
+  /** `{count}` is the number of rules. */
+  unreadConditionsText?: string;
+  contextErrorText?: string;
 }
 
 export interface ConditionalBlockConfig {
@@ -75,7 +83,7 @@ interface ConditionalDialogState {
 
 const previewEnabledByEditor = new WeakMap<HTMLElement, boolean>();
 const overrideContextByEditor = new WeakMap<HTMLElement, Record<string, unknown>>();
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedConditionalContentPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedConditionalContentPluginOptions>();
 const floatingToolbarByEditor = new Map<HTMLElement, HTMLDivElement>();
 const floatingToolbarBlockByEditor = new Map<HTMLElement, HTMLElement | null>();
 let activeDialogState: ConditionalDialogState | null = null;
@@ -106,6 +114,9 @@ const defaultLabels: Required<ConditionalContentLabels> = {
   blockElseLabel: 'ELSE',
   allAudiencesText: 'all audiences',
   allLocalesText: 'all locales',
+  conditionErrorText: 'This condition cannot be read:',
+  unreadConditionsText: 'Conditions that cannot be read: {count}. They count as not met.',
+  contextErrorText: 'The data for the preview could not be loaded.',
 };
 
 function escapeHtml(value: string): string {
@@ -243,7 +254,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
@@ -282,100 +293,6 @@ function placeCaretAtEnd(editor: HTMLElement, element: HTMLElement): void {
   range.selectNodeContents(element);
   range.collapse(false);
   setSelectionRange(editor, range);
-}
-
-function getPathValue(source: unknown, path: string): unknown {
-  if (!path) return undefined;
-
-  return path
-    .split('.')
-    .filter(Boolean)
-    .reduce<unknown>((current, key) => {
-      if (current == null) return undefined;
-      if (typeof current !== 'object') return undefined;
-      return (current as Record<string, unknown>)[key];
-    }, source);
-}
-
-function parseLiteral(raw: string): unknown {
-  const trimmed = raw.trim();
-
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    return trimmed.slice(1, -1);
-  }
-
-  if (trimmed === 'true') return true;
-  if (trimmed === 'false') return false;
-  if (trimmed === 'null') return null;
-
-  const numeric = Number(trimmed);
-  if (!Number.isNaN(numeric) && trimmed !== '') return numeric;
-
-  if ((trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      return trimmed;
-    }
-  }
-
-  return trimmed;
-}
-
-function defaultEvaluateCondition(condition: string, context: Record<string, unknown>): boolean {
-  const expression = condition.trim();
-  if (!expression) return true;
-
-  if (expression.startsWith('!')) {
-    const key = expression.slice(1).trim();
-    return !Boolean(getPathValue(context, key));
-  }
-
-  const operatorMatch = expression.match(/^([a-zA-Z_$][\w.$]*)\s*(==|!=|>=|<=|>|<|in|contains|~=)\s*(.+)$/);
-
-  if (!operatorMatch) {
-    return Boolean(getPathValue(context, expression));
-  }
-
-  const [, leftPath, operator, rawRight] = operatorMatch;
-  const leftValue = getPathValue(context, leftPath);
-  const rightValue = parseLiteral(rawRight);
-
-  switch (operator) {
-    case '==':
-      return leftValue == rightValue;
-    case '!=':
-      return leftValue != rightValue;
-    case '>':
-      return Number(leftValue) > Number(rightValue);
-    case '<':
-      return Number(leftValue) < Number(rightValue);
-    case '>=':
-      return Number(leftValue) >= Number(rightValue);
-    case '<=':
-      return Number(leftValue) <= Number(rightValue);
-    case 'in': {
-      if (Array.isArray(rightValue)) {
-        return rightValue.some((item) => item == leftValue);
-      }
-      if (typeof rightValue === 'string') {
-        return rightValue.split(',').map((v) => v.trim()).includes(String(leftValue));
-      }
-      return false;
-    }
-    case 'contains':
-    case '~=': {
-      if (Array.isArray(leftValue)) {
-        return leftValue.some((item) => String(item).toLowerCase() === String(rightValue).toLowerCase());
-      }
-      if (typeof leftValue === 'string') {
-        return leftValue.toLowerCase().includes(String(rightValue).toLowerCase());
-      }
-      return false;
-    }
-    default:
-      return false;
-  }
 }
 
 function ensureStylesInjected(): void {
@@ -592,6 +509,9 @@ function ensureStylesInjected(): void {
       min-height: 36px;
     }
 
+    .rte-conditional-error { margin: 0; font-size: 12px; color: #b91c1c; }
+    .rte-conditional-error:empty { display: none; }
+    .rte-conditional-theme-dark .rte-conditional-error { color: #fca5a5; }
     .rte-conditional-help {
       margin: 0;
       font-size: 12px;
@@ -1365,59 +1285,10 @@ function normalizeConditionalBlocks(editor: HTMLElement, labels: Required<Condit
 
 async function resolveContext(editor: HTMLElement, options: ResolvedConditionalContentPluginOptions): Promise<Record<string, unknown>> {
   const override = overrideContextByEditor.get(editor);
-  if (override) {
-    return override;
-  }
-
-  if (typeof options.getContext === 'function') {
-    try {
-      const root = resolveEditorRoot(editor);
-      const context = await Promise.resolve(options.getContext({ editor, editorRoot: root }));
-      if (context && typeof context === 'object') {
-        return context;
-      }
-    } catch {
-      return {};
-    }
-  }
-
-  if (typeof options.context === 'function') {
-    try {
-      const resolved = options.context();
-      if (resolved && typeof resolved === 'object') {
-        return resolved;
-      }
-    } catch {
-      return {};
-    }
-  }
-
-  if (options.context && typeof options.context === 'object') {
-    return options.context;
-  }
-
-  return {};
-}
-
-function toNormalizedDimension(value: string | string[] | undefined): string[] {
-  if (Array.isArray(value)) {
-    return value.map((v) => v.trim().toLowerCase()).filter(Boolean);
-  }
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map((v) => v.trim().toLowerCase())
-      .filter(Boolean);
-  }
-  return [];
-}
-
-function matchesDimension(requirements: string[], currentValues: string[]): boolean {
-  if (requirements.length === 0) return true;
-  if (requirements.includes('all')) return true;
-  if (currentValues.length === 0) return false;
-
-  return requirements.some((required) => currentValues.includes(required));
+  if (override) return override;
+  const own = await options.getContext?.({ editor, editorRoot: resolveEditorRoot(editor) });
+  const context = own ?? (typeof options.context === 'function' ? await options.context() : options.context);
+  return context && typeof context === 'object' ? context : {};
 }
 
 async function applyPreviewState(
@@ -1461,33 +1332,27 @@ async function applyPreviewState(
     return;
   }
 
-  const context = await resolveContext(editor, options);
-  const configuredAudience = toNormalizedDimension(options.currentAudience);
-  const configuredLocale = toNormalizedDimension(options.currentLocale);
+  let context: Record<string, unknown>;
+  try {
+    context = await resolveContext(editor, options);
+  } catch {
+    // Without the data every rule would look as if it were not met.
+    if (previewEnabledByEditor.get(editor)) await applyPreviewState(editor, options, false);
+    notify(options.labels.contextErrorText, 'error');
+    return;
+  }
+  // Turned off again while the data was loading.
+  if (!previewEnabledByEditor.get(editor)) return;
 
-  const contextAudience = toNormalizedDimension(
-    (context.audience as string | string[] | undefined) ??
-      ((context.user as Record<string, unknown> | undefined)?.audience as string | string[] | undefined),
-  );
-  const contextLocale = toNormalizedDimension(
-    (context.locale as string | string[] | undefined) ??
-      ((context.user as Record<string, unknown> | undefined)?.locale as string | string[] | undefined),
-  );
-
-  const activeAudience = configuredAudience.length > 0 ? configuredAudience : contextAudience;
-  const activeLocale = configuredLocale.length > 0 ? configuredLocale : contextLocale;
+  const reader = { context, audience: options.currentAudience, locale: options.currentLocale, evaluateCondition: options.evaluateCondition };
+  if (options.evaluateCondition === defaultEvaluateCondition) {
+    const unread = blocks.filter((block) => conditionError(block.getAttribute('data-condition') || '')).length;
+    if (unread) notify(options.labels.unreadConditionsText.replace('{count}', String(unread)), 'info');
+  }
 
   blocks.forEach((block) => {
-    const condition = block.getAttribute('data-condition') || '';
-    const audienceRules = parseCsv(block.getAttribute('data-audience')).map((v) => v.toLowerCase());
-    const localeRules = parseCsv(block.getAttribute('data-locale')).map((v) => v.toLowerCase());
     const hasElse = block.getAttribute('data-has-else') === 'true';
-
-    const matchesCondition = options.evaluateCondition(condition, context);
-    const matchesAudience = matchesDimension(audienceRules, activeAudience);
-    const matchesLocale = matchesDimension(localeRules, activeLocale);
-
-    const isTrueBranchVisible = matchesCondition && matchesAudience && matchesLocale;
+    const isTrueBranchVisible = blockApplies(block, reader);
 
     const ifBody = block.querySelector<HTMLElement>('.rte-conditional-body[data-slot="if"]');
     const elseBody = block.querySelector<HTMLElement>('.rte-conditional-body[data-slot="else"]');
@@ -1666,8 +1531,8 @@ function removeConditionalBlock(editor: HTMLElement, block: HTMLElement): boolea
   range.collapse(true);
   setSelectionRange(editor, range);
 
-  dispatchEditorInput(editor);
   recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
   return true;
 }
 
@@ -1727,7 +1592,8 @@ function openConditionalDialog(
         <label for="rte-conditional-condition">${escapeHtml(labels.conditionLabel)}</label>
         <input id="rte-conditional-condition" class="rte-conditional-input-condition" type="text" value="${escapeHtml(
           condition || '',
-        )}" placeholder="${escapeHtml(labels.conditionPlaceholder)}" />
+        )}" placeholder="${escapeHtml(labels.conditionPlaceholder)}" aria-describedby="rte-conditional-condition-error" />
+        <p id="rte-conditional-condition-error" class="rte-conditional-error" role="alert"></p>
       </div>
       <div class="rte-conditional-field">
         <label for="rte-conditional-audience">${escapeHtml(labels.audienceLabel)}</label>
@@ -1745,7 +1611,7 @@ function openConditionalDialog(
         <input class="rte-conditional-input-else" type="checkbox" ${hasElse ? 'checked' : ''} />
         <span>${escapeHtml(labels.elseLabel)}</span>
       </label>
-      <p class="rte-conditional-help">Example condition: <code>user.role == "admin"</code>, <code>locale == "en-US"</code>, <code>!feature.beta</code></p>
+      <p class="rte-conditional-help">Example condition: <code>user.role == "admin"</code>, <code>order.total &gt;= 100 &amp;&amp; !user.isGuest</code>, <code>user.plan in ["pro", "team"]</code></p>
     </div>
     <footer class="rte-conditional-dialog-footer">
       <button type="button" class="rte-conditional-btn" data-action="cancel">${escapeHtml(labels.cancelText)}</button>
@@ -1817,6 +1683,13 @@ function openConditionalDialog(
       locale: parseCsv(localeInput?.value),
       hasElse: elseInput?.checked || false,
     };
+    const problem = options.evaluateCondition === defaultEvaluateCondition ? conditionError(nextConfig.condition || '') : null;
+    if (problem) {
+      conditionInput?.setAttribute('aria-invalid', 'true');
+      dialog.querySelector('.rte-conditional-error')!.textContent = `${labels.conditionErrorText} ${problem}`;
+      conditionInput?.focus();
+      return;
+    }
     const beforeHTML = editor.innerHTML;
 
     if (targetBlock) {
@@ -1843,8 +1716,8 @@ function openConditionalDialog(
       await applyPreviewState(editor, options, true);
     }
 
-    dispatchEditorInput(editor);
     recordDomHistoryTransaction(editor, beforeHTML);
+    dispatchEditorInput(editor);
     updateFloatingToolbarForEditor(editor);
 
     closeDialog();
@@ -1914,6 +1787,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       lastActiveEditor = editor;
       if (!optionsByEditor.has(editor)) {
         optionsByEditor.set(editor, options);
@@ -1939,6 +1813,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const editorFromTarget = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       const editor = editorFromTarget || resolveEditorFromContext(undefined, false) || lastActiveEditor;
       if (!editor || isEditorReadonly(editor)) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
 
@@ -2081,6 +1956,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
     globalSelectionChangeHandler = () => {
       const editor = resolveEditorFromContext(undefined, false) || lastActiveEditor;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       if (!editor.isConnected) return;
       updateFloatingToolbarForEditor(editor);
     };
@@ -2092,6 +1968,7 @@ function bindGlobalHandlers(options: ResolvedConditionalContentPluginOptions): v
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
       normalizeConditionalBlocks(editor, resolvedOptions.labels);
       updateFloatingToolbarForEditor(editor);
@@ -2159,7 +2036,7 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'conditionalContent',
 
     toolbar: [
@@ -2295,8 +2172,10 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
           hasElse: args?.hasElse ?? options.enableElseByDefault,
         };
 
-        const block = createConditionalBlock(config, options.labels);
-        insertBlockAtSelection(editor, block);
+        const beforeHTML = editor.innerHTML;
+        insertBlockAtSelection(editor, createConditionalBlock(config, options.labels));
+        recordDomHistoryTransaction(editor, beforeHTML);
+        dispatchEditorInput(editor);
 
         const previewEnabled = previewEnabledByEditor.get(editor) === true;
         if (previewEnabled) {
@@ -2362,4 +2241,5 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
       }
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

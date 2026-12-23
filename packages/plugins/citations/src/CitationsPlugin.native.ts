@@ -1,4 +1,6 @@
+import { bibliographyEntry, labelCitations, sortForBibliography, type CitationLabels } from './format';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -82,7 +84,7 @@ const defaultLabels: Required<CitationsLabels> = {
   panelTitle: 'Citations',
   panelAriaLabel: 'Citations panel',
   styleLabel: 'Citation style',
-  authorLabel: 'Author',
+  authorLabel: 'Authors',
   yearLabel: 'Year',
   titleLabel: 'Title',
   sourceLabel: 'Source',
@@ -101,7 +103,7 @@ const defaultLabels: Required<CitationsLabels> = {
   invalidMessage: 'Author and title are required.',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedCitationsOptions>();
+const optionsByEditor = new EditorOptions<ResolvedCitationsOptions>();
 const styleByEditor = new WeakMap<HTMLElement, CitationStyle>();
 const snapshotByEditor = new WeakMap<HTMLElement, string>();
 const recentCitationsByEditor = new WeakMap<HTMLElement, CitationRecord[]>();
@@ -110,6 +112,9 @@ const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
 const debounceTimerByEditor = new WeakMap<HTMLElement, number>();
 const activeDebounceTimers = new Set<number>();
 
+/** The caret as it last was in each editor: typing in the panel takes the browser's selection away from it. */
+const caretByEditor = new WeakMap<HTMLElement, Range>();
+let globalSelectionHandler: (() => void) | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
@@ -144,6 +149,8 @@ function normalizeYear(value: string, normalizeText: (value: string) => string):
 function normalizeUrl(value: string, normalizeText: (value: string) => string): string {
   const normalized = normalizeText(value);
   if (!normalized) return '';
+  const doi = normalized.match(/^(?:doi:\s*|(?:https?:\/\/)?(?:dx\.)?doi\.org\/)?(10\.\d{4,}\/\S+)$/i);
+  if (doi) return `https://doi.org/${doi[1]}`;
   if (/^https?:\/\//i.test(normalized)) return normalized;
   return `https://${normalized}`;
 }
@@ -257,7 +264,7 @@ function resolveEditorFromContext(
   if (lastActiveEditor && !lastActiveEditor.isConnected) lastActiveEditor = null;
   if (!allowFirstMatch) return null;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function isEditorReadonly(editor: HTMLElement): boolean {
@@ -281,56 +288,24 @@ function createCitationId(editor: HTMLElement, options: ResolvedCitationsOptions
   return `cite-${Date.now().toString(36)}-${citationSequence.toString(36)}`;
 }
 
-function coalesceText(parts: Array<string | undefined>): string {
-  return parts
-    .map((part) => (part || '').trim())
-    .filter(Boolean)
-    .join(' ')
-    .trim();
-}
 
-function formatInlineCitation(record: CitationRecord, style: CitationStyle): string {
-  const author = record.author || 'Unknown';
-  const year = record.year || 'n.d.';
-
-  if (style === 'mla') return `(${author} ${year})`;
-  if (style === 'chicago') return `(${author} ${year})`;
-  return `(${author}, ${year})`;
-}
 
 // Appends a period only if `value` doesn't already end in sentence-terminal
 // punctuation - APA/Chicago author fields are conventionally entered as
 // "Last, F." (already period-terminated for the initial), and blindly
 // appending "." on top produced "Last, F.." in every bibliography entry.
-function withTrailingPeriod(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed || /[.!?]$/.test(trimmed)) return trimmed;
-  return `${trimmed}.`;
+
+function writeBibliographyEntry(target: HTMLElement, record: CitationRecord, style: CitationStyle, year: string): void {
+  bibliographyEntry(record, style, year).forEach(({ text, italic }) => {
+    if (!italic) return target.append(text);
+    const title = document.createElement('em');
+    title.textContent = text;
+    target.append(title);
+  });
 }
 
-function formatBibliographyEntry(record: CitationRecord, style: CitationStyle): string {
-  const author = withTrailingPeriod(record.author || 'Unknown');
-  const year = record.year || 'n.d.';
-  const title = record.title || 'Untitled';
-  const rawSource = (record.source || '').trim();
-  const url = record.url || '';
-
-  if (style === 'mla') {
-    return coalesceText([
-      author,
-      `"${withTrailingPeriod(title)}"`,
-      rawSource ? `${rawSource.replace(/[.,]$/, '')},` : '',
-      `${year}.`,
-      url,
-    ]);
-  }
-
-  if (style === 'chicago') {
-    return coalesceText([author, withTrailingPeriod(title), withTrailingPeriod(rawSource), `(${year}).`, url]);
-  }
-
-  return coalesceText([author, `(${year}).`, withTrailingPeriod(title), withTrailingPeriod(rawSource), url]);
-}
+const entryText = (record: CitationRecord, style: CitationStyle, year: string): string =>
+  bibliographyEntry(record, style, year).map((part) => part.text).join('');
 
 function getEditorReferences(editor: HTMLElement): HTMLElement[] {
   return (Array.from(editor.querySelectorAll(CITATION_REF_SELECTOR)) as HTMLElement[]).filter(
@@ -356,7 +331,7 @@ function getCitationFromRef(ref: HTMLElement, options: ResolvedCitationsOptions)
   };
 }
 
-function setCitationAttributes(ref: HTMLElement, citation: CitationRecord, style: CitationStyle): void {
+function setCitationAttributes(ref: HTMLElement, citation: CitationRecord, style: CitationStyle, inline: string): void {
   ref.classList.add('rte-citation-ref');
   ref.setAttribute('data-citation-id', citation.id);
   ref.setAttribute('data-citation-author', citation.author || '');
@@ -369,7 +344,7 @@ function setCitationAttributes(ref: HTMLElement, citation: CitationRecord, style
   ref.setAttribute('tabindex', '0');
   ref.setAttribute('role', 'doc-biblioref');
   ref.setAttribute('data-style', style);
-  ref.textContent = formatInlineCitation(citation, style);
+  ref.textContent = inline;
 }
 
 function setCommandButtonActiveState(editor: HTMLElement, command: string, active: boolean): void {
@@ -387,10 +362,11 @@ function setCommandButtonActiveState(editor: HTMLElement, command: string, activ
   });
 }
 
+/** The document says which style it is in, so undo and a saved document keep theirs. */
 function getCitationStyle(editor: HTMLElement, options?: ResolvedCitationsOptions): CitationStyle {
-  const style = styleByEditor.get(editor);
-  if (style && styleOrder.includes(style)) return style;
-  return options?.defaultStyle || 'apa';
+  const written = editor.querySelector(CITATION_REF_SELECTOR)?.getAttribute('data-style') as CitationStyle | null | undefined;
+  if (written && styleOrder.includes(written)) return written;
+  return styleByEditor.get(editor) || options?.defaultStyle || 'apa';
 }
 
 function getOrderedCitationRecords(editor: HTMLElement, options: ResolvedCitationsOptions): CitationRecord[] {
@@ -535,7 +511,7 @@ function removeManagedSection(editor: HTMLElement, selector: string): void {
   section?.remove();
 }
 
-function updateBibliography(editor: HTMLElement, citations: CitationRecord[], options: ResolvedCitationsOptions, style: CitationStyle): void {
+function updateBibliography(editor: HTMLElement, citations: CitationRecord[], options: ResolvedCitationsOptions, style: CitationStyle, labels: CitationLabels): void {
   if (citations.length === 0) {
     removeManagedSection(editor, BIBLIOGRAPHY_SELECTOR);
     return;
@@ -547,13 +523,12 @@ function updateBibliography(editor: HTMLElement, citations: CitationRecord[], op
 
   const fragment = document.createDocumentFragment();
 
-  citations.forEach((citation, index) => {
+  sortForBibliography(citations).forEach((citation) => {
     const item = document.createElement('li');
     item.className = 'rte-citation-item';
     item.id = `rte-citation-entry-${citation.id}`;
     item.setAttribute('data-citation-id', citation.id);
-    item.setAttribute('data-citation-number', String(index + 1));
-    item.textContent = formatBibliographyEntry(citation, style);
+    writeBibliographyEntry(item, citation, style, labels.year.get(citation.id) || '');
     fragment.appendChild(item);
   });
 
@@ -561,7 +536,7 @@ function updateBibliography(editor: HTMLElement, citations: CitationRecord[], op
   list.appendChild(fragment);
 }
 
-function updateFootnotes(editor: HTMLElement, citations: CitationRecord[], options: ResolvedCitationsOptions, style: CitationStyle): void {
+function updateFootnotes(editor: HTMLElement, citations: CitationRecord[], options: ResolvedCitationsOptions, style: CitationStyle, labels: CitationLabels): void {
   if (!options.enableFootnoteSync || citations.length === 0) {
     removeManagedSection(editor, FOOTNOTES_SELECTOR);
 
@@ -616,8 +591,9 @@ function updateFootnotes(editor: HTMLElement, citations: CitationRecord[], optio
 
     const text = document.createElement('span');
     text.className = 'rte-citation-footnote-text';
-    const notePrefix = citation.note ? `${citation.note}. ` : '';
-    text.textContent = `${notePrefix}${formatBibliographyEntry(citation, style)}`;
+    const notePrefix = citation.note ? `${citation.note.replace(/[.\s]+$/, '')}. ` : '';
+    text.append(notePrefix);
+    writeBibliographyEntry(text, citation, style, labels.year.get(citation.id) || '');
 
     item.appendChild(number);
     item.appendChild(text);
@@ -639,8 +615,8 @@ function updateFootnotes(editor: HTMLElement, citations: CitationRecord[], optio
   list.appendChild(fragment);
 }
 
-function updateReferenceAccessibility(ref: HTMLElement, citation: CitationRecord, style: CitationStyle, number: number): void {
-  const shortText = formatBibliographyEntry(citation, style);
+function updateReferenceAccessibility(ref: HTMLElement, citation: CitationRecord, style: CitationStyle, number: number, labels: CitationLabels): void {
+  const shortText = entryText(citation, style, labels.year.get(citation.id) || '');
   ref.setAttribute('data-citation-number', String(number));
   ref.setAttribute('aria-label', `Citation ${number}: ${shortText}`);
 }
@@ -708,7 +684,7 @@ function refreshPanel(editor: HTMLElement): void {
                 class="rte-citations-recent-btn"
                 data-action="insert-from-recent"
                 data-citation-id="${escapeHtml(citation.id)}"
-                aria-label="Insert citation: ${escapeHtml(citation.title)}"
+                title="Insert citation: ${escapeHtml(citation.title)}"
               >
                 <span class="rte-citations-recent-title">${escapeHtml(citation.title)}</span>
                 <span class="rte-citations-recent-meta">${escapeHtml(citation.author)}${citation.year ? ` (${escapeHtml(citation.year)})` : ''}</span>
@@ -728,8 +704,7 @@ function refreshPanel(editor: HTMLElement): void {
   }
 }
 
-function refreshCitations(editor: HTMLElement, options: ResolvedCitationsOptions, force = false): CitationRecord[] {
-  const style = getCitationStyle(editor, options);
+function refreshCitations(editor: HTMLElement, options: ResolvedCitationsOptions, force = false, style = getCitationStyle(editor, options)): CitationRecord[] {
   const snapshot = computeSnapshot(editor, style, options.enableFootnoteSync);
 
   if (!force && snapshotByEditor.get(editor) === snapshot) {
@@ -746,6 +721,7 @@ function refreshCitations(editor: HTMLElement, options: ResolvedCitationsOptions
   });
 
   const citations = Array.from(citationById.values());
+  const labels = labelCitations(citations, style);
   getRecentCitations(editor, citations, options);
   const citationNumberById = new Map<string, number>();
   citations.forEach((citation, index) => {
@@ -757,13 +733,13 @@ function refreshCitations(editor: HTMLElement, options: ResolvedCitationsOptions
     const citation = citationById.get(citationId);
     if (!citation) return;
 
-    setCitationAttributes(ref, citation, style);
+    setCitationAttributes(ref, citation, style, labels.inline.get(citation.id) || '');
     const number = citationNumberById.get(citation.id) || 1;
-    updateReferenceAccessibility(ref, citation, style, Math.max(1, number));
+    updateReferenceAccessibility(ref, citation, style, Math.max(1, number), labels);
   });
 
-  updateBibliography(editor, citations, options, style);
-  updateFootnotes(editor, citations, options, style);
+  updateBibliography(editor, citations, options, style, labels);
+  updateFootnotes(editor, citations, options, style, labels);
 
   snapshotByEditor.set(editor, snapshot);
 
@@ -800,7 +776,8 @@ function scheduleRefresh(editor: HTMLElement): void {
   const timer = window.setTimeout(() => {
     activeDebounceTimers.delete(timer);
     debounceTimerByEditor.delete(editor);
-    refreshCitations(editor, options, false);
+    if (isEditorReadonly(editor)) return;
+    refreshAndTell(editor, options, false);
   }, options.debounceMs);
 
   activeDebounceTimers.add(timer);
@@ -816,6 +793,11 @@ function getInsertionRange(editor: HTMLElement): Range {
     if (editor.contains(range.commonAncestorContainer) && !isInManagedSection(range.commonAncestorContainer)) {
       return range.cloneRange();
     }
+  }
+
+  const remembered = caretByEditor.get(editor);
+  if (remembered && editor.contains(remembered.commonAncestorContainer) && !isInManagedSection(remembered.commonAncestorContainer)) {
+    return remembered.cloneRange();
   }
 
   const range = document.createRange();
@@ -903,8 +885,8 @@ function findAdjacentBoundarySibling(
 
   if (startContainer.nodeType === Node.TEXT_NODE) {
     const text = startContainer as Text;
-    if (direction === 'previous' && startOffset < text.data.length) return null;
-    if (direction === 'next' && startOffset > 0) return null;
+    if (direction === 'previous' && startOffset > 0) return null;
+    if (direction === 'next' && startOffset < text.data.length) return null;
   }
 
   let current: Node | null = startContainer;
@@ -1115,7 +1097,7 @@ function insertCitation(editor: HTMLElement, input: CitationInput | CitationReco
   }
 
   const reference = document.createElement('span');
-  setCitationAttributes(reference, normalized, getCitationStyle(editor, options));
+  setCitationAttributes(reference, normalized, getCitationStyle(editor, options), '');
 
   try {
     range.insertNode(reference);
@@ -1252,20 +1234,26 @@ function updateStyleField(editor: HTMLElement, panel: HTMLElement, options: Reso
   select.value = getCitationStyle(editor, options);
 }
 
+/** A refresh rewrites the citations and the lists: when that changed the document, the app hears about it. */
+function refreshAndTell(editor: HTMLElement, options: ResolvedCitationsOptions, force: boolean, undoable = false, style?: CitationStyle): CitationRecord[] {
+  const beforeHTML = editor.innerHTML;
+  const citations = refreshCitations(editor, options, force, style);
+  if (editor.innerHTML === beforeHTML) return citations;
+  if (undoable) recordDomHistoryTransaction(editor, beforeHTML);
+  dispatchEditorInput(editor);
+  return citations;
+}
+
 function applyStyle(editor: HTMLElement, style: CitationStyle, options: ResolvedCitationsOptions): CitationStyle {
   const next = styleOrder.includes(style) ? style : options.defaultStyle;
   styleByEditor.set(editor, next);
-  refreshCitations(editor, options, true);
+  refreshAndTell(editor, options, true, true, next);
   return next;
 }
 
 function cycleStyle(editor: HTMLElement, options: ResolvedCitationsOptions): CitationStyle {
-  const current = getCitationStyle(editor, options);
-  const index = styleOrder.indexOf(current);
-  const next = styleOrder[(index + 1) % styleOrder.length];
-  styleByEditor.set(editor, next);
-  refreshCitations(editor, options, true);
-  return next;
+  const index = styleOrder.indexOf(getCitationStyle(editor, options));
+  return applyStyle(editor, styleOrder[(index + 1) % styleOrder.length], options);
 }
 
 function ensurePanel(editor: HTMLElement): HTMLElement {
@@ -1302,7 +1290,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
         </label>
         <label class="rte-citations-label">
           ${escapeHtml(options.labels.authorLabel)}
-          <input type="text" data-field="author" class="rte-citations-field" autocomplete="off" />
+          <input type="text" data-field="author" class="rte-citations-field" placeholder="Smith, Jane; Doe, Alex" autocomplete="off" />
         </label>
         <label class="rte-citations-label">
           ${escapeHtml(options.labels.yearLabel)}
@@ -1383,7 +1371,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     }
 
     if (action === 'refresh') {
-      const citations = refreshCitations(editor, resolvedOptions, true);
+      const citations = refreshAndTell(editor, resolvedOptions, true, true);
       setPanelStatus(panel, `Refreshed ${citations.length} citation${citations.length === 1 ? '' : 's'}.`);
       return;
     }
@@ -1506,19 +1494,27 @@ function isOpenShortcut(event: KeyboardEvent): boolean {
 function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
   fallbackOptions = options;
 
+  if (!globalSelectionHandler) {
+    globalSelectionHandler = () => {
+      const selection = activeSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      const editor = getElementFromNode(range?.commonAncestorContainer ?? null)?.closest<HTMLElement>(EDITOR_CONTENT_SELECTOR);
+      if (range && editor && optionsByEditor.owns(editor)) caretByEditor.set(editor, range.cloneRange());
+    };
+    document.addEventListener('selectionchange', globalSelectionHandler);
+  }
+
   if (!globalFocusInHandler) {
     globalFocusInHandler = (event: FocusEvent) => {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
 
       if (!optionsByEditor.has(editor)) {
         optionsByEditor.set(editor, options);
-      }
-      if (!styleByEditor.has(editor)) {
-        styleByEditor.set(editor, options.defaultStyle);
       }
 
       const panel = panelByEditor.get(editor);
@@ -1538,6 +1534,7 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       lastActiveEditor = editor;
       scheduleRefresh(editor);
@@ -1555,6 +1552,7 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
 
       const editor = resolveEditorFromContext(undefined, false);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
       if (isEditorReadonly(editor)) return;
 
       const resolvedOptions = optionsByEditor.get(editor) || fallbackOptions || options;
@@ -1605,6 +1603,11 @@ function bindGlobalHandlers(options: ResolvedCitationsOptions): void {
 }
 
 function unbindGlobalHandlers(): void {
+  if (globalSelectionHandler) {
+    document.removeEventListener('selectionchange', globalSelectionHandler);
+    globalSelectionHandler = null;
+  }
+
   if (globalFocusInHandler) {
     document.removeEventListener('focusin', globalFocusInHandler, true);
     globalFocusInHandler = null;
@@ -2139,7 +2142,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
   const options = normalizeOptions(rawOptions);
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'citations',
 
     toolbar: [
@@ -2179,11 +2182,10 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
 
         const resolved = optionsByEditor.get(editor) || options;
         optionsByEditor.set(editor, resolved);
-        styleByEditor.set(editor, getCitationStyle(editor, resolved));
 
         lastActiveEditor = editor;
         showPanel(editor);
-        refreshCitations(editor, resolved, false);
+        refreshAndTell(editor, resolved, false);
         return true;
       },
 
@@ -2197,7 +2199,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
         lastActiveEditor = editor;
         const toggled = togglePanel(editor, typeof value === 'boolean' ? value : undefined);
         if (isPanelVisible(editor)) {
-          refreshCitations(editor, resolved, false);
+          refreshAndTell(editor, resolved, false);
         }
         return toggled;
       },
@@ -2229,7 +2231,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
         optionsByEditor.set(editor, resolved);
 
         lastActiveEditor = editor;
-        refreshCitations(editor, resolved, true);
+        if (!isEditorReadonly(editor)) refreshAndTell(editor, resolved, true, true);
         showPanel(editor);
         return true;
       },
@@ -2239,7 +2241,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
         context?: { editorElement?: unknown; contentElement?: unknown },
       ) => {
         const editor = resolveEditorFromContext(context);
-        if (!editor || !value) return false;
+        if (!editor || !value || isEditorReadonly(editor)) return false;
 
         const resolved = optionsByEditor.get(editor) || options;
         optionsByEditor.set(editor, resolved);
@@ -2251,7 +2253,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
 
       cycleCitationStyle: (_value?: unknown, context?: { editorElement?: unknown; contentElement?: unknown }) => {
         const editor = resolveEditorFromContext(context);
-        if (!editor) return false;
+        if (!editor || isEditorReadonly(editor)) return false;
 
         const resolved = optionsByEditor.get(editor) || options;
         optionsByEditor.set(editor, resolved);
@@ -2319,7 +2321,7 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
           styleByEditor.set(editor, value.defaultStyle);
         }
 
-        refreshCitations(editor, merged, true);
+        if (!isEditorReadonly(editor)) refreshAndTell(editor, merged, true, true, value.defaultStyle);
         refreshPanel(editor);
 
         return true;
@@ -2392,20 +2394,16 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
           ? normalizeOptions({ ...options, ...(this.__pluginConfig as CitationsPluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context && context.editorElement
-          ? { editorElement: context.editorElement }
-          : undefined,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
       lastActiveEditor = editor;
       optionsByEditor.set(editor, runtimeConfig);
-      styleByEditor.set(editor, runtimeConfig.defaultStyle);
       setCommandButtonActiveState(editor, 'toggleCitationsPanel', false);
 
       // Keep generated bibliography/footnotes stable when content changes.
@@ -2425,4 +2423,5 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

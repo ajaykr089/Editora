@@ -1,3 +1,4 @@
+import { soleEditor } from '../../shared/editorPlugins';
 import { initDialogOverlay } from '../../shared/dialogHelpers';
 import { notify } from '../../shared/notify';
 import { confirmAction } from '../../shared/confirmDialog';
@@ -475,17 +476,8 @@ export const CodePlugin = (): Plugin => ({
           }
         }
 
-        // PRIORITY 3: Find from data-editora-editor (single instance fallback)
-        const editorContainer = document.querySelector("[data-editora-editor]");
-        if (editorContainer) {
-          const contentEl = editorContainer.querySelector(
-            ".rte-content",
-          ) as HTMLElement;
-          if (contentEl) return contentEl;
-        }
-
-        // PRIORITY 4: Last resort - find any .rte-content
-        return document.querySelector(".rte-content") as HTMLElement;
+        // The only editor on the page. With several there is no telling which one is meant.
+        return soleEditor(".rte-content");
       };
 
       const contentElement = findEditorContent();

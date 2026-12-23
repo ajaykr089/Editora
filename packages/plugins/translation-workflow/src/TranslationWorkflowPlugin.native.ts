@@ -1,4 +1,8 @@
+import { meantRange } from '../../shared/meantRange';
+import { parseHtmlInert } from '../../shared/parseHtml';
+import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -117,6 +121,11 @@ export interface TranslationWorkflowPluginOptions {
   maxSegments?: number;
   minSourceLengthForRatio?: number;
   segmentSelector?: string;
+  /**
+   * The document in the source language, matched to this one segment by segment in order. Without it the source is
+   * the text the editor opens with, which is right when you translate over a copy of the original.
+   */
+  sourceHtml?: string;
   labels?: TranslationWorkflowLabels;
   normalizeText?: (value: string) => string;
 }
@@ -152,6 +161,7 @@ interface ResolvedTranslationWorkflowOptions {
   maxIssues: number;
   maxSegments: number;
   minSourceLengthForRatio: number;
+  sourceHtml: string;
   segmentSelector: string;
   labels: Required<TranslationWorkflowLabels>;
   normalizeText: (value: string) => string;
@@ -261,8 +271,8 @@ const defaultLabels: Required<TranslationWorkflowLabels> = {
   lengthOutOfRangeMessage: 'Translation length is outside expected locale range.',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedTranslationWorkflowOptions>();
-const rawOptionsByEditor = new WeakMap<HTMLElement, TranslationWorkflowPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedTranslationWorkflowOptions>();
+const rawOptionsByEditor = new EditorOptions<TranslationWorkflowPluginOptions>();
 const stateByEditor = new WeakMap<HTMLElement, TranslationWorkflowEditorState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -408,6 +418,7 @@ function normalizeOptions(raw: TranslationWorkflowPluginOptions = {}): ResolvedT
     maxIssues: clamp(Number(raw.maxIssues ?? 120), 5, 1000),
     maxSegments: clamp(Number(raw.maxSegments ?? 600), 20, 3000),
     minSourceLengthForRatio: clamp(Number(raw.minSourceLengthForRatio ?? 8), 2, 100),
+    sourceHtml: raw.sourceHtml || '',
     segmentSelector: (raw.segmentSelector || DEFAULT_SEGMENT_SELECTOR).trim() || DEFAULT_SEGMENT_SELECTOR,
     labels: {
       ...defaultLabels,
@@ -598,7 +609,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  const firstMatch = document.querySelector(EDITOR_CONTENT_SELECTOR);
+  const firstMatch = soleEditor(EDITOR_CONTENT_SELECTOR);
   return firstMatch instanceof HTMLElement ? firstMatch : null;
 }
 
@@ -781,7 +792,7 @@ function enforceLockedSegmentIntegrity(
   let changed = false;
   state.lockedSegmentIds.forEach((segmentId) => {
     const segmentElement = getSegmentElementById(editor, segmentId);
-    if (!segmentElement) return;
+    if (segmentElement?.getAttribute('data-translation-locked') !== 'true') return;
 
     applySegmentLockDom(segmentElement, true);
     const lockedHtml = state.lockedHtmlBySegmentId.get(segmentId);
@@ -807,6 +818,11 @@ function extractSegments(
   const nodes = collectLeafSegmentNodes(editor, options.segmentSelector);
   const segments: TranslationWorkflowSegment[] = [];
   const seenSegmentIds = new Set<string>();
+  // The first time, and again when the whole document was replaced.
+  const capture = !nodes.some((node) => state.sourceTextBySegmentId.has(node.getAttribute('data-translation-segment-id') || ''));
+  const givenSource = capture && options.sourceHtml
+    ? collectLeafSegmentNodes(parseHtmlInert(options.sourceHtml), options.segmentSelector).map((node) => options.normalizeText(node.textContent || ''))
+    : null;
 
   for (let index = 0; index < nodes.length; index += 1) {
     if (segments.length >= options.maxSegments) break;
@@ -814,9 +830,9 @@ function extractSegments(
     const node = nodes[index];
     const segmentId = resolveUniqueSegmentId(node, seenSegmentIds, node.getAttribute('data-translation-segment-id'));
 
-    const lockedByState = state.lockedSegmentIds.has(segmentId);
-    const lockedByDom = node.getAttribute('data-translation-locked') === 'true';
-    const locked = lockedByState || lockedByDom;
+    // The document says what is locked, so undo and redo can change it.
+    const locked = node.getAttribute('data-translation-locked') === 'true';
+    if (!locked) state.lockedSegmentIds.delete(segmentId);
 
     if (locked) {
       state.lockedSegmentIds.add(segmentId);
@@ -834,13 +850,10 @@ function extractSegments(
     }
 
     const text = options.normalizeText(node.textContent || '');
-    if (!text) continue;
-
-    if (!state.sourceTextBySegmentId.has(segmentId)) {
-      state.sourceTextBySegmentId.set(segmentId, text);
-    }
-
-    const sourceText = state.sourceTextBySegmentId.get(segmentId) || text;
+    if (capture) state.sourceTextBySegmentId.set(segmentId, givenSource ? givenSource[index] || '' : text);
+    // A segment that was added later has no source to compare with.
+    const sourceText = state.sourceTextBySegmentId.get(segmentId) || '';
+    if (!text && !sourceText) continue;
 
     segments.push({
       id: segmentId,
@@ -1350,6 +1363,7 @@ function setSegmentLock(editor: HTMLElement, segmentId?: string, explicit?: bool
   const segmentElement = getSegmentElementById(editor, targetId);
   if (!segmentElement) return false;
 
+  const beforeHTML = editor.innerHTML;
   const nextLocked = typeof explicit === 'boolean' ? explicit : !state.lockedSegmentIds.has(targetId);
 
   if (nextLocked) {
@@ -1361,6 +1375,8 @@ function setSegmentLock(editor: HTMLElement, segmentId?: string, explicit?: bool
   }
 
   applySegmentLockDom(segmentElement, nextLocked);
+  recordDomHistory(editor, beforeHTML);
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
   state.selectedSegmentId = targetId;
   state.snapshot = '';
 
@@ -1511,6 +1527,23 @@ function getLockedSegmentFromTarget(target: EventTarget | null): HTMLElement | n
   return segment;
 }
 
+/** A selection that runs over a locked segment would delete it, or part of it, with the rest. */
+function changesLockedSegment(editor: HTMLElement, event: Event): boolean {
+  const locked = Array.from(editor.querySelectorAll('[data-translation-locked="true"]'));
+  if (locked.length === 0) return false;
+  const targets = (event as InputEvent).getTargetRanges?.() ?? [];
+  const selection = activeSelection();
+  const ranges = targets.length > 0
+    ? targets.map((target) => {
+        const range = document.createRange();
+        range.setStart(target.startContainer, target.startOffset);
+        range.setEnd(target.endContainer, target.endOffset);
+        return range;
+      })
+    : selection?.rangeCount ? [selection.getRangeAt(0)] : [];
+  return ranges.map(meantRange).some((range) => !range.collapsed && locked.some((segment) => range.intersectsNode(segment)));
+}
+
 function ensurePanel(editor: HTMLElement): HTMLElement {
   const existing = panelByEditor.get(editor);
   if (existing) return existing;
@@ -1579,7 +1612,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
       </div>
       <section class="rte-translation-issues-wrap">
         <h3 class="rte-translation-subtitle">${escapeHtml(options.labels.issuesLabel)}</h3>
-        <ul class="rte-translation-issues" role="list" aria-label="${escapeHtml(options.labels.issuesLabel)}"></ul>
+        <ul class="rte-translation-issues" role="list" tabindex="0" aria-label="${escapeHtml(options.labels.issuesLabel)}"></ul>
         <p class="rte-translation-empty" hidden></p>
       </section>
     </div>
@@ -1702,6 +1735,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       const state = ensureState(editor, resolved);
@@ -1731,6 +1765,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions;
       if (!resolved) return;
@@ -1759,15 +1794,16 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
 
   if (!globalBeforeInputHandler) {
     globalBeforeInputHandler = (event: Event) => {
-      const inputEvent = event as InputEvent;
-      const target = inputEvent.target as HTMLElement | null;
+      if (/^history/.test((event as InputEvent).inputType || '')) return;
+      const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
-      const lockedSegment = getLockedSegmentFromTarget(target);
-      if (!lockedSegment || !editor.contains(lockedSegment)) return;
+      if (!getLockedSegmentFromTarget(target) && !changesLockedSegment(editor, event)) return;
 
-      inputEvent.preventDefault();
+      event.preventDefault();
+      event.stopPropagation();
       const panel = panelByEditor.get(editor);
       const optionsEntry = optionsByEditor.get(editor) || fallbackOptions;
       if (panel && optionsEntry) {
@@ -1775,7 +1811,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
       }
     };
 
-    document.addEventListener('beforeinput', globalBeforeInputHandler, true);
+    ['beforeinput', 'paste', 'cut'].forEach((type) => document.addEventListener(type, globalBeforeInputHandler!, true));
   }
 
   if (!globalKeydownHandler) {
@@ -1801,6 +1837,7 @@ function bindGlobalHandlers(options: ResolvedTranslationWorkflowOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureState(editor, resolved);
@@ -1906,7 +1943,7 @@ function unbindGlobalHandlers(): void {
   }
 
   if (globalBeforeInputHandler) {
-    document.removeEventListener('beforeinput', globalBeforeInputHandler, true);
+    ['beforeinput', 'paste', 'cut'].forEach((type) => document.removeEventListener(type, globalBeforeInputHandler!, true));
     globalBeforeInputHandler = null;
   }
 
@@ -2515,7 +2552,7 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'translationWorkflow',
 
     toolbar: [
@@ -2765,13 +2802,12 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
           : rawOptions;
 
       const runtimeConfig = normalizeOptions(runtimeRaw);
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
+      if (this && typeof this === 'object') rawOptionsByEditor.register(this, runtimeRaw);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
       if (!editor) return;
 
       lastActiveEditor = editor;
@@ -2796,4 +2832,6 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
       unbindGlobalHandlers();
     },
   };
+  rawOptionsByEditor.register(plugin, rawOptions);
+  return optionsByEditor.register(plugin, options);
 };

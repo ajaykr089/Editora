@@ -49,6 +49,8 @@ export {
 } from '../version-diff/src/index';
 export {
   ConditionalContentPlugin,
+  resolveConditionalContent,
+  type ConditionalAudience,
   type ConditionalContentPluginOptions,
   type ConditionalContentLabels,
   type ConditionalBlockConfig,
@@ -56,6 +58,8 @@ export {
 } from '../conditional-content/src/index';
 export {
   DataBindingPlugin,
+  resolveDataBindings,
+  type DataBindingFormatOptions,
   type DataBindingPluginOptions,
   type DataBindingTokenConfig,
   type DataBindingDialogArgs,

@@ -1,9 +1,10 @@
 import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { commandContent } from '../../shared/editorPlugins';
+import { getCleanEditorHTML } from '../../shared/editorOutput';
 import { Plugin } from '@editora/core';
 import { sanitizeHtml } from '../../shared/sanitizeHtml';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
-import { activeSelection } from '../../shared/shadowSelection';
 
 /**
  * Preview Plugin - Native Implementation
@@ -256,66 +257,6 @@ const injectStyles = (): void => {
 };
 
 /**
- * Find the active editor based on current selection or focus
- */
-const findActiveEditor = (): HTMLElement | null => {
-  // Try to find editor from current selection
-  const selection = activeSelection();
-  if (selection && selection.rangeCount > 0) {
-    let node: Node | null = selection.getRangeAt(0).startContainer;
-    while (node && node !== document.body) {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        const element = node as HTMLElement;
-        if (element.getAttribute('contenteditable') === 'true') {
-          return element;
-        }
-      }
-      node = node.parentNode;
-    }
-  }
-  
-  // Try to find focused editor
-  const activeElement = document.activeElement;
-  if (activeElement) {
-    if (activeElement.getAttribute('contenteditable') === 'true') {
-      return activeElement as HTMLElement;
-    }
-    const editor = activeElement.closest('[contenteditable="true"]');
-    if (editor) return editor as HTMLElement;
-  }
-  
-  // Fallback to first editor
-  return document.querySelector('[contenteditable="true"]');
-};
-
-/**
- * Serialize editor content to clean HTML
- */
-const serializeEditorContent = (): string => {
-  const editorElement = findActiveEditor();
-  if (!editorElement) return '';
-
-  // Clone the content to avoid modifying the original
-  const clonedContent = editorElement.cloneNode(true) as HTMLElement;
-
-  // Remove RTE-specific elements that shouldn't be in the preview
-  const elementsToRemove = [
-    '.rte-floating-toolbar',
-    '.rte-selection-marker',
-    '.rte-toolbar',
-    '.rte-resize-handle',
-    '[data-rte-internal]'
-  ];
-  
-  elementsToRemove.forEach(selector => {
-    clonedContent.querySelectorAll(selector).forEach(el => el.remove());
-  });
-
-  // Return the clean HTML
-  return clonedContent.innerHTML;
-};
-
-/**
  * Sanitize HTML to prevent XSS attacks, and make the preview read-only.
  *
  * The previous version parsed into a live detached <div> (so <img onerror> ran during the "cleanup")
@@ -336,15 +277,16 @@ const sanitizeHTML = (html: string): string => {
 /**
  * Show the preview dialog
  */
-const showPreviewDialog = (): void => {
-  if (typeof window === 'undefined' || isPreviewDialogOpen) return;
+const showPreviewDialog = (context?: { editorElement?: unknown; contentElement?: unknown }): boolean => {
+  if (typeof window === 'undefined' || isPreviewDialogOpen) return false;
+  const source = commandContent(context);
+  if (!source) return false;
   
   isPreviewDialogOpen = true;
   injectStyles();
 
   // Serialize and sanitize content
-  const rawHtml = serializeEditorContent();
-  const cleanHtml = sanitizeHTML(rawHtml);
+  const cleanHtml = sanitizeHTML(getCleanEditorHTML(source));
 
   // Create dialog overlay
   const overlay = document.createElement('div');
@@ -362,9 +304,9 @@ const showPreviewDialog = (): void => {
   const header = document.createElement('div');
   header.className = 'rte-preview-editor-header';
   header.innerHTML = `
-    <h2 id="preview-editor-title">Preview Editor</h2>
+    <h2 id="preview-editor-title">Preview</h2>
     <div class="rte-preview-editor-header-actions">
-      <button type="button" class="rte-preview-editor-close-btn" aria-label="Close preview editor">
+      <button type="button" class="rte-preview-editor-close-btn" aria-label="Close preview">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
@@ -434,6 +376,7 @@ const showPreviewDialog = (): void => {
 
   // Add to DOM
   mountOverlay(overlay);
+  return true;
 };
 
 export const PreviewPlugin = (): Plugin => ({
@@ -448,12 +391,9 @@ export const PreviewPlugin = (): Plugin => ({
   ],
   
   commands: {
-    togglePreview: () => {
-      if (isPreviewDialogOpen) {
-        closeActivePreviewDialog?.();
-      } else {
-        showPreviewDialog();
-      }
+    togglePreview: (_value?: unknown, context?: { editorElement?: unknown; contentElement?: unknown }) => {
+      if (!isPreviewDialogOpen) return showPreviewDialog(context);
+      closeActivePreviewDialog?.();
       return true;
     }
   },

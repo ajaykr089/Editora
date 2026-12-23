@@ -1,4 +1,7 @@
+import { meantRange } from '../../shared/meantRange';
+import { keepSelection } from '../../shared/keepSelection';
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -94,7 +97,7 @@ const findActiveEditor = (): HTMLElement | null => {
   }
   
   // Fallback to first editor
-  return document.querySelector('[contenteditable="true"]');
+  return soleEditor('.rte-content, .editora-content');
 };
 
 const getElementFromNode = (node: Node | null): HTMLElement | null => {
@@ -107,7 +110,7 @@ const getElementFromNode = (node: Node | null): HTMLElement | null => {
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
-  const range = selection.getRangeAt(0);
+  const range = meantRange(selection.getRangeAt(0));
   return editor.contains(range.commonAncestorContainer) ? range : null;
 };
 
@@ -639,6 +642,7 @@ export const ChecklistPlugin = (): Plugin => {
           const editorElement = findActiveEditor();
           if (!editorElement) return false;
 
+          return keepSelection(editorElement, () => {
           const beforeHTML = editorElement.innerHTML;
           const commit = (): boolean => {
             recordDomHistoryTransaction(editorElement, beforeHTML);
@@ -781,6 +785,7 @@ export const ChecklistPlugin = (): Plugin => {
             placeCaretAtEnd(paragraph, editorElement);
           }
           return commit();
+          });
         } catch (error) {
           console.error('Failed to toggle checklist:', error);
           return false;

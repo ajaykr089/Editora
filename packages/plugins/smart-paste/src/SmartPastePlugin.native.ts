@@ -1,4 +1,9 @@
+import { cleanPaste } from '@editora/paste-cleaner';
+import { BLOCK_ELEMENTS, readTextBlocks } from '../../shared/blockText';
+import { notify } from '../../shared/notify';
+import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -163,6 +168,8 @@ interface ProcessedPasteResult {
   mode: 'html' | 'text';
   value: string;
   report: SmartPasteReport;
+  /** What could not be pasted, in words for the author. */
+  warnings?: string[];
 }
 
 const defaultLabels: Required<SmartPasteLabels> = {
@@ -209,7 +216,7 @@ const defaultProfileOptions: Record<SmartPasteProfile, ResolvedSmartPasteProfile
   },
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedSmartPasteOptions>();
+const optionsByEditor = new EditorOptions<ResolvedSmartPasteOptions>();
 const stateByEditor = new WeakMap<HTMLElement, SmartPasteRuntimeState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -387,7 +394,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function resolveEditorFromKeyboardEvent(event: KeyboardEvent): HTMLElement | null {
@@ -658,9 +665,14 @@ function sanitizeHTMLElement(
   }
 
   if (!profileOptions.preserveTables && TABLE_TAGS.has(tag)) {
-    const text = element.textContent || '';
-    const replacement = document.createTextNode(text);
-    element.replaceWith(replacement);
+    // Cells become paragraphs: side by side their words would run together.
+    if (tag === 'td' || tag === 'th') {
+      const paragraph = document.createElement('p');
+      paragraph.append(...Array.from(element.childNodes));
+      element.replaceWith(paragraph);
+    } else {
+      unwrapElement(element);
+    }
     counters.removedElements += 1;
     return;
   }
@@ -801,9 +813,21 @@ function sanitizeHTMLElement(
 // from the raw string first, so nothing capable of executing ever reaches a
 // DOM parse in the first place; the walk below still does the real,
 // structural cleanup (tags, non-handler attributes, styles, protocols).
-const EVENT_HANDLER_ATTR_PATTERN = /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
-function stripEventHandlerAttributes(html: string): string {
-  return html.replace(EVENT_HANDLER_ATTR_PATTERN, '');
+const BLOCK_TAGS = new Set(`${BLOCK_ELEMENTS},thead,tbody,tfoot,colgroup,col,br,hr`.split(','));
+const isBlockNode = (node: Node | null): boolean => !!node && BLOCK_TAGS.has(node.nodeName.toLowerCase());
+
+/** Runs of spaces become one, and only the space between blocks goes: `<b>a</b> <i>b</i>` is two words. */
+function tidyWhitespace(root: DocumentFragment): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  nodes.forEach((node) => {
+    if (node.parentElement?.closest('pre, textarea')) return;
+    const { previousSibling, nextSibling, parentNode } = node;
+    const inBlock = parentNode !== root && isBlockNode(parentNode);
+    if (!node.data.trim() && !node.data.includes('\u00A0') && (isBlockNode(previousSibling) || isBlockNode(nextSibling) || (inBlock && (!previousSibling || !nextSibling)))) node.remove();
+    else node.data = node.data.replace(/[ \t\r\n]+/g, ' ');
+  });
 }
 
 function sanitizeHTML(
@@ -813,8 +837,9 @@ function sanitizeHTML(
   options: ResolvedSmartPasteOptions,
   profile: SmartPasteProfile,
 ): { html: string; textLength: number; counters: SanitizeCounters } {
+  // Parsed in a document of its own: nothing loads or runs while it is read.
   const template = document.createElement('template');
-  template.innerHTML = stripEventHandlerAttributes(html);
+  template.content.append(parseHtmlInert(html));
 
   const counters: SanitizeCounters = {
     removedElements: 0,
@@ -856,7 +881,8 @@ function sanitizeHTML(
 
   let outputHTML = template.innerHTML;
   if (options.normalizeWhitespace && profile !== 'fidelity') {
-    outputHTML = outputHTML.replace(/\s{2,}/g, ' ').replace(/>\s+</g, '><').trim();
+    tidyWhitespace(template.content);
+    outputHTML = template.innerHTML.trim();
   } else if (options.normalizeWhitespace) {
     outputHTML = outputHTML.trim();
   }
@@ -979,16 +1005,26 @@ function createReport(
   };
 }
 
+/** Text of the HTML with its lines, when the clipboard has no text of its own. */
+const htmlToText = (html: string): string => {
+  const root = parseHtmlInert(html);
+  root.querySelectorAll('script, style, template, title').forEach((element) => element.remove());
+  return readTextBlocks(root).map((block) => block.text.replace(/\s+/g, ' ').trim()).join('\n');
+};
+
+const countElements = (html: string): number => parseHtmlInert(html).querySelectorAll('*').length;
+
 function processClipboardContent(
   html: string,
   plainText: string,
+  rtf: string,
   profile: SmartPasteProfile,
   options: ResolvedSmartPasteOptions,
 ): ProcessedPasteResult {
   const source = detectSource(html, plainText);
 
   if (profile === 'plain') {
-    const fallbackText = plainText || html.replace(/<[^>]*>/g, ' ');
+    const fallbackText = plainText || htmlToText(html);
     const output = normalizePlainText(fallbackText, options);
     return {
       mode: 'text',
@@ -1010,7 +1046,7 @@ function processClipboardContent(
   }
 
   if (!html || html.length > options.maxHtmlLength) {
-    const fallbackText = normalizePlainText(plainText || html.replace(/<[^>]*>/g, ' '), options);
+    const fallbackText = normalizePlainText(plainText || htmlToText(html), options);
     return {
       mode: 'text',
       value: fallbackText,
@@ -1031,10 +1067,16 @@ function processClipboardContent(
   }
 
   const profileOptions = options.profileOptions[profile];
-  const sanitized = sanitizeHTML(html, profileOptions, source, options, profile);
+  // Word and Google Docs write lists, headings and bold in ways of their own: the paste cleaner turns them into HTML.
+  const office = source === 'html' ? null : cleanPaste(
+    { html, text: plainText, rtf },
+    { keepColors: profileOptions.keepStyles, keepFonts: profileOptions.keepStyles, keepTables: profileOptions.preserveTables },
+  );
+  const sanitized = sanitizeHTML(office?.html ?? html, office ? { ...profileOptions, keepStyles: true } : profileOptions, source, options, profile);
+  if (office) sanitized.counters.removedElements += Math.max(0, countElements(html) - countElements(office.html));
 
   if (!sanitized.html) {
-    const fallbackText = normalizePlainText(plainText || html.replace(/<[^>]*>/g, ' '), options);
+    const fallbackText = normalizePlainText(plainText || htmlToText(html), options);
     return {
       mode: 'text',
       value: fallbackText,
@@ -1053,6 +1095,7 @@ function processClipboardContent(
       sanitized.textLength,
       sanitized.counters,
     ),
+    warnings: office?.warnings,
   };
 }
 
@@ -1389,12 +1432,14 @@ function executeSmartPaste(editor: HTMLElement, event: ClipboardEvent): boolean 
   const text = clipboard.getData('text/plain') || '';
   if (!html && !text) return false;
 
-  const result = processClipboardContent(html, text, state.profile, options);
+  const result = processClipboardContent(html, text, clipboard.getData('text/rtf') || '', state.profile, options);
   if (!result.value) return false;
 
   const beforeHTML = editor.innerHTML;
   const applied = result.mode === 'html' ? insertHTMLAtSelection(editor, result.value) : insertTextAtSelection(editor, result.value);
   if (!applied) return false;
+
+  result.warnings?.forEach((warning) => notify(warning, 'info'));
 
   state.lastReport = { ...result.report };
   stateByEditor.set(editor, state);
@@ -1479,6 +1524,7 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       ensureEditorState(editor, resolved);
@@ -1507,6 +1553,7 @@ function bindGlobalHandlers(options: ResolvedSmartPasteOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureEditorState(editor, resolved);
@@ -1965,7 +2012,7 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'smartPaste',
 
     toolbar: [
@@ -2163,13 +2210,11 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
           ? normalizeOptions({ ...toRawOptions(options), ...(this.__pluginConfig as SmartPastePluginOptions) })
           : options;
 
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
 
       if (!editor) return;
 
@@ -2189,7 +2234,10 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;
 
+      // Editors that were found by their focus.
+      Array.from(trackedEditors).forEach((editor) => cleanupEditorState(editor));
       unbindGlobalHandlers();
     },
   };
+  return optionsByEditor.register(plugin, options);
 };

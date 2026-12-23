@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/smart-paste` provides high-fidelity clipboard handling for rich documents pasted from Microsoft Word, Google Docs, and arbitrary HTML sources.
+`@editora/smart-paste` cleans what is pasted from Microsoft Word, Google Docs and web pages, and lets the writer choose how much of its look to keep.
 
 It applies cleanup profiles at paste-time, keeps instance state isolated per editor, and exposes native commands/shortcuts for quick operator control.
 
@@ -18,13 +18,13 @@ It applies cleanup profiles at paste-time, keeps instance state isolated per edi
 
 - Native framework-agnostic plugin (no framework dependency)
 - Works in React (Vite/CRA) and Web Components without modification
-- Word/Google Docs source detection
+- Word and Google Docs content is cleaned by [`@editora/paste-cleaner`](https://www.npmjs.com/package/@editora/paste-cleaner): lists become real lists, headings real headings, and pictures come along where the clipboard holds them (Word puts them in its RTF)
 - Cleanup profiles: `fidelity`, `balanced`, `plain`
 - Runtime profile switching and enable/disable toggle
 - Accessible panel (`role="dialog"`, `aria-live`, keyboard support, focusable controls)
 - Light/dark theme support
 - Multi-instance safe command and panel state
-- Keyboard shortcuts for panel/profile/toggle
+- Keyboard shortcut for the panel
 
 ## Install
 
@@ -80,15 +80,15 @@ You need to retain meaningful formatting but remove external editor artifacts be
 
 ### Step-by-step flow
 
-1. Open Smart Paste panel: `Ctrl/Cmd + Alt + Shift + S`
+1. Open Smart Paste panel: `Ctrl/Cmd + Alt + Shift + V`
 2. Choose profile:
    - `Fidelity` for legal sections that need formatting retention
    - `Balanced` for normal editorial cleanup
    - `Plain Text` for strict no-format blocks
 3. Paste sample content from Word/Google Docs/wiki
 4. Review panel metrics (`source`, `removed`, `output chars`)
-5. If incoming content quality degrades, cycle profile quickly: `Ctrl/Cmd + Alt + Shift + V`
-6. Temporarily bypass the plugin if needed: `Ctrl/Cmd + Alt + Shift + G`
+5. If incoming content quality degrades, choose another profile in the panel
+6. Turn the plugin off in the panel if you need the browser's own paste
 7. Re-enable and continue pasting once review is complete
 
 ### Why this helps
@@ -108,9 +108,7 @@ You need to retain meaningful formatting but remove external editor artifacts be
 
 ## Keyboard Shortcuts
 
-- `Ctrl/Cmd + Alt + Shift + S` -> toggle Smart Paste panel
-- `Ctrl/Cmd + Alt + Shift + V` -> cycle Smart Paste profile
-- `Ctrl/Cmd + Alt + Shift + G` -> enable/disable Smart Paste
+- `Ctrl/Cmd + Alt + Shift + V` -> toggle Smart Paste panel
 - `Esc` -> close panel
 
 ## Advanced Usage
@@ -174,6 +172,16 @@ export default function DualEditors() {
   },
 });
 ```
+
+## Profiles
+
+| Profile | Keeps |
+| --- | --- |
+| `fidelity` | Structure, colours, alignment, fonts and sizes |
+| `balanced` | Structure, links, tables, pictures and alignment, in the look of your document |
+| `plain` | The text, with its paragraphs and line breaks |
+
+A picture the browser cannot reach (some Word versions only name a file on the writer's computer) is left out, and a message says so.
 
 ## Edge Cases Covered
 

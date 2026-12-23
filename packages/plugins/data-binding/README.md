@@ -80,10 +80,19 @@ Accepted aliases: `dataBinding`, `data-binding`, `databinding`.
 ## Keyboard Shortcuts
 
 - `Ctrl/Cmd + Alt + Shift + D` -> open data binding dialog
-- `Ctrl/Cmd + Alt + Shift + B` -> toggle preview
-- `F7` -> open dialog (fallback)
-- `F8` -> toggle preview (fallback)
 - `Esc` -> close dialog
+
+## Publishing: fill in the values
+
+The saved document holds tokens such as `{{user.firstName}}`, also while a preview shows values. Fill them in on your server:
+
+```ts
+import { resolveDataBindings } from '@editora/plugins/enterprise';
+
+const html = resolveDataBindings(savedHtml, { user: { firstName: 'Ava' } });
+```
+
+Values go in as text, never as HTML. On a server, pass a DOM as `{ document: new JSDOM('').window.document }`.
 
 ## API Data Source (Advanced)
 

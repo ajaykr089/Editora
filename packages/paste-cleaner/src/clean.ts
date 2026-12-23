@@ -6,6 +6,8 @@ import { fontSizeInPoints, ownStyle, parseDeclarations, parseStyleSheets, type S
 export interface CleanPasteOptions {
   /** Keep text and highlight colours as inline styles (default false). */
   keepColors?: boolean;
+  /** Keep font families and sizes as inline styles (default false). */
+  keepFonts?: boolean;
   /** Keep text-align on paragraphs, headings and cells (default true). */
   keepAlignment?: boolean;
   /** Keep tables; when false their cells become paragraphs (default true). */
@@ -690,6 +692,12 @@ function applyFormatting(root: Element, sheet: StyleSheetInfo, options: CleanPas
       if (background && !/^(transparent|white|#fff(?:fff)?|rgba?\(.*,\s*0\))$/i.test(background)) {
         kept.push(`background-color: ${background}`);
       }
+    }
+    if (options.keepFonts) {
+      const family = style.get('font-family');
+      const size = style.get('font-size');
+      if (family && /^[\p{L}\p{N}\s,'"_-]+$/u.test(family)) kept.push(`font-family: ${family.replace(/"/g, "'")}`);
+      if (size && /^\d*\.?\d+(?:pt|px|em|rem|%)$/i.test(size)) kept.push(`font-size: ${size}`);
     }
     if (kept.length > 0) element.setAttribute('data-paste-style', kept.join('; '));
 

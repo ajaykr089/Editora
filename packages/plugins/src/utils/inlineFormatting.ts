@@ -1,3 +1,6 @@
+import { soleEditor } from '../../shared/editorPlugins';
+import { activeSelection } from '../../shared/shadowSelection';
+
 export type InlineFormatCommand = 'bold' | 'italic' | 'underline' | 'strikeThrough';
 
 export interface InlineFormattingContext {
@@ -36,7 +39,7 @@ function resolveEditorContent(context?: InlineFormattingContext | null): HTMLEle
   const commandEditable = commandRoot instanceof HTMLElement ? getEditableFromElement(commandRoot) : null;
   if (commandEditable) return commandEditable;
 
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (selection && selection.rangeCount > 0) {
     const selectedElement = getElementForNode(selection.getRangeAt(0).startContainer);
     const selectedEditable = selectedElement?.closest('.rte-content, .editora-content, [contenteditable="true"]');
@@ -49,11 +52,11 @@ function resolveEditorContent(context?: InlineFormattingContext | null): HTMLEle
     if (activeEditable instanceof HTMLElement) return activeEditable;
   }
 
-  return document.querySelector('.rte-content, .editora-content, [contenteditable="true"]') as HTMLElement | null;
+  return soleEditor('.rte-content, .editora-content, [contenteditable="true"]');
 }
 
 function selectionBelongsToEditor(editorContent: HTMLElement): boolean {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return false;
 
   const range = selection.getRangeAt(0);
@@ -73,7 +76,7 @@ function createSelectionMarker(type: 'start' | 'end'): HTMLSpanElement {
 }
 
 function bookmarkSelection(editorContent: HTMLElement): (() => void) | null {
-  const selection = window.getSelection();
+  const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
   const range = selection.getRangeAt(0);
@@ -97,7 +100,7 @@ function bookmarkSelection(editorContent: HTMLElement): (() => void) | null {
   startRange.insertNode(startMarker);
 
   return () => {
-    const currentSelection = window.getSelection();
+    const currentSelection = activeSelection();
     const restoredRange = document.createRange();
     const currentStartMarker = editorContent.querySelector(
       `[${SELECTION_MARKER_ATTR}="start"]`,
@@ -159,7 +162,8 @@ export function applyInlineFormatting(options: ApplyInlineFormattingOptions): bo
   }
 
   const htmlAfterCommand = editorContent.innerHTML;
-  if (options.normalize && htmlAfterCommand !== beforeHTML) {
+  // At a caret there is no text to tidy yet, and moving the caret would end the formatting that was just turned on.
+  if (options.normalize && htmlAfterCommand !== beforeHTML && !activeSelection()?.isCollapsed) {
     const restoreSelection = bookmarkSelection(editorContent);
     options.normalize(editorContent);
     restoreSelection?.();

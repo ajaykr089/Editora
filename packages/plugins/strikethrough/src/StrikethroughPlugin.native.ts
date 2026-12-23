@@ -61,7 +61,7 @@ export const StrikethroughPlugin = (): Plugin => ({
 });
 
 function normalizeStrikethroughMarkup(root: HTMLElement): void {
-  const legacyNodes = root.querySelectorAll('strike, del');
+  const legacyNodes = root.querySelectorAll('strike');
   legacyNodes.forEach((legacy) => {
     const replacement = document.createElement('s');
 

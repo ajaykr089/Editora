@@ -1,3 +1,5 @@
+import { meantRange } from '../../shared/meantRange';
+import { keepSelection } from '../../shared/keepSelection';
 import { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -36,12 +38,16 @@ export const ClearFormattingPlugin = (): Plugin => ({
       const range = selection.getRangeAt(0);
       if (!content.contains(range.commonAncestorContainer)) return false;
 
-      const originalRange = range.cloneRange();
+      const originalRange = meantRange(range).cloneRange();
       const beforeHTML = content.innerHTML;
       content.focus({ preventScroll: true });
 
-      normalizeInlineFormatting(content, originalRange);
-      normalizeBlockFormatting(content, originalRange);
+      keepSelection(content, () => {
+        // Only what is selected: the rest of a bold sentence stays bold.
+        if (!originalRange.collapsed) splitFormattingAtEnds(content, originalRange);
+        normalizeInlineFormatting(content, originalRange);
+        normalizeBlockFormatting(content, originalRange);
+      });
 
       // Direct DOM edits are invisible to the history plugin; record one undo step.
       recordDomHistory(content, beforeHTML);
@@ -99,6 +105,7 @@ const CLEARABLE_STYLE_PROPS = [
   "vertical-align",
   "text-align",
   "padding-left",
+  "padding-right",
 ];
 
 function getActiveContentElement(): HTMLElement | null {
@@ -284,6 +291,42 @@ function normalizeBlockFormatting(content: HTMLElement, range: Range): void {
 
     replaceBlockWithParagraph(block);
   });
+}
+
+function splitFormattingAt(content: HTMLElement, node: Node, offset: number): [Node, number] {
+  let parent: Node = node;
+  let index = offset;
+  const indexOf = (child: Node) => Array.from(child.parentNode!.childNodes).indexOf(child as ChildNode);
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node as Text;
+    if (offset > 0 && offset < text.length) text.splitText(offset);
+    index = indexOf(text) + (offset > 0 ? 1 : 0);
+    parent = text.parentNode!;
+  }
+  while (parent !== content && (INLINE_UNWRAP_TAGS.has(parent.nodeName) || parent.nodeName === "SPAN")) {
+    const element = parent as HTMLElement;
+    if (element.getAttribute("contenteditable") === "false") break;
+    const before = indexOf(element);
+    if (index > 0 && index < element.childNodes.length) {
+      const rest = element.cloneNode(false) as HTMLElement;
+      rest.removeAttribute("id");
+      rest.append(...Array.from(element.childNodes).slice(index));
+      element.after(rest);
+    }
+    parent = element.parentNode!;
+    index = before + (index > 0 ? 1 : 0);
+  }
+  return [parent, index];
+}
+
+function splitFormattingAtEnds(content: HTMLElement, range: Range): void {
+  const { startContainer, startOffset } = range;
+  const [parent, index] = splitFormattingAt(content, range.endContainer, range.endOffset);
+  // The split at the start adds nodes before this one.
+  const after = parent.childNodes[index] ?? null;
+  const start = splitFormattingAt(content, startContainer, startOffset);
+  range.setStart(...start);
+  range.setEnd(parent, after ? Array.from(parent.childNodes).indexOf(after) : parent.childNodes.length);
 }
 
 function normalizeInlineFormatting(content: HTMLElement, range: Range): void {

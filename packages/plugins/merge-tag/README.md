@@ -37,8 +37,10 @@ npm install @editora/plugins
 ```ts
 import { MergeTagPlugin } from "@editora/merge-tag";
 
-const plugins = [MergeTagPlugin()];
+const plugins = [MergeTagPlugin({ tags: [{ key: "first_name", label: "First Name" }] })];
 ```
+
+There are no tags until you give some; the dialog says so. The tag is written into the document (`{{ first_name }}`); replacing it is up to the program that sends your mail or letters.
 
 ## Plugin Options
 
@@ -65,6 +67,8 @@ interface MergeTagDialogOptions {
   cancelText?: string;
   insertText?: string;
   showPreview?: boolean;
+  notSetUpText?: string;
+  previewLabel?: string;
 }
 
 interface MergeTagPluginOptions {

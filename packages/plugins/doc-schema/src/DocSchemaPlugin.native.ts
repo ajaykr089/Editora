@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
@@ -169,8 +170,8 @@ const defaultLabels: Required<DocSchemaLabels> = {
   insertedSummaryPrefix: 'Inserted missing sections',
 };
 
-const optionsByEditor = new WeakMap<HTMLElement, ResolvedDocSchemaOptions>();
-const rawOptionsByEditor = new WeakMap<HTMLElement, DocSchemaPluginOptions>();
+const optionsByEditor = new EditorOptions<ResolvedDocSchemaOptions>();
+const rawOptionsByEditor = new EditorOptions<DocSchemaPluginOptions>();
 const stateByEditor = new WeakMap<HTMLElement, DocSchemaEditorState>();
 const panelByEditor = new Map<HTMLElement, HTMLElement>();
 const panelVisibleByEditor = new WeakMap<HTMLElement, boolean>();
@@ -581,7 +582,7 @@ function resolveEditorFromContext(
   }
 
   if (!allowFirstMatch) return null;
-  const firstMatch = document.querySelector(EDITOR_CONTENT_SELECTOR);
+  const firstMatch = soleEditor(EDITOR_CONTENT_SELECTOR);
   return firstMatch instanceof HTMLElement ? firstMatch : null;
 }
 
@@ -802,27 +803,16 @@ function resolveInsertionHeadingLevel(
   return clamp(bestLevel, 1, 6);
 }
 
+/** After the block the caret is in: a heading does not go inside a paragraph, a list or a table. */
 function resolveSelectionInsertionPoint(editor: HTMLElement): { parent: Node; referenceNode: Node | null } | null {
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
-
   const range = selection.getRangeAt(0);
-  const anchorElement = getElementFromNode(range.startContainer)?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
-  if (anchorElement !== editor) return null;
-
-  if (range.startContainer.nodeType === Node.ELEMENT_NODE) {
-    const parent = range.startContainer as Element;
-    const referenceNode = parent.childNodes[range.startOffset] || null;
-    return { parent, referenceNode };
-  }
-
-  const parent = range.startContainer.parentNode;
-  if (!parent) return null;
-
-  return {
-    parent,
-    referenceNode: range.startContainer.nextSibling || null,
-  };
+  if (!editor.contains(range.endContainer)) return null;
+  if (range.endContainer === editor) return { parent: editor, referenceNode: editor.childNodes[range.endOffset] || null };
+  let block: Node = range.endContainer;
+  while (block.parentNode && block.parentNode !== editor) block = block.parentNode;
+  return { parent: editor, referenceNode: block.nextSibling };
 }
 
 function resolveStrictOrderInsertionPoint(
@@ -854,8 +844,10 @@ function resolveStrictOrderInsertionPoint(
   }
 
   if (lastLowerIndex >= 0) {
-    const nextHeading = placementEntries[lastLowerIndex + 1]?.element || null;
-    const parent = (nextHeading?.parentNode || placementEntries[lastLowerIndex].element.parentNode || editor) as Node;
+    // Past the subheadings of the section before it.
+    const before = placementEntries[lastLowerIndex];
+    const nextHeading = placementEntries.slice(lastLowerIndex + 1).find((entry) => entry.level <= before.level)?.element || null;
+    const parent = (nextHeading?.parentNode || before.element.parentNode || editor) as Node;
     return {
       parent,
       referenceNode: nextHeading,
@@ -905,8 +897,8 @@ function createSchemaIssueMessage(
   headingText: string | null,
 ): string {
   return template
-    .replace(/\{section\}/g, sectionTitle || '')
-    .replace(/\{heading\}/g, headingText || '')
+    .replace(/\{section\}/g, () => sectionTitle || '')
+    .replace(/\{heading\}/g, () => headingText || '')
     .trim();
 }
 
@@ -925,9 +917,11 @@ function validateAgainstSchema(
   const sectionCounts = new Map<string, number>();
   const recognizedSequence: Array<{ section: ResolvedDocSchemaSection; heading: HeadingEntry }> = [];
 
-  for (let index = 0; index < headings.length; index += 1) {
-    if (issues.length >= options.maxIssues) break;
+  // Sections are at the level of the first heading that is one. A title above them and subheadings below are the author's.
+  const sectionLevel = headings.find((heading) => schema.matchKeyToSection.has(heading.key))?.level ?? headings[0]?.level ?? 1;
+  const title = headings[0]?.level === 1 && sectionLevel > 1 ? headings[0] : null;
 
+  for (let index = 0; index < headings.length; index += 1) {
     const heading = headings[index];
     if (!heading.key) continue;
 
@@ -938,7 +932,7 @@ function validateAgainstSchema(
       continue;
     }
 
-    if (!schema.allowUnknownHeadings) {
+    if (!schema.allowUnknownHeadings && heading !== title && heading.level <= sectionLevel && issues.length < options.maxIssues) {
       issues.push(
         createIssue(
           'unknown-heading',
@@ -946,7 +940,7 @@ function validateAgainstSchema(
           createSchemaIssueMessage(options.labels.unknownHeadingMessage, null, heading.text),
           {
             headingText: heading.text,
-            suggestion: `Map this heading to a schema alias or remove it from strict structure mode.`,
+            suggestion: 'Rename it to one of the sections, make it a subheading or remove it.',
           },
         ),
       );
@@ -970,7 +964,7 @@ function validateAgainstSchema(
           {
             sectionId: section.id,
             sectionTitle: section.title,
-            suggestion: `Add heading "${section.title}" to satisfy schema requirements.`,
+            suggestion: `Add the heading "${section.title}".`,
           },
         ),
       );
@@ -985,7 +979,7 @@ function validateAgainstSchema(
           {
             sectionId: section.id,
             sectionTitle: section.title,
-            suggestion: `Keep at most ${section.maxOccurrences} instance(s) of "${section.title}".`,
+            suggestion: `Keep at most ${section.maxOccurrences} of "${section.title}".`,
           },
         ),
       );
@@ -1009,7 +1003,7 @@ function validateAgainstSchema(
               sectionId: entry.section.id,
               sectionTitle: entry.section.title,
               headingText: entry.heading.text,
-              suggestion: `Move "${entry.section.title}" after earlier required sections.`,
+              suggestion: 'Move it up, to its place in the order of the sections.',
             },
           ),
         );
@@ -1433,7 +1427,7 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
       <p class="rte-doc-schema-helper"></p>
       <p class="rte-doc-schema-shortcut"></p>
       <div class="rte-doc-schema-issues-wrap">
-        <ul class="rte-doc-schema-issues" role="list" aria-label="${escapeHtml(options.labels.issueListLabel)}"></ul>
+        <ul class="rte-doc-schema-issues" role="list" tabindex="0" aria-label="${escapeHtml(options.labels.issueListLabel)}"></ul>
         <p class="rte-doc-schema-empty" hidden></p>
       </div>
     </div>
@@ -1523,6 +1517,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || options;
       ensureState(editor, resolved);
@@ -1547,6 +1542,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
       const target = event.target as HTMLElement | null;
       const editor = target?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions;
       if (!resolved) return;
@@ -1569,6 +1565,7 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
 
       const editor = resolveEditorFromKeyboardEvent(event);
       if (!editor) return;
+      if (!optionsByEditor.owns(editor)) return;
 
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
       ensureState(editor, resolved);
@@ -2048,7 +2045,7 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
 
   ensureStylesInjected();
 
-  return {
+  const plugin: Plugin = {
     name: 'docSchema',
 
     toolbar: [
@@ -2268,13 +2265,12 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
           : rawOptions;
 
       const runtimeConfig = normalizeOptions(runtimeRaw);
+      if (this && typeof this === 'object') optionsByEditor.register(this, runtimeConfig);
+      if (this && typeof this === 'object') rawOptionsByEditor.register(this, runtimeRaw);
       bindGlobalHandlers(runtimeConfig);
 
-      const editor = resolveEditorFromContext(
-        context?.editorElement ? { editorElement: context.editorElement } : undefined,
-        false,
-        false,
-      );
+      // The editor may not have built its text area yet: its options are found through the plugin then.
+      const editor = initEditor(context, EDITOR_CONTENT_SELECTOR);
       if (!editor) return;
 
       lastActiveEditor = editor;
@@ -2297,4 +2293,6 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
       unbindGlobalHandlers();
     },
   };
+  rawOptionsByEditor.register(plugin, rawOptions);
+  return optionsByEditor.register(plugin, options);
 };

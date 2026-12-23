@@ -1,4 +1,6 @@
+import { meantRange } from '../../shared/meantRange';
 import type { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 /**
@@ -97,14 +99,14 @@ const resolveEditorContent = (context?: any): HTMLElement | null => {
     : null;
   if (activeContent instanceof HTMLElement) return activeContent;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 };
 
 const getSelectionRangeInEditor = (editor: HTMLElement): Range | null => {
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
-  const range = selection.getRangeAt(0);
+  const range = meantRange(selection.getRangeAt(0));
   if (!editor.contains(range.startContainer) || !editor.contains(range.endContainer)) {
     return null;
   }

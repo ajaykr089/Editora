@@ -1,4 +1,7 @@
+import { meantRange } from '../../shared/meantRange';
+import { keepSelection } from '../../shared/keepSelection';
 import { Plugin } from '@editora/core';
+import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
 
 const EDITOR_CONTENT_SELECTOR = '.rte-content, .editora-content, [contenteditable="true"]';
@@ -50,14 +53,14 @@ function resolveEditorContent(context?: any): HTMLElement | null {
   const activeContent = activeElement?.closest(EDITOR_CONTENT_SELECTOR);
   if (activeContent instanceof HTMLElement) return activeContent;
 
-  return document.querySelector(EDITOR_CONTENT_SELECTOR) as HTMLElement | null;
+  return soleEditor(EDITOR_CONTENT_SELECTOR);
 }
 
 function getSelectionRangeInEditor(editor: HTMLElement): Range | null {
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
 
-  const range = selection.getRangeAt(0);
+  const range = meantRange(selection.getRangeAt(0));
   if (
     !editor.contains(range.startContainer) ||
     !editor.contains(range.endContainer)
@@ -228,8 +231,11 @@ function recordDomTransaction(editor: HTMLElement, beforeHTML: string, afterHTML
 
 function toggleSelectedBlockquote(context?: any): boolean {
   const editor = resolveEditorContent(context);
-  if (!editor) return false;
+  if (!editor || editor.getAttribute('contenteditable') === 'false') return false;
+  return keepSelection(editor, () => toggleQuotes(editor));
+}
 
+function toggleQuotes(editor: HTMLElement): boolean {
   const range = getSelectionRangeInEditor(editor);
   if (!range) return false;
 
