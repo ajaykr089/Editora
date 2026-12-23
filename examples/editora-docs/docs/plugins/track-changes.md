@@ -68,6 +68,7 @@ Click a suggestion to open a card with its author and time, and to accept or rej
 | `enabledByDefault` | `boolean` | `false` | Start with tracking on. It's always on for a reviewer. |
 | `includeTimestamp` | `boolean` | `true` | Record the time on each suggestion. |
 | `role` | `'editor' \| 'reviewer'` | `'editor'` | What this user may do; see below. |
+| `editableSuggestions` | `boolean` | `false` | Leave inserted and deleted text editable in the document. Turn it on where people type with a touch keyboard: it rewrites the word before the caret, and needs to reach it. |
 
 ### Roles
 

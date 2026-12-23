@@ -93,6 +93,8 @@ export interface TrackChangesPluginOptions {
   includeTimestamp?: boolean;
   /** `reviewer`: every edit is a suggestion, and only an editor can accept it. Default `editor`. */
   role?: "editor" | "reviewer";
+  /** Leave inserted and deleted text editable in the document, for touch keyboards. Default false. */
+  editableSuggestions?: boolean;
 }
 
 export type VersionDiffMode = "word" | "line";

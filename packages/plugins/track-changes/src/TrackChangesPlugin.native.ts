@@ -11,14 +11,17 @@ import { activeSelection } from '../../shared/shadowSelection';
 import { UNKNOWN_AUTHOR } from './structure';
 import {
   type FlatContent,
+  type ReplacedSpan,
   isAtomic,
   isBlockElement,
   isPlaceholderBreak,
   flatIndexOf,
+  flatRange,
   flattenContent,
   insertedSpan,
   joinBlocks,
   previousTextBlock,
+  replacedSpan,
   textBlockOf,
   textBlocks,
 } from './structure';
@@ -59,6 +62,11 @@ export interface TrackChangesPluginOptions {
   enabledByDefault?: boolean;
   includeTimestamp?: boolean;
   role?: TrackChangesRole;
+  /**
+   * Leave inserted and deleted text editable in the document (default false: each is a `contenteditable="false"` span).
+   * For touch keyboards: they rewrite the word before the caret, and where they cannot, they add a copy of it instead.
+   */
+  editableSuggestions?: boolean;
 }
 
 /** `detail` of the `editora:track-change-resolved` event, fired on the content element for each decided change. */
@@ -80,6 +88,7 @@ interface EditorTrackState {
   author: string;
   includeTimestamp: boolean;
   role: TrackChangesRole;
+  editableSuggestions: boolean;
 }
 
 interface EditorTrackHandlers {
@@ -200,8 +209,8 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
 }
 
 function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): EditorTrackState {
-  normalizeInsertMarkers(editor);
-  normalizeDeleteMarkers(editor);
+  normalizeInsertMarkers(editor, options.editableSuggestions === true);
+  normalizeDeleteMarkers(editor, options.editableSuggestions === true);
   let state = editorStates.get(editor);
   if (!state) {
     const role: TrackChangesRole = options.role === 'reviewer' ? 'reviewer' : 'editor';
@@ -211,6 +220,7 @@ function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): E
       author: options.author?.trim() || UNKNOWN_AUTHOR,
       includeTimestamp: options.includeTimestamp !== false,
       role,
+      editableSuggestions: options.editableSuggestions === true,
     };
     editorStates.set(editor, state);
 
@@ -370,13 +380,16 @@ function createChangeMeta(state: EditorTrackState): { author: string; timestamp:
 }
 
 function createInsertMarker(text: string, state: EditorTrackState): HTMLSpanElement {
-  return createTrackInsertMarker(document, text, createChangeMeta(state));
+  const marker = createTrackInsertMarker(document, text, createChangeMeta(state));
+  if (state.editableSuggestions) marker.removeAttribute('contenteditable');
+  return marker;
 }
 
-function normalizeInsertMarkers(editor: HTMLElement): void {
+function normalizeInsertMarkers(editor: HTMLElement, editable = editorStates.get(editor)?.editableSuggestions ?? false): void {
   const markers = Array.from(editor.querySelectorAll(TRACK_INSERT_SELECTOR)) as HTMLElement[];
   markers.forEach((marker) => {
-    marker.setAttribute('contenteditable', 'false');
+    if (editable) marker.removeAttribute('contenteditable');
+    else marker.setAttribute('contenteditable', 'false');
   });
 }
 
@@ -1162,10 +1175,11 @@ function unwrapElement(element: HTMLElement): void {
   parent.removeChild(element);
 }
 
-function normalizeDeleteMarkers(editor: HTMLElement): void {
+function normalizeDeleteMarkers(editor: HTMLElement, editable = editorStates.get(editor)?.editableSuggestions ?? false): void {
   const markers = Array.from(editor.querySelectorAll(TRACK_DELETE_SELECTOR)) as HTMLElement[];
   markers.forEach((marker) => {
-    marker.setAttribute('contenteditable', 'false');
+    if (editable) marker.removeAttribute('contenteditable');
+    else marker.setAttribute('contenteditable', 'false');
     const nestedMarkers = Array.from(marker.querySelectorAll(TRACK_DELETE_SELECTOR)) as HTMLElement[];
     nestedMarkers.forEach((nested) => {
       if (nested !== marker) {
@@ -2193,26 +2207,19 @@ function selectTargetRange(editor: HTMLElement, event: InputEvent): boolean {
   return true;
 }
 
-// IME composition (Chinese, Japanese, Korean, dictation, some Android keyboards) cannot be cancelled: the browser
-// writes the composed text itself. The plugin marks a selection deleted when composition starts, lets it run, and
-// marks what it added when it ends.
+// IME composition (Chinese, Japanese, Korean, dictation, every word typed on an Android keyboard) cannot be cancelled:
+// the browser writes the composed text itself. The plugin lets it run, and marks what it changed when it ends. Until then
+// it leaves the document alone: a phone keyboard starts a composition on the word the caret touches, with that word
+// selected, whether or not the user goes on to change it, and drops letters when the text moves under it.
 const compositions = new WeakMap<HTMLElement, { before: string; beforeHTML: string }>();
 
 function handleCompositionStart(editor: HTMLElement, state: EditorTrackState): void {
-  const beforeHTML = editor.innerHTML;
+  // The user's own insertion takes the new text as it is.
   const range = getSelectionRangeInEditor(editor);
-  if (range && !range.collapsed) {
-    withHistorySuppressed(() => {
-      const point = trackDeleteRange(editor, range.cloneRange(), state);
-      if (point) {
-        const selection = activeSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(point);
-      }
-    });
-  }
-  moveCaretOutsideActiveInsertMarker(editor);
-  compositions.set(editor, { before: flattenContent(editor, skipUi).text, beforeHTML });
+  if (!range || !ownInsertionAt(range.startContainer, state)) moveCaretOutsideActiveInsertMarker(editor);
+  // The next word can begin before the last one was dealt with: the two are tracked together.
+  const pending = compositions.get(editor);
+  compositions.set(editor, pending ? { ...pending } : { before: flattenContent(editor, skipUi).text, beforeHTML: editor.innerHTML });
 }
 
 function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): void {
@@ -2223,9 +2230,80 @@ function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): voi
     if (compositions.get(editor) !== pending) return;
     compositions.delete(editor);
     if (!editor.isConnected) return;
-    markNativeInsertion(editor, pending.before, state);
-    finalizeTrackedMutation(editor, pending.beforeHTML);
+    const flat = flattenContent(editor, skipUi);
+    if (flat.text === pending.before) return;
+    const change = replacedSpan(pending.before, flat.text, caretFlatIndex(editor, flat));
+    if (isWithinOwnInsertion(flat, change, pending.beforeHTML, state)) {
+      finalizeTrackedMutation(editor, pending.beforeHTML);
+    } else if (change.end > change.start || isInDeletion(flat, change.start)) {
+      trackReplacement(editor, pending.beforeHTML, change, state);
+    } else {
+      markNativeInsertion(editor, pending.before, state);
+      finalizeTrackedMutation(editor, pending.beforeHTML);
+    }
   }, 0);
+}
+
+function ownInsertionAt(node: Node, state: EditorTrackState): Element | null {
+  const marker = getElementFromNode(node)?.closest(INLINE_CHANGE_SELECTOR);
+  return marker?.matches(TRACK_INSERT_SELECTOR) && isOwnMarker(marker, state) ? marker : null;
+}
+
+/** True when a composition only changed text the user had already added: that is still the same insertion. */
+function isWithinOwnInsertion(after: FlatContent, change: ReplacedSpan, beforeHTML: string, state: EditorTrackState): boolean {
+  const own = ({ positions }: FlatContent, start: number, end: number) =>
+    positions.slice(start, end).every((position) => position.kind === 'text' && ownInsertionAt(position.node, state));
+  if (!own(after, change.start, change.start + change.text.length)) return false;
+  if (change.end === change.start) return true;
+  const earlier = document.createElement('div');
+  earlier.innerHTML = beforeHTML;
+  return own(flattenContent(earlier, skipUi), change.start, change.end);
+}
+
+/** The deletion the character at `index` is in: text composed there was added to text that is going away. */
+function isInDeletion(flat: FlatContent, index: number): boolean {
+  const position = flat.positions[index];
+  return position?.kind === 'text' && Boolean(getElementFromNode(position.node)?.closest(TRACK_DELETE_SELECTOR));
+}
+
+/** Puts the text a composition replaced back, and makes the same change again as a deletion and an insertion. */
+function trackReplacement(editor: HTMLElement, beforeHTML: string, change: ReplacedSpan, state: EditorTrackState): void {
+  withHistorySuppressed(() => {
+    editor.innerHTML = beforeHTML;
+    const flat = flattenContent(editor, skipUi);
+    // Nothing taken out: right after the character before it.
+    const replaced = change.end > change.start ? flatRange(flat, change.start, change.end) : flatRange(flat, change.start - 1, change.start);
+    if (change.end === change.start) replaced.collapse(false);
+    const select = (range: Range) => {
+      const selection = activeSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+    select(replaced);
+    if (change.text) {
+      handleInsertText(editor, state, change.text);
+      return;
+    }
+    const point = trackDeleteRange(editor, replaced.cloneRange(), state);
+    // In front of the deleted text, so the next Backspace takes what is before it.
+    const after = flattenContent(editor, skipUi);
+    const first = after.positions[change.start];
+    const marker = first?.kind === 'text' && first.offset === 0 ? getElementFromNode(first.node)?.closest(TRACK_DELETE_SELECTOR) : null;
+    if (marker && marker.textContent?.startsWith((first as { node: Text }).node.data)) {
+      const caret = document.createRange();
+      caret.setStartBefore(marker);
+      select(caret);
+    } else if (first?.kind === 'text') {
+      const caret = document.createRange();
+      caret.setStart(first.node, first.offset);
+      select(caret);
+    } else if (point) {
+      select(point);
+    }
+  });
+  normalizeInsertMarkers(editor);
+  normalizeDeleteMarkers(editor);
+  finalizeTrackedMutation(editor, beforeHTML);
 }
 
 function resolveEditorForEventTarget(target: EventTarget | null): HTMLElement | null {

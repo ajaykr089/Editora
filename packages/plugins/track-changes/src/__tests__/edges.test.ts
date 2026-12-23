@@ -500,6 +500,13 @@ describe('paste', () => {
   });
 });
 
+/** The text before the caret. */
+function flatCaret(content: HTMLElement): string {
+  const range = window.getSelection()!.getRangeAt(0).cloneRange();
+  range.setStart(content, 0);
+  return range.toString();
+}
+
 describe('edits the browser makes itself', () => {
   it('marks text composed with an IME once composition ends, and does not cancel the composition', () => {
     vi.useFakeTimers();
@@ -517,24 +524,109 @@ describe('edits the browser makes itself', () => {
     expect(content.innerHTML).toBe(`<p>a${INS('Bob', '日本')}b</p>`);
   });
 
-  it('marks a selection that composition replaces deleted, when composition starts', () => {
-    vi.useFakeTimers();
-    const { content } = editor('<p>abc</p>');
-    const node = text(content, 'abc');
+  /** Composes over [from, to) of `node`, which is selected when a composition starts there, and leaves `result` in it. */
+  function compose(content: HTMLElement, node: Text, from: number, to: number, result: string): void {
     const range = document.createRange();
-    range.setStart(node, 1);
-    range.setEnd(node, 2);
+    range.setStart(node, from);
+    range.setEnd(node, to);
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
-    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    expect(content.innerHTML).toBe(`<p>a${DEL('Bob', 'b')}c</p>`);
-    const caret = caretRange();
-    const typed = document.createTextNode('字');
-    caret.insertNode(typed);
-    placeCaret(typed, 1);
-    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '字' }));
+    const before = content.innerHTML;
+    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: range.toString() }));
+    // Changing the document under the keyboard makes it drop letters.
+    expect(content.innerHTML).toBe(before);
+    node.replaceData(from, to - from, result);
+    placeCaret(node, from + result.length);
+    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: result }));
+  }
+
+  it('marks a selection that composition replaces deleted, once composition ends', () => {
+    vi.useFakeTimers();
+    const { content, run } = editor('<p>abc</p>');
+    compose(content, text(content, 'abc'), 1, 2, '字');
     vi.runAllTimers();
     expect(content.innerHTML).toBe(`<p>a${DEL('Bob', 'b')}${INS('Bob', '字')}c</p>`);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>abc</p>');
+  });
+
+  it('leaves a word alone that a phone keyboard only picked up', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>One two</p>');
+    compose(content, text(content, 'One'), 4, 7, 'two');
+    vi.runAllTimers();
+    expect(content.innerHTML).toBe('<p>One two</p>');
+  });
+
+  it('marks only what changed in a word a phone keyboard picked up', () => {
+    vi.useFakeTimers();
+    const longer = editor('<p>One two</p>').content;
+    compose(longer, text(longer, 'One'), 4, 7, 'twos');
+    vi.runAllTimers();
+    expect(longer.innerHTML).toBe(`<p>One two${INS('Bob', 's')}</p>`);
+
+    const shorter = editor('<p>One <b>two</b> x</p>').content;
+    compose(shorter, text(shorter, 'two'), 0, 3, 't');
+    vi.runAllTimers();
+    expect(shorter.innerHTML).toBe(`<p>One <b>t${DEL('Bob', 'wo')}</b> x</p>`);
+  });
+
+  it('does not mark the space before a composed word when the browser rewrites it', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>a\u00A0</p>');
+    compose(content, text(content, 'a'), 1, 2, ' b');
+    vi.runAllTimers();
+    expect(content.innerHTML).toBe(`<p>a ${INS('Bob', 'b')}</p>`);
+  });
+
+  it('tracks a word composed before the one ahead of it was marked', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>a</p>');
+    const node = text(content, 'a');
+    compose(content, node, 1, 1, ' b');
+    compose(content, node, 3, 3, ' c');
+    vi.runAllTimers();
+    expect(content.innerHTML).toBe(`<p>a${INS('Bob', ' b c')}</p>`);
+  });
+
+  it('keeps suggestions editable on request, and goes on inside them', () => {
+    vi.useFakeTimers();
+    const { content, run } = editor('<p>a</p>', { author: 'Bob', editableSuggestions: true });
+    compose(content, text(content, 'a'), 1, 1, ' one');
+    vi.runAllTimers();
+    const marker = content.querySelector('.rte-track-insert')!;
+    expect(marker.hasAttribute('contenteditable')).toBe(false);
+    compose(content, marker.firstChild as Text, 4, 4, ' two');
+    vi.runAllTimers();
+    compose(content, marker.firstChild as Text, 5, 8, 'too');
+    vi.runAllTimers();
+    // The same element: moving the text makes the keyboard start over.
+    expect(content.querySelector('.rte-track-insert')).toBe(marker);
+    expect(marker.textContent).toBe(' one too');
+    expect(content.querySelectorAll('[data-track-change]')).toHaveLength(1);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>a</p>');
+  });
+
+  it('backspaces on through deleted text without copying it', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>One two</p>', { author: 'Bob', editableSuggestions: true });
+    const deleted = () => content.innerHTML.replace(/ (class|data-[\w-]+)="[^"]*"/g, '');
+    compose(content, text(content, 'One'), 4, 7, '');
+    vi.runAllTimers();
+    expect(deleted()).toBe('<p>One <span>two</span></p>');
+    // The caret is in front of what was deleted.
+    expect(flatCaret(content)).toBe('One ');
+    // A keyboard that picks the deleted word up again, shortens it, and then types in it.
+    const marker = content.querySelector('.rte-track-delete')!;
+    compose(content, marker.firstChild as Text, 0, 3, 'tw');
+    vi.runAllTimers();
+    expect(deleted()).toBe('<p>One <span>two</span></p>');
+    compose(content, content.querySelector('.rte-track-delete')!.firstChild as Text, 0, 3, 'twox');
+    vi.runAllTimers();
+    expect(content.querySelector('.rte-track-delete')!.textContent).toBe('two');
+    expect(content.querySelector('.rte-track-insert')!.textContent).toBe('x');
+    expect(content.textContent).toHaveLength('One twox'.length);
   });
 
   it('tracks an autocorrect or spelling replacement', () => {
