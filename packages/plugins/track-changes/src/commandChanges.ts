@@ -642,7 +642,8 @@ export function trackContentChanges(
   meta: TrackChangeMeta,
   selection: Selection | null,
 ): boolean {
-  const before = new DOMParser().parseFromString(`<body>${beforeHTML}</body>`, 'text/html').body;
+  // A whole document: server-side DOMs (linkedom) leave the body empty when given only `<body>`.
+  const before = new DOMParser().parseFromString(`<!doctype html><html><head></head><body>${beforeHTML}</body></html>`, 'text/html').body;
   const bookmarks = insertBookmarks(editor, selection);
   const ctx: Context = { meta, group: newGroupId(), changed: false };
   try {

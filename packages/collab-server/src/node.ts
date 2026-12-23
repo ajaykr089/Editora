@@ -9,15 +9,32 @@
  * Clients connect to `ws(s)://host:port/<room>?token=<token>`, which is what the collaboration plugin's
  * `websocketUrl` + `roomName` + `token` options produce.
  */
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { promises as fs } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { CLOSE, Room, type Connection, type PersistedRoom, type RoomOptions, type RoomStorage } from './room';
+import { CLOSE, pageOfNames, Room, type Connection, type PersistedRoom, type RoomOptions, type RoomStorage } from './room';
 import { mergeRooms, packRoom, serially, unpackRoom } from './storage';
+import {
+  answerRoomRequest,
+  ApiError,
+  apiErrorAnswer,
+  DEFAULT_API_AUTHOR,
+  readBody,
+  readRoom,
+  routeApi,
+  setRoom,
+  suggestRoom,
+  type ApiAuthor,
+  type ChangeOptions,
+  type ChangeResult,
+  type ListResult,
+  type StoredDocument
+} from './api';
+import { WebhookSender, type Webhook, type WebhookOptions } from './webhooks';
 import { roomAllowed, TOKEN_PROTOCOL, tokenFromHandshake, TokenError, verifyToken, type CollabClaims, type CollabRole } from './token';
 
 export interface CollabServerOptions extends RoomOptions {
@@ -46,6 +63,30 @@ export interface CollabServerOptions extends RoomOptions {
    * Default off.
    */
   metrics?: boolean | { token: string };
+  /**
+   * Turns on the document API at `<path>api/` (see the README) for requests with `Authorization: Bearer <key>`.
+   * A list while you rotate. 32+ characters, and never one of the token secrets. Default: off (the same calls are
+   * on `server.documents` in code either way).
+   */
+  apiKey?: string | string[];
+  /** Where to POST events about rooms (signed; see `verifyWebhook`). */
+  webhooks?: Webhook[];
+  /** How webhooks are sent: how often `document.changed` may repeat, retries, queue size, errors. */
+  webhookOptions?: WebhookOptions;
+}
+
+/** Reading and changing documents from your backend, without joining as a client. */
+export interface CollabDocuments {
+  /** The document in `room`, or null when there is none. */
+  get(room: string): Promise<StoredDocument | null>;
+  /** Replaces the content with `html`, as one change everyone connected sees arrive. */
+  set(room: string, html: string, options?: ChangeOptions & { author?: ApiAuthor }): Promise<ChangeResult>;
+  /** Suggests changing the content to `html`, as tracked changes in `author`'s name for an editor to accept. */
+  suggest(room: string, html: string, author: ApiAuthor, options?: ChangeOptions): Promise<ChangeResult>;
+  /** Removes the document: its connections are closed (code 4403) and it is deleted from storage. */
+  delete(room: string): Promise<void>;
+  /** The rooms stored, by name, a page at a time (needs storage that can list: all the built-in ones). */
+  list(options?: { prefix?: string; after?: string; limit?: number }): Promise<ListResult>;
 }
 
 /** What the server is doing, for monitoring. Counts are since the server started. */
@@ -86,6 +127,13 @@ export interface CollabServer {
   close(): Promise<void>;
   /** Counts for monitoring (also served as Prometheus metrics with the `metrics` option). */
   stats(): CollabServerStats;
+  /** Reading and changing documents from your backend. */
+  readonly documents: CollabDocuments;
+  /**
+   * Answers the server's HTTP routes (health, metrics, the document API) for a request on your own server (with the
+   * `server` option, or from Express and the like): returns false when the request is not one of them.
+   */
+  handleRequest(request: IncomingMessage, response: ServerResponse): boolean;
 }
 
 /** Stats in the Prometheus text format. */
@@ -229,7 +277,29 @@ export function fileStorage(dir: string): RoomStorage {
       await write(`${base(room)}.owners.json`, JSON.stringify(state.owners ?? []));
       await write(`${base(room)}.ydoc`, state.update);
       await Promise.all(done.map((file) => fs.rm(file.path, { force: true })));
-    }
+    },
+    async list(page) {
+      let names: string[];
+      try {
+        names = await fs.readdir(dir);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        throw error;
+      }
+      const rooms: string[] = [];
+      for (const name of names) {
+        const match = /^([A-Za-z0-9_-]+)\.(?:ydoc|changes\.\d+)$/.exec(name);
+        if (match) rooms.push(Buffer.from(match[1], 'base64url').toString('utf8'));
+      }
+      return pageOfNames(rooms, page);
+    },
+    delete: (room) =>
+      inTurn(room, async () => {
+        await closeFile(room);
+        files.delete(room);
+        const paths = [`${base(room)}.ydoc`, `${base(room)}.owners.json`, ...(await changeFiles(room)).map((file) => file.path)];
+        await Promise.all(paths.map((path) => fs.rm(path, { force: true })));
+      })
   };
 }
 
@@ -297,6 +367,8 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
         load: (room) => given.load(room),
         ...(given.append && { append: (room: string, change: PersistedRoom) => given.append!(room, change) }),
         ...(given.poll && { poll: (names: string[]) => given.poll!(names) }),
+        ...(given.list && { list: (page: Parameters<NonNullable<RoomStorage['list']>>[0]) => given.list!(page) }),
+        ...(given.delete && { delete: (room: string) => given.delete!(room) }),
         async store(room, state) {
           const begun = performance.now();
           try {
@@ -327,23 +399,88 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     })());
   const pollTimer = storage?.poll ? setInterval(() => void catchUp(), 1000) : null;
   pollTimer?.unref();
+  const apiKeys = options.apiKey ? (Array.isArray(options.apiKey) ? options.apiKey : [options.apiKey]) : [];
+  if (apiKeys.some((key) => typeof key !== 'string' || key.length < 32)) throw new Error('An API key must be at least 32 characters');
+  if (apiKeys.some((key) => secrets.includes(key))) throw new Error('An API key must not be one of the token secrets');
+  const webhooks = new WebhookSender(options.webhooks ?? [], {
+    ...options.webhookOptions,
+    onError: (event, url, error) => {
+      log(`webhook ${event.type} for ${event.room} to ${url} failed: ${String(error)}`);
+      options.webhookOptions?.onError?.(event, url, error);
+    }
+  });
+  const maxBody = options.limits?.maxMessageBytes ?? 10 * 1024 * 1024;
+  const answer = (response: ServerResponse, status: number, body: unknown) => {
+    if (status === 204) {
+      response.writeHead(204).end();
+      return;
+    }
+    response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+  };
+  const readText = (request: IncomingMessage): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      request.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > maxBody) {
+          reject(new ApiError(413, 'the body is too large'));
+          request.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      request.on('error', reject);
+    });
+  const serveApi = async (request: IncomingMessage, response: ServerResponse, rest: string, query: URLSearchParams) => {
+    try {
+      const given = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+      if (!given || !apiKeys.some((key) => sameText(given, key))) {
+        response.setHeader('www-authenticate', 'Bearer');
+        throw new ApiError(401, 'a valid API key is needed: Authorization: Bearer <key>');
+      }
+      const route = routeApi(request.method ?? 'GET', rest, query);
+      if (!route) throw new ApiError(404, 'no such endpoint');
+      if (route.kind === 'list') return answer(response, 200, await documents.list(route));
+      if (route.kind === 'delete') {
+        await documents.delete(route.room);
+        return answer(response, 204, null);
+      }
+      const body = route.kind === 'get' ? null : readBody(await readText(request));
+      const result = await withRoom(route.room, (room) => answerRoomRequest(room, route.kind as 'get' | 'put' | 'suggest', body));
+      answer(response, result.status, request.method === 'HEAD' ? undefined : result.body);
+    } catch (error) {
+      const failure = apiErrorAnswer(error);
+      if (failure.status === 500) log(`document API ${request.method} ${rest} failed: ${String(error)}`);
+      answer(response, failure.status, failure.body);
+    }
+  };
+  const handleRequest = (request: IncomingMessage, response: ServerResponse): boolean => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    if (request.method === 'GET' && url.pathname === `${prefix}health`) {
+      response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+      return true;
+    }
+    if (request.method === 'GET' && url.pathname === `${prefix}metrics` && options.metrics) {
+      const given = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+      if (metricsToken && !sameText(given, metricsToken)) {
+        response.writeHead(401, { 'content-type': 'text/plain', 'www-authenticate': 'Bearer' }).end('Unauthorized');
+        return true;
+      }
+      response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(prometheusMetrics(stats()));
+      return true;
+    }
+    if (apiKeys.length && url.pathname.startsWith(`${prefix}api/`)) {
+      void serveApi(request, response, url.pathname.slice(`${prefix}api/`.length), url.searchParams);
+      return true;
+    }
+    return false;
+  };
   const httpServer =
     options.server ??
     createServer((request, response) => {
-      const url = new URL(request.url ?? '/', 'http://localhost');
-      if (request.method === 'GET' && url.pathname === `${prefix}health`) {
-        response.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === `${prefix}metrics` && options.metrics) {
-        const given = (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-        if (metricsToken && !sameText(given, metricsToken)) {
-          response.writeHead(401, { 'content-type': 'text/plain', 'www-authenticate': 'Bearer' }).end('Unauthorized');
-          return;
-        }
-        response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(prometheusMetrics(stats()));
-        return;
-      }
+      if (handleRequest(request, response)) return;
       response.writeHead(426, { 'content-type': 'text/plain' }).end('This is a WebSocket endpoint.');
     });
   const wss = new WebSocketServer({
@@ -369,7 +506,16 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
         onRefused: (roomName, claims, reason) => {
           counts.changesRefused++;
           log(`refused ${claims.role} ${claims.sub} in ${roomName}: ${reason}`);
+          webhooks.send('change.refused', roomName, { users: [{ id: claims.sub, name: claims.name, role: claims.role }], reason });
           options.onRefused?.(roomName, claims, reason);
+        },
+        onChanged: (roomName, claims) => {
+          webhooks.changedBy(roomName, { id: claims.sub, name: claims.name, role: claims.role });
+          options.onChanged?.(roomName, claims);
+        },
+        onSaved: (roomName) => {
+          webhooks.send('document.saved', roomName);
+          options.onSaved?.(roomName);
         },
         onChecked: (roomName, claims, seconds) => {
           counts.checks++;
@@ -387,6 +533,53 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     return room;
   };
 
+  /**
+   * Runs `task` on the room, loading it if it is not open here. A room nobody is in is saved at once afterwards
+   * (and closed after `idleTimeout` as usual).
+   */
+  const withRoom = async <T>(name: string, task: (room: Room) => Promise<T>): Promise<T> => {
+    const room = roomFor(name);
+    api.add(room);
+    try {
+      return await task(room);
+    } finally {
+      api.delete(room);
+      if (room.size === 0 && rooms.get(name) === room) {
+        await room.flush();
+        releaseIfEmpty(name, room);
+      }
+    }
+  };
+  // Rooms an API call is using, so they are not closed under it.
+  const api = new Set<Room>();
+  const documents: CollabDocuments = {
+    get: (room) => withRoom(room, readRoom),
+    set: (room, html, change = {}) => withRoom(room, (open) => setRoom(open, html, change.author ?? DEFAULT_API_AUTHOR, change)),
+    suggest: (room, html, author, change = {}) => withRoom(room, (open) => suggestRoom(open, html, author, change)),
+    async delete(name) {
+      if (!storage?.delete && options.storage) throw new ApiError(501, 'this storage cannot delete documents');
+      const timer = idle.get(name);
+      if (timer) clearTimeout(timer);
+      idle.delete(name);
+      const room = rooms.get(name);
+      rooms.delete(name);
+      // Closed without saving what it holds: the document goes.
+      if (room) await room.close(CLOSE.FORBIDDEN_ROOM, 'the document was deleted', { save: false });
+      await storage?.delete?.(name);
+    },
+    async list(page = {}) {
+      const limit = page.limit ?? 100;
+      const prefix = page.prefix ?? '';
+      if (!storage) {
+        const names = pageOfNames(rooms.keys(), { prefix, after: page.after, limit });
+        return { rooms: names, ...(names.length === limit && { next: names[names.length - 1] }) };
+      }
+      if (!storage.list) throw new ApiError(501, 'this storage cannot list documents');
+      const names = await storage.list({ prefix, ...(page.after !== undefined && { after: page.after }), limit });
+      return { rooms: names, ...(names.length === limit && { next: names[names.length - 1] }) };
+    }
+  };
+
   const releaseIfEmpty = (name: string, room: Room) => {
     if (room.size > 0 || idle.has(name)) return;
     idle.set(
@@ -394,6 +587,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       setTimeout(() => {
         idle.delete(name);
         if (room.size > 0 || rooms.get(name) !== room) return;
+        if (api.has(room)) return releaseIfEmpty(name, room);
         rooms.delete(name);
         void room.close();
       }, options.idleTimeout ?? 30_000)
@@ -474,6 +668,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       clearInterval(ping);
       clearTimeout(expiry);
       room.disconnect(connection);
+      if (room.size === 0) webhooks.send('room.empty', name);
       releaseIfEmpty(name, room);
     });
     log(`${claims.role} ${claims.sub} joined ${name}`);
@@ -498,6 +693,8 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
     httpServer,
     rooms,
     stats,
+    documents,
+    handleRequest,
     listen(port = 1234, host) {
       return new Promise((resolve, reject) => {
         httpServer.once('error', reject);
@@ -517,6 +714,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
       idle.clear();
       await Promise.all(Array.from(rooms.values()).map((room) => room.close()));
       rooms.clear();
+      await webhooks.close();
       wss.close();
       if (ownServer) await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     }
@@ -524,4 +722,8 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
 }
 
 export { memoryStorage, keyValueStorage, postgresStorage, mergeRooms } from './storage';
+export { verifyWebhook, signWebhook } from './webhooks';
+export type { Webhook, WebhookEvent, WebhookEventType, WebhookOptions, WebhookUser } from './webhooks';
+export type { ApiAuthor, StoredDocument, ChangeResult, ChangeOptions, ListResult } from './api';
+export { ChangeRefusedError, VersionConflictError } from './room';
 export type { KeyValueStore, KeyValueStorageOptions, SqlQueryable, PostgresStorageOptions } from './storage';

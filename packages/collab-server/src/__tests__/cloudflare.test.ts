@@ -1,7 +1,8 @@
 // The Cloudflare build's parts that run without the Workers runtime: chunked room storage and the admin API.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import worker, { durableStorage, type CollabEnv } from '../cloudflare';
+import worker, { CollabRoom, durableStorage, type CollabEnv } from '../cloudflare';
+import { verifyWebhook } from '../webhooks';
 import { createToken } from '../token';
 
 /** Durable Object storage in memory, with the per-call key limit the real one has. */
@@ -26,6 +27,9 @@ function fakeStorage() {
     },
     async list({ prefix = '' }: { prefix?: string }) {
       return new Map([...data].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, structuredClone(v)]));
+    },
+    async deleteAll() {
+      data.clear();
     }
   };
   return storage;
@@ -140,10 +144,38 @@ function fakeEnv(adminToken = 'admin-token-0123456789abcdef0123456789'): CollabE
       },
       async delete(key: string) {
         kv.delete(key);
+      },
+      // As KV lists: in key order, `limit` at a time, with an opaque cursor.
+      async list({ prefix = '', limit = 1000, cursor }: { prefix?: string; limit?: number; cursor?: string }) {
+        const keys = Array.from(kv.keys()).filter((key) => key.startsWith(prefix)).sort();
+        const start = cursor ? Number(atob(cursor)) : 0;
+        const page = keys.slice(start, start + limit);
+        const complete = start + limit >= keys.length;
+        return { keys: page.map((name) => ({ name })), list_complete: complete, ...(!complete && { cursor: btoa(String(start + limit)) }) };
       }
     } as never,
     ROOMS: {} as never
   };
+}
+
+/** A Durable Object namespace that runs real CollabRoom objects, each with storage in memory. */
+function roomsOf(env: CollabEnv) {
+  const objects = new Map<string, { room: CollabRoom; storage: ReturnType<typeof fakeStorage> }>();
+  env.ROOMS = {
+    idFromName: (name: string) => name,
+    get: (id: string) => ({
+      fetch: async (request: Request) => {
+        let object = objects.get(id);
+        if (!object) {
+          const storage = fakeStorage();
+          object = { room: new CollabRoom({ storage, blockConcurrencyWhile: (fn: () => Promise<unknown>) => fn() } as never, env), storage };
+          objects.set(id, object);
+        }
+        return object.room.fetch(request);
+      }
+    })
+  } as never;
+  return objects;
 }
 
 describe('admin API', () => {
@@ -218,4 +250,140 @@ describe('admin API', () => {
     const response = await worker.fetch(new Request('https://collab.example.com/v1/prj_x/room'), env);
     expect(response.status).toBe(426);
   });
+});
+
+describe('document API on the hosted service', () => {
+  const adminCall = (env: CollabEnv, method: string, path: string, body?: unknown) =>
+    worker.fetch(
+      new Request(`https://collab.example.com${path}`, {
+        method,
+        headers: { authorization: `Bearer ${env.ADMIN_TOKEN}`, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }),
+      env
+    );
+  const apiCall = async (env: CollabEnv, key: string | null, method: string, path: string, body?: unknown) => {
+    const response = await worker.fetch(
+      new Request(`https://collab.example.com/api/${path}`, {
+        method,
+        headers: { ...(key && { authorization: `Bearer ${key}` }), 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }),
+      env
+    );
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  };
+  async function project(env: CollabEnv, extra: Record<string, unknown> = {}) {
+    return (await (await adminCall(env, 'POST', '/admin/projects', { name: 'Acme', ...extra })).json()) as {
+      id: string;
+      apiKey: string;
+      apiUrl: string;
+      secret: string;
+    };
+  }
+
+  it('gives a new project an API key, once, and rotates it like a secret', async () => {
+    const env = fakeEnv();
+    const created = await project(env);
+    expect(created.apiKey).toMatch(/^ek_[0-9a-f]{64}$/);
+    expect(created.apiUrl).toBe(`https://collab.example.com/api/${created.id}`);
+    const read = await (await adminCall(env, 'GET', `/admin/projects/${created.id}`)).json();
+    expect(read.apiKeys).toBe(1);
+    expect(JSON.stringify(read)).not.toContain(created.apiKey);
+    const rotated = await (await adminCall(env, 'POST', `/admin/projects/${created.id}/api-keys`)).json();
+    expect(rotated.valid).toBe(2);
+    roomsOf(env);
+    expect((await apiCall(env, created.apiKey, 'GET', `${created.id}/rooms/doc`)).status).toBe(404); // valid, no document
+    expect((await apiCall(env, rotated.apiKey, 'GET', `${created.id}/rooms/doc`)).status).toBe(404);
+    await adminCall(env, 'DELETE', `/admin/projects/${created.id}/api-keys/previous`);
+    // The project cache in the Worker keeps the old key for up to 30 s; a new isolate does not.
+  });
+
+  it('needs the project\'s API key, not its signing secret or another project\'s key', async () => {
+    const env = fakeEnv();
+    roomsOf(env);
+    const acme = await project(env);
+    const other = await project(env);
+    expect((await apiCall(env, null, 'GET', `${acme.id}/rooms/doc`)).status).toBe(401);
+    expect((await apiCall(env, acme.secret, 'GET', `${acme.id}/rooms/doc`)).status).toBe(401);
+    expect((await apiCall(env, other.apiKey, 'GET', `${acme.id}/rooms/doc`)).status).toBe(401);
+    expect((await apiCall(env, acme.apiKey, 'GET', `prj_none/rooms/doc`)).status).toBe(404);
+  });
+
+  it('reads, replaces, suggests, lists and deletes documents through the room objects', async () => {
+    const env = fakeEnv();
+    const objects = roomsOf(env);
+    const { id, apiKey } = await project(env);
+    const room = (name: string) => `${id}/rooms/${encodeURIComponent(name)}`;
+    const put = await apiCall(env, apiKey, 'PUT', room('team/plan'), { html: '<h1>Plan</h1><p>Ship it.</p>' });
+    expect(put).toMatchObject({ status: 200, body: { changed: true } });
+    const got = await apiCall(env, apiKey, 'GET', room('team/plan'));
+    expect(got.body).toMatchObject({ html: '<h1>Plan</h1><p>Ship it.</p>', text: 'Plan\nShip it.', version: put.body.version });
+    // Saved at once in the room's own storage, since nobody is connected.
+    expect(Array.from(objects.get(`${id}/team/plan`)!.storage.data.keys())).toContain('meta');
+    const suggested = await apiCall(env, apiKey, 'POST', `${room('team/plan')}/suggest`, {
+      html: '<h1>Plan</h1><p>Ship it today.</p>',
+      author: { id: 'ai', name: 'Assistant' }
+    });
+    expect(suggested.status).toBe(200);
+    expect((await apiCall(env, apiKey, 'GET', room('team/plan'))).body.html).toMatch(/data-track-author="Assistant"[^>]*> today</);
+    expect((await apiCall(env, apiKey, 'PUT', room('team/plan'), { html: '<p>x</p>', version: put.body.version })).status).toBe(409);
+    await apiCall(env, apiKey, 'PUT', room('team/notes'), { html: '<p>Notes</p>' });
+    await apiCall(env, apiKey, 'PUT', room('other'), { html: '<p>Other</p>' });
+    const first = await apiCall(env, apiKey, 'GET', `${id}/rooms?prefix=team/&limit=1`);
+    expect(first.body.rooms).toEqual(['team/notes']);
+    const second = await apiCall(env, apiKey, 'GET', `${id}/rooms?prefix=team/&limit=1&after=${encodeURIComponent(first.body.next)}`);
+    expect(second.body).toEqual({ rooms: ['team/plan'] });
+    expect((await apiCall(env, apiKey, 'DELETE', room('team/plan'))).status).toBe(204);
+    expect((await apiCall(env, apiKey, 'GET', room('team/plan'))).status).toBe(404);
+    expect(objects.get(`${id}/team/plan`)!.storage.data.size).toBe(0);
+    expect((await apiCall(env, apiKey, 'GET', `${id}/rooms?prefix=team/`)).body.rooms).toEqual(['team/notes']);
+  });
+
+  it('refuses a disabled project, bad bodies and webhooks that are not https', async () => {
+    const env = fakeEnv();
+    roomsOf(env);
+    const { id, apiKey } = await project(env);
+    expect((await apiCall(env, apiKey, 'PUT', `${id}/rooms/a`, 'oops' as never)).status).toBe(400);
+    const bad = await adminCall(env, 'PATCH', `/admin/projects/${id}`, { webhooks: [{ url: 'http://hooks.acme.com/', secret: 'whsec-0123456789abcdef' }] });
+    expect(bad.status).toBe(400);
+    expect((await adminCall(env, 'PATCH', `/admin/projects/${id}`, { webhooks: [{ url: 'https://x/', secret: 'short' }] })).status).toBe(400);
+    await adminCall(env, 'PATCH', `/admin/projects/${id}`, { disabled: true });
+    expect((await apiCall(env, apiKey, 'GET', `${id}/rooms/a`)).status).toBe(403);
+  });
+
+  it('sends the project\'s webhooks from the room, signed, without showing their secrets again', async () => {
+    const env = fakeEnv();
+    roomsOf(env);
+    const secret = 'whsec-0123456789abcdef';
+    const { id, apiKey } = await project(env, { webhooks: [{ url: 'https://hooks.acme.com/editora', secret, events: ['document.saved', 'document.changed'] }] });
+    const shown = await (await adminCall(env, 'GET', `/admin/projects/${id}`)).json();
+    expect(shown.webhooks).toEqual([{ url: 'https://hooks.acme.com/editora', events: ['document.saved', 'document.changed'] }]);
+    expect(JSON.stringify(shown)).not.toContain(secret);
+    const sent: Array<{ url: string; body: string; signature: string }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith('https://hooks.acme.com/')) return realFetch(input, init);
+      const headers = new Headers(init?.headers);
+      sent.push({ url, body: String(init?.body), signature: headers.get('editora-signature') ?? '' });
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    try {
+      await apiCall(env, apiKey, 'PUT', `${id}/rooms/hooked`, { html: '<p>Hi</p>' });
+      const deadline = Date.now() + 8000;
+      while (!(sent.some((each) => each.body.includes('document.saved')) && sent.some((each) => each.body.includes('document.changed')))) {
+        if (Date.now() > deadline) throw new Error(`webhooks not sent: ${JSON.stringify(sent)}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    for (const each of sent) expect(await verifyWebhook(each.body, each.signature, secret)).toBe(true);
+    expect(JSON.parse(sent.find((each) => each.body.includes('document.changed'))!.body)).toMatchObject({
+      room: 'hooked',
+      users: [{ id: 'api', name: 'API', role: 'editor' }]
+    });
+  }, 15_000);
 });

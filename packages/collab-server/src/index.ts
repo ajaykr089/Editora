@@ -1,7 +1,12 @@
 export { createToken, decodeToken, verifyToken, roomAllowed, TokenError, ROLES } from './token';
 export type { CollabClaims, CollabRole, CreateTokenOptions, VerifyTokenOptions } from './token';
-export { Room, CLOSE } from './room';
-export type { Connection, PersistedRoom, RoomStorage, RoomLimits, RoomEvents, RoomOptions } from './room';
+export { Room, CLOSE, ChangeRefusedError, VersionConflictError, versionOf } from './room';
+export type { Connection, PersistedRoom, RoomStorage, RoomLimits, RoomEvents, RoomOptions, ListRoomsOptions } from './room';
+export { readDocument, replaceContent, suggestContent, parseContent } from './documents';
+export type { DocumentContent, SuggestionAuthor } from './documents';
+export { verifyWebhook, signWebhook, WEBHOOK_EVENTS } from './webhooks';
+export type { Webhook, WebhookEvent, WebhookEventType, WebhookOptions, WebhookUser, VerifyWebhookOptions } from './webhooks';
+export type { ApiAuthor, StoredDocument, ChangeResult, ChangeOptions, ListResult } from './api';
 export { UpdateGate, DEFAULT_FRAGMENT, DEFAULT_COMMENTS_MAP } from './gate';
 export type { GateOptions, Verdict } from './gate';
 export { memoryStorage, keyValueStorage, postgresStorage, packRoom, unpackRoom, mergeRooms } from './storage';
