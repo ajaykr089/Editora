@@ -40,7 +40,8 @@ Editora is also **young and has a small community**. If you need a decade of bat
 | License of the open-source core | MIT | GPL-2.0-or-later, or commercial | GPL 2+, or commercial | MIT | BSD-3-Clause | MIT |
 | License key needed to self-host | No | [Yes](https://www.tiny.cloud/docs/tinymce/latest/license-key/) (`gpl` or a commercial key) | [Yes](https://ckeditor.com/docs/ckeditor5/latest/getting-started/licensing/license-key-and-activation.html) (`licenseKey: 'GPL'` shows a logo) | No | No | No |
 | Ready-made toolbar and UI | Yes | Yes | Yes | No (headless, you build the UI) | Yes | No (you build the UI) |
-| Comments, track changes, version history | Plugins in the free packages | Premium plugins | Premium features | Paid [platform](https://tiptap.dev) features | Not included | Not included |
+| Comments and track changes | Plugins in the free packages | Premium plugins | Premium features | Paid [platform](https://tiptap.dev) features | Not included | Not included |
+| Version history | Compares two versions; you store them | Premium plugin | Premium feature | Paid platform feature | Not included | Not included |
 | Paid plans start at (billed yearly) | No paid plans | $79 a month, 5,000 editor loads | $144 a month, 5,000 editor loads | $49 a month | No paid plans | No paid plans |
 | Latest version on npm (December 2026) | 1.5 | 8.11 | 49.3 | 3.35 | 2.0.3 (November 2024) | 0.54 |
 | Framework support | Web components core, React wrapper | Official wrappers for several frameworks | Official wrappers for several frameworks | React, Vue and others | Framework-agnostic | React-first |
@@ -56,7 +57,7 @@ Editora is also **young and has a small community**. If you need a decade of bat
 ## When to choose something else
 
 - **You need a deeply customised, schema-driven editor** such as a Notion-style block editor. Tiptap (on ProseMirror) or Lexical give you finer control over the document model.
-- **You need a hosted collaboration service, AI features, or a support contract.** Commercial vendors sell exactly that. Editora's collaboration plugin uses Yjs and you run the sync server yourself, and its [paid help](../support.md#paid-help-for-your-team) comes from one maintainer rather than a support team.
+- **You need a hosted collaboration service, a hosted AI service, or a support contract.** Commercial vendors sell exactly that. Editora's collaboration plugin uses Yjs and you run the sync server yourself, and its [paid help](../support.md#paid-help-for-your-team) comes from one maintainer rather than a support team.
 - **Your risk tolerance is low.** TinyMCE, CKEditor, Quill and ProseMirror-based editors have years of production history and very large user bases. Editora does not yet.
 - **You already depend on one of them happily.** Switching has a cost, and "free" is not a good enough reason on its own.
 

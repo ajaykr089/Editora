@@ -38,7 +38,7 @@ List the plugins you want in `plugins`, separated by spaces: only those load.
 
 Without a `plugins` attribute, the editor loads a small default set: `bold`, `italic`, `underline`, `strikethrough`,
 `clearFormatting`, `heading`, `blockquote`, `list`, `link`, `table` and `history`. A page with nothing but the tag
-loads about 68 KB gzipped of JavaScript. Before `@editora/core` 1.1.0, a bare tag loaded every plugin, about 437 KB.
+loads about 100 KB gzipped of JavaScript (December 2026). Before `@editora/core` 1.1.0, a bare tag loaded every plugin, about 437 KB.
 
 The editor also loads any other plugin the page asks for:
 
