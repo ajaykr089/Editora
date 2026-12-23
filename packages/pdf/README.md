@@ -50,7 +50,8 @@ has, links to places that are not in the document. `unreadable` lists the charac
 file (`missing`, `unshaped`, `reversed`), so you can ask before handing it over.
 
 **Limits.** Scripts that need shaping (Arabic, Devanagari and the other Indic scripts, Thai, Khmer...) are written
-letter by letter, and right-to-left text left to right; both get a warning. OpenType fonts with PostScript outlines
+letter by letter, and right-to-left text left to right; both get a warning. For documents in those scripts, the browser's
+own print dialog (Save as PDF) draws the letters correctly. OpenType fonts with PostScript outlines
 (.otf) are embedded whole rather than cut down. Without font files, text in a named
 font is written in the closest of Helvetica, Times and Courier.
 
@@ -93,6 +94,23 @@ await writePdf(doc, {
   },
 });
 ```
+
+A font for Chinese is megabytes, and most documents do not need one. `load` is asked for more fonts only when the
+document has characters the others cannot show:
+
+```js
+await writePdf(doc, {
+  fonts: {
+    load: ({ scripts }) => {
+      if (scripts.some((script) => ['Han', 'Hiragana', 'Katakana'].includes(script))) return font('/fonts/NotoSansJP-Regular.ttf');
+      if (scripts.includes('Cyrillic') || scripts.includes('Greek')) return font('/fonts/NotoSans-Regular.ttf');
+    },
+  },
+});
+```
+
+The command line looks for a suitable font on the computer by itself and says which it used; `--no-system-fonts` turns
+that off, for a file that must come out the same everywhere.
 
 - Each character uses the first font that has it: the body (or code) font, then the fallbacks in order, then the
   built-in fonts.

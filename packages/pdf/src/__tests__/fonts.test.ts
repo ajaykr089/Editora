@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Block, Doc, Inline } from '../ast.js';
 import { FontSet, type FontFace } from '../fonts.js';
-import { PdfFontError, writePdf } from '../index.js';
+import { fontCovers, PdfFontError, writePdf } from '../index.js';
 import { SfntFont } from '../sfnt.js';
 import { parsePdf } from './parse.js';
 
@@ -43,6 +43,47 @@ function collection(...fonts: Uint8Array[]): Uint8Array {
   });
   return out;
 }
+
+describe('fonts.load', () => {
+  it('is asked for what the other fonts lack, and its font is used', async () => {
+    const asked: unknown[] = [];
+    const load = (missing: unknown) => {
+      asked.push(missing);
+      return katex('Main-Regular');
+    };
+    const { data, warnings } = await writePdf(doc(p(t('Hello Δ and Γ'))), { fonts: { load } });
+    expect(asked).toEqual([{ scripts: ['Greek'], text: 'ΔΓ' }]);
+    expect(warnings).toEqual([]);
+    expect(parsePdf(data).pages[0].text).toContain('Δ');
+  });
+
+  it('is not asked when nothing is missing', async () => {
+    const load = vi.fn();
+    await writePdf(doc(p(t('Plain “text” – café'))), { fonts: { load } });
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('may have nothing to give: the characters are listed as before', async () => {
+    const { unreadable } = await writePdf(doc(p(t('漢字'))), { fonts: { load: async () => undefined } });
+    expect(unreadable.missing).toEqual(['漢', '字']);
+  });
+
+  it('is asked about table cells, code and page headers too', async () => {
+    let text = '';
+    await writePdf(
+      doc({ type: 'table', rows: [{ cells: [{ children: [p(t('Δ'))] }] }] } as Block, p(t('Γ', ['code']))),
+      { header: 'Ω', fonts: { load: (missing) => void (text = missing.text) } },
+    );
+    expect(Array.from(text).sort()).toEqual(['Γ', 'Δ', 'Ω']);
+  });
+});
+
+describe('fontCovers', () => {
+  it('gives the characters the font has, and none for a file that is not a font', () => {
+    expect(fontCovers(katex('Main-Regular'), 'aΔ漢')).toBe('aΔ');
+    expect(fontCovers(new Uint8Array(64), 'a')).toBe('');
+  });
+});
 
 describe('embedded TrueType fonts', () => {
   it('embeds a subset with only the glyphs used, as a Type0 font with a ToUnicode map', async () => {
@@ -136,7 +177,7 @@ describe('OpenType (CFF) fonts', () => {
 describe('fallback fonts', () => {
   it('fills in characters the body font lacks, in the order given, and keeps the standard fonts for the rest', async () => {
     const { data, warnings } = await writePdf(doc(p(t('Café Δ ₹'))), { fonts: { fallback: [katex('Main-Regular')] } });
-    expect(warnings).toEqual(['Characters the fonts cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ₹']);
+    expect(warnings).toEqual(['Characters the fonts cannot show were replaced by "?" (pass a font that has them in fonts.fallback, or fonts.load): ₹']);
     const pdf = parsePdf(data);
     expect(pdf.text).toContain('/BaseFont /Helvetica');
     expect(pdf.pages[0].text).toBe('Café Δ ?');
