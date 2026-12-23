@@ -159,6 +159,7 @@ Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every E
 > ${page("/privacy").description}
 
 - Google Analytics loads only after the visitor accepts. Declining, or sending the Global Privacy Control signal, keeps it off.
+- Cloudflare Web Analytics counts page views on every visit, without cookies.
 - editorakit.dev uses Google AdSense, with a consent message in the EEA, the UK and Switzerland. The docs carry no ads.
 - The full text is on the [privacy page](${SITE_URL}/privacy/).
 `,
