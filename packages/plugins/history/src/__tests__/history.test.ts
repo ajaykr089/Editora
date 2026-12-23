@@ -286,6 +286,21 @@ describe('history: the caret after undo and redo', () => {
     expect(caret()).toEqual({ text: 'Start', offset: 5 });
   });
 
+  it('puts the caret inside the first empty block when no text is left', () => {
+    const undoTo = (html: string, selector: string) => {
+      const after = '<p>Typed</p>';
+      editor.innerHTML = after;
+      recordDomTransaction(editor, html, after);
+      undoDom(editor);
+      expect(editor.innerHTML).toBe(html);
+      const range = window.getSelection()!.getRangeAt(0);
+      expect(range.startContainer).toBe(editor.querySelector(selector));
+      expect(range.startOffset).toBe(0);
+    };
+    undoTo('<p><br></p>', 'p');
+    undoTo('<ul><li><br></li></ul>', 'li');
+  });
+
   it('places the caret in a later paragraph', () => {
     editor.innerHTML = '<p>One</p><p>Two</p>';
     const second = editor.querySelectorAll('p')[1].firstChild as Text;
