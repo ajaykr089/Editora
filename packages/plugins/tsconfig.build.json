@@ -4,6 +4,11 @@
     "baseUrl": ".",
     "paths": {
       "@editora/content-a11y": ["../content-a11y/dist/index.d.ts"],
+      "@editora/docx": ["../docx/dist/index.d.ts"],
+      "@editora/docx/ui": ["../docx/dist/ui.d.ts"],
+      "@editora/pdf": ["../pdf/dist/index.d.ts"],
+      "@editora/pdf/ui": ["../pdf/dist/ui.d.ts"],
+      "@editora/rich-text-convert": ["../rich-text-convert/dist/index.d.ts"],
       "@editora/core": ["../core/index.d.ts"],
       "@editora/light-code-editor": ["../light-code-editor/dist/index.d.ts"],
       "@editora/paste-cleaner": ["../paste-cleaner/dist/index.d.ts"],

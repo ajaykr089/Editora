@@ -12,8 +12,8 @@
     "docx",
     "word",
     "pdf",
-    "mammoth",
-    "jspdf"
+    "docx-import",
+    "docx-export"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -31,10 +31,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "mammoth": "^1.4.21",
-    "docx": "^7.8.2",
-    "jspdf": "^2.5.1",
-    "html2canvas": "^1.4.1"
+    "@editora/docx": "^0.3.0",
+    "@editora/pdf": "^0.1.2",
+    "@editora/rich-text-convert": "^0.3.0"
   },
   "devDependencies": {
     "vite": "^7.3.1",

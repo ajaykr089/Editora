@@ -4,7 +4,7 @@
  * the line width. Words longer than a line are broken between characters.
  */
 
-import type { Inline, Link, Mark } from './ast.js';
+import type { ImageNode, Inline, Link, Mark, TextStyle } from './ast.js';
 import type { FontSet, FontStyle, Segment } from './fonts.js';
 import type { PdfImage } from './image.js';
 import type { StructElem } from './structure.js';
@@ -76,6 +76,8 @@ export interface Fragment {
   style: RunStyle;
   parts: MeasuredSegment[];
   image?: InlineImage;
+  /** Ends in a space widened to justify the line, and the text goes on in the same style after it. */
+  joined?: boolean;
 }
 
 export interface Line {
@@ -108,10 +110,21 @@ export interface ImageLimits {
   height: number;
 }
 
-/** Image size scaled down (never up) to fit the limits. */
-export function fitImage(image: PdfImage, limits: ImageLimits): { width: number; height: number } {
-  const scale = Math.min(1, limits.width / image.width, limits.height / image.height);
-  return { width: image.width * scale, height: image.height * scale };
+const PT_PER_PX = 0.75;
+
+/** The size to draw an image at: the size the document gives it, or its own, scaled down to fit the limits. */
+export function fitImage(image: PdfImage, limits: ImageLimits, node: Pick<ImageNode, 'width' | 'height'> = {}): { width: number; height: number } {
+  const ratio = image.height / image.width;
+  let width: number | undefined;
+  if (typeof node.width === 'number') width = node.width * PT_PER_PX;
+  else if (node.width && Number.isFinite(limits.width)) width = (limits.width * parseFloat(node.width)) / 100;
+  let height = node.height ? node.height * PT_PER_PX : undefined;
+  if (!(width! > 0)) width = undefined;
+  if (!(height! > 0)) height = undefined;
+  width ??= height !== undefined ? height / ratio : image.width;
+  height ??= width * ratio;
+  const scale = Math.min(1, limits.width / width, limits.height / height);
+  return { width: width * scale, height: height * scale };
 }
 
 export interface BaseStyle {
@@ -134,22 +147,32 @@ const WORD_CHAR = /[\p{L}\p{N}]/u;
 const NO_LINE_START = /[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u3009\u300b\u3015\u3017\u3019\u301b\uff5d\uff3d\u301f\u30fc\u30fb\u309d\u309e\u30fd\u30fe\u3005\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6.,!?:;)\]}%\u00bb\u201d\u2019]/;
 const NO_LINE_END = /[\uff08\u300c\u300e\u3010\u3008\u300a\u3014\u3016\u3018\u301a\uff5b\uff3b\u301d([{\u00ab\u201c\u2018]/;
 
-function styleFor(marks: Mark[] | undefined, base: BaseStyle, owner: StructElem, uri: string | undefined, link: boolean): RunStyle {
+/** `#rrggbb` as PDF colour values. */
+export function rgb(hex: string | undefined): RGB | undefined {
+  const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex ?? '');
+  return match ? (match.slice(1).map((part) => parseInt(part, 16) / 255) as RGB) : undefined;
+}
+
+function styleFor(marks: Mark[] | undefined, base: BaseStyle, owner: StructElem, uri: string | undefined, link: boolean, own?: TextStyle, fonts?: FontSet): RunStyle {
   const has = (mark: Mark) => marks?.includes(mark) ?? false;
   const code = has('code');
   const script = has('superscript') ? 1 : has('subscript') ? -1 : 0;
-  const size = base.size * (code ? 0.9 : 1) * (script ? 0.72 : 1);
+  const full = own?.size && own.size > 0 ? own.size : base.size * (code ? 0.9 : 1);
+  const size = full * (script ? 0.72 : 1);
+  const family = own?.font && !code ? fonts?.familyFor(own.font) : undefined;
   const style: RunStyle = {
-    font: { bold: base.bold || has('bold'), italic: base.italic || has('italic'), mono: code },
+    font: { bold: base.bold || has('bold'), italic: base.italic || has('italic'), mono: code, ...(family ? { family } : {}) },
     size,
-    rise: script > 0 ? base.size * 0.34 : script < 0 ? -base.size * 0.18 : 0,
-    lineSize: base.size,
-    color: link ? COLORS.link : base.color,
+    rise: script > 0 ? full * 0.34 : script < 0 ? -full * 0.18 : 0,
+    lineSize: own?.size && own.size > 0 ? full : base.size,
+    color: rgb(own?.color) ?? (link ? COLORS.link : base.color),
     owner,
   };
   if (has('underline') || link) style.underline = true;
   if (has('strike')) style.strike = true;
-  if (has('highlight')) style.background = COLORS.highlight;
+  const background = rgb(own?.background);
+  if (background) style.background = background;
+  else if (has('highlight')) style.background = COLORS.highlight;
   else if (code) style.background = COLORS.codeBackground;
   if (uri) style.uri = uri;
   return style;
@@ -171,9 +194,11 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
     if (node.type === 'image') {
       const image = env.image(node.src);
       if (image) {
-        const size = fitImage(image, limits);
-        const style = styleFor(undefined, base, base.owner, undefined, false);
-        const elem = base.owner.child('Figure', node.alt ? { alt: node.alt } : {});
+        const size = fitImage(image, limits, node);
+        const uri = node.link && env.resolveLink(node.link);
+        const owner = uri ? base.owner.child('Link', { href: uri }) : base.owner;
+        const style = styleFor(undefined, base, owner, uri, false);
+        const elem = owner.child('Figure', node.alt ? { alt: node.alt } : {});
         // An image may start or end a line, even with no space next to it.
         if (items[items.length - 1]?.kind === 'box') items.push({ kind: 'penalty' });
         items.push({ kind: 'box', text: '', style, parts: [], width: size.width, image: { image, width: size.width, height: size.height, elem } });
@@ -194,7 +219,7 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
       if (code?.parent !== parent) code = { parent, elem: parent.child('Code') };
       owner = code.elem;
     } else code = undefined;
-    pushText(items, node.text, styleFor(node.marks, base, owner, link?.uri, !!link), env.fonts, false);
+    pushText(items, node.text, styleFor(node.marks, base, owner, link?.uri, !!link, node.style, env.fonts), env.fonts, false);
   }
   return items;
 }
@@ -283,8 +308,9 @@ const EPSILON = 0.01;
 /**
  * Break items into lines of at most `maxWidth`. In `preserve` mode spaces at
  * the start of a line are kept (code indentation), except after a wrap.
+ * `justify` widens the spaces of every line that was wrapped until it is full.
  */
-export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false): Line[] {
+export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false): Line[] {
   const items = source.slice();
   const lines: Line[] = [];
   let line: Array<{ item: Item; index: number }> = [];
@@ -292,21 +318,23 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
   let breakAt = -1;
   let afterNewline = true;
 
-  const emit = (entries: Array<{ item: Item; index: number }>, hyphen?: RunStyle) => {
+  const emit = (entries: Array<{ item: Item; index: number }>, wrapped: boolean, hyphen?: RunStyle) => {
     const kept = entries.map((entry) => entry.item).filter((item): item is Box | Glue => item.kind === 'box' || item.kind === 'glue');
     while (kept.length && kept[kept.length - 1].kind === 'glue') kept.pop();
     if (hyphen) {
       const parts = measure(fonts, '-', hyphen);
       kept.push({ kind: 'box', text: '-', style: hyphen, parts, width: sum(parts) });
     }
-    lines.push(toLine(kept));
+    const spaces = justify && wrapped ? kept.filter((item) => item.kind === 'glue').length : 0;
+    const spare = maxWidth - kept.reduce((total, item) => total + item.width, 0);
+    lines.push(toLine(kept, spaces && spare > 0 ? spare / spaces : 0));
   };
 
   let index = 0;
   while (index < items.length) {
     const item = items[index];
     if (item.kind === 'newline') {
-      emit(line);
+      emit(line, false);
       line = [];
       width = 0;
       breakAt = -1;
@@ -341,7 +369,7 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     }
     if (breakAt >= 0) {
       const at = line[breakAt];
-      emit(line.slice(0, breakAt), at.item.kind === 'penalty' ? at.item.hyphen : undefined);
+      emit(line.slice(0, breakAt), true, at.item.kind === 'penalty' ? at.item.hyphen : undefined);
       index = at.index + 1;
       line = [];
       width = 0;
@@ -351,7 +379,7 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     }
     // An image is never cut: it starts the next line.
     if (item.image) {
-      emit(line);
+      emit(line, true);
       line = [];
       width = 0;
       breakAt = -1;
@@ -361,9 +389,9 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     // No place to break: cut the word between characters.
     const [first, rest] = splitBox(item, maxWidth - width, fonts);
     if (line.length && width + first.width > maxWidth + EPSILON) {
-      emit(line);
+      emit(line, true);
     } else {
-      emit([...line, { item: first, index }]);
+      emit([...line, { item: first, index }], true);
       if (rest) items[index] = rest;
       else index += 1;
     }
@@ -373,27 +401,35 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     afterNewline = false;
   }
   // A line break at the very end adds no line, as in HTML.
-  if (line.length || lines.length === 0) emit(line);
+  if (line.length || lines.length === 0) emit(line, false);
   return lines;
 }
 
 const sameStyle = (a: RunStyle, b: RunStyle) => a === b;
 
-function toLine(items: Array<Box | Glue>): Line {
+function toLine(items: Array<Box | Glue>, stretch = 0): Line {
   const fragments: Fragment[] = [];
   let x = 0;
+  // After a widened space the text starts at a place of its own.
+  let widened = false;
   for (const item of items) {
     const last = fragments[fragments.length - 1];
     const image = item.kind === 'box' ? item.image : undefined;
+    if (widened && last && !image && sameStyle(last.style, item.style)) last.joined = true;
     if (image) {
       fragments.push({ x, width: item.width, style: item.style, parts: [], image });
-    } else if (last && !last.image && sameStyle(last.style, item.style)) {
+    } else if (last && !last.image && !widened && sameStyle(last.style, item.style)) {
       last.parts = mergeParts(last.parts, item.parts);
       last.width += item.width;
     } else {
       fragments.push({ x, width: item.width, style: item.style, parts: item.parts.slice() });
     }
     x += item.width;
+    widened = stretch > 0 && item.kind === 'glue';
+    if (widened) {
+      fragments[fragments.length - 1].width += stretch;
+      x += stretch;
+    }
   }
   return { fragments, width: x };
 }

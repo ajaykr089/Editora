@@ -13,12 +13,31 @@ export interface Link {
   title?: string;
 }
 
+/** How text looks beyond its marks. Colours are `#rrggbb`, sizes are points. */
+export interface TextStyle {
+  color?: string;
+  background?: string;
+  size?: number;
+  font?: string;
+}
+
+/** A comment on some text: the id of its thread, and of the element that marks the text when that is not `<id>-anchor`. */
+export interface CommentRef {
+  id: string;
+  anchor?: string;
+}
+
+export type Align = 'left' | 'center' | 'right' | 'justify';
+
 export interface TextNode {
   type: 'text';
   text: string;
   marks?: Mark[];
+  style?: TextStyle;
   /** Links are a property of text, so a link can span text with different marks. */
   link?: Link;
+  /** Comments on this text. The comments themselves are kept apart from the document. */
+  comments?: CommentRef[];
 }
 
 export interface BreakNode {
@@ -30,6 +49,12 @@ export interface ImageNode {
   src: string;
   alt?: string;
   title?: string;
+  /** Size to show it at: CSS pixels, or (width only) a percentage of the space it sits in. Left out: its natural size. */
+  width?: number | `${number}%`;
+  height?: number;
+  /** Position on the line, for an image that is a block of its own. */
+  align?: Align;
+  link?: Link;
 }
 
 export type Inline = TextNode | BreakNode | ImageNode;
@@ -37,12 +62,18 @@ export type Inline = TextNode | BreakNode | ImageNode;
 export interface ParagraphNode {
   type: 'paragraph';
   children: Inline[];
+  align?: Align;
+  /** Name that links in the document (`#name`) go to. */
+  id?: string;
 }
 
 export interface HeadingNode {
   type: 'heading';
   level: 1 | 2 | 3 | 4 | 5 | 6;
   children: Inline[];
+  align?: Align;
+  /** Name that links in the document (`#name`) go to. */
+  id?: string;
 }
 
 export interface BlockquoteNode {
@@ -82,12 +113,16 @@ export interface TableCellNode {
   header?: boolean;
   colspan?: number;
   rowspan?: number;
+  /** Fill colour, `#rrggbb`. */
+  background?: string;
   children: Block[];
 }
 
 export interface TableNode {
   type: 'table';
   rows: Array<{ cells: TableCellNode[] }>;
+  /** Column widths in CSS pixels, one per grid column; 0 where it is not known. */
+  widths?: number[];
 }
 
 export type Block = ParagraphNode | HeadingNode | BlockquoteNode | ListNode | CodeNode | RuleNode | PageBreakNode | ImageNode | TableNode;
@@ -113,6 +148,20 @@ export function sortMarks(marks: Mark[]): Mark[] {
 }
 
 const sameLink = (a?: Link, b?: Link) => (a?.href ?? null) === (b?.href ?? null) && (a?.title ?? null) === (b?.title ?? null);
+const STYLE_KEYS = ['color', 'background', 'size', 'font'] as const;
+const sameStyle = (a?: TextStyle, b?: TextStyle) => STYLE_KEYS.every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
+
+/** The style with a fixed key order and nothing empty, or undefined when nothing is left. */
+export function cleanStyle(style?: TextStyle): TextStyle | undefined {
+  const out: TextStyle = {};
+  if (style?.color) out.color = style.color;
+  if (style?.background) out.background = style.background;
+  if (style?.size) out.size = style.size;
+  if (style?.font) out.font = style.font;
+  return Object.keys(out).length ? out : undefined;
+}
+
+const sameComments = (a?: CommentRef[], b?: CommentRef[]) => (a ?? []).map((one) => one.id).join('\n') === (b ?? []).map((one) => one.id).join('\n');
 const sameMarks = (a?: Mark[], b?: Mark[]) => (a ?? []).join() === (b ?? []).join();
 
 /** Merge neighbouring text with the same formatting and drop empty text. */
@@ -122,13 +171,16 @@ export function normalizeInlines(inlines: Inline[]): Inline[] {
     if (node.type === 'text') {
       if (!node.text) continue;
       const previous = out[out.length - 1];
-      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameLink(previous.link, node.link)) {
+      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameStyle(previous.style, node.style) && sameLink(previous.link, node.link) && sameComments(previous.comments, node.comments)) {
         previous.text += node.text;
         continue;
       }
       const copy: TextNode = { type: 'text', text: node.text };
       if (node.marks?.length) copy.marks = sortMarks(node.marks);
+      const style = cleanStyle(node.style);
+      if (style) copy.style = style;
       if (node.link) copy.link = { ...node.link };
+      if (node.comments?.length) copy.comments = node.comments.map(({ id, anchor }) => (anchor && anchor !== `${id}-anchor` ? { id, anchor } : { id }));
       out.push(copy);
     } else {
       out.push({ ...node });
@@ -144,10 +196,18 @@ export function normalize(doc: Doc): Doc {
       case 'paragraph': {
         const children = normalizeInlines(node.children);
         // A paragraph holding only an image is a block image: formats disagree on which they write.
-        return children.length === 1 && children[0].type === 'image' ? block(children[0]) : { type: 'paragraph', children };
+        if (children.length === 1 && children[0].type === 'image') return block(node.align && !children[0].align ? { ...children[0], align: node.align } : children[0]);
+        const copy: ParagraphNode = { type: 'paragraph', children };
+        if (node.align && node.align !== 'left') copy.align = node.align;
+        if (node.id) copy.id = node.id;
+        return copy;
       }
-      case 'heading':
-        return { ...node, children: normalizeInlines(node.children) };
+      case 'heading': {
+        const copy: HeadingNode = { type: 'heading', level: node.level, children: normalizeInlines(node.children) };
+        if (node.align && node.align !== 'left') copy.align = node.align;
+        if (node.id) copy.id = node.id;
+        return copy;
+      }
       case 'blockquote':
         return { type: 'blockquote', children: node.children.map(block) };
       case 'list': {
@@ -159,8 +219,8 @@ export function normalize(doc: Doc): Doc {
         if (node.ordered && node.start !== undefined && node.start !== 1) list.start = node.start;
         return list;
       }
-      case 'table':
-        return {
+      case 'table': {
+        const table: TableNode = {
           type: 'table',
           rows: node.rows.map((row) => ({
             cells: row.cells.map((cell) => {
@@ -168,10 +228,14 @@ export function normalize(doc: Doc): Doc {
               if (cell.header) copy.header = true;
               if (cell.colspan && cell.colspan > 1) copy.colspan = cell.colspan;
               if (cell.rowspan && cell.rowspan > 1) copy.rowspan = cell.rowspan;
+              if (cell.background) copy.background = cell.background;
               return copy;
             }),
           })),
         };
+        if (node.widths?.some((width) => width > 0)) table.widths = [...node.widths];
+        return table;
+      }
       case 'code': {
         const code: CodeNode = { type: 'code', text: node.text };
         if (node.language) code.language = node.language;
@@ -181,6 +245,10 @@ export function normalize(doc: Doc): Doc {
         const image: ImageNode = { type: 'image', src: node.src };
         if (node.alt) image.alt = node.alt;
         if (node.title) image.title = node.title;
+        if (node.width) image.width = node.width;
+        if (node.height) image.height = node.height;
+        if (node.align && node.align !== 'left') image.align = node.align;
+        if (node.link) image.link = { ...node.link };
         return image;
       }
       default:

@@ -10,13 +10,20 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-A Rich Text Editor plugin that provides comprehensive document import and export functionality with **automatic fallback support**.
+Open Word files in the Editora editor, and save the document as Word or PDF.
 
-## Features
+## What it does
 
-- **📥 Word Import**: Import content from Microsoft Word (.docx) files using mammoth
-- **📄 Word Export**: Export editor content to Microsoft Word (.docx) format with API + client-side fallback
-- **📋 PDF Export**: Export editor content to PDF format using jsPDF and html2canvas
+- **Import Word** puts a `.docx` file in the editor: headings, lists, tables with merged cells, links, pictures, colours,
+  sizes, fonts, alignment and comments. It replaces the document, as one step that Undo takes back.
+- **Export Word** writes a `.docx` file with the same things in it.
+- **Export PDF** writes real text, with headings, bookmarks, links, lists, tables and tags for screen readers. It is not a
+  picture of the page.
+
+All of it happens in the browser. Nothing is uploaded, unless you set a server for Word export. The reading and writing is
+done by `@editora/docx` and `@editora/pdf`, which are loaded when they are first needed.
+
+After each import or export a card says what could not be kept, or why it failed.
 
 ## Installation
 
@@ -24,306 +31,98 @@ A Rich Text Editor plugin that provides comprehensive document import and export
 npm install @editora/document-manager
 ```
 
-## Word Export: Smart Fallback System
-
-The Word export feature includes a **smart fallback mechanism** that ensures documents can be exported even when your backend API is unavailable:
-
-### How It Works
-
-1. **Primary Mode (API)**: Attempts to export via your configured backend API for best quality
-2. **Fallback Mode (Client-Side)**: If the API fails or is unavailable, automatically falls back to client-side generation using the `docx` library
-
-### Configuration Options
-
-```tsx
-import React from 'react';
-import { EditoraEditor } from '@editora/react';
-import {
-  DocumentManagerPlugin,
-  setDocumentManagerConfig,
-} from '@editora/plugins';
-
-// Option 1: With API backend + fallback (Recommended for Production)
-setDocumentManagerConfig({
-  apiUrl: 'https://your-api.com',
-  apiEndpoints: {
-    exportWord: '/api/v1/documents/export-word'
-  },
-  headers: {
-    'Authorization': 'Bearer YOUR_TOKEN',
-    'X-API-Key': 'YOUR_API_KEY'
-  },
-  useClientSideFallback: true // Enable fallback (default: true)
-});
-
-// Option 2: Client-side only (No backend required)
-setDocumentManagerConfig({
-  useClientSideFallback: true,
-  apiUrl: '' // Empty URL triggers immediate fallback
-});
-
-// Option 3: API only (No fallback, strict mode)
-setDocumentManagerConfig({
-  apiUrl: 'https://your-api.com',
-  apiEndpoints: {
-    exportWord: '/api/v1/documents/export-word'
-  },
-  useClientSideFallback: false // Disable fallback
-});
-
-const plugins = [
-  // ... other plugins
-  DocumentManagerPlugin()
-];
-
-function App() {
-  return (
-    <EditoraEditor plugins={plugins} />
-  );
-}
-```
-
-### Benefits of Fallback Mode
-
-✅ **Works Offline**: Export documents even when your backend is down or unavailable  
-✅ **No Server Required**: Can work entirely client-side if needed  
-✅ **Graceful Degradation**: Users can still export even if API fails  
-✅ **Automatic**: No user intervention needed when API fails  
-✅ **Zero Downtime**: Continues working during server maintenance  
-
-### Fallback Behavior
-
-When the API export fails (network error, server down, CORS issues, etc.), the plugin will:
-
-1. Log a warning to console: `"API export failed, falling back to client-side generation"`
-2. Automatically generate the .docx file using the `docx` library
-3. Log success message: `"✅ Document exported successfully using client-side generation"`
-4. Download the file normally to the user's computer
-
-### API vs Client-Side Export Comparison
-
-| Feature | API Export (Backend) | Client-Side Export (Fallback) |
-|---------|---------------------|-------------------------------|
-| File Quality | ⭐⭐⭐⭐⭐ Excellent | ⭐⭐⭐ Good |
-| Complex Formatting | ✅ Full CSS support | ⚠️ Basic formatting |
-| Tables | ✅ Advanced tables | ✅ Basic tables |
-| Images | ✅ Full support | ⚠️ Limited support |
-| Lists | ✅ Nested lists | ✅ Basic lists |
-| Custom Styles | ✅ All styles | ⚠️ Common styles only |
-| Headings | ✅ Full support | ✅ Full support |
-| Offline Support | ❌ Requires network | ✅ Works offline |
-| Server Required | ✅ Yes | ❌ No |
-| Processing Speed | Fast (server) | Instant (browser) |
-
-### Configuration Options
-
-```typescript
-interface DocumentManagerConfig {
-  /** Base URL of your document processing API */
-  apiUrl: string;
-  /** API endpoints relative to the base URL */
-  apiEndpoints: {
-    exportWord: string;
-  };
-  /** Optional headers for API requests (e.g., authentication) */
-  headers?: Record<string, string>;
-  /** 
-   * Enable client-side fallback for Word export when API is unavailable
-   * @default true
-   */
-  useClientSideFallback?: boolean;
-}
-```
-
-### Environment-Specific Configuration
-
-With no `apiUrl` set (the default), nothing is sent anywhere: Word export builds the `.docx` file in the browser. Set
-`apiUrl`, here or for all plugins with `setGlobalApiConfig`, to export through your own backend instead; if that request
-fails, `useClientSideFallback` (on by default) still produces the file in the browser. An empty `apiUrl` set on the
-plugin means "no API", even when a global one is configured.
-
-```tsx
-// Development
-setDocumentManagerConfig({
-  apiUrl: 'http://localhost:3001',
-  apiEndpoints: { exportWord: '/api/documents/export-word' },
-  useClientSideFallback: true
-});
-
-// Production
-setDocumentManagerConfig({
-  apiUrl: 'https://api.yourcompany.com',
-  apiEndpoints: { exportWord: '/v2/documents/export-word' },
-  headers: {
-    'Authorization': `Bearer ${process.env.API_TOKEN}`,
-    'X-Tenant-ID': process.env.TENANT_ID
-  },
-  useClientSideFallback: true // Ensure fallback is enabled
-});
-```
+The plugin is in `@editora/plugins` too, and in the web component as `document-manager`.
 
 ## Usage
 
-### Basic Setup
-
 ```tsx
-import React from 'react';
 import { EditoraEditor } from '@editora/react';
-import {
-  DocumentManagerPlugin,
-  DocumentManagerProvider,
-  setDocumentManagerConfig,
-  // ... other plugins
-} from '@editora/plugins';
+import { DocumentManagerPlugin } from '@editora/document-manager';
 
-// Configure API (optional with fallback enabled!)
-setDocumentManagerConfig({
-  apiUrl: 'https://your-api.com',
-  apiEndpoints: { exportWord: '/api/documents/export-word' },
-  useClientSideFallback: true // Works even if API is down
+const plugins = [DocumentManagerPlugin()];
+
+export const App = () => <EditoraEditor plugins={plugins} />;
+```
+
+With options:
+
+```ts
+DocumentManagerPlugin({
+  fileName: 'report',
+  word: { page: 'letter', footer: 'Page {page} of {pages}' },
+  pdf: { page: 'letter', pageNumbers: true },
+  onImport: ({ layout, comments, warnings }) => console.log(layout, comments, warnings),
 });
-
-const plugins = [
-  // ... other plugins
-  DocumentManagerPlugin()
-];
-
-function App() {
-  return (
-    <EditoraEditor plugins={plugins} />
-  );
-}
 ```
 
-### Using the Document Manager Hook
+`setDocumentManagerConfig(options)` sets the same options for every editor on the page; an editor's own come first.
 
-```tsx
-import { useDocumentManager } from '@editora/document-manager';
+## Options
 
-function MyComponent() {
-  const { importFromWord, exportToWord, exportToPdf } = useDocumentManager();
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `fileName` | `string \| (editor) => string` | The first heading, or `document` | Name of the file, without its extension |
+| `word` | Options of `writeDocx`, or a function that returns them | `{ page: 'a4' }` | Page size, margins, header, footer, title, font |
+| `pdf` | Options of `writePdf`, or a function that returns them | `{ page: 'a4' }` | The same, and `fonts` for other scripts |
+| `wordImport` | Options of `readDocx` | `{}` | Where images go, tracked changes, charts |
+| `onImport` | `(result) => void` | | The file, HTML, page layout, comments and warnings |
+| `onExport` | `(result) => void` | | Format, file name and warnings |
+| `labels` | `Partial<DocumentManagerLabels>` | English | The words on the message cards |
+| `apiUrl` | `string` | None | A server that makes the Word file instead of the browser |
+| `apiEndpoints.exportWord` | `string` | `/documents/export-word` | Its path |
+| `headers` | `Record<string, string>` | `{}` | Headers for that request |
+| `useClientSideFallback` | `boolean` | `true` | Make the file in the browser when the server fails or there is none |
 
-  const handleImport = async () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.docx';
-    input.onchange = async (event) => {
-      const file = (event.target as HTMLInputElement).files?.[0];
-      if (file) {
-        try {
-          const htmlContent = await importFromWord(file);
-          // Set content in your editor
-          editor.setContent(htmlContent);
-        } catch (error) {
-          console.error('Import failed:', error);
-        }
-      }
-    };
-    input.click();
-  };
+## Commands
 
-  const handleExportWord = async () => {
-    const htmlContent = editor.getContent();
-    await exportToWord(htmlContent, 'my-document.docx');
-  };
+| Command | Toolbar button | |
+| --- | --- | --- |
+| `importWord` | Import Word | Refused in a read-only editor |
+| `exportWord` | Export Word | Also works in a read-only editor |
+| `exportPdf` | Export PDF | Also works in a read-only editor |
 
-  const handleExportPdf = async () => {
-    const htmlContent = editor.getContent();
-    const editorElement = document.querySelector('[contenteditable]');
-    await exportToPdf(htmlContent, 'my-document.pdf', editorElement);
-  };
+With several editors on the page, each command works on the editor whose button was pressed.
 
-  return (
-    <div>
-      <button onClick={handleImport}>Import Word</button>
-      <button onClick={handleExportWord}>Export Word</button>
-      <button onClick={handleExportPdf}>Export PDF</button>
-    </div>
-  );
-}
+## Fonts for a PDF
+
+```ts
+DocumentManagerPlugin({
+  pdf: async () => ({
+    // Fetched when the first PDF is made. See the @editora/pdf README for families and fallbacks.
+    fonts: { fallback: [new Uint8Array(await (await fetch('/fonts/NotoSans-Regular.ttf')).arrayBuffer())] },
+  }),
+});
 ```
 
-## API Reference
+## Making Word files on a server
 
-### DocumentManagerProvider
+Set `apiUrl` and the plugin sends a `POST` with `{ "htmlContent": "…", "filename": "report.docx" }`, and expects the file as the
+answer. If the request fails, the file is made in the browser and the card says so; with `useClientSideFallback: false` the
+export fails with a message instead. You do not need a server for better files: `@editora/docx` writes the same ones in Node.
 
-Context provider that supplies document management functionality.
-
-```tsx
-<DocumentManagerProvider>
-  <YourEditorComponent />
-</DocumentManagerProvider>
+```ts
+DocumentManagerPlugin({
+  apiUrl: 'https://api.example.com',
+  apiEndpoints: { exportWord: '/documents/export-word' },
+  headers: { Authorization: 'Bearer …' },
+});
 ```
 
-### useDocumentManager Hook
+## Limits
 
-Returns functions for document import/export operations.
-
-```tsx
-const { importFromWord, exportToWord, exportToPdf } = useDocumentManager();
-```
-
-#### Methods
-
-- `importFromWord(file: File): Promise<string>` - Imports content from a Word document
-- `exportToWord(htmlContent: string, filename?: string): Promise<void>` - Exports to Word format
-- `exportToPdf(htmlContent: string, filename?: string, element?: HTMLElement): Promise<void>` - Exports to PDF
-
-### DocumentManagerPlugin
-
-Plugin configuration for the toolbar.
-
-```tsx
-DocumentManagerPlugin(): Plugin
-```
-
-Adds three toolbar buttons:
-- 📥 Import Word
-- 📄 Export Word
-- 📋 Export PDF
-
-## Dependencies
-
-This plugin requires the following dependencies:
-
-- `mammoth`: For Word document import
-- `docx`: For Word document export
-- `jspdf`: For PDF generation
-- `html2canvas`: For high-quality PDF rendering
-
-## Supported Formats
-
-### Word Import
-- Microsoft Word (.docx) files
-- Basic formatting (bold, italic, lists, tables)
-- Images and media (limited support)
-
-### Word Export
-- Converts HTML content to DOCX format
-- Preserves basic formatting
-- Supports paragraphs, tables, and lists
-
-### PDF Export
-- High-quality PDF generation
-- Supports complex layouts and styling
-- Uses html2canvas for accurate rendering
-
-## Limitations
-
-- Word import: Complex formatting may not be perfectly preserved
-- Word export: Advanced features like custom styles are not supported
-- PDF export: Requires DOM element for best results
-
-## Browser Support
-
-- Modern browsers with File API support
-- ES6+ compatible environments
-- React 18+
-
-## Contributing
-
-Contributions are welcome! Please see the main project documentation for contribution guidelines.
+- **PDF and other scripts.** The fonts every PDF reader has hold Western letters only. For Cyrillic, Greek, Chinese,
+  Japanese and Korean, pass a font that has them in `pdf.fonts`. Arabic, Hebrew, Thai and the Indic scripts are not written
+  correctly even with a font. When a PDF would have text that cannot be read, nothing is saved: the person is told which
+  script it is, and can use the browser's own print dialog ("Save as PDF") instead, or download the file anyway.
+- **PDF fonts.** Text in another font is written in the closest standard one, unless you pass font files.
+- **Suggestions** (tracked changes) are written as if they were accepted. **Formulas** are written as text, and **videos and
+  embedded pages** as links. Comments go into Word files, not into PDFs.
+- Paragraph indents and line spacing are not kept, and right-to-left paragraphs start on the left in Word.
+- A Word file's **header and footer** have no place in the editor. `onImport` gets them in `layout`; pass them back in `word`
+  to write them again.
+- Pictures from another site are left out when that site does not allow your page to read them (CORS).
+- Only `.docx` files can be opened, not the older `.doc`, and not files with a password.
 
 ## License
 
-MIT License - see LICENSE file for details.
+MIT

@@ -5,7 +5,7 @@
  * of. Pagination then only has to stack them.
  */
 
-import { inlineText, type Block, type CodeNode, type ImageNode, type Inline, type ListNode } from './ast.js';
+import { inlineText, type Align, type Block, type CodeNode, type ImageNode, type Inline, type ListNode } from './ast.js';
 import type { FontSet } from './fonts.js';
 import type { Canvas } from './render.js';
 import type { Report } from './report.js';
@@ -101,9 +101,9 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   switch (block.type) {
     case 'paragraph':
       // A paragraph holding only an image is a block image (formats disagree on which they write).
-      if (block.children.length === 1 && block.children[0].type === 'image') return blockImage(block.children[0], ctx, env);
+      if (block.children.length === 1 && block.children[0].type === 'image') return blockImage(block.align && !block.children[0].align ? { ...block.children[0], align: block.align } : block.children[0], ctx, env);
       // No space before: a paragraph right after a heading sits close to it, as the heading's own space says.
-      return textBlock(block.children, ctx.parent.child('P'), { size: fontSize, bold: ctx.bold }, ctx, env, 0, ctx.paragraphGap, false);
+      return anchored([block.id], textBlock(block.children, ctx.parent.child('P'), { size: fontSize, bold: ctx.bold }, ctx, env, 0, ctx.paragraphGap, false, block.align));
     case 'heading': {
       const size = fontSize * HEADING_SCALE[block.level - 1];
       const elem = ctx.parent.child(`H${block.level}` as StructType);
@@ -113,19 +113,8 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       let id = base;
       for (let count = 1; env.headings.some((heading) => heading.id === id); count += 1) id = `${base}-${count}`;
       env.headings.push({ id, level: block.level, title });
-      const flow = textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true);
-      const first = flow.findIndex((entry) => entry.kind === 'line');
-      if (first >= 0) {
-        const line = flow[first] as LineBox;
-        flow[first] = {
-          ...line,
-          draw(canvas, top) {
-            canvas.anchor(id, top);
-            line.draw(canvas, top);
-          },
-        };
-      }
-      return flow;
+      const flow = textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true, block.align);
+      return anchored([id, block.id], flow);
     }
     case 'blockquote':
       return blockquote(block.children, ctx, env);
@@ -163,10 +152,11 @@ function textBlock(
   gapBefore: number,
   gapAfter: number,
   keepAll: boolean,
+  align: Align = 'left',
 ): FlowItem[] {
   const limits = { width: ctx.width, height: env.settings.pageHeight * 0.9 };
   const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner }, env, limits);
-  const lines = breakLines(items, ctx.width, env.fonts);
+  const lines = breakLines(items, ctx.width, env.fonts, false, align === 'justify');
   const boxes = lines.map((line, index): LineBox => {
     const size = Math.max(font.size, ...line.fragments.map((fragment) => fragment.style.lineSize));
     let height = size * env.settings.lineHeight;
@@ -178,9 +168,32 @@ function textBlock(
       baseline = image;
     }
     const keep = keepAll || keepLine(index, lines.length);
-    return textLine(line, ctx.x, height, baseline, keep, ctx.frames);
+    return textLine(line, ctx.x + indentFor(align, ctx.width - line.width), height, baseline, keep, ctx.frames);
   });
   return [{ kind: 'gap', size: gapBefore }, ...boxes, { kind: 'gap', size: gapAfter }];
+}
+
+/** How far from the left something starts that leaves `spare` of its line free. */
+function indentFor(align: Align | undefined, spare: number): number {
+  if (spare <= 0) return 0;
+  return align === 'center' ? spare / 2 : align === 'right' ? spare : 0;
+}
+
+/** Makes the first line of a block a place that links in the document can go to. */
+function anchored(ids: Array<string | undefined>, flow: FlowItem[]): FlowItem[] {
+  const names = ids.filter((id): id is string => !!id);
+  const first = flow.findIndex((entry) => entry.kind === 'line');
+  if (first < 0 || !names.length) return flow;
+  const line = flow[first] as LineBox;
+  const copy = flow.slice();
+  copy[first] = {
+    ...line,
+    draw(canvas, top) {
+      for (const id of names) canvas.anchor(id, top);
+      line.draw(canvas, top);
+    },
+  };
+  return copy;
 }
 
 /** Widow and orphan control: a page break needs two lines of a block on each side of it. */
@@ -239,7 +252,7 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
         const y = baseline - fragment.style.rise;
         const thickness = Math.max(0.5, size * 0.05);
         // Trailing spaces are not underlined.
-        const width = fragment.width - trailingSpace(fragment);
+        const width = fragment.width - (fragment.joined ? 0 : trailingSpace(fragment));
         if (fragment.style.underline) canvas.fillRect(x + fragment.x, y + size * 0.1, width, thickness, color);
         if (fragment.style.strike) canvas.fillRect(x + fragment.x, y - size * 0.3, width, thickness, color);
       }
@@ -418,9 +431,11 @@ function blockImage(node: ImageNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     const { fontSize } = env.settings;
     return textBlock([{ type: 'text', text: `[${node.alt}]`, marks: ['italic'] }], ctx.parent.child('P'), { size: fontSize }, ctx, env, ctx.paragraphGap, ctx.paragraphGap, false);
   }
-  const { width, height } = fitImage(image, { width: ctx.width, height: env.settings.pageHeight });
-  const elem = ctx.parent.child('Figure', node.alt ? { alt: node.alt } : {});
-  const { x } = ctx;
+  const { width, height } = fitImage(image, { width: ctx.width, height: env.settings.pageHeight }, node);
+  const uri = node.link && env.resolveLink(node.link);
+  const link = uri ? ctx.parent.child('P').child('Link', { href: uri }) : undefined;
+  const elem = (link ?? ctx.parent).child('Figure', node.alt ? { alt: node.alt } : {});
+  const x = ctx.x + indentFor(node.align, ctx.width - width);
   return [
     { kind: 'gap', size: ctx.paragraphGap },
     {
@@ -431,6 +446,7 @@ function blockImage(node: ImageNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       frames: ctx.frames,
       draw(canvas, top) {
         canvas.tag(elem, undefined, () => canvas.image(image, x, top, width, height));
+        if (link) canvas.link(x, top, width, height, uri!, link);
       },
     },
     { kind: 'gap', size: ctx.paragraphGap },

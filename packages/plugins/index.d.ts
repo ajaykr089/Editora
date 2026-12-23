@@ -5,7 +5,52 @@ export interface ApiConfig {
   headers?: Record<string, string>;
 }
 
-export type DocumentManagerConfig = Record<string, unknown>;
+export interface DocumentManagerLabels {
+  reading: string; making: string; imported: string; saved: string; importFailed: string; exportFailed: string;
+  loadFailed: string; readOnly: string; editorGone: string; noEditor: string; allKept: string; onlyLooks: string;
+  lostOne: string; lostMany: string; replaced: string; undo: string; undone: string; dismiss: string; serverFailed: string;
+  unreadableTitle: string; unreadableText: string; unreadableHelp: string; print: string; downloadAnyway: string;
+}
+
+export interface ImportedWordFile {
+  file: File;
+  /** The HTML that is now in the editor. */
+  html: string;
+  /** Page size, margins, header and footer: give them back in `word` to write them again. */
+  layout: Record<string, unknown>;
+  comments: CommentThread[];
+  /** What could not be kept, in plain sentences. */
+  warnings: string[];
+  editor: HTMLElement;
+}
+
+export interface ExportedFile {
+  format: 'word' | 'pdf';
+  filename: string;
+  warnings: string[];
+  editor: HTMLElement;
+}
+
+export interface DocumentManagerConfig {
+  /** A server that makes the Word file. Without it, files are made in the browser. */
+  apiUrl?: string;
+  apiEndpoints: { exportWord: string };
+  headers?: Record<string, string>;
+  /** Make the Word file in the browser when the server fails or there is none. Default true. */
+  useClientSideFallback?: boolean;
+  /** Name of the file, without its extension. Default: the first heading, or "document". */
+  fileName?: string | ((editor: HTMLElement) => string);
+  /** The options of `writeDocx` in `@editora/docx`. */
+  word?: object | ((editor: HTMLElement) => object | Promise<object>);
+  /** The options of `writePdf` in `@editora/pdf`. */
+  pdf?: object | ((editor: HTMLElement) => object | Promise<object>);
+  /** The options of `readDocx` in `@editora/docx`. */
+  wordImport?: object;
+  onImport?: (result: ImportedWordFile) => void;
+  onExport?: (result: ExportedFile) => void;
+  /** The words on the message cards. */
+  labels?: Partial<DocumentManagerLabels>;
+}
 
 export interface MergeTagItem {
   key?: string;
@@ -1237,7 +1282,7 @@ export function setMediaManagerConfig(config: Partial<MediaManagerConfig>): void
 export function getMediaManagerConfig(): MediaManagerConfig;
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-export function DocumentManagerPlugin(): Plugin;
+export function DocumentManagerPlugin(options?: Partial<DocumentManagerConfig>): Plugin;
 export function setDocumentManagerConfig(config: Partial<DocumentManagerConfig>): void;
 export function getDocumentManagerConfig(): DocumentManagerConfig;
 

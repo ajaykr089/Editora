@@ -30,6 +30,8 @@
       "@editora/ui-svelte/*": ["packages/ui-svelte/src/*"],
       "@editora/performance": ["packages/performance/src/index.ts"],
       "@editora/performance/*": ["packages/performance/src/*"],
+      "@editora/docx/ui": ["packages/docx/src/ui.ts"],
+      "@editora/pdf/ui": ["packages/pdf/src/ui.ts"],
       "@editora/plugins": ["packages/plugins"],
       "@editora/plugins/*": ["packages/plugins/*/src"],
       "@editora/light-code-editor": ["packages/light-code-editor/src/index.ts"],

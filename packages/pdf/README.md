@@ -11,7 +11,7 @@ Portable Text, Editor.js, HTML and Markdown.
 import { writePdf } from '@editora/pdf';
 import { read } from '@editora/rich-text-convert';
 
-const { data, pageCount, pdfua, warnings } = await writePdf(read(editor.getHTML(), 'html'), { title: 'Report', page: 'a4' });
+const { data, pageCount, pdfua, unreadable, warnings } = await writePdf(read(editor.getHTML(), 'html'), { title: 'Report', page: 'a4' });
 download(new Blob([data], { type: 'application/pdf' }), 'report.pdf');
 ```
 
@@ -46,11 +46,13 @@ content out itself, as text.
 - The same input always gives the same bytes, unless you pass `date`.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
-has, links to places that are not headings.
+has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
+file (`missing`, `unshaped`, `reversed`), so you can ask before handing it over.
 
 **Limits.** Scripts that need shaping (Arabic, Devanagari and the other Indic scripts, Thai, Khmer...) are written
 letter by letter, and right-to-left text left to right; both get a warning. OpenType fonts with PostScript outlines
-(.otf) are embedded whole rather than cut down. Text is aligned left.
+(.otf) are embedded whole rather than cut down. Without font files, text in a named
+font is written in the closest of Helvetica, Times and Courier.
 
 ## Export UI
 

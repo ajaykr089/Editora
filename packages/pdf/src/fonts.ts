@@ -18,6 +18,8 @@ export interface FontStyle {
   italic?: boolean;
   /** Monospace (code). */
   mono?: boolean;
+  /** Another standard family than the body's, for text with a font of its own. An embedded body font is used for all text. */
+  family?: StandardFamily;
 }
 
 /** Bold or italic drawn from an upright, regular font, for families without those files. */
@@ -226,6 +228,17 @@ function scriptOf(code: number): (typeof SCRIPTS)[number] | undefined {
   return SCRIPTS.find(([first, last]) => code >= first && code <= last);
 }
 
+/** Fonts that look the same as a standard one, line for line. */
+const SAME_AS_STANDARD = /^(?:arial|helvetica(?: neue)?|times(?: new roman)?|courier(?: new)?|sans-serif|serif|monospace)$/i;
+const MONOSPACE = /mono|courier|consol|menlo|monaco|typewriter|fira code|source code/i;
+const SERIF = /times|georgia|garamond|cambria|palatino|baskerville|bookman|book antiqua|didot|bodoni|caslon|century|constantia|merriweather|playfair|lora|(?:^|[^-\w])serif|roman/i;
+
+/** The standard family closest to a named font. */
+function closestFamily(font: string): StandardFamily {
+  if (MONOSPACE.test(font)) return 'Courier';
+  return SERIF.test(font.replace(/sans[- ]serif/gi, '')) ? 'Times' : 'Helvetica';
+}
+
 export interface Segment {
   face: FontFace;
   text: string;
@@ -238,6 +251,9 @@ export class FontSet {
   /** Scripts written that need shaping, and right-to-left scripts written. */
   readonly needsShaping = new Set<string>();
   readonly rightToLeft = new Set<string>();
+  /** Fonts named in the document that something else was written in. */
+  readonly replaced = new Set<string>();
+  private families: ((family: StandardFamily) => Family) | undefined;
   private body: Family;
   private mono: Family;
   private fallbacks: Family[];
@@ -252,13 +268,26 @@ export class FontSet {
     this.body = options.body ? embeddedFamily(options.body) : standardBody;
     this.mono = options.code ? embeddedFamily(options.code) : standardMono;
     this.fallbacks = (options.fallback ?? []).map((entry) => embeddedFamily(isFamilyFiles(entry) ? entry : { regular: entry }));
+    // With a font of its own the file has every font embedded; the standard ones cannot be.
+    if (!options.body) this.families = (family) => standardFamily(family, standard);
     if (options.body) this.lastBody = standardBody;
     if (options.code) this.lastMono = standardMono;
   }
 
   /** The main face for a style. */
   face(style: FontStyle): FontFace {
+    if (!style.mono && style.family && this.families) return this.families(style.family)(style);
     return (style.mono ? this.mono : this.body)(style);
+  }
+
+  /** The family to write a named font in. */
+  familyFor(font: string): StandardFamily | undefined {
+    if (!this.families) {
+      this.replaced.add(font);
+      return undefined;
+    }
+    if (!SAME_AS_STANDARD.test(font.trim())) this.replaced.add(font);
+    return closestFamily(font);
   }
 
   private chain(style: FontStyle): FontFace[] {

@@ -70,6 +70,17 @@ export interface PdfResult {
   pageCount: number;
   /** Whether the file declares PDF/UA-1 conformance (embedded fonts, a title, alt text for every image). */
   pdfua: boolean;
+  unreadable: UnreadableText;
+}
+
+/** Text that is not in the file as it should be read. Empty lists for a document the fonts can show. */
+export interface UnreadableText {
+  /** Characters no font has, written as "?". */
+  missing: string[];
+  /** Scripts whose letters should join or combine, and do not. */
+  unshaped: string[];
+  /** Right-to-left scripts, written left to right. */
+  reversed: string[];
 }
 
 const PAGES = {
@@ -350,7 +361,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
       if (link.uri.startsWith('#')) {
         const target = findAnchor(link.uri);
         if (!target) {
-          report.warn('Links to places in the document that are not headings are not clickable');
+          report.warn('Links to places that are not headings or paragraphs in the document are not clickable');
           continue;
         }
         action = { S: name('GoTo'), D: destination(target) };
@@ -433,11 +444,14 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     const which = options.fonts ? 'the fonts' : 'the standard PDF fonts';
     report.warn(`Characters ${which} cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ${listMissing(fonts.missing)}`);
   }
+  if (fonts.replaced.size) {
+    report.warn(`Text in ${Array.from(fonts.replaced).join(', ')} was written in ${options.fonts?.body ? 'the body font' : 'the closest standard font'}`);
+  }
   if (fonts.needsShaping.size) {
     report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping, which is not supported yet: letters may not join or combine correctly`);
   }
   if (fonts.rightToLeft.size) {
     report.warn(`Right-to-left text (${Array.from(fonts.rightToLeft).join(', ')}) was written left to right`);
   }
-  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua };
+  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: Array.from(fonts.rightToLeft) } };
 }

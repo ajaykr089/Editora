@@ -13,13 +13,8 @@ export default defineConfig({
     },
     rollupOptions: {
       external: [
-        'react',
-        'react-dom',
         '@editora/core',
-        'mammoth',
-        'docx',
-        'jspdf',
-        'html2canvas'
+        /^@editora\/(?:docx|pdf|rich-text-convert)(?:\/|$)/
       ]
     }
   }
