@@ -52,7 +52,7 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "Is Editora accessible?",
-      a: "The components support keyboard use and are checked with axe in light and dark themes, and the editor ships an accessibility checker plugin for the content people write. PDF export produces tagged, accessible PDF (PDF/UA).",
+      a: "The components support keyboard use and are checked with axe in light and dark themes, and the editor ships an accessibility checker plugin for the content people write. The checker finds common problems, not all of them. PDF export writes tagged PDF, which passes PDF/UA-1 when you give it a font to embed.",
     },
     {
       q: "Can AI coding assistants write Editora code?",

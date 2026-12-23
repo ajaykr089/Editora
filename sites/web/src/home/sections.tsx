@@ -68,7 +68,7 @@ const presets = [
     name: "One at a time",
     path: "@editora/plugins/<name>",
     count: "Any plugin",
-    body: "Import only the plugins you use. Six common ones (bold, italic, headings, lists, links, history) cost 12.5 KB gzipped.",
+    body: "Import only the plugins you use. Six common ones (bold, italic, headings, lists, links, history) cost 20 KB gzipped.",
   },
 ];
 
@@ -168,7 +168,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
     packages: [
       {
         name: "@editora/pdf",
-        body: "Export documents to tagged, accessible PDF (PDF/UA).",
+        body: "Export documents to PDF with real text, tagged for screen readers.",
       },
       {
         name: "@editora/docx",
