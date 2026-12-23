@@ -216,14 +216,24 @@ const style = `
 
   :host([state="error"]) {
     --ui-badge-accent: var(--ui-color-danger, #dc2626);
-    --ui-badge-color: var(--ui-color-danger-text, var(--ui-badge-color-mix));
+    --ui-badge-fill: color-mix(in srgb, var(--ui-badge-accent) 80%, #000000);
+    --ui-badge-on-accent: #ffffff;
     --ui-badge-border: color-mix(in srgb, var(--ui-badge-accent) 46%, var(--ui-color-border, rgba(15, 23, 42, 0.16)));
+  }
+
+  :host([state="error"]:not([variant="solid"])) {
+    --ui-badge-color: var(--ui-color-danger-text, var(--ui-badge-color-mix));
   }
 
   :host([state="success"]) {
     --ui-badge-accent: var(--ui-color-success, #15803d);
-    --ui-badge-color: var(--ui-color-success-text, var(--ui-badge-color-mix));
+    --ui-badge-fill: color-mix(in srgb, var(--ui-badge-accent) 76%, #000000);
+    --ui-badge-on-accent: #ffffff;
     --ui-badge-border: color-mix(in srgb, var(--ui-badge-accent) 46%, var(--ui-color-border, rgba(15, 23, 42, 0.16)));
+  }
+
+  :host([state="success"]:not([variant="solid"])) {
+    --ui-badge-color: var(--ui-color-success-text, var(--ui-badge-color-mix));
   }
 
   :host([state="error"]) .badge,
