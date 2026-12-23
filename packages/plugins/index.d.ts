@@ -1299,7 +1299,7 @@ export interface MediaManagerConfig {
   uploadHandler?: MediaUploadHandler;
   /** Base URL of a REST backend. Without it, and without a provider, files become data URLs. */
   apiUrl?: string;
-  apiEndpoints?: { upload: string; library: string; delete: string };
+  apiEndpoints?: { upload?: string; library?: string; delete?: string };
   /** Extra request headers (authentication). */
   headers?: Record<string, string>;
   /** Send cookies with the upload request. */

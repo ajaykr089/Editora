@@ -12,7 +12,7 @@ import type { MediaManagerConfig } from "./types/media";
  * give it an `uploadHandler`, a complete `provider`, or a REST backend through `setMediaManagerConfig()`.
  */
 
-export const DEFAULT_ENDPOINTS: NonNullable<MediaManagerConfig["apiEndpoints"]> = {
+export const DEFAULT_ENDPOINTS: Required<NonNullable<MediaManagerConfig["apiEndpoints"]>> = {
   upload: "/media/upload",
   library: "/media/library",
   delete: "/media/library",
@@ -122,7 +122,7 @@ export function getApiUrl(
 ): string {
   // `??`, not `||`: an empty apiUrl set on the plugin means "no API" and must not fall back to the global one.
   const apiUrl = config.apiUrl ?? getGlobalApiConfig().apiUrl;
-  return buildApiUrl(apiUrl, (config.apiEndpoints ?? DEFAULT_ENDPOINTS)[endpoint]);
+  return buildApiUrl(apiUrl, config.apiEndpoints?.[endpoint] ?? DEFAULT_ENDPOINTS[endpoint]);
 }
 
 /**
