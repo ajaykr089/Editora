@@ -2,7 +2,9 @@ import { rangeInBlock, readTextBlocks } from '../../shared/blockText';
 import { countWords, findPhrase, readingEase, splitSentences } from './prose';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
-import { mountOverlay } from '../../shared/overlayHost';
+import { keepPanelFocus } from '../../shared/dialogHelpers';
+import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
+import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -95,19 +97,19 @@ interface AuditMetrics {
 }
 
 const defaultLabels: Required<ContentRulesLabels> = {
-  panelTitle: 'Content Rules',
+  panelTitle: 'Content rules',
   panelAriaLabel: 'Content rules panel',
-  runAuditText: 'Run Audit',
-  realtimeOnText: 'Realtime On',
-  realtimeOffText: 'Realtime Off',
+  runAuditText: 'Check now',
+  realtimeOnText: 'Check while typing',
+  realtimeOffText: 'Check while typing',
   closeText: 'Close',
-  noIssuesText: 'No rule violations detected.',
-  summaryPrefix: 'Issues',
-  locateText: 'Locate',
-  bannedWordMessage: 'Banned word found',
-  requiredHeadingMessage: 'Missing required heading',
-  sentenceLengthMessage: 'Sentence is too long',
-  readabilityMessage: 'Readability score is below threshold',
+  noIssuesText: 'The text follows every rule.',
+  summaryPrefix: '',
+  locateText: 'Show in the text',
+  bannedWordMessage: 'Word to avoid',
+  requiredHeadingMessage: 'Missing heading',
+  sentenceLengthMessage: 'Long sentence',
+  readabilityMessage: 'Hard to read',
 };
 
 const optionsByEditor = new EditorOptions<ResolvedContentRulesOptions>();
@@ -129,7 +131,6 @@ let lastActiveEditor: HTMLElement | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 
 function escapeHtml(value: string): string {
   return value
@@ -249,13 +250,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   if (isThemeDarkFromElement(scoped)) return true;
 
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
-}
-
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-content-rules-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-content-rules-theme-dark');
-  }
 }
 
 function getElementFromNode(node: Node | null): HTMLElement | null {
@@ -537,22 +531,6 @@ async function runAudit(editor: HTMLElement, options: ResolvedContentRulesOption
   return issues;
 }
 
-function getSeverityCounts(issues: ContentRuleIssue[]): { error: number; warning: number; info: number } {
-  return issues.reduce(
-    (counts, issue) => {
-      counts[issue.severity] += 1;
-      return counts;
-    },
-    { error: 0, warning: 0, info: 0 },
-  );
-}
-
-function severityLabel(severity: ContentRulesSeverity): string {
-  if (severity === 'error') return 'Error';
-  if (severity === 'warning') return 'Warning';
-  return 'Info';
-}
-
 function setCommandButtonActiveState(editor: HTMLElement, command: string, active: boolean): void {
   const root = resolveToolbarScopeRoot(editor);
   const buttons = Array.from(
@@ -570,25 +548,6 @@ function setCommandButtonActiveState(editor: HTMLElement, command: string, activ
 
 function isPanelVisible(editor: HTMLElement): boolean {
   return panelVisibleByEditor.get(editor) === true;
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const root = resolveEditorRoot(editor);
-  const rootRect = root.getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 360);
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.maxHeight = `${Math.max(220, window.innerHeight - 24)}px`;
-
-  const preferredLeft = Math.max(10, rootRect.right - panelWidth);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(preferredLeft, maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10 - 240, rootRect.top + 10));
-
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
 }
 
 function locateIssue(editor: HTMLElement, issue: ContentRuleIssue): boolean {
@@ -615,7 +574,7 @@ function locateIssue(editor: HTMLElement, issue: ContentRuleIssue): boolean {
   const selection = activeSelection();
   selection?.removeAllRanges();
   selection?.addRange(range.cloneRange());
-  element?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  revealFromPanel(panelByEditor.get(editor), element);
   return true;
 }
 
@@ -631,13 +590,9 @@ function getRealtimeEnabled(editor: HTMLElement, options?: ResolvedContentRulesO
 }
 
 function updateRealtimeButtonText(editor: HTMLElement, panel: HTMLElement, options: ResolvedContentRulesOptions): void {
-  const realtimeButton = panel.querySelector<HTMLButtonElement>('[data-action="toggle-realtime"]');
-  if (!realtimeButton) return;
-
   const enabled = getRealtimeEnabled(editor, options);
-  realtimeButton.textContent = enabled ? options.labels.realtimeOnText : options.labels.realtimeOffText;
-  realtimeButton.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-
+  const { realtimeOnText, realtimeOffText } = options.labels;
+  setSwitch(panel.querySelector<HTMLElement>('[data-action="toggle-realtime"]'), enabled, enabled ? realtimeOnText : realtimeOffText);
   setCommandButtonActiveState(editor, 'toggleContentRulesRealtime', enabled);
 }
 
@@ -656,70 +611,47 @@ function refreshPanel(editor: HTMLElement): void {
     sentenceCount: 0,
   };
 
-  const countEl = panel.querySelector<HTMLElement>('.rte-content-rules-count');
   const summaryEl = panel.querySelector<HTMLElement>('.rte-content-rules-summary');
   const listEl = panel.querySelector<HTMLElement>('.rte-content-rules-list');
-  const liveEl = panel.querySelector<HTMLElement>('.rte-content-rules-live');
+  if (!summaryEl || !listEl) return;
 
-  if (!countEl || !summaryEl || !listEl || !liveEl) return;
-
-  const counts = getSeverityCounts(issues);
-  const total = `${issues.length}${issues.length >= options.maxIssues ? '+' : ''}`;
-  countEl.textContent = total;
-  summaryEl.textContent = `${options.labels.summaryPrefix}: ${total} | Error ${counts.error} | Warning ${counts.warning} | Info ${counts.info} | Readability ${metrics.readabilityScored ? metrics.readabilityScore.toFixed(1) : 'not scored'}`;
-  liveEl.textContent = `${total} issues. ${counts.error} errors, ${counts.warning} warnings, ${counts.info} info.`;
+  const issueText = issueSummary(issues.map((issue) => issue.severity), issues.length >= options.maxIssues);
+  const readability = metrics.readabilityScored ? ` Readability ${Math.round(metrics.readabilityScore)} out of 100.` : metrics.wordCount ? ' Readability is not scored for this text.' : '';
+  const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+  const summary = `${prefix}${issueText}.${readability}`;
+  if (summaryEl.textContent !== summary) summaryEl.textContent = summary;
 
   if (issues.length === 0) {
-    listEl.innerHTML = `<li class="rte-content-rules-empty">${escapeHtml(options.labels.noIssuesText)}</li>`;
+    listEl.innerHTML = `<li class="rte-content-rules-empty rte-ui-empty">${UI_ICONS.check}<strong>${escapeHtml(options.labels.noIssuesText)}</strong></li>`;
     return;
   }
 
-  listEl.innerHTML = issues
+  keepPanelFocus(panel, () => { listEl.innerHTML = issues
     .map((issue) => {
-      const excerpt = issue.excerpt ? `<p class="rte-content-rules-excerpt">${escapeHtml(issue.excerpt)}</p>` : '';
-      const suggestion = issue.suggestion ? `<p class="rte-content-rules-suggestion">${escapeHtml(issue.suggestion)}</p>` : '';
-      // The name starts with the words on the button (axe: label in name), then says what a click does.
-      const locateLabel = `${severityLabel(issue.severity)} ${issue.message}. ${options.labels.locateText}`;
-
+      const more = [issue.excerpt, issue.suggestion].filter((text) => text && text !== issue.message);
       return `
-        <li class="rte-content-rules-item rte-content-rules-item-${issue.severity}">
-          <button
-            type="button"
-            class="rte-content-rules-item-btn"
-            data-action="focus-issue"
-            data-issue-id="${escapeHtml(issue.id)}"
-            data-role="issue-button"
-            aria-label="${escapeHtml(locateLabel)}"
-          >
-            <span class="rte-content-rules-badge">${escapeHtml(severityLabel(issue.severity))}</span>
+        <li class="rte-content-rules-item rte-ui-card">
+          <button type="button" class="rte-ui-card-button" data-action="focus-issue" data-role="issue-button"
+            data-issue-id="${escapeHtml(issue.id)}" title="${escapeHtml(options.labels.locateText)}">
+            ${severityIcon(issue.severity)}
             <span class="rte-content-rules-message">${escapeHtml(issue.message)}</span>
           </button>
-          ${excerpt}
-          ${suggestion}
+          ${more.length ? `<div class="rte-ui-card-more">${more.map((text) => `<p>${escapeHtml(text as string)}</p>`).join('')}</div>` : ''}
         </li>
       `;
     })
-    .join('');
+    .join(''); });
 }
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  setCommandButtonActiveState(editor, 'toggleContentRulesPanel', false);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
   }
-}
-
-function hidePanelsExcept(activeEditor: HTMLElement): void {
-  panelByEditor.forEach((_panel, editor) => {
-    if (editor === activeEditor) return;
-    hidePanel(editor, false);
-  });
 }
 
 function ensurePanel(editor: HTMLElement): HTMLElement {
@@ -732,26 +664,12 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
   panel.innerHTML = `
-    <header class="rte-content-rules-header">
-      <h2 class="rte-content-rules-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-content-rules-icon-btn" data-action="close" aria-label="${escapeHtml(options.labels.closeText)}">✕</button>
-    </header>
-    <div class="rte-content-rules-body">
-      <div class="rte-content-rules-topline">
-        <p class="rte-content-rules-summary" aria-live="polite"></p>
-        <span class="rte-content-rules-count" aria-hidden="true">0</span>
-      </div>
-      <div class="rte-content-rules-controls" role="toolbar" aria-label="Content rules controls">
-        <button type="button" class="rte-content-rules-btn rte-content-rules-btn-primary" data-action="run-audit">${escapeHtml(options.labels.runAuditText)}</button>
-        <button type="button" class="rte-content-rules-btn" data-action="toggle-realtime" aria-pressed="false"></button>
-      </div>
-      <ul class="rte-content-rules-list" role="list" aria-label="Detected content rule issues"></ul>
-      <p class="rte-content-rules-shortcut">Shortcut: Ctrl/Cmd + Alt + Shift + R</p>
-      <span class="rte-content-rules-live" aria-live="polite"></span>
+    <div class="rte-content-rules-body rte-ui-stack">
+      <p class="rte-content-rules-summary rte-ui-summary" aria-live="polite"></p>
+      <button type="button" data-action="toggle-realtime"></button>
+      <ul class="rte-content-rules-list rte-ui-list" role="list" aria-label="${escapeHtml(options.labels.panelTitle)}"></ul>
+      <button type="button" class="rte-ui-button" data-action="run-audit">${escapeHtml(options.labels.runAuditText)}</button>
     </div>
   `;
 
@@ -762,11 +680,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
     const action = actionElement.getAttribute('data-action');
     if (!action) return;
-
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
 
     if (action === 'run-audit') {
       const resolved = optionsByEditor.get(editor) || fallbackOptions || options;
@@ -792,16 +705,10 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
       if (!issue) return;
 
       locateIssue(editor, issue);
-      hidePanel(editor, false);
     }
   });
 
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      hidePanel(editor, true);
-      return;
-    }
 
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 
@@ -818,9 +725,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     focusableIssues[nextIndex].focus();
   });
 
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
-
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
   updateRealtimeButtonText(editor, panel, options);
@@ -830,12 +734,19 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
 function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
-  hidePanelsExcept(editor);
 
-  panel.classList.add('show');
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      setCommandButtonActiveState(editor, 'toggleContentRulesPanel', false);
+    },
+  });
   panelVisibleByEditor.set(editor, true);
-  applyThemeClass(panel, editor);
-  positionPanel(editor, panel);
 
   refreshPanel(editor);
   setCommandButtonActiveState(editor, 'toggleContentRulesPanel', true);
@@ -938,339 +849,6 @@ function ensureStylesInjected(): void {
     ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.content-rules .rte-toolbar-button svg{
       fill: none;
     }
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(360px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #111827;
-      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.25);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 20px 46px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-content-rules-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e5e7eb;
-      background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-content-rules-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-content-rules-icon-btn {
-      width: 34px;
-      height: 34px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-content-rules-icon-btn:hover,
-    .rte-content-rules-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-icon-btn {
-      background: var(--editora-page-content, #0f172a);
-      border-color: var(--editora-page-field-border, #475569);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-icon-btn:hover,
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-content-rules-body {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-content-rules-topline {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .rte-content-rules-summary {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-      flex: 1;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-summary {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-content-rules-count {
-      min-width: 32px;
-      height: 32px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 13px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-count {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-content-rules-controls {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .rte-content-rules-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      height: 34px;
-      padding: 0 10px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rte-content-rules-btn:hover,
-    .rte-content-rules-btn:focus-visible {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      outline: none;
-    }
-
-    .rte-content-rules-btn-primary {
-      border-color: #0284c7;
-      background: #0ea5e9;
-      color: #f8fafc;
-    }
-
-    .rte-content-rules-btn-primary:hover,
-    .rte-content-rules-btn-primary:focus-visible {
-      border-color: #0369a1;
-      background: #0369a1;
-      color: #ffffff;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-btn:hover,
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-btn:focus-visible {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-menu, #1e293b);
-    }
-
-    .rte-content-rules-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: min(55vh, 420px);
-      overflow: auto;
-    }
-
-    .rte-content-rules-item {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px;
-      background: #ffffff;
-    }
-
-    .rte-content-rules-item-error {
-      border-color: #fca5a5;
-      background: #fef2f2;
-    }
-
-    .rte-content-rules-item-warning {
-      border-color: #fcd34d;
-      background: #fffbeb;
-    }
-
-    .rte-content-rules-item-info {
-      border-color: #93c5fd;
-      background: #eff6ff;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-item {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-item-error {
-      border-color: #7f1d1d;
-      background: #2b0b11;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-item-warning {
-      border-color: #78350f;
-      background: #2b1907;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-item-info {
-      border-color: #1d4ed8;
-      background: var(--editora-page-content, #0a162f);
-    }
-
-    .rte-content-rules-item-btn {
-      width: 100%;
-      border: none;
-      background: transparent;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      text-align: left;
-      padding: 0;
-      color: inherit;
-      cursor: pointer;
-    }
-
-    .rte-content-rules-item-btn:focus-visible {
-      outline: 2px solid #0284c7;
-      outline-offset: 3px;
-      border-radius: 6px;
-    }
-
-    .rte-content-rules-badge {
-      flex: 0 0 auto;
-      margin-top: 1px;
-      border-radius: 999px;
-      border: 1px solid currentColor;
-      padding: 1px 8px;
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.3;
-      text-transform: uppercase;
-      opacity: 0.86;
-    }
-
-    .rte-content-rules-message {
-      font-size: 13px;
-      line-height: 1.35;
-      font-weight: 600;
-    }
-
-    .rte-content-rules-excerpt,
-    .rte-content-rules-suggestion {
-      margin: 8px 0 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-excerpt,
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-suggestion {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-content-rules-empty {
-      border: 1px dashed #cbd5e1;
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 13px;
-      color: #475569;
-      background: #f8fafc;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-empty {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-content-rules-shortcut {
-      margin: 2px 0 0;
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .${PANEL_CLASS}.rte-content-rules-theme-dark .rte-content-rules-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-content-rules-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-content-rules-list {
-        max-height: 45vh;
-      }
-    }
   `;
 
   document.head.appendChild(style);
@@ -1302,8 +880,6 @@ function bindGlobalHandlers(options: ResolvedContentRulesOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         updateRealtimeButtonText(editor, panel, optionsByEditor.get(editor) || options);
       }
 
@@ -1367,25 +943,6 @@ function bindGlobalHandlers(options: ResolvedContentRulesOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) {
-          clearDebounceTimer(editor);
-          panel.remove();
-          panelByEditor.delete(editor);
-          panelVisibleByEditor.delete(editor);
-          return;
-        }
-
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
 }
 
 function unbindGlobalHandlers(): void {
@@ -1404,15 +961,7 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
-  panelByEditor.forEach((panel) => {
-    panel.remove();
-  });
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   fallbackOptions = null;
@@ -1442,13 +991,13 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
           },
           {
             id: 'contentRulesAudit',
-            label: 'Run Rules Audit',
+            label: 'Check Content Rules',
             command: 'runContentRulesAudit',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M4 12h4l2 5 4-10 2 5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/></svg>',
           },
           {
             id: 'contentRulesRealtime',
-            label: 'Toggle Realtime Rules',
+            label: 'Check Rules While Typing',
             command: 'toggleContentRulesRealtime',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M12 3v4M12 17v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M3 12h4M17 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/></svg>',
           },
@@ -1588,9 +1137,6 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
 
         const panel = panelByEditor.get(editor);
         if (panel) {
-          panel.setAttribute('aria-label', merged.labels.panelAriaLabel);
-          const title = panel.querySelector<HTMLElement>('.rte-content-rules-title');
-          if (title) title.textContent = merged.labels.panelTitle;
           updateRealtimeButtonText(editor, panel, merged);
           refreshPanel(editor);
         }

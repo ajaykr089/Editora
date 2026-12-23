@@ -150,7 +150,7 @@ describe('two editors', () => {
     expect((await one.scan()).map((finding) => finding.type)).toEqual(['email']);
     expect((await two.scan()).map((finding) => finding.type)).toEqual(['ipv4']);
     two.plugin.commands.togglePIIRedactionPanel(true, two.context);
-    expect(document.querySelector('.rte-pii-redaction-panel.show h2')!.textContent).toBe('Second');
+    expect(two.root.querySelector('.rte-docked-title')!.textContent).toBe('Second');
   });
 
   it('stays out of an editor that does not use it, and of keys pressed outside any editor', async () => {

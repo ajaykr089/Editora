@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
-import { mountOverlay } from '../../shared/overlayHost';
+import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
+import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -147,27 +148,27 @@ interface HeadingPlacementEntry {
 }
 
 const defaultLabels: Required<DocSchemaLabels> = {
-  panelTitle: 'Document Schema',
-  panelAriaLabel: 'Document schema panel',
-  schemaLabel: 'Schema',
-  schemaDescriptionPrefix: 'Description',
-  validateText: 'Run Validation',
-  insertMissingText: 'Insert Missing Sections',
-  realtimeOnText: 'Realtime On',
-  realtimeOffText: 'Realtime Off',
+  panelTitle: 'Document structure',
+  panelAriaLabel: 'Document structure panel',
+  schemaLabel: 'Document type',
+  schemaDescriptionPrefix: '',
+  validateText: 'Check now',
+  insertMissingText: 'Add missing sections',
+  realtimeOnText: 'Check while typing',
+  realtimeOffText: 'Check while typing',
   closeText: 'Close',
-  noIssuesText: 'No schema violations detected.',
-  summaryPrefix: 'Schema',
-  issueListLabel: 'Schema issues',
-  shortcutText: 'Shortcuts: Ctrl/Cmd+Alt+Shift+G (panel), Ctrl/Cmd+Alt+Shift+J (validate)',
-  helperText: 'Choose a schema, validate structure, then insert missing sections safely.',
-  readonlyMessage: 'Editor is read-only. Missing sections cannot be inserted.',
-  defaultPlaceholderText: 'Add section content.',
-  missingSectionMessage: 'Missing required section',
-  duplicateSectionMessage: 'Section appears too many times',
-  outOfOrderMessage: 'Section appears out of required order',
-  unknownHeadingMessage: 'Heading is not part of selected schema',
-  insertedSummaryPrefix: 'Inserted missing sections',
+  noIssuesText: 'Every required section is in place.',
+  summaryPrefix: '',
+  issueListLabel: 'Structure issues',
+  shortcutText: '',
+  helperText: '',
+  readonlyMessage: 'The document is read-only, so sections cannot be added.',
+  defaultPlaceholderText: 'Write this section.',
+  missingSectionMessage: 'Missing section',
+  duplicateSectionMessage: 'Section used too many times',
+  outOfOrderMessage: 'Section out of order',
+  unknownHeadingMessage: 'Heading not part of this document type',
+  insertedSummaryPrefix: 'Added',
 };
 
 const optionsByEditor = new EditorOptions<ResolvedDocSchemaOptions>();
@@ -187,7 +188,6 @@ let lastActiveEditor: HTMLElement | null = null;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 let globalInputHandler: ((event: Event) => void) | null = null;
 let globalKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
-let globalViewportHandler: (() => void) | null = null;
 let globalMutationObserver: MutationObserver | null = null;
 
 function escapeHtml(value: string): string {
@@ -506,13 +506,6 @@ function shouldUseDarkTheme(editor: HTMLElement): boolean {
   return isThemeDarkFromElement(document.documentElement) || isThemeDarkFromElement(document.body);
 }
 
-function applyThemeClass(target: HTMLElement, editor: HTMLElement): void {
-  target.classList.remove('rte-doc-schema-theme-dark');
-  if (shouldUseDarkTheme(editor)) {
-    target.classList.add('rte-doc-schema-theme-dark');
-  }
-}
-
 function mutationTouchesEditorRemoval(records: MutationRecord[]): boolean {
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
@@ -696,21 +689,6 @@ function isPanelVisible(editor: HTMLElement): boolean {
 
 function isEditorReadonly(editor: HTMLElement): boolean {
   return editor.getAttribute('contenteditable') === 'false' || editor.getAttribute('data-readonly') === 'true';
-}
-
-function positionPanel(editor: HTMLElement, panel: HTMLElement): void {
-  if (!panel.classList.contains('show')) return;
-
-  const rect = resolveEditorRoot(editor).getBoundingClientRect();
-  const panelWidth = Math.min(window.innerWidth - 20, 440);
-  const maxLeft = Math.max(10, window.innerWidth - panelWidth - 10);
-  const left = Math.min(Math.max(10, rect.right - panelWidth), maxLeft);
-  const top = Math.max(10, Math.min(window.innerHeight - 10, rect.top + 12));
-
-  panel.style.width = `${panelWidth}px`;
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.maxHeight = `${Math.max(260, window.innerHeight - 20)}px`;
 }
 
 function setPanelLiveMessage(panel: HTMLElement, message: string): void {
@@ -1071,28 +1049,27 @@ function refreshPanel(editor: HTMLElement): void {
   if (schemaDescription) {
     const description = schema?.description || '';
     schemaDescription.textContent = description
-      ? `${options.labels.schemaDescriptionPrefix}: ${description}`
+      ? `${options.labels.schemaDescriptionPrefix ? `${options.labels.schemaDescriptionPrefix}: ` : ''}${description}`
       : '';
     schemaDescription.hidden = !description;
   }
 
   const summary = panel.querySelector<HTMLElement>('.rte-doc-schema-summary');
   if (summary) {
-    const schemaText = schema?.label || 'N/A';
-    const issueCount = state.issues.length;
-    summary.textContent = `${options.labels.summaryPrefix}: ${schemaText} • ${issueCount} issue${
-      issueCount === 1 ? '' : 's'
-    }`;
+    const prefix = options.labels.summaryPrefix ? `${options.labels.summaryPrefix}: ` : '';
+    summary.textContent = `${prefix}${issueSummary(state.issues.map((issue) => issue.severity))}.`;
   }
 
   const helper = panel.querySelector<HTMLElement>('.rte-doc-schema-helper');
   if (helper) {
     helper.textContent = options.labels.helperText;
+    helper.hidden = !options.labels.helperText;
   }
 
   const shortcut = panel.querySelector<HTMLElement>('.rte-doc-schema-shortcut');
   if (shortcut) {
     shortcut.textContent = options.labels.shortcutText;
+    shortcut.hidden = !options.labels.shortcutText;
   }
 
   const runButton = panel.querySelector<HTMLButtonElement>('[data-action="run-validation"]');
@@ -1107,16 +1084,11 @@ function refreshPanel(editor: HTMLElement): void {
     insertButton.disabled = !hasMissing || isEditorReadonly(editor);
   }
 
-  const realtimeButton = panel.querySelector<HTMLButtonElement>('[data-action="toggle-realtime"]');
-  if (realtimeButton) {
-    realtimeButton.textContent = state.realtimeEnabled ? options.labels.realtimeOnText : options.labels.realtimeOffText;
-    realtimeButton.setAttribute('aria-pressed', state.realtimeEnabled ? 'true' : 'false');
-  }
-
-  const closeButton = panel.querySelector<HTMLButtonElement>('[data-action="close"]');
-  if (closeButton) {
-    closeButton.setAttribute('aria-label', options.labels.closeText);
-  }
+  setSwitch(
+    panel.querySelector<HTMLElement>('[data-action="toggle-realtime"]'),
+    state.realtimeEnabled,
+    state.realtimeEnabled ? options.labels.realtimeOnText : options.labels.realtimeOffText,
+  );
 
   const issueList = panel.querySelector<HTMLElement>('.rte-doc-schema-issues');
   const noIssues = panel.querySelector<HTMLElement>('.rte-doc-schema-empty');
@@ -1126,7 +1098,7 @@ function refreshPanel(editor: HTMLElement): void {
       issueList.innerHTML = '';
       if (noIssues) {
         noIssues.hidden = false;
-        noIssues.textContent = options.labels.noIssuesText;
+        noIssues.innerHTML = `${UI_ICONS.check}<strong>${escapeHtml(options.labels.noIssuesText)}</strong>`;
       }
     } else {
       if (noIssues) {
@@ -1135,19 +1107,18 @@ function refreshPanel(editor: HTMLElement): void {
 
       issueList.innerHTML = state.issues
         .map((issue) => {
-          const severityClass =
-            issue.severity === 'error'
-              ? 'error'
-              : issue.severity === 'warning'
-                ? 'warning'
-                : 'info';
           const sectionText = issue.sectionTitle || issue.headingText || '';
+          const text = `<span class="rte-doc-schema-issue-message">${escapeHtml(issue.message)}${
+            sectionText ? `: <strong>${escapeHtml(sectionText)}</strong>` : ''
+          }</span>`;
+          // A missing section has no place in the text to go to.
+          const row = issue.headingText
+            ? `<button type="button" class="rte-ui-card-button" data-action="locate-issue" data-heading="${escapeHtml(issue.headingText)}" title="Show in the text">${severityIcon(issue.severity)}${text}</button>`
+            : `<div class="rte-ui-card-button" style="cursor: default; background: none;">${severityIcon(issue.severity)}${text}</div>`;
           return `
-            <li class="rte-doc-schema-issue ${severityClass}" role="listitem">
-              <p class="rte-doc-schema-issue-message">${escapeHtml(issue.message)}${
-                sectionText ? `: <strong>${escapeHtml(sectionText)}</strong>` : ''
-              }</p>
-              ${issue.suggestion ? `<p class="rte-doc-schema-issue-suggestion">${escapeHtml(issue.suggestion)}</p>` : ''}
+            <li class="rte-doc-schema-issue rte-ui-card" role="listitem">
+              ${row}
+              ${issue.suggestion ? `<div class="rte-ui-card-more"><p>${escapeHtml(issue.suggestion)}</p></div>` : ''}
             </li>
           `;
         })
@@ -1155,16 +1126,13 @@ function refreshPanel(editor: HTMLElement): void {
     }
   }
 
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 }
 
 function hidePanel(editor: HTMLElement, focusEditor = false): void {
   const panel = panelByEditor.get(editor);
-  if (!panel) return;
+  if (!panel || !isPanelVisible(editor)) return;
 
-  panel.classList.remove('show');
-  panelVisibleByEditor.set(editor, false);
-  updateToolbarState(editor);
+  undockPanel(panel);
 
   if (focusEditor) {
     editor.focus({ preventScroll: true });
@@ -1174,17 +1142,20 @@ function hidePanel(editor: HTMLElement, focusEditor = false): void {
 function showPanel(editor: HTMLElement): void {
   const panel = ensurePanel(editor);
 
-  panelByEditor.forEach((_currentPanel, currentEditor) => {
-    if (currentEditor !== editor) {
-      hidePanel(currentEditor, false);
-    }
+  const { labels } = optionsByEditor.get(editor) || fallbackOptions || normalizeOptions();
+  dockPanel({
+    editor,
+    panel,
+    title: labels.panelTitle,
+    closeLabel: `${labels.closeText} ${labels.panelTitle}`,
+    onHidden: () => {
+      panelVisibleByEditor.set(editor, false);
+      updateToolbarState(editor);
+    },
   });
-
-  panel.classList.add('show');
   panelVisibleByEditor.set(editor, true);
 
   refreshPanel(editor);
-  positionPanel(editor, panel);
   updateToolbarState(editor);
 
   const schemaSelect = panel.querySelector<HTMLSelectElement>('[data-field="schema"]');
@@ -1238,8 +1209,8 @@ function runValidation(editor: HTMLElement, reason: string, force: boolean): Doc
   const schema = getSchemaById(options, state.activeSchemaId);
   if (!schema) {
     state.issues = [
-      createIssue('missing-section', 'error', 'No active schema is configured for this editor.', {
-        suggestion: 'Set `defaultSchemaId` or update schema options.',
+      createIssue('missing-section', 'error', 'No document type is set up for this editor', {
+        suggestion: 'Ask whoever set up this editor to add one.',
       }),
     ];
     state.headingCount = 0;
@@ -1278,7 +1249,7 @@ function runValidation(editor: HTMLElement, reason: string, force: boolean): Doc
       panel,
       result.issues.length === 0
         ? options.labels.noIssuesText
-        : `${result.issues.length} issue${result.issues.length === 1 ? '' : 's'} detected.`,
+        : `${issueSummary(result.issues.map((issue) => issue.severity))}.`,
     );
   }
 
@@ -1390,6 +1361,19 @@ function insertMissingSections(editor: HTMLElement): boolean {
   return true;
 }
 
+function locateHeading(editor: HTMLElement, text: string): void {
+  const options = optionsByEditor.get(editor) || fallbackOptions;
+  const plain = options?.normalizeText ?? ((value: string) => value);
+  const heading = Array.from(editor.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')).find(
+    (item) => plain(item.textContent || '') === plain(text),
+  );
+  const selection = activeSelection();
+  if (!heading || !selection) return;
+  editor.focus({ preventScroll: true });
+  selection.selectAllChildren(heading);
+  revealFromPanel(panelByEditor.get(editor), heading);
+}
+
 function ensurePanel(editor: HTMLElement): HTMLElement {
   const existing = panelByEditor.get(editor);
   if (existing) return existing;
@@ -1403,35 +1387,26 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
   const panel = document.createElement('section');
   panel.className = PANEL_CLASS;
   panel.id = panelId;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'false');
-  panel.setAttribute('aria-label', options.labels.panelAriaLabel);
 
   panel.innerHTML = `
-    <header class="rte-doc-schema-header">
-      <h2 class="rte-doc-schema-title">${escapeHtml(options.labels.panelTitle)}</h2>
-      <button type="button" class="rte-doc-schema-icon-btn" data-action="close" aria-label="${escapeHtml(
-        options.labels.closeText,
-      )}">✕</button>
-    </header>
-    <div class="rte-doc-schema-body">
-      <label class="rte-doc-schema-label" for="${escapeHtml(schemaSelectId)}"></label>
-      <select id="${escapeHtml(schemaSelectId)}" class="rte-doc-schema-select" data-field="schema"></select>
-      <p class="rte-doc-schema-description" hidden></p>
-      <p class="rte-doc-schema-summary"></p>
-      <div class="rte-doc-schema-actions">
-        <button type="button" class="rte-doc-schema-btn rte-doc-schema-btn-primary" data-action="run-validation"></button>
-        <button type="button" class="rte-doc-schema-btn" data-action="insert-missing"></button>
-        <button type="button" class="rte-doc-schema-btn" data-action="toggle-realtime" aria-pressed="false"></button>
+    <div class="rte-doc-schema-body rte-ui-stack">
+      <div class="rte-ui-field">
+        <label class="rte-doc-schema-label" for="${escapeHtml(schemaSelectId)}"></label>
+        <select id="${escapeHtml(schemaSelectId)}" class="rte-doc-schema-select rte-ui-input" data-field="schema"></select>
+        <p class="rte-doc-schema-description rte-ui-help" hidden></p>
       </div>
-      <p class="rte-doc-schema-helper"></p>
-      <p class="rte-doc-schema-shortcut"></p>
-      <div class="rte-doc-schema-issues-wrap">
-        <ul class="rte-doc-schema-issues" role="list" tabindex="0" aria-label="${escapeHtml(options.labels.issueListLabel)}"></ul>
-        <p class="rte-doc-schema-empty" hidden></p>
+      <p class="rte-doc-schema-summary rte-ui-summary"></p>
+      <p class="rte-doc-schema-helper rte-ui-help" hidden></p>
+      <p class="rte-doc-schema-shortcut rte-ui-help" hidden></p>
+      <ul class="rte-doc-schema-issues rte-ui-list" role="list" aria-label="${escapeHtml(options.labels.issueListLabel)}"></ul>
+      <p class="rte-doc-schema-empty rte-ui-empty" style="margin: 0;" hidden></p>
+      <div class="rte-ui-row">
+        <button type="button" class="rte-ui-button primary" data-action="insert-missing"></button>
+        <button type="button" class="rte-ui-button" data-action="run-validation"></button>
       </div>
+      <button type="button" data-action="toggle-realtime"></button>
+      <div class="rte-doc-schema-live rte-ui-sr" aria-live="polite" aria-atomic="true"></div>
     </div>
-    <div class="rte-doc-schema-live" aria-live="polite" aria-atomic="true"></div>
   `;
 
   panel.addEventListener('click', (event) => {
@@ -1440,11 +1415,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
     if (!actionEl) return;
 
     const action = actionEl.getAttribute('data-action');
-    if (action === 'close') {
-      hidePanel(editor, true);
-      return;
-    }
-
     if (action === 'run-validation') {
       runValidation(editor, 'panel-button', true);
       return;
@@ -1452,6 +1422,11 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
 
     if (action === 'insert-missing') {
       insertMissingSections(editor);
+      return;
+    }
+
+    if (action === 'locate-issue') {
+      locateHeading(editor, actionEl.getAttribute('data-heading') || '');
       return;
     }
 
@@ -1482,9 +1457,6 @@ function ensurePanel(editor: HTMLElement): HTMLElement {
       hidePanel(editor, true);
     }
   });
-
-  applyThemeClass(panel, editor);
-  mountOverlay(panel);
 
   panelByEditor.set(editor, panel);
   panelVisibleByEditor.set(editor, false);
@@ -1528,8 +1500,6 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
 
       const panel = panelByEditor.get(editor);
       if (panel) {
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
         refreshPanel(editor);
       }
     };
@@ -1595,21 +1565,6 @@ function bindGlobalHandlers(options: ResolvedDocSchemaOptions): void {
     document.addEventListener('keydown', globalKeydownHandler, true);
   }
 
-  if (!globalViewportHandler) {
-    globalViewportHandler = () => {
-      pruneDisconnectedEditors();
-
-      panelByEditor.forEach((panel, editor) => {
-        if (!editor.isConnected || !panel.isConnected) return;
-        applyThemeClass(panel, editor);
-        positionPanel(editor, panel);
-      });
-    };
-
-    window.addEventListener('scroll', globalViewportHandler, true);
-    window.addEventListener('resize', globalViewportHandler);
-  }
-
   if (!globalMutationObserver && typeof MutationObserver !== 'undefined' && document.body) {
     globalMutationObserver = new MutationObserver((records) => {
       if (!mutationTouchesEditorRemoval(records)) return;
@@ -1639,18 +1594,12 @@ function unbindGlobalHandlers(): void {
     globalKeydownHandler = null;
   }
 
-  if (globalViewportHandler) {
-    window.removeEventListener('scroll', globalViewportHandler, true);
-    window.removeEventListener('resize', globalViewportHandler);
-    globalViewportHandler = null;
-  }
-
   if (globalMutationObserver) {
     globalMutationObserver.disconnect();
     globalMutationObserver = null;
   }
 
-  panelByEditor.forEach((panel) => panel.remove());
+  panelByEditor.forEach((panel) => undockPanel(panel));
   panelByEditor.clear();
 
   const editors = Array.from(trackedEditors);
@@ -1722,318 +1671,6 @@ function ensureStylesInjected(): void {
     {
       border-color: #566275;
     }
-    .${PANEL_CLASS} {
-      position: fixed;
-      z-index: 12000;
-      display: none;
-      width: min(440px, calc(100vw - 20px));
-      max-height: calc(100vh - 20px);
-      border: 1px solid #d1d5db;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
-      overflow: hidden;
-    }
-
-    .${PANEL_CLASS}.show {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-      box-shadow: 0 24px 52px rgba(2, 6, 23, 0.68);
-    }
-
-    .rte-doc-schema-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-header {
-      border-color: var(--editora-page-border, #1e293b);
-      background: linear-gradient(180deg, var(--editora-page-content, #111827) 0%, var(--editora-page-content, #0f172a) 100%);
-    }
-
-    .rte-doc-schema-title {
-      margin: 0;
-      font-size: 15px;
-      line-height: 1.2;
-      font-weight: 700;
-    }
-
-    .rte-doc-schema-icon-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      min-height: 34px;
-      width: 34px;
-      background: #ffffff;
-      color: #0f172a;
-      font-size: 16px;
-      line-height: 1;
-      font-weight: 600;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .rte-doc-schema-icon-btn:hover,
-    .rte-doc-schema-icon-btn:focus-visible {
-      outline: none;
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-icon-btn {
-      border-color: var(--editora-page-field-border, #475569);
-      background: var(--editora-page-content, #0f172a);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-icon-btn:hover,
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-icon-btn:focus-visible {
-      border-color: #60a5fa;
-      box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.24);
-    }
-
-    .rte-doc-schema-body {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px;
-      overflow: auto;
-    }
-
-    .rte-doc-schema-label {
-      font-size: 12px;
-      line-height: 1.3;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-label {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-doc-schema-select {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 10px;
-      font-size: 13px;
-      background: #ffffff;
-      color: inherit;
-    }
-
-    .rte-doc-schema-select:focus-visible {
-      border-color: #0f766e;
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
-      outline: none;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-select {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .rte-doc-schema-description,
-    .rte-doc-schema-summary,
-    .rte-doc-schema-helper,
-    .rte-doc-schema-shortcut {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-description,
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-summary,
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-helper,
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-shortcut {
-      color: var(--editora-page-text-muted, #94a3b8);
-    }
-
-    .rte-doc-schema-actions {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .rte-doc-schema-btn {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      min-height: 34px;
-      padding: 0 8px;
-      background: #ffffff;
-      color: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .rte-doc-schema-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .rte-doc-schema-btn-primary {
-      border-color: #0f766e;
-      background: #0f766e;
-      color: #f8fafc;
-    }
-
-    .rte-doc-schema-btn:hover,
-    .rte-doc-schema-btn:focus-visible {
-      border-color: #94a3b8;
-      outline: none;
-    }
-
-    .rte-doc-schema-btn-primary:hover,
-    .rte-doc-schema-btn-primary:focus-visible {
-      border-color: #115e59;
-      background: #115e59;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-btn {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-btn-primary {
-      border-color: #14b8a6;
-      background: #0f766e;
-      color: #f0fdfa;
-    }
-
-    .rte-doc-schema-issues-wrap {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 6px;
-      background: #f8fafc;
-      max-height: min(40vh, 320px);
-      overflow: auto;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issues-wrap {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #0b1220);
-    }
-
-    .rte-doc-schema-issues {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 6px;
-    }
-
-    .rte-doc-schema-issue {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #ffffff;
-      padding: 8px;
-      display: grid;
-      gap: 4px;
-    }
-
-    .rte-doc-schema-issue.error {
-      border-color: #ef4444;
-      background: #fef2f2;
-    }
-
-    .rte-doc-schema-issue.warning {
-      border-color: #f59e0b;
-      background: #fffbeb;
-    }
-
-    .rte-doc-schema-issue.info {
-      border-color: #0ea5e9;
-      background: #f0f9ff;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue {
-      border-color: var(--editora-page-border, #334155);
-      background: var(--editora-page-content, #111827);
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue.error {
-      border-color: rgba(239, 68, 68, 0.7);
-      background: rgba(127, 29, 29, 0.28);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue.warning {
-      border-color: rgba(245, 158, 11, 0.72);
-      background: rgba(120, 53, 15, 0.28);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue.info {
-      border-color: rgba(14, 165, 233, 0.7);
-      background: rgba(7, 89, 133, 0.28);
-    }
-
-    .rte-doc-schema-issue-message,
-    .rte-doc-schema-issue-suggestion {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.35;
-      color: #1f2937;
-    }
-
-    .rte-doc-schema-issue-suggestion {
-      color: #475569;
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue-message {
-      color: var(--editora-page-text, #e2e8f0);
-    }
-
-    .${PANEL_CLASS}.rte-doc-schema-theme-dark .rte-doc-schema-issue-suggestion {
-      color: var(--editora-page-text, #cbd5e1);
-    }
-
-    .rte-doc-schema-empty {
-      margin: 8px;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .rte-doc-schema-live {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      border: 0;
-    }
-
-    @media (max-width: 768px) {
-      .${PANEL_CLASS} {
-        left: 10px !important;
-        right: 10px;
-        top: 10px !important;
-        width: auto !important;
-        max-height: calc(100vh - 20px);
-      }
-
-      .rte-doc-schema-actions {
-        grid-template-columns: 1fr;
-      }
-    }
   `;
 
   document.head.appendChild(style);
@@ -2057,21 +1694,21 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
         items: [
           {
             id: 'toggleDocSchemaPanel',
-            label: 'Document Schema',
+            label: 'Document Structure',
             command: 'toggleDocSchemaPanel',
             shortcut: 'Mod-Alt-Shift-g',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12A1.5 1.5 0 0 1 18 19.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
           },
           {
             id: 'runDocSchemaValidation',
-            label: 'Run Schema Validation',
+            label: 'Check Document Structure',
             command: 'runDocSchemaValidation',
             shortcut: 'Mod-Alt-Shift-j',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M12 3.5 4.5 6.5v5c0 4.8 3.1 8.9 7.5 10 4.4-1.1 7.5-5.2 7.5-10v-5L12 3.5Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12.5 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
           },
           {
             id: 'toggleDocSchemaRealtime',
-            label: 'Toggle Schema Realtime',
+            label: 'Check Structure While Typing',
             command: 'toggleDocSchemaRealtime',
             icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" focusable="false" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 7.5 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.5 19.5H5.5v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>',
           },

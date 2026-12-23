@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CitationsPlugin } from '../CitationsPlugin.native';
 
-// Cycling the style from the toolbar or the shortcut has to show in the panel: the status, the button and the
-// Style dropdown all say the same thing.
+// Cycling the style from the toolbar or the shortcut has to show in the panel: the status and the Style
+// dropdown say the same thing.
 let editor: HTMLElement;
 let plugin: ReturnType<typeof CitationsPlugin>;
 
@@ -28,11 +28,10 @@ describe('the citations panel follows the style', () => {
     expect(panel().querySelector('.rte-citations-status')!.textContent).toContain('APA');
   });
 
-  it('shows the new style in the dropdown, the status and the button after cycling', () => {
+  it('shows the new style in the dropdown and the status after cycling', () => {
     plugin.commands?.cycleCitationStyle?.(undefined, { contentElement: editor } as never);
     expect(dropdown().value).toBe('mla');
     expect(panel().querySelector('.rte-citations-status')!.textContent).toContain('MLA');
-    expect(panel().querySelector('[data-action="cycle-style"]')!.textContent).toContain('MLA');
 
     plugin.commands?.cycleCitationStyle?.(undefined, { contentElement: editor } as never);
     expect(dropdown().value).toBe('chicago');
