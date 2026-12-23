@@ -50,6 +50,14 @@ export const routes: RouteDef[] = [
     load: () => import("./pages/Editor"),
   },
   {
+    path: "/markdown",
+    title: `WYSIWYG Markdown Editor Online, Free${suffix}`,
+    description:
+      "Free, open-source WYSIWYG Markdown editor with live preview. Write online, open a .md file, add tables and LaTeX math, then export to .md, HTML or PDF.",
+    source: "src/pages/Markdown.tsx",
+    load: () => import("./pages/Markdown"),
+  },
+  {
     path: "/themes",
     title: `Theme Builder for React UI and Editor${suffix}`,
     description:

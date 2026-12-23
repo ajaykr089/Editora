@@ -1,0 +1,515 @@
+/* Markdown playground: a bar for documents and export, the editor, and a side panel with checks and outline. */
+.mdp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  --mdp-height: clamp(520px, calc(100dvh - var(--header-h) - 150px), 860px);
+}
+/* A working page: a smaller heading than the other pages, so the editor is on the first screen. */
+.mdp .page-head {
+  padding-block: 32px 0;
+  gap: 10px;
+}
+.mdp .page-head h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+}
+.mdp .page-head .lede {
+  max-width: none;
+  font-size: 16px;
+}
+.mdp-wait {
+  display: grid;
+  place-items: center;
+  /* The bar, the gap under it and the editor, so nothing below moves when they arrive. */
+  height: calc(var(--mdp-height) + 54px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.mdp-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Bar */
+.mdp-bar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.mdp-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mdp-file {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.mdp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 14px/1 var(--f-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mdp-btn:hover {
+  background: var(--sunk);
+}
+.mdp-btn.mdp-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.mdp-btn.mdp-primary:hover {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+.mdp-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-3);
+}
+.mdp-count {
+  font: 500 12px/1 var(--f-mono);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.mdp-name {
+  display: flex;
+  align-items: center;
+  flex: 0 1 260px;
+  min-width: 0;
+  height: 38px;
+  padding-right: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-3);
+  font: 400 14px/1 var(--f-mono);
+}
+.mdp-name:focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+.mdp-name input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.mdp-name input:focus {
+  outline: none;
+}
+.mdp-name input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.mdp-status {
+  color: var(--ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mdp-status[data-state="failed"] {
+  color: var(--delete);
+  font-weight: 600;
+}
+
+/* Menus */
+.mdp-menu {
+  position: relative;
+}
+.mdp-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 32px));
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  /* The site's reduced-motion rule gives everything a very short transition, which would make Menu.tsx
+     measure the panel where it was, not where it is. */
+  transition: none !important;
+}
+.mdp-panel[hidden] {
+  display: none;
+}
+.mdp-panel[data-align="end"] {
+  left: auto;
+  right: 0;
+}
+.mdp-panel ul,
+.mdp-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mdp-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink);
+  font: 500 14px/1.3 var(--f-body);
+  text-align: left;
+  cursor: pointer;
+}
+.mdp-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdp-item small {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.mdp-item:hover,
+.mdp-delete:hover {
+  background: var(--sunk);
+}
+.mdp-item[aria-current] {
+  background: var(--mark-soft);
+}
+.mdp-item[aria-current] small {
+  color: var(--ink-2);
+}
+.mdp-docs li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mdp-docs .mdp-item {
+  flex: 1;
+}
+.mdp-delete {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.mdp-delete:hover {
+  color: var(--delete);
+}
+.mdp-delete svg {
+  width: 16px;
+  height: 16px;
+}
+.mdp-panel :focus-visible,
+.mdp-side button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+/* Messages. Over the page rather than in it, so the editor does not move while someone types. */
+.mdp-notice {
+  position: fixed;
+  z-index: 10000;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(600px, calc(100vw - 32px));
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mdp-notice:empty {
+  visibility: hidden;
+}
+.mdp-notice > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mdp-notice[data-error] {
+  border-color: var(--delete);
+}
+
+/* Editor and side panel */
+.mdp-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 256px;
+  gap: 16px;
+}
+.mdp-stage {
+  position: relative;
+  min-width: 0;
+}
+.mdp-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--link);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  font: 700 var(--t-lg) / 1 var(--f-display);
+  pointer-events: none;
+}
+
+/* The editor wears the site's tokens in both themes. These are the editor theme's public variables. */
+.md-editor.mdp-editor,
+:root .mdp-editor .rte-editor {
+  --rte-color-primary: var(--link);
+  --rte-color-primary-hover: var(--link);
+  --rte-color-text-primary: var(--ink);
+  --rte-color-text-secondary: var(--ink-2);
+  --rte-color-text-muted: var(--ink-3);
+  --rte-color-text-inverse: var(--paper);
+  --rte-color-bg-primary: var(--surface);
+  --rte-color-bg-secondary: var(--surface);
+  --rte-color-bg-tertiary: var(--sunk);
+  --rte-color-bg-hover: var(--sunk);
+  --rte-color-bg-active: var(--mark-soft);
+  --rte-color-border: var(--line);
+  --rte-color-border-light: var(--line);
+  --rte-color-border-focus: var(--link);
+}
+.md-editor.mdp-editor {
+  border-radius: var(--r-lg);
+  font-family: var(--f-body);
+}
+.md-editor.mdp-editor[data-fullscreen] {
+  border-radius: 0;
+}
+.mdp-editor svg {
+  max-width: none;
+}
+
+/* Rich text draws its code blocks with inline light colours. */
+:root[data-theme="dark"] .mdp-editor .rte-content pre {
+  background: var(--sunk) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--ink) !important;
+}
+
+/* The code editor sets its own palette inline; only !important wins over that. */
+.mdp-editor .md-source-editor {
+  --editor-background: var(--surface) !important;
+  --editor-foreground: var(--ink) !important;
+  --editor-gutter-background: var(--surface) !important;
+  --editor-gutter-foreground: var(--ink-3) !important;
+  --editor-gutter-border: var(--line) !important;
+  --editor-surface: var(--surface) !important;
+  --editor-surface-hover: var(--sunk) !important;
+  --editor-border-strong: var(--line-strong) !important;
+}
+
+.mdp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: var(--mdp-height);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--sunk);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mdp-side section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+}
+.mdp-side section > ul {
+  width: 100%;
+}
+.mdp-side h2 {
+  font: 700 15px/1.2 var(--f-display);
+}
+.mdp-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.mdp-facts dt {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.mdp-facts dd {
+  margin: 2px 0 0;
+  font: 500 15px/1.2 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+.mdp-quiet {
+  color: var(--ink-2);
+}
+.mdp-problems button,
+.mdp-outline button {
+  display: block;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mdp-problems button:hover,
+.mdp-outline button:hover {
+  background: var(--surface);
+}
+.mdp-problems b {
+  display: block;
+  color: var(--delete);
+  font: 500 12.5px/1.4 var(--f-mono);
+}
+.mdp-outline [data-level="1"] button {
+  font-weight: 600;
+}
+.mdp-outline [data-level="3"] button {
+  padding-left: 22px;
+}
+.mdp-outline [data-level="4"] button,
+.mdp-outline [data-level="5"] button,
+.mdp-outline [data-level="6"] button {
+  padding-left: 36px;
+}
+
+/* Below the editor */
+.mdp-about {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 36px;
+}
+.mdp-about > div:first-child {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 14px;
+}
+.mdp-about h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+}
+.mdp-about p,
+.mdp-about li {
+  color: var(--ink-2);
+}
+.mdp-about ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+.mdp-faq {
+  margin-top: 36px;
+}
+.mdp-faq h2 {
+  font-size: var(--t-lg);
+  font-weight: 800;
+}
+.mdp-faq dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+  margin: 20px 0 0;
+}
+.mdp-faq dt {
+  font: 700 var(--t-md) / 1.3 var(--f-display);
+}
+.mdp-faq dd {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
+
+@media (max-width: 1100px) {
+  .mdp-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mdp-side {
+    height: auto;
+    max-height: 420px;
+  }
+}
+@media (max-width: 860px) {
+  .mdp-about,
+  .mdp-faq dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mdp-name {
+    flex: 1 1 200px;
+  }
+}
+@media (max-width: 560px) {
+  .mdp-group {
+    width: 100%;
+  }
+  .mdp-group > .mdp-btn,
+  .mdp-group > .mdp-menu {
+    flex: 1 1 auto;
+  }
+  .mdp-group .mdp-menu > .mdp-btn,
+  .mdp-group > .mdp-btn {
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+  .mdp-group .mdp-menu > .mdp-btn {
+    width: 100%;
+  }
+  /* iOS zooms the page when a field with smaller text takes the focus. */
+  .mdp-name {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+@media print {
+  .mdp-notice {
+    display: none;
+  }
+}
