@@ -146,6 +146,14 @@ Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every E
 
 [Theming guide](${docs("guide/theming")})
 `,
+  "/support": `# ${page("/support").title}
+
+> ${page("/support").description}
+
+- Questions: [GitHub Discussions](${GITHUB_URL}/discussions). Bugs: [GitHub issues](${GITHUB_URL}/issues). Both are free.
+- Security problems: [report them privately](${GITHUB_URL}/security/advisories/new).
+- Paid help (integration, migration, custom plugins and components, priority support) is quoted per job. The [support page](${SITE_URL}/support/) has the address to write to.
+`,
 };
 for (const [path, md] of Object.entries(pages)) {
   writeFileSync(
@@ -168,6 +176,7 @@ Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora
 - [Blocks](${mdUrl("/blocks")}): page sections and admin templates to copy
 - [Editor playground](${mdUrl("/editor")}): plugin presets with measured sizes
 - [Theme builder](${mdUrl("/themes")}): how themes work
+- [Support](${mdUrl("/support")}): free help and paid work
 
 ## Docs
 
