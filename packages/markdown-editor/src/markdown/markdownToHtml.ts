@@ -4,6 +4,7 @@ import { sanitizeHTML } from '@editora/core';
 import { frontMatterText, splitFrontMatter } from './frontMatter';
 import { escapeHtml, highlightCode } from './highlight';
 import { mathExtension, restoreMath, withMathRenderer, type MathRenderer } from './math';
+import { richFootnotes } from './richFootnotes';
 
 /** First word of a fence info string, reduced to characters that are safe inside a class name. */
 const languageOf = (info?: string): string =>
@@ -59,14 +60,24 @@ const parseWithLines = (tokens: Token[], options?: MarkedOptions): string => {
   return html;
 };
 
-const createPreviewMarked = (labels: PreviewLabels, math: boolean) =>
-  new Marked(
+const createPreviewMarked = (labels: PreviewLabels, math: boolean) => {
+  // marked's own token walk copies a growing list for every token, which froze a long document for a second. The
+  // footnotes extension only looks at the top-level tokens (it moves the notes to the end), so it is given those.
+  const { walkTokens: placeFootnotes, ...footnotes } = markedFootnote({
+    description: labels.footnotes,
+    backRefLabel: labels.backToReference,
+  });
+  const parse = (tokens: Token[], options?: MarkedOptions): string => {
+    for (const token of [...tokens]) void placeFootnotes?.(token);
+    return parseWithLines(tokens, options);
+  };
+  return new Marked(
     {
       gfm: true,
       breaks: true,
       hooks: {
         provideParser() {
-          return this.block ? parseWithLines : Parser.parseInline;
+          return this.block ? parse : Parser.parseInline;
         },
       },
       renderer: {
@@ -91,10 +102,11 @@ const createPreviewMarked = (labels: PreviewLabels, math: boolean) =>
         },
       },
     },
-    markedFootnote({ description: labels.footnotes, backRefLabel: labels.backToReference }),
+    footnotes,
     // Only when asked for: otherwise a dollar sign is just a dollar sign, as it always was.
     ...(math ? [mathExtension()] : []),
   );
+};
 
 // One instance per set of labels: an instance is cheap but not free, and there are rarely more than one.
 const previewInstances = new Map<string, Marked>();
@@ -130,39 +142,47 @@ const paragraphLead = (content: string): string => {
   return `${lead ? `<p>${lead}</p>` : ''}${rest}`;
 };
 
-const editorMarked = new Marked({
-  gfm: true,
-  breaks: true,
-  renderer: {
-    // The editor's code-sample plugin owns code blocks (edited through its dialog), so fences load
-    // as the markup it creates and recognises.
-    code({ text, lang }) {
-      const language = languageOf(lang) || 'plaintext';
-      return (
-        `<pre class="rte-code-block" data-type="code-block" data-lang="${language}" contenteditable="false" ` +
-        `tabindex="0" role="group" aria-label="Code sample (${language}). Press Enter to edit." style="${CODE_BLOCK_STYLE}">` +
-        `<code class="language-${language}" style="${CODE_STYLE}">${escapeHtml(text)}</code></pre>\n`
-      );
+const createEditorMarked = (math: boolean) =>
+  new Marked(
+    {
+      gfm: true,
+      breaks: true,
+      renderer: {
+        // The editor's code-sample plugin owns code blocks (edited through its dialog), so fences load
+        // as the markup it creates and recognises.
+        code({ text, lang }) {
+          const language = languageOf(lang) || 'plaintext';
+          return (
+            `<pre class="rte-code-block" data-type="code-block" data-lang="${language}" contenteditable="false" ` +
+            `tabindex="0" role="group" aria-label="Code sample (${language}). Press Enter to edit." style="${CODE_BLOCK_STYLE}">` +
+            `<code class="language-${language}" style="${CODE_STYLE}">${escapeHtml(text)}</code></pre>\n`
+          );
+        },
+        // Task lists load as the checklist plugin's own structure so its checkboxes work.
+        list(token) {
+          const body = token.items.map((item) => this.listitem(item)).join('');
+          if (token.items.length > 0 && token.items.every((item) => item.task)) {
+            return `<ul data-type="checklist">\n${body}</ul>\n`;
+          }
+          const tag = token.ordered ? 'ol' : 'ul';
+          const start = token.ordered && token.start !== '' && token.start !== 1 ? ` start="${token.start}"` : '';
+          return `<${tag}${start}>\n${body}</${tag}>\n`;
+        },
+        listitem(item) {
+          const content = this.parser.parse(item.tokens, !!item.loose);
+          if (item.task) {
+            return `<li data-type="checklist-item" data-checked="${item.checked ? 'true' : 'false'}">${paragraphLead(content)}</li>\n`;
+          }
+          return `<li>${content}</li>\n`;
+        },
+      },
     },
-    // Task lists load as the checklist plugin's own structure so its checkboxes work.
-    list(token) {
-      const body = token.items.map((item) => this.listitem(item)).join('');
-      if (token.items.length > 0 && token.items.every((item) => item.task)) {
-        return `<ul data-type="checklist">\n${body}</ul>\n`;
-      }
-      const tag = token.ordered ? 'ol' : 'ul';
-      const start = token.ordered && token.start !== '' && token.start !== 1 ? ` start="${token.start}"` : '';
-      return `<${tag}${start}>\n${body}</${tag}>\n`;
-    },
-    listitem(item) {
-      const content = this.parser.parse(item.tokens, !!item.loose);
-      if (item.task) {
-        return `<li data-type="checklist-item" data-checked="${item.checked ? 'true' : 'false'}">${paragraphLead(content)}</li>\n`;
-      }
-      return `<li>${content}</li>\n`;
-    },
-  },
-});
+    richFootnotes(),
+    ...(math ? [mathExtension(true)] : []),
+  );
+
+const editorMarked = createEditorMarked(false);
+const editorMathMarked = createEditorMarked(true);
 
 // ---------------------------------------------------------------------------------------------
 
@@ -213,6 +233,16 @@ export const markdownToPreviewHtml = (markdown: string, options: PreviewOptions 
   return frontMatterBlock(frontMatter, labels.frontMatter) + html;
 };
 
-/** The front matter is not part of what the rich pane shows or edits; see `joinFrontMatter`. */
-export const markdownToEditorHtml = (markdown: string): string =>
-  sanitize(editorMarked.parse(splitFrontMatter(markdown).body, { async: false }) as string);
+/**
+ * The front matter is not part of what the rich pane shows or edits; see `joinFrontMatter`. With a math
+ * renderer, formulas are shown typeset; `htmlToMarkdown` writes them back as they were.
+ */
+export const markdownToEditorHtml = (markdown: string, renderMath?: MathRenderer): string => {
+  if (!hasDom()) return '';
+  const { body } = splitFrontMatter(markdown);
+  if (!renderMath) return sanitize(editorMarked.parse(body, { async: false }) as string);
+  const { result, formulas } = withMathRenderer(renderMath, () => editorMathMarked.parse(body, { async: false }) as string);
+  const html = restoreMath(sanitize(result), formulas);
+  // Nothing can be typed after a formula that ends the document unless there is a paragraph to type in.
+  return /<\/(?:div|pre)>\s*$/.test(html) && /md-math-display/.test(html) ? `${html}<p><br></p>` : html;
+};

@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => ({ instances: [] as any[] }));
 
 vi.mock('@editora/light-code-editor', async () => {
   const { positionToOffset } = await import('../source/commands');
+  const { TextModel: RealTextModel } = await vi.importActual<typeof import('@editora/light-code-editor')>('@editora/light-code-editor');
 
   class FakeEditor {
     surface: HTMLElement;
@@ -79,6 +80,9 @@ vi.mock('@editora/light-code-editor', async () => {
       this.replaceCalls.push({ from, to, text });
       this.text = this.text.slice(0, from) + text + this.text.slice(to);
       this.emit('change', [{ text }]);
+    }
+    getTextModel() {
+      return new RealTextModel(this.text);
     }
     getCursor() {
       return { position: { line: 0, column: 0 } };
@@ -773,6 +777,31 @@ describe('SourceEditor', () => {
 
       act(() => editor().userTypes('one'));
       expect(bar()).toContain('1 words');
+    });
+
+    it('counts the words of a long text when the typing pauses, and everything else at once', () => {
+      vi.useFakeTimers();
+      try {
+        const long = 'word '.repeat(5_000);
+        render({ value: long });
+        const bar = () => host.querySelector('.editora-statusbar')!.textContent!;
+        expect(bar()).toContain('5000 words');
+
+        act(() => editor().userTypes(`${long}more `));
+        act(() => vi.advanceTimersByTime(150));
+        act(() => editor().userTypes(`${long}more text`));
+        act(() => vi.advanceTimersByTime(150));
+        expect(bar()).toContain('5000 words');
+        expect(bar()).toContain('25009 chars');
+        act(() => vi.advanceTimersByTime(50));
+        expect(bar()).toContain('5002 words');
+
+        act(() => editor().userTypes(`${long}more text again`));
+        act(() => root.render(<div />));
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

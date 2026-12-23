@@ -58,7 +58,7 @@ const [value, setValue] = useState('# Hello');
 | `height` | `number \| string` | | Fixes the height (a number is px, a string any CSS length). Each pane then scrolls inside the editor. Without it the editor grows with its text. |
 | `syncScroll` | `boolean` | `true` | In split view, scroll the source and the preview together. Needs a `height` (or fullscreen), since only then do the panes scroll. |
 | `minHeight` | `number` | `220` | Minimum height, in px, of each pane's content area. |
-| `renderMath` | `(tex, displayMode) => string` | | Turns on math in the preview (see [Math](#math)). |
+| `renderMath` | `(tex, displayMode) => string` | | Turns on math in the preview and the rich-text surface (see [Math](#math)). |
 | `labels` | `Partial<MarkdownEditorLabels>` | English | Any of the text the editor shows, to translate it (see [Labels](#labels)). |
 | `className` | `string` | | Added to the root element. |
 
@@ -91,9 +91,16 @@ is stable after that. These constructs round-trip without loss: headings, paragr
 italic, strikethrough, inline code, links (with titles), images, bullet / ordered (with start number) / nested /
 task lists, blockquotes, fenced code (with language), tables (with alignment) and horizontal rules. Underline and
 super/subscript have no markdown syntax, so they are kept as inline HTML (`<u>`, `<sup>`, `<sub>`); other raw HTML
-is sanitised and not preserved. Front matter is kept untouched. Footnotes and math are not understood by the rich
-surface (they would be rewritten as plain text), so use the source editor for documents that have them. Switching
-between the two keeps the text, and changes it only if you edit while in rich text.
+is sanitised and not preserved. Front matter is kept untouched.
+
+- **Footnotes** keep their place: a reference is a small marker that is deleted as one character, and a note is an
+  indented block whose text is edited like any other. `[^1]` typed as text is a reference if there is a note for it;
+  a new note is written in the source editor.
+- **Math**, when `renderMath` is set, is shown typeset. A formula is one piece: it can be deleted or moved past, and
+  is written back exactly as it was. A formula typed as text (`$x^2$`) is one too. To change a formula, delete it and
+  type it again, or switch to the source editor. Without `renderMath`, TeX is treated as ordinary text.
+
+Switching between the two surfaces keeps the text, and changes it only if you edit while in rich text.
 
 Views: **Edit**, **Split** and **Preview**. Switching keeps the editor mounted, so undo history and selection
 survive. The header also has a **fullscreen** button: the editor fills the window, the page behind it does not

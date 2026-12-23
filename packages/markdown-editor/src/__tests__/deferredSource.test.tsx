@@ -7,6 +7,7 @@ import {
   DEFER_FROM,
   MAX_LAG,
   MAX_WAIT,
+  maxWait,
   MIN_LAG,
   previewLag,
   useDeferredSource,
@@ -122,6 +123,11 @@ describe('useDeferredSource', () => {
     expect(shown()).toBe('a1');
     wait(100);
     expect(shown()).toMatch(/^t\d$/);
+  });
+
+  it('refreshes less often during typing when a build is slow', () => {
+    expect(maxWait(100)).toBe(MAX_WAIT);
+    expect(maxWait(900)).toBe(9_000);
   });
 
   it('is current whenever nobody is typing beside the preview', () => {

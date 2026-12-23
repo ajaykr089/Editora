@@ -21,6 +21,8 @@ import type { MarkdownCommand } from '../source/commands';
 import { SourceEditor, type ScrollInfo, type SourceEditorHandle } from '../source/SourceEditor';
 import type { MathRenderer } from '../markdown/math';
 import { resolveLabels, type MarkdownEditorLabelsInput } from './labels';
+import { copyRichSelection } from './copyRich';
+import { useScrollableCode } from './scrollableCode';
 import { lineForPreviewTop, previewTopForLine, type Anchor } from './scrollSync';
 import { MARKDOWN_EDITOR_CSS } from './styles';
 
@@ -55,7 +57,8 @@ export interface MarkdownEditorProps {
    * `(tex, displayMode) => katex.renderToString(tex, { displayMode, output: 'html', throwOnError: false })`.
    * Its HTML goes through the same sanitiser as the rest of the preview, which keeps KaTeX's `output: 'html'`
    * (not MathML or SVG). Without it, `$` is an ordinary character. Give it a stable identity (define it outside
-   * the component, or memoise it): the preview is rendered again when it changes. Not used by the rich surface.
+   * the component, or memoise it): the preview is rendered again when it changes. The rich surface shows formulas
+   * typeset too, and keeps them as they were written.
    */
   renderMath?: MathRenderer;
   /** Replaces any of the text the editor shows or announces, to translate it. See `MarkdownEditorLabels`. */
@@ -215,7 +218,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     buildMs.current = clock.now() - started;
     return html;
   }, [previewSource, visibleMode, instanceId, text.frontMatter, text.footnotes, text.backToReference, text.taskDone, text.taskTodo, renderMath]);
-  const editorHtml = useMemo(() => (rich ? markdownToEditorHtml(currentValue) : ''), [currentValue, rich]);
 
   // The rich editor is remounted to load markdown that changed from outside (the `value` prop). It used
   // to be keyed on the markdown itself, so every keystroke - which round-trips through onChange -
@@ -223,6 +225,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   // from what the editor itself last reported. (The source editor takes new values without remounting.)
   const lastEditorValue = useRef(currentValue);
   const [editorKey, setEditorKey] = useState(0);
+  // Read by the rich editor when it is mounted, so it is made then and not again on every keystroke.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const editorHtml = useMemo(() => (rich ? markdownToEditorHtml(currentValue, renderMath) : ''), [rich, editorKey]);
   useEffect(() => {
     if (!rich || currentValue === lastEditorValue.current) {
       lastEditorValue.current = currentValue;
@@ -231,6 +236,20 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     lastEditorValue.current = currentValue;
     setEditorKey((key) => key + 1);
   }, [currentValue, rich]);
+
+  // A page may load its typesetter after the editor. The document is then loaded again, so its formulas are
+  // read as formulas, but not once it has been edited: that would take the cursor and the undo history.
+  const math = renderMath !== undefined;
+  const loaded = useRef({ math, edited: false });
+  useEffect(() => {
+    loaded.current = { math, edited: false };
+    // `math` is what the editor was mounted with; later changes to it are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rich, editorKey]);
+  useEffect(() => {
+    if (!rich || loaded.current.math === math || loaded.current.edited) return;
+    if (valueRef.current.includes('$')) setEditorKey((key) => key + 1);
+  }, [math, rich]);
 
   useEffect(() => {
     setActiveMode(mode);
@@ -247,7 +266,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   const handleRichChange = (html: string) => {
     // The rich pane does not show the front matter (see markdownToEditorHtml), so it is put back.
-    const markdown = joinFrontMatter(splitFrontMatter(valueRef.current).frontMatter, htmlToMarkdown(html));
+    const markdown = joinFrontMatter(splitFrontMatter(valueRef.current).frontMatter, htmlToMarkdown(html, { math }));
+    loaded.current.edited = true;
     lastEditorValue.current = markdown;
     reportChange(markdown);
   };
@@ -282,6 +302,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     [],
   );
 
+  // On the pane, not through React's events: React before 17 hears them after the page's own handlers.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !rich) return undefined;
+    root.addEventListener('copy', copyRichSelection);
+    root.addEventListener('cut', copyRichSelection);
+    return () => {
+      root.removeEventListener('copy', copyRichSelection);
+      root.removeEventListener('cut', copyRichSelection);
+    };
+  }, [rich]);
+
   // Fullscreen covers the page, so the page behind it must not scroll.
   useEffect(() => {
     if (!fullscreen) return undefined;
@@ -309,6 +341,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   // blocks (see scrollSync.ts). A pane that was just moved by this code scrolls too and tells us so; that
   // echo is recognised by its position, so it is not mistaken for the user and does not bounce back.
   const previewRef = useRef<HTMLDivElement>(null);
+  useScrollableCode(previewRef, previewHtml);
   const echoed = useRef<{ source: number | null; preview: number | null }>({ source: null, preview: null });
   const totalLines = useMemo(() => currentValue.split('\n').length, [currentValue]);
   const syncing = syncScroll && !rich && visibleMode === 'split';
