@@ -18,7 +18,7 @@ import {
   createTrackInsertMarker,
   type TrackChangeMeta,
 } from '../../shared/trackChangesMarkup';
-import { BLOCK_TAGS, isAtomic, isPlaceholderBreak } from './structure';
+import { BLOCK_TAGS, isAtomic, isPlaceholderBreak, UNKNOWN_AUTHOR } from './structure';
 
 export const FORMAT_SELECTOR = '.rte-track-format[data-track-change="format"]';
 export const BLOCK_CHANGE_SELECTOR =
@@ -465,7 +465,7 @@ function diffRun(beforeNodes: Node[], afterNodes: Node[], parent: Node, ctx: Con
   }
 
   // The text changed (a case change, a replaced word, an inserted symbol): the earlier text is deleted, the new one inserted.
-  const own = (marker: Element) => (marker.getAttribute('data-track-author') || 'system') === ctx.meta.author;
+  const own = (marker: Element) => (marker.getAttribute('data-track-author') || UNKNOWN_AUTHOR) === ctx.meta.author;
   original.querySelectorAll(TRACK_INSERT_SELECTOR).forEach((marker) => {
     if (own(marker)) marker.remove();
   });

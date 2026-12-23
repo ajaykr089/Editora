@@ -31,7 +31,6 @@ export const injectMediaDialogStyles = (): void => {
       right: 0;
       bottom: 0;
       background: var(--rte-media-overlay-bg);
-      backdrop-filter: blur(2px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -72,6 +71,7 @@ export const injectMediaDialogStyles = (): void => {
     }
 
     .rte-media-close-btn {
+      margin-left: auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -973,6 +973,10 @@ export const injectMediaDialogStyles = (): void => {
       align-items: center;
       gap: 8px;
       margin-left: auto;
+    }
+
+    .rte-mp-viewtools:not([hidden]) ~ .rte-media-close-btn {
+      margin-left: 0;
     }
 
     .rte-mp-viewtools[hidden] {

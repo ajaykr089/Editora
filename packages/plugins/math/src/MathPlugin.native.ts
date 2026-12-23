@@ -472,7 +472,6 @@ const showMathDialog = async (
     const top = Math.max(0, dialog.getBoundingClientRect().top - overlay.getBoundingClientRect().top);
     overlay.style.alignItems = 'flex-start';
     overlay.style.paddingTop = `${top}px`;
-    dialog.style.maxHeight = `calc(100% - ${top}px - 16px)`;
   });
 
   const formulaInput = dialog.querySelector('#formula-input') as HTMLTextAreaElement;

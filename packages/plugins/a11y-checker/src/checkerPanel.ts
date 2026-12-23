@@ -32,7 +32,7 @@ const CSS = `
     border-radius: 10px;
     background: var(--rte-color-bg-primary, #ffffff);
   }
-  .rte-a11y-issue[data-open="true"] { border-color: var(--rte-color-primary, #2563eb); }
+  .rte-a11y-issue[data-open="true"] { border-color: var(--rte-ui-accent-line, #2563eb); }
   .rte-a11y-toggle {
     display: flex; gap: 8px; width: 100%; margin: 0; padding: 10px 12px; border: 0; border-radius: 10px;
     background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer;

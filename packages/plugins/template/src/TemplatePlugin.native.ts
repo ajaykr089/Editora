@@ -307,7 +307,7 @@ function openTemplateDialog(content: HTMLElement): void {
   };
   const ui = createUiDialog({
     source: content,
-    title: 'Insert template',
+    title: 'Insert Template',
     name: 'rte-template',
     width: 860,
     onCancel: cancel,
@@ -388,7 +388,7 @@ function openTemplateDialog(content: HTMLElement): void {
   };
   const showPicker = () => {
     confirming = false;
-    title.textContent = 'Insert template';
+    title.textContent = 'Insert Template';
     dialog.replaceChildren(header, picker, footer);
     replaceButton.focus();
   };

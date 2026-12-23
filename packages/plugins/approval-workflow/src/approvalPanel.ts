@@ -33,8 +33,8 @@ export const PANEL_CSS = `
     background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: pointer;
   }
   .rte-approval-btn:hover { background: var(--rte-color-bg-hover, #f1f5f9); }
-  .rte-approval-btn[data-primary="true"] { border-color: transparent; background: #2563eb; color: #ffffff; }
-  .rte-approval-btn[data-primary="true"]:hover { background: #1d4ed8; }
+  .rte-approval-btn[data-primary="true"] { border-color: transparent; background: var(--rte-ui-accent, #2563eb); color: var(--rte-ui-on-accent, #ffffff); }
+  .rte-approval-btn[data-primary="true"]:hover { background: var(--rte-ui-accent-hover, #1d4ed8); }
   .rte-approval-live { min-height: 1.45em; margin: 8px 0 4px; }
   .rte-approval-live[data-error="true"] { color: #b42318; }
   :is([theme="dark"], [data-theme="dark"], .dark, .editora-theme-dark, .rte-theme-dark) .rte-approval-live[data-error="true"] { color: #ffb4a8; }

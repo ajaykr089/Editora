@@ -39,7 +39,7 @@ const plugins = [
 
 | Option | Default | |
 | --- | --- | --- |
-| `author` | `'system'` | Name recorded on each change. |
+| `author` | `'Unknown author'` | Name recorded on each change. |
 | `enabledByDefault` | `false` | Start with tracking on. |
 | `includeTimestamp` | `true` | Record the time of each change. |
 | `role` | `'editor'` | `'editor'` or `'reviewer'`, see [Roles](#roles). |
