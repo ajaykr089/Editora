@@ -127,7 +127,7 @@ export const IndicatorModes = () => (
     title="Indicator modes"
     description="Some products want checkbox-like options, some want a lighter checkmark, and some want no leading affordance at all."
   >
-    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
       <MultiSelect label="Checkbox indicator" options={teamOptions} value={['ops']} selectionIndicator="checkbox" />
       <MultiSelect label="Check indicator" options={teamOptions} value={['security']} selectionIndicator="check" />
       <MultiSelect label="No indicator" options={teamOptions} value={['platform']} selectionIndicator="none" />
@@ -141,7 +141,7 @@ export const OptionRadiusGallery = () => (
     title="Option radius"
     description="Option rows can follow the shell radius or use their own tighter or softer corners depending on the density of the menu."
   >
-    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
       <MultiSelect label="Sharp rows" options={teamOptions} value={['ops']} optionRadius={0} optionBorder clearable />
       <MultiSelect label="Default rows" options={teamOptions} value={['security']} optionRadius={10} clearable />
       <MultiSelect label="Soft rows" options={teamOptions} value={['platform']} optionRadius={16} clearable />
@@ -158,7 +158,7 @@ export const StateMatrix = () => {
       title="Production state coverage"
       description="The component should hold up in disabled, readonly, loading, invalid, and constrained-selection scenarios."
     >
-      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         <MultiSelect
           label="Readonly review"
           description="Selected values stay visible, but no changes can be made."
@@ -211,7 +211,7 @@ export const VariantGallery = () => (
     title="Variant, density, and shape gallery"
     description="These patterns cover the main product contexts: filters, console rails, minimal in-table controls, and contrast-heavy admin shells."
   >
-    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
       <MultiSelect label="Surface default" options={teamOptions} value={['ops']} variant="surface" />
       <MultiSelect label="Soft warning" options={teamOptions} value={['security']} variant="soft" tone="warning" />
       <MultiSelect label="Solid compact" options={teamOptions} value={['platform']} variant="solid" density="compact" size="sm" />

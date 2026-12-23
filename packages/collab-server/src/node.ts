@@ -523,6 +523,9 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
           if (seconds > checkMax) checkMax = seconds;
           options.onChecked?.(roomName, claims, seconds);
         },
+        onLoadFailed: () => {
+          if (rooms.get(name) === room) rooms.delete(name);
+        },
         onStoreError: (roomName, error) => {
           log(`saving ${roomName} failed: ${String(error)}`);
           options.onStoreError?.(roomName, error);
@@ -581,7 +584,7 @@ export function createCollabServer(options: CollabServerOptions): CollabServer {
   };
 
   const releaseIfEmpty = (name: string, room: Room) => {
-    if (room.size > 0 || idle.has(name)) return;
+    if (rooms.get(name) !== room || room.size > 0 || idle.has(name)) return;
     idle.set(
       name,
       setTimeout(() => {

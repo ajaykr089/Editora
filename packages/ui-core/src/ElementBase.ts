@@ -198,6 +198,20 @@ export abstract class ElementBase extends DOMElement {
   }
 
   /**
+   * Focuses the component. A component whose control is in its shadow root (`ui-button`) is not focusable
+   * itself, and calling `focus()` on it did nothing: focus goes to its first control instead.
+   */
+  override focus(options?: FocusOptions): void {
+    super.focus(options);
+    if (typeof document === 'undefined' || document.activeElement === this || this.root.activeElement) return;
+    if ((this.getRootNode() as Document | ShadowRoot).activeElement === this) return;
+    const control = Array.from(this.root.querySelectorAll<HTMLElement>(HOST_FOCUS_SELECTOR)).find(
+      (el) => !el.closest('[hidden], [inert], [aria-hidden="true"]')
+    );
+    control?.focus(options);
+  }
+
+  /**
    * True while focus is being put back on a control after a re-render (by this component or one around
    * it). A component that renders on focus (a hover preview, for example) can skip these: the user did
    * not move.
@@ -208,6 +222,9 @@ export abstract class ElementBase extends DOMElement {
 
   protected abstract render(): void;
 }
+
+const HOST_FOCUS_SELECTOR =
+  'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /** The focused control, its place among controls of the same kind, its selection, and the focused control
  * inside its own shadow root when it is a component. */

@@ -317,7 +317,7 @@ export const VariantGallery = () => (
       title="Variant matrix"
       description="Each card keeps the same source-hub-target pattern and only changes the surface treatment, tone, and motion profile."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
         {[
           { label: 'Surface', variant: 'surface', tone: 'brand', animation: 'smooth' },
           { label: 'Soft', variant: 'soft', tone: 'success', animation: 'calm' },
@@ -388,7 +388,7 @@ export const ColorwayGallery = () => (
       title="Colorway comparison"
       description="These are meant as quick starting points. Swap the values directly into the playground if one direction feels close to what you want."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           {
             label: 'Aurora',
@@ -494,7 +494,7 @@ export const MotionGallery = () => (
       title="Animation comparison"
       description="`pulse` runs as a single thicker traveling burst, while `heartbeat` introduces a double-hit cadence that feels more alive than a plain path fill."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           {
             label: 'Smooth',
@@ -609,7 +609,7 @@ export const SizeGallery = () => (
       <Grid
         style={{
           gap: 16,
-          gridTemplateColumns: "repeat(auto-fit, minmax(480px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(480px, 100%), 1fr))",
         }}
       >
         {[
@@ -777,7 +777,7 @@ export const NodeEffectGallery = () => (
       title="Effect comparison"
       description="Subtle effects like glow and ring work well for product UI, while pulse and shake are better when you want the transition to feel more expressive."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { label: 'Glow', effect: 'glow', tone: 'brand', animation: 'smooth' },
           { label: 'Pulse', effect: 'pulse', tone: 'info', animation: 'smooth' },
@@ -923,7 +923,7 @@ export const ReverseDirection = () => (
       title="Same graph, opposite direction"
       description="Both cards declare the same connections. Only the root direction changes, so you can see when reverse motion is useful without changing the underlying structure."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
         {[
           {
             label: 'Forward',

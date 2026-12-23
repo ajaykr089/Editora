@@ -307,7 +307,7 @@ export const MenuListboxVariations = () => {
       description="The menu should scale across flat, standard, and premium surfaces without breaking the relationship between button shell and menu content."
     >
       <Box style={{ display: 'grid', gap: 20 }}>
-        <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
           <Box style={{ display: 'grid', gap: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ui-color-muted, #475569)' }}>Flat</div>
             <p style={showcaseCaptionStyle}>Tight list density for flatter workhorse layouts.</p>

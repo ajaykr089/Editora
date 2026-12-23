@@ -134,7 +134,7 @@ describe('text', () => {
   it('encodes Western European text and typographic punctuation, and replaces the rest', async () => {
     const { data, warnings } = await writePdf(doc(p(t('Café “naïve” – €5 … ₹10 你好 ₹'))));
     expect(parsePdf(data).pages[0].text).toBe('Café “naïve” – €5 … ?10 ?? ?');
-    expect(warnings).toEqual(['Characters the standard PDF fonts cannot show were replaced by "?" (pass a font that has them in fonts.fallback): ₹ 你 好']);
+    expect(warnings).toEqual(['Characters the standard PDF fonts cannot show were replaced by "?" (pass a font that has them in fonts.fallback, or fonts.load): ₹ 你 好']);
   });
 
   it('shows close equivalents for spaces and dashes the fonts lack, and drops invisible characters', async () => {

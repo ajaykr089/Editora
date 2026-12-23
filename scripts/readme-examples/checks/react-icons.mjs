@@ -100,4 +100,14 @@ export default async function checks({ run, ok, fail }) {
     }
     return true;
   });
+
+  await run('react-icons-picker', async (page) => {
+    const names = () => page.$$eval('button[title]', (buttons) => buttons.filter((button) => button.querySelector('svg')).map((button) => button.title));
+    if ((await names()).length !== 60) return `shows ${(await names()).length} icons at first, not 60`;
+    await page.getByLabel('Search icons').fill('bin');
+    if (!(await names()).some((name) => name.startsWith('trash'))) return `"bin" does not find the trash icon: ${(await names()).slice(0, 5)}`;
+    await page.getByLabel('Search icons').fill('');
+    await page.getByLabel('Category').selectOption({ index: 1 });
+    return (await names()).length > 0 ? true : 'the first category is empty';
+  });
 }

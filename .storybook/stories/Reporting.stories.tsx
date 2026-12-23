@@ -16,7 +16,7 @@ const trend = [
 
 export const HospitalOrSchoolModule = () => (
   <Grid style={{ display: 'grid', gap: 14 }}>
-    <Grid style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
       <Chart type="line" title="Admissions Trend" subtitle="Weekly" data={trend} />
       <Chart
         type="donut"
@@ -31,7 +31,7 @@ export const HospitalOrSchoolModule = () => (
       />
     </Grid>
 
-    <Grid style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
       <Timeline
         items={[
           { title: 'Admissions import', time: '08:40', description: 'Morning records synced.', tone: 'success' },

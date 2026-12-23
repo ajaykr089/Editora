@@ -27,7 +27,7 @@ export const Playground: Story = {
 };
 
 export const KPIGrid = () => (
-  <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
     <MetricCard label="Revenue" value="$42.3k" meta="MRR" trend="+12%" tone="brand" />
     <MetricCard label="Active seats" value="1,284" meta="Live sessions" trend="+8%" tone="info" />
     <MetricCard label="At-risk accounts" value="9" meta="Needs follow-up" trend="-2" tone="warning" />

@@ -7,8 +7,8 @@
 //
 // Inputs other than the document tree (ast) need @editora/rich-text-convert; .docx input needs @editora/docx.
 import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
-import { defaultImageLoader, writePdf } from '../dist/index.js';
+import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path';
+import { defaultImageLoader, fontCovers, writePdf } from '../dist/index.js';
 
 const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
 
@@ -28,6 +28,7 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --bold-file <file>        its bold, --italic-file <file> its italic, --bold-italic-file <file>
   --code-font-file <file>   embed this font for code
   --fallback-font <file>    a font for characters the others lack (repeat for more)
+  --no-system-fonts         do not look on this computer for a font for characters the others lack
   --images <folder>         where local images may be read from (default: the input's folder)
   --base-url <url>          resolves relative links and http images
   --header <text>           text at the top of each page ({page} and {pages} are replaced)
@@ -37,6 +38,38 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --strict                  exit with code 1 when anything could not be carried over
   --quiet                   do not print warnings
   --help                    show this help`;
+
+// Fonts that come with macOS, Windows and common Linux packages. TrueType first: those are cut down to the letters used.
+const windows = `${process.env.WINDIR ?? 'C:\\Windows'}\\Fonts\\`;
+const SYSTEM_FONTS = {
+  darwin: ['Supplemental/Arial Unicode.ttf', 'Supplemental/Arial.ttf', 'Supplemental/DevanagariMT.ttc', 'Kohinoor.ttc', 'STHeiti Light.ttc', 'AppleSDGothicNeo.ttc'].map(
+    (file) => `/System/Library/Fonts/${file}`,
+  ),
+  win32: ['segoeui.ttf', 'arial.ttf', 'Nirmala.ttc', 'Nirmala.ttf', 'LeelawUI.ttf', 'msyh.ttc', 'simsun.ttc', 'YuGothR.ttc', 'meiryo.ttc', 'malgun.ttf', 'seguisym.ttf'].map(
+    (file) => windows + file,
+  ),
+  linux: [
+    'truetype/dejavu/DejaVuSans.ttf', 'truetype/noto/NotoSans-Regular.ttf', 'truetype/noto/NotoSansDevanagari-Regular.ttf',
+    'truetype/noto/NotoSansArabic-Regular.ttf', 'truetype/noto/NotoSansThai-Regular.ttf', 'truetype/droid/DroidSansFallbackFull.ttf',
+    'truetype/wqy/wqy-microhei.ttc', 'opentype/noto/NotoSansCJK-Regular.ttc', 'google-noto-cjk/NotoSansCJK-Regular.ttc', 'noto-cjk/NotoSansCJK-Regular.ttc',
+  ].map((file) => `/usr/share/fonts/${file}`),
+};
+
+/** The fewest of this computer's fonts, in the order above, that have as many of the characters as can be had. */
+async function findSystemFonts(text) {
+  let left = Array.from(text);
+  const found = [];
+  for (const path of SYSTEM_FONTS[process.platform] ?? SYSTEM_FONTS.linux) {
+    if (!left.length) break;
+    const data = await readFile(path).catch(() => undefined);
+    if (!data) continue;
+    const covered = fontCovers(data, left.join(''));
+    if (!covered) continue;
+    found.push({ path, data });
+    left = left.filter((char) => !covered.includes(char));
+  }
+  return found;
+}
 
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -50,6 +83,7 @@ let from;
 let imageRoot;
 let strict = false;
 let quiet = false;
+let systemFonts = true;
 const options = {};
 const files = { fallback: [] };
 const number = (value, flag) => {
@@ -85,6 +119,7 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--bold-italic-file') files.boldItalic = next();
   else if (arg === '--code-font-file') files.code = next();
   else if (arg === '--fallback-font') files.fallback.push(next());
+  else if (arg === '--no-system-fonts') systemFonts = false;
   else if (arg === '--images') imageRoot = next();
   else if (arg === '--base-url') options.baseUrl = next();
   else if (arg === '--header') options.header = next();
@@ -153,6 +188,15 @@ try {
     }
     if (files.code) options.fonts.code = { regular: await readFile(files.code) };
     if (files.fallback.length) options.fonts.fallback = await Promise.all(files.fallback.map((file) => readFile(file)));
+  }
+
+  if (systemFonts) {
+    options.fonts ??= {};
+    options.fonts.load = async ({ scripts, text }) => {
+      const found = await findSystemFonts(text);
+      if (found.length && !quiet) console.error(`Using ${found.map((font) => basename(font.path)).join(', ')} for ${scripts.join(', ')}`);
+      return found.map((font) => font.data);
+    };
   }
 
   // data: and http(s) images use the built-in loader. Local images are read only from inside one folder,

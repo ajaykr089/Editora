@@ -2,7 +2,7 @@ export { createToken, decodeToken, verifyToken, roomAllowed, TokenError, ROLES }
 export type { CollabClaims, CollabRole, CreateTokenOptions, VerifyTokenOptions } from './token';
 export { Room, CLOSE, ChangeRefusedError, VersionConflictError, versionOf } from './room';
 export type { Connection, PersistedRoom, RoomStorage, RoomLimits, RoomEvents, RoomOptions, ListRoomsOptions } from './room';
-export { readDocument, replaceContent, suggestContent, parseContent } from './documents';
+export { readDocument, replaceContent, suggestContent, parseContent, ContentError, MAX_CONTENT_DEPTH } from './documents';
 export type { DocumentContent, SuggestionAuthor } from './documents';
 export { verifyWebhook, signWebhook, WEBHOOK_EVENTS } from './webhooks';
 export type { Webhook, WebhookEvent, WebhookEventType, WebhookOptions, WebhookUser, VerifyWebhookOptions } from './webhooks';

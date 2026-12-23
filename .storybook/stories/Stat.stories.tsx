@@ -29,7 +29,7 @@ export const Playground: Story = {
 };
 
 export const DashboardStrip = () => (
-  <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))' }}>
     <Stat label="Active patients" value="1,284" meta="Across 3 facilities" trend="+8%" tone="success" />
     <Stat label="Avg wait time" value="14 min" meta="Check-in to triage" trend="-3 min" tone="info" />
     <Stat label="Escalations" value="7" meta="Needs review today" trend="+2" tone="warning" />

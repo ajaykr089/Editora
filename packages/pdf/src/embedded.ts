@@ -23,6 +23,17 @@ export function loadFont(source: FontSource): EmbeddedFace {
   return new EmbeddedFace(font);
 }
 
+/** Which of the characters a font file has. Empty for one that cannot be used: damaged, or not to be embedded. */
+export function fontCovers(source: FontSource, text: string): string {
+  try {
+    const face = loadFont(source);
+    return Array.from(text).filter((char) => face.has(char)).join('');
+  } catch (error) {
+    if (error instanceof PdfFontError) return '';
+    throw error;
+  }
+}
+
 const hex4 = (value: number) => value.toString(16).padStart(4, '0').toUpperCase();
 
 function utf16Hex(text: string): string {

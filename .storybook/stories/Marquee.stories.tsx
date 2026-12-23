@@ -215,7 +215,7 @@ export const VariantGallery = () => (
       title="Surface matrix"
       description="This gallery keeps the same interaction contract while changing only the surface treatment and accent tone."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { variant: 'default', tone: 'brand', label: 'Default' },
           { variant: 'soft', tone: 'info', label: 'Soft' },
@@ -264,7 +264,7 @@ export const VerticalOperationsFeed = () => (
       title="Incident and release updates"
       description="The marquee keeps cards readable while continuously cycling incident state, deployment notes, and audit milestones."
     >
-      <div style={{ maxInlineSize: 420 }}>
+      <div style={{ maxInlineSize: 420, minInlineSize: 0 }}>
         <Marquee
           direction="up"
           variant="contrast"

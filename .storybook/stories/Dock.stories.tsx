@@ -126,7 +126,7 @@ export const Playground: Story = {
         </div>
 
         <div style={{ display: 'grid', gap: 14 }}>
-          <Grid style={{ gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          <Grid style={{ gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))' }}>
             {[
               ['Latency', '43ms'],
               ['Approvals', '12 live'],
@@ -183,7 +183,7 @@ export const ApplicationLauncher = () => {
         description="The active dock item updates the status card above it. This helps verify the dock as a real navigation primitive, not just a decorative rail."
       >
         <Card variant="surface" radius={28} style={{ padding: 24, display: 'grid', gap: 18 }}>
-          <Grid style={{ gap: 16, gridTemplateColumns: 'minmax(0, 1.4fr) minmax(240px, 0.9fr)' }}>
+          <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
             <div style={{ display: 'grid', gap: 10 }}>
               <Badge variant="soft" tone="brand">Docked workspace</Badge>
               <div style={{ fontSize: 30, lineHeight: 1.08, fontWeight: 760, color: 'var(--ui-color-text, #0f172a)' }}>
@@ -282,7 +282,7 @@ export const ScaleGallery = () => (
       title="Preset scale matrix"
       description="Each row uses the same content and motion settings so you can compare shell density, label readability, and icon balance at each preset size."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { size: 'xs', label: 'XS' },
           { size: 'sm', label: 'SM' },
@@ -322,7 +322,7 @@ export const MotionGallery = () => (
       title="Behavior matrix"
       description="The core dock now spreads items along the main axis as they magnify, so even the more expressive motion presets stay readable and avoid icon collision."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { animation: 'calm', tone: 'neutral', label: 'Calm' },
           { animation: 'smooth', tone: 'brand', label: 'Smooth' },
@@ -371,7 +371,7 @@ export const VariantGallery = () => (
       title="Surface matrix"
       description="Each dock below keeps the same motion tuning while changing only the shell treatment and accent tone."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { variant: 'surface', tone: 'brand', label: 'Surface' },
           { variant: 'soft', tone: 'info', label: 'Soft' },
@@ -414,7 +414,7 @@ export const VariantGallery = () => (
       title="Preset scale matrix"
       description="These rows compare the built-in size presets from compact utility shelves through oversized hero docks."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { size: 'xs', label: 'XS' },
           { size: 'sm', label: 'SM' },
@@ -453,7 +453,7 @@ export const VariantGallery = () => (
       title="Motion preset matrix"
       description="Named motion presets change how the dock settles and how aggressively it spreads items as they magnify."
     >
-      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         {[
           { animation: 'calm', tone: 'neutral', label: 'Calm' },
           { animation: 'smooth', tone: 'brand', label: 'Smooth' },

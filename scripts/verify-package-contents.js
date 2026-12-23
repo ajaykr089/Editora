@@ -13,14 +13,45 @@
  * npm 10 runs each workspace's `prepare` script during `pack` even with --ignore-scripts, which rebuilt
  * packages mid-check and failed CI.
  *
+ * It follows the relative imports of the typings too. Nine plugin packages named `src/index.ts` as their typings,
+ * which imported `../../shared/...`: files that exist in this repository but not in the tarball, so every TypeScript
+ * project that installed one failed to compile.
+ *
  * It also refuses a typeless package whose "import" entry is a `.js` file: Node reads that as CommonJS, so
  * the ES module inside fails to load on Node 12-18 and 20.0-20.18 (see typelessImportTargets, and
  * verify-esm-imports.js, which actually imports every package on real Node binaries).
  *
  * Run it after `npm run build` and `npm run build:types`.
  */
+const fs = require('fs');
+const path = require('path');
 const packlist = require('npm-packlist');
 const { publishableWorkspaces, entryPoints, typelessImportTargets, bundlerConditionProblems } = require('./lib/packages');
+
+const RELATIVE_IMPORT = /(?:from|import\()\s*['"](\.{1,2}\/[^'"]+)['"]|import\s+['"](\.{1,2}\/[^'"]+)['"]/g;
+
+/** Relative imports, from the typings `entries` on, of files the tarball does not have. */
+function unresolvedTypeImports(dir, files, entries) {
+  const missing = new Set();
+  const seen = new Set();
+  const queue = entries.filter((p) => files.has(p));
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = fs.readFileSync(path.join(dir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const match of text.matchAll(RELATIVE_IMPORT)) {
+      const spec = match[1] || match[2];
+      if (/\.(css|json|svg)$/.test(spec)) continue;
+      const base = path.posix.join(path.posix.dirname(file), spec);
+      const stem = base.replace(/\.(m|c)?js$/, '');
+      const found = [`${stem}.d.ts`, `${stem}.d.mts`, `${stem}.d.cts`, `${stem}.ts`, `${stem}.tsx`, `${base}/index.d.ts`, `${base}/index.ts`, base].find((p) => files.has(p));
+      if (found) queue.push(found);
+      else missing.add(`${spec} (imported by ${file})`);
+    }
+  }
+  return [...missing];
+}
 
 async function main() {
   const problems = [];
@@ -37,6 +68,8 @@ async function main() {
     if (missing.length) problems.push({ name: `${pkg.name}@${pkg.version}`, missing, kind: 'runtime' });
     const missingTypes = [...new Set(types.filter((p) => !files.has(p)))];
     if (missingTypes.length) problems.push({ name: `${pkg.name}@${pkg.version}`, missing: missingTypes, kind: 'typings' });
+    const unresolved = unresolvedTypeImports(dir, files, types);
+    if (unresolved.length) problems.push({ name: `${pkg.name}@${pkg.version}`, missing: unresolved, kind: 'typings imports' });
     const wrongExtension = typelessImportTargets(pkg);
     if (wrongExtension.length) esmProblems.push({ name: `${pkg.name}@${pkg.version}`, targets: wrongExtension });
     const bundlerMoves = bundlerConditionProblems(pkg);

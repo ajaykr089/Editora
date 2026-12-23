@@ -11,7 +11,7 @@ export const Explorer = () => {
   const [value, setValue] = useState('button');
 
   return (
-    <Grid columns="320px 1fr" gap="16px" style={{ minHeight: 420 }}>
+    <Grid columns={{ initial: "minmax(0, 1fr)", md: "320px minmax(0, 1fr)" }} gap="16px" style={{ minHeight: 420 }}>
       <Tree
         aria-label="Project files"
         value={value}

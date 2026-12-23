@@ -141,7 +141,7 @@ export const MetricsWall = () => (
       title="Metric wall"
       description="These cards show the most common production patterns: revenue, usage, reliability, and signed growth deltas."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           {
             title: 'Revenue',
@@ -241,7 +241,7 @@ export const FormattingGallery = () => (
       title="Formatting gallery"
       description="Keep the animation logic consistent while adjusting the formatting surface for each metric type."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           {
             label: 'Currency',
@@ -296,7 +296,7 @@ export const AdvancedVariations = () => (
       title="Advanced ticker gallery"
       description="These patterns keep the same core counter logic while changing the presentation and orchestration layer."
     >
-      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
         <Card radius={28} variant="surface" style={{ padding: 22, display: 'grid', gap: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ui-color-muted, #526175)' }}>
             Odometer revenue

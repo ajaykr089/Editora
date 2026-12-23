@@ -163,6 +163,7 @@ export type {
   ToastConfig,
   ToastPlugin,
   ToastPromiseOptions,
+  ToastGroup,
   ToastState,
   ToastSubscriber,
   ToastText,

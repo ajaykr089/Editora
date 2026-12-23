@@ -582,13 +582,17 @@ export class CollabRoom {
         }
       };
       const user = (claims: CollabClaims) => ({ id: claims.sub, name: claims.name, role: claims.role });
-      this.room = new Room(name, {
+      const room: Room = new Room(name, {
         storage,
         limits,
+        onLoadFailed: () => {
+          if (this.room === room) this.room = null;
+        },
         onChanged: (room, claims) => this.hooks?.changedBy(room, user(claims)),
         onSaved: (room) => this.hooks?.send('document.saved', room),
         onRefused: (room, claims, reason) => this.hooks?.send('change.refused', room, { users: [user(claims)], reason })
       });
+      this.room = room;
     }
     return this.room;
   }
@@ -690,7 +694,8 @@ export class CollabRoom {
     };
     socket.addEventListener('close', gone);
     socket.addEventListener('error', gone);
-    void room.connect(connection, claims).catch(() => connection.close(1011, 'could not load the document'));
+    // The room closes the connection itself when the document cannot be loaded.
+    void room.connect(connection, claims).catch((error) => console.error(`${name}: ${String(error)}`));
     return new Response(null, { status: 101, webSocket: pair[0], headers: protocolHeaders(request.headers.get('sec-websocket-protocol') === TOKEN_PROTOCOL ? TOKEN_PROTOCOL : null) } as ResponseInit);
   }
 }

@@ -32,8 +32,9 @@ export async function writePdf(doc: Doc, options: PdfOptions = {}): Promise<PdfW
 }
 
 export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast.js';
-export type { FontFamilyFiles, FontOptions, StandardFamily } from './fonts.js';
+export type { FontFamilyFiles, FontOptions, MissingText, StandardFamily } from './fonts.js';
 export type { FontSource } from './embedded.js';
+export { fontCovers } from './embedded.js';
 export { PdfFontError } from './sfnt.js';
 /** The loader used when `loadImage` is not given: data: URLs, and http(s) URLs (relative ones against `baseUrl`). */
 export { defaultLoader as defaultImageLoader } from './image.js';

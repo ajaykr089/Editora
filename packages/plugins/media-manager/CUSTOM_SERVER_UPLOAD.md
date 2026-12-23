@@ -2,6 +2,8 @@
 
 How to point the media-manager at your own upload server, and what that server has to answer.
 
+[`upload-server.js`](https://github.com/ajaykr089/Editora/blob/main/packages/plugins/media-manager/upload-server.js) is a working Express example to copy. It is not published to npm.
+
 ## Overview
 
 Where an inserted file goes is decided in this order:

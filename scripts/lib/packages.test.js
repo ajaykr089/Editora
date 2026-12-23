@@ -36,13 +36,10 @@ test('entryPoints includes bin entries as runtime files', () => {
   assert.deepEqual(entryPoints({ bin: { a: './bin/a.js', b: 'bin/b.js' } }).runtime.sort(), ['bin/a.js', 'bin/b.js']);
 });
 
-test('publishableWorkspaces excludes private and changeset-ignored packages', () => {
+test('publishableWorkspaces leaves out private packages', () => {
   const names = publishableWorkspaces().map(({ pkg }) => pkg.name);
   assert.ok(names.length > 50, 'expected the monorepo to have many publishable packages');
   assert.ok(names.includes('@editora/core'));
-  for (const ignored of ['@editora/ui-vue', '@editora/ui-svelte', '@editora/ui-angular']) {
-    assert.ok(!names.includes(ignored), `${ignored} must not be treated as publishable`);
-  }
   for (const { pkg } of publishableWorkspaces()) assert.notEqual(pkg.private, true);
 });
 

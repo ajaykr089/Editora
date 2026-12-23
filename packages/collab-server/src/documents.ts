@@ -73,6 +73,56 @@ const INLINE_TAGS = new Set([
   'kbd', 'mark', 'q', 's', 'samp', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time', 'tt', 'u', 'var', 'label'
 ]);
 
+/** How deep content may nest. Documents stay far below it; thousands of levels only serve to exhaust the server. */
+export const MAX_CONTENT_DEPTH = 256;
+const TOO_DEEP = `html is nested more than ${MAX_CONTENT_DEPTH} levels deep`;
+
+/** Thrown for HTML the server will not take as content. */
+export class ContentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ContentError';
+  }
+}
+
+/** Tags that never nest in themselves: void ones, and those whose end tag HTML lets you leave out. */
+const FLAT_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|p|li|dt|dd|tr|td|th|thead|tbody|tfoot|option|optgroup)$/i;
+
+/**
+ * Whether `html` opens thousands of elements inside one another. Parsing such input takes seconds, in which the server
+ * answers nobody, so it is refused unparsed. Only a rough count: `checkDepth` applies the real limit.
+ */
+function isHopeless(html: string): boolean {
+  let depth = 0;
+  for (const [, closing, tag] of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)/gi)) {
+    if (FLAT_TAGS.test(tag)) continue;
+    if (!closing) depth++;
+    else if (depth) depth--;
+    if (depth > 5000) return true;
+  }
+  return false;
+}
+
+/** Walks without recursion: too deep a tree is exactly what this has to survive. */
+function checkDepth(root: Node): void {
+  let node: Node = root;
+  let depth = 0;
+  for (;;) {
+    if (node.firstChild) {
+      node = node.firstChild;
+      if (++depth > MAX_CONTENT_DEPTH) throw new ContentError(TOO_DEEP);
+      continue;
+    }
+    while (!node.nextSibling) {
+      if (node === root || !node.parentNode) return;
+      node = node.parentNode;
+      depth--;
+      if (node === root) return;
+    }
+    node = node.nextSibling;
+  }
+}
+
 /** Leaves out what an editor would refuse to render from another client (scripts, event handlers, bad links). */
 function sanitize(node: Element): void {
   for (const child of Array.from(node.children)) {
@@ -90,9 +140,17 @@ function sanitize(node: Element): void {
 /** Parses `html` as content for the document: sanitised, with inline content at the top level in paragraphs. */
 export function parseContent(html: string): HTMLElement {
   if (typeof html !== 'string') throw new TypeError('html must be a string');
+  if (isHopeless(html)) throw new ContentError(TOO_DEEP);
   const document = serverDocument();
   const parsed = document.createElement('div');
-  parsed.innerHTML = html;
+  try {
+    parsed.innerHTML = html;
+  } catch (error) {
+    // Nested so deep that the parser itself ran out of stack.
+    if (error instanceof RangeError) throw new ContentError(TOO_DEEP);
+    throw error;
+  }
+  checkDepth(parsed);
   sanitize(parsed);
   parsed.querySelectorAll('template').forEach((template) => template.remove());
   const root = document.createElement('div');

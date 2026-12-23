@@ -1,7 +1,7 @@
 <h1 align="center">@editora/plugins</h1>
 
 <p align="center">
-  Fifty-six plugins for the Editora editor: formatting, tables, math, comments, track changes, document import and
+  Fifty-eight plugins for the Editora editor: formatting, tables, math, comments, track changes, document import and
   export, and more. Pick the ones you need and the toolbar is built from them.
 </p>
 
@@ -25,7 +25,7 @@
 ## What you get
 
 - **A plugin per feature.** Bold, headings, lists, links and tables; fonts and colours; code blocks and math; comments,
-  track changes and approval workflows; Word and PDF export. [The full catalog](#plugin-catalog) lists all 56.
+  track changes and approval workflows; Word and PDF export. [The full catalog](#plugin-catalog) lists all 58.
 - **The toolbar follows your plugins.** Each plugin adds its own buttons, dialogs and shortcuts.
 - **Three ways to import**, from the whole catalog down to a single plugin, so you can keep your bundle small
   ([measured below](#choose-an-entry-point)).

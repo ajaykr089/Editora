@@ -62,6 +62,44 @@ export interface FontOptions {
   code?: FontFamilyFiles;
   /** Tried in order for characters the body or code font lacks (other scripts, symbols). */
   fallback?: Array<FontSource | FontFamilyFiles>;
+  /**
+   * Asked for more fallback fonts when the document has characters none of the fonts above can show, and only then: a
+   * font for Chinese is megabytes, and most documents do not need it.
+   */
+  load?: (missing: MissingText) => MaybePromise<Array<FontSource | FontFamilyFiles> | FontSource | FontFamilyFiles | undefined>;
+}
+
+type MaybePromise<T> = T | Promise<T>;
+
+/** What the fonts at hand cannot show. */
+export interface MissingText {
+  /** Unicode script names, such as `Han`, `Hiragana`, `Devanagari`; `Other` for symbols and scripts not known here. */
+  scripts: string[];
+  /** The characters themselves, once each. */
+  text: string;
+}
+
+const SCRIPT_NAMES = [
+  'Han', 'Hiragana', 'Katakana', 'Hangul', 'Cyrillic', 'Greek', 'Latin', 'Hebrew', 'Arabic', 'Devanagari', 'Bengali', 'Gurmukhi',
+  'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao', 'Khmer', 'Myanmar', 'Tibetan',
+  'Georgian', 'Armenian', 'Ethiopic',
+];
+const SCRIPT_TESTS = SCRIPT_NAMES.map((script) => [script, new RegExp(`\\p{Script=${script}}`, 'u')] as const);
+
+/** The options with what `load` gave added to the fallbacks. */
+export async function withLoadedFonts(texts: Iterable<string>, body: StandardFamily | undefined, options: FontOptions | undefined): Promise<FontOptions | undefined> {
+  if (!options?.load) return options;
+  const probe = new FontSet(body, options);
+  for (const text of texts) {
+    probe.segments(text, {});
+    if (options.code) probe.segments(text, { mono: true });
+  }
+  if (!probe.missing.size) return options;
+  const chars = Array.from(probe.missing);
+  const scripts = new Set(chars.map((char) => SCRIPT_TESTS.find(([, test]) => test.test(char))?.[0] ?? 'Other'));
+  const loaded = await options.load({ scripts: Array.from(scripts), text: chars.join('') });
+  if (!loaded) return options;
+  return { ...options, fallback: [...(options.fallback ?? []), ...(Array.isArray(loaded) ? loaded : [loaded])] };
 }
 
 // WinAnsiEncoding (Windows-1252) codes 0x80-0x9F; the rest match Latin-1. Zeros are unused codes.

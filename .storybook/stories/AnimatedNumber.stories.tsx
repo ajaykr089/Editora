@@ -46,7 +46,7 @@ Playground.args = {
 };
 
 export const Variants = () => (
-  <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
     <Box style={{ color: '#1f2937', padding: 20, borderRadius: 18, background: 'linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%)' }}>
       <Box style={{ marginBottom: 6, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.65 }}>
         Odometer
@@ -79,7 +79,7 @@ export const Variants = () => (
 );
 
 export const Formatting = () => (
-  <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
     <Box>
       <Box style={{ marginBottom: 8, fontWeight: 600 }}>Currency</Box>
       <AnimatedNumber value={24580.7} variant="odometer" format="currency" currency="USD" locale="en-US" fractionDigits={2} />
@@ -111,7 +111,7 @@ export const AutoStart = () => {
   }, []);
 
   return (
-    <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
       <Box style={{ padding: 20, borderRadius: 18, background: 'var(--ui-color-surface, #f8fafc)' }}>
         <Box style={{ marginBottom: 8, fontWeight: 600 }}>Mount Animation</Box>
         <AnimatedNumber value={value} variant="odometer" size="lg" animate animateOnMount duration={1400} />
@@ -143,7 +143,7 @@ export const Interactive = () => {
         <AnimatedNumber value={value} variant="inline" format="currency" currency="USD" size="lg" animate fractionDigits={0} />
         <Button onClick={() => setValue((current) => current + 125)}>Increase</Button>
       </Flex>
-      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', marginTop: 20 }}>
+      <Grid style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', marginTop: 20 }}>
         <Box>
           <Box style={{ marginBottom: 6, fontSize: 12, opacity: 0.65, textTransform: 'uppercase' }}>Odometer</Box>
           <AnimatedNumber value={value} variant="odometer" animate />

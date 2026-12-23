@@ -408,11 +408,14 @@ export function getTextOffset(
   offset: number,
 ): number;
 
+/** The text of a document, with a line end between its paragraphs, list items and table cells. */
+export function getContentText(contentElement: HTMLElement): string;
 export function countLines(contentElement: HTMLElement): number;
 export function calculateTextStats(text: string): { words: number; chars: number };
 export function getSelectionInfo(
   range: Range,
   cursorPosition: { line: number; column: number },
+  endPosition?: { line: number; column: number },
 ): {
   startLine: number;
   startColumn: number;

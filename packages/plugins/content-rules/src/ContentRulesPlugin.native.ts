@@ -812,45 +812,6 @@ function ensureStylesInjected(): void {
   const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
-    .rte-toolbar-group-items.content-rules,
-    .editora-toolbar-group-items.content-rules {
-      display: flex;
-      border: 1px solid #ccc;
-      border-radius: 3px;
-      background: #fff;
-    }
-
-    .rte-toolbar-group-items.content-rules .rte-toolbar-button,
-    .editora-toolbar-group-items.content-rules .editora-toolbar-button {
-      border: none;
-      border-radius: 0px; 
-    }
-
-    .rte-toolbar-group-items.content-rules .rte-toolbar-button,
-    .editora-toolbar-group-items.content-rules .editora-toolbar-button {
-      border-right: 1px solid #ccc;
-    }
-    .rte-toolbar-group-items.content-rules .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.content-rules .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-    .rte-toolbar-button[data-command="toggleContentRulesRealtime"].active,
-    .editora-toolbar-button[data-command="toggleContentRulesRealtime"].active {
-      background-color: #ccc;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.content-rules,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.content-rules {
-      border-color: #566275;
-    }    
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.content-rules .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.content-rules .editora-toolbar-button
-    {
-      border-color: #566275;
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.content-rules .rte-toolbar-button svg{
-      fill: none;
-    }
   `;
 
   document.head.appendChild(style);

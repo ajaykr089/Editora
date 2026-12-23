@@ -7,7 +7,7 @@ import { EditorEngine } from '../core/EditorEngine';
 import { ToolbarRenderer } from '../ui/ToolbarRenderer';
 import { FloatingToolbar } from '../ui/FloatingToolbar';
 import { StatusBar } from '../ui/StatusBar';
-import { getCursorPosition, countLines, calculateTextStats, getSelectionInfo } from '../utils/statusBarUtils';
+import { getContentText, getCursorPosition, calculateTextStats, getSelectionInfo } from '../utils/statusBarUtils';
 import { KeyboardShortcutManager } from '../KeyboardShortcuts';
 import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
@@ -544,14 +544,7 @@ export class RichTextEditorElement extends ElementBase {
       }
     });
     
-    // Elements created from script get their children after the constructor ran, so
-    // pick up light-DOM content here too (before it is replaced by the editor chrome).
-    if (!this.hasAttribute('data-initial-content') && !this.contentElement) {
-      const lightDomContent = this.innerHTML.trim();
-      if (lightDomContent) {
-        this.setAttribute('data-initial-content', lightDomContent);
-      }
-    }
+    this.keepOwnMarkup();
 
     // Get initial content before clearing innerHTML. It comes from markup, an attribute or
     // localStorage - none of it trusted - so sanitise it before it is ever parsed into the live
@@ -588,6 +581,16 @@ export class RichTextEditorElement extends ElementBase {
       detail: { api: this.getAPI() },
       bubbles: true,
     }));
+  }
+
+  /**
+   * Elements created from script get their children after the constructor ran, so their light-DOM content is picked
+   * up here too, before the editor's own elements take its place.
+   */
+  private keepOwnMarkup(): void {
+    if (this.hasAttribute('data-initial-content') || this.contentElement) return;
+    const lightDomContent = this.innerHTML.trim();
+    if (lightDomContent) this.setAttribute('data-initial-content', lightDomContent);
   }
 
   /**
@@ -1441,6 +1444,7 @@ export class RichTextEditorElement extends ElementBase {
         
         this.statusBar = new StatusBar({ position: this.getStatusbarPosition() });
         this.statusBar.create(this.statusBarElement);
+        this.updateStatusBar();
       }
     }
     
@@ -1893,9 +1897,10 @@ export class RichTextEditorElement extends ElementBase {
       return;
     }
 
-    const text = this.contentElement.textContent || '';
-    const { words, chars } = calculateTextStats(text);
-    const lineCount = countLines(this.contentElement);
+    const lines = getContentText(this.contentElement).split('\n');
+    const { words } = calculateTextStats(lines.join('\n'));
+    const chars = lines.reduce((total, line) => total + line.length, 0);
+    const lineCount = lines.length;
 
     let cursorPosition, selectionInfo;
 
@@ -1903,8 +1908,11 @@ export class RichTextEditorElement extends ElementBase {
     if (range) {
       cursorPosition = getCursorPosition(this.contentElement, range);
 
-      if (!range.collapsed) {
-        selectionInfo = getSelectionInfo(range, cursorPosition);
+      // A selection with no text in it (from the end of one paragraph to the start of the next) reads as a caret.
+      if (range.toString()) {
+        const end = range.cloneRange();
+        end.collapse(false);
+        selectionInfo = getSelectionInfo(range, cursorPosition, getCursorPosition(this.contentElement, end));
         cursorPosition = undefined; // Don't show cursor position when text is selected
       }
     }
@@ -2118,6 +2126,8 @@ export class RichTextEditorElement extends ElementBase {
 
     this.dropPendingChange();
 
+    // Taken down before it was ever built, by a setConfig() right after the element was added to the page.
+    this.keepOwnMarkup();
     if (this.contentElement) {
       this.preservedContent = getCleanEditorHTML(this.contentElement);
       this.persistAutosave(this.preservedContent);
@@ -2163,6 +2173,7 @@ export class RichTextEditorElement extends ElementBase {
       // A change still waiting to be reported was typed into the content this replaces.
       this.dropPendingChange();
       this.contentElement.innerHTML = this.sanitizeLoadedContent(html);
+      this.updateStatusBar();
     } else {
       // Not built yet: the build starts from this instead of the markup.
       this.preservedContent = String(html ?? '');

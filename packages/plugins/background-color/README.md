@@ -15,7 +15,9 @@ Background color plugin for Editora rich text editor.
 ## What It Does
 
 - Applies highlight/background color to selected text.
-- Opens an inline color picker with presets and custom values.
+- Opens a picker with 32 named colors (8 hues in 4 tones), the colors used last, and a field for any hex color.
+- "No highlight" takes the highlight off again, also from part of a highlighted run.
+- Works with the keyboard: arrow keys move in the grid, Enter picks, Escape closes.
 - Handles multi-line selections and editor-scoped insertion.
 - Integrates with history transactions for undo/redo.
 

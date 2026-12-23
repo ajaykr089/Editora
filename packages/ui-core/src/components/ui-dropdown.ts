@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import { hideCloneSource, revealClone } from '../primitives/clone-source';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
 import { resolveTriggerControl } from '../primitives/trigger';
@@ -928,7 +929,10 @@ export class UIDropdown extends ElementBase {
     if (options.restoreFocus !== false) {
       const trigger = this._getTrigger();
       if (trigger && this._isFocusable(trigger)) focusWithoutScroll(trigger);
-      else if (this._restoreFocusEl && this._isFocusable(this._restoreFocusEl)) focusWithoutScroll(this._restoreFocusEl);
+      else {
+        const target = focusReturnTarget(this._restoreFocusEl);
+        if (target && this._isFocusable(target)) focusWithoutScroll(target);
+      }
     }
 
     this._restoreFocusEl = null;
@@ -949,7 +953,7 @@ export class UIDropdown extends ElementBase {
 
     if (nextOpen) {
       this._isOpen = true;
-      this._restoreFocusEl = document.activeElement as HTMLElement | null;
+      this._restoreFocusEl = rememberFocus();
       this._renderMenuContent();
       this._syncMenuPresentation();
       this._syncMenuA11y();

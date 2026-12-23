@@ -196,7 +196,7 @@ export const HeroControlCenter = () => (
         <Grid
           style={{
             gap: 18,
-            gridTemplateColumns: "minmax(0, 1.1fr) minmax(280px, 0.9fr)",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))",
           }}
         >
           <div style={{ display: "grid", gap: 10, alignContent: "start" }}>
@@ -374,6 +374,8 @@ export const LogoOrbit = () => (
             padding: 24,
             minBlockSize: 620,
             inlineSize: '100%',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             display: 'grid',
             placeItems: 'center',
             background: 'linear-gradient(180deg, var(--ui-color-surface, #ffffff) 0%, var(--ui-color-surface, #fafafa) 100%)'
@@ -474,7 +476,7 @@ export const VariantGallery = () => (
       <Grid
         style={{
           gap: 16,
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
         }}
       >
         {[
@@ -680,7 +682,7 @@ export const InteractionModes = () => {
         title="Choose the interaction model per use case"
         description="The left orbit stays motion-forward and non-interactive. The right orbit turns the same primitive into a launcher with opt-in hover pause."
       >
-        <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+        <Grid style={{ gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
           <Card variant="surface" radius={24} style={{ padding: 22, display: 'grid', gap: 14 }}>
             <Card.Header>
               <Card.Title>Decorative orbit</Card.Title>

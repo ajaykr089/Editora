@@ -252,7 +252,7 @@ are exported here too, so an icon picker needs one import. Results come best fir
 import { useState } from 'react';
 import { Icon, listIconCategories, searchIcons } from '@editora/react-icons';
 
-export function IconPicker({ onPick }: { onPick: (name: string) => void }) {
+export default function IconPicker({ onPick }: { onPick?: (name: string) => void }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const results = searchIcons(query, { category: category || undefined, limit: 60 });
@@ -268,7 +268,7 @@ export function IconPicker({ onPick }: { onPick: (name: string) => void }) {
       </select>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {results.map(({ name, matchedBy, matched }) => (
-          <button key={name} type="button" onClick={() => onPick(name)} title={matchedBy === 'name' ? name : `${name} · ${matched}`}>
+          <button key={name} type="button" onClick={() => onPick?.(name)} title={matchedBy === 'name' ? name : `${name} · ${matched}`}>
             <Icon name={name} size={20} />
           </button>
         ))}

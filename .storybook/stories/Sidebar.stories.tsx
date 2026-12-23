@@ -457,7 +457,7 @@ export const NavigationLinksAndCustomContent = () => {
 };
 
 export const SectionLabelTransformGallery = () => (
-  <Grid columns="repeat(3, minmax(0, 1fr))" style={{ gap: 18, alignItems: 'start' }}>
+  <Grid columns="repeat(auto-fit, minmax(min(236px, 100%), 1fr))" style={{ gap: 18, alignItems: 'start' }}>
     {([
       { title: 'Uppercase', transform: 'uppercase' as const },
       { title: 'None', transform: 'none' as const },

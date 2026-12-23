@@ -227,7 +227,7 @@ Every call needs `Authorization: Bearer <key>`. `<room>` is the room name with `
 | `DELETE /api/rooms/<room>` | Removes the document from storage, and closes its connections with code 4403 so the editors stop instead of uploading it again. 204. |
 | `GET /api/rooms?prefix=&after=&limit=` | `{ rooms, next? }`: stored rooms by name, in order, `limit` (1-1000, default 100) at a time. Pass `next` as `after` for the next page. |
 
-Pass the `version` from a read to change the document only if nobody changed it since: otherwise the answer is 409 with the current `version`, and nothing changes. HTML you send is cleaned the way the editor cleans what other clients send (no scripts, event handlers or `javascript:` links), and loose text at the top level goes into paragraphs. The body can be up to `limits.maxMessageBytes` (10 MB).
+Pass the `version` from a read to change the document only if nobody changed it since: otherwise the answer is 409 with the current `version`, and nothing changes. HTML you send is cleaned the way the editor cleans what other clients send (no scripts, event handlers or `javascript:` links), and loose text at the top level goes into paragraphs. HTML nested more than 256 levels deep is refused with 400. The body can be up to `limits.maxMessageBytes` (10 MB).
 
 The same calls are on the server object, with no API key needed:
 

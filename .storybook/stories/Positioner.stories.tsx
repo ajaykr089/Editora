@@ -558,7 +558,7 @@ const matrixStyle: React.CSSProperties = {
   minHeight: '100vh',
   padding: 24,
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
   gap: 18,
   background: 'var(--ui-color-surface, #f6f7f9)'
 };

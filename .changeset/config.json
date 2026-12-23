@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@editora/ui-angular", "@editora/ui-vue", "@editora/ui-svelte"]
+  "ignore": []
 }

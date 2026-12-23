@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { rememberFocus, focusReturnTarget } from '../primitives/focus-scope';
 import { numberAttribute } from '../primitives/number-attribute';
 import { hideCloneSource, revealClone } from '../primitives/clone-source';
 import { createPortalContainer } from '../portal';
@@ -540,7 +541,7 @@ export class UIPopover extends ElementBase {
 
     this._isOpen = nowOpen;
     if (nowOpen) {
-      this._restoreFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      this._restoreFocusEl = rememberFocus();
       this._mountPortal();
       this.dispatchEvent(new CustomEvent('open', { bubbles: true, composed: true }));
       this.dispatchEvent(new CustomEvent('open-change', { detail: { open: true }, bubbles: true, composed: true }));
@@ -551,7 +552,7 @@ export class UIPopover extends ElementBase {
     this.dispatchEvent(new CustomEvent('open-change', { detail: { open: false }, bubbles: true, composed: true }));
 
     const trigger = this._getTrigger();
-    const fallback = this._restoreFocusEl;
+    const fallback = focusReturnTarget(this._restoreFocusEl);
     this._restoreFocusEl = null;
     const focusTarget = (trigger && trigger.isConnected ? trigger : fallback) || null;
     if (focusTarget && focusTarget.isConnected) {

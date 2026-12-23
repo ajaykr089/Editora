@@ -1,4 +1,4 @@
-import { createOllamaProvider, OLLAMA_CLOUD_MODELS, OLLAMA_LOCAL_URL, ollamaLocalCloudTag, DEFAULT_OLLAMA_MODEL } from '../providers/ollama.js';
+import { blockedHint, createOllamaProvider, OLLAMA_CLOUD_MODELS, OLLAMA_LOCAL_URL, ollamaLocalCloudTag, DEFAULT_OLLAMA_MODEL } from '../providers/ollama.js';
 import { createOpenAICompatibleProvider, OPENAI_COMPATIBLE_PRESETS, type OpenAICompatiblePreset } from '../providers/openai.js';
 import { createProxyProvider } from '../providers/proxy.js';
 import type { AIProvider } from '../providers/types.js';
@@ -255,7 +255,7 @@ export function openSettingsDialog(current: AISettings, config: UserSettingsConf
         ? `Ollama is running at ${escapeHtml(url)}. Its cloud models are free to try after <code>ollama signin</code>; local models never leave this computer.`
         : `Ollama is not running at ${escapeHtml(url)}. ${link('https://ollama.com/download', 'Install Ollama')} and start it, then run <code>ollama signin</code> to use its free cloud models${
             hasCloud ? ', or choose Ollama Cloud above to use ollama.com without installing anything.' : '.'
-          }`;
+          }${escapeHtml(blockedHint())}`;
     });
   };
 

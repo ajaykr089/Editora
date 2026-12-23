@@ -94,6 +94,7 @@ const importMapEntries = {
   '@editora/ui-core/runtime': 'ui-core/dist/runtime.esm.js',
   '@editora/ui-core/sortable': 'ui-core/dist/sortable.esm.js',
   '@editora/icons': 'icons/dist/index.esm.js',
+  '@editora/icons/renderer': 'icons/dist/renderer.esm.js',
   '@editora/ui-sortable': 'ui-sortable/dist/index.esm.js',
   '@editora/ui-sortable/headless': 'ui-sortable/dist/headless.esm.js',
   '@editora/toast': 'toast/dist/index.esm.js',

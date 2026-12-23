@@ -1,6 +1,6 @@
-// Everything from the package root: the simplest, and the heaviest.
+// From the package root.
 import { Button, Input } from '@editora/ui-react';
-// One component per entry: a lighter first load.
+// Or from one component's own entry, which costs the same.
 import ButtonOnly from '@editora/ui-react/Button';
 import InputOnly from '@editora/ui-react/Input';
 

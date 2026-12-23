@@ -385,8 +385,9 @@ describe("components on every page", () => {
     return out;
   }
 
-  // Not after a quote or a dot: an icon has the alias "import".
-  const IMPORT = /(?<!["'.\w$])(?:import\s*(?:[\w$*{}\s,]+?\s*from\s*)?|export\s*[\w$*{}\s,]+?\s*from\s*|import\s*\(\s*)["']([^"']+)["']/g;
+  // Not after a quote or a dot: an icon has the alias "import". And no spaces or commas in what is imported: a label such
+  // as "Word import" ends with the word, followed by a quote.
+  const IMPORT = /(?<!["'.\w$])(?:import\s*(?:[\w$*{}\s,]+?\s*from\s*)?|export\s*[\w$*{}\s,]+?\s*from\s*|import\s*\(\s*)["']([^"'\s,]+)["']/g;
   const DEFINE = /customElements\.define\(\s*["'`]([a-z][a-z0-9]*-[a-z0-9-]*)["'`]/g;
   const modules = new Map(); // url -> { defines, imports }
 

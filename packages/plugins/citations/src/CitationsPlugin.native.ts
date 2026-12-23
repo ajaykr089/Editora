@@ -286,8 +286,6 @@ function createCitationId(editor: HTMLElement, options: ResolvedCitationsOptions
   return `cite-${Date.now().toString(36)}-${citationSequence.toString(36)}`;
 }
 
-
-
 // Appends a period only if `value` doesn't already end in sentence-terminal
 // punctuation - APA/Chicago author fields are conventionally entered as
 // "Last, F." (already period-terminated for the initial), and blindly
@@ -1541,50 +1539,6 @@ function ensureStylesInjected(): void {
   const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
-    .rte-toolbar-group-items.citations,
-    .editora-toolbar-group-items.citations {
-      display: flex;
-      border: 1px solid #ccc;
-      border-radius: 3px;
-      background: #fff;
-    }
-
-    .rte-toolbar-group-items.citations .rte-toolbar-button,
-    .editora-toolbar-group-items.citations .editora-toolbar-button {
-      border: none;
-      border-radius: 0;
-      border-right: 1px solid #ccc;
-    }
-
-    .rte-toolbar-group-items.citations .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.citations .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-
-    .rte-toolbar-button[data-command="toggleCitationsPanel"].active,
-    .editora-toolbar-button[data-command="toggleCitationsPanel"].active {
-      background: #ccc;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations {
-      border-color: var(--editora-page-field-border, #566275);
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations .rte-toolbar-button[data-command="refreshCitations"] svg,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations .editora-toolbar-button[data-command="refreshCitations"] svg
-    {
-      fill: none;
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.citations .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.citations .editora-toolbar-button
-    {
-      border-color: #566275;
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleCitationsPanel"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleCitationsPanel"].active {
-      background: linear-gradient(180deg, #5eaaf6 0%, #4a95de 100%);
-    }
 
     .rte-citation-ref {
       display: inline-flex;

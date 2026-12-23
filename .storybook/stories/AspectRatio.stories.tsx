@@ -138,7 +138,7 @@ export const MediaOpsWorkflow: Story = {
           <img src={imageUrl} alt="Operations team reviewing clinical dashboards" />
         </AspectRatio>
 
-        <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
           <AspectRatio ratio="1/1" tone="success" variant="soft" showRatioBadge radius={12}>
             <Flex style={{ width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--ui-color-text, #0f172a)' }}>
               <CheckCircleIcon size={16} />
@@ -175,7 +175,7 @@ export const MediaOpsWorkflow: Story = {
 
 export const EmptyStates: Story = {
   render: () => (
-    <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+    <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
       <AspectRatio ratio="16/9" showRatioBadge variant="surface" radius={12} />
       <AspectRatio ratio="4/3" showRatioBadge variant="soft" tone="info" radius={12} />
       <AspectRatio ratio="1/1" showRatioBadge variant="outline" tone="warning" radius={12} />

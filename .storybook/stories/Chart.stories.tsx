@@ -129,7 +129,7 @@ function EnterpriseChartDashboard() {
         </Flex>
       </Box>
 
-      <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+      <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))' }}>
         <Box style={{ display: 'grid', gap: 8 }}>
           <Chart
             type={chartType}
@@ -348,7 +348,7 @@ export const Playground: Story = {
 
 export const Contrast = () => (
   <Box variant="contrast" p="12px" radius="lg">
-    <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+    <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
       <Chart
         variant="contrast"
         type="area"
@@ -373,7 +373,7 @@ export const Contrast = () => (
 );
 
 export const AllTypes = () => (
-  <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
     <Chart type="line" title="Line" subtitle="Daily trend" data={throughputSeries} />
     <Chart type="area" title="Area" subtitle="Volume envelope" data={throughputSeries} />
     <Chart type="step" title="Step" subtitle="Discrete changes" data={throughputSeries} />
@@ -387,7 +387,7 @@ export const AllTypes = () => (
 );
 
 export const PieAndRadar = () => (
-  <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+  <Grid style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
     <Chart
       type="pie"
       title="Traffic sources"

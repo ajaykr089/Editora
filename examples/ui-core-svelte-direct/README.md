@@ -1,6 +1,6 @@
 # ui-core Direct in Svelte
 
-This example shows how to use `@editora/ui-core` directly in Svelte without `@editora/ui-svelte`.
+This example shows how to use `@editora/ui-core` directly in Svelte.
 
 > To start a Svelte 5 app, copy [`../svelte-starter/`](../svelte-starter/) instead: a SvelteKit app with sign-in, an admin area and the rich text editor, installed from npm. This showcase stays on Svelte 3 and links the packages in this repository.
 

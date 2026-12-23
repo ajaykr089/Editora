@@ -187,7 +187,7 @@ export const ProductShellPattern: Story = {
         elevation="low"
         radius={16}
       />
-      <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+      <Grid style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
         {[
           {
             title: 'Critical escalations',

@@ -32,7 +32,7 @@ export { Badge } from './components/Badge';
 export type { BadgeProps, BadgeRemoveDetail } from './components/Badge';
 export { EmptyState } from './components/EmptyState';
 export { Table } from './components/Table';
-export { DataTable } from './components/DataTable';
+export { DataTable, useVirtualRows } from './components/DataTable';
 export type {
   DataTableAggregate,
   DataTableAggregateValue,
@@ -56,6 +56,7 @@ export type {
   DataTableSortDirection,
   DataTableState,
   DataTableVirtualRangeChangeDetail,
+  UseVirtualRowsOptions,
 } from './components/DataTable';
 export { Chart } from './components/Chart';
 export { Timeline } from './components/Timeline';

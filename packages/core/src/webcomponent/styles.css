@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid #ddd;
-  border-radius: 4px;
+  border-radius: 6px;
   background: #fff;
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
@@ -130,21 +130,16 @@ html[data-ui-mode="dark"],
 .editora-toolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
-  background: #f5f5f5;
+  gap: 2px;
+  padding: 6px 8px;
+  background: #fff;
   border-bottom: 1px solid #ddd;
   flex-wrap: wrap;
 }
 
 .editora-theme-dark .editora-toolbar {
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-toolbar-bg-start) 0%,
-    var(--editora-dark-toolbar-bg-end) 100%
-  );
+  background: var(--editora-page-toolbar, #232b36);
   border-bottom-color: var(--editora-dark-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .editora-toolbar-sticky {
@@ -161,111 +156,101 @@ html[data-ui-mode="dark"],
   gap: 2px;
 }
 
+/* Buttons are flat: the icon alone at rest, a tint under the pointer, a tint of the primary colour when on. */
 .editora-toolbar-button {
-  padding: 6px 12px;
-  border: 1px solid #ccc;
-  background: white;
+  min-width: 32px;
+  height: 32px;
+  /* A page's own rule for `button` must not move the toolbar's. */
+  margin: 0;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 6px;
+  font-family: inherit;
   font-weight: 600;
   font-size: 14px;
-  height: 30px;
-  /* Text buttons (the block-type "P", merge tags' "{{ }}") take an icon button's width, so the
-     wrapped rows line up instead of shifting a few pixels per button. */
-  min-width: 50px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.editora-toolbar-group-button {
+.editora-toolbar-button:focus-visible,
+.editora-toolbar-more-button:focus-visible {
+  outline: 2px solid var(--rte-color-primary, #1976d2);
+  outline-offset: -1px;
+}
+
+/* A plugin's own buttons stay together: a hairline sets them off from their neighbours, with no box around them. */
+.editora-toolbar-group-button,
+.editora-toolbar-group-items {
   display: flex;
   align-items: center;
+  gap: 2px;
+}
+
+.editora-toolbar-group-button::before,
+.editora-toolbar-group-button::after {
+  content: "";
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: #dfe3e8;
+}
+
+/* No line at either end, and only one between two groups. */
+.editora-toolbar-group-button:first-child::before,
+.editora-toolbar-group-button:last-child::after,
+.editora-toolbar-group-button + .editora-toolbar-group-button::before {
+  display: none;
+}
+
+.editora-theme-dark .editora-toolbar-group-button::before,
+.editora-theme-dark .editora-toolbar-group-button::after {
+  background: var(--editora-dark-separator);
+}
+
+/* The font size control: a number between two steps, so it keeps a field's frame. */
+.editora-toolbar-group-items.font-size {
+  gap: 0;
+  border: 1px solid #d5dae1;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.editora-toolbar-group-items.font-size .editora-toolbar-button {
+  min-width: 26px;
+  height: 30px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
 }
 
 .editora-toolbar-input.font-size {
   width: 40px;
-  padding: 0.25rem;
+  height: 30px;
+  padding: 0 4px;
   text-align: center;
-  font-size: 14px;
-  background: #fff;
-  border: 1px solid var(--rte-color-border-light);
-  border-radius: var(--rte-radius-sm);
-}
-/* No CSS nesting here: build tools still mangle it (see @editora/themes default.css). */
-.editora-toolbar-group-items {
-  display: flex;
-  align-items: center;
-  border: 1px solid #ccc;
-}
-.editora-toolbar-group-items .editora-toolbar-button {
-  border: none;
+  font-size: 13px;
+  color: inherit;
+  background: transparent;
+  border: 0 solid #d5dae1;
+  border-width: 0 1px;
   border-radius: 0;
 }
-.editora-toolbar-group-items .editora-toolbar-button:first-child {
-  border-right: 1px solid #ccc;
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
-}
-.editora-toolbar-group-items .editora-toolbar-button:last-child {
-  border: 0px solid #ccc;
-  border-radius: 0px !important;
-}
-.editora-toolbar-group-items .editora-toolbar-button:hover {
-  background: #e0e0e0;
-  border-color: #ccc;
-}
-/* A group's frame is the 1px border above, so the buttons inside it are 2px shorter than a lone
-   button: the group then lines up with its 30px neighbours instead of standing 1px out at the top
-   and bottom of the row. */
-.editora-toolbar-group-items .editora-toolbar-button {
-  height: 28px;
-  min-width: 0;
-}
-/* Plugins' group styles divide their buttons with a right border; on the last button that doubles
-   the group's own frame. `.editora-toolbar` raises this above those styles, which load later. */
-.editora-toolbar .editora-toolbar-group-items > .editora-toolbar-button:last-child {
-  border-right: none;
-}
-.editora-theme-dark .editora-toolbar-button {
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-button-bg-start) 0%,
-    var(--editora-dark-button-bg-end) 100%
-  );
+
+.editora-theme-dark .editora-toolbar-group-items.font-size,
+.editora-theme-dark .editora-toolbar-input.font-size {
   border-color: var(--editora-dark-border-strong);
-  color: var(--editora-dark-text);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 1px 1px rgba(0, 0, 0, 0.35);
-}
-
-.editora-theme-dark .editora-toolbar-group-items {
-  border-color: var(--editora-dark-border-strong);
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-button-bg-start) 0%,
-    var(--editora-dark-button-bg-end) 100%
-  );
-}
-
-.editora-theme-dark
-  .editora-toolbar-group-items
-  .editora-toolbar-button:first-child {
-  border-right-color: #566275;
-}
-
-.editora-theme-dark
-  .editora-toolbar-group-items
-  .editora-toolbar-button:last-child {
-  border-left-color: #566275;
 }
 
 .editora-theme-dark .editora-toolbar-input.font-size {
-  background-color: #2e3642;
   color: var(--editora-dark-text-strong);
-  border-color: var(--editora-dark-border-strong);
   caret-color: var(--editora-dark-text-strong);
 }
 
@@ -274,51 +259,33 @@ html[data-ui-mode="dark"],
   opacity: 1;
 }
 
-.editora-toolbar-button:hover {
-  background: #e0e0e0;
-  border-color: #ccc;
+.editora-theme-dark .editora-toolbar-button {
+  color: var(--editora-dark-text);
 }
 
-.editora-theme-dark .editora-toolbar-button:hover {
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-button-hover-start) 0%,
-    var(--editora-dark-button-hover-end) 100%
-  );
-  border-color: #66748a;
+.editora-toolbar-button:hover:not(:disabled),
+.editora-toolbar-button[aria-expanded="true"] {
+  background: rgba(15, 23, 42, 0.07);
+}
+
+.editora-theme-dark .editora-toolbar-button:hover:not(:disabled),
+.editora-theme-dark .editora-toolbar-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--editora-dark-text) 13%, transparent);
   color: var(--editora-dark-text-strong);
 }
 
 .editora-toolbar-button:active,
-.editora-toolbar-button.active {
-  background: #d0d0d0;
-  border-color: #999;
+.editora-toolbar-button.active,
+.editora-toolbar-button.active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rte-color-primary, #1976d2) 16%, transparent);
+  color: color-mix(in srgb, var(--rte-color-primary, #1976d2) 72%, #0f172a);
 }
 
 .editora-theme-dark .editora-toolbar-button:active,
-.editora-theme-dark .editora-toolbar-button.active {
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-button-active-start) 0%,
-    var(--editora-dark-button-active-end) 100%
-  );
-  border-color: #67adf4;
-  color: #0f1b2a;
-}
-
-.editora-theme-dark .editora-toolbar-button:disabled {
-  background: #313946;
-  border-color: #424d5e;
-  color: #7f8ca1;
-}
-
-.editora-theme-dark .editora-toolbar-button[data-command="insertTable"],
-.editora-theme-dark .editora-toolbar-button[data-command="print"],
-.editora-theme-dark .editora-toolbar-button[data-command="toggleSpellCheck"],
-.editora-theme-dark .editora-toolbar-button[data-command="toggleA11yChecker"],
-.editora-theme-dark .editora-toolbar-button[data-command="setDirectionLTR"],
-.editora-theme-dark .editora-toolbar-button[data-command="setDirectionRTL"] {
-  color: #f1f6ff;
+.editora-theme-dark .editora-toolbar-button.active,
+.editora-theme-dark .editora-toolbar-button.active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rte-color-primary) 26%, transparent);
+  color: color-mix(in srgb, var(--rte-color-primary) 55%, #fff);
 }
 
 .editora-toolbar-button:disabled {
@@ -352,13 +319,30 @@ html[data-ui-mode="dark"],
   color: currentColor;
 }
 
+/* Icons drawn in a fixed black follow the button's colour like the others. */
+.editora-toolbar-button svg [fill="#000"],
+.editora-toolbar-button svg [fill="#000000"],
+.editora-toolbar-button svg [fill="black"],
+.editora-toolbar-button svg [fill="#0f0f0f"],
+.editora-toolbar-button svg [fill="#0F0F0F"] {
+  fill: currentColor;
+}
+
+.editora-toolbar-button svg [stroke="#000"],
+.editora-toolbar-button svg [stroke="#000000"],
+.editora-toolbar-button svg [stroke="black"],
+.editora-toolbar-button svg [stroke="#0f0f0f"],
+.editora-toolbar-button svg [stroke="#0F0F0F"] {
+  stroke: currentColor;
+}
+
 /* Solid-glyph icons (e.g. Bold/Italic) declare no fill attribute at all and
- * default to SVG's initial black - harmless on the light toolbar but
+ * default to SVG's initial black - darker than the other icons on the light toolbar and
  * invisible against the dark theme's toolbar background. Convert the root
  * to currentColor, skipping any root that explicitly opts out with
  * fill="none" (outline icons keep relying on their own stroke). */
-.editora-theme-dark .editora-toolbar-button svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]),
-.editora-theme-dark .editora-toolbar-icon svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]) {
+.editora-toolbar-button svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]),
+.editora-toolbar-icon svg:not([fill="none"]):not([fill="NONE"]):not([fill="None"]) {
   fill: currentColor;
 }
 
@@ -454,9 +438,10 @@ html[data-ui-mode="dark"],
 }
 
 .editora-toolbar-separator {
+  flex: none;
   width: 1px;
-  height: 24px;
-  background: #ddd;
+  height: 18px;
+  background: #dfe3e8;
   margin: 0 4px;
 }
 
@@ -468,73 +453,72 @@ html[data-ui-mode="dark"],
 .editora-toolbar-items-container {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
 }
 
 .editora-toolbar-more-button {
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   padding: 0;
-  border: 1px solid #ccc;
-  background: white;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
   cursor: pointer;
-  border-radius: 3px;
-  font-size: 16px;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
 }
 
 .editora-toolbar-more-button:hover {
-  background: #e0e0e0;
+  background: rgba(15, 23, 42, 0.07);
 }
 
 .editora-toolbar-more-button.active {
-  background: #d0d0d0;
-  border-color: #999;
+  background: rgba(15, 23, 42, 0.12);
 }
 
 .editora-theme-dark .editora-toolbar-more-button {
-  background: var(--editora-dark-content);
-  border-color: var(--editora-dark-border);
   color: var(--editora-dark-text);
 }
 
 .editora-theme-dark .editora-toolbar-more-button:hover,
 .editora-theme-dark .editora-toolbar-more-button.active {
-  background: #3a4554;
-  border-color: #607088;
+  background: color-mix(in srgb, var(--editora-dark-text) 15%, transparent);
 }
 
 .editora-toolbar-expanded-row {
   display: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   width: 100%;
-  padding: 8px;
-  border-top: 1px solid #ddd;
-  background: #f5f5f5;
+  padding: 6px 0 0;
 }
 
 .editora-toolbar-expanded-row.show {
   display: flex;
 }
 
-.editora-theme-dark .editora-toolbar-expanded-row {
-  border-top-color: var(--editora-dark-border);
-  background: linear-gradient(
-    180deg,
-    var(--editora-dark-toolbar-bg-start) 0%,
-    var(--editora-dark-toolbar-bg-end) 100%
-  );
+/* Dropdown */
+.editora-toolbar-button.editora-toolbar-dropdown-trigger {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
 }
 
-/* Dropdown */
+.editora-toolbar-button svg.editora-toolbar-caret {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+}
+
 .editora-toolbar-dropdown {
   position: relative;
 }
@@ -543,13 +527,15 @@ html[data-ui-mode="dark"],
   position: absolute;
   top: 100%;
   left: 0;
-  min-width: 150px;
+  min-width: 160px;
+  max-height: 320px;
+  overflow-y: auto;
   margin-top: 4px;
-  padding: 4px 0;
+  padding: 4px;
   background: #fff;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e2e5ea;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
   z-index: 1000;
 }
 
@@ -558,7 +544,6 @@ html[data-ui-mode="dark"],
 .editora-toolbar-dropdown-menu[popover] {
   inset: auto;
   margin: 0;
-  overflow: visible;
   color: inherit;
 }
 
@@ -571,10 +556,11 @@ html[data-ui-mode="dark"],
 .editora-toolbar-dropdown-item {
   display: block;
   width: 100%;
-  padding: 8px 12px;
+  padding: 7px 10px;
   border: none;
+  border-radius: 5px;
   background: transparent;
-  color: #333;
+  color: #1f2937;
   text-align: left;
   cursor: pointer;
   font-size: 13px;
@@ -586,7 +572,7 @@ html[data-ui-mode="dark"],
 }
 
 .editora-toolbar-dropdown-item:hover {
-  background: #f5f5f5;
+  background: #f1f3f6;
 }
 
 .editora-theme-dark .editora-toolbar-dropdown-item:hover {
@@ -791,15 +777,16 @@ html[data-ui-mode="dark"],
   align-items: center;
   gap: 12px;
   padding: 6px 12px;
-  background: #f5f5f5;
+  background: #fff;
   border-top: 1px solid #ddd;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: #666;
 }
 
 .editora-theme-dark .editora-statusbar {
-  background: linear-gradient(180deg, #2c3440 0%, #252d37 100%);
-  border-top-color: #3f4a5b;
+  background: var(--editora-page-toolbar, #232b36);
+  border-top-color: var(--editora-dark-border);
   color: #d7deea;
 }
 
