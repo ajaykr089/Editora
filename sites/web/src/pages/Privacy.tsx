@@ -49,6 +49,16 @@ export default function Privacy() {
         </p>
       </section>
 
+      <section aria-labelledby="cloudflare-analytics">
+        <h2 id="cloudflare-analytics">Cloudflare Web Analytics</h2>
+        <p>
+          Both sites also use Cloudflare Web Analytics to count page views and
+          measure how fast pages load. It runs on every visit and sets no
+          cookies. It sends Cloudflare the page address, the site you came
+          from, your browser and device type, your country and page load times.
+        </p>
+      </section>
+
       <section aria-labelledby="stored">
         <h2 id="stored">What is stored in your browser</h2>
         <ul>
