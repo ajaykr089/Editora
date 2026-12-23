@@ -1,6 +1,7 @@
 import type { Plugin } from '@editora/core';
 import { applyColorToSelection } from '../../src/utils/colorSelectionApply';
 import { returnFocusToText } from '../../shared/dialogHelpers';
+import { whilePageLives } from '../../shared/whilePageLives';
 import {
   attachAnchoredPopover,
   type AnchoredPopoverHandle,
@@ -711,7 +712,7 @@ if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initTextColorPlugin);
   } else {
-    setTimeout(initTextColorPlugin, 100);
+    setTimeout(whilePageLives(initTextColorPlugin), 100);
   }
 }
 

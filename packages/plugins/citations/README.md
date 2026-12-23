@@ -20,7 +20,7 @@
 - Auto-generated bibliography section (`References`)
 - Optional citation-note sync (`Citation Notes` section)
 - Multi-instance safe (state, panel, and debounce timers isolated per editor)
-- Accessible panel (`role="dialog"`, keyboard focus, `aria-live`, labeled controls)
+- Panel beside the text (a labelled `complementary` region), with labelled controls, usable from the keyboard; it announces what changed
 - Light/dark theme support
 - Debounced content refresh for performance
 
@@ -142,7 +142,6 @@ The styles follow the author-date rules for a work with authors, year, title, so
 - Repeated refreshes with unchanged references skip expensive DOM rebuilds.
 - Runtime option/style changes are scoped to the targeted editor instance.
 
-## Production Gate
+## Tests
 
-- CI gate command: `npm run verify:citations` (repo root)
-- Detailed checklist: `packages/plugins/citations/PRODUCTION_CHECKLIST.md`
+`npm run verify:citations` (repo root) runs the type check, this plugin's tests and the build.

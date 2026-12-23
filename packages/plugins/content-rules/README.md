@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/content-rules` adds native content governance checks to Editora (required sections, banned words, readability, and sentence-length rules).
+`@editora/content-rules` checks a document against your rules: required headings, banned words, sentence length and readability.
 
 ## Features
 
@@ -22,7 +22,7 @@
   - required headings/sections
   - maximum sentence length
   - readability threshold (Flesch reading ease, for English text)
-- Accessible rules panel (`role="dialog"`, keyboard navigation, `aria-live` updates)
+- Panel beside the text (a labelled `complementary` region), usable from the keyboard; it announces the result
 - Multi-instance safe (state isolated per editor)
 - Light/dark theme support
 - Extensible via custom rule callbacks

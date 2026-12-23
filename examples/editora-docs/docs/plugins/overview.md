@@ -36,11 +36,25 @@ Functional grouping and engineering guidelines for the Editora plugin ecosystem.
 - Fullscreen
 - Document manager
 
-### Collaboration and quality
+### Review and working together
 
-- Comments
-- Spell check
+- [Track changes](./track-changes.md) and [version diff](./version-diff.md)
+- [Comments](./comments.md) and [mentions](./mentions.md)
+- [Approval workflow](./approval-workflow.md)
+- [Real-time collaboration](./collaboration.md)
+
+### Checks on the content
+
 - [Accessibility checker](./a11y-checker.md)
+- [Spell check](./spell-check.md)
+- Content rules, document structure, personal data, translations
+
+### Structured content
+
+- Conditional content, data binding, merge tags
+- [Templates](./template.md), reusable blocks, citations
+
+Every plugin, and where it stops, is in the [plugin directory](./plugin-directory.md).
 
 ## Engineering Guidelines
 

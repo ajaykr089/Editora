@@ -180,9 +180,9 @@ export interface MediaManagerConfig {
   /** Base URL of a REST backend (see `apiEndpoints`). Without it, and without a provider, files become data URLs. */
   apiUrl?: string;
   apiEndpoints?: {
-    upload: string;
-    library: string;
-    delete: string;
+    upload?: string;
+    library?: string;
+    delete?: string;
   };
   /** Extra request headers (authentication). Added to the global API headers. */
   headers?: Record<string, string>;

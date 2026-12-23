@@ -18,7 +18,7 @@ import { activeSelection } from '../../shared/shadowSelection';
  * UI/UX Features:
  * - Detailed SVG icons matching React implementation
  * - Works on block-level elements (P, DIV, H1-H6, LI, BLOCKQUOTE)
- * - Keyboard shortcuts: Cmd/Ctrl+Shift+L (LTR), Cmd/Ctrl+Shift+R (RTL)
+ * - Keyboard shortcuts: Cmd/Ctrl+Alt+Shift+Left (LTR), Cmd/Ctrl+Alt+Shift+Right (RTL)
  * - Clean attribute-only approach (no inline styles)
  */
 

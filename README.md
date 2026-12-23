@@ -99,7 +99,7 @@ The editor is where Editora started, but it is one part of the project now. Ever
 | Group | Packages |
 |---|---|
 | **Editors** | [`core`](packages/core/README.md) (framework-agnostic editor and web component) · [`react`](packages/react/README.md) · [`plugins`](packages/plugins/README.md) · [`themes`](packages/themes/README.md) · [`markdown-editor`](packages/markdown-editor/README.md) · [`light-code-editor`](packages/light-code-editor/README.md) |
-| **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF/UA output) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
+| **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
 | **AI and authorship** | [`agent`](packages/agent/README.md) (models and MCP clients edit through suggestions) · [`ai-review`](packages/ai-review/README.md) (accept or reject AI rewrites) · [`authorship`](packages/authorship/README.md) (who or what wrote each passage) |
 | **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) |
 | **Tooling** | [`cli`](packages/cli/README.md) · [`ui-testing`](packages/ui-testing/README.md) · [`codemods`](packages/codemods/README.md) |
@@ -111,7 +111,7 @@ The features teams usually end up paying for in an editor are free plugins and p
 | You need | Other editors (December 2026) | Editora |
 |---|---|---|
 | Comments on the text | TinyMCE Professional plan, CKEditor collaboration add-on, Tiptap paid plans | Free [comments plugin](https://docs.editorakit.dev/docs/plugins/comments) |
-| Track changes (suggested edits) | TinyMCE Enterprise or add-on, CKEditor collaboration add-on | Free track changes plugin |
+| Track changes (suggested edits) | TinyMCE Enterprise or add-on, CKEditor collaboration add-on | Free [track changes plugin](https://docs.editorakit.dev/docs/plugins/track-changes) |
 | Word import and export | TinyMCE add-on from $39 a month, Tiptap paid plans | Free [`@editora/docx`](packages/docx/README.md) |
 | PDF export | TinyMCE add-on from $29 a month | Free [`@editora/pdf`](packages/pdf/README.md), tagged for accessibility |
 | Clean pastes from Word and Google Docs | TinyMCE PowerPaste (Professional plan) | Free [`@editora/paste-cleaner`](packages/paste-cleaner/README.md) |
@@ -119,58 +119,50 @@ The features teams usually end up paying for in an editor are free plugins and p
 
 All 36 TinyMCE premium plugins, with what Editora has and doesn't have: [TinyMCE premium plugins, free alternatives](https://docs.editorakit.dev/docs/compare/tinymce-premium-plugins-free-alternatives). Guides: [Next.js](https://docs.editorakit.dev/docs/tutorials/nextjs-rich-text-editor), [Vue](https://docs.editorakit.dev/docs/tutorials/vue-rich-text-editor), [HTML forms (Laravel, Django, Rails)](https://docs.editorakit.dev/docs/tutorials/html-rich-text-editor), [comments and track changes in React](https://docs.editorakit.dev/docs/tutorials/react-editor-comments-track-changes).
 
-### ✨ Best Free Features
-- **58 Free Plugins**: Tables, comments, track changes, media manager, accessibility checker, math, mentions and more
-- **33+ Keyboard Shortcuts**: Professional editing speed
-- **Accessible**: keyboard navigation, screen reader labels and an accessibility checker
-- **Open Source**: MIT licensed
-- **No Subscriptions**: no paywalls, no license key, no editor-load limits
+### What the editor has
 
-### Core Editing
-- ✅ **Rich Text Formatting**: Bold, italic, underline, strikethrough
-- ✅ **Headings**: H1-H6 with proper semantic structure
-- ✅ **Lists**: Ordered and unordered lists with nesting
-- ✅ **Blockquotes**: Quoted content blocks
-- ✅ **Links**: URL management with validation
-- ✅ **Media**: An [advanced media manager](packages/plugins/media-manager/README.md) for images, video, audio and embeds: library, uploads, image editing, captions
-- ✅ **Tables**: Full table editing with resize and merge
-- ✅ **Code Blocks**: Syntax highlighting for 30+ languages
-- ✅ **History**: Undo/redo with configurable depth
-- ✅ **Status Bar**: Real-time cursor position, word/character counts, and selection info
+- **Formatting:** bold, italic, underline, strikethrough, colours, fonts, sizes, line height, alignment, indents, right-to-left text
+- **Structure:** headings, lists, checklists, quotes, [tables](packages/plugins/table/README.md) with merging and resizing, footnotes, page breaks
+- **Media:** a [media manager](packages/plugins/media-manager/README.md) for images, video, audio and embeds
+- **Code and math:** code blocks in 24 languages (load Prism to colour them), an HTML source view with highlighting, LaTeX and MathML formulas
+- **Writing faster:** undo and redo, find and replace, Markdown shortcuts, a `/` menu, format painter, [keyboard shortcuts](https://docs.editorakit.dev/docs/guide/keyboard-shortcuts)
+- **Review:** [track changes](https://docs.editorakit.dev/docs/plugins/track-changes), [comments](https://docs.editorakit.dev/docs/plugins/comments), [mentions](https://docs.editorakit.dev/docs/plugins/mentions), [version diff](https://docs.editorakit.dev/docs/plugins/version-diff), [approval workflow](https://docs.editorakit.dev/docs/plugins/approval-workflow), [collaboration](https://docs.editorakit.dev/docs/plugins/collaboration) with a sync server you run
+- **Checks:** [accessibility](https://docs.editorakit.dev/docs/plugins/a11y-checker), [spelling](https://docs.editorakit.dev/docs/plugins/spell-check) (English built in), content rules, document structure, personal data that follows a pattern, translations
+- **Files:** [import Word, export Word and PDF](https://docs.editorakit.dev/docs/plugins/document-manager) in the browser
 
-### Enterprise Features (All Free)
-- ✅ **Security**: XSS protection, HTML sanitization, content validation
-- ✅ **Performance**: Transaction batching, memory management, monitoring
-- ✅ **Theming**: CSS variables, light/dark themes, runtime switching
-- ✅ **Accessibility**: keyboard navigation, screen reader labels, and an accessibility checker for the content
-- ✅ **TypeScript**: Full type safety and IntelliSense
-- ✅ **Framework Agnostic**: Core works with any framework
+All 58 plugins, with what each one does and where it stops: [plugin directory](https://docs.editorakit.dev/docs/plugins/plugin-directory).
 
-### Developer Experience
-- ✅ **Plugin Architecture**: Everything is modular and extensible
-- ✅ **Clean APIs**: Intuitive hooks and component interfaces
-- ✅ **Modern Stack**: React 18, TypeScript 5, modern build tools
-- ✅ **Tree Shaking**: Optimized bundle sizes
-- ✅ **SSR Compatible**: Next.js and server-side rendering support
-- ✅ **500+ Ready-to-Use Icons**: Generic UI icons, product icons, and logo icons via `@editora/icons` and `@editora/react-icons`
+### What it does not do
 
-## 📸 Features Overview
+- It keeps no document history. Version diff compares two versions that your application stores.
+- Approvals, roles and redaction run in the browser. Your server has to enforce who may save, approve or publish.
+- Automatic checks find some problems, not all. A clean accessibility report is not WCAG conformance, and a clean scan does not mean a document has no personal data.
+- It has no hosted service: you run the collaboration server and store files and comments yourself.
+- The project is young and has a small community. See [when to choose something else](https://docs.editorakit.dev/docs/getting-started/alternatives#when-to-choose-something-else).
+
+### For developers
+
+- **Any framework:** a React component, and a web component for Vue, Angular, Svelte and plain HTML
+- **TypeScript:** typings ship with every package
+- **Server rendering:** the packages can be imported and rendered without a DOM, checked with Next.js
+- **Small bundles:** you pay for the plugins you import; see [sizes](packages/plugins/README.md#choose-an-entry-point)
+- **Themes:** light, dark and your own, with CSS variables
+- **Icons:** 504 in [`@editora/icons`](packages/icons/README.md) and [`@editora/react-icons`](packages/react-icons/README.md)
+
+## 📸 What it looks like
 
 <div align="center">
-  <img src="images/features-overview-1.png" alt="Rich Text Formatting" width="400" style="margin: 10px;">
-  <img src="images/features-overview-2.png" alt="Advanced Tables" width="400" style="margin: 10px;">
+  <img src="images/editor-track-changes.png" alt="Track changes: an inserted and a deleted passage in the text, and a card with the author, the time and buttons to accept or reject" width="420">
+  <img src="images/editor-version-diff.png" alt="Version diff: the text with removed and added words marked, a formatting change named, and a new paragraph" width="420">
   <br>
-  <img src="images/features-overview-3.png" alt="Code Syntax Highlighting" width="400" style="margin: 10px;">
-  <img src="images/features-overview-4.png" alt="The Media window: a library of pictures with a details panel and an upload under way" width="400" style="margin: 10px;">
+  <img src="images/editor-accessibility-checker.png" alt="The accessibility checker panel: a list of problems in the text, with the reason and a fix for the open one" width="420">
+  <img src="images/editor-source-view.png" alt="The HTML source view with line numbers and syntax highlighting" width="420">
   <br>
-  <img src="images/features-overview-5.png" alt="Accessibility Checker" width="400" style="margin: 10px;">
-  <img src="images/features-overview-6.png" alt="Theme Support" width="400" style="margin: 10px;">
-  <br>
-  <img src="images/features-overview-7.png" alt="Plugin Architecture" width="400" style="margin: 10px;">
-  <img src="images/features-overview-8.png" alt="Performance Monitoring" width="400" style="margin: 10px;">
+  <img src="packages/plugins/docs/images/math.png" alt="The formula dialog with templates and a preview" width="420">
+  <img src="packages/react/docs/images/themes.png" alt="Two editors: one in the dark theme, one in a custom theme" width="420">
 </div>
 
-## 🖼️ Advanced Media Manager
+## 🖼️ Media manager
 
 Images, video, audio and embedded players go through one **Media** window instead of a bare file picker. It works with no backend at all (files stay in the document, and a library of what you uploaded is kept in the browser), and with your own storage through one function or a full provider.
 
@@ -221,20 +213,19 @@ Bundle-size note:
 Choose the import strategy based on your use case:
 - `@editora/plugins` for the full catalog
 - `@editora/plugins/lite` for common/core plugins
-- `@editora/plugins/enterprise` for advanced/specialized workflows
+- `@editora/plugins/enterprise` for review, checks, structured content and files
 - Per-plugin subpaths (for example `@editora/plugins/bold`, `@editora/plugins/spell-check`) for the smallest bundles
 
 All three entry paths (`full`, `lite`, `enterprise`) are completely free and fully customizable.
 
-### Enterprise Plugin Preset (`@editora/plugins/enterprise`)
+### The `enterprise` entry (`@editora/plugins/enterprise`)
 
-Use the enterprise preset when you need advanced workflows (all free + customizable):
+22 plugins, all free:
 
-- Collaboration/workflow: `MentionPlugin`, `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `ApprovalWorkflowPlugin`
-- Validation/compliance: `ContentRulesPlugin`, `DocSchemaPlugin`, `A11yCheckerPlugin`, `SpellCheckPlugin`, `PIIRedactionPlugin`
-- Structured/dynamic authoring: `ConditionalContentPlugin`, `DataBindingPlugin`, `MergeTagPlugin`, `TemplatePlugin`, `CitationsPlugin`
-- Automation/productivity: `SmartPastePlugin`, `SlashCommandsPlugin`, `BlocksLibraryPlugin`, `TranslationWorkflowPlugin`
-- Manager-backed advanced plugins: `MediaManagerPlugin`, `DocumentManagerPlugin`
+- Review and working together: `TrackChangesPlugin`, `CommentsPlugin`, `MentionPlugin`, `VersionDiffPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin`
+- Checks on the content: `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin`
+- Structured and reusable content: `ConditionalContentPlugin`, `DataBindingPlugin`, `MergeTagPlugin`, `TemplatePlugin`, `BlocksLibraryPlugin`, `CitationsPlugin`
+- Files, pasting and speed: `DocumentManagerPlugin`, `MediaManagerPlugin`, `SmartPastePlugin`, `SlashCommandsPlugin`
 
 ## 🤖 AI-Ready Metadata
 
@@ -259,379 +250,123 @@ npx @editora/cli add accordion
 npx @editora/cli add ui-select
 ```
 
-## 🏗️ Architecture
-
-### Package Structure
-```
-packages/
-├── core/              # Framework-agnostic editor engine
-├── react/             # React integration layer
-├── plugins/           # 11 modular plugins
-│   ├── bold/         # Text formatting
-│   ├── italic/
-│   ├── heading/
-│   ├── paragraph/
-│   ├── history/      # Undo/redo
-│   ├── list/         # Bullet/numbered lists
-│   ├── blockquote/
-│   ├── table/        # Advanced tables
-│   ├── image/        # Upload & management
-│   ├── link/         # URL management
-│   ├── codeblock/    # Syntax highlighting
-├── themes/           # Theming system
-└── performance/      # Optimization utilities
-```
-
-### Core Concepts
-
-#### Plugin-First Architecture
-Everything is a plugin - from basic formatting to advanced features. This ensures:
-- **Modularity**: Easy to add/remove features
-- **Maintainability**: Isolated concerns
-- **Extensibility**: Custom plugins without core changes
-- **Performance**: Lazy loading and tree shaking
-
-#### Immutable State Management
-- **Transaction-Based**: All changes are atomic
-- **Structural Sharing**: Efficient memory usage
-- **Undo/Redo**: Built-in history management
-- **Collaboration Ready**: CRDT-compatible architecture
-
-#### Schema-Driven Content
-- **AST-Based**: Documents as JSON-serializable trees
-- **Type Safety**: Runtime validation
-- **Extensibility**: Custom node and mark types
-- **Serialization**: HTML ↔ JSON conversion
-
 ## 💻 Usage
 
-### Basic Setup
+The [quick start](#quick-start) shows the React component. More, with code that is tested: [React](packages/react/README.md), [web component](packages/core/README.md), [plugins](packages/plugins/README.md), [themes](packages/themes/README.md).
 
-```typescript
-import { EditoraEditor } from '@editora/react';
-
-import "@editora/themes/themes/default.css";
-import {
-  BoldPlugin,
-  ItalicPlugin,
-  HeadingPlugin,
-  HistoryPlugin
-} from '@editora/plugins';
-
-function MyEditor() {
-  const [content, setContent] = useState('<p>Start writing...</p>');
-
-  return (
-    <EditoraEditor
-      value={content}
-      onChange={setContent}
-      plugins={[
-        BoldPlugin(),
-        ItalicPlugin(),
-        HeadingPlugin(),
-        HistoryPlugin()
-      ]}
-    />
-  );
-}
-```
-
-### Status Bar Configuration
-
-Editora includes a comprehensive status bar that displays real-time editing information.
-
-```typescript
-function EditorWithStatusBar() {
-  return (
-    <EditoraEditor
-      statusbar={true}
-      plugins={[
-        BoldPlugin(),
-        ItalicPlugin(),
-        HeadingPlugin(),
-        HistoryPlugin()
-      ]}
-    />
-  );
-}
-```
-
-#### Status Bar Features
-- **Left Section**: Cursor position (Ln X, Col Y) and selection information
-- **Right Section**: Word count, character count, and line count
-- **Real-time Updates**: Information updates as you type and move the cursor
-- **Selection Tracking**: Shows selected character and word counts when text is selected
-
-#### Web Component Status Bar
+### Web component
 
 ```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@editora/core/dist/webcomponent.min.css" />
+<script type="module" src="https://cdn.jsdelivr.net/npm/@editora/core/dist/webcomponent.js"></script>
+
 <editora-editor
+  id="editor"
+  height="300"
   statusbar="true"
-  plugins="bold italic underline history"
-  toolbar-items="bold italic underline | undo redo"
+  plugins="heading bold italic underline list link history"
+  toolbar="undo redo | heading | bold italic underline | bullist numlist | link"
 >
-  <p>Start editing to see status bar updates...</p>
+  <p>Start editing your content here...</p>
 </editora-editor>
+
+<script type="module">
+  const editor = document.getElementById('editor');
+  editor.addEventListener('content-change', (event) => console.log(event.detail.html));
+  editor.addEventListener('editor-ready', () => console.log(editor.getContent()));
+</script>
 ```
 
-### Advanced Configuration
+The names `plugins` and `toolbar` take are in the [plugin catalog](packages/plugins/README.md#plugin-catalog).
 
-```typescript
+### Status bar, dark theme and uploads in React
+
+```tsx
 import { EditoraEditor } from '@editora/react';
-import { MediaManagerPlugin, TablePlugin } from '@editora/plugins';
-import { createPerformanceMonitor } from '@editora/performance';
+import { BoldPlugin, HistoryPlugin, MediaManagerPlugin, TablePlugin } from '@editora/plugins';
 
-const mediaPlugin = MediaManagerPlugin({
-  uploadUrl: '/api/upload',
-  maxSize: 5 * 1024 * 1024, // 5MB
-  allowedTypes: ['image/jpeg', 'image/png']
-});
+import '@editora/themes/themes/default.css';
+import '@editora/themes/themes/dark.css';
+import '@editora/plugins/styles.css';
 
-const tablePlugin = TablePlugin();
-const monitor = createPerformanceMonitor();
+const plugins = [
+  HistoryPlugin(),
+  BoldPlugin(),
+  TablePlugin(),
+  MediaManagerPlugin({
+    maxFileSize: 5 * 1024 * 1024,
+    allowedTypes: ['image/jpeg', 'image/png'],
+    uploadHandler: async (file) => {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch('/api/upload', { method: 'POST', body });
+      return (await response.json()).url;
+    },
+  }),
+];
 
-function AdvancedEditor() {
+export default function Editor() {
   return (
-    <EditoraEditor
-      plugins={[mediaPlugin, tablePlugin]}
-      onInit={(editor) => {
-        // Performance monitoring
-        monitor.startOperation('editor-init');
-        monitor.endOperation();
-      }}
-    />
+    <div data-theme="dark">
+      <EditoraEditor defaultValue="<p>Hello</p>" plugins={plugins} statusbar={{ enabled: true }} />
+    </div>
   );
 }
 ```
 
-### Web Component Usage
+The status bar shows the cursor position, the word, character and line counts, and the size of the selection.
 
-Editora provides a framework-agnostic web component that works with any JavaScript framework or vanilla HTML.
+### A plugin of your own
 
-```html
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>Editora Web Component</title>
-  <script type="module" src="https://cdn.jsdelivr.net/npm/@editora/core/dist/webcomponent.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@editora/core/dist/webcomponent.min.css">
-</head>
-<body>
-  <editora-editor
-    plugins="bold italic underline history"
-    toolbar-items="bold italic underline | undo redo"
-    height="300"
-  >
-    <p>Start editing your content here...</p>
-  </editora-editor>
+```tsx
+import type { Plugin } from '@editora/core';
 
-  <script>
-    // Access the editor programmatically
-    const editor = document.querySelector('editora-editor');
-    
-    // Get content
-    const content = editor.innerHTML;
-    
-    // Set content
-    editor.innerHTML = '<p>New content</p>';
-    
-    // Get API for advanced operations
-    const api = editor.getAPI();
-    if (api) {
-      console.log('Editor content:', api.getContent());
-    }
-  </script>
-</body>
-</html>
-```
-
-#### Web Component Attributes
-
-- `plugins`: Space-separated list of plugin names (e.g., "bold italic underline history")
-- `toolbar-items`: Space-separated toolbar configuration with `|` for groups
-- `height`: Editor height in pixels
-- `placeholder`: Placeholder text when editor is empty
-
-#### Available Plugins
-
-All 37+ native plugins are available: `bold`, `italic`, `underline`, `strikethrough`, `link`, `table`, `list`, `history`, `heading`, `blockquote`, `code`, `textColor`, `backgroundColor`, `fontSize`, `fontFamily`, `textAlignment`, `indent`, `image`, `anchor`, `embedIframe`, `math`, `specialCharacters`, `emojis`, `a11yChecker`, `comments`, `fullscreen`, and more.
-
-## 🌐 Web Component Demo
-
-<div align="center">
-  <img src="images/features-overview-1.png" alt="Web Component Interface" width="600" style="border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-  <p><em>Editora Web Component - Framework Agnostic Rich Text Editing</em></p>
-</div>
-
-```typescript
-import '@editora/themes'; // Base theme
-import '@editora/themes/dark.css'; // Dark theme
-import { setGlobalTheme } from '@editora/themes';
-
-// Apply dark theme
-setGlobalTheme('dark');
-```
-
-## 🎨 Theme Comparison
-
-<div align="center">
-  <img src="images/theme-comparison.png" alt="Light vs Dark Theme Comparison" width="800" style="border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-  <p><em>Editora supports both light and dark themes with seamless switching</em></p>
-</div>
-
-### Security Integration
-
-```typescript
-import { defaultSanitizer, ContentValidator } from '@editora/core';
-
-// Sanitize user input
-const cleanContent = defaultSanitizer.sanitize(userInput);
-
-// Validate content
-const validation = ContentValidator.validateText(cleanContent);
-if (!validation.valid) {
-  console.warn('Security warnings:', validation.warnings);
-}
-```
-
-## 🔌 Plugin API
-
-### Creating Custom Plugins
-
-```typescript
-import { Plugin } from '@editora/core';
-
-const myCustomPlugin: Plugin = {
-  name: 'my-plugin',
-  nodes: {
-    highlight: {
-      attrs: { color: { default: 'yellow' } },
-      parseDOM: [{ tag: 'mark' }],
-      toDOM: (mark) => ['mark', { style: `background: ${mark.attrs.color}` }, 0]
-    }
-  },
+export const TodayPlugin = (): Plugin => ({
+  name: 'today',
+  toolbar: [{ label: 'Insert date', command: 'insertToday', type: 'button', icon: '📅' }],
   commands: {
-    toggleHighlight: (state, dispatch) => {
-      // Implementation
-      return true;
-    }
+    insertToday: () => document.execCommand('insertText', false, new Date().toLocaleDateString()),
   },
-  toolbar: [{
-    id: 'highlight',
-    icon: '🖍️',
-    label: 'Highlight',
-    command: 'toggleHighlight'
-  }],
-  keybindings: {
-    'Mod-Shift-H': 'toggleHighlight'
-  }
-};
-```
-
-## 🔌 Plugin Architecture
-
-<div align="center">
-  <img src="images/features-overview-7.png" alt="Plugin Architecture" width="600" style="border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-  <p><em>Modular Plugin System - Everything is a Plugin</em></p>
-</div>
-```
-
-## 🎨 Customization
-
-### CSS Variables
-
-```css
-:root {
-  --rte-color-primary: #007bff;
-  --rte-color-text-primary: #212529;
-  --rte-font-family-base: 'Inter', sans-serif;
-  /* 30+ customizable variables */
-}
-```
-
-### Plugin Configuration
-
-```typescript
-const imagePlugin = MediaManagerPlugin({
-  uploadUrl: '/api/upload',
-  maxSize: 10 * 1024 * 1024,
-  allowedTypes: ['image/jpeg', 'image/png', 'image/webp'],
-  uploadFunction: async (file) => {
-    // Custom upload logic
-    return await uploadToCloud(file);
-  }
+  keymap: { 'Mod-Alt-Shift-o': 'insertToday' },
 });
 ```
 
-## 🚀 Performance
+See [custom plugins](https://docs.editorakit.dev/docs/guide/custom-plugins).
 
-### Optimization Features
-- **Transaction Batching**: Group multiple operations
-- **Debounced Updates**: UI responsiveness optimization
-- **Memory Management**: Automatic cleanup and monitoring
-- **Virtual Scrolling**: Large document support
-- **Lazy Loading**: Plugin loading on demand
+## 🏗️ How it is built
 
-### Monitoring
+The document is the HTML in a `contenteditable` element, and plugins add toolbar buttons, commands and shortcuts to it. You load HTML and save HTML. There is no separate document model or schema; if you need one, for example for custom block types with strict rules, Tiptap, ProseMirror or Lexical suit that better.
 
-```typescript
-import { createPerformanceMonitor } from '@editora/performance';
-
-const monitor = createPerformanceMonitor();
-
-// Track operations
-monitor.startOperation('render');
-// ... operation
-const metrics = monitor.endOperation();
-
-console.log('Render time:', metrics.renderTime, 'ms');
-console.log('Memory usage:', metrics.memoryUsage, 'MB');
 ```
-
-## ⚡ Performance Monitoring
-
-<div align="center">
-  <img src="images/features-overview-8.png" alt="Performance Monitoring" width="600" style="border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-  <p><em>Built-in Performance Monitoring and Optimization</em></p>
-</div>
+packages/
+├── core/           the editor and the web component, no framework
+├── react/          the React component
+├── plugins/        58 plugins, also published one by one
+├── themes/         stylesheets and CSS variables
+├── docx/ pdf/ …    document tools that work with any editor
+└── ui-core/ …      the UI kit
+```
 
 ## 🔒 Security
 
-### Built-in Protections
-- **HTML Sanitization**: Configurable tag/attribute filtering
-- **URL Validation**: Protocol and domain checking
-- **File Upload Security**: Size and type validation
-- **XSS Prevention**: Content validation and filtering
-- **DoS Protection**: Nesting and size limits
+Typed, pasted and loaded HTML goes through a sanitiser (DOMPurify): scripts, event handlers such as `onerror`, and `javascript:` links are removed. The same functions are exported:
 
-### Content Validation
+```ts
+import { sanitizeHTML } from '@editora/core';
 
-```typescript
-import { ContentValidator } from '@editora/core';
-
-// Validate text content
-const result = ContentValidator.validateText('<script>alert(1)</script>');
-// result.valid = false, warnings include XSS detection
-
-// Validate file uploads
-const fileResult = ContentValidator.validateFile(file, {
-  maxSize: 5 * 1024 * 1024,
-  allowedTypes: ['image/jpeg', 'image/png']
-});
+const clean = sanitizeHTML(untrustedHtml);
 ```
+
+- The browser parses HTML written between the `<editora-editor>` tags before Editora sees it. Put only trusted HTML there and load the rest with `setContent()`.
+- Sanitise again on your server. Anybody can send it something the editor never saw.
+- Check uploads on your server as well: the media manager's size and type limits run in the browser.
 
 ## 🧪 Testing
 
 ```bash
-# Run all tests
+npm install
+npm run build
 npm test
-
-# Run specific package tests
-npm test -- packages/core
-
-# Run with coverage
-npm run test:coverage
 ```
 
 ## 🧩 UI Components
@@ -654,21 +389,7 @@ The latest Gantt planning workspace includes task, summary, and milestone bars; 
 
 ## 📚 API Documentation
 
-### Core Classes
-- **`EditorState`**: Immutable editor state with transactions
-- **`Schema`**: Document structure definition
-- **`Plugin`**: Extensible plugin base class
-- **`Transaction`**: Atomic state changes
-
-### React Components
-- **`EditoraEditor`**: Main editor component
-- **`Toolbar`**: Configurable button groups
-- **`EditorContent`**: ContentEditable area
-
-### Hooks
-- **`useEditor`**: Access editor state and dispatch
-- **`useCommand`**: Execute commands programmatically
-- **`useSelection`**: Track selection changes
+The [API reference](https://docs.editorakit.dev/docs/reference/api) is generated from the typings of every package. Start with the props of [`EditoraEditor`](packages/react/README.md#props), the [web component](packages/core/README.md#configure-it) and the [plugin options](packages/plugins/README.md#configure-a-plugin).
 
 ## 🤝 Contributing
 
@@ -708,7 +429,7 @@ MIT License - see [LICENSE](LICENSE) file for details.
 ## 🙏 Acknowledgments
 
 Built with modern web technologies:
-- **React 18** - UI framework
+- **React** - 16.8 to 19 are supported
 - **TypeScript 5** - Type safety
 - **Rollup** - Module bundling
 - **Jest** - Testing framework
@@ -730,4 +451,4 @@ Inspired by modern editor architecture and best practices.
 
 ---
 
-**Rich Text Editor** - Enterprise-grade editing for modern web applications.
+**Editora** - free, MIT-licensed building blocks for writing apps.

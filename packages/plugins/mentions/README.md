@@ -272,6 +272,7 @@ Example with full `buildRequest` control:
 ```ts
 const mentions = MentionPlugin({
   api: {
+    url: "/api/v2/users/typeahead", // the type asks for it; buildRequest decides what is sent
     buildRequest: (ctx) => ({
       url: "/api/v2/users/typeahead",
       init: {

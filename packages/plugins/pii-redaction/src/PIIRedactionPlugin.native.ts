@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { detectPII, isValidIban, redactDetections, type Detection, type PIILocation, type PIIRegexDescriptor } from './detect';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
@@ -1127,11 +1128,11 @@ function scheduleRealtimeScan(editor: HTMLElement): void {
   if (isEditorReadonly(editor)) return;
 
   clearDebounceTimer(editor);
-  const timer = window.setTimeout(() => {
+  const timer = window.setTimeout(whilePageLives(() => {
     activeDebounceTimers.delete(timer);
     debounceTimerByEditor.delete(editor);
     void runPIIScan(editor, options, false);
-  }, options.debounceMs);
+  }), options.debounceMs);
 
   activeDebounceTimers.add(timer);
   debounceTimerByEditor.set(editor, timer);

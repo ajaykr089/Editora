@@ -1,6 +1,7 @@
 import { bibliographyEntry, labelCitations, sortForBibliography, type CitationLabels } from './format';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { dockPanel, undockPanel } from '../../shared/panelDock';
 import { countOf, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -756,12 +757,12 @@ function scheduleRefresh(editor: HTMLElement): void {
   if (!options) return;
 
   clearDebounceTimer(editor);
-  const timer = window.setTimeout(() => {
+  const timer = window.setTimeout(whilePageLives(() => {
     activeDebounceTimers.delete(timer);
     debounceTimerByEditor.delete(editor);
     if (isEditorReadonly(editor)) return;
     refreshAndTell(editor, options, false);
-  }, options.debounceMs);
+  }), options.debounceMs);
 
   activeDebounceTimers.add(timer);
   debounceTimerByEditor.set(editor, timer);

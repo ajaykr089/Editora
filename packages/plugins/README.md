@@ -92,15 +92,15 @@ Create the plugins once, outside the component or with `useMemo`, so the editor 
 
 | Import from | You get |
 | --- | --- |
-| `@editora/plugins` | All 56 plugins. |
+| `@editora/plugins` | All 58 plugins. |
 | `@editora/plugins/lite` | The 29 common plugins: formatting, lists, links, tables, colours, fonts, history. |
-| `@editora/plugins/enterprise` | The 22 advanced plugins: review, workflow, structured authoring, import and export. |
+| `@editora/plugins/enterprise` | 22 plugins for review, content checks, structured content, import and export. |
 | `@editora/plugins/<subpath>` | One plugin, such as `@editora/plugins/bold`. |
 
 Every entry point tree-shakes: your bundle gets the plugins you import and what they use, whichever entry you import
-them from. `BoldPlugin` costs 3.5 KB (1.5 KB gzipped) from any of them, `TrackChangesPlugin` 20 KB (5.5 KB gzipped), and
-six common plugins (bold, italic, headings, lists, links, history) 42 KB (12.5 KB gzipped). These are measured with
-esbuild and Vite as minified ES modules; a bundler of your own may differ a little. It needs a bundler that reads the
+them from. `BoldPlugin` costs 4.1 KB (1.7 KB gzipped) from any of them, `TrackChangesPlugin` 74 KB (21 KB gzipped), and
+six common plugins (bold, italic, headings, lists, links, history) 68 KB (20 KB gzipped). These were measured in
+December 2026 with Vite as minified ES modules; a bundler of your own may differ a little. It needs a bundler that reads the
 `sideEffects` field of `package.json` (Vite, Rollup, webpack, esbuild and Parcel do); 1.2.7 and earlier had none, and one
 plugin from the root cost 40 KB gzipped. A plugin's load-time code (global listeners, for example) runs when you import
 that plugin, not when you import another one from the same entry.
@@ -122,7 +122,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `BoldPlugin` | Bold | `bold` | `lite` | `bold` | `bold` |
 | `CapitalizationPlugin` | Change the case of the selected text | `capitalization` | `lite` | `capitalization` | `capitalization` |
 | `ChecklistPlugin` | Checklists (task lists) | `checklist` | `lite` | `checklist` | `checklist` |
-| `CitationsPlugin` | Citations panel | `citations` | `enterprise` | `citations` | `citations` |
+| `CitationsPlugin` | Citations and a bibliography in APA, MLA or Chicago author-date style | `citations` | `enterprise` | `citations` | `citations` |
 | `ClearFormattingPlugin` | Clear formatting | `clearformatting` | `lite` | `clear-formatting` | `clearFormatting` |
 | `CodePlugin` | Source (HTML) view | `sourceview` |  | `code` | `code` |
 | `CodeSamplePlugin` | Code blocks | `codeblock` |  | `code-sample` | `codeSample` |
@@ -151,24 +151,24 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `ListPlugin` | Bulleted and numbered lists | `bullist` `numlist` | `lite` | `list` | `list` |
 | `MarkdownShortcutsPlugin` | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more as you type |  | `lite` | `markdown-shortcuts` | `markdownShortcuts` |
 | `MathPlugin` | Math formulas (LaTeX or MathML) | `math` |  | `math` | `math` |
-| `MediaManagerPlugin` | Advanced media manager: library, uploads, image editing, audio, video and embeds | `image` `video` | `enterprise` | `media-manager` | `image` |
+| `MediaManagerPlugin` | Media manager: library, uploads, image editing, audio, video and embeds | `image` `video` | `enterprise` | `media-manager` | `image` |
 | `MentionPlugin` | @mentions from a list you provide | `mention` | `enterprise` | `mentions` | `mentions` |
 | `MergeTagPlugin` | Merge tags such as `{{ First name }}` | `mergetag` | `enterprise` | `merge-tag` | `mergeTag` |
-| `PIIRedactionPlugin` | Scan for personal data | `piiredaction` | `enterprise` | `pii-redaction` | `piiRedaction` |
+| `PIIRedactionPlugin` | Find and redact personal data that has a pattern: emails, phone and card numbers, API keys | `piiredaction` | `enterprise` | `pii-redaction` | `piiRedaction` |
 | `PageBreakPlugin` | Page breaks | `pagebreak` | `lite` | `page-break` | `pageBreak` |
 | `PreviewPlugin` | Preview | `preview` | `lite` | `preview` | `preview` |
 | `PrintPlugin` | Print | `print` | `lite` | `print` | `print` |
 | `SlashCommandsPlugin` | A `/` command menu | `slashcommands` | `enterprise` | `slash-commands` | `slashCommands` |
-| `SmartPastePlugin` | Smart paste profiles | `smartpaste` | `enterprise` | `smart-paste` | `smartPaste` |
+| `SmartPastePlugin` | Clean pastes from Word, Google Docs and web pages, with three levels of cleaning | `smartpaste` | `enterprise` | `smart-paste` | `smartPaste` |
 | `SpecialCharactersPlugin` | Special characters | `specialcharacters` |  | `special-characters` | `specialCharacters` |
-| `SpellCheckPlugin` | Spell check | `spellcheck` | `enterprise` | `spell-check` | `spellCheck` |
+| `SpellCheckPlugin` | Spell check, with an English dictionary built in | `spellcheck` | `enterprise` | `spell-check` | `spellCheck` |
 | `StrikethroughPlugin` | Strikethrough | `strikethrough` | `lite` | `strikethrough` | `strikethrough` |
 | `TablePlugin` | Tables, with a toolbar for editing rows and columns | `table` | `lite` | `table` | `table` |
 | `TemplatePlugin` | Insert content templates | `template` | `enterprise` | `template` | `template` |
 | `TextAlignmentPlugin` | Text alignment | `textalignment` | `lite` | `text-alignment` | `textAlignment` |
 | `TextColorPlugin` | Text colour | `textcolor` | `lite` | `text-color` | `textColor` |
 | `TrackChangesPlugin` | Suggested edits, attributed to an author, that can be accepted or rejected | `trackchanges` | `enterprise` | `track-changes` | `trackChanges` |
-| `TranslationWorkflowPlugin` | Translation workflow: locale validation and segment locking | `translationworkflow` | `enterprise` | `translation-workflow` | `translationWorkflow` |
+| `TranslationWorkflowPlugin` | Compare a translation with its source, and lock finished segments | `translationworkflow` | `enterprise` | `translation-workflow` | `translationWorkflow` |
 | `UnderlinePlugin` | Underline | `underline` | `lite` | `underline` | `underline` |
 | `VersionDiffPlugin` | Compare the document with an earlier version: text, formatting and structure | `versiondiff` | `enterprise` | `version-diff` | `versionDiff` |
 

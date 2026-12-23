@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { editorRootOf } from '../../shared/dockedPanel';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection, deepActiveElement } from '../../shared/shadowSelection';
 import { ApprovalPanel, PANEL_CSS } from './approvalPanel';
@@ -324,7 +325,7 @@ export const ApprovalWorkflowPlugin = (options: ApprovalWorkflowPluginOptions = 
           if (content && workflows.get(root)?.content !== content) start(content);
         });
       };
-      timers = LOOK_FOR_EDITOR.map((delay) => setTimeout(look, delay));
+      timers = LOOK_FOR_EDITOR.map((delay) => setTimeout(whilePageLives(look), delay));
     },
 
     destroy: () => {

@@ -16,8 +16,8 @@ Code sample plugin for Editora rich text editor.
 
 - Inserts structured code blocks from a dialog.
 - Treats code block content as managed block content.
-- Supports language selection and syntax class assignment.
-- Works with optional Prism.js highlighting if Prism is available in host app.
+- Offers 24 languages and marks the block with a `language-…` class.
+- Does not colour the code by itself: load Prism.js in your app for that (below).
 
 ## Installation
 
@@ -49,7 +49,7 @@ const plugins = [CodeSamplePlugin()];
 
 - Command: `insertCodeBlock`
 - Toolbar label: `Insert Code`
-- Shortcut: `Mod-Shift-C`
+- Shortcut: `Mod-Alt-e`
 
 ## Prism Integration (Optional)
 

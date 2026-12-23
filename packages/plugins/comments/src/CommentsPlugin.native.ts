@@ -1,4 +1,5 @@
 import { provideComments } from '../../shared/commentsAccess';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
@@ -475,7 +476,7 @@ function getOrCreateState(root: HTMLElement, instance?: PluginInstance): Comment
 
 function scheduleSync(state: CommentsEditorState): void {
   if (state.syncTimer !== null) return;
-  state.syncTimer = window.setTimeout(() => syncDocument(state), 150);
+  state.syncTimer = window.setTimeout(whilePageLives(() => syncDocument(state)), 150);
 }
 
 /** The text of the document is the other half of the comments: watch it, since undo, redo and loading change it. */
@@ -1781,7 +1782,7 @@ function updateBubble(): void {
 
 function scheduleBubbleUpdate(): void {
   if (bubbleTimer !== null) return;
-  bubbleTimer = window.setTimeout(updateBubble, 40);
+  bubbleTimer = window.setTimeout(whilePageLives(updateBubble), 40);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1789,8 +1790,6 @@ function scheduleBubbleUpdate(): void {
  * ---------------------------------------------------------------------------------------------- */
 
 function scanForEditors(): void {
-  // This also runs from a timer, and the page may be gone by then.
-  if (typeof document === 'undefined') return;
   document.querySelectorAll<HTMLElement>('[data-editora-editor], .rte-editor, .editora-editor').forEach((candidate) => {
     const root = getEditorRootFromNode(candidate);
     if (!root) return;
@@ -1813,10 +1812,10 @@ let scanTimer: number | null = null;
 
 function scheduleScan(): void {
   if (scanTimer !== null) return;
-  scanTimer = window.setTimeout(() => {
+  scanTimer = window.setTimeout(whilePageLives(() => {
     scanTimer = null;
     scanForEditors();
-  }, 50);
+  }), 50);
 }
 
 function ensureGlobalTracking(): void {

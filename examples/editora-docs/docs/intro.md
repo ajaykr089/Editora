@@ -6,7 +6,7 @@ keywords: [editora, documentation, ecosystem, editor, react, plugins]
 
 # Editora Documentation
 
-Editora is a free, MIT-licensed rich text editor with the features other editors charge for built in: [comments](./plugins/comments.md), track changes, [Word import and export](./content-tools/docx.md), [PDF export](./content-tools/pdf.md) and [cleanup of pastes from Word](./content-tools/paste-cleaner.md). No license key, no editor-load limits. It works in React, Vue, Angular, Svelte and plain HTML, and comes with a UI kit built on the same design tokens.
+Editora is a free, MIT-licensed rich text editor with the features other editors charge for built in: [comments](./plugins/comments.md), [track changes](./plugins/track-changes.md), [Word import and export](./content-tools/docx.md), [PDF export](./content-tools/pdf.md) and [cleanup of pastes from Word](./content-tools/paste-cleaner.md). No license key, no editor-load limits. It works in React, Vue, Angular, Svelte and plain HTML, and comes with a UI kit built on the same design tokens.
 
 **Set it up:** [Next.js](./tutorials/nextjs-rich-text-editor.md) · [React with comments and track changes](./tutorials/react-editor-comments-track-changes.md) · [Vue](./tutorials/vue-rich-text-editor.md) · [HTML forms (Laravel, Django, Rails)](./tutorials/html-rich-text-editor.md) · [Quick start](./getting-started/quick-start.md)
 

@@ -1,5 +1,6 @@
 import { Plugin } from '@editora/core';
 import { notify } from '../../shared/notify';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
 import './table.css';
 import {
@@ -1412,7 +1413,7 @@ if (typeof window !== 'undefined' && !window.__tablePluginInitialized) {
     document.addEventListener('DOMContentLoaded', initTablePlugin);
   } else {
     // If DOM is already ready, init immediately
-    setTimeout(initTablePlugin, 100);
+    setTimeout(whilePageLives(initTablePlugin), 100);
   }
 }
 

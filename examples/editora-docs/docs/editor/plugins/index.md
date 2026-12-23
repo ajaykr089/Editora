@@ -85,12 +85,14 @@ Use root exports for fast integration, subpath exports for bundle control, `lite
 | Typography/style factories | Plugin exports | `FontSizePlugin`, `FontFamilyPlugin`, `TextAlignmentPlugin`, `TextColorPlugin`, `BackgroundColorPlugin`, `LineHeightPlugin`, `IndentPlugin`, `DirectionPlugin`, `CapitalizationPlugin` |
 | Content insertion factories | Plugin exports | `LinkPlugin`, `TablePlugin`, `MathPlugin`, `SpecialCharactersPlugin`, `EmojisPlugin`, `EmbedIframePlugin`, `AnchorPlugin` |
 | Workflow factories | Plugin exports | `HistoryPlugin`, `FindReplacePlugin`, `PreviewPlugin`, `FullscreenPlugin`, `PrintPlugin`, `PageBreakPlugin`, `CodeSamplePlugin`, `MergeTagPlugin`, `FootnotePlugin`, `TemplatePlugin` |
-| Collaboration/quality factories | Plugin exports | `CommentsPlugin`, `SpellCheckPlugin`, `A11yCheckerPlugin` |
+| Review factories | Plugin exports | `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `MentionPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin` |
+| Content check factories | Plugin exports | `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin` |
+| Structured content and speed | Plugin exports | `ConditionalContentPlugin`, `DataBindingPlugin`, `BlocksLibraryPlugin`, `CitationsPlugin`, `SlashCommandsPlugin`, `SmartPastePlugin`, `FormatPainterPlugin` |
 | Manager-backed factories | Plugin exports | `MediaManagerPlugin`, `DocumentManagerPlugin` |
 | Manager config helpers | Functions | `setMediaManagerConfig`, `getMediaManagerConfig`, `setDocumentManagerConfig`, `getDocumentManagerConfig` |
 | Global API config | Functions/types | `setGlobalApiConfig`, `getGlobalApiConfig`, `getGlobalApiHeaders`, `buildApiUrl`, `ApiConfig` |
 | `@editora/plugins/lite` | Entry export | Lightweight subset focused on common commands |
-| `@editora/plugins/enterprise` | Entry export | Advanced/specialized workflow, compliance, and QA plugins |
+| `@editora/plugins/enterprise` | Entry export | The 22 plugins for review, checks, structured content and files |
 | Subpath exports | Package exports | Individual plugin paths (`@editora/plugins/<plugin-name>`) |
 | `@editora/plugins/styles.css` | CSS export | Plugin UI styles for table toolbar, dialogs, and color pickers |
 
@@ -103,13 +105,14 @@ All entry paths are free and fully customizable.
 - `@editora/plugins/enterprise`: advanced/specialized plugin subset
 - `@editora/plugins/<plugin-name>`: targeted imports for strict bundle control
 
-### Enterprise Subset Includes
+### What `enterprise` has
 
-- `MentionPlugin`, `TrackChangesPlugin`, `VersionDiffPlugin`, `ConditionalContentPlugin`, `DataBindingPlugin`
-- `ContentRulesPlugin`, `CitationsPlugin`, `ApprovalWorkflowPlugin`, `PIIRedactionPlugin`, `SmartPastePlugin`
-- `BlocksLibraryPlugin`, `DocSchemaPlugin`, `TranslationWorkflowPlugin`, `SlashCommandsPlugin`
-- `SpellCheckPlugin`, `A11yCheckerPlugin`, `CommentsPlugin`, `MergeTagPlugin`, `TemplatePlugin`
-- `MediaManagerPlugin`, `DocumentManagerPlugin`
+- `MentionPlugin`, `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin`
+- `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin`
+- `ConditionalContentPlugin`, `DataBindingPlugin`, `MergeTagPlugin`, `TemplatePlugin`, `BlocksLibraryPlugin`, `CitationsPlugin`
+- `SlashCommandsPlugin`, `SmartPastePlugin`, `MediaManagerPlugin`, `DocumentManagerPlugin`
+
+What each one does, and where it stops, is in the [plugin directory](../../plugins/plugin-directory.md).
 
 ## Best Practices
 

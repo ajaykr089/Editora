@@ -53,20 +53,20 @@
     <a id="main-content" tabindex="-1"></a>
 
  <main class="container">
- <h1>Editora Web Component - Production Ready!</h1>
+ <h1>Editora Web Component</h1>
  
  <div class="stats">
  <div class="stat-item">
- <div class="label">Bundle Size</div>
- <div class="value">97 KB</div>
+ <div class="label">Entry file</div>
+ <div class="value">~205 KB</div>
  </div>
  <div class="stat-item">
- <div class="label">Gzipped</div>
- <div class="value">24 KB</div>
+ <div class="label">Page load, gzipped</div>
+ <div class="value">~77 KB</div>
  </div>
  <div class="stat-item">
- <div class="label">Native Plugins</div>
- <div class="value">39</div>
+ <div class="label">Plugins</div>
+ <div class="value">58</div>
  </div>
  <div class="stat-item">
  <div class="label">Framework Deps</div>
@@ -79,10 +79,10 @@
  <h2>1️⃣ Basic Usage (TinyMCE-Style)</h2>
  <p>Simple drop-in replacement with zero configuration:</p>
  
- <pre class="code-block"><code>&lt;!-- Core Bundle (~56KB) - Recommended --&gt;
+ <pre class="code-block" tabindex="0"><code>&lt;!-- Core: common formatting, about 77 KB gzipped in total --&gt;
 &lt;script type="module" src="dist/webcomponent-core.js"&gt;&lt;/script&gt;
 
-&lt;!-- Full Bundle (~60KB + lazy chunks) - All plugins --&gt;
+&lt;!-- Full: every plugin, loaded when used; about 100 KB gzipped for a plain editor --&gt;
 &lt;!-- &lt;script type="module" src="dist/webcomponent.js"&gt;&lt;/script&gt; --&gt;
 
 &lt;editora-editor height="400"&gt;
@@ -91,7 +91,7 @@
  
  <editora-editor id="editor1" height="400" statusbar="true">
  <p><strong>Welcome to Editora!</strong></p>
- <p>This is a <em>framework-agnostic</em> rich text editor with <mark style="background: yellow;">39 native plugins</mark>.</p>
+ <p>This is a <em>framework-agnostic</em> rich text editor with <mark style="background: yellow;">plugins that load when you use them</mark>.</p>
  <p>Try these features:</p>
  <ul>
  <li>Bold, italic, underline formatting</li>
@@ -116,7 +116,7 @@
  <h2>2️⃣ Custom Configuration</h2>
  <p>Configure via attributes or JavaScript API:</p>
  
- <pre class="code-block"><code>&lt;rich-text-editor
+ <pre class="code-block" tabindex="0"><code>&lt;rich-text-editor
  height="300"
  theme="dark"
  placeholder="Start writing..."
@@ -145,7 +145,7 @@
  <h2>3️⃣ JavaScript API (TinyMCE-Style)</h2>
  <p>Programmatic control via the Editora global object:</p>
  
- <pre class="code-block"><code>// Get editor API
+ <pre class="code-block" tabindex="0"><code>// Get editor API
 const editor = document.querySelector('#editor3').getAPI();
 
 // Or use TinyMCE-style init
@@ -207,12 +207,12 @@ const editor = Editora.init('#editor3', {
  
  <div class="feature-card">
  <h4>Lightweight</h4>
- <p>97 KB minified, 24 KB gzipped - 91% smaller than before!</p>
+ <p>About 77 KB of gzipped JavaScript for this core editor (December 2026)</p>
  </div>
  
  <div class="feature-card">
- <h4>39 Native Plugins</h4>
- <p>All plugins are native TypeScript with zero React deps</p>
+ <h4>58 Plugins</h4>
+ <p>Written in TypeScript, without React</p>
  </div>
  
  <div class="feature-card">
@@ -222,7 +222,7 @@ const editor = Editora.init('#editor3', {
  
  <div class="feature-card">
  <h4>♿ Accessible</h4>
- <p>ARIA-compliant with keyboard navigation support</p>
+ <p>Works with the keyboard, with names and roles for screen readers</p>
  </div>
  
  <div class="feature-card">
@@ -234,9 +234,9 @@ const editor = Editora.init('#editor3', {
 
  <!-- Available Plugins -->
  <div class="demo-section">
- <h2>Available Plugins (39 Total)</h2>
+ <h2>Plugins in this core build</h2>
  
- <pre class="code-block"><code id="plugin-list">Loading plugins...</code></pre>
+ <pre class="code-block" tabindex="0"><code id="plugin-list">Loading plugins...</code></pre>
  </div>
 
  <!-- Load the editor script (Core Bundle - Optimized) -->

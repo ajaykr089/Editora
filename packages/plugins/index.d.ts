@@ -87,9 +87,12 @@ export interface MergeTagPluginOptions {
 }
 
 export interface TrackChangesPluginOptions {
+  /** The name on this user's suggestions. */
   author?: string;
   enabledByDefault?: boolean;
   includeTimestamp?: boolean;
+  /** `reviewer`: every edit is a suggestion, and only an editor can accept it. Default `editor`. */
+  role?: "editor" | "reviewer";
 }
 
 export type VersionDiffMode = "word" | "line";
@@ -978,6 +981,11 @@ export interface FindOptions {
   wholeWord?: boolean;
   /** Read the query as a JavaScript regular expression; the replacement can use `$1`, `$<name>` and `$&`. */
   regex?: boolean;
+  /**
+   * Give the replacement the case of the text it replaces: "cat" -> "dog" turns "Cat" into "Dog" and "CAT" into
+   * "DOG". Default false.
+   */
+  preserveCase?: boolean;
   /** Stop after this many matches. Default 5000. */
   maxMatches?: number;
 }
@@ -1007,6 +1015,8 @@ export interface FindReplaceLabels {
   matchCase: string;
   wholeWord: string;
   regex: string;
+  /** The replace field's toggle: the replacement takes the case of each match. */
+  preserveCase: string;
   replaceOne: string;
   replaceAll: string;
   noResults: string;
@@ -1095,11 +1105,43 @@ export function LineHeightPlugin(): Plugin;
 export function IndentPlugin(): Plugin;
 export function DirectionPlugin(): Plugin;
 export function CapitalizationPlugin(): Plugin;
-export function MathPlugin(): Plugin;
+export interface MathPluginOptions {
+  /**
+   * Where KaTeX's font files come from: the URL of a folder holding them (KaTeX's `dist/fonts`, served by you), or
+   * `false` to load none. By default they come from jsDelivr, and only when a formula is shown.
+   */
+  fonts?: string | false;
+}
+export function MathPlugin(options?: MathPluginOptions): Plugin;
 export function SpecialCharactersPlugin(): Plugin;
 export function EmojisPlugin(): Plugin;
 export function EmbedIframePlugin(): Plugin;
 export function AnchorPlugin(): Plugin;
+export interface CollaborationUser {
+  name: string;
+  color: string;
+}
+export interface CollaborationPluginOptions {
+  /** y-websocket server URL. Without this, a `provider` or `allowPublicDemoServer` the plugin connects to nothing. */
+  websocketUrl?: string;
+  /** Sync through the public Yjs demo server. Anyone who knows the room name can read and edit it: for demos only. */
+  allowPublicDemoServer?: boolean;
+  /** Room name shared by everyone editing the same document, or a function of the editor's element. */
+  roomName?: string | ((editorElement: HTMLElement) => string);
+  userName?: string;
+  userColor?: string;
+  /** A token your backend signs, or a function that fetches one, for a server that checks who may do what. */
+  token?: string | (() => string | Promise<string>);
+  /** How the token reaches the server: in the handshake's protocol header (default) or as a query parameter. */
+  tokenTransport?: "protocol" | "query";
+  /** What this user may do. Shapes this client only; the server enforces the real rule. */
+  role?: "viewer" | "reviewer" | "editor";
+  /** A `Y.Doc` you already have. */
+  doc?: object;
+  /** A `WebsocketProvider` you already have. */
+  provider?: object;
+}
+export function CollaborationPlugin(options?: CollaborationPluginOptions): Plugin;
 export function MentionPlugin(options?: MentionPluginOptions): Plugin;
 export function TrackChangesPlugin(options?: TrackChangesPluginOptions): Plugin;
 export function VersionDiffPlugin(options?: VersionDiffPluginOptions): Plugin;
@@ -1257,7 +1299,7 @@ export interface MediaManagerConfig {
   uploadHandler?: MediaUploadHandler;
   /** Base URL of a REST backend. Without it, and without a provider, files become data URLs. */
   apiUrl?: string;
-  apiEndpoints?: { upload: string; library: string; delete: string };
+  apiEndpoints?: { upload?: string; library?: string; delete?: string };
   /** Extra request headers (authentication). */
   headers?: Record<string, string>;
   /** Send cookies with the upload request. */

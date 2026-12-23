@@ -39,14 +39,17 @@ import "@editora/plugins/styles.css";
 | `MathPlugin`, `SpecialCharactersPlugin`, `EmojisPlugin` | Plugin factories | Character/math insertion |
 | `PreviewPlugin`, `PrintPlugin`, `FullscreenPlugin` | Plugin factories | Viewing/output helpers |
 | `PageBreakPlugin`, `FootnotePlugin`, `MergeTagPlugin`, `TemplatePlugin` | Plugin factories | Document authoring helpers |
-| `CommentsPlugin`, `SpellCheckPlugin`, `A11yCheckerPlugin` | Plugin factories | Collaboration + quality plugins |
+| `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `MentionPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin` | Plugin factories | Review and working together |
+| `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin` | Plugin factories | Checks on the content |
+| `ConditionalContentPlugin`, `DataBindingPlugin`, `BlocksLibraryPlugin`, `CitationsPlugin` | Plugin factories | Structured and reusable content |
+| `SlashCommandsPlugin`, `SmartPastePlugin`, `FormatPainterPlugin` | Plugin factories | Writing and pasting faster |
 | `MediaManagerPlugin`, `DocumentManagerPlugin` | Plugin factories | Manager-backed plugins |
 | `setMediaManagerConfig/getMediaManagerConfig` | Functions | Media manager runtime config |
 | `setDocumentManagerConfig/getDocumentManagerConfig` | Functions | Document manager runtime config |
 | `setGlobalApiConfig/getGlobalApiConfig/getGlobalApiHeaders/buildApiUrl` | Functions | Shared API config layer |
 | `ApiConfig`, `MediaManagerConfig`, `DocumentManagerConfig` | Type exports | Config contracts |
 | `@editora/plugins/lite` | Entry export | The 29 common plugins: formatting, lists, links, tables, colours, fonts, history |
-| `@editora/plugins/enterprise` | Entry export | Advanced/specialized workflow, compliance, and QA plugins |
+| `@editora/plugins/enterprise` | Entry export | The 22 plugins for review, checks, structured content and files |
 | `@editora/plugins/<plugin-name>` | Subpath exports | One plugin per import, such as `@editora/plugins/bold` |
 | `@editora/plugins/styles.css` | CSS export | Plugin UI styles (table toolbar, dialogs, color pickers) |
 
@@ -62,13 +65,16 @@ All plugin entry paths are completely free (MIT) and fully customizable.
 Every entry tree-shakes, so pick the one that reads best: the bundle size is the same (see
 [Bundle size](#bundle-size)).
 
-### Enterprise Subset Includes
+### What `enterprise` has
 
-- `MentionPlugin`, `TrackChangesPlugin`, `VersionDiffPlugin`, `ConditionalContentPlugin`, `DataBindingPlugin`
-- `ContentRulesPlugin`, `CitationsPlugin`, `ApprovalWorkflowPlugin`, `PIIRedactionPlugin`, `SmartPastePlugin`
-- `BlocksLibraryPlugin`, `DocSchemaPlugin`, `TranslationWorkflowPlugin`, `SlashCommandsPlugin`
-- `SpellCheckPlugin`, `A11yCheckerPlugin`, `CommentsPlugin`, `MergeTagPlugin`, `TemplatePlugin`
-- `MediaManagerPlugin`, `DocumentManagerPlugin`
+The 22 plugins for review, checks, structured content and files:
+
+- `MentionPlugin`, `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin`
+- `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin`
+- `ConditionalContentPlugin`, `DataBindingPlugin`, `MergeTagPlugin`, `TemplatePlugin`, `BlocksLibraryPlugin`, `CitationsPlugin`
+- `SlashCommandsPlugin`, `SmartPastePlugin`, `MediaManagerPlugin`, `DocumentManagerPlugin`
+
+What each one does, and where it stops, is in the [plugin directory](../plugins/plugin-directory.md).
 
 ## Usage Example
 
@@ -164,13 +170,13 @@ Ensure all plugin dialogs and sidebars are keyboard accessible and announce stat
 ## Bundle size
 
 Your bundle gets the plugins you import and what they use, whichever entry you import them from. These were measured
-with esbuild and Vite as minified ES modules; your own bundler may differ a little:
+in December 2026 with Vite as minified ES modules; your own bundler may differ a little:
 
 | Import | Size |
 | --- | --- |
-| `BoldPlugin`, from any entry | 3.5 KB (1.5 KB gzipped) |
-| `TrackChangesPlugin`, from any entry | 20 KB (5.5 KB gzipped) |
-| Bold, italic, headings, lists, links and history | 42 KB (12.5 KB gzipped) |
+| `BoldPlugin`, from any entry | 4.1 KB (1.7 KB gzipped) |
+| `TrackChangesPlugin`, from any entry | 74 KB (21 KB gzipped) |
+| Bold, italic, headings, lists, links and history | 68 KB (20 KB gzipped) |
 
 This needs a bundler that reads the `sideEffects` field of `package.json`. Vite, Rollup, webpack, esbuild and Parcel
 all do. Version 1.2.7 and earlier declared no `sideEffects`, so importing one plugin from the root cost about

@@ -1,4 +1,5 @@
 import { meantRange } from '../../shared/meantRange';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
@@ -1238,10 +1239,10 @@ function scheduleRealtimeValidation(editor: HTMLElement): void {
   if (!options) return;
 
   clearEditorDebounceTimer(editor);
-  const timer = window.setTimeout(() => {
+  const timer = window.setTimeout(whilePageLives(() => {
     debounceTimerByEditor.delete(editor);
     runValidation(editor, 'realtime', false);
-  }, options.debounceMs);
+  }), options.debounceMs);
 
   debounceTimerByEditor.set(editor, timer);
 }

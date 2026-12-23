@@ -1,4 +1,5 @@
 import { focusDockedPanel, openDockedPanel, revealBesidePanel, type DockedPanel } from '../../shared/dockedPanel';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { mountOverlay } from '../../shared/overlayHost';
@@ -197,7 +198,7 @@ class SpellPanel {
 
     this.observer = new MutationObserver(() => {
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.recheck(), RECHECK_DELAY);
+      this.timer = setTimeout(whilePageLives(() => this.recheck()), RECHECK_DELAY);
       this.underlines.place();
     });
     this.observer.observe(content, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['contenteditable', 'lang'] });

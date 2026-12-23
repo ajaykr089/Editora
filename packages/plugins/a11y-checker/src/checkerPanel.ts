@@ -1,5 +1,6 @@
 import { checkContent, type CheckResult, type Fix, type Issue } from '@editora/content-a11y';
 import { focusDockedPanel, openDockedPanel, revealBesidePanel, type DockedPanel } from '../../shared/dockedPanel';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { deepActiveElement } from '../../shared/shadowSelection';
@@ -151,7 +152,7 @@ class CheckerPanel {
     // Typing, undo, setContent and other people's edits all end up here.
     this.observer = new MutationObserver(() => {
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.recheck(), RECHECK_DELAY);
+      this.timer = setTimeout(whilePageLives(() => this.recheck()), RECHECK_DELAY);
       this.placeOutline();
     });
     this.observer.observe(content, { childList: true, subtree: true, characterData: true, attributes: true });

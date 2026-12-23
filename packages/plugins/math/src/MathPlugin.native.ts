@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../shared/escapeHtml';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { createUiDialog } from '../../shared/uiDialog';
 import type { Plugin } from '@editora/core';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -715,7 +716,7 @@ if (typeof window !== 'undefined' && !window.__mathPluginDoubleClickInitialized)
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initDoubleClick);
   } else {
-    setTimeout(initDoubleClick, 100);
+    setTimeout(whilePageLives(initDoubleClick), 100);
   }
 }
 
