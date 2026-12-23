@@ -49,9 +49,14 @@ Anything that cannot go into the PDF is listed in `warnings`: images that could 
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
 file (`missing`, `unshaped`, `reversed`), so you can ask before handing it over.
 
-**Limits.** Scripts that need shaping (Arabic, Devanagari and the other Indic scripts, Thai, Khmer...) are written
-letter by letter, and right-to-left text left to right; both get a warning. For documents in those scripts, the browser's
-own print dialog (Save as PDF) draws the letters correctly. OpenType fonts with PostScript outlines
+**Limits.**
+
+- **Chinese, Japanese, Korean, Russian and Greek need a font file from you.** Without one their letters print as `?`.
+- **Hindi and other Indic scripts, Arabic, Hebrew and Thai do not come out right yet, even with a font:** their letters are
+  written one by one, and right-to-left text left to right. Print those documents from the browser instead.
+
+Both give a warning. [Languages](#languages-which-fonts-to-supply) says which font to get, how to supply it, and how to print
+the others. OpenType fonts with PostScript outlines
 (.otf) are embedded whole rather than cut down. Without font files, text in a named
 font is written in the closest of Helvetica, Times and Courier.
 
@@ -90,24 +95,13 @@ await writePdf(doc, {
   fonts: {
     body: { regular: await font('/fonts/Inter-Regular.ttf'), bold: await font('/fonts/Inter-Bold.ttf') },
     code: { regular: await font('/fonts/JetBrainsMono-Regular.ttf') },
-    fallback: [await font('/fonts/NotoSansSC-Regular.ttf'), await font('/fonts/NotoSansDevanagari-Regular.ttf')],
+    fallback: [await font('/fonts/NotoSansSC-Regular.ttf'), await font('/fonts/NotoSans-Regular.ttf')],
   },
 });
 ```
 
-A font for Chinese is megabytes, and most documents do not need one. `load` is asked for more fonts only when the
-document has characters the others cannot show:
-
-```js
-await writePdf(doc, {
-  fonts: {
-    load: ({ scripts }) => {
-      if (scripts.some((script) => ['Han', 'Hiragana', 'Katakana'].includes(script))) return font('/fonts/NotoSansJP-Regular.ttf');
-      if (scripts.includes('Cyrillic') || scripts.includes('Greek')) return font('/fonts/NotoSans-Regular.ttf');
-    },
-  },
-});
-```
+`load` is asked for more fonts only when the document has characters the others cannot show; see
+[Languages](#languages-which-fonts-to-supply) for an example.
 
 The command line looks for a suitable font on the computer by itself and says which it used; `--no-system-fonts` turns
 that off, for a file that must come out the same everywhere.
@@ -119,6 +113,82 @@ that off, for a file that must come out the same everywhere.
 - OpenType fonts with PostScript (CFF) outlines are embedded whole for now; prefer `.ttf` files for smaller PDFs.
 - WOFF files cannot be embedded, and fonts whose licence forbids embedding are refused. Both throw a `PdfFontError`
   with a message you can show, as does a damaged font file.
+
+### Languages: which fonts to supply
+
+No font ships with the package: one for Chinese alone is several megabytes. What a font can do depends on the script.
+
+| Text in | Without a font | With a font that has the letters |
+| --- | --- | --- |
+| English, French, German, Spanish and other Western European languages | Correct | Correct |
+| Chinese, Japanese, Korean | `?` | Correct |
+| Russian, Greek, Vietnamese, Polish, Turkish | `?` for the letters the built-in fonts lack | Correct |
+| **Hindi, Bengali, Tamil and other Indic scripts, Thai, Khmer** | `?` | **Not correct yet:** the letters are there, but do not combine. Print from the browser instead |
+| **Arabic, Persian, Urdu** | `?` | **Not correct yet:** the letters do not join, and run left to right. Print from the browser instead |
+| **Hebrew** | `?` | **Not correct yet:** the letters run left to right. Print from the browser instead |
+
+**Chinese, Japanese, Korean, Russian, Greek: supply a font.**
+
+1. Get a `.ttf` file. The [Noto fonts](https://fonts.google.com/noto) are free and cover nearly every language: open one
+   (Noto Sans SC for simplified Chinese, TC for traditional, JP for Japanese, KR for Korean, plain Noto Sans for Russian,
+   Greek and Vietnamese), choose *Get font*, then *Download all*.
+2. Take the `-Regular.ttf` file from the `static` folder of the download. The variable font beside it prints in its default
+   weight, which can be very thin. Web fonts (`.woff2`, as in the `@fontsource` packages) cannot be embedded.
+3. Put it where your app can load it, such as `public/fonts`, and give it to `fonts.load`. It is fetched only for documents
+   that need it, and only the characters used go into the PDF:
+
+```js
+const FONTS = {
+  Hangul: '/fonts/NotoSansKR-Regular.ttf',
+  Hiragana: '/fonts/NotoSansJP-Regular.ttf',
+  Katakana: '/fonts/NotoSansJP-Regular.ttf',
+  Han: '/fonts/NotoSansSC-Regular.ttf',
+  Cyrillic: '/fonts/NotoSans-Regular.ttf',
+  Greek: '/fonts/NotoSans-Regular.ttf',
+  Latin: '/fonts/NotoSans-Regular.ttf',
+};
+
+await writePdf(doc, {
+  fonts: {
+    load: async ({ scripts }) => {
+      const files = new Set(Object.keys(FONTS).filter((script) => scripts.includes(script)).map((script) => FONTS[script]));
+      return Promise.all([...files].map(async (file) => new Uint8Array(await (await fetch(file)).arrayBuffer())));
+    },
+  },
+});
+```
+
+Fonts are tried in the order you return them. Chinese and Japanese share characters that are drawn a little differently, so
+this list puts the Japanese font first when a document has kana.
+
+**Hindi, Arabic, Hebrew, Thai: print from the browser.** Browsers join and order these letters correctly, and *Save as PDF*
+in the print dialog keeps the text selectable. `unreadable` lists what the file cannot show, so your app can switch by
+itself. With an Editora editor that has the `print` plugin:
+
+```js
+const { data, unreadable } = await writePdf(doc, options);
+if ([unreadable.missing, unreadable.unshaped, unreadable.reversed].some((list) => list.length)) {
+  editor.execCommand('print');
+} else {
+  save(data); // your own download code
+}
+```
+
+On a server, a headless browser does the same without a dialog, for example with Playwright. The machine needs a font for the
+language (on Debian and Ubuntu, `apt-get install fonts-noto-core fonts-noto-cjk`), or the page can load a web font:
+
+```js
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.setContent(`<!doctype html><html lang="hi"><meta charset="utf-8">${html}</html>`); // add dir="rtl" for Arabic
+await page.evaluate(() => document.fonts.ready);
+const pdf = await page.pdf({ format: 'A4', tagged: true });
+await browser.close();
+```
+
+Clean HTML that users wrote before opening it on a server, and block the requests it makes if they could reach your network.
 
 ## Images
 
@@ -174,7 +244,7 @@ too long.
 | `page` | `letter` | `letter`, `a4`, or `{ width, height }` in points |
 | `margin` | `72` | Points; one number or `{ top, right, bottom, left }` |
 | `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
-| `fonts` | | Font files to embed: `body`, `code`, `fallback` (see Fonts) |
+| `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load` (see Fonts) |
 | `fontSize`, `lineHeight` | `11`, `1.35` | |
 | `baseUrl` | | Resolves relative links |
 | `date` | | Stored as the creation date |
