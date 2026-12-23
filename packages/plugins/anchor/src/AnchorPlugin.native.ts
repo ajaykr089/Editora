@@ -1,8 +1,7 @@
-import { initDialogOverlay } from '../../shared/dialogHelpers';
+import { createUiDialog, elementOfRange } from '../../shared/uiDialog';
 import { notify } from '../../shared/notify';
 import type { Plugin } from '@editora/core';
 import { findEditorContainerFromSelection, getContentElement } from '../../shared/editorContainerHelpers';
-import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 
@@ -31,7 +30,6 @@ import { activeSelection } from '../../shared/shadowSelection';
 
 // --- Anchor Registry ---
 const anchorRegistry = new Set<string>();
-const DARK_THEME_SELECTOR = '[data-theme="dark"], .dark, .editora-theme-dark';
 
 function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string): void {
   if (beforeHTML === editor.innerHTML) return;
@@ -125,406 +123,66 @@ function syncAnchorRegistry() {
   domAnchors.forEach((id) => anchorRegistry.add(id));
 }
 
-function isDarkThemeContext(savedRange?: Range): boolean {
-  if (savedRange) {
-    const startNode = savedRange.startContainer;
-    const startElement = startNode.nodeType === Node.ELEMENT_NODE
-      ? (startNode as HTMLElement)
-      : startNode.parentElement;
-    if (startElement?.closest(DARK_THEME_SELECTOR)) return true;
-  }
-
-  const selection = activeSelection();
-  if (selection && selection.rangeCount > 0) {
-    const node = selection.getRangeAt(0).startContainer;
-    const element = node.nodeType === Node.ELEMENT_NODE
-      ? (node as HTMLElement)
-      : node.parentElement;
-    if (element?.closest(DARK_THEME_SELECTOR)) return true;
-  }
-
-  const active = document.activeElement as HTMLElement | null;
-  if (active?.closest(DARK_THEME_SELECTOR)) return true;
-
-  return document.body.matches(DARK_THEME_SELECTOR) || document.documentElement.matches(DARK_THEME_SELECTOR);
-}
-
-/**
- * Create Anchor Dialog
- */
+/** Asks for an anchor's name: a new one, or `currentId` changed. */
 function createAnchorDialog(mode: 'add' | 'edit', currentId?: string, onSave?: (id: string) => void, savedRange?: Range) {
   document.querySelectorAll('.rte-anchor-dialog-overlay').forEach((el) => el.remove());
-
-  // Sync registry before showing dialog
   syncAnchorRegistry();
-  const isDarkTheme = isDarkThemeContext(savedRange);
-  const palette = isDarkTheme
-    ? {
-      overlay: 'rgba(0, 0, 0, 0.62)',
-      dialogBg: 'var(--editora-page-menu, #1f2937)',
-      panelBg: 'var(--editora-page-menu, #222d3a)',
-      border: 'var(--editora-page-border, #3b4657)',
-      text: 'var(--editora-page-text, #e2e8f0)',
-      muted: 'var(--editora-page-text-muted, #94a3b8)',
-      closeHoverBg: 'var(--editora-page-button, #334155)',
-      fieldBg: 'var(--editora-page-content, #111827)',
-      fieldFocusBg: 'var(--editora-page-content, #111827)',
-      fieldBorder: 'var(--editora-page-field-border, #4b5563)',
-      fieldText: 'var(--editora-page-text, #e2e8f0)',
-      fieldPlaceholder: 'var(--editora-page-text-muted, #94a3b8)',
-      fieldErrorBg: '#3f2124',
-      fieldErrorBorder: '#ef4444',
-      cancelBg: 'var(--editora-page-button, #334155)',
-      cancelHover: 'var(--editora-page-button, #475569)',
-      cancelText: 'var(--editora-page-text, #e2e8f0)',
-      saveBg: '#2563eb',
-      saveHover: '#2563eb',
-      saveDisabledBg: 'var(--editora-page-button, #374151)',
-      saveDisabledText: 'var(--editora-page-text-muted, #7f8ca1)',
-      help: 'var(--editora-page-text-muted, #9fb0c6)',
-      focusRing: 'rgba(88, 166, 255, 0.25)',
-      errorRing: 'rgba(239, 68, 68, 0.25)',
-    }
-    : {
-      overlay: 'rgba(0, 0, 0, 0.5)',
-      dialogBg: '#ffffff',
-      panelBg: '#f9f9f9',
-      border: '#e0e0e0',
-      text: '#333333',
-      muted: '#6b6b6b',
-      closeHoverBg: '#e0e0e0',
-      fieldBg: '#ffffff',
-      fieldFocusBg: '#f9f9ff',
-      fieldBorder: '#d0d0d0',
-      fieldText: '#333333',
-      fieldPlaceholder: '#9ca3af',
-      fieldErrorBg: '#ffebee',
-      fieldErrorBorder: '#d32f2f',
-      cancelBg: '#f0f0f0',
-      cancelHover: '#e0e0e0',
-      cancelText: '#333333',
-      saveBg: '#0066cc',
-      saveHover: '#0052a3',
-      saveDisabledBg: '#d0d0d0',
-      saveDisabledText: '#999999',
-      help: '#6b6b6b',
-      focusRing: 'rgba(0, 102, 204, 0.1)',
-      errorRing: 'rgba(211, 47, 47, 0.1)',
-    };
-  
-  // Create overlay
-  const overlay = document.createElement('div');
-  initDialogOverlay(overlay);
-  overlay.className = 'rte-anchor-dialog-overlay';
-  overlay.style.cssText = `
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: ${palette.overlay};
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10000;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  `;
-  
-  // Create dialog
-  const dialog = document.createElement('div');
-  dialog.className = 'rte-anchor-dialog';
-  dialog.style.cssText = `
-    background: ${palette.dialogBg};
-    border: 1px solid ${palette.border};
-    border-radius: 8px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-    width: 90%;
-    max-width: 450px;
-    overflow: hidden;
-    animation: rte-anchor-dialog-appear 0.2s ease;
-  `;
-  
-  // Add animation keyframes
-  if (!document.getElementById('rte-anchor-dialog-styles')) {
-    const style = createStyleElement();
-    style.id = 'rte-anchor-dialog-styles';
-    style.textContent = `
-      @keyframes rte-anchor-dialog-appear {
-        from { opacity: 0; transform: scale(0.95); }
-        to { opacity: 1; transform: scale(1); }
-      }
-      .rte-anchor-dialog input:focus {
-        outline: none !important;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-  
-  let errorMessage = '';
-  
-  // Header
-  const header = document.createElement('div');
-  header.style.cssText = `
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid ${palette.border};
-    background: ${palette.panelBg};
-  `;
-  
-  const title = document.createElement('h3');
-  title.style.cssText = `margin: 0; font-size: 18px; font-weight: 600; color: ${palette.text};`;
-  title.textContent = mode === 'add' ? 'Add Anchor' : 'Edit Anchor';
-  
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.textContent = '✕';
-  closeBtn.style.cssText = `
-    background: none;
-    border: none;
-    font-size: 24px;
-    color: ${palette.muted};
-    cursor: pointer;
-    padding: 0;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-  `;
-  closeBtn.onmouseover = () => { closeBtn.style.background = palette.closeHoverBg; closeBtn.style.color = '#f8fafc'; };
-  closeBtn.onmouseout = () => { closeBtn.style.background = 'none'; closeBtn.style.color = palette.muted; };
-  
-  header.appendChild(title);
-  header.appendChild(closeBtn);
-  
-  // Body
-  const body = document.createElement('div');
-  body.style.cssText = 'padding: 20px;';
-  
-  const field = document.createElement('div');
-  field.style.cssText = 'margin-bottom: 0;';
-  
-  const label = document.createElement('label');
-  label.textContent = 'Anchor ID';
-  label.style.cssText = `display: block; font-size: 14px; font-weight: 500; color: ${palette.text}; margin-bottom: 8px;`;
-  label.setAttribute('for', 'anchor-id-input');
-  
-  const input = document.createElement('input');
-  input.id = 'anchor-id-input';
-  input.type = 'text';
-  input.placeholder = 'e.g., section-introduction';
+
+  const ui = createUiDialog({
+    source: elementOfRange(savedRange) ?? document.activeElement,
+    title: mode === 'add' ? 'Add Anchor' : 'Edit Anchor',
+    name: 'rte-anchor-dialog',
+    dialogClass: 'rte-anchor-dialog',
+    width: 420,
+  });
+  ui.body.innerHTML = `
+    <div class="rte-ui-field">
+      <label for="anchor-id-input">Name</label>
+      <input id="anchor-id-input" class="rte-ui-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="section-introduction" aria-describedby="anchor-id-error anchor-id-help">
+      <p id="anchor-id-error" class="rte-ui-error-text rte-anchor-error" role="alert" hidden></p>
+      <p id="anchor-id-help" class="rte-ui-help">Letters, numbers, hyphens and underscores. A link to #name jumps here.</p>
+    </div>`;
+  ui.footer.innerHTML = `
+    <button type="button" class="rte-ui-button" data-action="cancel">Cancel</button>
+    <button type="button" class="rte-ui-button primary" data-action="save">${mode === 'add' ? 'Add Anchor' : 'Save Changes'}</button>`;
+  const input = ui.body.querySelector('input')!;
+  const error = ui.body.querySelector<HTMLElement>('.rte-anchor-error')!;
+  const saveButton = ui.footer.querySelector<HTMLButtonElement>('[data-action="save"]')!;
   input.value = currentId || '';
-  input.style.cssText = `
-    width: 100%;
-    padding: 10px 12px;
-    font-size: 14px;
-    border: 1px solid ${palette.fieldBorder};
-    border-radius: 4px;
-    font-family: 'Courier New', monospace;
-    color: ${palette.fieldText};
-    background: ${palette.fieldBg};
-    transition: all 0.2s ease;
-    box-sizing: border-box;
-  `;
-  input.style.setProperty('caret-color', palette.fieldText);
-  
-  const errorDiv = document.createElement('div');
-  errorDiv.style.cssText = `
-    color: #d32f2f;
-    font-size: 12px;
-    margin-top: 6px;
-    display: none;
-  `;
-  
-  const helpText = document.createElement('div');
-  helpText.textContent = 'URL-safe ID (letters, numbers, hyphens, underscores). Must start with letter or underscore.';
-  helpText.style.cssText = `color: ${palette.help}; font-size: 12px; margin-top: 8px; line-height: 1.4;`;
-  
-  field.appendChild(label);
-  field.appendChild(input);
-  field.appendChild(errorDiv);
-  field.appendChild(helpText);
-  body.appendChild(field);
-  
-  // Footer
-  const footer = document.createElement('div');
-  footer.style.cssText = `
-    display: flex;
-    gap: 12px;
-    padding: 16px 20px;
-    border-top: 1px solid ${palette.border};
-    background: ${palette.panelBg};
-    justify-content: flex-end;
-  `;
-  
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button';
-  cancelBtn.textContent = 'Cancel';
-  cancelBtn.style.cssText = `
-    padding: 8px 16px;
-    font-size: 14px;
-    font-weight: 500;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    background: ${palette.cancelBg};
-    color: ${palette.cancelText};
-  `;
-  cancelBtn.onmouseover = () => cancelBtn.style.background = palette.cancelHover;
-  cancelBtn.onmouseout = () => cancelBtn.style.background = palette.cancelBg;
-  
-  const saveBtn = document.createElement('button');
-  saveBtn.type = 'button';
-  saveBtn.textContent = mode === 'add' ? 'Add Anchor' : 'Save Changes';
-  saveBtn.style.cssText = `
-    padding: 8px 16px;
-    font-size: 14px;
-    font-weight: 500;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    background: ${palette.saveBg};
-    color: white;
-  `;
-  saveBtn.disabled = !input.value.trim();
-  
-  const updateSaveButton = () => {
-    if (!input.value.trim()) {
-      saveBtn.disabled = true;
-      saveBtn.style.background = palette.saveDisabledBg;
-      saveBtn.style.color = palette.saveDisabledText;
-      saveBtn.style.cursor = 'not-allowed';
-    } else {
-      saveBtn.disabled = false;
-      saveBtn.style.background = palette.saveBg;
-      saveBtn.style.color = 'white';
-      saveBtn.style.cursor = 'pointer';
-    }
-  };
-  
-  saveBtn.onmouseover = () => {
-    if (!saveBtn.disabled) {
-      saveBtn.style.background = palette.saveHover;
-      saveBtn.style.boxShadow = isDarkTheme
-        ? '0 2px 8px rgba(59, 130, 246, 0.35)'
-        : '0 2px 8px rgba(0, 102, 204, 0.3)';
-    }
-  };
-  saveBtn.onmouseout = () => {
-    if (!saveBtn.disabled) {
-      saveBtn.style.background = palette.saveBg;
-      saveBtn.style.boxShadow = 'none';
-    }
-  };
-  
-  footer.appendChild(cancelBtn);
-  footer.appendChild(saveBtn);
-  
-  // Validation on input
-  input.oninput = () => {
-    const value = input.value;
-    updateSaveButton();
-    
-    if (value.trim()) {
-      const validation = validateId(value);
-      if (!validation.valid) {
-        errorMessage = validation.error;
-        errorDiv.textContent = '⚠ ' + errorMessage;
-        errorDiv.style.display = 'block';
-        input.style.borderColor = palette.fieldErrorBorder;
-        input.style.background = palette.fieldErrorBg;
-      } else if (mode === 'add' && anchorRegistry.has(value)) {
-        errorMessage = `Anchor ID already exists: ${value}`;
-        errorDiv.textContent = '⚠ ' + errorMessage;
-        errorDiv.style.display = 'block';
-        input.style.borderColor = palette.fieldErrorBorder;
-        input.style.background = palette.fieldErrorBg;
-      } else if (mode === 'edit' && value !== currentId && anchorRegistry.has(value)) {
-        errorMessage = `Anchor ID already exists: ${value}`;
-        errorDiv.textContent = '⚠ ' + errorMessage;
-        errorDiv.style.display = 'block';
-        input.style.borderColor = palette.fieldErrorBorder;
-        input.style.background = palette.fieldErrorBg;
-      } else {
-        errorMessage = '';
-        errorDiv.style.display = 'none';
-        input.style.borderColor = palette.fieldBorder;
-        input.style.background = palette.fieldBg;
-      }
-    } else {
-      errorDiv.style.display = 'none';
-      input.style.borderColor = palette.fieldBorder;
-      input.style.background = palette.fieldBg;
-    }
-  };
-  
-  input.onfocus = () => {
-    input.style.borderColor = errorMessage ? palette.fieldErrorBorder : palette.saveBg;
-    input.style.boxShadow = errorMessage 
-      ? `0 0 0 3px ${palette.errorRing}`
-      : `0 0 0 3px ${palette.focusRing}`;
-    input.style.background = errorMessage ? palette.fieldErrorBg : palette.fieldFocusBg;
-  };
-  
-  input.onblur = () => {
-    input.style.boxShadow = 'none';
-    if (!errorMessage) {
-      input.style.background = palette.fieldBg;
-    }
-  };
-  
-  // Handle save
-  const handleSave = () => {
-    const value = input.value.trim();
-    if (!value) return;
-    
+
+  const problem = (value: string): string => {
     const validation = validateId(value);
-    if (!validation.valid) return;
-    
-    if (mode === 'add' && anchorRegistry.has(value)) return;
-    if (mode === 'edit' && value !== currentId && anchorRegistry.has(value)) return;
-    
-    if (onSave) onSave(value);
-    overlay.remove();
+    if (!validation.valid) return validation.error;
+    const taken = anchorRegistry.has(value) && (mode === 'add' || value !== currentId);
+    return taken ? `There is already an anchor named \u201c${value}\u201d.` : '';
   };
-  
-  const handleCancel = () => {
-    overlay.remove();
+  const check = () => {
+    const value = input.value.trim();
+    const message = value ? problem(value) : '';
+    error.textContent = message;
+    error.hidden = !message;
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    saveButton.disabled = !value || !!message;
   };
-  
-  saveBtn.onclick = handleSave;
-  cancelBtn.onclick = handleCancel;
-  closeBtn.onclick = handleCancel;
-  
-  input.onkeydown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleSave();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      handleCancel();
-    }
+  const save = () => {
+    const value = input.value.trim();
+    if (!value || problem(value)) return;
+    onSave?.(value);
+    ui.close();
   };
-  
-  overlay.onclick = (e) => {
-    if (e.target === overlay) handleCancel();
-  };
-  
-  // Assemble
-  dialog.appendChild(header);
-  dialog.appendChild(body);
-  dialog.appendChild(footer);
-  overlay.appendChild(dialog);
-  mountOverlay(overlay);
-  
-  // Auto-focus input
-  setTimeout(() => input.focus(), 100);
+
+  input.addEventListener('input', check);
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    save();
+  });
+  saveButton.addEventListener('click', save);
+  ui.footer.querySelector('[data-action="cancel"]')!.addEventListener('click', ui.close);
+  check();
+  ui.open();
+  input.focus();
 }
 
 /**
