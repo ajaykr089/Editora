@@ -237,7 +237,7 @@ The option types are in the typings of each plugin. Others that take options inc
 `MathPlugin` opens a dialog with quick templates and a LaTeX or MathML field:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/plugins/docs/images/math.png" alt="The Insert Math Formula dialog with LaTeX and MathML, quick templates such as fraction and square root, and a formula field" width="700">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/plugins/docs/images/math.png" alt="The Insert Formula dialog with LaTeX and MathML, templates such as fraction and square root, and a formula field" width="700">
 </p>
 
 ## Load a heavy plugin on demand

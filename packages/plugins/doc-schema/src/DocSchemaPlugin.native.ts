@@ -49,6 +49,7 @@ export interface DocSchemaDefinition {
 
 export interface DocSchemaLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   schemaLabel?: string;
   schemaDescriptionPrefix?: string;

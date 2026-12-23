@@ -44,6 +44,7 @@ export interface PIIRedactionStats {
 
 export interface PIIRedactionLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   scanText?: string;
   redactAllText?: string;
@@ -56,6 +57,7 @@ export interface PIIRedactionLabels {
   summaryPrefix?: string;
   shortcutText?: string;
   readonlyRedactionText?: string;
+  /** @deprecated The panel no longer shows this text. */
   matchLabel?: string;
   maskedLabel?: string;
   excerptLabel?: string;

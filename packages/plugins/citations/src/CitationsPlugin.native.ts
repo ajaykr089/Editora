@@ -38,6 +38,7 @@ export interface CitationInput {
 
 export interface CitationsLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   styleLabel?: string;
   authorLabel?: string;
@@ -52,6 +53,7 @@ export interface CitationsLabels {
   bibliographyTitle?: string;
   footnotesTitle?: string;
   noCitationsText?: string;
+  /** @deprecated The panel no longer shows this text. */
   styleButtonPrefix?: string;
   recentHeading?: string;
   deleteRecentText?: string;

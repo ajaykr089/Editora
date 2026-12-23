@@ -34,7 +34,7 @@ const plugins = [EmbedIframePlugin()];
 ## Command and shortcut
 
 - Command: `openEmbedIframeDialog`
-- Toolbar item: **Embed Iframe**
+- Toolbar item: **Embed Content**
 - Shortcut: `Mod-Shift-e`
 
 ## Notes

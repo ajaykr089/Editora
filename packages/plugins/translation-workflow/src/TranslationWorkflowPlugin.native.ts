@@ -82,12 +82,15 @@ export interface TranslationWorkflowLocaleRule {
 
 export interface TranslationWorkflowLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   sourceLocaleLabel?: string;
   targetLocaleLabel?: string;
   validateText?: string;
   captureSourceText?: string;
+  /** @deprecated The panel no longer shows this text. */
   lockSelectedText?: string;
+  /** @deprecated The panel no longer shows this text. */
   unlockSelectedText?: string;
   lockSegmentAriaLabel?: string;
   unlockSegmentAriaLabel?: string;
@@ -99,11 +102,13 @@ export interface TranslationWorkflowLabels {
   issuesLabel?: string;
   segmentsLabel?: string;
   sourcePreviewLabel?: string;
+  /** @deprecated The panel no longer shows this text. */
   targetPreviewLabel?: string;
   helperText?: string;
   shortcutText?: string;
   readonlySegmentMessage?: string;
   sourceCapturedMessage?: string;
+  /** @deprecated The panel no longer shows this text. */
   selectedSegmentPrefix?: string;
   missingTargetMessage?: string;
   tokenMismatchMessage?: string;

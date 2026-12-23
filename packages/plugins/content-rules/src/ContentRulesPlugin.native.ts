@@ -30,6 +30,7 @@ export interface ContentRuleIssue {
 
 export interface ContentRulesLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   runAuditText?: string;
   realtimeOnText?: string;

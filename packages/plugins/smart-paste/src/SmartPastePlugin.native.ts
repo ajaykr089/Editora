@@ -82,11 +82,13 @@ export type SmartPasteSource = 'word' | 'google-docs' | 'html' | 'plain';
 
 export interface SmartPasteLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   enabledText?: string;
   disabledText?: string;
   toggleOnText?: string;
   toggleOffText?: string;
+  /** @deprecated The panel no longer shows this text. */
   cycleProfileText?: string;
   profileLabel?: string;
   fidelityText?: string;

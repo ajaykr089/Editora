@@ -43,6 +43,7 @@ export interface BlocksLibraryItemInput {
 
 export interface BlocksLibraryLabels {
   panelTitle?: string;
+  /** @deprecated The panel is named by `panelTitle`. */
   panelAriaLabel?: string;
   searchLabel?: string;
   searchPlaceholder?: string;
