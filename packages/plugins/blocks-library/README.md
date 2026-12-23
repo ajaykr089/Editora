@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/blocks-library` provides a native reusable block/snippet workflow for rich-text authoring. Teams can define an org-wide block catalog, search by keywords/category, and insert blocks with keyboard-first workflows.
+`@editora/blocks-library` gives writers a searchable list of the blocks you define, by name, tag or category, and inserts the one they pick.
 
 ## Features
 
@@ -20,7 +20,7 @@
 - Keyboard-first navigation (`ArrowUp/ArrowDown`, `Enter`, `Esc`)
 - Multi-instance-safe toolbar and command targeting
 - Light/dark theme support
-- Accessible panel (`role="dialog"`, `role="listbox"`, `role="option"`, live region updates)
+- Panel beside the text (a labelled `complementary` region), with a `listbox` of blocks, usable from the keyboard
 - Runtime option updates and optional async block loading
 
 ## Install
@@ -88,7 +88,7 @@ There are no blocks until you give some (`blocks`, or `getBlocks` for a list fro
 
 ## Step-by-Step Scenario (Policy Team)
 
-Scenario: your compliance team repeatedly inserts standardized policy sections (security notice, escalation matrix, legal disclaimer, incident footer).
+Scenario: your team often inserts standardized policy sections (security notice, escalation matrix, legal disclaimer, incident footer).
 
 1. Configure block registry in plugin options (`blocks` array).
 2. Open panel with `Ctrl/Cmd + Alt + Shift + B`.
@@ -102,7 +102,7 @@ Why it helps:
 
 - Keeps critical sections consistent across documents.
 - Reduces manual copy/paste and formatting drift.
-- Speeds up editorial flow while preserving compliance language.
+- Everybody starts from the same wording. A block can be edited once it is in the document.
 
 ## Toolbar Commands
 

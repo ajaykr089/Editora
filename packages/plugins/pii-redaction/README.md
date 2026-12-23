@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/pii-redaction` detects sensitive data patterns (PII/secrets) and helps redact them before documents are shared, exported, or approved.
+`@editora/pii-redaction` finds personal data and secrets that follow a pattern, such as email addresses and card numbers, and redacts them. It cannot find names or addresses; see [what it can and cannot find](#what-it-can-and-cannot-find).
 
 ## Features
 
@@ -19,7 +19,7 @@
 - Built-in detectors: email, phone, US Social Security number, credit card, IBAN, IPv4, API key, JWT
 - Realtime debounced scanning for performance-sensitive typing
 - Redact one finding or redact all findings in one command
-- Accessible panel (`role="dialog"`, keyboard navigation, `aria-live` updates)
+- Panel beside the text (a labelled `complementary` region), usable from the keyboard; it announces the result
 - Light/dark theme support
 - Multi-instance safe state (findings, options, panel, timers)
 
@@ -77,7 +77,7 @@ It looks for **patterns**. Names, street addresses, dates of birth, health detai
 
 ## Practical Scenario
 
-### Scenario: Pre-release compliance pass for a customer incident memo
+### Scenario: Cleaning a customer incident memo before it is sent
 
 A content team prepares an external incident memo. The draft accidentally includes:
 
@@ -85,7 +85,7 @@ A content team prepares an external incident memo. The draft accidentally includ
 - internal support phone numbers
 - a pasted API key from a debugging note
 
-Before legal approval, the team must detect and redact all sensitive values.
+The team wants these out before a person gives the memo its final read.
 
 ### Suggested flow
 
@@ -95,13 +95,12 @@ Before legal approval, the team must detect and redact all sensitive values.
 4. Use `Locate` to confirm context.
 5. Redact single sensitive values where needed.
 6. Run `Redact All` to clear remaining findings.
-7. Re-run scan and confirm zero findings before export.
+7. Run the scan again, then have a person read the memo: no findings does not mean no personal data.
 
 ### Why this is useful
 
-- Prevents accidental leakage in docs moving across teams.
-- Gives editors a repeatable pre-share safety checkpoint.
-- Keeps remediation in-editor without external scripts/tools.
+- Catches the values with a pattern that a reader skims past.
+- Redacts them where they are, without another tool.
 
 ## Step-by-Step Test Scenario (Manual QA)
 

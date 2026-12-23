@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/translation-workflow` adds localization QA workflows directly in the editor: segment locking, source-target preview, and per-locale validation.
+`@editora/translation-workflow` helps check a translation: it shows each segment beside its source, points out missing placeholders and suspicious lengths, and locks finished segments. It does not translate.
 
 ## Features
 
@@ -22,7 +22,7 @@
 - Realtime or on-demand validation
 - Multi-instance-safe command targeting and toolbar active states
 - Light/dark theme support
-- Accessible panel (`role="dialog"`, `listbox` navigation, ARIA labels, live region updates)
+- Panel beside the text (a labelled `complementary` region), usable from the keyboard; it announces the result
 
 ## Install
 

@@ -41,8 +41,8 @@ const plugins = [DirectionPlugin()];
 
 ## Commands and Shortcuts
 
-- `setDirectionLTR` (`Mod-Shift-l`)
-- `setDirectionRTL` (`Mod-Shift-r`)
+- `setDirectionLTR` (`Mod-Alt-Shift-ArrowLeft`)
+- `setDirectionRTL` (`Mod-Alt-Shift-ArrowRight`)
 
 ## Notes
 

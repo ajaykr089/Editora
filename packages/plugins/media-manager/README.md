@@ -8,7 +8,7 @@
 > **Live Website:** https://docs.editorakit.dev/  
 > **Storybook:** https://storybook.editorakit.dev/
 
-The advanced media manager for Editora: one **Media** window for images, video, audio and embedded players, with a searchable library, uploads that show their progress, an image editor, captions and alt text. It works with no backend, and with your own storage through one function or a full provider.
+The media manager for Editora: one **Media** window for images, video, audio and embedded players, with a searchable library, uploads that show their progress, an image editor, captions and alt text. It works with no backend, and with your own storage through one function or a full provider.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/plugins/media-manager/docs/images/media-library.png" alt="The Media window: sources on the left, a grid of pictures with filter pills, a video with its length, an upload at 64 percent, and a details panel with alt text, Edit and Alt" width="900">
@@ -53,7 +53,7 @@ With no configuration, files you upload are embedded in the document as data URL
 
 ## Commands and shortcut
 
-- `insertImage` (shortcut `Mod-Shift-i`) and `insertVideo`, with toolbar items **Image** and **Video**
+- `insertImage` (shortcut `Mod-Shift-g`) and `insertVideo`, with toolbar items **Image** and **Video**
 
 ## Inserting
 

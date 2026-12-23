@@ -36,7 +36,7 @@ const plugins = [BlockquotePlugin()];
 ## Command and Shortcut
 
 - Command: `toggleBlockquote`
-- Shortcut: `Mod-Shift-9`
+- Shortcut: `Mod-Shift-.`
 
 ## Notes
 

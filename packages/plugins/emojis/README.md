@@ -35,7 +35,7 @@ const plugins = [EmojisPlugin()];
 
 - Command: `openEmojiDialog`
 - Toolbar item: **Emojis**
-- Shortcut: `Mod-Shift-j`
+- Shortcut: `Mod-Shift-;`
 
 ## Notes
 

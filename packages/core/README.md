@@ -290,7 +290,8 @@ Each has its own stylesheet (`webcomponent.min.css`, `webcomponent-core.min.css`
 
 Without a `plugins` attribute, `<editora-editor>` loads a small default set: `bold`, `italic`, `underline`,
 `strikethrough`, `clearFormatting`, `heading`, `blockquote`, `list`, `link`, `table` and `history`. That is about
-68 KB gzipped of JavaScript for a page with nothing but the tag, against about 437 KB when it loaded every plugin.
+100 KB gzipped of JavaScript for a page with nothing but the tag, against about 550 KB for every plugin
+(measured in December 2026).
 
 The editor also loads any other plugin the page asks for:
 

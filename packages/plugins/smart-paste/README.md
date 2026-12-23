@@ -21,7 +21,7 @@ It applies cleanup profiles at paste-time, keeps instance state isolated per edi
 - Word and Google Docs content is cleaned by [`@editora/paste-cleaner`](https://www.npmjs.com/package/@editora/paste-cleaner): lists become real lists, headings real headings, and pictures come along where the clipboard holds them (Word puts them in its RTF)
 - Cleanup profiles: `fidelity`, `balanced`, `plain`
 - Runtime profile switching and enable/disable toggle
-- Accessible panel (`role="dialog"`, `aria-live`, keyboard support, focusable controls)
+- Panel beside the text (a labelled `complementary` region), usable from the keyboard; it announces the result
 - Light/dark theme support
 - Multi-instance safe command and panel state
 - Keyboard shortcut for the panel
@@ -68,11 +68,11 @@ export default function App() {
 
 Accepted aliases: `smartPaste`, `smart-paste`, `smartpaste`.
 
-## Scenario: Legal Policy Update from Mixed Sources
+## Scenario: A Policy Update from Mixed Sources
 
-Your compliance team is drafting a policy update. Content comes from:
+Your team is drafting a policy update. Content comes from:
 
-- Word-based legal clauses
+- Clauses from a Word file
 - Google Docs review notes
 - Browser-copied HTML from internal wiki
 
@@ -82,7 +82,7 @@ You need to retain meaningful formatting but remove external editor artifacts be
 
 1. Open Smart Paste panel: `Ctrl/Cmd + Alt + Shift + V`
 2. Choose profile:
-   - `Fidelity` for legal sections that need formatting retention
+   - `Fidelity` for sections that need to keep their formatting
    - `Balanced` for normal editorial cleanup
    - `Plain Text` for strict no-format blocks
 3. Paste sample content from Word/Google Docs/wiki
@@ -93,9 +93,8 @@ You need to retain meaningful formatting but remove external editor artifacts be
 
 ### Why this helps
 
-- Reduces invalid/dirty clipboard markup before it reaches persistence/export
-- Gives editors explicit quality controls per paste stream
-- Preserves operation speed in large documents with bounded HTML processing
+- Word and Google Docs markup is cleaned before it is saved
+- The writer decides how much of the look to keep
 
 ## Toolbar Commands
 

@@ -10,7 +10,7 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-`@editora/doc-schema` provides structured authoring workflows for contracts, SOPs, and policy documents. It validates heading structure, highlights schema violations, and can insert missing required sections.
+`@editora/doc-schema` checks that a document has the headings it needs, in the right order, and can insert the missing ones. It looks at headings, not at what is written under them.
 
 ## Features
 
@@ -24,7 +24,7 @@
 - Inserted headings inherit the dominant heading level used by schema sections in current document
 - Multi-instance-safe command targeting and toolbar active states
 - Light/dark theme support
-- Accessible panel (`role="dialog"`, keyboard-operable controls, live region updates)
+- Panel beside the text (a labelled `complementary` region), usable from the keyboard; it announces the result
 
 ## Install
 
@@ -84,7 +84,7 @@ Scenario: Security governance team writes a quarterly access-control policy. The
 
 Why it helps:
 
-- Prevents missing critical sections before legal/compliance review.
+- Shows missing sections before the document goes to review.
 - Keeps document structure consistent across teams and releases.
 - Reduces manual checklist/rework cycles.
 

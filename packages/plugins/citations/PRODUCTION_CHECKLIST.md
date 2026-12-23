@@ -45,8 +45,8 @@ Validate in Storybook (`Editor/Rich Text Editor - Web Component -> Basic`):
 
 - Insert citation from panel updates inline ref.
 - `Ctrl/Cmd + Alt + Shift + C` toggles panel.
-- `Ctrl/Cmd + Alt + Shift + B` refreshes bibliography.
-- `Ctrl/Cmd + Alt + Shift + J` cycles style.
+- The Refresh button updates the bibliography.
+- The Style button changes the citation style.
 - `Backspace/Delete` on selected or adjacent citation removes citation.
 - `deleteCitation` command removes all occurrences by citation id.
 - Bibliography section auto-removes when no citations remain.

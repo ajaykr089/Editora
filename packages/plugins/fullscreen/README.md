@@ -10,154 +10,40 @@
 > **Storybook:** https://storybook.editorakit.dev/
 
 
-A comprehensive fullscreen plugin for the Rich Text Editor that allows users to expand the editor to fill the entire viewport.
-
-## Features
-
-- **Toggle Fullscreen**: Click the fullscreen button in the toolbar to expand/collapse the editor
-- **Keyboard Support**: Press `Escape` to exit fullscreen mode
-- **Responsive**: Editor scales properly in fullscreen mode
-- **Toolbar Integration**: Easy-to-use button in the main toolbar
+Fullscreen for the Editora rich text editor: the editor fills the browser window until the person leaves it again.
 
 ## Installation
 
-The plugin is included in the `@editora/plugins` package.
-
-```tsx
-import { FullscreenPlugin, FullscreenPluginProvider } from '@editora/plugins';
+```bash
+npm install @editora/plugins
 ```
 
 ## Usage
 
-### Basic Setup
-
-The fullscreen plugin is automatically integrated into the EditoraEditor when using `FullscreenPluginProvider`:
-
 ```tsx
 import { EditoraEditor } from '@editora/react';
-import { FullscreenPlugin } from '@editora/plugins';
+import { BoldPlugin, FullscreenPlugin, ItalicPlugin } from '@editora/plugins';
+
+const plugins = [BoldPlugin(), ItalicPlugin(), FullscreenPlugin()];
 
 export default function Editor() {
-  return (
-    <EditoraEditor
-      plugins={[
-        // ... other plugins
-        FullscreenPlugin(),
-      ]}
-    />
-  );
+  return <EditoraEditor plugins={plugins} />;
 }
 ```
 
-### Using the useFullscreen Hook
+With the web component: `<editora-editor plugins="bold italic fullscreen">`.
 
-You can programmatically control fullscreen mode using the `useFullscreen` hook:
+## Commands and keys
 
-```tsx
-import { useFullscreen } from '@editora/plugins';
+| Command | Keys | What it does |
+| --- | --- | --- |
+| `toggleFullscreen` | `Mod-Alt-Shift-f` | Fills the window with the editor, or puts it back |
+| | `Escape` | Leaves fullscreen. An open dialog or menu closes first |
 
-function MyComponent() {
-  const { isFullscreen, toggleFullscreen } = useFullscreen();
+`Mod` is Cmd on a Mac and Ctrl elsewhere. The toolbar item is `fullscreen`.
 
-  return (
-    <button onClick={toggleFullscreen}>
-      {isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-    </button>
-  );
-}
-```
+## Good to know
 
-## API
-
-### FullscreenPlugin()
-
-Creates a fullscreen plugin instance that adds a toolbar button.
-
-**Returns**: `Plugin`
-
-### FullscreenPluginProvider
-
-Context provider that manages fullscreen state.
-
-**Props**:
-- `children: ReactNode` - Child components
-- `editor?: Editor` - Optional editor instance
-
-**Context**:
-```typescript
-interface FullscreenContextType {
-  isFullscreen: boolean;
-  toggleFullscreen: () => void;
-}
-```
-
-### useFullscreen()
-
-Hook to access fullscreen context.
-
-**Returns**: `FullscreenContextType`
-
-**Throws**: Error if not used within `FullscreenPluginProvider`
-
-## Styling
-
-The fullscreen plugin uses CSS Modules for scoped styling. The active fullscreen state applies these styles:
-
-- Positions editor as `fixed` filling the entire viewport
-- Sets z-index to `9999` to appear above other content
-- Hides body scrollbars
-- Maintains toolbar and content proportions
-
-### CSS Classes
-
-- `.fullscreenActive` - Applied to editor when fullscreen is active
-
-## Keyboard Shortcuts
-
-| Key | Action |
-|-----|--------|
-| **Escape** | Exit fullscreen mode |
-
-## Browser Support
-
-The fullscreen plugin works in all modern browsers that support:
-- CSS Grid/Flexbox
-- ES6+ JavaScript features
-- CSS Custom Properties
-
-## Accessibility
-
-- Toolbar button is keyboard accessible
-- Escape key provides standard fullscreen exit mechanism
-- Maintains proper focus management
-
-## Example
-
-```tsx
-import React from 'react';
-import { EditoraEditor } from '@editora/react';
-import {
-  BoldPlugin,
-  ItalicPlugin,
-  FullscreenPlugin,
-} from '@editora/plugins';
-
-export default function Editor() {
-  return (
-    <EditoraEditor
-      plugins={[
-        BoldPlugin(),
-        ItalicPlugin(),
-        FullscreenPlugin(),
-      ]}
-    />
-  );
-}
-```
-
-## Notes
-
-- The fullscreen button appears in the main toolbar
-- Fullscreen state is maintained until explicitly closed
-- All editor functionality remains available in fullscreen mode
-- The fullscreen state is local to the component (not persisted)
+- It fills the browser window, not the screen: it does not use the browser's Fullscreen API.
+- One editor at a time can be fullscreen.
+- The state is not saved: after a reload the editor is back in its place.

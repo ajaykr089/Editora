@@ -15,7 +15,7 @@ Source view plugin for Editora rich text editor.
 ## What It Does
 
 - Toggles source-editor mode for HTML editing.
-- Uses `codejar` and `highlight.js` for lightweight code editing/highlighting.
+- Shows the HTML in [`@editora/light-code-editor`](https://www.npmjs.com/package/@editora/light-code-editor), with syntax highlighting, line numbers, search, folding and matching brackets.
 - Allows direct source modifications and write-back to editor content.
 
 ## Installation
@@ -46,4 +46,4 @@ const plugins = [CodePlugin()];
 
 ## Notes
 
-- Source dialog supports large content editing, search interactions, and apply/cancel flows.
+- **Save** puts the edited HTML in the document as one undo step, cleaned like any other content. **Cancel** leaves the document as it was.
