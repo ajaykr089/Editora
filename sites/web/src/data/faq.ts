@@ -34,7 +34,7 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "How big is the editor?",
-      a: `${editorKb ? `The editor on this site, with 11 plugins and its styles, is ${editorKb} KB gzipped.` : "A quick-start editor is about 64 KB gzipped."} Every entry point tree-shakes, so a bundle only carries the plugins it imports: bold on its own is 1.5 KB gzipped.`,
+      a: `${editorKb ? `The editor on this site, with 11 plugins and its styles, is ${editorKb} KB gzipped.` : "A quick-start editor is about 64 KB gzipped."} Every entry point tree-shakes, so a bundle only carries the plugins it imports: bold on its own is 1.7 KB gzipped.`,
       link: { label: "Compare presets", href: "/editor/" },
     },
     {

@@ -1,6 +1,6 @@
 ---
 title: "What's new"
-description: "New: @editora/workflow 0.3, a workflow builder with multi-select, copy and paste, retries and error lines, values from earlier steps, and a runner for your server. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
+description: "New in @editora/plugins 1.9: a rebuilt accessibility checker, version diff, approval workflow and spell check, real Word and PDF files from the toolbar, and one design for every plugin panel. New: @editora/workflow 0.3, a workflow builder with multi-select, copy and paste, retries and error lines, values from earlier steps, and a runner for your server. New in @editora/ui-core 0.12.1: components keep focus and the caret when they update. New in @editora/ui-core 0.11 and @editora/react 1.2: form fields that validate and take focus like native ones, and ARIA props for the editor in a form. New in @editora/core 1.5: the editor is a form field, and a dark editor takes a dark page's colours. New: @editora/pdf, accessible PDF export with real text. New in @editora/plugins 1.3: find and replace, and Markdown typing shortcuts. New in @editora/ui-core 0.9, @editora/ui-react 0.9 and @editora/cli 1.4: 26 new components, 21 headless hooks, 13 copyable blocks, asChild, Vue and Svelte typings, a theme builder, and the CLI diff and registry commands."
 sidebar_label: "What's new"
 keywords: [release notes, workflow builder, new components, headless, blocks, shadcn, radix, changelog]
 ---
@@ -8,6 +8,25 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 # What's new
 
 ## In the editor
+
+`@editora/plugins` **1.9**, with `@editora/core` **1.7** and `@editora/react` **1.4**, is a large pass over the plugins
+for review, checks and files:
+
+- The [accessibility checker](./plugins/a11y-checker.md) has 28 rules, contrast among them, and fixes you can undo.
+- [Version diff](./plugins/version-diff.md) shows changed formatting, links, headings, tables and pictures, not only text.
+- The [approval workflow](./plugins/approval-workflow.md) needs a name, asks for as many approvers as you set, and ties
+  each sign-off to the exact text. Your server still has to check it.
+- [Spell check](./plugins/spell-check.md) has a full English dictionary, so ordinary words are no longer flagged.
+- [Word and PDF](./plugins/document-manager.md) export from the toolbar writes real text, links and tables.
+- [Templates](./plugins/template.md) keep their formatting and cannot run scripts.
+- Plugin panels and dialogs share one design. On an editor of 720 px or wider, panels sit
+  beside the text instead of covering it; a narrower one gets a full-size sheet.
+
+```bash
+npm install @editora/core@^1.7.0 @editora/plugins@^1.9.0 @editora/react@^1.4.0
+```
+
+What every plugin does, and where it stops, is in the [plugin directory](./plugins/plugin-directory.md).
 
 `@editora/core` **1.5** makes [`<editora-editor>` a form field](./editor/web-component/index.md#in-a-form): give it a
 `name` and its HTML is sent with the form, like a textarea. `required`, form reset, a disabled fieldset, `value`,
