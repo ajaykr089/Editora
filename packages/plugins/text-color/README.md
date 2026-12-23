@@ -15,7 +15,9 @@ Text color plugin for Editora rich text editor.
 ## What It Does
 
 - Applies foreground text color to current selection.
-- Opens inline picker UI with preset and custom colors.
+- Opens a picker with 32 named colors (8 hues in 4 tones), the colors used last, and a field for any hex color.
+- "Automatic" takes the color off again, also from part of a colored run.
+- Works with the keyboard: arrow keys move in the grid, Enter picks, Escape closes.
 - Preserves editor selection handling for multi-instance use.
 - Integrates with history transactions.
 
