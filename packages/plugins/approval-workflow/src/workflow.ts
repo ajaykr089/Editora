@@ -1,4 +1,5 @@
 import { getCleanEditorHTML } from '../../shared/editorOutput';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { sha256 } from './sha256';
 import type {
   ApprovalComment, ApprovalSignoff, ApprovalStatus, ApprovalUser, ApprovalWorkflowLabels, ApprovalWorkflowPluginOptions, ApprovalWorkflowState,
@@ -361,7 +362,7 @@ export class Workflow {
   private scheduleCheck(): void {
     if (this.active.length === 0) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.check(), CHECK_DELAY);
+    this.timer = setTimeout(whilePageLives(() => this.check()), CHECK_DELAY);
   }
 
   /** Withdraws the sign-offs when the text is no longer the one they were given for. */

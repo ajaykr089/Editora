@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
 import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -1262,10 +1263,10 @@ function scheduleRealtimeValidation(editor: HTMLElement): void {
   if (!options) return;
 
   clearEditorDebounceTimer(editor);
-  const timer = window.setTimeout(() => {
+  const timer = window.setTimeout(whilePageLives(() => {
     debounceTimerByEditor.delete(editor);
     runValidation(editor, 'realtime', false);
-  }, options.debounceMs);
+  }), options.debounceMs);
 
   debounceTimerByEditor.set(editor, timer);
 }

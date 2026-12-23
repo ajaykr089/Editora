@@ -1,4 +1,5 @@
 import { rangeInBlock, readTextBlocks } from '../../shared/blockText';
+import { whilePageLives } from '../../shared/whilePageLives';
 import { countWords, findPhrase, readingEase, splitSentences } from './prose';
 import type { Plugin } from '@editora/core';
 import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
@@ -784,11 +785,11 @@ function scheduleRealtimeAudit(editor: HTMLElement): void {
   if (!getRealtimeEnabled(editor, options)) return;
 
   clearDebounceTimer(editor);
-  const timer = window.setTimeout(() => {
+  const timer = window.setTimeout(whilePageLives(() => {
     activeDebounceTimers.delete(timer);
     debounceTimerByEditor.delete(editor);
     void runAudit(editor, options, false);
-  }, options.debounceMs);
+  }), options.debounceMs);
 
   activeDebounceTimers.add(timer);
   debounceTimerByEditor.set(editor, timer);

@@ -1,5 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { recordDomHistory } from '../../shared/historyHelpers';
+import { whilePageLives } from '../../shared/whilePageLives';
 import {
   expandReplacement,
   findInElement,
@@ -422,7 +423,7 @@ class FindSession {
 
     findInput.addEventListener('input', () => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
-      this.searchTimer = setTimeout(() => this.search({ scroll: true, fromSelection: true }), 60);
+      this.searchTimer = setTimeout(whilePageLives(() => this.search({ scroll: true, fromSelection: true })), 60);
     });
     panel.addEventListener('keydown', (event) => this.handlePanelKey(event));
 
@@ -544,7 +545,7 @@ class FindSession {
       this.observer = new MutationObserver(() => {
         if (this.mutating) return;
         if (this.refreshTimer) clearTimeout(this.refreshTimer);
-        this.refreshTimer = setTimeout(() => this.search({ scroll: false }), 150);
+        this.refreshTimer = setTimeout(whilePageLives(() => this.search({ scroll: false })), 150);
       });
       this.observer.observe(this.content, { subtree: true, childList: true, characterData: true });
     }
