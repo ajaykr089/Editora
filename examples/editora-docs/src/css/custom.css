@@ -980,3 +980,23 @@ mark {
 .markdown .rte-docked-panel :is(ul, ol):not(#\#):not(#\#) {
   padding-left: 0;
 }
+
+/* An open menu of a live example may reach past the example's box, which used to cut it off. The box's round
+   corners move to its first and last part. */
+div[class*="playgroundContainer"] {
+  overflow: visible !important; /* Infima's own rule has id-level specificity */
+}
+
+div[class*="playgroundContainer"] > :first-child {
+  border-start-start-radius: var(--ifm-global-radius) !important;
+  border-start-end-radius: var(--ifm-global-radius) !important;
+}
+
+div[class*="playgroundContainer"] > :last-child {
+  border-end-start-radius: var(--ifm-global-radius) !important;
+  border-end-end-radius: var(--ifm-global-radius) !important;
+}
+
+div[class*="playgroundPreview"] {
+  overflow-x: clip;
+}
