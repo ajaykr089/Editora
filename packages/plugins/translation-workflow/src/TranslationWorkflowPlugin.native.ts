@@ -1231,7 +1231,6 @@ function refreshPanel(editor: HTMLElement): void {
       .join(''); });
   }
 
-
 }
 
 function scheduleRealtimeValidation(editor: HTMLElement): void {
@@ -1877,67 +1876,6 @@ function ensureStylesInjected(): void {
   const style = createStyleElement();
   style.id = STYLE_ID;
   style.textContent = `
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
-      display: flex;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      background: #ffffff;
-    }
-
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button,
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-button {
-      border: none;
-      border-right: 1px solid #cbd5e1;
-      border-radius: 0;
-    }
-
-    .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-item:last-child .editora-toolbar-button,
-    .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-item:last-child .rte-toolbar-button,
-    .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-item:last-child .editora-toolbar-button {
-      border-right: none;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS},
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} {
-      border-color: #566275;
-    }
-    .rte-toolbar-button[data-command="toggleTranslationWorkflowPanel"].active,
-    .editora-toolbar-button[data-command="toggleTranslationWorkflowPanel"].active,
-    .rte-toolbar-button[data-command="toggleTranslationSegmentLock"].active,
-    .editora-toolbar-button[data-command="toggleTranslationSegmentLock"].active, 
-    .rte-toolbar-button[data-command="toggleTranslationRealtime"].active,
-    .editora-toolbar-button[data-command="toggleTranslationRealtime"].active {
-      background: #ccc;
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .rte-toolbar-button svg,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${LEGACY_TOOLBAR_GROUP_CLASS} .editora-toolbar-button svg
-    {
-      fill: none;
-    }
-    ${DARK_THEME_SELECTOR} .rte-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .rte-toolbar-button,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-group-items.${TOOLBAR_GROUP_CLASS} .editora-toolbar-button
-    {
-      border-color: #566275;
-    }
-
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleTranslationWorkflowPanel"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleTranslationWorkflowPanel"].active,
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleTranslationSegmentLock"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleTranslationSegmentLock"].active, 
-    ${DARK_THEME_SELECTOR} .rte-toolbar-button[data-command="toggleTranslationRealtime"].active,
-    ${DARK_THEME_SELECTOR} .editora-toolbar-button[data-command="toggleTranslationRealtime"].active {
-      background: linear-gradient(180deg, #5eaaf6 0%, #4a95de 100%);
-    }
 
     [data-translation-locked="true"].rte-translation-segment-locked {
       outline: 2px dashed rgba(245, 158, 11, 0.65);

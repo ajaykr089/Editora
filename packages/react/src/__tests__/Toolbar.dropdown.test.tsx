@@ -55,7 +55,7 @@ describe('toolbar dropdown trigger', () => {
   it('names itself with what it shows, and keeps the decorative arrow out of the name', () => {
     mount();
     const button = trigger();
-    expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('▼');
+    expect(button.querySelector('svg.rte-toolbar-caret')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.getAttribute('title')).toBe('Block Type');
     expect(button.hasAttribute('aria-label')).toBe(false);
   });

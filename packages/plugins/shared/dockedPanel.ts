@@ -20,7 +20,7 @@ const SIDE_MIN_WIDTH = 720;
 const MIN_HEIGHT = 240;
 
 const EDITOR_PARTS =
-  ':is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar, .editora-statusbar-container)';
+  ':is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar:not(.editora-statusbar-container .editora-statusbar), .editora-statusbar-container)';
 
 const CSS = `
   .rte-docked-panel, .rte-docked-panel * { box-sizing: border-box; }

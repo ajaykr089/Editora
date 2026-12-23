@@ -42,24 +42,24 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 
 /* Toolbar wrapper for multiple rows */
 .rte-toolbar-wrapper {
-  border-radius: var(--ui-radius, 4px) var(--ui-radius, 4px) 0 0;
+  border-radius: var(--ui-radius, 6px) var(--ui-radius, 6px) 0 0;
 }
 
 .rte-toolbar {
   display: flex;
-  gap: 4px;
-  padding: 8px;
-  background: var(--ui-color-surface-alt, #f5f5f5);
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--ui-color-surface, #fff);
   border: 1px solid var(--ui-color-border, #ddd);
   border-bottom: none;
-  border-radius: var(--ui-radius, 4px) var(--ui-radius, 4px) 0 0;
+  border-radius: var(--ui-radius, 6px) var(--ui-radius, 6px) 0 0;
   align-items: center;
   position: relative;
 }
 
 .rte-toolbar-items-container {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: nowrap;
   align-items: center;
   flex: 1;
@@ -77,52 +77,112 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 .rte-toolbar-group-items.font-size {
   display: flex;
   align-items: center;
-  border: 1px solid var(--ui-color-border, #ccc);
+  border: 1px solid var(--ui-color-border, #d5dae1);
+  border-radius: 6px;
+  overflow: hidden;
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-input.font-size {
   width: 40px;
-  padding: 0.25rem;
+  height: 30px;
+  padding: 0 4px;
   text-align: center;
-  font-size: 14px;
-  background: var(--ui-color-surface, #fff);
+  font-size: 13px;
+  background: transparent;
   color: var(--ui-color-text, #1f2937);
-  border: 1px solid var(--rte-color-border-light);
-  border-radius: var(--rte-radius-sm);
+  border: none;
+  border-radius: 0;
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-button {
   border: none;
   border-radius: 0;
+  min-width: 26px;
+  height: 30px;
+  padding: 0 4px;
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-item:first-child {
-  border-right: 1px solid var(--ui-color-border, #ccc);
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
+  border-right: 1px solid var(--ui-color-border, #d5dae1);
 }
 
 .rte-toolbar-group-items.font-size .rte-toolbar-item:last-child {
-  border-left: 1px solid var(--ui-color-border, #ccc);
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
+  border-left: 1px solid var(--ui-color-border, #d5dae1);
 }
 
+/* Buttons are flat: the icon alone at rest, a tint under the pointer, a tint of the primary colour when on. */
 .rte-toolbar-button {
-  padding: 6px 12px;
-  border: 1px solid var(--ui-color-border, #ccc);
-  background: var(--ui-color-surface, white);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  background: transparent;
   /* Icons are drawn with currentColor: without an explicit colour the button takes the UA's, which turns white
-     under `color-scheme: dark` (set by ui-core hosts) and leaves white icons on this white background. */
+     under `color-scheme: dark` (set by ui-core hosts) and leaves white icons on a white toolbar. */
   color: var(--ui-color-text, #334155);
   cursor: pointer;
-  border-radius: max(3px, calc(var(--ui-radius, 5px) - 2px));
+  border-radius: 6px;
+  font-family: inherit;
   font-weight: 600;
   font-size: 14px;
-  height: 30px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 4px;
   white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.rte-toolbar-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rte-toolbar-button svg.rte-toolbar-caret {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+}
+
+.rte-toolbar-button:focus-visible,
+.rte-toolbar-more-button:focus-visible {
+  outline: 2px solid var(--rte-color-primary, var(--ui-color-primary, #1976d2));
+  outline-offset: -1px;
+}
+
+.rte-toolbar-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A plugin's own buttons stay together: a hairline sets them off from their neighbours, with no box around them. */
+.rte-toolbar-group-button {
+  display: flex;
+  align-items: center;
+}
+
+.rte-toolbar-group-items {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rte-toolbar-group-button::before,
+.rte-toolbar-group-button::after,
+.rte-toolbar-separator {
+  content: "";
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--ui-color-border, #dfe3e8);
+}
+
+/* No line at either end of the toolbar, and only one between two groups. */
+.rte-toolbar-item:first-child > .rte-toolbar-group-button::before,
+.rte-toolbar-item:last-child > .rte-toolbar-group-button::after,
+.rte-toolbar-item:has(> .rte-toolbar-group-button) + .rte-toolbar-item > .rte-toolbar-group-button::before {
+  display: none;
 }
 
 /* Toolbar icons follow the button's text colour, so a palette set only through the variables (a dark
@@ -168,30 +228,23 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   stroke: currentColor;
 }
 
-/* A group's frame is a 1px border, so the buttons inside it are 2px shorter than a lone button: the
-   group then lines up with its 30px neighbours instead of standing 1px out at the top and bottom. */
-.rte-toolbar-group-items .rte-toolbar-button {
-  height: 28px;
-}
-
 .rte-toolbar-button[data-command="setBlockType"] {
   width: 52px;
   min-width: 52px;
-  justify-content: center;
-  padding-left: 8px;
-  padding-right: 8px;
   font-variant-numeric: tabular-nums;
 }
 
-.rte-toolbar-button:hover {
-  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 9%, var(--ui-color-surface, #fff));
+.rte-toolbar-button:hover:not(:disabled),
+.rte-toolbar-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 8%, transparent);
 }
 
 .rte-toolbar-button.active,
-.rte-toolbar-button[data-active="true"] {
-  background: var(--rte-color-primary, var(--ui-color-primary, #1976d2));
-  border-color: var(--rte-color-primary, var(--ui-color-primary, #1976d2));
-  color: var(--rte-color-text-inverse, var(--ui-color-foreground-on-primary, #ffffff));
+.rte-toolbar-button[data-active="true"],
+.rte-toolbar-button.active:hover:not(:disabled),
+.rte-toolbar-button[data-active="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rte-color-primary, var(--ui-color-primary, #1976d2)) 16%, transparent);
+  color: color-mix(in srgb, var(--rte-color-primary, var(--ui-color-primary, #1976d2)) 72%, var(--ui-color-text, #0f172a));
 }
 
 .rte-toolbar-button.active svg,
@@ -242,18 +295,20 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   position: absolute;
   top: 100%;
   left: 0;
+  padding: 4px;
   background: var(--ui-color-surface, white);
   color: var(--ui-color-text, #1f2937);
-  border: 1px solid var(--ui-color-border, #ccc);
-  border-radius: 3px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-  min-width: 150px;
+  border: 1px solid var(--ui-color-border, #dfe3e8);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
+  min-width: 160px;
   z-index: 1000;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .rte-toolbar-dropdown-item {
-  padding: 8px 12px;
+  padding: 7px 10px;
+  border-radius: 5px;
   cursor: pointer;
 }
 
@@ -271,32 +326,28 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 
 /* Responsive Toolbar - More Button */
 .rte-toolbar-more-button {
-  padding: 6px 10px;
-  border: 1px solid var(--ui-color-border, #ccc);
-  background: var(--ui-color-surface, white);
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--ui-color-text, #334155);
   cursor: pointer;
-  border-radius: 3px;
-  font-weight: 600;
-  font-size: 16px;
-  height: 30px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.12s ease;
   margin-left: auto;
 }
 
 .rte-toolbar-more-button:hover {
-  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 9%, var(--ui-color-surface, #fff));
+  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 8%, transparent);
 }
 
-/* Mixed from the theme tokens (not a fixed light gray) so the open state stays dark on pages
-   that switch to dark through the --ui-color-* tokens without dark.css's selectors. */
 .rte-toolbar-more-button.active {
-  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 15%, var(--ui-color-surface, #fff));
-  border-color: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 40%, var(--ui-color-border, #ccc));
+  background: color-mix(in srgb, var(--ui-color-text, #1a1a1a) 13%, transparent);
 }
 
 /* Expanded row for hidden items - Slides down inline */
@@ -316,13 +367,12 @@ html[data-ui-mode="dark"] .rte-content blockquote,
 .rte-toolbar-expanded-row.show {
   transform: scaleY(1);
   max-height: 320px;
-  padding: 8px;
-  padding-top:1px;
+  padding: 2px 8px 6px;
   opacity: 1;
-  background: var(--ui-color-surface-alt, #f5f5f5);
+  background: var(--ui-color-surface, #fff);
   border: 1px solid var(--ui-color-border, #ddd);
-  border-top: none;
-  gap: 4px;
+  border-width: 0 1px;
+  gap: 2px;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -635,46 +685,6 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   font-weight: 500;
 }
 
-.rte-color-palette {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.rte-color-swatch {
-  width: 24px;
-  height: 24px;
-  border: 2px solid #ddd;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.rte-color-swatch:hover {
-  border-color: #999;
-  transform: scale(1.1);
-}
-
-.rte-color-swatch.selected {
-  border-color: #0066cc;
-  box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.3);
-}
-
-.rte-custom-color {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.rte-color-input {
-  width: 60px;
-  height: 40px;
-  border: 2px solid #ddd;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
 .rte-color-text-input {
   flex: 1;
   padding: 8px 12px;
@@ -793,32 +803,41 @@ html[data-ui-mode="dark"] .rte-content blockquote,
   display: flex;
   flex-direction: column;
 }
-.editora-statusbar-bottom{
+.editora-statusbar-bottom {
   position: relative;
-  border-left: 1px solid var(--ui-color-border, rgb(221, 221, 221));
-  border-right: 1px solid var(--ui-color-border, rgb(221, 221, 221));
 }
-/* Status bar */
+/* Status bar. The text area above it draws the line between them. */
 .editora-statusbar {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 6px 12px;
-  background: var(--ui-color-surface-alt, #f5f5f5);
-  border-top: 1px solid var(--ui-color-border, #ddd);
+  background: var(--ui-color-surface, #fff);
+  border: 1px solid var(--ui-color-border, #ddd);
+  border-top: none;
+  border-radius: 0 0 var(--ui-radius, 6px) var(--ui-radius, 6px);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ui-color-muted, #666);
+}
+
+/* The web component has a frame of its own around the status bar. */
+.editora-editor .editora-statusbar {
+  border: none;
+  border-top: 1px solid var(--ui-color-border, #ddd);
+  border-radius: 0;
 }
 
 .editora-theme-dark .editora-statusbar {
   background: #252526;
-  border-top-color: #3c3c3c;
+  border-color: #3c3c3c;
   color: #9a9a9a;
 }
 
 .editora-statusbar-top {
-  border-top: none;
-  border-bottom: 1px solid #e0e0e0;
+  border: 1px solid var(--ui-color-border, #ddd);
+  border-bottom: none;
+  border-radius: var(--ui-radius, 6px) var(--ui-radius, 6px) 0 0;
 }
 
 .editora-statusbar-left {

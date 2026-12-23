@@ -45,7 +45,7 @@ export const COMMENTS_CSS = `
 
   /* The toolbar's wrapper is the element that is as wide as the editor, and it sits above the panel (it is sticky,
      z-index 100): it has to give up the panel's width too, or its empty right-hand end covers the panel's header. */
-  [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar, .editora-statusbar-container) {
+  [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar:not(.editora-statusbar-container .editora-statusbar), .editora-statusbar-container) {
     margin-right: var(--rte-comments-panel-width);
     transition: margin-right 180ms ease;
   }
@@ -754,7 +754,7 @@ export const COMMENTS_CSS = `
       box-shadow: -12px 0 28px rgba(15, 23, 42, 0.2);
     }
 
-    [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar, .editora-statusbar-container) {
+    [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar:not(.rte-toolbar-wrapper .rte-toolbar), .editora-toolbar, .rte-content, .editora-content, .editora-statusbar:not(.editora-statusbar-container .editora-statusbar), .editora-statusbar-container) {
       margin-right: 0;
     }
   }
@@ -831,7 +831,7 @@ export const COMMENTS_CSS = `
     .rte-comment-item,
     .rte-comment-composer,
     .rte-comment-anchor,
-    [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar, .editora-toolbar, .rte-content, .editora-content, .editora-statusbar, .editora-statusbar-container) {
+    [data-rte-comments-open="true"] :is(.rte-toolbar-wrapper, .rte-toolbar, .editora-toolbar, .rte-content, .editora-content, .editora-statusbar:not(.editora-statusbar-container .editora-statusbar), .editora-statusbar-container) {
       transition: none;
     }
   }

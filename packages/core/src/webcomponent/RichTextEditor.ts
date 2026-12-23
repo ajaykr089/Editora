@@ -1441,6 +1441,7 @@ export class RichTextEditorElement extends ElementBase {
         
         this.statusBar = new StatusBar({ position: this.getStatusbarPosition() });
         this.statusBar.create(this.statusBarElement);
+        this.updateStatusBar();
       }
     }
     
@@ -1904,7 +1905,8 @@ export class RichTextEditorElement extends ElementBase {
     if (range) {
       cursorPosition = getCursorPosition(this.contentElement, range);
 
-      if (!range.collapsed) {
+      // A selection with no text in it (from the end of one paragraph to the start of the next) reads as a caret.
+      if (range.toString()) {
         const end = range.cloneRange();
         end.collapse(false);
         selectionInfo = getSelectionInfo(range, cursorPosition, getCursorPosition(this.contentElement, end));
@@ -2166,6 +2168,7 @@ export class RichTextEditorElement extends ElementBase {
       // A change still waiting to be reported was typed into the content this replaces.
       this.dropPendingChange();
       this.contentElement.innerHTML = this.sanitizeLoadedContent(html);
+      this.updateStatusBar();
     } else {
       // Not built yet: the build starts from this instead of the markup.
       this.preservedContent = String(html ?? '');

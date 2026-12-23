@@ -310,7 +310,8 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
           if (rangeInEditor) {
             cursorPosition = getCursorPosition(contentEl, rangeInEditor);
 
-            if (!rangeInEditor.collapsed) {
+            // A selection with no text in it (from the end of one paragraph to the start of the next) reads as a caret.
+            if (rangeInEditor.toString()) {
               const end = rangeInEditor.cloneRange();
               end.collapse(false);
               selectionInfo = getSelectionInfo(rangeInEditor, cursorPosition, getCursorPosition(contentEl, end));
