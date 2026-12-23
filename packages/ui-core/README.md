@@ -661,10 +661,11 @@ stay on theme.
 
 ### The default look
 
-Light and dark, with the default amber accent (`radius` is 6px):
+The default theme, light and dark, with its amber accent (`radius` is 6px). Apply it with `applyTheme(defaultTokens)`; on a page
+without a theme the components have a blue accent, as in the pictures above:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-light.png" alt="Buttons, fields, checkboxes, switches, badges, tabs and a card in the light theme" width="49%">
+  <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-light.png" alt="Buttons, fields, checkboxes, switches, a slider, badges, tabs and a card in the light theme" width="49%">
   <img src="https://raw.githubusercontent.com/ajaykr089/Editora/main/packages/ui-core/docs/images/look-dark.png" alt="The same components in the dark theme" width="49%">
 </p>
 
