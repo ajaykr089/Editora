@@ -1302,7 +1302,8 @@ export class RichTextEditorElement extends ElementBase {
       const hasBlockElements = Array.from(tempDiv.childNodes).some(node => {
         if (node.nodeType === Node.ELEMENT_NODE) {
           const tagName = (node as Element).tagName;
-          return ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'PRE'].includes(tagName);
+          // Not in a paragraph either: the browser ends it in front of these, and an empty one is left on each side.
+          return ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'DL', 'BLOCKQUOTE', 'PRE', 'TABLE', 'FIGURE', 'HR', 'SECTION', 'ARTICLE', 'DETAILS'].includes(tagName);
         }
         return false;
       });
