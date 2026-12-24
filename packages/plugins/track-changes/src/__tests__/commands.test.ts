@@ -340,6 +340,17 @@ describe('blocks', () => {
     expect(content.innerHTML).toBe(table);
   });
 
+  it('rejects a change that was made over an earlier one, and that one too', () => {
+    const { content, run, command } = editor('<ul><li>one</li></ul>');
+    command(() => content.querySelector('ul')!.insertAdjacentHTML('beforeend', '<li><br></li>'));
+    command(() => {
+      content.querySelector('li:last-child')!.remove();
+      content.insertAdjacentHTML('beforeend', '<p>below</p>');
+    });
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<ul><li>one</li></ul>');
+  });
+
   it('rejects a split paragraph whole, with what was added between its halves since', () => {
     const picture = '<figure><img src="https://e.test/a.png"></figure>';
     const setup = () => {

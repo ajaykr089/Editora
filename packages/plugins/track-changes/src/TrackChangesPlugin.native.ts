@@ -1381,14 +1381,18 @@ function applyTrackChangeResolution(
   scope: 'all' | 'selection',
   state: EditorTrackState,
 ): boolean {
-  const markers = (scope === 'all' ? getAllTrackMarkers(editor) : getSelectionTrackMarkers(editor)).filter((marker) =>
-    mayResolve(state, marker, mode),
-  );
+  const pending = () =>
+    (scope === 'all' ? getAllTrackMarkers(editor) : getSelectionTrackMarkers(editor)).filter((marker) => mayResolve(state, marker, mode));
+  let markers = pending();
   if (markers.length === 0) return false;
 
   const beforeHTML = editor.innerHTML;
   closeReviewCard();
-  markers.forEach((marker) => resolveMarker(editor, marker, mode, state));
+  // Taking back a change brings back what was there before it, which can hold an earlier suggestion.
+  for (let round = 0; markers.length > 0 && round < 20; round += 1) {
+    markers.forEach((marker) => resolveMarker(editor, marker, mode, state));
+    markers = scope === 'all' ? pending() : [];
+  }
 
   editor.normalize();
   normalizeDeleteMarkers(editor);

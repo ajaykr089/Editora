@@ -29,6 +29,18 @@ describe('checklist command', () => {
     expect(editor.innerHTML).toBe('<p>one</p><ul><li>nested</li></ul><p>two</p>');
   });
 
+  it('keeps the tick with the text when a line is made above it', () => {
+    const { editor, select } = testEditor(
+      '<ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>done</p></li></ul>',
+      [ChecklistPlugin()],
+    );
+    select('done');
+    getSelection()!.collapseToStart();
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const items = Array.from(editor.querySelectorAll('li'));
+    expect(items.map((item) => [item.textContent, item.getAttribute('data-checked')])).toEqual([['', 'false'], ['done', 'true']]);
+  });
+
   it('puts the caret in the new item of an empty line', () => {
     const { editor, run } = testEditor('<p>before</p><p><br></p>', [ChecklistPlugin()]);
     getSelection()!.collapse(editor.lastElementChild, 0);

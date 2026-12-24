@@ -272,6 +272,12 @@ const splitChecklistItemAtRange = (
   appendFragmentOrPlaceholder(nextParagraph, tailFragment);
   nextItem.appendChild(nextParagraph);
 
+  if (isNodeVisuallyEmpty(paragraph) && !isNodeVisuallyEmpty(nextParagraph)) {
+    // A line was made above: the tick stays with the text it was for.
+    nextItem.setAttribute('data-checked', item.getAttribute('data-checked') === 'true' ? 'true' : 'false');
+    item.setAttribute('data-checked', 'false');
+  }
+
   item.parentNode?.insertBefore(nextItem, item.nextSibling);
   placeCaretAtStart(nextParagraph, editor);
 };
