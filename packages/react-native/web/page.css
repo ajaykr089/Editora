@@ -145,6 +145,10 @@ editora-editor.editora-editor,
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
   text-decoration: none !important;
 }
+/* The caption is part of its picture, which has the bar. */
+.editora-content figcaption.rte-track-block[data-track-change] {
+  box-shadow: none;
+}
 /* The bar of a changed list item goes beside its bullet: at the item's edge it covers the first letter. */
 .editora-content li.rte-track-block[data-track-change] {
   position: relative;

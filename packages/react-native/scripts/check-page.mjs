@@ -527,7 +527,7 @@ const checks = {
     assert.deepEqual(await marked(), [['a', true], ['c', true]]);
     await e.page.tap('.editora-content img');
     const { change } = await e.state();
-    assert.equal(change?.kind, 'block');
+    assert.equal(change?.picture, true);
     await e.run('rejectAllChanges');
     assert.equal(await e.html(), '<p>Hello world</p>');
     return e;

@@ -57,8 +57,11 @@ export function changeAt(content: HTMLElement, range: Range | null): HTMLElement
 }
 
 function describe(marker: HTMLElement): TrackedChange {
+  const kind = marker.getAttribute('data-track-change') as TrackedChange['kind'];
   return {
-    kind: marker.getAttribute('data-track-change') as TrackedChange['kind'],
+    // A whole new block, such as a picture, is something added.
+    kind: kind === 'block' && marker.classList.contains('rte-track-block--insert') ? 'insert' : kind,
+    picture: marker.matches('figure') || !!marker.querySelector('img'),
     author: marker.getAttribute('data-track-author')?.trim() || 'Unknown author',
     time: marker.getAttribute('data-track-time') || null,
     text: (marker.textContent ?? '').trim().slice(0, 200),

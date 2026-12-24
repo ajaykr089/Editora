@@ -104,7 +104,7 @@ describe('EditoraToolbar', () => {
 });
 
 describe('EditoraReviewBar', () => {
-  const change = { kind: 'insert', author: 'Priya', time: null, text: 'quickly' } as const;
+  const change = { kind: 'insert', author: 'Priya', time: null, text: 'quickly', picture: false } as const;
 
   it('shows nothing without changes, then how many there are', () => {
     const { editor } = setup();
@@ -119,6 +119,8 @@ describe('EditoraReviewBar', () => {
     const { editor, sent } = setup({ changeCount: 1, change });
     const { container, rerender } = render(<EditoraReviewBar editor={editor} />);
     expect(container.textContent).toContain('PriyaAdded: quickly');
+    act(() => editor.receive({ type: 'state', state: { ...INITIAL_STATE, changeCount: 1, change: { ...change, text: '', picture: true } } }));
+    expect(container.textContent).toContain('Added: Picture');
     fireEvent.click(button('Accept')!);
     fireEvent.click(button('Reject')!);
     expect(sent.map((message) => (message as { name: string }).name)).toEqual(['acceptChange', 'rejectChange']);

@@ -286,11 +286,11 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
         {SIZES.map(([size, short]) => (
           <Button key={size} label={text[size]} colors={colors} active={image.size === size} onPress={() => editor.run('updateImage', { size })}>{short}</Button>
         ))}
+        <Button label={text.caption} colors={colors} active={!!image.caption} onPress={() => write('caption')}>{text.caption}</Button>
+        <Button label={text.describe} colors={colors} active={!!image.alt} onPress={() => write('alt')}>{text.describe}</Button>
         <Button label={text.alignLeft} icon="alignLeft" colors={colors} active={image.align === 'left'} onPress={() => editor.run('updateImage', { align: 'left' })} />
         <Button label={text.alignCenter} icon="alignCenter" colors={colors} active={image.align === 'center'} onPress={() => editor.run('updateImage', { align: 'center' })} />
         <Button label={text.alignRight} icon="alignRight" colors={colors} active={image.align === 'right'} onPress={() => editor.run('updateImage', { align: 'right' })} />
-        <Button label={text.describe} colors={colors} active={!!image.alt} onPress={() => write('alt')}>{text.describe}</Button>
-        <Button label={text.caption} colors={colors} active={!!image.caption} onPress={() => write('caption')}>{text.caption}</Button>
         <Button label={text.moveUp} icon="moveUp" colors={colors} disabled={!image.canMoveUp} onPress={() => editor.run('moveImageUp')} />
         <Button label={text.moveDown} icon="moveDown" colors={colors} disabled={!image.canMoveDown} onPress={() => editor.run('moveImageDown')} />
       </ScrollView>
@@ -400,6 +400,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
 }
 
 export interface ReviewLabels extends Record<TrackedChange['kind'], string> {
+  picture: string;
   previous: string;
   next: string;
   accept: string;
@@ -416,6 +417,7 @@ const REVIEW_LABELS: ReviewLabels = {
   format: 'Formatting',
   block: 'Changed block',
   'block-delete': 'Deleted block',
+  picture: 'Picture',
   previous: 'Previous change',
   next: 'Next change',
   accept: 'Accept',
@@ -447,7 +449,7 @@ export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ow
         {change ? (
           <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
             {text[change.kind]}
-            {change.text ? `: ${change.text}` : ''}
+            {change.text || change.picture ? `: ${change.text || text.picture}` : ''}
           </Text>
         ) : null}
       </View>

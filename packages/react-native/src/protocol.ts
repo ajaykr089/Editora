@@ -107,6 +107,8 @@ export interface TrackedChange {
   time: string | null;
   /** The text it touches, cut to 200 characters. */
   text: string;
+  /** It is about a picture. */
+  picture: boolean;
 }
 
 export interface EditorState {
