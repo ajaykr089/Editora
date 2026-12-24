@@ -367,26 +367,29 @@ function InsertTableBar({ editor, colors, labels, onClose }: TableBarProps) {
       <Button label={text.more(name)} colors={colors} disabled={value >= most} onPress={() => set(value + 1)}>+</Button>
     </View>
   );
+  // Two lines: in one, a narrow phone hides half of it.
   return (
-    <Bar colors={colors}>
-      <Button label={text.cancel} icon="previous" colors={colors} onPress={onClose} />
-      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+    <View style={[styles.sheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+      <View style={styles.line}>
         {count(text.rows, rows, setRows, 30)}
         {count(text.columns, columns, setColumns, 10)}
-        <Button label={text.headerRow} icon="headerRow" colors={colors} active={headerRow} onPress={() => setHeaderRow(!headerRow)} />
-      </ScrollView>
-      <Button
-        label={text.insertTable}
-        colors={colors}
-        active
-        onPress={() => {
-          onClose();
-          editor.run('insertTable', { rows, columns, headerRow });
-        }}
-      >
-        {text.insertTable}
-      </Button>
-    </Bar>
+      </View>
+      <View style={styles.line}>
+        <Button label={text.cancel} colors={colors} onPress={onClose}>{text.cancel}</Button>
+        <Button label={text.headerRow} colors={colors} active={headerRow} onPress={() => setHeaderRow(!headerRow)}>{text.headerRow}</Button>
+        <Button
+          label={text.insertTable}
+          colors={colors}
+          active
+          onPress={() => {
+            onClose();
+            editor.run('insertTable', { rows, columns, headerRow });
+          }}
+        >
+          {text.insertTable}
+        </Button>
+      </View>
+    </View>
   );
 }
 
@@ -603,6 +606,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth },
   items: { flex: 1 },
   row: { alignItems: 'center' },
+  sheet: { paddingHorizontal: 4, paddingVertical: 2, borderTopWidth: StyleSheet.hairlineWidth },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   count: { flexDirection: 'row', alignItems: 'center' },
   button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   icon: { width: 22, height: 22 },
