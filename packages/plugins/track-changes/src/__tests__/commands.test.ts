@@ -340,6 +340,33 @@ describe('blocks', () => {
     expect(content.innerHTML).toBe(table);
   });
 
+  it('rejects a split paragraph whole, with what was added between its halves since', () => {
+    const picture = '<figure><img src="https://e.test/a.png"></figure>';
+    const setup = () => {
+      const all = editor('<p>One two</p><p>after</p>');
+      all.command(() => {
+        all.content.querySelector('p')!.outerHTML = `<p>One</p>${picture}<p> two</p>`;
+      });
+      all.command(() => all.content.querySelector('figure')!.insertAdjacentHTML('afterend', picture));
+      return all;
+    };
+    const all = setup();
+    all.run('rejectAllTrackChanges');
+    expect(all.content.innerHTML).toBe('<p>One two</p><p>after</p>');
+
+    // The split alone: the second picture is a suggestion of its own, still to be decided.
+    const { content, run } = setup();
+    run('rejectTrackChange', content.querySelector('p'));
+    expect(content.textContent).toBe('One twoafter');
+    expect(content.querySelectorAll('figure')).toHaveLength(1);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>One two</p><p>after</p>');
+
+    const accepted = setup();
+    accepted.run('acceptAllTrackChanges');
+    expect(accepted.content.innerHTML).toBe(`<p>One</p>${picture}${picture}<p> two</p><p>after</p>`);
+  });
+
   it('a column added to every row is one change', () => {
     const { content, run, command } = editor('<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>');
     command(() => content.querySelectorAll('tr').forEach((row) => row.insertAdjacentHTML('beforeend', '<td></td>')));

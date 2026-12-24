@@ -683,20 +683,23 @@ export function isGroupLead(root: Element, marker: Element): boolean {
   return groupMembers(root, marker)[0] === marker;
 }
 
-/** A region: the member holding the earlier markup and the members right after it in the same change. */
+/**
+ * A region: the member holding the earlier markup and the members after it in the same change. What was suggested
+ * between them since (a second picture, another paragraph) is not part of it, but does not end it either: the members
+ * behind it would be left when the region is restored, and their text would be there twice.
+ */
 function regionMembers(head: Element): Element[] {
   const members = [head];
   const group = head.getAttribute('data-track-group');
-  let next = head.nextSibling;
-  while (next) {
-    if (next.nodeType === 3 && !(next as Text).data.trim()) {
-      next = next.nextSibling;
-      continue;
+  for (let next = head.nextSibling; next; next = next.nextSibling) {
+    if (next.nodeType === 3 && !(next as Text).data.trim()) continue;
+    if (!isElement(next)) break;
+    if (next.getAttribute('data-track-group') === group && next.getAttribute('data-track-change') === 'block') {
+      if (next.hasAttribute('data-track-before')) break;
+      members.push(next);
+    } else if (!next.matches(BLOCK_CHANGE_SELECTOR) && !Array.from(next.children).some((child) => child.matches(PARA_SELECTOR))) {
+      break; // Untouched.
     }
-    if (!isElement(next) || next.getAttribute('data-track-group') !== group || next.hasAttribute('data-track-before') ||
-      next.getAttribute('data-track-change') !== 'block') break;
-    members.push(next);
-    next = next.nextSibling;
   }
   return members;
 }
@@ -812,6 +815,13 @@ function restoreRegion(members: Element[], beforeMarkup: string): void {
   const parent = first?.parentNode;
   if (!parent) return;
   const startAfter = first.previousSibling;
+  // Suggestions made between the members are still to be decided: they go after what is restored.
+  const others: Node[] = [];
+  for (let node = first.nextSibling; node && node !== last; node = node.nextSibling) {
+    if (isElement(node) && !members.includes(node)) others.push(node);
+  }
+  const after = last.nextSibling;
+  if (first !== last) others.forEach((node) => parent.insertBefore(node, after));
   const endBefore = last.nextSibling;
   members.forEach((member) => {
     if (member.classList.contains(WRAP_CLASS)) unwrap(member);
