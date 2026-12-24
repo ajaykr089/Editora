@@ -1,6 +1,7 @@
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import Layout from "@theme/Layout";
+import NoIndex from "../components/NoIndex";
 import styles from "./404.module.css";
 
 const QUICK_LINKS = [
@@ -17,6 +18,8 @@ export default function NotFound(): JSX.Element {
 
   return (
     <Layout title="Page not found" description="This page doesn't exist in the Editora docs.">
+      {/* The address /404 itself answers with status 200, so it needs to say that it is not a real page. */}
+      <NoIndex />
       <main className={styles.page}>
         <div className={styles.card}>
           <img src={logoUrl} alt="" width={40} height={40} className={styles.mark} />
