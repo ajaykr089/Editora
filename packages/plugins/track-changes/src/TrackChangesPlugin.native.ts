@@ -774,13 +774,22 @@ function isAtomicForDeletion(node: Node): node is HTMLElement {
   return node instanceof Element && (ATOMIC_DELETE_TAGS.has(node.localName) || node.matches(MENTION_SELECTOR));
 }
 
-/** `range`, reaching to the ends of a mention that it begins or ends inside. */
-function withWholeMentions(range: Range): Range {
+/** `range` with all of a mention that it begins or ends inside, or none of one that it only touches. */
+export function withWholeMentions(range: Range): Range {
   const whole = range.cloneRange();
   const mentionAt = (node: Node) => getElementFromNode(node)?.closest(MENTION_SELECTOR);
   const [first, last] = [mentionAt(range.startContainer), mentionAt(range.endContainer)];
-  if (first) whole.setStartBefore(first);
-  if (last) whole.setEndAfter(last);
+  // Up to the end of the one mention, or from its beginning: without text, the range is only at that edge.
+  const part = range.cloneRange();
+  if (first) {
+    part.setEndAfter(first);
+    whole[part.toString() ? 'setStartBefore' : 'setStartAfter'](first);
+  }
+  if (last) {
+    part.setEnd(range.endContainer, range.endOffset);
+    part.setStartBefore(last);
+    whole[part.toString() ? 'setEndAfter' : 'setEndBefore'](last);
+  }
   return whole;
 }
 

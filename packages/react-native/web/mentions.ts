@@ -1,4 +1,5 @@
 /** Mentions: finding the one being typed, putting the chosen one in, and taking one out as a whole. */
+import { withWholeMentions } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import type { MentionQuery, MentionValue } from '../src/protocol';
 import { report } from './commands';
 import { asTyping } from './typing';
@@ -361,11 +362,8 @@ function outsideMentions(content: HTMLElement, inputType: 'insertParagraph' | 'i
 /** A mention that is selected in part is one that is selected. */
 function selectWhole(selection: Selection): void {
   const range = selection.getRangeAt(0);
-  const [first, last] = [range.startContainer, range.endContainer].map((node) => elementOf(node).closest(MENTION));
-  if (!first && !last) return;
-  const whole = range.cloneRange();
-  if (first) whole.setStartBefore(first);
-  if (last) whole.setEndAfter(last);
+  if (![range.startContainer, range.endContainer].some((node) => elementOf(node).closest(MENTION))) return;
+  const whole = withWholeMentions(range);
   selection.removeAllRanges();
   selection.addRange(whole);
 }

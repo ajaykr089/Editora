@@ -44,6 +44,18 @@ describe('deleting a mention with tracking on', () => {
     expect(short(editor)).toBe(`<p>A<span del>sk ${MENTION}</span> today</p>`);
   });
 
+  it('leaves one alone that the selection only touches', () => {
+    const { editor, press } = setup(`<p>Ask ${MENTION}</p><p>today</p>`);
+    const name = editor.querySelector('.rte-mention')!.firstChild!;
+    press([name, 6], [editor.lastElementChild!.firstChild!, 2]);
+    expect(editor.firstElementChild!.innerHTML).toBe(`Ask ${MENTION}`);
+    expect(editor.lastElementChild!.textContent).toBe('today');
+    expect(editor.lastElementChild!.querySelector('.rte-track-delete')!.textContent).toBe('to');
+    const before = setup(`<p>Ask ${MENTION}</p>`);
+    before.press([before.editor.querySelector('p')!.firstChild!, 1], [before.editor.querySelector('.rte-mention')!.firstChild!, 0]);
+    expect(short(before.editor)).toBe(`<p>A<span del>sk </span>${MENTION}</p>`);
+  });
+
   it('keeps the rest of an insertion when what was typed last is taken back', () => {
     for (const kept of [MENTION, '<strong>bold</strong>']) {
       const insertion = `<span class="rte-track-insert" data-track-change="insert" data-track-author="Ana" contenteditable="false">${kept}X</span>`;
