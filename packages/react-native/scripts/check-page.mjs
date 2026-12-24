@@ -246,6 +246,22 @@ const checks = {
     assert.equal((await e.state()).trackChanges, false);
     return e;
   },
+  async 'does not take the look of a suggestion for formatting, in a changed block either'(b) {
+    const e = await open(b, { trackChanges: { author: 'Me', enabled: true } });
+    await e.select(11, 11);
+    await e.page.keyboard.type('!');
+    await e.run('heading3');
+    assert.match(await e.html(), /<h3[^>]*data-track-change="block"/);
+    // Beside the suggestion, not in it: where a phone keyboard leaves the caret.
+    const underline = await e.page.evaluate(() => {
+      const block = document.querySelector('.editora-content h3');
+      document.getSelection().collapse(block, block.childNodes.length);
+      return document.queryCommandState('underline');
+    });
+    assert.equal(underline, true, 'the browser takes the suggestion for underlined text');
+    assert.equal((await e.state()).underline, false);
+    return e;
+  },
   async 'reviews one change by tap and by stepping'(b) {
     const e = await open(b, {
       html: `<p>It starts ${marker('delete', 'slowly')}${marker('insert', 'quickly')} here</p>`,

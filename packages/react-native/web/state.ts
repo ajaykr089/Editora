@@ -40,17 +40,26 @@ function countChanges(content: HTMLElement): number {
   return single + groups.size;
 }
 
+const isBlank = (text: string) => !text.replace(/\u200B/g, '');
+
+/** Edits leave text nodes with nothing to see in them, which a caret can be behind. */
+function pastBlankText(node: Node | null | undefined, step: 'nextSibling' | 'previousSibling'): Node | null | undefined {
+  let current = node;
+  while (current?.nodeType === 3 && isBlank((current as Text).data)) current = current[step];
+  return current;
+}
+
 /** The marker the selection is in or right next to. */
-export function changeAt(content: HTMLElement, range: Range | null): HTMLElement | null {
+export function changeAt(content: HTMLElement, range: Range | null, kind = TRACK_CHANGE_SELECTOR): HTMLElement | null {
   if (!range || !content.contains(range.commonAncestorContainer)) return null;
   const { startContainer: node, startOffset: offset } = range;
-  const inside = elementOf(node)?.closest<HTMLElement>(TRACK_CHANGE_SELECTOR);
+  const inside = elementOf(node)?.closest<HTMLElement>(kind);
   if (inside && content.contains(inside)) return inside;
-  const near =
-    node.nodeType === 3
-      ? [offset === (node as Text).length ? node.nextSibling : null, offset === 0 ? node.previousSibling : null]
-      : [node.childNodes[offset], node.childNodes[offset - 1]];
-  return (near.find((item) => item?.nodeType === 1 && (item as Element).matches(TRACK_CHANGE_SELECTOR)) as HTMLElement) ?? null;
+  const text = node.nodeType === 3 ? (node as Text).data : null;
+  const next = text === null ? node.childNodes[offset] : isBlank(text.slice(offset)) ? node.nextSibling : null;
+  const previous = text === null ? node.childNodes[offset - 1] : isBlank(text.slice(0, offset)) ? node.previousSibling : null;
+  const near = [pastBlankText(next, 'nextSibling'), pastBlankText(previous, 'previousSibling')];
+  return (near.find((item) => item?.nodeType === 1 && (item as Element).matches(kind)) as HTMLElement) ?? null;
 }
 
 function describe(marker: HTMLElement): TrackedChange {
@@ -75,8 +84,7 @@ export function readState(
   };
   const list = within('ul, ol');
   const block = within('h1, h2, h3, h4, h5, h6, pre');
-  const suggestion = changeAt(content, range);
-  const change = tapped ?? suggestion;
+  const change = tapped ?? changeAt(content, range);
   return {
     focused: document.activeElement === content,
     empty: editor.value === '',
@@ -84,8 +92,8 @@ export function readState(
     bold: commandState('bold') && !(block && block.tagName !== 'PRE' && !within('strong, b')),
     italic: commandState('italic'),
     // Links and suggestions are drawn underlined or struck through; that is not the text's formatting.
-    underline: commandState('underline') && !((within('a') || suggestion?.matches('.rte-track-insert')) && !within('u')),
-    strikethrough: commandState('strikeThrough') && !(suggestion?.matches('.rte-track-delete') && !within('s, strike, del')),
+    underline: commandState('underline') && !((within('a') || changeAt(content, range, '.rte-track-insert')) && !within('u')),
+    strikethrough: commandState('strikeThrough') && !(changeAt(content, range, '.rte-track-delete') && !within('s, strike, del')),
     block: (block && BLOCKS[block.tagName]) || 'paragraph',
     bulletList: list?.tagName === 'UL',
     orderedList: list?.tagName === 'OL',
