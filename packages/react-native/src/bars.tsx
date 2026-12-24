@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
@@ -571,6 +571,7 @@ export function EditoraToolbar({
   const text = { ...TOOLBAR_LABELS, ...STYLE_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   /** What stands in for the buttons. */
+  const scrolled = useRef(0);
   const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'textColor' | 'highlight' | 'align' | null>(null);
   const close = () => setPanel(null);
   const [linking, setLinking] = useState(false);
@@ -665,7 +666,19 @@ export function EditoraToolbar({
 
   return (
     <Bar colors={colors}>
-      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+      <ScrollView
+        horizontal
+        keyboardShouldPersistTaps="always"
+        showsHorizontalScrollIndicator={false}
+        style={styles.items}
+        contentContainerStyle={styles.row}
+        // Back from the colors, say, it is where it was left.
+        contentOffset={{ x: scrolled.current, y: 0 }}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          scrolled.current = event.nativeEvent.contentOffset.x;
+        }}
+      >
         {shown.map((item) =>
           typeof item === 'string' ? (
             button(item)

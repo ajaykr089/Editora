@@ -1068,6 +1068,7 @@ const checks = {
   async 'aligns the selected paragraphs, and leaves them to their text again'(b) {
     const e = await open(b, { html: '<p>One</p><p>Two</p><ul><li>Three</li></ul>' });
     await e.cell('Two', 1);
+    assert.equal((await e.state()).align, 'left');
     await e.run('align', { align: 'center' });
     assert.equal(await e.html(), '<p>One</p><p style="text-align: center;">Two</p><ul><li>Three</li></ul>');
     assert.equal((await e.state()).align, 'center');
@@ -1080,6 +1081,10 @@ const checks = {
     assert.equal(await e.html(), '<p>One</p><p>Two</p><ul><li>Three</li></ul>');
     await e.run('undo');
     assert.equal((await e.state()).align, 'center');
+    const arabic = await open(b, { html: '<p dir="rtl">مرحبا</p>' });
+    await arabic.cell('م', 1);
+    assert.equal((await arabic.state()).align, 'right');
+    await arabic.close();
     return e;
   },
   async 'tracks checklists, colors and alignment, and takes them back'(b) {

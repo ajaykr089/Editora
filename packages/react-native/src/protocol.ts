@@ -184,6 +184,7 @@ export interface EditorState {
   /** As #rrggbb. null when the text has the colour of the document. */
   color: string | null;
   highlight: string | null;
+  /** A paragraph with no alignment of its own has that of the side its text runs from. */
   align: TextAlign | null;
   /** The address of the link the caret is in. */
   link: string | null;

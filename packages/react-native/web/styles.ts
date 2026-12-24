@@ -67,12 +67,13 @@ export function modernize(content: HTMLElement): boolean {
   return true;
 }
 
+/** How the text at `start` is aligned: by itself, to the side it runs from. null when there is no text there. */
 export function alignmentAt(content: HTMLElement, start: Element | null): TextAlign | null {
   for (let element = start as HTMLElement | null; element && element !== content; element = element.parentElement) {
     const { textAlign } = element.style;
     if (textAlign) return /^(left|center|right|justify)$/.test(textAlign) ? (textAlign as TextAlign) : null;
   }
-  return null;
+  return start && (getComputedStyle(start).direction === 'rtl' ? 'right' : 'left');
 }
 
 /** Of the selected paragraphs. null leaves them to the side their text runs from. */
