@@ -1266,8 +1266,10 @@ export class RichTextEditorElement extends ElementBase {
         tailRange.setStart(range.endContainer, range.endOffset);
         tailRange.setEnd(insideBlock, insideBlock.childNodes.length);
         const tail = insideBlock.cloneNode(false) as HTMLElement;
-        tail.removeAttribute('id');
         tail.appendChild(tailRange.extractContents());
+        // Pasted in front of everything there was, `tail` is that block, not a half of it.
+        const atStart = !hasContent(insideBlock);
+        if (!atStart) tail.removeAttribute('id');
         insideBlock.after(tail);
 
         const pasted = Array.from(fragment.childNodes);
@@ -1284,8 +1286,14 @@ export class RichTextEditorElement extends ElementBase {
         const final = pasted[pasted.length - 1];
         if (final instanceof Element && final.isConnected && final.tagName === 'P' && hasContent(tail)) {
           caretNode = final.lastChild;
-          while (tail.firstChild) final.appendChild(tail.firstChild);
-          tail.remove();
+          if (atStart) {
+            // The text keeps its own block, which may be a heading or have an alignment.
+            tail.prepend(...Array.from(final.childNodes));
+            final.remove();
+          } else {
+            while (tail.firstChild) final.appendChild(tail.firstChild);
+            tail.remove();
+          }
         }
         if (!hasContent(insideBlock) && insideBlock.isConnected && !caretAtEndOf) insideBlock.remove();
         if (tail.isConnected && !hasContent(tail)) tail.remove();

@@ -81,6 +81,36 @@ describe('<editora-editor> pastes paragraphs where they fit', () => {
     expect(content.innerHTML).toBe('<p>starta</p><p>b</p>');
   });
 
+  it.each([
+    ['a heading', '<h2 id="top" class="x">Head</h2>', '<p>one</p><h2 id="top" class="x">two <b>b</b>Head</h2>'],
+    ['an aligned paragraph', '<p style="text-align: center;">Head</p>', '<p>one</p><p style="text-align: center;">two <b>b</b>Head</p>'],
+    ['a paragraph', '<p>Head</p>', '<p>one</p><p>two <b>b</b>Head</p>'],
+  ])('pastes paragraphs in front of %s, which stays what it is', async (_name, html, result) => {
+    const { el, content } = await mount(`<p>before</p>${html}`, 'Head', 0);
+    el.config.paste = { keepFormatting: true, clean: false };
+    paste(content, 'one\n\ntwo b', '<p>one</p><p>two <b>b</b></p>');
+    expect(content.innerHTML).toBe(`<p>before</p>${result}`);
+    const caret = window.getSelection()!.getRangeAt(0);
+    const upTo = document.createRange();
+    upTo.selectNodeContents(content);
+    upTo.setEnd(caret.startContainer, caret.startOffset);
+    expect(upTo.toString()).toBe('beforeonetwo b');
+  });
+
+  it('pastes a list in front of a heading, which keeps its place in the page', async () => {
+    const { el, content } = await mount('<h2 id="top">Head</h2>', 'Head', 0);
+    el.config.paste = { keepFormatting: true, clean: false };
+    paste(content, 'a', '<ul><li>a</li></ul>');
+    expect(content.innerHTML).toBe('<ul><li>a</li></ul><h2 id="top">Head</h2>');
+  });
+
+  it('pastes paragraphs into the middle of a heading by splitting it', async () => {
+    const { el, content } = await mount('<h2 id="top">start end</h2>', 'start', 6);
+    el.config.paste = { keepFormatting: true, clean: false };
+    paste(content, 'one\n\ntwo', '<p>one</p><p>two</p>');
+    expect(content.innerHTML).toBe('<h2 id="top">start one</h2><p>twoend</p>');
+  });
+
   it('pastes paragraphs into a list item as lines', async () => {
     const { el, content } = await mount('<ul><li>item</li></ul>', 'item', 4);
     el.config.paste = { keepFormatting: true, clean: false };
