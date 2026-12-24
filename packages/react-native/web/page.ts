@@ -246,7 +246,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
       if (images?.tap(target)) {
         event.preventDefault();
         event.stopPropagation();
-        tappedChange = null;
+        tappedChange = images.block?.closest<HTMLElement>(TRACK_CHANGE_SELECTOR) ?? null;
         queueState();
         return;
       }
@@ -312,7 +312,7 @@ async function init(config: PageConfig): Promise<void> {
       images = new Images(content, {
         post,
         changed: queueState,
-        record: (before, after) => report(content, before, after),
+        record: (before) => report(content, before),
         caret: () => savedRange,
       });
       images.tidy();
@@ -396,7 +396,9 @@ function handle(message: ToPage): void {
       if (isInlineFormat(message.name)) formats.press(message.name);
       else {
         formats.clear();
-        runCommand(editor, content, message.name, message.value, tappedChange);
+        const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
+        if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);
+        else run();
       }
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
       showPlaceholder(content);

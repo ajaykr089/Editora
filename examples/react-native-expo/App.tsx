@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState } from '@editora/react-native';
+import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, type PickedImage, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
@@ -13,8 +14,36 @@ const CONTENT = [
   '<ul><li>Bold, headings, lists and <a href="https://editorakit.dev">links</a></li><li>Track changes</li></ul>',
 ].join('');
 
-// Stands in for a picture the user picked and the app uploaded.
-const PICTURE = 'data:image/png;base64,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';
+/** The gallery or the camera, whichever the user chooses. */
+async function pick({ multiple }: { multiple: boolean }): Promise<PickedImage[] | null> {
+  const source = await new Promise<'camera' | 'library' | null>((resolve) =>
+    Alert.alert('Add a photo', undefined, [
+      { text: 'Take a photo', onPress: () => resolve('camera') },
+      { text: 'Choose from the gallery', onPress: () => resolve('library') },
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+    ], { cancelable: true, onDismiss: () => resolve(null) }),
+  );
+  if (!source) return null;
+  if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('The camera is not allowed. You can change that in the settings.');
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: 'images', quality: 0.6, base64: true };
+  const result = await (source === 'camera'
+    ? ImagePicker.launchCameraAsync(options)
+    : ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: multiple, selectionLimit: multiple ? 10 : 1 }));
+  return result.canceled ? null : result.assets;
+}
+
+/**
+ * Stands in for your server: it takes a moment, and gives the photo itself back as its address. Send `image.uri` to
+ * your storage here, and return the `https:` address it answers with.
+ */
+async function upload(image: PickedImage, { onProgress, signal }: UploadContext): Promise<string> {
+  for (let step = 1; step <= 20; step += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    if (signal.aborted) throw new Error('Cancelled');
+    onProgress(step / 20);
+  }
+  return `data:${image.mimeType ?? 'image/jpeg'};base64,${image.base64}`;
+}
 
 export default function App() {
   return (
@@ -36,6 +65,7 @@ function Note() {
     initialHTML: CONTENT,
     placeholder: 'Write something…',
     trackChanges: { author: 'You', enabled: true },
+    images: { pick, upload },
     onReady: () => setStartup(Date.now() - startedAt),
     onLinkPress: (url) => Linking.openURL(url),
     onError: (message) => console.warn('Editora:', message),
@@ -66,7 +96,7 @@ function Note() {
         )}
         <EditoraView editor={editor} />
         <EditoraReviewBar editor={editor} />
-        <EditoraToolbar editor={editor} onImagePress={() => editor.run('insertImage', { url: PICTURE, alt: 'Three hills under a sun', width: 240 })} />
+        <EditoraToolbar editor={editor} />
       </KeyboardAvoidingView>
       {/* Android draws its navigation buttons over the app. The keyboard covers this strip when it opens. */}
       <View style={{ height: insets.bottom, backgroundColor: colors.bar }} />

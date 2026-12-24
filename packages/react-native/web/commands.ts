@@ -110,7 +110,7 @@ function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement): v
 }
 
 /** Undo and track changes both work from this. */
-export function report(content: HTMLElement, before: string, after?: string): void {
-  (window as any).execEditorCommand?.('recordDomTransaction', content, before, ...(after === undefined ? [] : [after]));
+export function report(content: HTMLElement, before: string): void {
+  (window as any).execEditorCommand?.('recordDomTransaction', content, before);
   content.dispatchEvent(new InputEvent('input', { bubbles: true }));
 }

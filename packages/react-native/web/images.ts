@@ -27,11 +27,12 @@ export function checkImageUrl(url: string): void {
   if (!/^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|avif);)/i.test(url)) throw new Error('A picture needs an https: address, or a data:image one.');
 }
 
-const withoutPending = (html: string): string => {
+/** The HTML without the photos that are on their way, or without one of them. */
+const withoutPending = (html: string, id?: string): string => {
   if (!html.includes(PENDING)) return html;
   const template = document.createElement('template');
   template.innerHTML = html;
-  template.content.querySelectorAll(`[${PENDING}]`).forEach((node) => node.remove());
+  template.content.querySelectorAll(id ? `[${PENDING}="${id}"]` : `[${PENDING}]`).forEach((node) => node.remove());
   return template.innerHTML;
 };
 
@@ -45,20 +46,30 @@ const loaded = (url: string): Promise<HTMLImageElement> =>
 
 async function madeSmaller(url: string): Promise<string> {
   const image = await loaded(url);
-  const scale = EMBEDDED_SIDE / Math.max(image.naturalWidth, image.naturalHeight);
-  if (scale >= 1) return url;
+  const scale = Math.min(1, EMBEDDED_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const photo = !/^data:image\/(png|webp|gif|avif)/i.test(url);
+  // A photo is always drawn again: the file also says where it was taken.
+  if (scale === 1 && !photo) return url;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(image.naturalWidth * scale);
   canvas.height = Math.round(image.naturalHeight * scale);
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
   // A PNG can be see-through, which a JPEG would draw black.
-  return /^data:image\/(png|webp|gif)/i.test(url) ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82);
+  return photo ? canvas.toDataURL('image/jpeg', 0.82) : canvas.toDataURL('image/png');
+}
+
+/** What goes into the document: an address as it is, a photo itself made smaller. */
+async function addressOf(source: string | null): Promise<string> {
+  if (!source) throw new Error('The picture has no address, and its data was not given.');
+  checkImageUrl(source);
+  return source.startsWith('data:') ? madeSmaller(source) : source;
 }
 
 /** The pictures of the document: adding, selecting and changing them, and those that are still being uploaded. */
 export class Images {
   private selected: HTMLElement | null = null;
   private pending = new Map<string, Pending>();
+  private stepping = false;
   private frame = document.createElement('div');
   private handle = document.createElement('div');
 
@@ -67,7 +78,7 @@ export class Images {
     private hooks: {
       post: (message: FromPage) => void;
       changed: () => void;
-      record: (before: string, after?: string) => void;
+      record: (before: string) => void;
       caret: () => Range | null;
     },
   ) {
@@ -97,16 +108,41 @@ export class Images {
     adoptFigures(this.content);
     // The caption is written from the app's side, where there is room for a keyboard.
     this.content.querySelectorAll(`${FIGURE_SELECTOR} > figcaption`).forEach((caption) => caption.setAttribute('contenteditable', 'false'));
-    this.content.querySelectorAll(`[${PENDING}]`).forEach((figure) => {
-      if (this.pending.get(figure.getAttribute(PENDING)!)?.figure !== figure) figure.remove();
+    this.content.querySelectorAll<HTMLElement>(`[${PENDING}]`).forEach((figure) => {
+      const entry = this.pending.get(figure.getAttribute(PENDING)!);
+      if (!entry) figure.remove();
+      else if (entry.figure !== figure) {
+        // Undo and Redo rebuild the document. The upload goes on in the stand-in that is there now.
+        if (this.selected === entry.figure) this.selected = figure;
+        entry.figure = figure;
+        this.show(entry);
+      }
     });
     this.pending.forEach(({ figure }, id) => {
-      if (this.content.contains(figure)) return;
+      if (this.stepping || this.content.contains(figure)) return;
       this.pending.delete(id);
       this.hooks.post({ type: 'imageCancelled', id });
     });
     if (this.selected && !this.content.contains(this.selected)) this.selected = null;
     this.draw();
+  }
+
+  /** Undo and Redo go to a document from before or after an upload began. It goes on all the same. */
+  throughHistory(step: () => void): void {
+    this.stepping = true;
+    try {
+      step();
+    } finally {
+      this.stepping = false;
+    }
+    const lost = [...this.pending.values()].filter(({ figure }) => !this.content.contains(figure));
+    if (lost.length) this.place(lost.map(({ figure }) => figure));
+    this.tidy();
+  }
+
+  /** The element of the selected picture that a change is marked on. */
+  get block(): HTMLElement | null {
+    return this.selected && (figureOf(this.selected) ?? this.selected);
   }
 
   /** What a tap was on. Returns whether it was a picture. */
@@ -191,8 +227,7 @@ export class Images {
   /** Another photo in place of the selected one, which keeps its size, its side and its caption. */
   async replace(url: string | null, data: string | null, alt: string): Promise<void> {
     const image = this.selected;
-    const src = url ?? (data ? await madeSmaller(data) : null);
-    if (!src) throw new Error('The picture has no address, and its data was not given.');
+    const src = await addressOf(url ?? data);
     await loaded(src).catch(() => null);
     if (!image || image !== this.selected) return;
     this.update({ url: src, alt });
@@ -279,9 +314,7 @@ export class Images {
   async finish(id: string, url: string | null, alt: string): Promise<void> {
     const entry = this.pending.get(id);
     if (!entry) return;
-    const src = url ?? (entry.preview ? await madeSmaller(entry.preview) : null);
-    if (!src) throw new Error('The picture has no address, and its data was not given.');
-    checkImageUrl(src);
+    const src = await addressOf(url ?? entry.preview);
     // Drawn as soon as it is there, not after an empty moment. An address that does not answer goes in all the same.
     await Promise.race([loaded(src).catch(() => null), new Promise((resolve) => setTimeout(resolve, 5000))]);
     if (this.pending.get(id) !== entry || !this.content.contains(entry.figure)) return;
@@ -289,12 +322,14 @@ export class Images {
     image.src = src;
     image.alt = alt;
     image.style.height = 'auto';
-    const current = withoutPending(this.content.innerHTML);
+    const html = this.content.innerHTML;
+    const before = withoutPending(html) === entry.after ? entry.before : withoutPending(html, id);
     const wasSelected = this.selected === entry.figure;
     this.pending.delete(id);
     entry.figure.replaceWith(buildFigure(image));
     // Undo takes the photo away and what was typed meanwhile stays; with nothing typed, the paragraph is whole again.
-    this.hooks.record(current === entry.after ? entry.before : current, withoutPending(this.content.innerHTML));
+    // The report is of the document as it is, with the photos still on their way: track changes marks nothing otherwise.
+    this.hooks.record(before);
     if (wasSelected) this.selected = image;
     this.tidy();
     this.hooks.changed();

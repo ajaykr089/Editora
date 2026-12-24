@@ -2,7 +2,8 @@
 
 The Editora rich text editor for React Native and Expo, with a native toolbar and track changes. HTML in, HTML out.
 
-- **Formatting:** bold, italic, underline, strikethrough, headings, lists, quotes, links, pictures, undo and redo
+- **Formatting:** bold, italic, underline, strikethrough, headings, lists, quotes, links, undo and redo
+- **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
 - **Track changes:** suggestions as you type, with accept and reject, by touch
 - **Clean paste** from Word, Google Docs and web pages
 - **Works offline.** The editor is built into the package and loads nothing from the network
@@ -74,6 +75,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `placeholder` | Shown while the document is empty. |
 | `theme` | `light` (default), `dark`, or `auto` to follow the phone. The bars follow it. |
 | `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
+| `images` | `{ pick, upload }`: see Photos. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
@@ -87,31 +89,59 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 ```ts
 editor.run('bold');
 editor.run('setLink', { url: 'https://example.com', text: 'Example' });
-editor.run('insertImage', { url: 'https://example.com/cat.jpg', alt: 'A cat asleep', width: 240 });
+editor.addImages(); // opens your picker
 editor.setHTML('<p>New text</p>');
 editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `bulletList`, `orderedList`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `bulletList`, `orderedList`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
-## Pictures
+## Photos
 
-The toolbar shows a picture button when you give it `onImagePress`. Let the user pick one, upload it, and insert its address:
+Tell the editor how the user picks photos and where you store them. The toolbar then has a button for them.
 
 ```tsx
-<EditoraToolbar
-  editor={editor}
-  onImagePress={async () => {
-    const picture = await pickAndUpload(); // yours
-    if (picture) editor.run('insertImage', { url: picture.url, alt: picture.description });
-  }}
-/>
+import * as ImagePicker from 'expo-image-picker';
+
+const editor = useEditora({
+  images: {
+    pick: async ({ multiple }) => {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        allowsMultipleSelection: multiple,
+        quality: 0.6,
+        base64: true, // to show the photo while it uploads
+      });
+      return result.canceled ? null : result.assets;
+    },
+    upload: async (image, { onProgress, signal }) => {
+      const { url } = await sendToYourStorage(image.uri, { onProgress, signal }); // yours
+      return url;
+    },
+  },
+});
 ```
 
-The address has to start with `https://` (or `http://`), or be a `data:image` one. A `file://` address is refused: it would mean nothing on another phone. `alt` describes the picture for people who cannot see it; use `''` for one that only decorates.
+Any picker will do: return `{ uri, base64, mimeType, width, height }` for each photo.
+
+Each photo is shown at once, with how far its upload is, while the user goes on writing. Tap it to cancel the upload, or to try a failed one again: the toolbar has buttons for both. Pictures pasted from the clipboard are uploaded the same way.
+
+**A photo is not in the HTML until it is stored.** Wait for `useEditorState(editor).uploading` to be 0 before you close the screen, or the photo is lost.
+
+Without `upload`, photos are kept in the document itself, made smaller than 1600 pixels and without the place they were taken at. That suits a few photos in a short note, no more.
+
+A tap on a picture selects it. Drag the handle to resize it; the toolbar offers the rest: replace, size, side, description, caption, up, down and delete. The description is for people who cannot see the picture.
+
+To add one you have the address of:
+
+```ts
+editor.run('insertImage', { url: 'https://example.com/cat.jpg', alt: 'A cat asleep', align: 'center', caption: 'Tom' });
+```
+
+The address has to start with `https://` or `http://`, or be a `data:image` one. A `file://` address is refused: it would mean nothing on another phone.
 
 ## The bars
 

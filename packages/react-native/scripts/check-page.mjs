@@ -73,6 +73,8 @@ const figure = (width = 0, align = 'left') =>
 /** Without the looks that go with each element. */
 const plain = (html) => html.replace(/ (style|src|class|height|data-media-type)="[^"]*"/g, '');
 
+const TRACKED = { trackChanges: { author: 'Ana', enabled: true } };
+
 const checks = {
   async 'formats the selection and reports it'(b) {
     const e = await open(b);
@@ -504,6 +506,30 @@ const checks = {
     await e.page.waitForTimeout(150);
     const [{ image }] = await e.messages('imagePasted');
     assert.deepEqual([image.mimeType, image.fileName, image.width, image.uri], ['image/png', 'shot.png', 1, PNG]);
+    return e;
+  },
+  async 'tracks each of several photos, and undoes them while others upload'(b) {
+    const e = await open(b, TRACKED);
+    await e.select(5, 5);
+    await e.send({ type: 'addImages', images: ['a', 'b', 'c'].map((id) => ({ id, preview: PNG })) });
+    await e.send({ type: 'imageDone', id: 'a', url: PNG, alt: 'a' });
+    await e.page.waitForTimeout(120);
+    await e.send({ type: 'imageDone', id: 'b', url: PNG2, alt: 'b' });
+    await e.page.waitForTimeout(120);
+    const marked = () => e.page.evaluate(() => [...document.querySelectorAll('.editora-content figure img')].map((i) => [i.alt, !!i.closest('[data-track-change]')]));
+    assert.deepEqual(await marked(), [['a', true], ['b', true]]);
+    await e.run('undo');
+    assert.deepEqual(await marked(), [['a', true]]);
+    // The third goes on where it was.
+    assert.equal((await e.state()).uploading, 1);
+    await e.send({ type: 'imageDone', id: 'c', url: PNG, alt: 'c' });
+    await e.page.waitForTimeout(120);
+    assert.deepEqual(await marked(), [['a', true], ['c', true]]);
+    await e.page.tap('.editora-content img');
+    const { change } = await e.state();
+    assert.equal(change?.kind, 'block');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
     return e;
   },
   async 'tracks a picture that is added, and one that is deleted'(b) {

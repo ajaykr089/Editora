@@ -2,4 +2,4 @@
 '@editora/react-native': minor
 ---
 
-First release: the Editora editor for React Native and Expo. A native toolbar and review bar, track changes by touch, pictures, links, lists and clean paste, with dark mode, translations and screen reader labels. It works offline.
+First release: the Editora editor for React Native and Expo. A native toolbar and review bar, track changes by touch, photos with upload and editing, links, lists and clean paste, with dark mode, translations and screen reader labels. It works offline.

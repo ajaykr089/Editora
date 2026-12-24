@@ -293,8 +293,8 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
         <Button label={text.caption} colors={colors} active={!!image.caption} onPress={() => write('caption')}>{text.caption}</Button>
         <Button label={text.moveUp} icon="moveUp" colors={colors} disabled={!image.canMoveUp} onPress={() => editor.run('moveImageUp')} />
         <Button label={text.moveDown} icon="moveDown" colors={colors} disabled={!image.canMoveDown} onPress={() => editor.run('moveImageDown')} />
-        <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
       </ScrollView>
+      <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
       <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
     </Bar>
   );
