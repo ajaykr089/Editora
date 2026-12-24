@@ -955,6 +955,19 @@ const checks = {
     assert.equal(list(await e.html()), '<p>Milk</p>[ Eggs][xTea]');
     return e;
   },
+  async 'changes the last line when there is no caret yet'(b) {
+    const e = await open(b, { html: '<p>One</p><ul><li>Two</li></ul>' });
+    await e.run('checklist');
+    assert.equal(list(await e.html()), '<p>One</p>[ Two]');
+    assert.equal((await e.state()).checklist, true);
+    const empty = await open(b, { html: '' });
+    await empty.run('checklist');
+    // No text yet is reported as an empty document, so what was made shows in what is typed.
+    await empty.page.keyboard.type('milk');
+    assert.equal(list(await empty.html()), '[ milk]');
+    await empty.close();
+    return e;
+  },
   async 'turns one kind of list into another and back, with nothing of its look in the text'(b) {
     const e = await open(b, { html: tasks(['Milk', true], ['Eggs']) });
     await e.cell('Milk', 2);

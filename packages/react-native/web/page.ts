@@ -198,8 +198,11 @@ function restoreSelection(content: HTMLElement, hadFocus = true): void {
     range.setStart(savedRange.startContainer, savedRange.startOffset);
     range.setEnd(savedRange.endContainer, savedRange.endOffset);
   } else {
-    range.selectNodeContents(content);
-    range.collapse(false);
+    // At the end of the last line, not after it: there, a command would find no paragraph to change.
+    let last: Element = content;
+    while (last.lastElementChild?.matches('p, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre, div')) last = last.lastElementChild;
+    range.selectNodeContents(last);
+    range.collapse(!last.textContent?.trim() && !last.querySelector('img, table, figure'));
   }
   selection.removeAllRanges();
   selection.addRange(range);
