@@ -1435,6 +1435,41 @@ const chromiumChecks = {
     }
     return open(b);
   },
+  async 'keeps the space at the end of a line when what came after it is deleted'(b) {
+    const plain = (html) => text(html).replace(/\u00A0/g, ' ');
+    for (const extra of [TRACKING, {}]) {
+      const e = await open(b, { html: '<p>Hello</p>', mentionTriggers: '@', ...extra });
+      const { compose, commit } = await keyboard(e);
+      await e.cell('Hello', 5);
+      await commit(' ');
+      await commit('@');
+      await e.run('insertMention', PRIYA);
+      await e.page.keyboard.press('Backspace');
+      await e.page.keyboard.press('Backspace');
+      await compose('ok');
+      await commit('ok');
+      await e.page.waitForTimeout(60);
+      assert.equal(plain(await e.html()), 'Hello ok');
+      await commit(' ');
+      await commit('b');
+      await e.page.keyboard.press('Backspace');
+      await compose('so');
+      await commit('so');
+      await e.page.waitForTimeout(60);
+      assert.equal(plain(await e.html()), 'Hello ok so');
+      // One that was there before.
+      await e.send({ type: 'setHTML', html: `<p>Ask ${mention()}</p>`, document: 1 });
+      await e.page.evaluate(() => getSelection().collapse(document.querySelector('.editora-content p'), 2));
+      await e.page.keyboard.press('Backspace');
+      if (extra.trackChanges) await e.run('acceptAllChanges');
+      await compose('him');
+      await commit('him');
+      await e.page.waitForTimeout(60);
+      assert.equal(plain(await e.html()), 'Ask him');
+      await e.close();
+    }
+    return open(b);
+  },
   async 'does not bring a document back when the keyboard never said that a word was over'(b) {
     const e = await open(b, { html: '<p>Private notes</p>', ...TRACKING });
     const { compose, commit } = await keyboard(e);

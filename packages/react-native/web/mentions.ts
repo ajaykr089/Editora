@@ -421,7 +421,10 @@ function removeMention(content: HTMLElement, mention: HTMLElement, inputType: st
   selection.removeAllRanges();
   selection.addRange(whole);
   // Track changes strikes it out.
-  if (!content.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }))) return;
+  if (!content.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }))) {
+    keepLastSpace(content);
+    return;
+  }
   // Without it: not left to the browser, which takes the paragraph along when the mention is all there is in it.
   const before = content.innerHTML;
   const line = mention.closest(BLOCKS)!;
@@ -436,5 +439,25 @@ function removeMention(content: HTMLElement, mention: HTMLElement, inputType: st
     place.setStart(line, 0);
   }
   selection.collapse(place.startContainer, place.startOffset);
+  keepLastSpace(content);
   report(content, before);
+}
+
+/** A space that the deletion left at the end of the line is not shown, and the next word typed would lose it. */
+function keepLastSpace(content: HTMLElement): void {
+  const caret = caretOf(content);
+  const line = caret && elementOf(caret.startContainer).closest(BLOCKS);
+  if (!caret || !line) return;
+  const rest = document.createRange();
+  rest.selectNodeContents(line);
+  rest.setStart(caret.startContainer, caret.startOffset);
+  if (visible(rest.toString())) return;
+  for (const { node, end } of textsBefore(content, caret)) {
+    if (!visible(node.data.slice(0, end))) continue;
+    if (node.data[end - 1] !== ' ') return;
+    const { startContainer: start, startOffset: offset } = caret;
+    node.replaceData(end - 1, 1, '\u00A0');
+    document.getSelection()!.collapse(start, offset);
+    return;
+  }
 }
