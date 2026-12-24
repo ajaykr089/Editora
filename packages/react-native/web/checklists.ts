@@ -77,6 +77,10 @@ function takeOut(item: HTMLElement): void {
   });
 }
 
+const APPLE = /Apple/.test(navigator.vendor);
+/** How far a finger may slip and still tap. */
+const SLIP = 12;
+
 export class Checklists {
   /** The items there were before the key that is being handled. */
   private known = new WeakSet<Element>();
@@ -97,8 +101,8 @@ export class Checklists {
     window.addEventListener('input', this.newItems, true);
     // Ticking a box is not writing: it must not open the keyboard.
     content.addEventListener('mousedown', (event) => boxAt(content, event) && event.preventDefault());
-    // iOS puts the caret where a finger was before it says there was a click. The touch itself is taken.
-    content.addEventListener('touchstart', this.touchStart, { passive: true });
+    content.addEventListener('touchstart', this.touchStart, { passive: !APPLE });
+    content.addEventListener('touchmove', this.touchMove, { passive: true });
     content.addEventListener('touchend', this.touchEnd, { passive: false });
   }
 
@@ -111,12 +115,25 @@ export class Checklists {
     return true;
   }
 
-  private touch: { item: HTMLElement; x: number; y: number; at: number } | null = null;
+  private touch: { item: HTMLElement; x: number; y: number; at: number; last: number; writing: boolean } | null = null;
 
   private touchStart = (event: TouchEvent): void => {
     const [touch] = event.touches;
     const item = event.touches.length === 1 ? boxAt(this.content, touch) : null;
-    this.touch = item && { item, x: touch.clientX, y: touch.clientY, at: event.timeStamp };
+    // While writing, iOS moves the caret to a finger whatever becomes of the touch, unless it is taken as it begins.
+    const writing = APPLE && document.activeElement === this.content && event.cancelable;
+    this.touch = item && { item, x: touch.clientX, y: touch.clientY, at: event.timeStamp, last: touch.clientY, writing };
+    if (item && writing) event.preventDefault();
+  };
+
+  /** A touch that was taken no longer scrolls the page: that is done here. */
+  private touchMove = (event: TouchEvent): void => {
+    const { touch } = this;
+    if (!touch?.writing) return;
+    const { clientX, clientY } = event.touches[0];
+    if (touch.last === touch.y && Math.hypot(clientX - touch.x, clientY - touch.y) <= SLIP) return;
+    window.scrollBy(0, touch.last - clientY);
+    touch.last = clientY;
   };
 
   private touchEnd = (event: TouchEvent): void => {
@@ -125,7 +142,7 @@ export class Checklists {
     const [end] = event.changedTouches;
     // Not a scroll that began there, nor a long press.
     if (!touch || !event.cancelable || event.touches.length || event.timeStamp - touch.at > 600) return;
-    if (Math.hypot(end.clientX - touch.x, end.clientY - touch.y) > 12 || !this.content.contains(touch.item)) return;
+    if (touch.last !== touch.y || Math.hypot(end.clientX - touch.x, end.clientY - touch.y) > SLIP || !this.content.contains(touch.item)) return;
     event.preventDefault();
     this.toggle(touch.item);
     this.ticked();

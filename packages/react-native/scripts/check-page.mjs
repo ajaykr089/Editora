@@ -905,7 +905,34 @@ const checks = {
     // Nor does it move the caret.
     await e.cell('Eggs', 2);
     await e.box('Milk');
-    assert.equal(await e.page.evaluate(() => `${getSelection().anchorNode.data}@${getSelection().anchorOffset}`), 'Eggs@2');
+    const caret = () => e.page.evaluate(() => `${getSelection().anchorNode.data}@${getSelection().anchorOffset}`);
+    assert.equal(await caret(), 'Eggs@2');
+    // An iPhone would move it all the same, unless the touch is taken as it begins. One that drags still scrolls.
+    if (/Apple/.test(await e.page.evaluate(() => navigator.vendor))) {
+      const drag = await e.page.evaluate(() => {
+        const item = [...document.querySelectorAll('.editora-content li')].find((li) => li.textContent.includes('Milk'));
+        const content = document.querySelector('.editora-content');
+        content.style.minHeight = '3000px';
+        const { left, top } = item.getBoundingClientRect();
+        const fire = (type, y) => {
+          const event = new Event(type, { bubbles: true, cancelable: true });
+          const touch = { target: item, clientX: left + 10, clientY: top + 12 + y };
+          Object.assign(event, { touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] });
+          item.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        const before = content.innerHTML;
+        const taken = fire('touchstart', 0);
+        fire('touchmove', -40);
+        fire('touchmove', -90);
+        fire('touchend', -90);
+        const result = { taken, scrolled: scrollY, same: content.innerHTML === before };
+        scrollTo(0, 0);
+        content.style.minHeight = '';
+        return result;
+      });
+      assert.deepEqual(drag, { taken: true, scrolled: 90, same: true });
+    }
     await e.run('undo');
     await e.cell('Milk', 4);
     await e.run('toggleChecked');
