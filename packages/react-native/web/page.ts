@@ -253,7 +253,6 @@ function watch(content: HTMLElement, config: PageConfig): void {
       if (checklists?.tap(event)) {
         event.preventDefault();
         event.stopPropagation();
-        queueState();
         return;
       }
       if (images?.tap(target)) {
@@ -330,7 +329,15 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
-      checklists = new Checklists(content, (before) => report(content, before));
+      checklists = new Checklists(
+        content,
+        (before) => report(content, before),
+        () => {
+          // The page stays where it is, wherever the caret may be.
+          followCaret = false;
+          queueState();
+        },
+      );
       guardTables(content, (before) => report(content, before), caretPlaced);
       images = new Images(content, {
         post,

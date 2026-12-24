@@ -902,6 +902,11 @@ const checks = {
     assert.equal((await e.state()).focused, false);
     await e.run('undo');
     assert.equal(list(await e.html()), '[ Milk]<p>Eggs</p>');
+    // Nor does it move the caret.
+    await e.cell('Eggs', 2);
+    await e.box('Milk');
+    assert.equal(await e.page.evaluate(() => `${getSelection().anchorNode.data}@${getSelection().anchorOffset}`), 'Eggs@2');
+    await e.run('undo');
     await e.cell('Milk', 4);
     await e.run('toggleChecked');
     assert.equal((await e.state()).checked, true);

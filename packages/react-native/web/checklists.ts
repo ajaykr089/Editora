@@ -18,7 +18,7 @@ export function toggleChecked(item: HTMLElement): void {
 }
 
 /** The item whose box is under a finger. The box is drawn by the stylesheet, left of the first line. */
-export function boxAt(content: HTMLElement, event: MouseEvent): HTMLElement | null {
+export function boxAt(content: HTMLElement, event: { target: EventTarget | null; clientX: number; clientY: number }): HTMLElement | null {
   if (content.contentEditable !== 'true' || !(event.target instanceof Element) || !content.contains(event.target)) return null;
   const item = event.target.closest<HTMLElement>(ITEM);
   if (!item) return null;
@@ -86,6 +86,7 @@ export class Checklists {
   constructor(
     private content: HTMLElement,
     private record: (before: string) => void,
+    private ticked: () => void,
   ) {
     content.addEventListener('beforeinput', this.beforeInput, true);
     content.addEventListener('keydown', this.keyDown, true);
@@ -96,6 +97,9 @@ export class Checklists {
     window.addEventListener('input', this.newItems, true);
     // Ticking a box is not writing: it must not open the keyboard.
     content.addEventListener('mousedown', (event) => boxAt(content, event) && event.preventDefault());
+    // iOS puts the caret where a finger was before it says there was a click. The touch itself is taken.
+    content.addEventListener('touchstart', this.touchStart, { passive: true });
+    content.addEventListener('touchend', this.touchEnd, { passive: false });
   }
 
   /** A tap. Returns whether it was on a box. */
@@ -103,8 +107,29 @@ export class Checklists {
     const item = boxAt(this.content, event);
     if (!item) return false;
     this.toggle(item);
+    this.ticked();
     return true;
   }
+
+  private touch: { item: HTMLElement; x: number; y: number; at: number } | null = null;
+
+  private touchStart = (event: TouchEvent): void => {
+    const [touch] = event.touches;
+    const item = event.touches.length === 1 ? boxAt(this.content, touch) : null;
+    this.touch = item && { item, x: touch.clientX, y: touch.clientY, at: event.timeStamp };
+  };
+
+  private touchEnd = (event: TouchEvent): void => {
+    const { touch } = this;
+    this.touch = null;
+    const [end] = event.changedTouches;
+    // Not a scroll that began there, nor a long press.
+    if (!touch || !event.cancelable || event.touches.length || event.timeStamp - touch.at > 600) return;
+    if (Math.hypot(end.clientX - touch.x, end.clientY - touch.y) > 12 || !this.content.contains(touch.item)) return;
+    event.preventDefault();
+    this.toggle(touch.item);
+    this.ticked();
+  };
 
   toggle(item: HTMLElement): void {
     const before = this.content.innerHTML;
