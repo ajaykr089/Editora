@@ -2063,6 +2063,11 @@ function markNativeInsertion(editor: HTMLElement, before: string, state: EditorT
     caret.collapse(true);
     selection.removeAllRanges();
     selection.addRange(caret);
+    // The browser put the caret at the start of a new paragraph, which now begins with its ¶: the next word goes after it.
+    const block = caret.startContainer;
+    if (block instanceof HTMLElement && block.childNodes[caret.startOffset] instanceof Element && (block.childNodes[caret.startOffset] as Element).matches(TRACK_PARA_SELECTOR)) {
+      placeCaretAfterParaMarkers(block);
+    }
   }
   return true;
 }

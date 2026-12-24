@@ -589,6 +589,25 @@ describe('edits the browser makes itself', () => {
     expect(content.innerHTML).toBe(`<p>a${INS('Bob', ' b c')}</p>`);
   });
 
+  it('leaves the caret after the ¶ when a word and Enter come as one', () => {
+    vi.useFakeTimers();
+    const { content } = editor('<p>a</p>');
+    const node = text(content, 'a');
+    placeCaret(node, 1);
+    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    // The browser writes the word and makes the paragraph.
+    node.insertData(1, 'b');
+    content.insertAdjacentHTML('beforeend', '<p><br></p>');
+    placeCaret(content.lastElementChild!, 0);
+    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'b\n' }));
+    vi.runAllTimers();
+    const next = content.lastElementChild!;
+    expect(next.firstElementChild!.matches('.rte-track-para')).toBe(true);
+    const caret = window.getSelection()!.getRangeAt(0);
+    // In front of it, the next word would push the mark into the paragraph after.
+    expect([caret.startContainer, caret.startOffset]).toEqual([next, 1]);
+  });
+
   it('keeps suggestions editable on request, and goes on inside them', () => {
     vi.useFakeTimers();
     const { content, run } = editor('<p>a</p>', { author: 'Bob', editableSuggestions: true });

@@ -331,6 +331,27 @@ const chromiumChecks = {
       await e.close();
     }
   },
+  async 'marks every new paragraph when words and Enter come together'(b) {
+    for (const [html, before, after] of [['<p>Hello world</p>', 'p', 'p'], ['<ul><li>Hello world</li></ul>', 'li', 'li'], ['<h2>Hello world</h2>', 'h2', 'p']]) {
+      const e = await open(b, { ...TRACKING, html });
+      await e.select(11, 11, `.editora-content ${before}`);
+      const { compose, commit } = await keyboard(e);
+      for (const word of ['!', 'one', 'two', 'three']) {
+        await compose(word);
+        await commit(`${word}\n`);
+      }
+      await compose('end');
+      await commit('end');
+      const lines = await e.page.evaluate((s) => [...document.querySelectorAll(`.editora-content ${s}`)].slice(-4).map((line) =>
+        [...line.childNodes].map((node) => (node.matches?.('.rte-track-para') ? '¶' : node.localName === 'br' ? '|' : node.innerHTML)).join('')), after);
+      assert.deepEqual(lines, ['¶one', '¶two', '¶three', '¶end']);
+      await e.run('rejectAllChanges');
+      assert.equal(await e.html(), html);
+      if (before === 'h2') return e;
+      assert.deepEqual(e.errors, []);
+      await e.close();
+    }
+  },
   async 'does not touch a word the keyboard only picked up'(b) {
     const e = await open(b, TRACKING);
     await e.select(11, 11);
