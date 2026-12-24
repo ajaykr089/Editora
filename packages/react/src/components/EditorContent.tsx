@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, type InlineStyles } from '@editora/core';
+import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, insertHTMLAtCaret, type InlineStyles } from '@editora/core';
 import { useAutosave } from '../hooks/useAutosave';
 
 const isStructurallyEmpty = (el: HTMLElement): boolean => {
@@ -644,24 +644,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
             pastedHTML = sanitizePastedHTML(pastedHTML, contentConfig, securityConfig);
           }
 
-          // Insert sanitized HTML
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = pastedHTML;
-
-            const fragment = document.createDocumentFragment();
-            while (tempDiv.firstChild) {
-              fragment.appendChild(tempDiv.firstChild);
-            }
-
-            range.insertNode(fragment);
-            range.collapse(false);
-            selection.removeAllRanges();
-            selection.addRange(range);
+          if (insertHTMLAtCaret(el, pastedHTML)) {
             // Inserted by hand, so no input event would say the content changed.
             el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
           }

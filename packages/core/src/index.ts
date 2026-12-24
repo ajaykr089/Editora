@@ -28,6 +28,7 @@ export * from './ui';
 export * from './utils/statusBarUtils';
 export { sanitizeHTML, sanitizePastedHTML, sanitizeInputHTML } from './utils/sanitizeHTML';
 export { stripEditorUiArtifacts, getCleanEditorHTML } from './utils/editorOutput';
+export { insertHTMLAtCaret } from './utils/insertHTML';
 export { TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText } from './utils/emptyContent';
 export { JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, type InlineStyles } from './utils/joinStyles';
 export type { SanitizationConfig, SecurityConfig } from './utils/sanitizeHTML';
