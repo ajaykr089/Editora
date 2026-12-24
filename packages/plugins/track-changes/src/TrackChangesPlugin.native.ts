@@ -619,7 +619,7 @@ function hasRenderableElementContent(element: HTMLElement): boolean {
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return false;
     const child = node as HTMLElement;
-    return ['BR', 'IMG', 'TABLE', 'VIDEO', 'AUDIO', 'SVG', 'MATH'].includes(child.tagName);
+    return ['BR', 'IMG', 'TABLE', 'VIDEO', 'AUDIO', 'SVG', 'MATH'].includes(child.tagName) || hasRenderableContentDeep(child);
   });
 }
 
@@ -693,7 +693,10 @@ function trimInsertMarkerByDirection(editor: HTMLElement, marker: HTMLElement, d
   const targetTextNode = findEdgeTextNode(marker, direction === 'backward');
   if (!targetTextNode) return false;
 
-  if (direction === 'backward') {
+  const mention = targetTextNode.parentElement?.closest(MENTION_SELECTOR);
+  if (mention) {
+    mention.remove();
+  } else if (direction === 'backward') {
     targetTextNode.data = targetTextNode.data.slice(0, -1);
   } else {
     targetTextNode.data = targetTextNode.data.slice(1);

@@ -44,6 +44,23 @@ describe('deleting a mention with tracking on', () => {
     expect(short(editor)).toBe(`<p>A<span del>sk ${MENTION}</span> today</p>`);
   });
 
+  it('keeps the rest of an insertion when what was typed last is taken back', () => {
+    for (const kept of [MENTION, '<strong>bold</strong>']) {
+      const insertion = `<span class="rte-track-insert" data-track-change="insert" data-track-author="Ana" contenteditable="false">${kept}X</span>`;
+      const { editor, press } = setup(`<p>Ask ${insertion}</p>`);
+      const line = editor.querySelector('p')!;
+      press([line, 2]);
+      expect(line.querySelector('.rte-track-insert')!.innerHTML).toBe(kept);
+    }
+  });
+
+  it('takes one that was just inserted back whole', () => {
+    const insertion = `<span class="rte-track-insert" data-track-change="insert" data-track-author="Ana" contenteditable="false">see ${MENTION}</span>`;
+    const { editor, press } = setup(`<p>Ask ${insertion}</p>`);
+    press([editor.querySelector('p')!, 2]);
+    expect(editor.querySelector('.rte-track-insert')!.innerHTML).toBe('see ');
+  });
+
   it('leaves nothing of it when that is accepted, and all of it when it is rejected', () => {
     for (const [command, left] of [['acceptAllTrackChanges', '<p>Ask  today</p>'], ['rejectAllTrackChanges', `<p>Ask ${MENTION} today</p>`]]) {
       const { editor, run, press } = setup(`<p>Ask ${MENTION} today</p>`);
