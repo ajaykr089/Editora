@@ -154,6 +154,13 @@ editora-editor.editora-editor,
   text-decoration: none !important;
 }
 /* A checklist item has its box there: the bar goes in front of the box. */
+/* So does the bar of a whole one. */
+.editora-content ul[data-type='checklist'].rte-track-block[data-track-change] {
+  margin-left: -10px;
+  padding-left: 7px;
+  border-left: 3px solid var(--rte-track-bar);
+  box-shadow: none;
+}
 .editora-content li[data-type='checklist-item'].rte-track-block[data-track-change] {
   margin-left: -10px;
   padding-left: calc(2em + 7px);

@@ -1,3 +1,4 @@
+import { shiftHeld } from '../../plugins/shared/shiftHeld';
 import { caretOfDeletion } from './deletion';
 
 const LIST = 'ul[data-type="checklist"]';
@@ -79,6 +80,8 @@ function takeOut(item: HTMLElement): void {
 export class Checklists {
   /** The items there were before the key that is being handled. */
   private known = new WeakSet<Element>();
+  /** Shift+Enter, which Safari reports as a new paragraph, is a line in the same item. */
+  private lineBreak = false;
 
   constructor(
     private content: HTMLElement,
@@ -115,12 +118,27 @@ export class Checklists {
 
   private beforeInput = (event: InputEvent): void => {
     this.remember();
-    if (event.inputType.startsWith('deleteContentBackward')) this.backspace(event, caretOfDeletion(this.content, event));
+    if (event.inputType === 'insertParagraph' && event.cancelable && !this.lineBreak && this.paragraph()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (event.inputType.startsWith('deleteContentBackward')) this.backspace(event, caretOfDeletion(this.content, event));
   };
+
+  /**
+   * An iPhone's Return after a word, and Google's keyboard, ask for a new paragraph without a key press. The checklist
+   * goes by the key: it is given one.
+   */
+  private paragraph(): boolean {
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || !itemAt(this.content, selection.getRangeAt(0))) return false;
+    return !this.content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  }
 
   /** Safari says nothing before it deletes at the start of the document, where there is nothing to delete. */
   private keyDown = (event: KeyboardEvent): void => {
     const { key, isComposing, altKey, ctrlKey, metaKey } = event;
+    const shift = shiftHeld(event);
+    if (key !== 'Shift') this.lineBreak = key === 'Enter' && shift;
     const selection = document.getSelection();
     if (key !== 'Backspace' || isComposing || altKey || ctrlKey || metaKey || !selection?.rangeCount || !selection.isCollapsed) return;
     this.backspace(event, selection.getRangeAt(0));

@@ -1047,7 +1047,23 @@ const checks = {
       assert.equal(await e.html(), '<p>Hello world</p>', name);
       await e.close();
     }
+    for (const html of ['<ul><li>Milk</li><li>Eggs</li></ul>', '<ol><li>Milk</li></ol>']) {
+      const e = await open(b, { html, ...TRACKED });
+      await e.cell('Milk', 2);
+      await e.run('checklist');
+      assert.equal((await e.state()).checklist, true);
+      await e.run('rejectAllChanges');
+      assert.equal(await e.html(), html);
+      await e.close();
+    }
     const e = await open(b, { html: tasks(['Milk'], ['Eggs']), ...TRACKED });
+    // An iPhone's Return after a word comes without a key press.
+    await e.cell('Eggs', 4);
+    const taken = await e.page.evaluate(() => !document.querySelector('.editora-content').dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true })));
+    assert.equal(taken, true);
+    await e.page.keyboard.type('Jam');
+    assert.equal(await e.page.evaluate(() => [...document.querySelectorAll('.editora-content li')].map((li) => li.textContent).join()), 'Milk,Eggs,Jam');
+    await e.run('rejectAllChanges');
     // A new item, with its box. Two more lines and the list is left; all of it can be taken back.
     await e.cell('Eggs', 4);
     const untouched = await e.html();
