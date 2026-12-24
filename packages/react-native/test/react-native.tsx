@@ -23,7 +23,8 @@ export const TextInput = ({ value, onChangeText, onSubmitEditing, accessibilityL
   />
 );
 export const StyleSheet = { create: <T,>(styles: T) => styles, hairlineWidth: 1 };
+export const AccessibilityInfo = { announceForAccessibility: (text: string) => system.announced.push(text) };
 export const Platform = { OS: 'ios' };
 export const useWindowDimensions = () => ({ width: 390, height: 800, scale: 3, fontScale: 1 });
-export const system = { scheme: 'light' as 'light' | 'dark' };
+export const system = { scheme: 'light' as 'light' | 'dark', announced: [] as string[] };
 export const useColorScheme = () => system.scheme;

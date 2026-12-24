@@ -79,6 +79,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `theme` | `light` (default), `dark`, or `auto` to follow the phone. The bars follow it. |
 | `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
 | `images` | `{ pick, upload }`: see Photos. |
+| `mentions` | `{ items }` or `{ search }`: see Mentions. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
@@ -98,7 +99,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -177,12 +178,61 @@ editor.run('checklist');
 editor.run('toggleChecked'); // the item the caret is in
 ```
 
+## Mentions
+
+Tell the editor who can be mentioned. When the user types `@`, or presses the button the toolbar then has, the people who match are listed above the toolbar. A tap puts the name in the text as one piece: Backspace takes out all of it.
+
+```tsx
+const editor = useEditora({
+  mentions: {
+    items: [
+      { id: 'u1', label: 'Priya Sharma', meta: 'Design', image: 'https://example.com/priya.jpg' },
+      { id: 'u2', label: 'José Ortega', meta: 'Engineering' },
+    ],
+  },
+});
+```
+
+`meta` is a second line and `image` a picture; without one, the first letters of the name are shown. `jose` finds José.
+
+With more people than the phone should hold, ask your server:
+
+```tsx
+const editor = useEditora({
+  mentions: {
+    search: async (query, { trigger, signal }) => {
+      const answer = await fetch(`https://example.com/people?q=${encodeURIComponent(query)}`, { signal });
+      return answer.json(); // [{ id, label, meta, image }]
+    },
+  },
+});
+```
+
+It is called a moment after the user stops typing, and with an empty query right after the `@`. An answer that comes after the user has typed on is left out. When it fails, the list says so and offers to try again.
+
+| Option | |
+| --- | --- |
+| `items` | Who can be mentioned. |
+| `search(query, { trigger, signal })` | Finds them instead. |
+| `triggers` | One character each, for example `['@', '#']`. Defaults to `['@']`. |
+| `limit` | How many to show. Defaults to 20. |
+| `onPress({ id, text })` | A mention was tapped in a read-only editor. |
+
+In the HTML a mention is `<span class="rte-mention" data-mention="true" data-mention-id="u1" …>@Priya Sharma</span>`, the same as the web editor's. To tell people they were mentioned, look for `data-mention-id` on your server when the document is saved, and check there that the author may mention them.
+
+With a toolbar of your own, put `<EditoraMentionList editor={editor} />` above it, or draw your own list from `editor.getMentions()` and `editor.chooseMention(item)`. `renderMention` on the toolbar, or `renderItem` on the list, draws the rows your way.
+
+```ts
+editor.run('startMention'); // types the @
+editor.run('insertMention', { id: 'u1', label: 'Priya Sharma' });
+```
+
 ## The bars
 
 ```tsx
 <EditoraToolbar
   editor={editor}
-  items={['bold', 'italic', 'link', { key: 'mention', label: 'Mention', onPress: openMentions }, 'hideKeyboard']}
+  items={['bold', 'italic', 'link', { key: 'emoji', label: 'Emoji', onPress: openEmoji }, 'hideKeyboard']}
   labels={{ bold: 'Fett', italic: 'Kursiv', link: 'Link', hideKeyboard: 'Tastatur schließen' }}
   colors={{ activeText: '#7c3aed', activeBackground: '#ede9fe' }}
 />
@@ -192,7 +242,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Video and files, mentions, comments, and writing together live.
+Video and files, comments, and writing together live.
 
 ## Working on it
 

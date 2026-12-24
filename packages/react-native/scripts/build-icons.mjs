@@ -16,7 +16,7 @@ const NAMES = {
   replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
   moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
   checklist: 'check-square', table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',
-  hideKeyboard: 'keyboard', previous: 'chevron-left', next: 'chevron-right',
+  hideKeyboard: 'keyboard', mention: 'at-sign', close: 'x', previous: 'chevron-left', next: 'chevron-right',
 };
 
 /** What the icon set has no icon for: changing a table. */

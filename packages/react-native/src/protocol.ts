@@ -52,6 +52,8 @@ export type EditorCommand =
   | 'splitCell'
   | 'nextCell'
   | 'previousCell'
+  | 'startMention'
+  | 'insertMention'
   | 'setLink'
   | 'removeLink'
   | 'undo'
@@ -65,7 +67,7 @@ export type EditorCommand =
   | 'rejectAllChanges';
 
 /** The commands that need nothing more said. */
-export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align'>;
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align'>;
 
 export interface LinkValue {
   url: string;
@@ -155,6 +157,23 @@ export interface NewImage {
   height?: number;
 }
 
+/** Someone, or something, the text can name. The same as the web editor's mentions. */
+export interface MentionValue {
+  /** What your server knows them by. Kept in the HTML as `data-mention-id`. */
+  id: string;
+  label: string;
+  /** What stands in the text, when it is not the trigger and the label. */
+  value?: string;
+  /** Defaults to the one that was typed, or to the first one there is. */
+  trigger?: string;
+}
+
+/** The mention being typed: `@pri` gives the query `pri`. */
+export interface MentionQuery {
+  trigger: string;
+  query: string;
+}
+
 /** The suggested change the caret is on. */
 export interface TrackedChange {
   kind: 'insert' | 'delete' | 'split' | 'join' | 'format' | 'block' | 'block-delete';
@@ -196,6 +215,8 @@ export interface EditorState {
   image: ImageState | null;
   /** The table the caret is in. */
   table: TableState | null;
+  /** The mention being typed before the caret. */
+  mention: MentionQuery | null;
   /** How many photos are being stored. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
@@ -222,6 +243,7 @@ export const INITIAL_STATE: EditorState = {
   change: null,
   image: null,
   table: null,
+  mention: null,
   uploading: 0,
 };
 
@@ -242,6 +264,8 @@ export interface PageOptions {
   label: string;
   /** Styles for the document, after the editor's own. */
   css: string;
+  /** The characters that begin a mention, one after another: `@#`. Empty when there are no mentions. */
+  mentionTriggers: string;
   /** The text size set on the phone, 1 being normal. Android's WebView applies it by itself. */
   fontScale: number;
 }
@@ -255,7 +279,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue;
+export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }
@@ -280,6 +304,7 @@ export type FromPage =
   | { type: 'html'; id: number; html: string }
   | { type: 'height'; height: number }
   | { type: 'link'; url: string }
+  | { type: 'mention'; id: string; text: string }
   | { type: 'imageCancelled'; id: string }
   | { type: 'imagePasted'; image: PickedImage }
   | { type: 'error'; message: string };

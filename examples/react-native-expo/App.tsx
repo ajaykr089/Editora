@@ -3,7 +3,7 @@ import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, type PickedImage, type UploadContext } from '@editora/react-native';
+import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type MentionItem, type PickedImage, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
@@ -45,6 +45,22 @@ async function upload(image: PickedImage, { onProgress, signal }: UploadContext)
   return `data:${image.mimeType ?? 'image/jpeg'};base64,${image.base64}`;
 }
 
+const PEOPLE: MentionItem[] = [
+  { id: 'priya', label: 'Priya Sharma', meta: 'Design' },
+  { id: 'jose', label: 'José Ortega', meta: 'Engineering' },
+  { id: 'amina', label: 'Amina Diallo', meta: 'Marketing' },
+  { id: 'liu', label: 'Liu Wei', meta: 'Engineering' },
+  { id: 'prakash', label: 'Prakash Rao', meta: 'Support' },
+  { id: 'sofia', label: 'Sofia Rossi', meta: 'Sales' },
+  { id: 'tom', label: 'Tom Becker', meta: 'Legal' },
+];
+
+/** Stands in for your server, which would search with `query` and answer with the same fields. */
+async function findPeople(query: string): Promise<MentionItem[]> {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  return filterMentions(PEOPLE, query);
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -66,6 +82,7 @@ function Note() {
     placeholder: 'Write something…',
     trackChanges: { author: 'You', enabled: true },
     images: { pick, upload },
+    mentions: { search: findPeople, onPress: ({ text }) => Alert.alert(text) },
     onReady: () => setStartup(Date.now() - startedAt),
     onLinkPress: (url) => Linking.openURL(url),
     onError: (message) => console.warn('Editora:', message),

@@ -1,7 +1,8 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
+import type { MentionItem } from './mentions';
 import type { EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
 import { useEditorState, useEditorTheme } from './useEditora';
 
@@ -28,6 +29,7 @@ export type ToolbarItem =
   | 'outdent'
   | 'blockquote'
   | 'link'
+  | 'mention'
   | 'image'
   | 'table'
   | 'clearFormatting'
@@ -74,6 +76,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   outdent: { icon: 'outdent', command: 'outdent', disabled: outsideLists },
   blockquote: { icon: 'blockquote', command: 'blockquote', active: (s) => s.blockquote },
   link: { icon: 'link', active: (s) => s.link !== null },
+  mention: { icon: 'mention', active: (s) => s.mention !== null },
   image: { icon: 'image' },
   table: { icon: 'table', active: (s) => s.table !== null },
   clearFormatting: { command: 'clearFormatting' },
@@ -83,11 +86,11 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   hideKeyboard: { icon: 'hideKeyboard' },
 };
 
-/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `hideKeyboard` while the keyboard is open. */
+/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `mention` when it has `mentions`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
   'bulletList', 'orderedList', 'checklist', 'align',
-  'indent', 'outdent', 'blockquote', 'link', 'image', 'table', 'clearFormatting', 'hideKeyboard',
+  'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'table', 'clearFormatting', 'hideKeyboard',
 ];
 
 export interface ToolbarLabels extends Record<ToolbarItem, string> {
@@ -115,6 +118,7 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   outdent: 'Outdent',
   blockquote: 'Quote',
   link: 'Link',
+  mention: 'Mention',
   image: 'Picture',
   table: 'Table',
   clearFormatting: 'Clear formatting',
@@ -551,25 +555,123 @@ function AlignBar({ editor, current, colors, labels, onClose }: { editor: Editor
   );
 }
 
+export interface MentionLabels {
+  suggestions: (count: number) => string;
+  loading: string;
+  noResults: string;
+  failed: string;
+  tryAgain: string;
+  closeSuggestions: string;
+}
+
+const MENTION_LABELS: MentionLabels = {
+  suggestions: (count) => `${count} ${count === 1 ? 'suggestion' : 'suggestions'}`,
+  loading: 'Searching…',
+  noResults: 'No one found',
+  failed: 'Could not search',
+  tryAgain: 'Try again',
+  closeSuggestions: 'Close suggestions',
+};
+
+const initials = (label: string) => {
+  const words = label.split(/\s+/).filter(Boolean).map((word) => [...word][0].toUpperCase());
+  return words.length > 1 ? words[0] + words[words.length - 1] : words[0] ?? '';
+};
+
+export interface EditoraMentionListProps extends BarProps {
+  /** Translations. Those left out are in English. */
+  labels?: Partial<MentionLabels>;
+  /** A row of your own, in place of the picture, the label and the second line. */
+  renderItem?: (item: MentionItem) => ReactNode;
+}
+
+/** Who the mention being typed may be. `EditoraToolbar` shows it: put it above a toolbar of your own. */
+export function EditoraMentionList({ editor, labels, renderItem, colors: ownColors }: EditoraMentionListProps) {
+  const found = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
+  const colors = useColors({ editor, colors: ownColors });
+  const text = { ...MENTION_LABELS, ...labels };
+  const items = found?.items ?? [];
+  const status = !found ? null : items.length ? text.suggestions(items.length) : found.status === 'loading' ? text.loading : found.status === 'failed' ? text.failed : text.noResults;
+  useEffect(() => {
+    // The focus stays in the text: without this, nobody who cannot see the list knows of it.
+    if (status && status !== text.loading) AccessibilityInfo.announceForAccessibility(status);
+  }, [status, text.loading]);
+  if (!found) return null;
+  return (
+    <View style={[styles.mentions, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+      {items.length ? (
+        <ScrollView keyboardShouldPersistTaps="always" style={styles.mentionItems} key={found.trigger + found.query}>
+          {items.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => editor.chooseMention(item)}
+              focusable={false}
+              accessibilityRole="button"
+              accessibilityLabel={item.meta ? `${item.label}, ${item.meta}` : item.label}
+              style={({ pressed }) => [styles.mention, pressed && { backgroundColor: colors.activeBackground }]}
+            >
+              {renderItem?.(item) ?? (
+                <>
+                  {item.image ? (
+                    <Image source={{ uri: item.image }} style={styles.avatar} accessible={false} />
+                  ) : (
+                    <View style={[styles.avatar, { backgroundColor: colors.activeBackground }]}>
+                      <Text style={{ color: colors.activeText, fontWeight: '600' }} maxFontSizeMultiplier={1.2}>{initials(item.label)}</Text>
+                    </View>
+                  )}
+                  <View style={styles.mentionText}>
+                    <Text style={{ color: colors.text, fontSize: 16 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{item.label}</Text>
+                    {item.meta ? (
+                      <Text style={{ color: colors.mutedText, fontSize: 13 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{item.meta}</Text>
+                    ) : null}
+                  </View>
+                </>
+              )}
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={[styles.summary, styles.mentionStatus]}>
+          <Text style={{ color: colors.mutedText, fontSize: 16 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{status}</Text>
+          {found.status === 'failed' ? <Button label={text.tryAgain} colors={colors} active onPress={() => editor.retryMentions()}>{text.tryAgain}</Button> : null}
+        </View>
+      )}
+      <Button label={text.closeSuggestions} icon="close" colors={colors} onPress={() => editor.closeMentions()} />
+    </View>
+  );
+}
+
 export interface EditoraToolbarProps extends BarProps {
   items?: Array<ToolbarItem | CustomToolbarItem>;
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels & MentionLabels>;
+  /** A row of your own in the list of who can be mentioned. */
+  renderMention?: (item: MentionItem) => ReactNode;
   /** The colours to choose from, in place of the ones there are. */
   textColors?: ColorChoice[];
   highlightColors?: ColorChoice[];
 }
 
-/** A row of formatting buttons, to sit right above the keyboard. */
-export function EditoraToolbar({
+/** A row of formatting buttons, to sit right above the keyboard. Above it, who can be mentioned while one is typed. */
+export function EditoraToolbar({ renderMention, ...props }: EditoraToolbarProps) {
+  return (
+    <>
+      <EditoraMentionList editor={props.editor} colors={props.colors} labels={props.labels} renderItem={renderMention} />
+      <Tools {...props} />
+    </>
+  );
+}
+
+function Tools({
   editor, items = DEFAULT_TOOLBAR, onImagePress, labels, colors: ownColors, textColors = TEXT_COLORS, highlightColors = HIGHLIGHT_COLORS,
-}: EditoraToolbarProps) {
+}: Omit<EditoraToolbarProps, 'renderMention'>) {
   const state = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...TOOLBAR_LABELS, ...STYLE_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
+  const canMention = useSyncExternalStore(editor.subscribe, editor.hasMentions, editor.hasMentions);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
   const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'textColor' | 'highlight' | 'align' | null>(null);
@@ -640,6 +742,10 @@ export function EditoraToolbar({
       if (onImagePress) onImagePress();
       else void editor.addImages();
     }
+    else if (name === 'mention') {
+      if (!state.focused) editor.focus();
+      editor.run('startMention');
+    }
     else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
     else if (name === 'textColor' || name === 'highlight' || name === 'align') setPanel(name);
     else if (name === 'hideKeyboard') editor.blur();
@@ -662,7 +768,7 @@ export function EditoraToolbar({
     </Button>
   );
   const ordered = state.table && items.includes('table') ? ['table' as const, ...items.filter((item) => item !== 'table')] : items;
-  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick));
+  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'mention' || canMention));
 
   return (
     <Bar colors={colors}>
@@ -778,5 +884,12 @@ const styles = StyleSheet.create({
   text: { fontSize: 17 },
   // Android adds vertical padding of its own, which cuts the text off.
   input: { flex: 1, height: 40, marginHorizontal: 8, paddingHorizontal: 10, paddingVertical: 0, borderWidth: 1, borderRadius: 8, fontSize: 16 },
+  mentions: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: 4, borderTopWidth: StyleSheet.hairlineWidth },
+  // Three and a half: that there are more can be seen.
+  mentionItems: { flex: 1, maxHeight: 186 },
+  mention: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 12, paddingVertical: 4 },
+  mentionText: { flex: 1, paddingLeft: 10 },
+  mentionStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   summary: { flex: 1, paddingHorizontal: 8 },
 });

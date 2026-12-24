@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 import { EditorController, type EditorCallbacks } from './controller';
 import type { ImageOptions } from './images';
+import type { MentionOptions } from './mentions';
 import type { EditorState, TrackChangesOptions } from './protocol';
 
 export interface EditoraOptions extends EditorCallbacks {
@@ -15,6 +16,8 @@ export interface EditoraOptions extends EditorCallbacks {
   contentCSS?: string;
   /** Photos: how the user picks them and where they are stored. The toolbar then has a button for them. */
   images?: ImageOptions;
+  /** People, or anything else, to name with `@`. The toolbar then has a button for it, and shows who can be chosen. */
+  mentions?: MentionOptions;
   /** Turns the track changes feature on. Read once, when the editor starts. */
   trackChanges?: TrackChangesOptions;
 }
@@ -31,6 +34,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
   }, [editor, onChange, onReady, onLinkPress, onError]);
   useEffect(() => editor.setImages(options.images));
+  useEffect(() => editor.setMentions(options.mentions));
   useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);
   return editor;
 }

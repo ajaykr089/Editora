@@ -211,6 +211,20 @@ editora-editor.editora-editor,
   width: 3px;
   background: var(--rte-track-bar);
 }
+/* The web editor's looks for a mention. A long name goes on in the next line, as a phone is narrow. */
+.editora-content .rte-mention {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e8f0ff;
+  color: #1d4ed8;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.editora-theme-dark .editora-content .rte-mention {
+  background: #1e3a8a;
+  color: #dbeafe;
+}
 /* The native review bar stands in for the card a desktop page opens beside a change. */
 .rte-track-card {
   display: none !important;

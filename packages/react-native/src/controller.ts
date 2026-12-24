@@ -1,4 +1,5 @@
 import { ImageUploads, type ImageOptions, type PickedImage } from './images';
+import { MentionSearch, type MentionItem, type MentionOptions, type MentionSuggestions } from './mentions';
 import {
   INITIAL_STATE,
   scriptFor,
@@ -11,6 +12,7 @@ import {
   type ImageUpdate,
   type ImageValue,
   type LinkValue,
+  type MentionValue,
   type PageConfig,
   type PageOptions,
   type PlainCommand,
@@ -43,6 +45,7 @@ const DEFAULTS: PageConfig = {
   theme: 'light',
   label: '',
   css: '',
+  mentionTriggers: '',
   fontScale: 1,
   autoHeight: false,
 };
@@ -60,6 +63,10 @@ export class EditorController {
     send: (message) => this.send(message),
     error: (message) => this.callbacks.onError?.(message),
     changed: () => this.notify(),
+  });
+  private mentions = new MentionSearch({
+    changed: () => this.notify(),
+    error: (message) => this.callbacks.onError?.(message),
   });
   private page: PageHandle | null = null;
   private ready = false;
@@ -92,6 +99,7 @@ export class EditorController {
 
   /** Runs a command on the current selection, which a tap on a native button does not lose. */
   run(name: 'setLink', value: LinkValue): void;
+  run(name: 'insertMention', value: MentionValue): void;
   run(name: 'insertImage', value: ImageValue): void;
   run(name: 'updateImage', value: ImageUpdate): void;
   run(name: 'insertTable', value: TableValue): void;
@@ -133,6 +141,35 @@ export class EditorController {
   /** How far the photo that replaces the selected one is, or null. */
   getReplacing = (): number | null => this.images.replacing;
 
+  /** @internal */
+  setMentions(options: MentionOptions | undefined): void {
+    this.mentions.options = options;
+    this.configure({ mentionTriggers: options ? (options.triggers ?? ['@']).map((trigger) => [...trigger][0] ?? '').join('') : '' });
+  }
+
+  hasMentions = (): boolean => !!this.config.mentionTriggers;
+  /** Who the user may mean by the mention being typed, for a list of your own. null while there is none to show. */
+  getMentions = (): MentionSuggestions | null => this.mentions.suggestions;
+
+  /** Puts one of `getMentions()` in the place of what was typed. */
+  chooseMention({ id, label, value }: MentionItem): void {
+    const { suggestions } = this.mentions;
+    // A second tap, while the first is being carried out.
+    if (!suggestions) return;
+    this.mentions.close();
+    this.run('insertMention', { id, label, value, trigger: suggestions.trigger });
+  }
+
+  /** Leaves what was typed as text. */
+  closeMentions(): void {
+    this.mentions.close();
+  }
+
+  /** Asks again, after the search failed. */
+  retryMentions(): void {
+    this.mentions.retry();
+  }
+
   /** The current HTML, with nothing still waiting to be reported. An empty document is ''. */
   getHTML(): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -166,7 +203,7 @@ export class EditorController {
     if (!changed) return;
     this.config = { ...this.config, ...changed };
     this.send({ type: 'configure', options: changed });
-    if (changed.theme) this.notify();
+    if (changed.theme || changed.mentionTriggers !== undefined) this.notify();
   }
 
   focus(): void {
@@ -197,8 +234,9 @@ export class EditorController {
     this.started = null;
     clearTimeout(this.startTimer);
     this.images.stop();
+    this.mentions.update(null);
     if (this.state.focused || this.state.image || this.state.uploading) {
-      this.state = { ...this.state, focused: false, image: null, uploading: 0 };
+      this.state = { ...this.state, focused: false, image: null, mention: null, uploading: 0 };
       this.notify();
     }
     this.replies.forEach(({ reject, timer }) => {
@@ -230,6 +268,7 @@ export class EditorController {
       }
       case 'state':
         this.state = message.state;
+        this.mentions.update(message.state.mention);
         this.notify();
         break;
       case 'change':
@@ -260,6 +299,9 @@ export class EditorController {
       case 'link':
         this.callbacks.onLinkPress?.(message.url);
         break;
+      case 'mention':
+        this.mentions.options?.onPress?.({ id: message.id, text: message.text });
+        break;
       case 'error':
         this.callbacks.onError?.(message.message);
         break;
@@ -272,8 +314,8 @@ export class EditorController {
     if (!started) return;
     this.started = null;
     if (config.document !== started.document) this.post({ type: 'setHTML', html: config.html, document: config.document });
-    const { editable, placeholder, theme, label, css, fontScale } = config;
-    const changed = difference(started, { editable, placeholder, theme, label, css, fontScale });
+    const { editable, placeholder, theme, label, css, fontScale, mentionTriggers } = config;
+    const changed = difference(started, { editable, placeholder, theme, label, css, fontScale, mentionTriggers });
     if (changed) this.post({ type: 'configure', options: changed });
   }
 

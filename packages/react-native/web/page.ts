@@ -15,12 +15,13 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
 import { pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
+import { guardMentions, insertMention, MENTION, startMention, tidyMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
@@ -74,6 +75,8 @@ let composing = false;
 let finishing = false;
 /** Which document this is, as the app counts them. */
 let documentNumber = 0;
+/** The characters that begin a mention. */
+let triggers = '';
 /** What arrived during a composition, to handle once it is over. */
 let waiting: ToPage[] = [];
 
@@ -97,7 +100,7 @@ function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange)), image: images?.state() ?? null, uploading: images?.uploading ?? 0 };
+  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, uploading: images?.uploading ?? 0 };
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -233,6 +236,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     queueState();
   });
   pressDeletionAtCaret(content);
+  guardMentions(content);
   content.addEventListener(
     'beforeinput',
     (event) => {
@@ -294,6 +298,9 @@ function watch(content: HTMLElement, config: PageConfig): void {
         queueState();
         return;
       }
+      const mention = target?.closest?.<HTMLElement>(MENTION);
+      if (mention && content.contentEditable !== 'true') post({ type: 'mention', id: mention.dataset.mentionId ?? '', text: mention.textContent ?? '' });
+      else if (mention) document.getSelection()?.collapse(mention.parentNode, [...mention.parentNode!.childNodes].indexOf(mention) + 1);
       const link = target?.closest?.('a[href]');
       if (link) {
         // The page must never navigate away from the editor. A tap while editing places the caret.
@@ -321,12 +328,16 @@ function watch(content: HTMLElement, config: PageConfig): void {
   }
 }
 
-function configure(content: HTMLElement, { editable, placeholder, theme, label, css, fontScale }: Partial<PageOptions>): void {
+function configure(content: HTMLElement, { editable, placeholder, theme, label, css, fontScale, mentionTriggers }: Partial<PageOptions>): void {
   // Attributes, not a new configuration: the text, the undo history and the suggestions stay as they are.
   if (editable !== undefined) editor!.setAttribute('readonly', String(!editable));
   if (theme) {
     editor!.setAttribute('theme', theme);
     document.documentElement.style.colorScheme = theme;
+  }
+  if (mentionTriggers !== undefined) {
+    triggers = mentionTriggers;
+    queueState();
   }
   if (placeholder !== undefined) {
     content.toggleAttribute('data-placeholder', !!placeholder);
@@ -362,6 +373,7 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
+      tidyMentions(content);
       checklists = new Checklists(
         content,
         (before) => report(content, before),
@@ -510,6 +522,11 @@ function handle(message: ToPage): void {
       else if (TABLE_COMMANDS.test(message.name)) {
         formats.clear();
         runTableCommand(content, message);
+      } else if (message.name === 'startMention' || message.name === 'insertMention') {
+        formats.clear();
+        if (message.name === 'startMention') startMention(content, triggers.slice(0, 1));
+        else insertMention(content, triggers, message.value as MentionValue);
+        caretPlaced();
       } else if (content.contentEditable === 'true' && runStyleCommand(content, message)) {
         // Done.
       } else {
@@ -531,6 +548,7 @@ function handle(message: ToPage): void {
       documentNumber = message.document;
       editor.setContent(message.html || EMPTY);
       forgetDomHistory(content);
+      tidyMentions(content);
       images!.tidy();
       if (document.activeElement === content) {
         restoreSelection(content, false);

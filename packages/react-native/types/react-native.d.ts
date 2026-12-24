@@ -36,6 +36,7 @@ declare module 'react-native' {
     accessibilityLabel?: string;
     testID?: string;
   }>;
+  export const AccessibilityInfo: { announceForAccessibility(text: string): void };
   export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;
   export function useWindowDimensions(): { width: number; height: number; scale: number; fontScale: number };

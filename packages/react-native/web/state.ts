@@ -1,6 +1,7 @@
 import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
 import type { BlockType, EditorState, TrackedChange } from '../src/protocol';
 import { isChecked, itemAt } from './checklists';
+import { mentionAt } from './mentions';
 import { alignmentAt, styleAt } from './styles';
 import { tableState } from './tables';
 import { hasFormat } from './typing';
@@ -92,6 +93,7 @@ export function readState(
   content: HTMLElement,
   range: Range | null,
   tapped: HTMLElement | null,
+  triggers = '',
 ): Omit<EditorState, 'image' | 'uploading'> {
   const start = range && content.contains(range.startContainer) ? firstElement(range) : null;
   const within = (selector: string) => {
@@ -102,6 +104,7 @@ export function readState(
   const item = itemAt(content, range);
   const block = within('h1, h2, h3, h4, h5, h6, pre');
   const change = tapped ?? changeAt(content, range);
+  const typed = document.activeElement === content && content.contentEditable === 'true' ? mentionAt(content, range, triggers) : null;
   return {
     focused: document.activeElement === content,
     empty: isStructurallyEmpty(content),
@@ -121,6 +124,7 @@ export function readState(
     align: alignmentAt(content, start),
     link: within('a[href]')?.getAttribute('href') ?? null,
     table: tableState(content, range),
+    mention: typed && { trigger: typed.trigger, query: typed.query },
     trackChanges: content.getAttribute('data-track-changes') === 'true',
     changeCount: countChanges(content),
     change: change ? describe(change) : null,

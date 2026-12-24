@@ -93,6 +93,12 @@ const figure = (width = 0, align = 'left') =>
 /** Without the looks that go with each element. */
 const plain = (html) => html.replace(/ (style|src|class|height|data-media-type)="[^"]*"/g, '');
 
+const PRIYA = { id: 'u1', label: 'Priya Sharma' };
+/** A mention, as the web editor writes it. */
+const mention = (id = 'u1', name = '@Priya Sharma') =>
+  `<span class="rte-mention" data-mention="true" data-mention-id="${id}" contenteditable="false" spellcheck="false">${name}</span>`;
+const text = (html) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+
 const TRACKED = { trackChanges: { author: 'Ana', enabled: true } };
 
 const rows = (...lines) => `<table class="rte-table"><tbody>${lines.map((line) => `<tr>${[...line].map((text) => `<td><p>${text}</p></td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -1171,6 +1177,139 @@ const checks = {
     }
     return open(b);
   },
+  async 'finds the mention being typed, and not an address or a sentence'(b) {
+    const e = await open(b, { html: '<p>Hello</p><pre>code</pre>', mentionTriggers: '@#' });
+    const typed = async (text) => {
+      await e.send({ type: 'setHTML', html: '<p>Hi</p>', document: 1 });
+      await e.cell('Hi', 2);
+      await e.page.keyboard.type(text);
+      const { mention } = await e.state();
+      return mention && mention.trigger + mention.query;
+    };
+    assert.equal(await typed(' @'), '@');
+    assert.equal(await typed(' @pri'), '@pri');
+    assert.equal(await typed(' @priya sh'), '@priya sh');
+    assert.equal(await typed(' (#new'), '#new');
+    assert.equal(await typed(' mail a@b.c'), null);
+    assert.equal(await typed(' @ 5'), null);
+    assert.equal(await typed(' @one two three four'), null);
+    await e.page.evaluate(() => document.activeElement.blur());
+    assert.equal((await e.state()).mention, null);
+    await e.send({ type: 'setHTML', html: '<pre>code </pre>', document: 2 });
+    await e.cell('code', 5);
+    await e.page.keyboard.type('@a');
+    assert.equal((await e.state()).mention, null);
+    await e.send({ type: 'configure', options: { mentionTriggers: '' } });
+    await e.send({ type: 'setHTML', html: '<p>Hi @</p>', document: 3 });
+    await e.cell('Hi', 4);
+    assert.equal((await e.state()).mention, null);
+    return e;
+  },
+  async 'puts a mention in the place of what was typed, as the web editor writes it'(b) {
+    const e = await open(b, { html: '<p>Hello</p>', mentionTriggers: '@' });
+    await e.cell('Hello', 5);
+    await e.page.keyboard.type(' @pri');
+    await e.run('insertMention', PRIYA);
+    assert.equal(await e.html(), `<p>Hello ${mention()}&nbsp;</p>`);
+    assert.equal((await e.state()).mention, null);
+    await e.page.keyboard.type('and you');
+    assert.equal(text(await e.html()), 'Hello @Priya Sharma and you');
+    await e.run('undo');
+    await e.run('undo');
+    if (/span/.test(await e.html())) await e.run('undo');
+    assert.equal(text(await e.html()), 'Hello @pri');
+    await e.run('redo');
+    assert.match(await e.html(), /data-mention-id="u1"/);
+    // A text of its own, and a space that is there already is not doubled.
+    await e.send({ type: 'setHTML', html: '<p>Ask  now</p>', document: 1 });
+    await e.cell('Ask', 4);
+    await e.run('insertMention', { ...PRIYA, value: 'Priya' });
+    assert.equal(text(await e.html()).replace(/\s+/g, ' '), 'Ask Priya now');
+    return e;
+  },
+  async 'takes out the whole of a mention with one key'(b) {
+    const e = await open(b, { html: `<p>Ask ${mention()} today</p><p>${mention()}</p>`, mentionTriggers: '@' });
+    await e.cell(' today', 0);
+    assert.equal((await e.state()).mention, null);
+    await e.page.keyboard.press('Backspace');
+    assert.equal(text(await e.html()).replace(/\s+/g, ' '), 'Ask today@Priya Sharma');
+    await e.page.keyboard.type('Bo');
+    assert.equal(text(await e.html()).replace(/\s+/g, ' '), 'Ask Bo today@Priya Sharma');
+    for (let i = 0; i < 4; i += 1) await e.run('undo');
+    assert.equal(await e.html(), `<p>Ask ${mention()} today</p><p>${mention()}</p>`);
+    await e.cell('Ask', 4);
+    await e.page.keyboard.press('Delete');
+    assert.equal(text(await e.html()).replace(/\s+/g, ' '), 'Ask today@Priya Sharma');
+    // Alone in its line.
+    await e.page.evaluate(() => document.getSelection().collapse(document.querySelector('.editora-content p:last-child'), 1));
+    await e.page.keyboard.press('Backspace');
+    await e.page.keyboard.type('Bo');
+    assert.match(await e.html(), /<p>Bo(<br>)?<\/p>$/);
+    return e;
+  },
+  async 'makes a mention one suggestion with the words around it, and strikes one out whole'(b) {
+    const e = await open(b, { html: '<p>Hello team</p>', mentionTriggers: '@', ...TRACKED });
+    await e.cell('Hello', 5);
+    await e.page.keyboard.type(' @pri');
+    await e.run('insertMention', PRIYA);
+    await e.page.keyboard.type('and');
+    assert.equal((await e.state()).changeCount, 1);
+    assert.equal(text(await e.html()), 'Hello @Priya Sharma and team');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello team</p>');
+    await e.send({ type: 'setHTML', html: `<p>Ask ${mention()} today</p>`, document: 1 });
+    await e.cell(' today', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.match(await e.html(), /data-track-change="delete"[^>]*><span class="rte-mention"[^>]*>@Priya Sharma<\/span><\/span> today/);
+    // The next one goes on to what is before it.
+    await e.page.keyboard.press('Backspace');
+    await e.page.keyboard.type('Bo');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), `<p>Ask ${mention()} today</p>`);
+    await e.cell(' today', 0);
+    await e.page.keyboard.press('Backspace');
+    await e.run('acceptAllChanges');
+    assert.equal(await e.html(), '<p>Ask  today</p>');
+    return e;
+  },
+  async 'begins a mention with the button, anywhere'(b) {
+    for (const extra of [{}, TRACKED]) {
+      const e = await open(b, { html: '', mentionTriggers: '@', ...extra });
+      await e.send({ type: 'focus' });
+      await e.run('startMention');
+      assert.deepEqual((await e.state()).mention, { trigger: '@', query: '' });
+      // Pressed again, there is one already.
+      await e.run('startMention');
+      assert.equal(text(await e.html()), '@');
+      await e.run('insertMention', PRIYA);
+      await e.page.keyboard.press('Enter');
+      await e.page.keyboard.type('Next');
+      if (extra.trackChanges) await e.run('acceptAllChanges');
+      assert.equal(await e.html(), `<p>${mention()}&nbsp;</p><p>Next</p>`);
+      // After a word it needs a space.
+      await e.run('startMention');
+      assert.match(text(await e.html()), /Next @$/);
+      await e.close();
+    }
+    return open(b);
+  },
+  async 'says which mention was tapped while it is read-only, and puts the caret after it while it is not'(b) {
+    const e = await open(b, { html: `<p>Ask ${mention()} today</p>`, editable: false, mentionTriggers: '@' });
+    const tap = async () => {
+      const { x, y } = await e.page.locator('.rte-mention').boundingBox();
+      await e.page.touchscreen.tap(x + 20, y + 8);
+      await e.page.waitForTimeout(80);
+    };
+    await tap();
+    assert.deepEqual(await e.messages('mention'), [{ type: 'mention', id: 'u1', text: '@Priya Sharma' }]);
+    await e.send({ type: 'configure', options: { editable: true } });
+    await e.cell('Ask', 0);
+    await tap();
+    await e.page.keyboard.type('!');
+    assert.equal(text(await e.html()), 'Ask @Priya Sharma! today');
+    assert.equal((await e.messages('mention')).length, 1);
+    return e;
+  },
 };
 
 /** What a phone keyboard does, through Chromium's own IME entry points: it composes every word. */
@@ -1190,6 +1329,31 @@ const TRACKING = { trackChanges: { author: 'Me', enabled: true } };
 const bare = (html) => html.replace(/ (data-track-(time|author|change|group|before)|class|contenteditable)="[^"]*"/g, '');
 
 const chromiumChecks = {
+  async 'takes a mention in the middle of a word from a phone keyboard, and types on after it'(b) {
+    for (const extra of [{}, TRACKING]) {
+      const e = await open(b, { html: '<p>Hello</p>', mentionTriggers: '@', ...extra });
+      const { compose, commit } = await keyboard(e);
+      await e.cell('Hello', 5);
+      await commit(' @');
+      await compose('p');
+      await compose('pri');
+      assert.deepEqual((await e.state()).mention, { trigger: '@', query: 'pri' });
+      await e.run('insertMention', PRIYA);
+      await e.page.waitForTimeout(80);
+      assert.equal(text(await e.html()).trimEnd(), 'Hello @Priya Sharma');
+      await compose('ok');
+      await commit('ok');
+      await e.page.waitForTimeout(60);
+      assert.equal(text(await e.html()), 'Hello @Priya Sharma ok');
+      if (extra.trackChanges) {
+        assert.equal((await e.state()).changeCount, 1);
+        await e.run('rejectAllChanges');
+        assert.equal(await e.html(), '<p>Hello</p>');
+      }
+      await e.close();
+    }
+    return open(b);
+  },
   async 'finishes a word, and not in the document loaded meanwhile'(b) {
     const e = await open(b, { html: '<p>Private notes</p>', ...TRACKING });
     const { compose } = await keyboard(e);
