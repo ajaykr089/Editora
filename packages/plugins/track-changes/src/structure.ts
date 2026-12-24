@@ -55,6 +55,13 @@ export function previousTextBlock(root: HTMLElement, block: HTMLElement): HTMLEl
   return index > 0 ? blocks[index - 1] : null;
 }
 
+/** The text block after `block`, or null. */
+export function nextTextBlock(root: HTMLElement, block: HTMLElement): HTMLElement | null {
+  const blocks = textBlocks(root);
+  const index = blocks.indexOf(block);
+  return index >= 0 ? blocks[index + 1] ?? null : null;
+}
+
 /**
  * Moves `block`'s content to the end of `into` and removes `block`, then any container (a list, a list item that
  * held only it) left empty. This is what accepting a removed paragraph break does.

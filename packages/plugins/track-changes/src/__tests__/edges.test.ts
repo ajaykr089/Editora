@@ -447,6 +447,41 @@ describe('paste', () => {
     expect(content.innerHTML).toBe('<p>start end</p>');
   });
 
+  describe('paragraphs pasted at the start of a paragraph', () => {
+    const START = '<p>before</p><h2 class="x">start end</h2><p>after</p>';
+    // What the browsers leave: the first pasted paragraph on its own, the last one joined to the text that was there.
+    const PASTED = `<p>before</p><p>${INS('Bob', 'one')}</p><p>${PARA('split', 'Bob')}${INS('Bob', 'two')}</p>` +
+      `<h2 class="x">${PARA('split', 'Bob')}${INS('Bob', 'three')}start end</h2><p>after</p>`;
+
+    it('go without a trace when rejected, all at once or one by one in any order', () => {
+      const { content, run } = editor(PASTED);
+      run('rejectAllTrackChanges');
+      expect(content.innerHTML).toBe(START);
+
+      const count = content.ownerDocument.createRange().createContextualFragment(PASTED).querySelectorAll('[data-track-change]').length;
+      for (let first = 0; first < count; first += 1) {
+        for (const step of [1, count - 1]) {
+          const { content: next, run: resolve } = editor(PASTED);
+          const markers = Array.from(next.querySelectorAll('[data-track-change]'));
+          markers.forEach((_, i) => resolve('rejectTrackChange', markers[(first + i * step) % count]));
+          expect(next.innerHTML, `from ${first}, step ${step}`).toBe(START);
+        }
+      }
+    });
+
+    it('stay when accepted', () => {
+      const { content, run } = editor(PASTED);
+      run('acceptAllTrackChanges');
+      expect(content.innerHTML).toBe('<p>before</p><p>one</p><p>two</p><h2 class="x">threestart end</h2><p>after</p>');
+    });
+  });
+
+  it('accepts a deletion from the start of a paragraph into the next without joining the one before', () => {
+    const { content, run } = editor(`<p>before</p><p>${DEL('Bob', 'one')}</p><p>${PARA('join', 'Bob')}${DEL('Bob', 'tw')}o</p>`);
+    run('acceptAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>before</p><p>o</p>');
+  });
+
   it('marks a selection that a paste replaces deleted', () => {
     const { content, run } = editor('<p>keep old keep</p>');
     withHostPaste(content);
