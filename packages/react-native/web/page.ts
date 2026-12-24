@@ -14,10 +14,11 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, ToPage } from '../src/protocol';
+import type { FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
 import { report, runCommand } from './commands';
 import { Images } from './images';
 import { cleanPastes } from './paste';
+import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
 
@@ -309,6 +310,7 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
+      guardTables(content, (before) => report(content, before));
       images = new Images(content, {
         post,
         changed: queueState,
@@ -354,6 +356,21 @@ function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   else images!.select(null);
 }
 
+const TABLE_COMMANDS = /^(add(Row|Column)|delete(Row|Column|Table)|toggleHeader|merge|splitCell|insertTable|(next|previous)Cell)/;
+
+function runTableCommand(content: HTMLElement, { name, value }: Extract<ToPage, { type: 'command' }>): void {
+  if (content.contentEditable !== 'true') return;
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  const cell = cellAt(content, range);
+  const before = content.innerHTML;
+  if (name === 'insertTable') insertTable(content, range, value as TableValue);
+  else if (!cell) return;
+  else if (name === 'nextCell' || name === 'previousCell') goToCell(cell, name === 'nextCell' ? 1 : -1);
+  else changeTable(content, cell, name as TableCommand);
+  if (content.innerHTML !== before) report(content, before);
+}
+
 function handle(message: ToPage): void {
   if (message.type === 'init') {
     void init(message.config).catch((error) => post({ type: 'error', message: String(error?.message ?? error) }));
@@ -394,7 +411,10 @@ function handle(message: ToPage): void {
       images!.select(null);
       restoreSelection(content);
       if (isInlineFormat(message.name)) formats.press(message.name);
-      else {
+      else if (TABLE_COMMANDS.test(message.name)) {
+        formats.clear();
+        runTableCommand(content, message);
+      } else {
         formats.clear();
         const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
         if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);

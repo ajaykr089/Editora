@@ -123,6 +123,14 @@ editora-editor.editora-editor,
   max-width: 100%;
   overflow-x: auto;
 }
+/* Wide enough to tap, and no wider than can be read. */
+.editora-content :is(td, th) {
+  min-width: 72px;
+  max-width: 60vw;
+}
+.editora-content :is(td, th) > p {
+  margin: 0;
+}
 /* The first and last blocks' own margins are space the padding already gives. */
 .editora-content > :first-child {
   margin-top: 0;

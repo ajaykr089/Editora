@@ -11,6 +11,7 @@ import {
   type LinkValue,
   type PageConfig,
   type PageOptions,
+  type TableValue,
   type ToPage,
 } from './protocol';
 
@@ -89,7 +90,8 @@ export class EditorController {
   run(name: 'setLink', value: LinkValue): void;
   run(name: 'insertImage', value: ImageValue): void;
   run(name: 'updateImage', value: ImageUpdate): void;
-  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage'>): void;
+  run(name: 'insertTable', value: TableValue): void;
+  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable'>): void;
   run(name: EditorCommand, value?: CommandValue): void {
     this.send({ type: 'command', name, value });
   }

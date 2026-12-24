@@ -8,7 +8,7 @@ declare module 'react-native' {
   export type TextStyle = Record<string, unknown>;
   export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessible?: boolean; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export const Image: ComponentType<{ source: { uri: string }; style?: StyleProp<TextStyle>; accessible?: boolean }>;
-  export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number }>;
+  export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export const ScrollView: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean }>;
   export const Pressable: ComponentType<{
     children?: ReactNode;

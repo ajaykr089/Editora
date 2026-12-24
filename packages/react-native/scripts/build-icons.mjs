@@ -15,7 +15,24 @@ const NAMES = {
   indent: 'indent', outdent: 'outdent', blockquote: 'quote', link: 'link', image: 'image', trackChanges: 'pencil',
   replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
   moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
+  table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',
   hideKeyboard: 'keyboard', previous: 'chevron-left', next: 'chevron-right',
+};
+
+/** What the icon set has no icon for: changing a table. */
+const lines = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const OWN = {
+  addRowAbove: lines('<rect x="3" y="12" width="18" height="9" rx="1.5"/><path d="M9 12v9M15 12v9M12 3v6M9 6h6"/>'),
+  addRowBelow: lines('<rect x="3" y="3" width="18" height="9" rx="1.5"/><path d="M9 3v9M15 3v9M12 15v6M9 18h6"/>'),
+  addColumnLeft: lines('<rect x="12" y="3" width="9" height="18" rx="1.5"/><path d="M12 9h9M12 15h9M3 12h6M6 9v6"/>'),
+  addColumnRight: lines('<rect x="3" y="3" width="9" height="18" rx="1.5"/><path d="M3 9h9M3 15h9M15 12h6M18 9v6"/>'),
+  deleteRow: lines('<rect x="3" y="3" width="18" height="8" rx="1.5"/><path d="M9 3v8M15 3v8M9.5 15.5l5 5M14.5 15.5l-5 5"/>'),
+  deleteColumn: lines('<rect x="3" y="3" width="8" height="18" rx="1.5"/><path d="M3 9h8M3 15h8M15.5 9.5l5 5M20.5 9.5l-5 5"/>'),
+  headerRow: lines('<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 9h18M12 9v12M3 15h18"/><path d="M4.5 3h15A1.5 1.5 0 0 1 21 4.500V9H3V4.500A1.500 1.500 0 0 1 4.500 3z" fill="#000"/>'),
+  headerColumn: lines('<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M9 3v18M9 12h12M15 3v18"/><path d="M4.500 3H9v18H4.500A1.500 1.500 0 0 1 3 19.500v-15A1.500 1.500 0 0 1 4.500 3z" fill="#000"/>'),
+  mergeRight: lines('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M6.500 12h9M12.500 9l3 3-3 3"/>'),
+  mergeDown: lines('<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M12 6.500v9M9 12.500l3 3 3-3"/>'),
+  splitCell: lines('<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 5v14" stroke-dasharray="2.500 2.500"/><path d="M8.500 10l-2 2 2 2M15.500 10l2 2-2 2"/>'),
 };
 
 const folder = mkdtempSync(join(tmpdir(), 'editora-icons-'));
@@ -24,13 +41,13 @@ try {
   await build({ entryPoints: [resolve(root, '../icons/src/index.ts')], bundle: true, format: 'esm', outfile, logLevel: 'warning' });
   const { renderIconSvg } = await import(pathToFileURL(outfile).href);
   const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 3, viewport: { width: 24, height: 24 } });
+  const page = await browser.newPage({ deviceScaleFactor: 3, viewport: { width: 200, height: 200 } });
   const icons = {};
-  for (const [name, icon] of Object.entries(NAMES)) {
-    const svg = renderIconSvg(icon, { size: 24, color: '#000' });
+  for (const [name, icon] of Object.entries({ ...NAMES, ...OWN })) {
+    const svg = icon.startsWith('<svg') ? icon : renderIconSvg(icon, { size: 24, color: '#000' });
     if (!svg.includes('<svg')) throw new Error(`No icon named ${icon}`);
     await page.setContent(`<style>*{margin:0}body{width:24px;height:24px;color:#000}svg{display:block}</style>${svg}`);
-    icons[name] = (await page.screenshot({ omitBackground: true })).toString('base64');
+    icons[name] = (await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: 24, height: 24 } })).toString('base64');
   }
   await browser.close();
   const lines = Object.entries(icons).map(([name, png]) => `  ${name}:\n    '${png}',`).join('\n');

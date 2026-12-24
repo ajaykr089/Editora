@@ -1,5 +1,6 @@
 import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
 import type { BlockType, EditorState, TrackedChange } from '../src/protocol';
+import { tableState } from './tables';
 import { hasFormat } from './typing';
 
 export const TRACK_CHANGE_SELECTOR = '[data-track-change]';
@@ -94,6 +95,7 @@ export function readState(
     orderedList: list?.tagName === 'OL',
     blockquote: Boolean(within('blockquote')),
     link: within('a[href]')?.getAttribute('href') ?? null,
+    table: tableState(content, range),
     trackChanges: content.getAttribute('data-track-changes') === 'true',
     changeCount: countChanges(content),
     change: change ? describe(change) : null,

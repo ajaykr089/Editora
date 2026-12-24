@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
-import type { EditorCommand, EditorState, ImageSize, ImageState, TrackedChange } from './protocol';
+import type { EditorCommand, EditorState, ImageSize, ImageState, TableState, TrackedChange } from './protocol';
 import { useEditorState, useEditorTheme } from './useEditora';
 
 // Made once: a new source object would load the picture again on every render.
@@ -25,6 +25,7 @@ export type ToolbarItem =
   | 'blockquote'
   | 'link'
   | 'image'
+  | 'table'
   | 'clearFormatting'
   | 'undo'
   | 'redo'
@@ -44,7 +45,7 @@ export interface CustomToolbarItem {
 
 interface ItemSpec {
   icon?: keyof typeof ICONS;
-  command?: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage'>;
+  command?: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable'>;
   active?: (state: EditorState) => boolean;
   /** Out of place where the caret is. */
   disabled?: (state: EditorState) => boolean;
@@ -66,6 +67,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   blockquote: { icon: 'blockquote', command: 'blockquote', active: (s) => s.blockquote },
   link: { icon: 'link', active: (s) => s.link !== null },
   image: { icon: 'image' },
+  table: { icon: 'table', active: (s) => s.table !== null },
   clearFormatting: { command: 'clearFormatting' },
   undo: { icon: 'undo', command: 'undo' },
   redo: { icon: 'redo', command: 'redo' },
@@ -76,7 +78,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
 /** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'bulletList', 'orderedList',
-  'indent', 'outdent', 'blockquote', 'link', 'image', 'clearFormatting', 'hideKeyboard',
+  'indent', 'outdent', 'blockquote', 'link', 'image', 'table', 'clearFormatting', 'hideKeyboard',
 ];
 
 export interface ToolbarLabels extends Record<ToolbarItem, string> {
@@ -101,6 +103,7 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   blockquote: 'Quote',
   link: 'Link',
   image: 'Picture',
+  table: 'Table',
   clearFormatting: 'Clear formatting',
   undo: 'Undo',
   redo: 'Redo',
@@ -300,12 +303,134 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
   );
 }
 
+export interface TableLabels {
+  rows: string;
+  columns: string;
+  fewer: (what: string) => string;
+  more: (what: string) => string;
+  insertTable: string;
+  headerRow: string;
+  headerColumn: string;
+  previousCell: string;
+  nextCell: string;
+  addRowAbove: string;
+  addRowBelow: string;
+  addColumnLeft: string;
+  addColumnRight: string;
+  deleteRow: string;
+  deleteColumn: string;
+  mergeRight: string;
+  mergeDown: string;
+  splitCell: string;
+  deleteTable: string;
+}
+
+const TABLE_LABELS: TableLabels = {
+  rows: 'Rows',
+  columns: 'Columns',
+  fewer: (what) => `Fewer ${what.toLowerCase()}`,
+  more: (what) => `More ${what.toLowerCase()}`,
+  insertTable: 'Insert',
+  headerRow: 'Header row',
+  headerColumn: 'Header column',
+  previousCell: 'Previous cell',
+  nextCell: 'Next cell',
+  addRowAbove: 'Add row above',
+  addRowBelow: 'Add row below',
+  addColumnLeft: 'Add column left',
+  addColumnRight: 'Add column right',
+  deleteRow: 'Delete row',
+  deleteColumn: 'Delete column',
+  mergeRight: 'Merge with the cell to the right',
+  mergeDown: 'Merge with the cell below',
+  splitCell: 'Split cell',
+  deleteTable: 'Delete table',
+};
+
+interface TableBarProps {
+  editor: EditorController;
+  colors: BarColors;
+  labels?: Partial<TableLabels & Pick<ToolbarLabels, 'cancel'> & Pick<ImageLabels, 'done'>>;
+  onClose: () => void;
+}
+
+/** How large the table is to be. */
+function InsertTableBar({ editor, colors, labels, onClose }: TableBarProps) {
+  const text = { ...TOOLBAR_LABELS, ...TABLE_LABELS, ...labels };
+  const [rows, setRows] = useState(3);
+  const [columns, setColumns] = useState(3);
+  const [headerRow, setHeaderRow] = useState(true);
+  const count = (name: string, value: number, set: (value: number) => void, most: number) => (
+    <View style={styles.count}>
+      <Button label={text.fewer(name)} colors={colors} disabled={value <= 1} onPress={() => set(value - 1)}>−</Button>
+      <Text style={{ color: colors.text }} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite">{`${value} ${name.toLowerCase()}`}</Text>
+      <Button label={text.more(name)} colors={colors} disabled={value >= most} onPress={() => set(value + 1)}>+</Button>
+    </View>
+  );
+  return (
+    <Bar colors={colors}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        {count(text.rows, rows, setRows, 30)}
+        {count(text.columns, columns, setColumns, 10)}
+        <Button label={text.headerRow} icon="headerRow" colors={colors} active={headerRow} onPress={() => setHeaderRow(!headerRow)} />
+        <Button label={text.cancel} colors={colors} onPress={onClose}>{text.cancel}</Button>
+      </ScrollView>
+      <Button
+        label={text.insertTable}
+        colors={colors}
+        active
+        onPress={() => {
+          onClose();
+          editor.run('insertTable', { rows, columns, headerRow });
+        }}
+      >
+        {text.insertTable}
+      </Button>
+    </Bar>
+  );
+}
+
+const TABLE_TOOLS = [
+  'previousCell', 'nextCell', 'addRowBelow', 'addColumnRight', 'addRowAbove', 'addColumnLeft', 'deleteRow', 'deleteColumn',
+  'headerRow', 'headerColumn', 'mergeRight', 'mergeDown', 'splitCell',
+] as const;
+
+/** What can be done to the table the caret is in. */
+function TableBar({ editor, table, colors, labels, onClose }: TableBarProps & { table: TableState }) {
+  const text = { ...IMAGE_LABELS, ...TABLE_LABELS, ...labels };
+  const disabled = {
+    previousCell: table.row === 1 && table.column === 1,
+    mergeRight: !table.canMergeRight,
+    mergeDown: !table.canMergeDown,
+    splitCell: !table.canSplit,
+  } as Partial<Record<(typeof TABLE_TOOLS)[number], boolean>>;
+  return (
+    <Bar colors={colors}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        {TABLE_TOOLS.map((name) => (
+          <Button
+            key={name}
+            label={text[name]}
+            icon={name}
+            colors={colors}
+            active={name === 'headerRow' ? table.headerRow : name === 'headerColumn' ? table.headerColumn : undefined}
+            disabled={disabled[name]}
+            onPress={() => editor.run(name === 'headerRow' ? 'toggleHeaderRow' : name === 'headerColumn' ? 'toggleHeaderColumn' : name)}
+          />
+        ))}
+      </ScrollView>
+      <Button label={text.deleteTable} icon="remove" colors={colors} onPress={() => editor.run('deleteTable')} />
+      <Button label={text.done} icon="done" colors={colors} onPress={onClose} />
+    </Bar>
+  );
+}
+
 export interface EditoraToolbarProps extends BarProps {
   items?: Array<ToolbarItem | CustomToolbarItem>;
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels>;
 }
 
 /** A row of formatting buttons, to sit right above the keyboard. */
@@ -314,6 +439,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...TOOLBAR_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
+  const [tables, setTables] = useState<'insert' | 'tools' | null>(null);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
 
@@ -327,6 +453,8 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
     else if (state.link !== null) editor.run('removeLink');
   };
 
+  if (tables === 'insert' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={() => setTables(null)} />;
+  if (tables === 'tools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={() => setTables(null)} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
 
   if (linking) {
@@ -359,6 +487,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
       if (onImagePress) onImagePress();
       else void editor.addImages();
     }
+    else if (name === 'table') setTables(state.table ? 'tools' : 'insert');
     else if (name === 'hideKeyboard') editor.blur();
     else {
       setUrl(state.link ?? '');
@@ -378,7 +507,8 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
       {name === 'clearFormatting' ? 'Tx' : null}
     </Button>
   );
-  const shown = items.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick));
+  const ordered = state.table && items.includes('table') ? ['table' as const, ...items.filter((item) => item !== 'table')] : items;
+  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick));
 
   return (
     <Bar colors={colors}>
@@ -467,6 +597,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth },
   items: { flex: 1 },
   row: { alignItems: 'center' },
+  count: { flexDirection: 'row', alignItems: 'center' },
   button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   icon: { width: 22, height: 22 },
   text: { fontSize: 17 },

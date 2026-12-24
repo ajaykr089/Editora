@@ -32,6 +32,21 @@ export type EditorCommand =
   | 'moveImageUp'
   | 'moveImageDown'
   | 'deselectImage'
+  | 'insertTable'
+  | 'addRowAbove'
+  | 'addRowBelow'
+  | 'addColumnLeft'
+  | 'addColumnRight'
+  | 'deleteRow'
+  | 'deleteColumn'
+  | 'deleteTable'
+  | 'toggleHeaderRow'
+  | 'toggleHeaderColumn'
+  | 'mergeRight'
+  | 'mergeDown'
+  | 'splitCell'
+  | 'nextCell'
+  | 'previousCell'
   | 'setLink'
   | 'removeLink'
   | 'undo'
@@ -92,6 +107,27 @@ export interface ImageState {
   canMoveDown: boolean;
 }
 
+export interface TableValue {
+  rows: number;
+  columns: number;
+  /** Defaults to true. */
+  headerRow?: boolean;
+}
+
+/** The table cell the caret is in. */
+export interface TableState {
+  /** From 1. */
+  row: number;
+  column: number;
+  rows: number;
+  columns: number;
+  headerRow: boolean;
+  headerColumn: boolean;
+  canMergeRight: boolean;
+  canMergeDown: boolean;
+  canSplit: boolean;
+}
+
 export interface NewImage {
   id: string;
   preview: string | null;
@@ -130,6 +166,8 @@ export interface EditorState {
   change: TrackedChange | null;
   /** The picture that is selected. */
   image: ImageState | null;
+  /** The table the caret is in. */
+  table: TableState | null;
   /** How many photos are being stored. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
@@ -150,6 +188,7 @@ export const INITIAL_STATE: EditorState = {
   changeCount: 0,
   change: null,
   image: null,
+  table: null,
   uploading: 0,
 };
 
@@ -181,7 +220,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | ImageValue | ImageUpdate;
+export type CommandValue = LinkValue | ImageValue | ImageUpdate | TableValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }

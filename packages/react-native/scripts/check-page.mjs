@@ -51,6 +51,20 @@ async function open(browser, config = {}) {
       }, [from, to, selector]);
       await page.waitForTimeout(60);
     },
+    /** The caret in the text that begins with `text`. */
+    cell: async (text, offset = 1) => {
+      await page.evaluate(([t, o]) => {
+        const content = document.querySelector('.editora-content');
+        content.focus();
+        const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        let node = texts.nextNode();
+        while (node && !node.data.startsWith(t)) node = texts.nextNode();
+        document.getSelection().collapse(node, Math.min(o, node.data.length));
+      }, [text, offset]);
+      await page.waitForTimeout(60);
+    },
+    /** How the editor hands `html` back. */
+    loaded: (html) => html,
     paste: async (html, text) => {
       await page.evaluate(([h, t]) => {
         const data = new DataTransfer();
@@ -74,6 +88,18 @@ const figure = (width = 0, align = 'left') =>
 const plain = (html) => html.replace(/ (style|src|class|height|data-media-type)="[^"]*"/g, '');
 
 const TRACKED = { trackChanges: { author: 'Ana', enabled: true } };
+
+const rows = (...lines) => `<table class="rte-table"><tbody>${lines.map((line) => `<tr>${[...line].map((text) => `<td><p>${text}</p></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const TABLE = '<table class="rte-table"><thead><tr><th><p>a</p></th><th><p>b</p></th></tr></thead><tbody><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>';
+/** A table at a glance: [H:a H:b][.:c .], H for a header, / between lines, *2x1 for a merged cell. */
+const grid = (html) =>
+  [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) =>
+    `[${[...row.matchAll(/<t([dh])([^>]*)>(.*?)<\/t[dh]>/g)].map(([, kind, attributes, inner]) => {
+      const text = inner.replace(/<\/p><p[^>]*>/g, '/').replace(/<[^>]+>/g, '');
+      const span = (name) => attributes.match(new RegExp(`${name}="(\\d+)"`))?.[1] ?? 1;
+      const merged = span('colspan') > 1 || span('rowspan') > 1 ? `*${span('colspan')}x${span('rowspan')}` : '';
+      return (kind === 'h' ? 'H' : '.') + (text ? `:${text}` : '') + merged;
+    }).join(' ')}]`).join('');
 
 const checks = {
   async 'formats the selection and reports it'(b) {
@@ -634,6 +660,184 @@ const checks = {
     await e.page.waitForTimeout(60);
     assert.match((await e.messages('error'))[0].message, /broken/);
     e.errors.length = 0;
+    return e;
+  },
+  async 'inserts a table of the size asked for, and undoes it'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.run('insertTable', { rows: 2, columns: 3 });
+    assert.equal(grid(await e.html()), '[H H H][. . .]');
+    assert.match(await e.html(), /^<p>Hello<\/p><table.*<\/table><p> world<\/p>$/);
+    let { table } = await e.state();
+    assert.deepEqual([table.row, table.column, table.rows, table.columns, table.headerRow, table.headerColumn], [1, 1, 2, 3, true, false]);
+    await e.page.keyboard.type('Name');
+    assert.equal(grid(await e.html()), '[H:Name H H][. . .]');
+    await e.run('undo');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.run('insertTable', { rows: 1, columns: 1, headerRow: false });
+    assert.equal(grid(await e.html()), '[.]');
+    return e;
+  },
+  async 'puts a table in an empty document with a line below it, and never one in another'(b) {
+    const e = await open(b, { html: '' });
+    await e.send({ type: 'focus' });
+    await e.run('insertTable', { rows: 2, columns: 2 });
+    await e.run('insertTable', { rows: 2, columns: 1 });
+    const html = await e.html();
+    assert.equal((html.match(/<table/g) ?? []).length, 2);
+    assert.doesNotMatch(html, /<t[dh][^>]*>(?:(?!<\/t[dh]>).)*<table/);
+    assert.match(html, /<p><br><\/p>$/);
+    return e;
+  },
+  async 'goes from cell to cell, and adds a row past the last one'(b) {
+    const e = await open(b, { html: TABLE });
+    await e.cell('d');
+    await e.run('previousCell');
+    await e.page.keyboard.type('1');
+    await e.run('nextCell');
+    await e.page.keyboard.type('2');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c1 .:d2]');
+    await e.run('nextCell');
+    await e.page.keyboard.type('new');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c1 .:d2][.:new .]');
+    return e;
+  },
+  async 'adds and deletes rows and columns, each one step to undo'(b) {
+    const e = await open(b, { html: TABLE });
+    const step = async (at, command, result, position) => {
+      await e.cell(at);
+      await e.run(command);
+      assert.equal(grid(await e.html()), result, command);
+      if (position) {
+        const { table } = await e.state();
+        assert.deepEqual([table.row, table.column], position, command);
+      }
+      await e.run('undo');
+      assert.equal(grid(await e.html()), '[H:a H:b][.:c .:d]', `undo ${command}`);
+    };
+    await step('c', 'addRowBelow', '[H:a H:b][.:c .:d][. .]', [3, 1]);
+    await step('d', 'addRowAbove', '[H:a H:b][. .][.:c .:d]', [2, 2]);
+    await step('a', 'addRowBelow', '[H:a H:b][. .][.:c .:d]', [2, 1]);
+    await step('a', 'addColumnRight', '[H:a H H:b][.:c . .:d]', [1, 2]);
+    await step('d', 'addColumnLeft', '[H:a H H:b][.:c . .:d]', [2, 2]);
+    await step('c', 'deleteRow', '[H:a H:b]', [1, 1]);
+    await step('a', 'deleteRow', '[.:c .:d]', [1, 1]);
+    await step('b', 'deleteColumn', '[H:a][.:c]', [1, 1]);
+    await step('d', 'deleteTable', '');
+    return e;
+  },
+  async 'deletes the table with its last row or column'(b) {
+    const e = await open(b, { html: `${TABLE}<p>End</p>` });
+    await e.cell('c');
+    await e.run('deleteColumn');
+    await e.run('deleteColumn');
+    assert.equal(await e.html(), '<p>End</p>');
+    assert.equal((await e.state()).table, null);
+    return e;
+  },
+  async 'turns the header row and the header column on and off'(b) {
+    const e = await open(b, { html: TABLE });
+    await e.cell('d');
+    await e.run('toggleHeaderColumn');
+    assert.equal(grid(await e.html()), '[H:a H:b][H:c .:d]');
+    let { table } = await e.state();
+    assert.deepEqual([table.headerRow, table.headerColumn, table.row, table.column], [true, true, 2, 2]);
+    await e.run('toggleHeaderRow');
+    assert.equal(grid(await e.html()), '[H:a .:b][H:c .:d]');
+    assert.doesNotMatch(await e.html(), /thead/);
+    await e.run('toggleHeaderColumn');
+    assert.equal(grid(await e.html()), '[.:a .:b][.:c .:d]');
+    await e.run('toggleHeaderRow');
+    assert.equal(await e.html(), await e.loaded(TABLE));
+    return e;
+  },
+  async 'merges and splits cells, and keeps their text'(b) {
+    const e = await open(b, { html: rows('abc', 'def', 'ghi') });
+    await e.cell('e');
+    await e.run('mergeRight');
+    assert.equal(grid(await e.html()), '[.:a .:b .:c][.:d .:e/f*2x1][.:g .:h .:i]');
+    let { table } = await e.state();
+    // The one below is only half as wide.
+    assert.deepEqual([table.canSplit, table.canMergeDown, table.canMergeRight], [true, false, false]);
+    await e.cell('h');
+    await e.run('mergeRight');
+    await e.cell('e');
+    await e.run('mergeDown');
+    assert.equal(grid(await e.html()), '[.:a .:b .:c][.:d .:e/f/h/i*2x2][.:g]');
+    // Rows and columns through a merged cell make it larger.
+    await e.cell('d');
+    await e.run('addRowBelow');
+    assert.equal(grid(await e.html()), '[.:a .:b .:c][.:d .:e/f/h/i*2x3][.][.:g]');
+    await e.run('undo');
+    await e.cell('e');
+    await e.run('splitCell');
+    assert.equal(grid(await e.html()), '[.:a .:b .:c][.:d .:e/f/h/i .][.:g . .]');
+    return e;
+  },
+  async 'does not break a table when deleting at the edge of a cell or beside it'(b) {
+    const e = await open(b, { html: `<p>Above</p>${TABLE}<p>Below</p>` });
+    const start = await e.html();
+    await e.cell('d', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.equal(await e.html(), start);
+    await e.cell('c', 1);
+    await e.page.keyboard.press('Delete');
+    assert.equal(await e.html(), start);
+    await e.cell('Below', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.equal(await e.html(), start);
+    // The caret went into the last cell.
+    await e.page.keyboard.type('!');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c .:d!]');
+    await e.page.keyboard.press('Backspace');
+    await e.page.keyboard.press('Backspace');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c .]');
+    await e.page.keyboard.press('Backspace');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c .]');
+    // Two lines in a cell are still joined.
+    await e.cell('c', 1);
+    await e.page.keyboard.press('Enter');
+    await e.page.keyboard.type('x');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c/x .]');
+    await e.page.keyboard.press('Backspace');
+    await e.page.keyboard.press('Backspace');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c .]');
+    return e;
+  },
+  async 'tracks changes to a table, and takes them back'(b) {
+    const e = await open(b, { html: `<p>Hello world</p>${TABLE}<p>End</p>`, ...TRACKED });
+    const start = await e.html();
+    for (const [at, command] of [['c', 'addRowBelow'], ['c', 'addColumnRight'], ['c', 'deleteRow'], ['d', 'deleteColumn'], ['c', 'mergeRight'], ['c', 'toggleHeaderRow'], ['c', 'deleteTable']]) {
+      await e.cell(at);
+      await e.run(command);
+      assert.ok((await e.state()).changeCount > 0, `${command} is a suggestion`);
+      await e.run('rejectAllChanges');
+      assert.equal(await e.html(), start, `reject ${command}`);
+    }
+    await e.cell('Hello', 5);
+    await e.run('insertTable', { rows: 2, columns: 2 });
+    await e.page.keyboard.type('x');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), start, 'reject insertTable');
+    await e.cell('c');
+    await e.run('addRowBelow');
+    await e.page.keyboard.type('new');
+    await e.run('acceptAllChanges');
+    assert.equal(grid(await e.html()), '[H:a H:b][.:c .:d][.:new .]');
+    return e;
+  },
+  async 'scrolls a wide table by itself, and leaves the page as wide as the screen'(b) {
+    const e = await open(b, { html: rows('abcdefghij', 'klmnopqrst') });
+    const [page, table, inner] = await e.page.evaluate(() => {
+      const t = document.querySelector('table');
+      return [document.documentElement.scrollWidth, t.clientWidth, t.scrollWidth];
+    });
+    assert.ok(page <= 390 && table < 390 && inner > 600, `${page} ${table} ${inner}`);
+    await e.cell('j');
+    await e.run('nextCell');
+    await e.run('previousCell');
+    assert.ok((await e.page.evaluate(() => document.querySelector('table').scrollLeft)) > 100);
     return e;
   },
 };
