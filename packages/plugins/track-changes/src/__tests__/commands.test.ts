@@ -340,6 +340,21 @@ describe('blocks', () => {
     expect(content.innerHTML).toBe(table);
   });
 
+  it('takes back a change of several blocks when a later one replaces the first of them', () => {
+    const before = '<ul><li>one</li><li>two</li></ul><p>end</p>';
+    const { content, run, command } = editor(before);
+    command(() => {
+      content.querySelectorAll('li')[1].remove();
+      content.querySelector('ul')!.insertAdjacentHTML('afterend', '<p>two</p>');
+    });
+    command(() => {
+      content.querySelector('ul')!.outerHTML = '<ol><li>one</li></ol>';
+    });
+    expect(content.textContent).toBe('onetwoend');
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe(before);
+  });
+
   it('takes back a list that was made a checklist, and leaves ticks alone', () => {
     const before = '<ul><li>one</li><li>two</li></ul>';
     const setup = () => {

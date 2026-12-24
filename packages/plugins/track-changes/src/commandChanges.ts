@@ -332,6 +332,12 @@ function pairable(before: Item, after: Item): boolean {
   return shallowSignature(before.node) === shallowSignature((after as { node: Element }).node);
 }
 
+/** Whether a pending change covers `item` and more: replaced alone, it would leave the others with no earlier markup. */
+function isPartOfRegion(item: Item): boolean {
+  return item.kind === 'block' && item.node.matches('[data-track-change="block"]') &&
+    (!item.node.hasAttribute('data-track-before') || regionMembers(item.node).length > 1);
+}
+
 function diffContainer(before: Node, after: Node, ctx: Context): void {
   const b = itemsOf(before);
   const a = itemsOf(after);
@@ -343,7 +349,7 @@ function diffContainer(before: Node, after: Node, ctx: Context): void {
   const am = a.slice(start, a.length - tail);
   if (bm.length === 0 && am.length === 0) return;
 
-  if (bm.length === am.length) {
+  if (bm.length === am.length && !bm.some((item, index) => !pairable(item, am[index]) && isPartOfRegion(item))) {
     bm.forEach((item, index) => {
       const other = am[index];
       if (pairable(item, other)) diffPair(item, other, ctx);
