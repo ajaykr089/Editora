@@ -44,6 +44,7 @@ editora-editor.editora-editor,
 /* A wide table scrolls by itself, not the whole page. */
 .editora-content table {
   display: block;
+  width: max-content;
   max-width: 100%;
   overflow-x: auto;
 }
@@ -68,6 +69,19 @@ editora-editor.editora-editor,
 /* While the browser is asked for the text's own formatting (typing.ts). */
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
   text-decoration: none !important;
+}
+/* The bar of a changed list item goes beside its bullet: at the item's edge it covers the first letter. */
+.editora-content li.rte-track-block[data-track-change] {
+  position: relative;
+  box-shadow: none;
+}
+.editora-content li.rte-track-block[data-track-change]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -28px;
+  width: 3px;
+  background: var(--rte-track-bar);
 }
 /* The native review bar stands in for the card a desktop page opens beside a change. */
 .rte-track-card {

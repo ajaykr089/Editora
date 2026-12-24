@@ -311,7 +311,7 @@ const checks = {
     const e = await open(b);
     await e.select(5, 5);
     await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'A "cat"', width: 120.4 });
-    assert.equal(await e.html(), '<p>Hello<img src="https://page.test/a.png" alt="A &quot;cat&quot;" width="120"> world</p>');
+    assert.equal(await e.html(), '<p>Hello<br><img src="https://page.test/a.png" alt="A &quot;cat&quot;" width="120"> world</p>');
     await e.page.keyboard.type('!');
     // The editor shows pictures as blocks, where a browser drops a space at the start of the next line.
     assert.match(await e.html(), /width="120">! ?world/);
@@ -319,6 +319,16 @@ const checks = {
     await e.run('undo');
     assert.equal(await e.html(), '<p>Hello world</p>');
     e.errors.length = 0; // The picture's address leads nowhere.
+    return e;
+  },
+  async 'adds pictures after one another, and to an empty document, without empty lines'(b) {
+    const e = await open(b, { html: '' });
+    await e.send({ type: 'focus' });
+    const image = (n) => `<img src="https://page.test/${n}.png" alt="">`;
+    await e.run('insertImage', { url: 'https://page.test/1.png', alt: '' });
+    await e.run('insertImage', { url: 'https://page.test/2.png', alt: '' });
+    assert.equal(await e.html(), `<p>${image(1)}${image(2)}</p>`);
+    e.errors.length = 0;
     return e;
   },
   async 'keeps a picture when the document is loaded again'(b) {
@@ -344,7 +354,7 @@ const checks = {
     const e = await open(b, { trackChanges: { author: 'Ana', enabled: true } });
     await e.select(5, 5);
     await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'cat' });
-    assert.match(await e.html(), /data-track-change="insert"[^>]*><img/);
+    assert.match(await e.html(), /data-track-change="insert"[^>]*><br><img/);
     await e.run('rejectAllChanges');
     assert.equal(await e.html(), '<p>Hello world</p>');
     e.errors.length = 0;

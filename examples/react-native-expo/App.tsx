@@ -29,7 +29,8 @@ function Note() {
   const [html, setHtml] = useState<string | null>(null);
   const [startedAt] = useState(() => Date.now());
   const [startup, setStartup] = useState<number | null>(null);
-  const colors = useColorScheme() === 'dark' ? DARK : LIGHT;
+  const dark = useColorScheme() === 'dark';
+  const colors = dark ? DARK : LIGHT;
   const editor = useEditora({
     theme: 'auto',
     initialHTML: CONTENT,
@@ -43,7 +44,7 @@ function Note() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.page, paddingTop: insets.top }]}>
-      <StatusBar style="auto" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={styles.editor} behavior="padding">
         <View style={[styles.header, { borderBottomColor: colors.line }]}>
           <Text style={[styles.title, { color: colors.muted }]}>{startup === null ? 'Starting…' : `Ready in ${startup} ms`}</Text>
