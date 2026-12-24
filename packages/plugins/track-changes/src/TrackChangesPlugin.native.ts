@@ -895,7 +895,12 @@ function trackDeleteRange(editor: HTMLElement, range: Range, state: EditorTrackS
       after = document.createRange();
       after.setStart(node, start);
       if (node.data.length === 0) {
-        after.setStartBefore(marker);
+        // In front of the insertion, unless it begins with something else: a picture, a line, a word in bold.
+        const lead = document.createRange();
+        lead.selectNodeContents(marker);
+        lead.setEndBefore(node);
+        const kept = lead.cloneContents();
+        after.setStartBefore(kept.textContent || Array.from(kept.querySelectorAll('*')).some(isAtomicForDeletion) ? node : marker);
         node.remove();
       }
       if (!hasRenderableContentDeep(marker)) {

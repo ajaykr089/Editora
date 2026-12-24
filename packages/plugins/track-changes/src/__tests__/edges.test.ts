@@ -370,6 +370,19 @@ describe('paragraph breaks', () => {
     expect(content.textContent).toBe('start a\nb end');
   });
 
+  it.each([
+    ['a line break', 'a<br>', 'word', '', 'a<br>X'],
+    ['a picture', '<img src="data:image/png;base64,AA==">', 'word', '', '<img src="data:image/png;base64,AA==">X'],
+    ['bold text', '<b>bold </b>', 'word', '', '<b>bold </b>X'],
+    ['nothing, with a line after it', '', 'word', '<br>b', 'X<br>b'],
+  ])('text typed over your own, after %s, stays in its place', (_name, before, word, following, result) => {
+    const { content } = editor(`<p>one ${INS('Bob', before + word + following)} two</p>`);
+    const node = text(content, 'word');
+    window.getSelection()!.setBaseAndExtent(node, 0, node, 4);
+    beforeinput(content, 'insertText', { data: 'X' });
+    expect(content.innerHTML.replace(/<\/span><span[^>]*data-track-change="insert"[^>]*>/g, '')).toBe(`<p>one ${INS('Bob', result)} two</p>`);
+  });
+
   it('marks a line break (Shift+Enter) as inserted', () => {
     const { content, run } = editor('<p>one two</p>');
     placeCaret(text(content, 'one'), 4);
