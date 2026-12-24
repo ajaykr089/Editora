@@ -379,6 +379,28 @@ describe('paragraph breaks', () => {
     expect(content.innerHTML).toBe('<p>one two</p>');
   });
 
+  it('Return on an iPhone starts a paragraph although its keyboard reports Shift, for the capitals it turned on', () => {
+    const own = ['vendor', 'maxTouchPoints'].map((name) => [name, Object.getOwnPropertyDescriptor(navigator, name)] as const);
+    Object.defineProperty(navigator, 'vendor', { configurable: true, value: 'Apple Computer, Inc.' });
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 });
+    try {
+      const { content } = editor('<p>one</p>');
+      placeCaret(text(content, 'one'), 3);
+      const press = (key: string, shiftKey: boolean) => content.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+      press('Enter', false);
+      beforeinput(content, 'insertParagraph');
+      press('Enter', true);
+      beforeinput(content, 'insertParagraph');
+      expect(content.querySelectorAll('p')).toHaveLength(3);
+      press('Shift', true);
+      press('Enter', true);
+      beforeinput(content, 'insertParagraph');
+      expect(content.querySelectorAll('p')).toHaveLength(3);
+    } finally {
+      own.forEach(([name, was]) => (was ? Object.defineProperty(navigator, name, was) : delete (navigator as any)[name]));
+    }
+  });
+
   it('a line break at the end of a paragraph holds the new line open', () => {
     const { content, run } = editor('<p>one</p>');
     placeCaret(text(content, 'one'), 3);

@@ -8,6 +8,7 @@ import type { Plugin } from '@editora/core';
 import { findEditorPlugins, soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { shiftHeld } from '../../shared/shiftHeld';
 import { UNKNOWN_AUTHOR } from './structure';
 import {
   type FlatContent,
@@ -2425,13 +2426,14 @@ const shiftEnterPressed = new WeakSet<HTMLElement>();
 
 function handleKeydownFactory(editor: HTMLElement, state: EditorTrackState) {
   return (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && event.shiftKey && !event.isComposing) shiftEnterPressed.add(editor);
+    const shift = shiftHeld(event);
+    if (event.key === 'Enter' && shift && !event.isComposing) shiftEnterPressed.add(editor);
     else shiftEnterPressed.delete(editor);
     if (!state.enabled || editor.getAttribute('data-track-changes') !== 'true') return;
     if (event.key !== 'Enter') return;
     if (supportsBeforeInputEvent) return;
 
-    const inputType = event.shiftKey ? 'insertLineBreak' : 'insertParagraph';
+    const inputType = shift ? 'insertLineBreak' : 'insertParagraph';
     if (shouldAllowNativeListExit(editor, inputType)) return;
 
     lastActiveEditor = editor;

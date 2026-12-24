@@ -3,6 +3,7 @@ import { keepSelection } from '../../shared/keepSelection';
 import type { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
+import { shiftHeld } from '../../shared/shiftHeld';
 
 /**
  * ChecklistPlugin - Native implementation for interactive todo lists
@@ -554,7 +555,8 @@ export const ChecklistPlugin = (): Plugin => {
         window.__checklistPluginKeydownInitialized = true;
 
         const handleChecklistKeyDown = (event: KeyboardEvent) => {
-          if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          const shift = shiftHeld(event);
+          if (event.key !== 'Enter' || shift || event.altKey || event.ctrlKey || event.metaKey) return;
           if (event.defaultPrevented) return;
 
           const selection = activeSelection();
