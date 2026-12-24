@@ -1334,8 +1334,13 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
         if (placeholder?.localName === 'br' && isPlaceholderBreak(placeholder)) placeholder.remove();
         block.prepend(...Array.from(previous.childNodes));
         previous.remove();
-      } else {
-        joinWithPrevious(editor, block);
+      } else if (!joinWithPrevious(editor, block) && kind === 'split') {
+        // Added in front of everything: it can only join what comes after it.
+        const next = nextTextBlock(editor, block);
+        if (next && !hasTextOfItsOwn(block)) {
+          next.prepend(...Array.from(block.childNodes).filter((node) => node.nodeName !== 'BR'));
+          removeBlock(block);
+        }
       }
     }
     editor.dispatchEvent(new CustomEvent('editora:track-change-resolved', { bubbles: true, detail }));
@@ -1351,9 +1356,12 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
         // The paragraph break before or after it is a change of its own, still to be decided: the empty line stays
         // until then. Without it, undoing the break after it would join the next paragraph to the one before.
         if (!block.querySelector('br')) block.appendChild(document.createElement('br'));
-      } else if (editor.children.length > 1) {
-        // A paragraph whose whole content was this change goes with it, rather than staying behind empty.
-        block.remove();
+      } else if (kind === 'insert') {
+        // A paragraph that was added has a mark for its break. One without was there, and empty, before the text.
+        if (!block.querySelector('br')) block.appendChild(document.createElement('br'));
+      } else if (textBlocks(editor).length > 1) {
+        // A paragraph whose whole content was removed goes with it, rather than staying behind empty.
+        removeBlock(block);
       }
     } else if (block && block.isConnected) {
       tidyTrailingBreak(block);
@@ -1770,6 +1778,17 @@ function breakAfterIsPending(editor: HTMLElement, block: HTMLElement): boolean {
   return Boolean(next && (leadingParaMarker(next, 'split') || leadingParaMarker(next, 'join')));
 }
 
+/** Takes a text block out, with the list, item or quote that held nothing else. */
+function removeBlock(block: HTMLElement): void {
+  let parent = block.parentElement;
+  block.remove();
+  while (parent && parent.childElementCount === 0 && !parent.textContent?.trim() && /^(UL|OL|LI|BLOCKQUOTE)$/.test(parent.tagName)) {
+    const next = parent.parentElement;
+    parent.remove();
+    parent = next;
+  }
+}
+
 /** Joins `block` to the text block before it (accepting a removed break, rejecting an added one). */
 function joinWithPrevious(editor: HTMLElement, block: HTMLElement): boolean {
   const previous = previousTextBlock(editor, block);
@@ -2160,6 +2179,26 @@ function copyTransfer(source: DataTransfer | null): DataTransfer | null {
 }
 
 /**
+ * Tells, once the paste is in, whether it is more than text and paragraphs: a table, a picture on its own, or a list or
+ * heading in the place of the empty line the caret was on. Marks on the text cannot take those back: they are tracked as
+ * blocks, with what was there before.
+ */
+function watchForNewKinds(editor: HTMLElement): () => boolean {
+  const count = () => editor.querySelectorAll('table, figure, hr').length;
+  const had = count();
+  const caret = getSelectionRangeInEditor(editor);
+  const line = caret && textBlockOf(editor, caret.startContainer);
+  const blank = line && !hasTextOfItsOwn(line) && !line.querySelector(TRACK_CHANGE_SELECTOR) ? line : null;
+  const nothing = !editor.firstElementChild && !editor.textContent?.trim();
+  const { parentElement: parent, previousSibling: previous } = blank ?? { parentElement: null, previousSibling: null };
+  return () => {
+    if (count() > had) return true;
+    const now = previous ? previous.nextSibling : (parent ?? (nothing ? editor : null))?.firstChild;
+    return (!!blank || nothing) && now instanceof HTMLElement && now.localName !== (blank?.localName ?? 'p');
+  };
+}
+
+/**
  * Pastes `data` at the selection through the editor's own paste handling (paste cleaning, sanitizing), then marks
  * what it added as inserted. A selection is marked deleted first. One Undo takes the whole paste back.
  */
@@ -2178,6 +2217,7 @@ function trackedPaste(editor: HTMLElement, state: EditorTrackState, data: DataTr
     moveCaretOutsideActiveInsertMarker(editor);
     const before = flattenContent(editor, skipUi).text;
     const htmlBeforePaste = editor.innerHTML;
+    const newKind = watchForNewKinds(editor);
 
     let event: Event;
     try {
@@ -2201,7 +2241,7 @@ function trackedPaste(editor: HTMLElement, state: EditorTrackState, data: DataTr
       if (text) handleInsertText(editor, state, text);
       return;
     }
-    markNativeInsertion(editor, before, state);
+    if (!newKind() || !trackCommandChanges(editor, htmlBeforePaste, state)) markNativeInsertion(editor, before, state);
   });
   finalizeTrackedMutation(editor, beforeHTML);
 }

@@ -532,6 +532,52 @@ describe('paste', () => {
     expect(content.innerHTML).toBe('<p>keep old keep</p>');
   });
 
+  it.each([
+    ['text', 'two', '<p>two</p>'],
+    ['paragraphs', '<p>two</p><p>three</p>', '<p>two</p><p>three</p>'],
+    ['a list', '<ul><li>two</li><li>three</li></ul>', '<ul><li>two</li><li>three</li></ul>'],
+    ['a heading and text', '<h3>two</h3><p>three</p>', '<h3>two</h3><p>three</p>'],
+    ['a table', '<table><tbody><tr><td>two</td></tr></tbody></table>', '<table><tbody><tr><td>two</td></tr></tbody></table>'],
+  ])('%s pasted on an empty line: rejecting gives the empty line back, accepting keeps the paste', (_name, pasted, accepted) => {
+    const start = '<p>one</p><p><br></p><p>end</p>';
+    // What the editor's own paste handling makes of it.
+    const setup = () => {
+      const all = editor(start);
+      const { content } = all;
+      content.addEventListener('paste', (event) => {
+        event.preventDefault();
+        const line = content.children[1];
+        line.outerHTML = pasted.startsWith('<') ? pasted : `<p>${pasted}</p>`;
+      });
+      placeCaret(content.children[1], 0);
+      paste(content, pasted);
+      expect(content.querySelector('[data-track-change]')).not.toBeNull();
+      return all;
+    };
+    const rejected = setup();
+    rejected.run('rejectAllTrackChanges');
+    expect(rejected.content.innerHTML).toBe(start);
+    const kept = setup();
+    kept.run('acceptAllTrackChanges');
+    expect(kept.content.innerHTML).toBe(`<p>one</p>${accepted}<p>end</p>`);
+  });
+
+  it('text typed on an empty line leaves the line when it is rejected', () => {
+    const { content, run } = editor('<p>one</p><p><br></p>');
+    placeCaret(content.children[1], 0);
+    beforeinput(content, 'insertText', { data: 'x' });
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>one</p><p><br></p>');
+  });
+
+  it('a list pasted at the top of a quote leaves nothing behind when it is rejected', () => {
+    const { content, run } = editor(
+      `<blockquote><ul><li>${PARA('split', 'Bob')}${INS('Bob', 'a')}</li></ul><p>Head</p></blockquote>`,
+    );
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<blockquote><p>Head</p></blockquote>');
+  });
+
   it('marks a paste into an empty line', () => {
     const { content } = editor('<p>one</p><p><br></p>');
     withHostPaste(content);
