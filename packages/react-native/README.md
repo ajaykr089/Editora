@@ -25,6 +25,8 @@ function Note() {
 }
 ```
 
+Leave room under the toolbar for the system's own bar, or Android's navigation buttons cover it and take its taps. With `react-native-safe-area-context`, put a `<View style={{ height: useSafeAreaInsets().bottom }} />` after the `KeyboardAvoidingView`, as the example app does.
+
 It needs `react-native-webview`. A complete app is in [`examples/react-native-expo`](../../examples/react-native-expo).
 
 ## What it does
