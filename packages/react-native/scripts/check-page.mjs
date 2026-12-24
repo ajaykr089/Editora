@@ -1161,7 +1161,7 @@ async function keyboard(e) {
   return { compose, commit };
 }
 const TRACKING = { trackChanges: { author: 'Me', enabled: true } };
-const bare = (html) => html.replace(/ (data-track-(time|author|change)|class|contenteditable)="[^"]*"/g, '');
+const bare = (html) => html.replace(/ (data-track-(time|author|change|group|before)|class|contenteditable)="[^"]*"/g, '');
 
 const chromiumChecks = {
   async 'tracks words a phone keyboard composes, as one insertion'(b) {
@@ -1229,6 +1229,30 @@ const chromiumChecks = {
     await commit('two');
     assert.equal(bare(await e.html()), '<p>Hello world<span> one</span></p><p><span></span><span> two</span></p>');
     return e;
+  },
+  async 'goes on in the next item of a checklist after Return in a word'(b) {
+    for (const config of [{}, TRACKING]) {
+      const e = await open(b, { ...config, html: tasks(['Eggs', true], ['Bread']) });
+      const { compose, commit } = await keyboard(e);
+      await e.cell('Eggs', 4);
+      await compose('Eggs', 0, 4);
+      await commit('Eggs\n');
+      await compose('milk');
+      await commit('milk');
+      await commit('\n');
+      await compose('tea');
+      await commit('tea');
+      assert.equal(list(bare(await e.html()).replace(/<\/?span>/g, '')), '[xEggs][ milk][ tea][ Bread]', config === TRACKING ? 'tracked' : 'plain');
+      await e.close();
+    }
+    const e = await open(b, { html: '<p>Eggs</p><p>Bread</p>' });
+    const { commit } = await keyboard(e);
+    await e.cell('Eggs', 2);
+    await commit('\n');
+    await commit('big ');
+    assert.equal((await e.html()).replace(/&nbsp;/g, ' '), '<p>Eg</p><p>big gs</p><p>Bread</p>');
+    await e.close();
+    return open(b);
   },
   async 'formats what is typed after a tap on a button, whatever the keyboard does'(b) {
     const tags = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's, strike' };

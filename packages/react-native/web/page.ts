@@ -179,13 +179,22 @@ function followEnter(content: HTMLElement, composed: string): void {
   if (!word || !selection?.rangeCount) return;
   const caret = selection.getRangeAt(0);
   const block = (caret.startContainer.nodeType === 1 ? (caret.startContainer as Element) : caret.startContainer.parentElement)?.closest(BLOCKS);
-  const next = block?.nextElementSibling;
-  if (!block || !next || !content.contains(block) || !next.matches(BLOCKS) || !block.textContent?.endsWith(word)) return;
+  // The paragraph of a checklist's item is alone in it: the new one is in the next item.
+  const line: Element | null | undefined = block && !block.nextElementSibling && block.parentElement?.localName === 'li' ? block.parentElement : block;
+  const next = line?.nextElementSibling;
+  if (!block || !next || !content.contains(line!) || !next.matches(BLOCKS) || !block.textContent?.endsWith(word)) return;
   const rest = caret.cloneRange();
   rest.selectNodeContents(block);
   rest.setStart(caret.endContainer, caret.endOffset);
   if (rest.toString()) return;
-  selection.collapse(next, 0);
+  selection.collapse(line === block ? next : next.querySelector('p') ?? next, 0);
+}
+
+/** A line end that a keyboard sends as text, by itself: the same as the key, for all that go by the key. */
+function pressEnter(target: EventTarget): void {
+  const init = { bubbles: true, cancelable: true };
+  if (!target.dispatchEvent(new KeyboardEvent('keydown', { ...init, key: 'Enter' }))) return;
+  if (target.dispatchEvent(new InputEvent('beforeinput', { ...init, inputType: 'insertParagraph' }))) document.execCommand('insertParagraph');
 }
 
 /** Puts the selection back where it was, unless the text still has it. */
@@ -218,7 +227,17 @@ function watch(content: HTMLElement, config: PageConfig): void {
     if (!composing) formats.caretMoved();
     queueState();
   });
-  content.addEventListener('beforeinput', () => formats.typingStarted(), true);
+  content.addEventListener(
+    'beforeinput',
+    (event) => {
+      formats.typingStarted();
+      if (event.inputType !== 'insertText' || event.data !== '\n' || !event.cancelable) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      pressEnter(content);
+    },
+    true,
+  );
   content.addEventListener('input', () => {
     if (!composing) settleFormats();
     tappedChange = null;
