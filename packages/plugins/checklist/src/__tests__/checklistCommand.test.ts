@@ -21,6 +21,14 @@ describe('checklist command', () => {
     expect(Array.from(editor.querySelectorAll('p')).map((p) => p.textContent)).toEqual(['one', 'two']);
   });
 
+  it('keeps a list inside an item when the checklist is turned off', () => {
+    const { editor, run, select } = testEditor('<ul><li>one<ul><li>nested</li></ul></li><li>two</li></ul>', [ChecklistPlugin()]);
+    select('one');
+    run('toggleChecklist');
+    run('toggleChecklist');
+    expect(editor.innerHTML).toBe('<p>one</p><ul><li>nested</li></ul><p>two</p>');
+  });
+
   it('puts the caret in the new item of an empty line', () => {
     const { editor, run } = testEditor('<p>before</p><p><br></p>', [ChecklistPlugin()]);
     getSelection()!.collapse(editor.lastElementChild, 0);

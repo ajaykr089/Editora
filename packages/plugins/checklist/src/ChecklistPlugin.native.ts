@@ -684,6 +684,11 @@ export const ChecklistPlugin = (): Plugin => {
               if (!targetParagraph && index === 0 && extractedParagraphs[0]) {
                 targetParagraph = extractedParagraphs[0];
               }
+
+              // A list inside the item stays a list, below the item's text.
+              Array.from(item.children).forEach((child) => {
+                if (child.matches('ul, ol')) fragment.appendChild(child);
+              });
             });
 
             checklistList.replaceWith(fragment);
