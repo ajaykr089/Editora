@@ -1959,6 +1959,8 @@ function splitTextBlock(block: HTMLElement, range: Range): HTMLElement {
   const startsParagraph = /^h[1-6]$/.test(block.localName) && !hasContent(rest);
   const next = startsParagraph ? document.createElement('p') : (block.cloneNode(false) as HTMLElement);
   next.removeAttribute('id');
+  // A changed block keeps what it was before in its first half: rejecting would put it back once for each half.
+  next.removeAttribute('data-track-before');
   next.appendChild(rest);
 
   // ¶ markers before the caret's position at the start of the paragraph belong to it, not to the new one.

@@ -601,4 +601,17 @@ describe('more commands', () => {
     run('acceptAllTrackChanges');
     expect(content.innerHTML).toBe('<p>Said</p><pre>x = 1</pre>');
   });
+
+  it('puts a list back once after Return in what it was changed into', () => {
+    const list = '<ul><li>one</li><li>two</li></ul>';
+    const { content, run, command } = editor(`${list}<p>end</p>`);
+    command(() => { content.innerHTML = '<p>one</p><p>two</p><p>end</p>'; });
+    for (const [word, at] of [['one', 3], ['two', 1]] as const) {
+      select(text(content, word), at, at);
+      content.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true }));
+    }
+    expect(content.querySelectorAll('p')).toHaveLength(5);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe(`${list}<p>end</p>`);
+  });
 });
