@@ -399,6 +399,20 @@ const checks = {
     assert.match(await e.html(), /width="200"/);
     return e;
   },
+  async 'keeps the handle of a wide picture away from the side of the screen'(b) {
+    const e = await open(b, { html: `<p>One</p>${figure(358)}` });
+    await e.page.tap('.editora-content img');
+    const box = await e.page.locator('.image-handle').boundingBox();
+    // Android's Back gesture starts there.
+    assert.ok(box.x + box.width <= 390 - 40, `ends at ${box.x + box.width}`);
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await e.page.mouse.move(x, y);
+    await e.page.mouse.down();
+    await e.page.mouse.move(x - 100, y, { steps: 5 });
+    await e.page.mouse.up();
+    assert.match(await e.html(), /width="258"/);
+    return e;
+  },
   async 'deletes a picture, and selects it first when deleting beside it'(b) {
     const e = await open(b, { html: `<p>One</p>${figure()}<p>Two</p>` });
     await e.select(0, 0, '.editora-content p:last-child');

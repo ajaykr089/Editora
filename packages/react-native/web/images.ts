@@ -9,6 +9,8 @@ import type { FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, NewImage
 const PENDING = 'data-rte-media-pending';
 const SHARE: Record<Exclude<ImageSize, 'full'>, number> = { small: 1 / 3, medium: 1 / 2, large: 3 / 4 };
 const SMALLEST = 48;
+/** How near the side of the screen a finger may start: nearer, Android takes a drag for its Back gesture. */
+const EDGE = 64;
 /** Without an upload the photo is kept in the document itself: a phone's own size would make that megabytes. */
 const EMBEDDED_SIDE = 1600;
 
@@ -451,6 +453,8 @@ export class Images {
       left: `${rect.left + window.scrollX}px`, top: `${rect.top + window.scrollY}px`, width: `${rect.width}px`, height: `${rect.height}px`,
     });
     this.handle.hidden = target.hasAttribute(PENDING);
+    const inward = Math.max(0, rect.right - (document.documentElement.clientWidth - EDGE));
+    this.handle.style.transform = `translateX(${-inward}px)`;
   }
 
   private resize = (down: PointerEvent): void => {
