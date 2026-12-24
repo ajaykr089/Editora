@@ -112,10 +112,12 @@ writeFileSync(
 writeFileSync(
   join(out, "robots.txt"),
   [
-    "# Search engines and AI crawlers are all welcome. The AI crawlers are named so the intent is explicit;",
+    "# Search engines and AI crawlers are all welcome. The main ones are named so the intent is explicit;",
     "# they share these rules with everyone else.",
     "User-agent: *",
     ...[
+      "Googlebot",
+      "Applebot",
       "GPTBot",
       "OAI-SearchBot",
       "ChatGPT-User",
