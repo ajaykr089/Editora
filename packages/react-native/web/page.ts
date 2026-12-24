@@ -275,6 +275,14 @@ function watch(content: HTMLElement, config: PageConfig): void {
     },
     true,
   );
+  // The editor makes some lines itself, and puts the caret there: the next item of a checklist, the paragraph after a list.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Enter' && !event.isComposing) setTimeout(() => event.defaultPrevented && caretPlaced(), 0);
+    },
+    true,
+  );
   window.addEventListener('resize', revealCaret);
   if (config.autoHeight) {
     new ResizeObserver(sendHeight).observe(content);

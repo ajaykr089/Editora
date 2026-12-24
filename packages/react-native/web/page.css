@@ -153,6 +153,17 @@ editora-editor.editora-editor,
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
   text-decoration: none !important;
 }
+/* A checklist item has its box there: the bar goes in front of the box. */
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change] {
+  margin-left: -10px;
+  padding-left: calc(2em + 7px);
+  border-left: 3px solid var(--rte-track-bar);
+  box-shadow: none;
+}
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::before,
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::after {
+  left: 7px;
+}
 /* Beside the table: inside, the background of the header row covers it. */
 .editora-content table.rte-track-block[data-track-change] {
   box-shadow: none;
@@ -181,11 +192,11 @@ editora-editor.editora-editor,
   box-shadow: none;
 }
 /* The bar of a changed list item goes beside its bullet: at the item's edge it covers the first letter. */
-.editora-content li.rte-track-block[data-track-change] {
+.editora-content li.rte-track-block[data-track-change]:not([data-type='checklist-item']) {
   position: relative;
   box-shadow: none;
 }
-.editora-content li.rte-track-block[data-track-change]::before {
+.editora-content li.rte-track-block[data-track-change]:not([data-type='checklist-item'])::before {
   content: '';
   position: absolute;
   inset-block: 0;

@@ -1048,6 +1048,18 @@ const checks = {
       await e.close();
     }
     const e = await open(b, { html: tasks(['Milk'], ['Eggs']), ...TRACKED });
+    // A new item, with its box. Two more lines and the list is left; all of it can be taken back.
+    await e.cell('Eggs', 4);
+    const untouched = await e.html();
+    await e.page.keyboard.press('Enter');
+    await e.page.keyboard.type('Tea');
+    const box = await e.page.evaluate(() => getComputedStyle([...document.querySelectorAll('li')].find((li) => li.textContent.includes('Tea')), '::before').width);
+    assert.ok(parseFloat(box) > 15, `the box is ${box} wide`);
+    await e.page.keyboard.press('Enter');
+    await e.page.keyboard.press('Enter');
+    await e.page.keyboard.type('End');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), untouched);
     // A tick is how far the work is, not a change of the text.
     await e.box('Milk');
     const start = await e.html();
