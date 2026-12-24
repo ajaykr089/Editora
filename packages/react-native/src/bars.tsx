@@ -69,7 +69,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   checklist: { icon: 'checklist', command: 'checklist', active: (s) => s.checklist },
   textColor: { icon: 'textColor', active: (s) => s.color !== null },
   highlight: { icon: 'highlight', active: (s) => s.highlight !== null },
-  align: { icon: 'alignLeft', active: (s) => s.align !== null },
+  align: { icon: 'alignLeft' },
   indent: { icon: 'indent', command: 'indent', disabled: outsideLists },
   outdent: { icon: 'outdent', command: 'outdent', disabled: outsideLists },
   blockquote: { icon: 'blockquote', command: 'blockquote', active: (s) => s.blockquote },

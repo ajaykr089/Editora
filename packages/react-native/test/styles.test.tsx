@@ -54,6 +54,8 @@ describe('colors in the toolbar', () => {
 describe('alignment and checklists in the toolbar', () => {
   it('aligns, and goes back to none when pressed again', () => {
     const sent = show({ align: 'center' });
+    // The button shows how it is aligned. Text always is, so it is never lit.
+    expect(pressed('Alignment')).not.toBe('true');
     fireEvent.click(button('Alignment')!);
     expect([pressed('Center'), pressed('Align right')]).toEqual(['true', 'false']);
     fireEvent.click(button('Align right')!);
