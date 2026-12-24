@@ -43,6 +43,11 @@ export const mainNav: NavItem[] = [
     href: "/editor/",
     hint: "Try the editor and its plugin presets",
   },
+  {
+    label: "Markdown",
+    href: "/markdown/",
+    hint: "WYSIWYG Markdown editor with live preview and .md export",
+  },
   { label: "Themes", href: "/themes/", hint: "Build a theme and copy the CSS" },
   {
     label: "Docs",
@@ -67,6 +72,7 @@ export const footerColumns: FooterColumn[] = [
       { label: "Components", href: "/components/" },
       { label: "Blocks", href: "/blocks/" },
       { label: "Editor", href: "/editor/" },
+      { label: "Markdown editor", href: "/markdown/" },
       { label: "Themes", href: "/themes/" },
     ],
   },

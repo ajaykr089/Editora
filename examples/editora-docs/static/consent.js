@@ -13,9 +13,12 @@
   var HOSTS = [DOMAIN, "docs." + DOMAIN];
   var COOKIE = "editora-analytics";
   var ADS_CLIENT = "ca-pub-7464497947977524";
-  // The docs carry no ads. Pages marked noindex (the 404 page) must not carry them either.
+  // The docs carry no ads. Pages marked noindex (the 404 page) must not carry them either, and the Markdown
+  // editor does not, because people write their own documents there.
   var ADS =
-    location.hostname === DOMAIN && !document.querySelector('meta[name="robots"][content^="noindex"]');
+    location.hostname === DOMAIN &&
+    !/^\/markdown(\/|$)/.test(location.pathname) &&
+    !document.querySelector('meta[name="robots"][content^="noindex"]');
   // Local runs and preview deployments are not counted.
   if (HOSTS.indexOf(location.hostname) === -1) return;
 

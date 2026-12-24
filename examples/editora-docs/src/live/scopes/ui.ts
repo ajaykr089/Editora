@@ -10,5 +10,8 @@ import * as reactIcons from '@editora/react-icons';
 import * as uiReact from '@editora/ui-react';
 // ui-react's `toast` is the lite build, which leaves the stylesheet to the app.
 import '@editora/toast/toast.css';
+import { followPageTheme, PageThemeProvider } from '../pageTheme';
 
-export default { ...reactIcons, ...uiReact } as Record<string, unknown>;
+followPageTheme();
+
+export default { ...reactIcons, ...uiReact, ThemeProvider: PageThemeProvider } as Record<string, unknown>;

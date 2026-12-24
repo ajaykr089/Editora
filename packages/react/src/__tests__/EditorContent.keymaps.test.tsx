@@ -47,4 +47,22 @@ describe('<EditoraEditor> keyboard shortcuts', () => {
     expect(press(content, { ...mod, key: 'b', code: 'KeyB' })).toBe(true);
     expect(ran).toEqual(['toggleStrikethrough']);
   });
+
+  it('keeps undo and redo from the browser when there is nothing left to undo or redo', async () => {
+    const nothing = (name: string) => () => { ran.push(name); return false; };
+    const history = {
+      name: 'history',
+      commands: { undo: nothing('undo'), redo: nothing('redo'), other: nothing('other') },
+      keymap: { 'Mod-z': 'undo', 'Mod-Shift-z': 'redo', 'Mod-j': 'other' },
+    };
+    const { container } = render(<EditoraEditor defaultValue="<p>Hi</p>" plugins={[history as any]} />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const content = container.querySelector('.rte-content') as HTMLElement;
+
+    expect(press(content, { ...mod, key: 'z', code: 'KeyZ' })).toBe(true);
+    expect(press(content, { ...mod, shiftKey: true, key: 'Z', code: 'KeyZ' })).toBe(true);
+    // Any other command that had nothing to do leaves its key to the browser.
+    expect(press(content, { ...mod, key: 'j', code: 'KeyJ' })).toBe(false);
+    expect(ran).toEqual(['undo', 'redo', 'other']);
+  });
 });

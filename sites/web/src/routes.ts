@@ -21,15 +21,15 @@ export const routes: RouteDef[] = [
     // Kept from the old home page so the page's search ranking carries over.
     title: "Editora: Free Open-Source Rich Text Editor for React & JS",
     description:
-      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 58 editor plugins, 154 components, web components, typed and server-render safe.",
+      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 58 editor plugins, 156 components, web components, typed and server-render safe.",
     source: "src/pages/Home.tsx",
     load: () => import("./pages/Home"),
   },
   {
     path: "/components",
-    title: `React UI Components: 154 Free and Accessible${suffix}`,
+    title: `React UI Components: 156 Free and Accessible${suffix}`,
     description:
-      "154 free, MIT-licensed React UI components with web component versions: forms, data tables, charts, date pickers, dialogs. Live previews and docs.",
+      "156 free, MIT-licensed React UI components with web component versions: forms, data tables, charts, date pickers, dialogs. Live previews and docs.",
     source: "src/pages/Components.tsx",
     load: () => import("./pages/Components"),
   },
@@ -48,6 +48,14 @@ export const routes: RouteDef[] = [
       "Try a free React rich text (WYSIWYG) editor in the browser: switch between 11, 29 and 57 plugins, see each preset's bundle size and copy the code.",
     source: "src/pages/Editor.tsx",
     load: () => import("./pages/Editor"),
+  },
+  {
+    path: "/markdown",
+    title: `WYSIWYG Markdown Editor Online, Free${suffix}`,
+    description:
+      "Free, open-source WYSIWYG Markdown editor with live preview. Write online, open a .md file, add tables and LaTeX math, then export to .md, HTML or PDF.",
+    source: "src/pages/Markdown.tsx",
+    load: () => import("./pages/Markdown"),
   },
   {
     path: "/themes",

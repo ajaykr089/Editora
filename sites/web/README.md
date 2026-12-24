@@ -13,6 +13,7 @@ npm run build         # client + server build, then pre-renders every route into
 npm run preview       # serves dist/client the way Netlify does (port 4173, or --port N)
 npm run check:links   # every link to the docs, Storybook and GitHub must return 200
 npm run typecheck
+npm test              # the Markdown page's logic (Node 22.18 or later)
 ```
 
 ## How it is built
@@ -69,6 +70,11 @@ npm run typecheck
 - `/editor` loads one of three presets, each its own chunk in `src/editor-page/presets`. The pre-render imports
   them on the server to count their plugins and measures each chunk's gzipped JS and CSS, so the figures on
   the preset buttons come from the build. The text is kept when the preset changes.
+- `/markdown` is the published `@editora/markdown-editor` with documents, templates, checks and export around it
+  (`src/markdown-page`, loaded as one chunk after hydration; KaTeX loads when a document has a `$`). Documents live
+  in `localStorage` (`store.ts`). `analyse.ts` finds the headings and problems; `npm test` covers it, the file
+  handling and the templates. The HTML export renders the same component off screen, so it matches the preview.
+  `public/consent.js` keeps ads off this page.
 - `/themes` uses the docs site's theme builder model (presets, contrast checks with fixes, CSS, React, Tailwind
   and JSON output, share links). `scripts/sync-theme-model.mjs` copies it into `src/themes-page/model.generated.ts`
   on every dev start and build (gitignored), so both builders make the same themes. The theme functions come

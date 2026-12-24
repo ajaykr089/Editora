@@ -63,10 +63,11 @@ const resolvePreset = (preset: FiltersBarDateRangePreset) => (typeof preset.rang
 /**
  * Shown while the date range picker's code loads (it is split out to keep FiltersBar small): an
  * inert copy of the empty field, so the field does not appear from nothing a moment after the bar.
+ * It has the field's width: narrower, the presets moved to the next row under the pointer.
  */
 function DateRangeStandIn({ label }: { label?: string }) {
   return (
-    <span aria-hidden="true" style={{ display: 'inline-grid', gap: 6, minInlineSize: 240 }}>
+    <span aria-hidden="true" style={{ display: 'inline-grid', gap: 6, inlineSize: 'min(100%, var(--ui-width, 420px))', minInlineSize: 240 }}>
       {label ? <span style={{ fontSize: 14, fontWeight: 600, lineHeight: '20px' }}>{label}</span> : null}
       <span
         style={{

@@ -49,6 +49,16 @@ export default function Privacy() {
         </p>
       </section>
 
+      <section aria-labelledby="cloudflare-analytics">
+        <h2 id="cloudflare-analytics">Cloudflare Web Analytics</h2>
+        <p>
+          Both sites also use Cloudflare Web Analytics to count page views and
+          measure how fast pages load. It runs on every visit and sets no
+          cookies. It sends Cloudflare the page address, the site you came
+          from, your browser and device type, your country and page load times.
+        </p>
+      </section>
+
       <section aria-labelledby="stored">
         <h2 id="stored">What is stored in your browser</h2>
         <ul>
@@ -68,6 +78,12 @@ export default function Privacy() {
             Site preferences, such as the light or dark theme. They stay in your
             browser&apos;s own storage.
           </li>
+          <li>
+            Documents you write in the{" "}
+            <a href="/markdown/">Markdown editor</a>. They stay in your
+            browser&apos;s own storage until you delete them there or clear this
+            site&apos;s data. We never receive them.
+          </li>
         </ul>
       </section>
 
@@ -75,7 +91,8 @@ export default function Privacy() {
         <h2 id="ads">Advertising</h2>
         <p>
           editorakit.dev uses Google AdSense, so its pages load Google&apos;s
-          ads script and may show ads. {docsHost} does not. Loading the script
+          ads script and may show ads. The Markdown editor page and {docsHost}{" "}
+          do not. Loading the script
           sends Google your IP address, your browser type and the page you are
           on.
         </p>

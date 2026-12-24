@@ -396,13 +396,47 @@ export const MARKDOWN_EDITOR_CSS = `
   border: 0;
 }
 /* Math: the typeset formula is the page's; these only place it, and style the source shown when it cannot be typeset. */
-.md-preview .md-math-display { display: block; margin: 1em 0; overflow-x: auto; text-align: center; }
-.md-preview .md-math-source {
+:is(.md-preview, .md-rich-editor) .md-math-display { display: block; margin: 1em 0; overflow-x: auto; text-align: center; }
+:is(.md-preview, .md-rich-editor) .md-math-source {
   font-family: var(--rte-font-family-mono, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace);
   font-size: 0.9em;
   color: var(--rte-color-text-secondary, #6c757d);
 }
-.md-preview pre.md-math-source { margin: 1em 0; padding: 0.5rem 0.75rem; white-space: pre-wrap; text-align: left; }
+:is(.md-preview, .md-rich-editor) pre.md-math-source { margin: 1em 0; padding: 0.5rem 0.75rem; white-space: pre-wrap; text-align: left; }
+:is(.md-code-block, .md-front-matter pre, .md-preview .md-math-display):focus-visible {
+  outline: 2px solid var(--rte-color-border-focus, #007bff);
+  outline-offset: 2px;
+}
+
+/* The rich surface: a formula and a footnote reference are single pieces, and a note stays where it is written. */
+.md-rich-editor [data-md-tex] { cursor: default; }
+.md-rich-editor .md-rich-ref {
+  margin: 0 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--rte-color-bg-tertiary, #f4f4f4);
+  line-height: 0;
+  cursor: default;
+}
+.md-rich-editor .md-rich-note {
+  position: relative;
+  margin: 0.75em 0;
+  padding: 0.25em 0.75em 0.25em 2.75em;
+  border-left: 3px solid var(--rte-color-border, #dee2e6);
+  font-size: 0.9em;
+}
+.md-rich-editor .md-rich-note::before {
+  content: attr(data-md-label);
+  position: absolute;
+  left: 0.75em;
+  max-width: 1.75em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rte-color-text-secondary, #6c757d);
+}
+.md-rich-editor .md-rich-note > :first-child { margin-top: 0; }
+.md-rich-editor .md-rich-note > :last-child { margin-bottom: 0; }
 .md-empty-state { margin: 0; font-style: italic; }
 
 /* Quiet text (the preview's label, the front matter's title, the empty state, the placeholder). The theme's muted

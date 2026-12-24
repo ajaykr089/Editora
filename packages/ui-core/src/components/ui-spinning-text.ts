@@ -290,6 +290,8 @@ const style = `
     inline-size: var(--ui-spinning-text-stage-size);
     block-size: var(--ui-spinning-text-stage-size);
     min-inline-size: 0;
+    /* The turning ring's empty corners reach past the stage; unclipped they made a narrow page scroll. */
+    overflow: clip;
   }
 
   .ring {

@@ -80,6 +80,7 @@ const sharedStory = {
   DateTimePicker: "UI/Date Time Pickers",
   TimePicker: "UI/Date Time Pickers",
   DateField: "UI/DateTimeField",
+  Col: "UI/Row",
 };
 function storyFor(name) {
   const title = sharedStory[name] ?? [...storyTitles].find((t) => norm(t.split("/").pop()) === norm(name));
@@ -111,7 +112,7 @@ const groups = [
   ["Feedback", /alert|toast|skeleton|empty|spinner|announcer/],
   [
     "Layout",
-    /box|flex|grid|container|section|layout|card|separator|aspect|scroll|panel|masonry|collapsible|accordion|carousel/,
+    /box|flex|grid|container|section|layout|card|separator|aspect|scroll|panel|masonry|collapsible|accordion|carousel|^row$|^col$/,
   ],
   ["Motion", /animated|marquee|orbiter|spinning|ticker|dock|beam/],
 ];

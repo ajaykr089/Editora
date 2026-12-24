@@ -29,5 +29,6 @@
   "ThemeProvider": "Applies a theme (colours, radius, density, fonts) to every component inside it, with the useTheme hook.",
   "ToastAPI": "The toast function and provider for showing notifications from code, with promise and custom toasts.",
   "Trace": "A list of an AI agent's steps, such as thoughts, tool calls and searches.",
-  "TraceItem": "One step of an AI agent's activity: a thought, a tool call, a search, a plan step or a subagent."
+  "TraceItem": "One step of an AI agent's activity: a thought, a tool call, a search, a plan step or a subagent.",
+  "Col": "A column of a Row: how many of the 12 columns it spans, with offsets and order, per screen size."
 }

@@ -18,6 +18,8 @@ export const MIN_LAG = 120;
 export const MAX_LAG = 1_000;
 /** Typing without a pause longer than the lag still refreshes the preview this often (in ms). */
 export const MAX_WAIT = 2_000;
+/** Less often when a build is slow, so that the preview never takes more than a part of the typing's time. */
+export const maxWait = (buildMs: number): number => Math.max(MAX_WAIT, buildMs * 10);
 
 /** Wall-clock time, in ms; a property of this object so that tests can set the clock. */
 export const clock = {
@@ -53,15 +55,15 @@ export function useDeferredSource(value: string, enabled: boolean, buildMs: { cu
     }
     const now = Date.now();
     if (waitingSince.current === null) waitingSince.current = now;
-    // Each keystroke restarts the pause, but the preview is never older than MAX_WAIT.
-    const wait = Math.max(0, Math.min(lag, MAX_WAIT - (now - waitingSince.current)));
+    // Each keystroke restarts the pause, but the preview is never older than `maxWait`.
+    const wait = Math.max(0, Math.min(lag, maxWait(buildMs.current) - (now - waitingSince.current)));
     const timer = setTimeout(() => {
       shown.current = value;
       waitingSince.current = null;
       show();
     }, wait);
     return () => clearTimeout(timer);
-  }, [value, stale, lag]);
+  }, [value, stale, lag, buildMs]);
 
   return shown.current;
 }

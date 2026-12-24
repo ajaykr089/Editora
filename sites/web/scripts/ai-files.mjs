@@ -14,6 +14,7 @@ const server = await import(
 const {
   routes,
   faqs,
+  markdownFaqs,
   componentsData,
   SITE_URL,
   DOCS_URL,
@@ -98,6 +99,7 @@ ${install}
 - [Components](${SITE_URL}/components/): every UI component, with live examples. ([Markdown](${mdUrl("/components")}))
 - [Blocks](${SITE_URL}/blocks/): page sections and admin templates to copy. ([Markdown](${mdUrl("/blocks")}))
 - [Editor playground](${SITE_URL}/editor/): the editor with three plugin presets and their sizes. ([Markdown](${mdUrl("/editor")}))
+- [WYSIWYG Markdown editor](${SITE_URL}/markdown/): write Markdown online with a live preview and download the .md file. ([Markdown](${mdUrl("/markdown")}))
 - [Theme builder](${SITE_URL}/themes/): light and dark themes with contrast checks. ([Markdown](${mdUrl("/themes")}))
 - [Documentation](${docs("intro")}), [Storybook](${STORYBOOK_URL}), [GitHub](${GITHUB_URL}).
 
@@ -138,6 +140,28 @@ ${install}
 
 [Plugin catalogue](${docs("packages/plugins")})
 `,
+  "/markdown": `# ${page("/markdown").title}
+
+> ${page("/markdown").description}
+
+Runs in the browser; documents are kept in the browser's own storage and are not uploaded. Opens .md and text files (UTF-8, up to 2 MB). Exports the Markdown exactly as written, a self-contained HTML page, or a PDF through the print dialog.
+
+The same editor for React, with a controlled Markdown value:
+
+\`\`\`tsx
+import { MarkdownEditor } from "@editora/markdown-editor";
+import "@editora/themes/themes/default.css";
+import "@editora/light-code-editor/light-code-editor.css";
+
+<MarkdownEditor value={text} onChange={setText} height={560} />
+\`\`\`
+
+[Markdown editor documentation](${docs("packages/markdown-editor")})
+
+## Questions
+
+${markdownFaqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
+`,
   "/themes": `# ${page("/themes").title}
 
 > ${page("/themes").description}
@@ -159,6 +183,7 @@ Themes are CSS variables (\`--ui-color-*\`, \`--ui-radius\`, fonts) that every E
 > ${page("/privacy").description}
 
 - Google Analytics loads only after the visitor accepts. Declining, or sending the Global Privacy Control signal, keeps it off.
+- Cloudflare Web Analytics counts page views on every visit, without cookies.
 - editorakit.dev uses Google AdSense, with a consent message in the EEA, the UK and Switzerland. The docs carry no ads.
 - The full text is on the [privacy page](${SITE_URL}/privacy/).
 `,
@@ -183,6 +208,7 @@ Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora
 - [Components](${mdUrl("/components")}): all ${componentsData.count} components with docs links and CLI names
 - [Blocks](${mdUrl("/blocks")}): page sections and admin templates to copy
 - [Editor playground](${mdUrl("/editor")}): plugin presets with measured sizes
+- [Markdown editor](${mdUrl("/markdown")}): free online WYSIWYG Markdown editor with .md, HTML and PDF export
 - [Theme builder](${mdUrl("/themes")}): how themes work
 - [Support](${mdUrl("/support")}): free help and paid work
 
