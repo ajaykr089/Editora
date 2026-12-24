@@ -2355,6 +2355,11 @@ function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): voi
   }, 0);
 }
 
+/** Leaves out the word that is being composed, for an editor that is about to show another document. */
+export function forgetComposition(editor: HTMLElement): void {
+  compositions.delete(editor);
+}
+
 function ownInsertionAt(node: Node, state: EditorTrackState): Element | null {
   const marker = getElementFromNode(node)?.closest(INLINE_CHANGE_SELECTOR);
   return marker?.matches(TRACK_INSERT_SELECTOR) && isOwnMarker(marker, state) ? marker : null;

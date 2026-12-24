@@ -225,6 +225,10 @@ editora-editor.editora-editor,
   background: #1e3a8a;
   color: #dbeafe;
 }
+/* See WholeMentions in mentions.ts. Not on an iPhone, where WebKit keeps the keyboard open by itself. */
+html:not(.apple, .closed-mentions) .editora-content .rte-mention {
+  -webkit-user-modify: read-write-plaintext-only;
+}
 /* The native review bar stands in for the card a desktop page opens beside a change. */
 .rte-track-card {
   display: none !important;

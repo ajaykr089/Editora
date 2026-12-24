@@ -13,7 +13,7 @@ import { ItalicPlugin } from '../../plugins/italic/src/ItalicPlugin.native';
 import { LinkPlugin } from '../../plugins/link/src/LinkPlugin.native';
 import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
-import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
+import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
 import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
 import { pressDeletionAtCaret } from './deletion';
@@ -21,7 +21,7 @@ import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
-import { guardMentions, insertMention, MENTION, startMention, tidyMentions } from './mentions';
+import { enterBesideMention, guardMentions, insertMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
@@ -60,6 +60,7 @@ const ownStyles = document.createElement('style');
 let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
 let checklists: Checklists | null = null;
+let mentions: WholeMentions | null = null;
 /** The last selection in the text. Focus moving to a native field drops the live one. */
 let savedRange: Range | null = null;
 /** The change the user tapped: the caret can land outside it. */
@@ -225,22 +226,50 @@ function restoreSelection(content: HTMLElement, hadFocus = true): void {
   selection.addRange(range);
 }
 
+/**
+ * Android's WebView can end a composition without an event for it, when the text it was in is replaced. Track changes would
+ * then still hold the text from before it, and compare that with whatever is there at the end of the next one.
+ */
+function endComposition(content: HTMLElement): void {
+  content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+}
+
 function watch(content: HTMLElement, config: PageConfig): void {
+  mentions = new WholeMentions(content, () => setTimeout(refocus, 0));
+  const { learn, forget } = { learn: () => mentions!.learn(), forget: () => mentions!.forget() };
+  content.addEventListener('compositionstart', learn, true);
+  content.addEventListener(
+    'beforeinput',
+    ({ isTrusted, inputType }) => {
+      if (composing || !isTrusted) return;
+      if (/^(insertText|insertReplacementText|delete(Content|Word))/.test(inputType)) learn();
+      else if (!inputType.startsWith('insertComposition')) forget();
+    },
+    true,
+  );
+  for (const type of ['paste', 'cut', 'drop']) content.addEventListener(type, forget, true);
   document.addEventListener('selectionchange', () => {
     const selection = document.getSelection();
     if (!selection?.rangeCount) return;
     const range = selection.getRangeAt(0);
     if (!content.contains(range.commonAncestorContainer)) return;
     savedRange = range.cloneRange();
-    if (!composing) formats.caretMoved();
+    if (!composing) {
+      mentions!.caretMoved();
+      formats.caretMoved();
+    }
     queueState();
   });
+  let shift = false;
+  for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (event) => (shift = event.shiftKey), true);
   pressDeletionAtCaret(content);
   guardMentions(content);
   content.addEventListener(
     'beforeinput',
     (event) => {
+      if (composing && event.isTrusted && !event.isComposing) endComposition(content);
       formats.typingStarted();
+      if (!shift && enterBesideMention(content, event)) return;
       if (event.inputType !== 'insertText' || event.data !== '\n' || !event.cancelable) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -249,7 +278,10 @@ function watch(content: HTMLElement, config: PageConfig): void {
     true,
   );
   content.addEventListener('input', () => {
-    if (!composing) settleFormats();
+    if (!composing) {
+      mentions!.restore();
+      settleFormats();
+    } else mentions!.composed();
     tappedChange = null;
     showPlaceholder(content);
     queueFollow();
@@ -271,6 +303,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
         finishing = false;
       }, 10);
       checklists?.newItems();
+      mentions!.restore();
       followEnter(content, event.data);
       settleFormats();
     },
@@ -279,7 +312,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   );
   editor!.addEventListener('content-change', (event) => {
     // Track changes marks a word when it is finished, and the text is reported again then.
-    if (composing && content.getAttribute('data-track-changes') === 'true') return;
+    if (composing && (mentions!.mixed || content.getAttribute('data-track-changes') === 'true')) return;
     post({ type: 'change', html: (event as CustomEvent<{ html: string }>).detail.html, document: documentNumber });
   });
   document.addEventListener(
@@ -317,6 +350,8 @@ function watch(content: HTMLElement, config: PageConfig): void {
   window.addEventListener(
     'keydown',
     (event) => {
+      // Undo, for one.
+      if (event.ctrlKey || event.metaKey) mentions!.forget();
       if (event.key === 'Enter' && !event.isComposing) setTimeout(() => event.defaultPrevented && caretPlaced(), 0);
     },
     true,
@@ -361,6 +396,7 @@ async function init(config: PageConfig): Promise<void> {
   document.documentElement.lang = navigator.language;
   document.documentElement.style.colorScheme = config.theme;
   document.documentElement.classList.toggle('auto-height', config.autoHeight);
+  document.documentElement.classList.toggle('apple', /Apple/.test(navigator.vendor));
   const element = document.createElement('editora-editor') as RichTextEditorElement;
   editor = element;
   element.addEventListener(
@@ -548,6 +584,7 @@ function handle(message: ToPage): void {
       documentNumber = message.document;
       editor.setContent(message.html || EMPTY);
       forgetDomHistory(content);
+      forgetComposition(content);
       tidyMentions(content);
       images!.tidy();
       if (document.activeElement === content) {
@@ -582,6 +619,7 @@ function handle(message: ToPage): void {
 
 function receive(message: ToPage): void {
   try {
+    mentions?.forget();
     handle(message);
   } catch (error) {
     post({ type: 'error', message: String((error as Error)?.message ?? error) });
@@ -631,6 +669,8 @@ host.__editora = {
     waiting.push(message);
     if (waiting.length > 1) return;
     if (composing) refocus();
+    const content = contentOf();
+    if (composing && content) endComposition(content);
     // Track changes marks the word just after the composition ends.
     setTimeout(() => {
       const messages = waiting;

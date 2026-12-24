@@ -1380,6 +1380,78 @@ const chromiumChecks = {
     }
     return open(b);
   },
+  async 'keeps a mention whole while a phone keyboard types and deletes right beside it'(b) {
+    const M = mention('u1', '@Priya');
+    for (const extra of [{}, TRACKING]) {
+      const e = await open(b, { html: `<p>Ask ${M}</p>`, mentionTriggers: '@', ...extra });
+      const { compose, commit } = await keyboard(e);
+      const caret = (end) =>
+        e.page.evaluate((end) => {
+          const content = document.querySelector('.editora-content');
+          const name = content.querySelector('.rte-mention').firstChild;
+          content.focus();
+          getSelection().collapse(name, end ? name.length : 0);
+        }, end);
+      const plain = async () => text(await e.html()).replace(/\u00A0/g, ' ');
+      const name = async () => (await e.html()).match(/rte-mention[^>]*>(.*?)<\/span>/)?.[1];
+      await caret(true);
+      await compose('o');
+      await compose('ok');
+      await commit('ok');
+      await e.page.waitForTimeout(60);
+      assert.deepEqual([await name(), await plain()], ['@Priya', 'Ask @Priyaok']);
+      // Goes on after it.
+      await commit('!');
+      await e.page.waitForTimeout(60);
+      assert.deepEqual([await name(), await plain()], ['@Priya', 'Ask @Priyaok!']);
+      await caret(false);
+      await compose('so');
+      await commit('so ');
+      await e.page.waitForTimeout(60);
+      assert.deepEqual([await name(), await plain()], ['@Priya', 'Ask so @Priyaok!']);
+      // Never was the app given a name with other letters in it.
+      for (const { html } of await e.messages('change')) if (html.includes('rte-mention')) assert.match(html, /rte-mention[^>]*>@Priya</);
+
+      // The keyboard takes the name for a word, and shortens that.
+      await e.send({ type: 'setHTML', html: `<p>Ask ${M}</p>`, document: 1 });
+      await caret(true);
+      await compose('@Priy', 4, 10);
+      await e.page.waitForTimeout(150);
+      if (extra.trackChanges) {
+        assert.match(await e.html(), /data-track-change="delete"[^>]*><span class="rte-mention"[^>]*>@Priya<\/span><\/span>/);
+        await e.run('rejectAllChanges');
+        assert.equal(await e.html(), `<p>Ask ${M}</p>`);
+      } else assert.equal((await plain()).trimEnd(), 'Ask');
+
+      // Enter there begins a paragraph.
+      await e.send({ type: 'setHTML', html: `<p>Ask ${M}</p>`, document: 2 });
+      await caret(true);
+      await e.page.keyboard.press('Enter');
+      await commit('Next');
+      await e.page.waitForTimeout(60);
+      if (extra.trackChanges) await e.run('acceptAllChanges');
+      assert.equal(await e.html(), `<p>Ask ${M}</p><p>Next</p>`);
+      await e.close();
+    }
+    return open(b);
+  },
+  async 'does not bring a document back when the keyboard never said that a word was over'(b) {
+    const e = await open(b, { html: '<p>Private notes</p>', ...TRACKING });
+    const { compose, commit } = await keyboard(e);
+    const say = (type) => e.page.evaluate((type) => document.querySelector('.editora-content').dispatchEvent(new CompositionEvent(type, { bubbles: true })), type);
+    await e.cell('Private', 13);
+    await say('compositionstart');
+    await e.send({ type: 'setHTML', html: '<p>Shared letter</p>', document: 1 });
+    await e.page.waitForTimeout(80);
+    assert.equal(await e.html(), '<p>Shared letter</p>');
+    await e.cell('Shared', 13);
+    await compose('s');
+    await commit('s');
+    await e.page.waitForTimeout(80);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Shared letter</p>');
+    return e;
+  },
   async 'finishes a word, and not in the document loaded meanwhile'(b) {
     const e = await open(b, { html: '<p>Private notes</p>', ...TRACKING });
     const { compose } = await keyboard(e);

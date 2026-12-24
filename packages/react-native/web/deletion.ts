@@ -12,7 +12,7 @@ const LINE = 'p, h1, h2, h3, h4, h5, h6, pre';
  * Puts new nodes in the place of the line `place` is in, and of the text in it. Returns what `place` is now.
  * The elements within the line stay, as others may know them.
  */
-function renewed(content: HTMLElement, place: Node): Node {
+export function renewed(content: HTMLElement, place: Node): Node {
   const element = place instanceof Element ? place : place.parentElement!;
   const line = element.closest(LINE);
   const around = line && content.contains(line) ? line : element;
@@ -29,6 +29,30 @@ function renewed(content: HTMLElement, place: Node): Node {
   leaves.forEach(renew);
   if (around === line) renew(line);
   return now;
+}
+
+/**
+ * Runs `then` once the WebView is done with a deletion that was cancelled: it moves the caret after its own input event.
+ * By then track changes is done with the word before, too. Other browsers send no such event for what was cancelled.
+ */
+export function afterDeletion(then: () => void): void {
+  const run = () => {
+    clearTimeout(late);
+    window.removeEventListener('input', finished, true);
+    then();
+  };
+  const finished = ({ isTrusted }: Event) => {
+    if (isTrusted) setTimeout(run, 0);
+  };
+  const late = setTimeout(run, 40);
+  window.addEventListener('input', finished, true);
+}
+
+/** Presses the key that deletes, with the caret there. */
+export function pressAt(content: HTMLElement, node: Node, offset: number, inputType: string): void {
+  document.getSelection()!.collapse(node, offset);
+  const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType });
+  if (content.dispatchEvent(event)) document.execCommand(inputType.endsWith('Forward') ? 'forwardDelete' : 'delete');
 }
 
 /**
@@ -57,21 +81,9 @@ export function pressDeletionAtCaret(content: HTMLElement): void {
       const [first, last] = [renewed(content, start), renewed(content, end)];
       const near = document.createRange();
       near.setStart(forward ? first : last, forward ? startOffset : endOffset);
-      const press = () => {
-        clearTimeout(late);
-        window.removeEventListener('input', finished, true);
-        if (!content.contains(near.startContainer)) return;
-        selection.collapse(near.startContainer, near.startOffset);
-        const again = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: event.inputType });
-        if (content.dispatchEvent(again)) document.execCommand(forward ? 'forwardDelete' : 'delete');
-      };
-      // Once the WebView has moved the caret, which it does after its own input event, and track changes is done with the
-      // word before. Other browsers send no such event for what was cancelled.
-      const finished = ({ isTrusted }: Event) => {
-        if (isTrusted) setTimeout(press, 0);
-      };
-      const late = setTimeout(press, 40);
-      window.addEventListener('input', finished, true);
+      afterDeletion(() => {
+        if (content.contains(near.startContainer)) pressAt(content, near.startContainer, near.startOffset, event.inputType);
+      });
     },
     true,
   );

@@ -15,7 +15,7 @@ type Wanted = InlineFormat | StyleName;
 const isStyle = (name: Wanted): name is StyleName => name === 'color' || name === 'highlight';
 
 /** Runs a change of typed text as typing: it is one step of the history with the letters around it. */
-function asTyping(run: () => void): void {
+export function asTyping(run: () => void): void {
   const host = window as unknown as { execEditorCommand?: (...args: unknown[]) => unknown };
   const original = host.execEditorCommand;
   if (!original) {

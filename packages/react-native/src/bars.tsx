@@ -840,12 +840,14 @@ export interface EditoraReviewBarProps extends BarProps {
   labels?: Partial<ReviewLabels>;
 }
 
-/** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none. */
+/** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none, or while a mention is typed. */
 export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ownColors }: EditoraReviewBarProps) {
   const { changeCount, change } = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...REVIEW_LABELS, ...labels };
-  if (!changeCount) return null;
+  const mentioning = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
+  // While someone is chosen, the list needs the room: a phone with its keyboard open shows a few lines.
+  if (!changeCount || mentioning) return null;
   return (
     <Bar colors={colors}>
       <Button label={text.previous} icon="previous" colors={colors} onPress={() => editor.run('previousChange')} />

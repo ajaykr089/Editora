@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EditoraToolbar } from '../src/bars';
+import { EditoraReviewBar, EditoraToolbar } from '../src/bars';
 import { EditorController } from '../src/controller';
 import { filterMentions, type MentionItem, type MentionOptions } from '../src/mentions';
 import { INITIAL_STATE, type MentionQuery, type ToPage } from '../src/protocol';
@@ -117,6 +117,17 @@ describe('mentions', () => {
     expect(suggested()).toEqual(['Priya Sharma, Design']);
     act(() => editor.stop());
     expect(labels()).not.toContain('Close suggestions');
+  });
+
+  it('gets the room of the review bar while it is open', () => {
+    const { editor } = setup({ items: PEOPLE });
+    act(() => editor.receive({ type: 'state', state: { ...INITIAL_STATE, focused: true, changeCount: 2 } }));
+    render(<EditoraReviewBar editor={editor} />);
+    expect(labels()).toContain('Next change');
+    act(() => editor.receive({ type: 'state', state: { ...INITIAL_STATE, focused: true, changeCount: 2, mention: { trigger: '@', query: '' } } }));
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    act(() => editor.closeMentions());
+    expect(labels()).toContain('Next change');
   });
 
   it('asks the server when the user stops typing, and leaves out an answer that comes too late', async () => {
