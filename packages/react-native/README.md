@@ -4,6 +4,7 @@ The Editora rich text editor for React Native and Expo, with a native toolbar an
 
 - **Formatting:** bold, italic, underline, strikethrough, headings, lists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
+- **Tables:** rows, columns, headers, merged cells
 - **Track changes:** suggestions as you type, with accept and reject, by touch
 - **Clean paste** from Word, Google Docs and web pages
 - **Works offline.** The editor is built into the package and loads nothing from the network
@@ -95,7 +96,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `bulletList`, `orderedList`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `bulletList`, `orderedList`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -143,6 +144,17 @@ editor.run('insertImage', { url: 'https://example.com/cat.jpg', alt: 'A cat asle
 
 The address has to start with `https://` or `http://`, or be a `data:image` one. A `file://` address is refused: it would mean nothing on another phone.
 
+## Tables
+
+The table button asks how many rows and columns, and inserts the table. While the caret is in a table the button comes first in the toolbar and opens its tools: go to the next cell, add and delete rows and columns, header row and column, merge, split, and delete the table. **Next cell** adds a row after the last one. A table wider than the screen scrolls by itself.
+
+```ts
+editor.run('insertTable', { rows: 3, columns: 2, headerRow: true });
+editor.run('addRowBelow');
+```
+
+`useEditorState(editor).table` tells which cell the caret is in, and what can be merged or split.
+
 ## The bars
 
 ```tsx
@@ -158,7 +170,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Editing tables (they are shown and kept), video and files, mentions, comments, and writing together live.
+Video and files, mentions, comments, and writing together live.
 
 ## Working on it
 

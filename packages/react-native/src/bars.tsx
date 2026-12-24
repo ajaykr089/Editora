@@ -363,7 +363,7 @@ function InsertTableBar({ editor, colors, labels, onClose }: TableBarProps) {
   const count = (name: string, value: number, set: (value: number) => void, most: number) => (
     <View style={styles.count}>
       <Button label={text.fewer(name)} colors={colors} disabled={value <= 1} onPress={() => set(value - 1)}>−</Button>
-      <Text style={{ color: colors.text }} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite">{`${value} ${name.toLowerCase()}`}</Text>
+      <Text style={{ color: colors.text }} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite">{`${name}: ${value}`}</Text>
       <Button label={text.more(name)} colors={colors} disabled={value >= most} onPress={() => set(value + 1)}>+</Button>
     </View>
   );
