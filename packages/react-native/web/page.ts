@@ -16,6 +16,7 @@ import { StrikethroughPlugin } from '../../plugins/strikethrough/src/Strikethrou
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
 import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import { pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { colorOf, setAlignment } from './styles';
@@ -227,6 +228,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     if (!composing) formats.caretMoved();
     queueState();
   });
+  pressDeletionAtCaret(content);
   content.addEventListener(
     'beforeinput',
     (event) => {

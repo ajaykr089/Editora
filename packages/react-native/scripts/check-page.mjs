@@ -1254,31 +1254,44 @@ const chromiumChecks = {
     await e.close();
     return open(b);
   },
-  async 'takes an item out although the WebView deletes what it was told to leave'(b) {
-    for (const [html, text, before, result] of [
-      [tasks(['Eggs', true], ['Milk'], ['Tea']), 'Milk', 'Eggs', '[xEggs]<p>Milk</p>[ Tea]'],
-      [`<p>Shop</p>${tasks(['Milk'], ['Tea'])}`, 'Milk', 'Shop', '<p>Shop</p><p>Milk</p>[ Tea]'],
+  async 'deletes at the start of a line although the WebView deletes there too, whatever it is told'(b) {
+    const milk = tasks(['Milk'], ['Tea']);
+    for (const [html, to, from, result, extra] of [
+      [tasks(['Eggs', true], ['Milk'], ['Tea']), 'Milk', 'Eggs', '[xEggs]<p>!Milk</p>[ Tea]'],
+      [`<p>Shop</p>${milk}`, 'Milk', 'Shop', '<p>Shop</p><p>!Milk</p>[ Tea]'],
+      [`<p>Shop</p>${milk}`, 'Milk', 'Shop', '<p>Shop</p><p>!Milk</p>[ Tea]', TRACKED],
+      ['<p>One</p><p>Two</p>', 'Two', 'One', '<p>One!Two</p>'],
+      ['<p>One</p><p>Two</p>', 'Two', 'One', '<p>One!</p><p>Two</p>', TRACKED],
     ]) {
-      const e = await open(b, { html });
-      await e.cell(text, 0);
-      const cancelled = await e.page.evaluate(([from, to]) => {
-        // Google's keyboard selects back over the boundary. The WebView knows both ends before it asks.
-        const node = (t) => { const w = document.createTreeWalker(document.querySelector('.editora-content'), NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.data === t) return w.currentNode; };
-        const [start, end] = [node(from), node(to)];
+      const e = await open(b, { html, ...extra });
+      await e.cell(to, 0);
+      await e.page.evaluate(([before, after]) => {
+        // Google's keyboard selects back over the boundary. The WebView knows both ends before it asks, deletes what is
+        // still there, reports it, and leaves the caret at the first of them.
+        const content = document.querySelector('.editora-content');
+        const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        const nodes = {};
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) nodes[node.data] ??= node;
+        const [start, end] = [nodes[before], nodes[after]];
         const selection = getSelection();
-        selection.setBaseAndExtent(start, start.data.length, end, 0);
-        const asked = start.parentElement.closest('.editora-content').dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }));
-        if (start.isConnected && end.isConnected) {
-          selection.setBaseAndExtent(start, start.data.length, end, 0);
+        selection.setBaseAndExtent(start, before.length, end, 0);
+        content.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }));
+        if (start.isConnected || end.isConnected) {
+          selection.setBaseAndExtent(start.isConnected ? start : end, 0, end.isConnected ? end : start, 0);
           document.execCommand('delete');
         }
-        return !asked;
-      }, [before, text]);
+        const first = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        while (first.nextNode() && first.currentNode.data !== before);
+        selection.collapse(first.currentNode, before.length);
+      }, [from, to]);
+      await e.page.waitForTimeout(120);
+      await e.page.keyboard.type('!');
       await e.page.waitForTimeout(60);
-      assert.equal(cancelled, true);
-      assert.equal(list(await e.html()), result);
-      await e.run('undo');
-      assert.equal(await e.html(), html);
+      assert.equal(list((await e.html()).replace(/ (class|data-track-[a-z]+)="[^"]*"/g, '').replace(/<\/?span[^>]*>/g, '')), result);
+      if (!extra) {
+        for (let step = 0; step < 4 && (await e.html()) !== html; step += 1) await e.run('undo');
+        assert.equal(await e.html(), html);
+      }
       await e.close();
     }
     return open(b);
