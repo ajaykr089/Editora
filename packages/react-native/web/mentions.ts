@@ -71,7 +71,20 @@ function result({ node, at }: { node: Text; at: number }, typed: string, caret: 
   return { trigger: node.data[at], query, range };
 }
 
-/** As the web editor writes them. Pasted and loaded ones may come without what keeps them whole. */
+/** As the web editor writes one. */
+export function createMention(id: string, text: string): HTMLElement {
+  const mention = document.createElement('span');
+  mention.className = 'rte-mention';
+  mention.setAttribute('data-mention', 'true');
+  mention.setAttribute('data-mention-id', id);
+  mention.setAttribute('contenteditable', 'false');
+  mention.setAttribute('spellcheck', 'false');
+  mention.setAttribute('draggable', 'false');
+  mention.textContent = text;
+  return mention;
+}
+
+/** Loaded ones may come without what keeps them whole. */
 export function tidyMentions(content: HTMLElement): void {
   content.querySelectorAll(MENTION).forEach((mention) => {
     if (mention.getAttribute('contenteditable') !== 'false') mention.setAttribute('contenteditable', 'false');
@@ -121,14 +134,7 @@ export function insertMention(content: HTMLElement, triggers: string, { id, labe
   range.setStart(start, offset);
   range.collapse(true);
 
-  const mention = document.createElement('span');
-  mention.className = 'rte-mention';
-  mention.setAttribute('data-mention', 'true');
-  mention.setAttribute('data-mention-id', id);
-  mention.setAttribute('contenteditable', 'false');
-  mention.setAttribute('spellcheck', 'false');
-  mention.setAttribute('draggable', 'false');
-  mention.textContent = value || `${trigger ?? typed?.trigger ?? triggers[0] ?? '@'}${label}`;
+  const mention = createMention(id, value || `${trigger ?? typed?.trigger ?? triggers[0] ?? '@'}${label}`);
   range.insertNode(mention);
   const line = mention.closest(BLOCKS);
   // An empty paragraph holds a <br>, which would leave a blank line.

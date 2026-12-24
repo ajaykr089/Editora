@@ -1272,6 +1272,32 @@ const checks = {
     assert.equal(await e.html(), '<p>Ask  today</p>');
     return e;
   },
+  async 'keeps mentions and checklists that are cut and pasted'(b) {
+    const list = '<ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>done</p></li><li data-type="checklist-item" data-checked="false"><p>todo</p><ul><li>under</li></ul></li></ul>';
+    for (const extra of [{}, TRACKED]) {
+      const e = await open(b, { html: '<p>Hello </p>', mentionTriggers: '@', ...extra });
+      await e.cell('Hello', 6);
+      // The browser puts the looks of what is copied on it.
+      await e.paste(`<meta charset="utf-8"><span style="color:#000">Ask </span><span class="rte-mention" data-mention="true" data-mention-id="u1" style="color: rgb(29, 78, 216);">@Priya Sharma</span><span> soon</span>`, 'Ask @Priya Sharma soon');
+      await e.page.keyboard.type('!');
+      assert.ok((await e.html()).includes(mention()));
+      assert.equal(text(await e.html()), 'Hello Ask @Priya Sharma soon!');
+      if (extra.trackChanges) {
+        // Taking back the letter typed after one leaves it.
+        for (let i = 0; i < 6; i += 1) await e.page.keyboard.press('Backspace');
+        assert.ok((await e.html()).includes(mention()));
+        await e.run('rejectAllChanges');
+        assert.equal(await e.html(), '<p>Hello </p>');
+      }
+      await e.send({ type: 'setHTML', html: '<p>a</p><p>b</p>', document: 1 });
+      await e.cell('a', 1);
+      await e.paste(list, 'done todo under');
+      if (extra.trackChanges) await e.run('acceptAllChanges');
+      assert.equal((await e.html()).replace(/ class="[^"]*"/g, ''), `<p>a</p>${list}<p>b</p>`);
+      await e.close();
+    }
+    return open(b);
+  },
   async 'begins a mention with the button, anywhere'(b) {
     for (const extra of [{}, TRACKED]) {
       const e = await open(b, { html: '', mentionTriggers: '@', ...extra });
