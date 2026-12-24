@@ -66,6 +66,13 @@ async function open(browser, config = {}) {
   return editor;
 }
 
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const PNG2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const figure = (width = 0, align = 'left') =>
+  `<figure class="rte-media" data-align="${align}" style="display: table; margin: 1em auto 1em 0;"><img src="${PNG}" alt="cat"${width ? ` width="${width}" height="${width}" style="width: ${width}px; height: auto;"` : ''}></figure>`;
+/** Without the looks that go with each element. */
+const plain = (html) => html.replace(/ (style|src|class|height|data-media-type)="[^"]*"/g, '');
+
 const checks = {
   async 'formats the selection and reports it'(b) {
     const e = await open(b);
@@ -307,39 +314,26 @@ const checks = {
     assert.equal((await e.state()).change?.text, 'two');
     return e;
   },
-  async 'adds a picture after the caret, and undoes it'(b) {
+  async 'adds a picture between the halves of the paragraph, and undoes it'(b) {
     const e = await open(b);
     await e.select(5, 5);
-    await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'A "cat"', width: 120.4 });
-    assert.equal(await e.html(), '<p>Hello<br><img src="https://page.test/a.png" alt="A &quot;cat&quot;" width="120"> world</p>');
+    await e.run('insertImage', { url: PNG, alt: 'A "cat"', width: 120.4, align: 'center', caption: 'Our cat' });
+    assert.equal(plain(await e.html()), '<p>Hello</p><figure data-align="center"><img alt="A &quot;cat&quot;" width="120"><figcaption>Our cat</figcaption></figure><p> world</p>');
     await e.page.keyboard.type('!');
-    // The editor shows pictures as blocks, where a browser drops a space at the start of the next line.
-    assert.match(await e.html(), /width="120">! ?world/);
+    assert.match(plain(await e.html()), /<\/figure><p>! ?world<\/p>/);
     await e.run('undo');
     await e.run('undo');
     assert.equal(await e.html(), '<p>Hello world</p>');
-    e.errors.length = 0; // The picture's address leads nowhere.
     return e;
   },
-  async 'adds pictures after one another, and to an empty document, without empty lines'(b) {
+  async 'keeps a picture as it is when the document is loaded again'(b) {
     const e = await open(b, { html: '' });
     await e.send({ type: 'focus' });
-    const image = (n) => `<img src="https://page.test/${n}.png" alt="">`;
-    await e.run('insertImage', { url: 'https://page.test/1.png', alt: '' });
-    await e.run('insertImage', { url: 'https://page.test/2.png', alt: '' });
-    assert.equal(await e.html(), `<p>${image(1)}${image(2)}</p>`);
-    e.errors.length = 0;
-    return e;
-  },
-  async 'keeps a picture when the document is loaded again'(b) {
-    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const e = await open(b);
-    await e.select(11, 11);
-    await e.run('insertImage', { url: png, alt: '' });
+    await e.run('insertImage', { url: PNG, alt: '', align: 'right', caption: 'Note' });
     const html = await e.html();
+    assert.equal(plain(html), '<figure data-align="right"><img alt=""><figcaption>Note</figcaption></figure><p><br></p>');
     await e.send({ type: 'setHTML', html });
     assert.equal(await e.html(), html);
-    assert.match(html, /<img src="data:image\/png/);
     return e;
   },
   async 'refuses a picture address that would not last or not be safe'(b) {
@@ -350,14 +344,185 @@ const checks = {
     assert.equal((await e.messages('error')).length, 5);
     return e;
   },
-  async 'tracks a picture as a suggestion'(b) {
-    const e = await open(b, { trackChanges: { author: 'Ana', enabled: true } });
+  async 'selects a picture by tap, changes it, and undoes each change'(b) {
+    const e = await open(b, { html: `<p>Above</p>${figure()}<p>Below</p>` });
+    await e.page.tap('.editora-content img');
+    let { image, focused } = await e.state();
+    assert.deepEqual({ ...image, focused }, { id: null, status: 'ready', progress: 1, url: null, alt: 'cat', caption: '', align: 'left', size: 'full', canMoveUp: true, canMoveDown: true, focused: false });
+    const start = plain(await e.html());
+    await e.run('updateImage', { size: 'medium' });
+    ({ image } = await e.state());
+    assert.equal(image.size, 'medium');
+    const width = await e.page.evaluate(() => document.querySelector('.editora-content img').getBoundingClientRect().width / document.querySelector('.editora-content').clientWidth);
+    assert.ok(Math.abs(width - 0.5) < 0.01, `half as wide: ${width}`);
+    await e.run('updateImage', { align: 'center', alt: 'A black cat', caption: 'Tom' });
+    assert.match(plain(await e.html()), /<figure data-align="center"><img alt="A black cat"[^>]*><figcaption>Tom<\/figcaption><\/figure>/);
+    ({ image } = await e.state());
+    assert.equal(image.caption, 'Tom');
+    await e.run('updateImage', { caption: '' });
+    assert.doesNotMatch(await e.html(), /figcaption/);
+    for (let i = 0; i < 3; i += 1) await e.run('undo');
+    assert.equal(plain(await e.html()), start);
+    return e;
+  },
+  async 'moves a picture past other blocks'(b) {
+    const e = await open(b, { html: `<p>One</p><ul><li>Two</li></ul>${figure()}` });
+    await e.page.tap('.editora-content img');
+    await e.run('moveImageUp');
+    assert.match(plain(await e.html()), /^<p>One<\/p><figure.*<\/figure><ul>/);
+    await e.run('moveImageUp');
+    assert.match(plain(await e.html()), /^<figure/);
+    let { image } = await e.state();
+    assert.equal(image.canMoveUp, false);
+    await e.run('moveImageDown');
+    await e.run('moveImageDown');
+    assert.match(plain(await e.html()), /<\/ul><figure.*<\/figure><p><br><\/p>$/);
+    ({ image } = await e.state());
+    assert.equal(image.canMoveDown, false);
+    return e;
+  },
+  async 'resizes a picture by its handle, as one step'(b) {
+    const e = await open(b, { html: `<p>One</p>${figure(200)}` });
+    await e.page.tap('.editora-content img');
+    const box = await e.page.locator('.image-handle').boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await e.page.mouse.move(x, y);
+    await e.page.mouse.down();
+    await e.page.mouse.move(x - 40, y - 10, { steps: 4 });
+    await e.page.mouse.move(x - 80, y - 10, { steps: 4 });
+    await e.page.mouse.up();
+    assert.match(await e.html(), /width="120"/);
+    assert.equal((await e.state()).image.size, null);
+    await e.run('undo');
+    assert.match(await e.html(), /width="200"/);
+    return e;
+  },
+  async 'deletes a picture, and selects it first when deleting beside it'(b) {
+    const e = await open(b, { html: `<p>One</p>${figure()}<p>Two</p>` });
+    await e.select(0, 0, '.editora-content p:last-child');
+    await e.page.keyboard.press('Backspace');
+    assert.match(await e.html(), /<figure/);
+    assert.equal((await e.state()).image?.alt, 'cat');
+    await e.run('removeImage');
+    assert.equal(await e.html(), '<p>One</p><p>Two</p>');
+    assert.equal((await e.state()).image, null);
+    await e.run('undo');
+    assert.match(await e.html(), /<figure/);
+    return e;
+  },
+  async 'shows a photo while it uploads, and swaps it for the stored one'(b) {
+    const e = await open(b);
     await e.select(5, 5);
-    await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'cat' });
-    assert.match(await e.html(), /data-track-change="insert"[^>]*><br><img/);
-    await e.run('rejectAllChanges');
+    await e.send({ type: 'addImages', images: [{ id: 'a', preview: PNG, width: 40, height: 20 }, { id: 'b', preview: null }] });
+    await e.page.waitForTimeout(80);
+    assert.equal(await e.page.locator('[data-rte-media-pending]').count(), 2);
+    assert.equal((await e.state()).uploading, 2);
+    // What is not stored yet is not in the text the app saves.
+    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
+    await e.page.tap('[data-rte-media-pending="a"]');
+    await e.send({ type: 'imageProgress', id: 'a', progress: 0.4 });
+    let state = await e.state();
+    assert.deepEqual([state.image.id, state.image.status, state.image.progress], ['a', 'uploading', 0.4]);
+    await e.send({ type: 'imageFailed', id: 'b' });
+    state = await e.state();
+    assert.equal(state.uploading, 1);
+    await e.send({ type: 'imageDone', id: 'a', url: PNG, alt: 'one' });
+    await e.page.waitForTimeout(150);
+    state = await e.state();
+    assert.deepEqual([state.image.status, state.image.alt, state.uploading], ['ready', 'one', 0]);
+    await e.page.tap('[data-rte-media-pending="b"]');
+    await e.run('removeImage');
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, 'b');
+    assert.equal(plain(await e.html()), '<p>Hello</p><figure data-align="left"><img alt="one"></figure><p> world</p>');
+    await e.run('undo');
     assert.equal(await e.html(), '<p>Hello world</p>');
-    e.errors.length = 0;
+    return e;
+  },
+  async 'leaves no trace of a photo whose upload is cancelled'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.send({ type: 'addImages', images: [{ id: 'a', preview: PNG }] });
+    await e.page.waitForTimeout(60);
+    await e.page.tap('[data-rte-media-pending]');
+    await e.run('removeImage');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'keeps what is typed while a photo uploads'(b) {
+    const e = await open(b);
+    await e.select(11, 11);
+    await e.send({ type: 'addImages', images: [{ id: 'a', preview: PNG }] });
+    await e.page.waitForTimeout(60);
+    await e.page.keyboard.type('More');
+    await e.send({ type: 'imageDone', id: 'a', url: PNG, alt: '' });
+    await e.page.waitForTimeout(150);
+    assert.equal(plain(await e.html()), '<p>Hello world</p><figure data-align="left"><img alt=""></figure><p>More</p>');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p><p>More</p>');
+    return e;
+  },
+  async 'makes a photo smaller when it is kept in the document'(b) {
+    const e = await open(b);
+    const big = await e.page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 3200, height: 1600 });
+      canvas.getContext('2d').fillRect(0, 0, 3200, 1600);
+      return canvas.toDataURL('image/jpeg');
+    });
+    await e.select(11, 11);
+    await e.send({ type: 'addImages', images: [{ id: 'a', preview: big, width: 3200, height: 1600 }] });
+    await e.send({ type: 'imageDone', id: 'a', url: null, alt: 'big' });
+    await e.page.waitForFunction(() => document.querySelector('.editora-content img')?.naturalWidth);
+    assert.deepEqual(await e.page.evaluate(() => { const i = document.querySelector('.editora-content img'); return [i.naturalWidth, i.naturalHeight]; }), [1600, 800]);
+    return e;
+  },
+  async 'replaces a photo and keeps its size and side'(b) {
+    const e = await open(b, { html: figure(120, 'right') });
+    await e.page.tap('.editora-content img');
+    await e.send({ type: 'replaceImage', url: PNG2, data: null, alt: 'dog' });
+    await e.page.waitForTimeout(150);
+    const html = await e.html();
+    assert.ok(html.includes(PNG2));
+    assert.match(plain(html), /<figure data-align="right"><img alt="dog" width="120"/);
+    return e;
+  },
+  async 'gives a picture in a line of text a place of its own when it is aligned'(b) {
+    const e = await open(b, { html: `<p>One<img src="${PNG}" alt="cat" width="60">two</p>` });
+    await e.page.tap('.editora-content img');
+    await e.run('updateImage', { align: 'center' });
+    assert.match(plain(await e.html()), /^<p>One<\/p><figure data-align="center"><img[^>]*><\/figure><p>two<\/p>$/);
+    return e;
+  },
+  async 'hands a pasted picture to the app'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.page.evaluate(async (url) => {
+      const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+      document.querySelector('.editora-content p').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, PNG);
+    await e.page.waitForTimeout(150);
+    const [{ image }] = await e.messages('imagePasted');
+    assert.deepEqual([image.mimeType, image.fileName, image.width, image.uri], ['image/png', 'shot.png', 1, PNG]);
+    return e;
+  },
+  async 'tracks a picture that is added, and one that is deleted'(b) {
+    const e = await open(b, { trackChanges: { author: 'Ana', enabled: true }, html: `<p>Hello world</p>${figure()}<p>End</p>` });
+    const start = plain(await e.html());
+    await e.select(5, 5);
+    await e.run('insertImage', { url: PNG, alt: 'new' });
+    assert.ok((await e.state()).changeCount > 0);
+    await e.run('rejectAllChanges');
+    assert.equal(plain(await e.html()), start);
+    await e.page.tap('.editora-content img');
+    await e.run('removeImage');
+    assert.match(await e.html(), /alt="cat"/);
+    await e.run('rejectAllChanges');
+    assert.equal(plain(await e.html()), start);
+    await e.page.tap('.editora-content img');
+    await e.run('removeImage');
+    await e.run('acceptAllChanges');
+    assert.equal(await e.html(), '<p>Hello world</p><p>End</p>');
     return e;
   },
   async 'indents and outdents a list item'(b) {

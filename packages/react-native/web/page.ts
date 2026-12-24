@@ -14,8 +14,9 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { FromPage, PageConfig, PageOptions, ToPage } from '../src/protocol';
-import { runCommand } from './commands';
+import type { FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, ToPage } from '../src/protocol';
+import { report, runCommand } from './commands';
+import { Images } from './images';
 import { cleanPastes } from './paste';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
@@ -50,6 +51,7 @@ const EMPTY = '<p><br></p>';
 const ownStyles = document.createElement('style');
 
 let editor: RichTextEditorElement | null = null;
+let images: Images | null = null;
 /** The last selection in the text. Focus moving to a native field drops the live one. */
 let savedRange: Range | null = null;
 /** The change the user tapped: the caret can land outside it. */
@@ -84,7 +86,7 @@ function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = formats.applyTo(readState(content, savedRange, tappedChange));
+  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange)), image: images?.state() ?? null, uploading: images?.uploading ?? 0 };
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -241,6 +243,13 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'click',
     (event) => {
       const target = event.target as Element | null;
+      if (images?.tap(target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        tappedChange = null;
+        queueState();
+        return;
+      }
       const link = target?.closest?.('a[href]');
       if (link) {
         // The page must never navigate away from the editor. A tap while editing places the caret.
@@ -300,6 +309,13 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
+      images = new Images(content, {
+        post,
+        changed: queueState,
+        record: (before, after) => report(content, before, after),
+        caret: () => savedRange,
+      });
+      images.tidy();
       watch(content, config);
       post({ type: 'ready' });
       sendState();
@@ -329,6 +345,15 @@ async function init(config: PageConfig): Promise<void> {
   document.body.appendChild(element);
 }
 
+function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
+  if (name === 'insertImage') images!.insert(value as ImageValue);
+  else if (name === 'updateImage') images!.update(value as ImageUpdate);
+  else if (name === 'removeImage') images!.remove();
+  else if (name === 'moveImageUp') images!.move(-1);
+  else if (name === 'moveImageDown') images!.move(1);
+  else images!.select(null);
+}
+
 function handle(message: ToPage): void {
   if (message.type === 'init') {
     void init(message.config).catch((error) => post({ type: 'error', message: String(error?.message ?? error) }));
@@ -337,7 +362,36 @@ function handle(message: ToPage): void {
   const content = contentOf();
   if (!editor || !content) return;
   switch (message.type) {
+    case 'addImages':
+      images!.add(message.images);
+      showPlaceholder(content);
+      queueState();
+      break;
+    case 'imageProgress':
+      images!.progress(message.id, message.progress);
+      break;
+    case 'imageFailed':
+      images!.fail(message.id);
+      break;
+    case 'imageDone': {
+      const { id } = message;
+      images!.finish(id, message.url, message.alt).catch((error: Error) => {
+        images!.fail(id);
+        post({ type: 'error', message: error.message });
+      });
+      break;
+    }
+    case 'replaceImage':
+      void images!.replace(message.url, message.data, message.alt).catch((error: Error) => post({ type: 'error', message: error.message }));
+      break;
     case 'command':
+      if (/Image/.test(message.name)) {
+        runImageCommand(message);
+        showPlaceholder(content);
+        queueFollow();
+        break;
+      }
+      images!.select(null);
       restoreSelection(content);
       if (isInlineFormat(message.name)) formats.press(message.name);
       else {
@@ -354,6 +408,7 @@ function handle(message: ToPage): void {
       tappedChange = null;
       formats.clear();
       editor.setContent(message.html || EMPTY);
+      images!.tidy();
       showPlaceholder(content);
       queueState();
       break;
@@ -365,6 +420,7 @@ function handle(message: ToPage): void {
       queueState();
       break;
     case 'focus': {
+      images!.select(null);
       // Focusing puts the caret at the start of the text.
       const hadFocus = document.activeElement === content;
       content.focus({ preventScroll: true });

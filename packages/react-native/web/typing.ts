@@ -99,7 +99,7 @@ export class TypingFormats {
   }
 
   /** What the toolbar shows: the choice made, over what the browser reports. */
-  applyTo(state: EditorState): EditorState {
+  applyTo<T extends Partial<EditorState>>(state: T): T {
     return this.wanted.size ? { ...state, ...Object.fromEntries(this.wanted) } : state;
   }
 

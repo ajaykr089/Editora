@@ -1,4 +1,5 @@
 /** The messages between the native side and the editor page inside the WebView. Both sides import this file. */
+import type { PickedImage } from './images';
 
 export type BlockType =
   | 'paragraph'
@@ -26,6 +27,11 @@ export type EditorCommand =
   | 'outdent'
   | 'blockquote'
   | 'insertImage'
+  | 'updateImage'
+  | 'removeImage'
+  | 'moveImageUp'
+  | 'moveImageDown'
+  | 'deselectImage'
   | 'setLink'
   | 'removeLink'
   | 'undo'
@@ -51,6 +57,46 @@ export interface ImageValue {
   alt: string;
   /** In pixels. A picture is never wider than the editor. */
   width?: number;
+  align?: ImageAlign;
+  caption?: string;
+}
+
+export type ImageAlign = 'left' | 'center' | 'right';
+/** Shares of the editor's width, or as wide as the picture is and the editor allows. */
+export type ImageSize = 'small' | 'medium' | 'large' | 'full';
+
+/** Changes to the selected picture. An empty `caption` takes it away. */
+export interface ImageUpdate {
+  url?: string;
+  alt?: string;
+  align?: ImageAlign;
+  size?: ImageSize;
+  caption?: string;
+}
+
+/** The picture the user tapped. */
+export interface ImageState {
+  /** Of a photo that is not stored yet: for `editor.retryImage(id)`. */
+  id: string | null;
+  status: 'ready' | 'uploading' | 'failed';
+  /** From 0 to 1. */
+  progress: number;
+  /** null while it uploads, and for a picture that is in the document itself. */
+  url: string | null;
+  alt: string;
+  caption: string;
+  align: ImageAlign;
+  /** null for a width set by hand. */
+  size: ImageSize | null;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+}
+
+export interface NewImage {
+  id: string;
+  preview: string | null;
+  width?: number;
+  height?: number;
 }
 
 /** The suggested change the caret is on. */
@@ -80,6 +126,10 @@ export interface EditorState {
   /** How many suggestions the document holds. */
   changeCount: number;
   change: TrackedChange | null;
+  /** The picture that is selected. */
+  image: ImageState | null;
+  /** How many photos are being stored. Wait for 0 before you close the editor: they are not in the HTML yet. */
+  uploading: number;
 }
 
 export const INITIAL_STATE: EditorState = {
@@ -97,6 +147,8 @@ export const INITIAL_STATE: EditorState = {
   trackChanges: false,
   changeCount: 0,
   change: null,
+  image: null,
+  uploading: 0,
 };
 
 export interface TrackChangesOptions {
@@ -127,13 +179,18 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | ImageValue;
+export type CommandValue = LinkValue | ImageValue | ImageUpdate;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }
   | { type: 'command'; name: EditorCommand; value?: CommandValue }
   | { type: 'setHTML'; html: string }
   | { type: 'getHTML'; id: number }
+  | { type: 'addImages'; images: NewImage[] }
+  | { type: 'imageProgress'; id: string; progress: number }
+  | { type: 'imageDone'; id: string; url: string | null; alt: string }
+  | { type: 'imageFailed'; id: string }
+  | { type: 'replaceImage'; url: string | null; data: string | null; alt: string }
   | { type: 'configure'; options: Partial<PageOptions> }
   | { type: 'focus' }
   | { type: 'blur' };
@@ -147,6 +204,8 @@ export type FromPage =
   | { type: 'html'; id: number; html: string }
   | { type: 'height'; height: number }
   | { type: 'link'; url: string }
+  | { type: 'imageCancelled'; id: string }
+  | { type: 'imagePasted'; image: PickedImage }
   | { type: 'error'; message: string };
 
 export function parseFromPage(data: unknown): FromPage | null {

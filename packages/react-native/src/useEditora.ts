@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 import { EditorController, type EditorCallbacks } from './controller';
+import type { ImageOptions } from './images';
 import type { EditorState, TrackChangesOptions } from './protocol';
 
 export interface EditoraOptions extends EditorCallbacks {
@@ -12,6 +13,8 @@ export interface EditoraOptions extends EditorCallbacks {
   theme?: 'light' | 'dark' | 'auto';
   /** CSS for the document, for example `.editora-content { font-family: Georgia; }`. */
   contentCSS?: string;
+  /** Photos: how the user picks them and where they are stored. The toolbar then has a button for them. */
+  images?: ImageOptions;
   /** Turns the track changes feature on. Read once, when the editor starts. */
   trackChanges?: TrackChangesOptions;
 }
@@ -27,6 +30,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
   useEffect(() => {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
   }, [editor, onChange, onReady, onLinkPress, onError]);
+  useEffect(() => editor.setImages(options.images));
   useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);
   return editor;
 }

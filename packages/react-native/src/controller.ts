@@ -1,3 +1,4 @@
+import { ImageUploads, type ImageOptions, type PickedImage } from './images';
 import {
   INITIAL_STATE,
   scriptFor,
@@ -5,6 +6,7 @@ import {
   type CommandValue,
   type EditorState,
   type FromPage,
+  type ImageUpdate,
   type ImageValue,
   type LinkValue,
   type PageConfig,
@@ -49,6 +51,11 @@ function difference(current: PageOptions, options: Partial<PageOptions>): Partia
 /** One editor: its state, its commands, and the messages to and from the page that runs it. */
 export class EditorController {
   callbacks: EditorCallbacks = {};
+  private images = new ImageUploads({
+    send: (message) => this.send(message),
+    error: (message) => this.callbacks.onError?.(message),
+    changed: () => this.notify(),
+  });
   private page: PageHandle | null = null;
   private ready = false;
   private state = INITIAL_STATE;
@@ -81,10 +88,42 @@ export class EditorController {
   /** Runs a command on the current selection, which a tap on a native button does not lose. */
   run(name: 'setLink', value: LinkValue): void;
   run(name: 'insertImage', value: ImageValue): void;
-  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage'>): void;
+  run(name: 'updateImage', value: ImageUpdate): void;
+  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage'>): void;
   run(name: EditorCommand, value?: CommandValue): void {
     this.send({ type: 'command', name, value });
   }
+
+  /** Lets the user pick photos, with the `images.pick` you gave, and adds them at the caret. */
+  addImages(): Promise<void> {
+    return this.images.add();
+  }
+
+  /** Adds photos you already have, for example from your own camera screen. They are uploaded like picked ones. */
+  addPickedImages(images: PickedImage[]): void {
+    this.images.start(images);
+  }
+
+  /** Lets the user pick a photo to take the place of the selected one. */
+  replaceImage(): Promise<void> {
+    return this.images.replace();
+  }
+
+  /** Tries a photo again that could not be stored: `state.image.id`. */
+  retryImage(id: string): void {
+    this.images.retry(id);
+  }
+
+  /** @internal */
+  setImages(options: ImageOptions | undefined): void {
+    const had = this.hasImages();
+    this.images.options = options;
+    if (had !== this.hasImages()) this.notify();
+  }
+
+  hasImages = (): boolean => !!this.images.options;
+  /** How far the photo that replaces the selected one is, or null. */
+  getReplacing = (): number | null => this.images.replacing;
 
   /** The current HTML, with nothing still waiting to be reported. An empty document is ''. */
   getHTML(): Promise<string> {
@@ -145,8 +184,9 @@ export class EditorController {
     this.ready = false;
     this.started = null;
     clearTimeout(this.startTimer);
-    if (this.state.focused) {
-      this.state = { ...this.state, focused: false };
+    this.images.stop();
+    if (this.state.focused || this.state.image || this.state.uploading) {
+      this.state = { ...this.state, focused: false, image: null, uploading: 0 };
       this.notify();
     }
     this.replies.forEach(({ reject, timer }) => {
@@ -196,6 +236,13 @@ export class EditorController {
         reply.resolve(message.html);
         break;
       }
+      case 'imageCancelled':
+        this.images.cancelled(message.id);
+        break;
+      case 'imagePasted':
+        // Without `images`, the app has nowhere to keep one.
+        if (this.hasImages()) this.images.start([message.image]);
+        break;
       case 'link':
         this.callbacks.onLinkPress?.(message.url);
         break;

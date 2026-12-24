@@ -41,6 +41,81 @@ editora-editor.editora-editor,
   max-width: 100%;
   height: auto;
 }
+.editora-content figure.rte-media {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A photo on its way: itself, paler, with how far it is. None of it is in the document's HTML. */
+.editora-content [data-rte-media-pending] {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 60vh;
+  margin: 1em 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.2) center / contain no-repeat;
+}
+.editora-content [data-rte-media-pending]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.editora-content [data-rte-media-pending]::after {
+  content: '';
+  position: absolute;
+  inset: auto 16px 16px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(#fff, #fff) left / var(--progress, 0%) 100% no-repeat rgba(255, 255, 255, 0.35);
+}
+.editora-content [data-rte-media-pending].failed::before {
+  background: rgba(127, 29, 29, 0.6);
+}
+.editora-content [data-rte-media-pending].failed::after {
+  content: '!';
+  inset: 50% auto auto 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #b91c1c;
+  font: 700 26px / 44px system-ui;
+  text-align: center;
+}
+.image-frame {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  border: 2px solid #2563eb;
+  border-radius: 2px;
+  pointer-events: none;
+}
+/* Larger than it looks: a finger needs 44 pixels. */
+.image-handle {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  pointer-events: auto;
+}
+.image-handle::after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.image-frame[hidden],
+.image-handle[hidden] {
+  display: none;
+}
 /* A wide table scrolls by itself, not the whole page. */
 .editora-content table {
   display: block;

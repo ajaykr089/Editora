@@ -13,6 +13,8 @@ const NAMES = {
   undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline', strikethrough: 'strikethrough',
   heading1: 'heading-1', heading2: 'heading-2', heading3: 'heading-3', bulletList: 'list-unordered', orderedList: 'list-ordered',
   indent: 'indent', outdent: 'outdent', blockquote: 'quote', link: 'link', image: 'image', trackChanges: 'pencil',
+  replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
+  moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
   hideKeyboard: 'keyboard', previous: 'chevron-left', next: 'chevron-right',
 };
 

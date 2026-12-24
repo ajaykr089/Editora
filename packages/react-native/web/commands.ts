@@ -1,5 +1,5 @@
 import { normalizeLinkUrl } from '../../plugins/link/src/LinkPlugin.native';
-import type { CommandValue, EditorCommand, ImageValue, LinkValue } from '../src/protocol';
+import type { CommandValue, EditorCommand, LinkValue } from '../src/protocol';
 import { changeAt } from './state';
 
 interface Editor {
@@ -36,9 +36,6 @@ export function runCommand(
   switch (name) {
     case 'setLink':
       if (value) setLink(content, value as LinkValue);
-      return;
-    case 'insertImage':
-      if (value) insertImage(content, value as ImageValue);
       return;
     case 'indent':
     case 'outdent':
@@ -95,34 +92,7 @@ function setLink(content: HTMLElement, { url, text }: LinkValue): void {
   report(content, before);
 }
 
-function insertImage(content: HTMLElement, { url, alt, width }: ImageValue): void {
-  if (content.contentEditable !== 'true') return;
-  // What the editor keeps when the document is loaded again.
-  if (!/^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|avif);)/i.test(url)) throw new Error('A picture needs an https: address, or a data:image one.');
-  const range = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null;
-  if (!range) return;
-  const htmlBefore = content.innerHTML;
-  const image = document.createElement('img');
-  image.src = url;
-  image.alt = alt;
-  if (width && width > 0) image.setAttribute('width', String(Math.round(width)));
-  // The selection stays: a picture is added after it.
-  range.collapse(false);
-  // The picture is on a line of its own anyway. The <br> says so to the iPhone's keyboard, which otherwise takes the word
-  // before the picture and what is typed after it for one word, and replaces both, and the picture, to correct it.
-  const line = document.createRange();
-  line.selectNodeContents((elementOf(range.startContainer)?.closest(BLOCKS) as HTMLElement | null) ?? content);
-  line.setEnd(range.startContainer, range.startOffset);
-  const before = line.cloneContents();
-  const onItsOwn = !before.textContent!.replace(/[\u200B\uFEFF]/g, '') || /^(BR|IMG)$/.test(before.lastElementChild?.nodeName ?? '') && !before.lastChild!.textContent;
-  insertAtCaret(content, range, image, onItsOwn ? undefined : document.createElement('br'));
-  report(content, htmlBefore);
-}
-
-const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, td, th, pre, blockquote, div';
-const elementOf = (node: Node): Element | null => (node.nodeType === 1 ? (node as Element) : node.parentElement);
-
-function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement, lead?: HTMLElement): void {
+function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement): void {
   // Focusing an empty document can leave the caret beside its paragraph instead of in it.
   if (range.startContainer === content && content.lastElementChild) {
     range.selectNodeContents(content.lastElementChild);
@@ -130,7 +100,6 @@ function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement, le
   }
   const parent = range.startContainer as Element;
   range.insertNode(node);
-  if (lead) node.before(lead);
   // An empty paragraph holds a <br>, which would leave a blank line.
   if (parent.childNodes.length === 2) parent.querySelector?.(':scope > br')?.remove();
   range.setStartAfter(node);
@@ -141,7 +110,7 @@ function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement, le
 }
 
 /** Undo and track changes both work from this. */
-function report(content: HTMLElement, before: string): void {
-  (window as any).execEditorCommand?.('recordDomTransaction', content, before);
+export function report(content: HTMLElement, before: string, after?: string): void {
+  (window as any).execEditorCommand?.('recordDomTransaction', content, before, ...(after === undefined ? [] : [after]));
   content.dispatchEvent(new InputEvent('input', { bubbles: true }));
 }

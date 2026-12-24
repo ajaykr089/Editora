@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
-import type { EditorCommand, EditorState, TrackedChange } from './protocol';
+import type { EditorCommand, EditorState, ImageSize, ImageState, TrackedChange } from './protocol';
 import { useEditorState, useEditorTheme } from './useEditora';
 
 // Made once: a new source object would load the picture again on every render.
@@ -44,7 +44,7 @@ export interface CustomToolbarItem {
 
 interface ItemSpec {
   icon?: keyof typeof ICONS;
-  command?: Exclude<EditorCommand, 'setLink' | 'insertImage'>;
+  command?: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage'>;
   active?: (state: EditorState) => boolean;
   /** Out of place where the caret is. */
   disabled?: (state: EditorState) => boolean;
@@ -73,7 +73,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   hideKeyboard: { icon: 'hideKeyboard' },
 };
 
-/** `image` shows when the toolbar has an `onImagePress`, `hideKeyboard` while the keyboard is open. */
+/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'bulletList', 'orderedList',
   'indent', 'outdent', 'blockquote', 'link', 'image', 'clearFormatting', 'hideKeyboard',
@@ -177,12 +177,135 @@ function Bar({ colors, children }: { colors: BarColors; children: ReactNode }) {
   return <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
 }
 
+export interface ImageLabels {
+  replace: string;
+  small: string;
+  medium: string;
+  large: string;
+  full: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  describe: string;
+  describePlaceholder: string;
+  caption: string;
+  captionPlaceholder: string;
+  moveUp: string;
+  moveDown: string;
+  remove: string;
+  done: string;
+  uploading: (percent: number) => string;
+  failed: string;
+  retry: string;
+}
+
+const IMAGE_LABELS: ImageLabels = {
+  replace: 'Replace',
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+  full: 'Full width',
+  alignLeft: 'Align left',
+  alignCenter: 'Center',
+  alignRight: 'Align right',
+  describe: 'Description',
+  describePlaceholder: 'What the picture shows',
+  caption: 'Caption',
+  captionPlaceholder: 'Shown under the picture',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  remove: 'Delete picture',
+  done: 'Done',
+  uploading: (percent) => `Uploading ${percent}%`,
+  failed: 'Not uploaded',
+  retry: 'Try again',
+};
+
+const SIZES: Array<[ImageSize, string]> = [['small', 'S'], ['medium', 'M'], ['large', 'L'], ['full', 'Full']];
+
+/** Stands in for the toolbar while a picture is selected. */
+function ImageBar({ editor, image, colors, labels }: { editor: EditorController; image: ImageState; colors: BarColors; labels?: Partial<ImageLabels> }) {
+  const text = { ...IMAGE_LABELS, ...labels };
+  const replacing = useSyncExternalStore(editor.subscribe, editor.getReplacing, editor.getReplacing);
+  const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
+  const [writing, setWriting] = useState<'alt' | 'caption' | null>(null);
+  const [value, setValue] = useState('');
+  const { id } = image;
+
+  if (id) {
+    const failed = image.status === 'failed';
+    return (
+      <Bar colors={colors}>
+        <View style={styles.summary} accessible accessibilityLiveRegion="polite">
+          <Text style={{ color: colors.text }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {failed ? text.failed : text.uploading(Math.round(image.progress * 100))}
+          </Text>
+        </View>
+        {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryImage(id)}>{text.retry}</Button> : null}
+        <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
+        <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
+      </Bar>
+    );
+  }
+
+  if (writing) {
+    const save = () => {
+      editor.run('updateImage', writing === 'alt' ? { alt: value.trim() } : { caption: value.trim() });
+      setWriting(null);
+    };
+    return (
+      <Bar colors={colors}>
+        <TextInput
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+          value={value}
+          onChangeText={setValue}
+          onSubmitEditing={save}
+          placeholder={writing === 'alt' ? text.describePlaceholder : text.captionPlaceholder}
+          placeholderTextColor={colors.mutedText}
+          autoFocus
+          returnKeyType="done"
+          accessibilityLabel={writing === 'alt' ? text.describe : text.caption}
+        />
+        <Button label={text.done} colors={colors} active onPress={save}>{text.done}</Button>
+      </Bar>
+    );
+  }
+
+  const write = (what: 'alt' | 'caption') => {
+    setValue(image[what]);
+    setWriting(what);
+  };
+  return (
+    <Bar colors={colors}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        {replacing !== null ? (
+          <Text style={[styles.text, { color: colors.mutedText, paddingHorizontal: 10 }]} maxFontSizeMultiplier={1.4}>{text.uploading(Math.round(replacing * 100))}</Text>
+        ) : canPick ? (
+          <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceImage()} />
+        ) : null}
+        {SIZES.map(([size, short]) => (
+          <Button key={size} label={text[size]} colors={colors} active={image.size === size} onPress={() => editor.run('updateImage', { size })}>{short}</Button>
+        ))}
+        <Button label={text.alignLeft} icon="alignLeft" colors={colors} active={image.align === 'left'} onPress={() => editor.run('updateImage', { align: 'left' })} />
+        <Button label={text.alignCenter} icon="alignCenter" colors={colors} active={image.align === 'center'} onPress={() => editor.run('updateImage', { align: 'center' })} />
+        <Button label={text.alignRight} icon="alignRight" colors={colors} active={image.align === 'right'} onPress={() => editor.run('updateImage', { align: 'right' })} />
+        <Button label={text.describe} colors={colors} active={!!image.alt} onPress={() => write('alt')}>{text.describe}</Button>
+        <Button label={text.caption} colors={colors} active={!!image.caption} onPress={() => write('caption')}>{text.caption}</Button>
+        <Button label={text.moveUp} icon="moveUp" colors={colors} disabled={!image.canMoveUp} onPress={() => editor.run('moveImageUp')} />
+        <Button label={text.moveDown} icon="moveDown" colors={colors} disabled={!image.canMoveDown} onPress={() => editor.run('moveImageDown')} />
+        <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
+      </ScrollView>
+      <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
+    </Bar>
+  );
+}
+
 export interface EditoraToolbarProps extends BarProps {
   items?: Array<ToolbarItem | CustomToolbarItem>;
-  /** Let the user pick a picture here, then insert it: `editor.run('insertImage', { url, alt })`. */
+  /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels>;
 }
 
 /** A row of formatting buttons, to sit right above the keyboard. */
@@ -190,6 +313,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
   const state = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...TOOLBAR_LABELS, ...labels };
+  const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
 
@@ -202,6 +326,8 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
     if (url.trim()) editor.run('setLink', { url: url.trim() });
     else if (state.link !== null) editor.run('removeLink');
   };
+
+  if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
 
   if (linking) {
     return (
@@ -229,7 +355,10 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
   const press = (name: ToolbarItem) => {
     const { command } = ITEMS[name];
     if (command) editor.run(command);
-    else if (name === 'image') onImagePress?.();
+    else if (name === 'image') {
+      if (onImagePress) onImagePress();
+      else void editor.addImages();
+    }
     else if (name === 'hideKeyboard') editor.blur();
     else {
       setUrl(state.link ?? '');
@@ -249,7 +378,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
       {name === 'clearFormatting' ? 'Tx' : null}
     </Button>
   );
-  const shown = items.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress));
+  const shown = items.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick));
 
   return (
     <Bar colors={colors}>
