@@ -21,6 +21,8 @@ interface DomHistoryEntry {
   updatedAt?: number;
   /** A closed entry is never extended: a word boundary, a click, a caret key, undo or redo ended it. */
   closed?: boolean;
+  /** The newest change in it came from an input method, in the middle of a word. */
+  composing?: boolean;
 }
 
 /** Details the host passes with a transaction so keystrokes can be grouped into one undo step. */
@@ -31,6 +33,8 @@ export interface DomTransactionOptions {
   data?: string | null;
   /** False when text was selected as the key was pressed: typing over it, or deleting it, is not a plain keystroke. */
   selectionCollapsed?: boolean;
+  /** True for a word an input method composed, reported whole once it is finished: the letters were reported before. */
+  composed?: boolean;
 }
 
 interface EditorHistoryState {
@@ -635,6 +639,13 @@ export const recordDomTransaction = (
   // both log the same change (browsers that fire beforeinput for execCommand).
   // Ignore the repeat so one action never needs two Undo clicks.
   const state = getEditorHistoryState(editor);
+  if (options?.composed) {
+    // The steps of its letters lead from where the word began: one step for the word takes their place.
+    const typed = (step?: DomHistoryEntry) => step?.group || step?.composing;
+    let first = state.undoStack.length - 1;
+    while (typed(state.undoStack[first]) && state.undoStack[first].beforeHTML !== beforeHTML) first--;
+    if (typed(state.undoStack[first])) state.undoStack.length = first;
+  }
   const topEntry = state.undoStack[state.undoStack.length - 1];
   if (topEntry && topEntry.beforeHTML === beforeHTML && topEntry.afterHTML === finalAfter) {
     return false;
@@ -663,7 +674,10 @@ export const recordDomTransaction = (
   // Only a keystroke that really is one joins a run. Typing over a selection, or deleting a selection, is reported
   // as insertText or deleteContentBackward like any other keystroke, but it is an edit of its own: the host says
   // when a selection was involved (a host that says nothing is taken to be reporting plain keystrokes).
-  const group = options?.selectionCollapsed === false ? null : typingGroupOf(options?.inputType);
+  // An input method selects the word it is composing and writes it again with every letter: that is typing all the same.
+  const composing = options?.inputType === 'insertCompositionText';
+  const goesOn = composing && topEntry?.composing && topEntry.afterHTML === beforeHTML;
+  const group = options?.selectionCollapsed === false && !goesOn ? null : typingGroupOf(options?.inputType);
   // The data of a space or a line end is where a word ends: it joins the word before it, and the next key starts a new step.
   const endsWord = group === 'insert' && typeof options?.data === 'string' && /\s/.test(options.data);
 
@@ -672,7 +686,7 @@ export const recordDomTransaction = (
   if (
     group &&
     topEntry &&
-    topEntry.group === group &&
+    (topEntry.group === group || goesOn) &&
     !topEntry.closed &&
     topEntry.afterHTML === beforeHTML &&
     now - (topEntry.updatedAt ?? 0) <= TYPING_GROUP_PAUSE_MS &&
@@ -681,6 +695,7 @@ export const recordDomTransaction = (
     topEntry.afterHTML = finalAfter;
     topEntry.caret = caretPlace(editor);
     topEntry.updatedAt = now;
+    topEntry.composing = composing;
     if (endsWord) topEntry.closed = true;
     state.redoStack.length = 0;
     lastTouchedEditor = editor;
@@ -697,6 +712,7 @@ export const recordDomTransaction = (
     startedAt: now,
     updatedAt: now,
     closed: endsWord,
+    composing,
     undo: () => {
       if (!editor.isConnected) return;
       editor.innerHTML = entry.beforeHTML as string;

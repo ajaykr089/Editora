@@ -293,9 +293,11 @@ function dispatchEditorInput(editor: HTMLElement, inputType = 'insertText'): voi
 
 /** What a keystroke was, so the history plugin can make a run of typing one Undo step, as it does untracked. */
 interface KeystrokeInfo {
-  inputType: string;
+  inputType?: string;
   data?: string | null;
-  selectionCollapsed: boolean;
+  selectionCollapsed?: boolean;
+  /** A word an input method composed, now that it is finished: Undo takes it as one step. */
+  composed?: boolean;
 }
 
 function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string, keystroke?: KeystrokeInfo): void {
@@ -2321,12 +2323,12 @@ function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): voi
     if (flat.text === pending.before) return;
     const change = replacedSpan(pending.before, flat.text, caretFlatIndex(editor, flat));
     if (isWithinOwnInsertion(flat, change, pending.beforeHTML, state)) {
-      finalizeTrackedMutation(editor, pending.beforeHTML);
+      finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
     } else if (change.end > change.start || isInDeletion(flat, change.start)) {
       trackReplacement(editor, pending.beforeHTML, change, state);
     } else {
       markNativeInsertion(editor, pending.before, state);
-      finalizeTrackedMutation(editor, pending.beforeHTML);
+      finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
     }
   }, 0);
 }
@@ -2390,7 +2392,7 @@ function trackReplacement(editor: HTMLElement, beforeHTML: string, change: Repla
   });
   normalizeInsertMarkers(editor);
   normalizeDeleteMarkers(editor);
-  finalizeTrackedMutation(editor, beforeHTML);
+  finalizeTrackedMutation(editor, beforeHTML, { composed: true });
 }
 
 function resolveEditorForEventTarget(target: EventTarget | null): HTMLElement | null {

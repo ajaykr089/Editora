@@ -1164,6 +1164,26 @@ const TRACKING = { trackChanges: { author: 'Me', enabled: true } };
 const bare = (html) => html.replace(/ (data-track-(time|author|change|group|before)|class|contenteditable)="[^"]*"/g, '');
 
 const chromiumChecks = {
+  async 'takes back a word from a phone keyboard with one Undo'(b) {
+    const e = await open(b, { html: '<p>Shop</p>', ...TRACKING });
+    const { compose, commit } = await keyboard(e);
+    await e.cell('Shop', 4);
+    await commit(' ');
+    for (const part of ['m', 'mi', 'mil', 'milk']) {
+      await compose(part);
+      // Slower than what is taken for one run of typing.
+      await e.page.waitForTimeout(1050);
+    }
+    await commit('milk');
+    const plain = async () => (await e.html()).replace(/&nbsp;/g, ' ').replace(/<\/?span[^>]*>/g, '');
+    assert.equal(await plain(), '<p>Shop milk</p>');
+    await e.run('undo');
+    assert.equal((await plain()).replace(' <', '<'), '<p>Shop</p>');
+    await e.run('undo');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Shop</p>');
+    return e;
+  },
   async 'tracks words a phone keyboard composes, as one insertion'(b) {
     const e = await open(b, TRACKING);
     await e.select(11, 11);
