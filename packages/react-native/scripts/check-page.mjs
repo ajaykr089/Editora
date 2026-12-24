@@ -368,6 +368,80 @@ const chromiumChecks = {
       await e.close();
     }
   },
+  async 'starts a line with a space after a word and Enter together'(b) {
+    const e = await open(b, TRACKING);
+    await e.select(11, 11);
+    const { compose, commit } = await keyboard(e);
+    await commit(' ');
+    await compose('one');
+    await commit('one\n');
+    assert.equal((await e.state()).changeCount, 2);
+    await commit(' ');
+    await compose('two');
+    await commit('two');
+    assert.equal(bare(await e.html()), '<p>Hello world<span> one</span></p><p><span></span><span> two</span></p>');
+    return e;
+  },
+  async 'formats what is typed after a tap on a button, whatever the keyboard does'(b) {
+    const tags = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's, strike' };
+    const interruptions = {
+      none: async () => {},
+      'picks up the word before': async (e, { compose, commit }) => {
+        await compose('world', 6, 11);
+        await commit('world');
+      },
+      'closes and comes back': async (e) => {
+        await e.page.evaluate(() => document.activeElement.blur());
+        await e.select(11, 11);
+      },
+    };
+    for (const config of [{}, TRACKING]) {
+      for (const [name, tag] of Object.entries(tags)) {
+        for (const [what, interrupt] of Object.entries(interruptions)) {
+          const e = await open(b, config);
+          const keys = await keyboard(e);
+          const type = async (word) => {
+            for (let i = 1; i <= word.length; i += 1) await keys.compose(word.slice(0, i));
+            await keys.commit(word);
+          };
+          const about = `${name}, ${config === TRACKING ? 'tracked, ' : ''}keyboard: ${what}`;
+          await e.select(11, 11);
+          await e.run(name);
+          await interrupt(e, keys);
+          assert.equal((await e.state())[name], true, `${about}: lit before typing`);
+          await type('one');
+          await keys.commit(' ');
+          await type('two');
+          assert.equal((await e.state())[name], true, `${about}: lit after typing`);
+          await e.run(name);
+          await type('off');
+          assert.equal((await e.state())[name], false, `${about}: turned off`);
+          const parts = await e.page.evaluate((t) => {
+            const content = document.querySelector('.editora-content');
+            return [[...content.querySelectorAll(t)].map((node) => node.textContent).join(''), content.textContent];
+          }, tag);
+          assert.deepEqual(parts.map((text) => text.replace(/\u00a0/g, ' ')), ['one two', 'Hello worldone twooff'], about);
+          assert.deepEqual(e.errors, []);
+          await e.close();
+        }
+      }
+    }
+    const e = await open(b, TRACKING);
+    await e.select(11, 11);
+    await (await keyboard(e)).commit('new');
+    await e.select(0, 3, '.rte-track-insert');
+    await e.run('underline');
+    assert.equal(bare(await e.html()), '<p>Hello world<span><u>new</u></span></p>');
+    assert.equal((await e.state()).underline, true);
+    await e.run('underline');
+    assert.equal(bare(await e.html()), '<p>Hello world<span>new</span></p>');
+    // A caret put somewhere else starts afresh.
+    await e.select(11, 11);
+    await e.run('bold');
+    await e.select(2, 2);
+    assert.equal((await e.state()).bold, false);
+    return e;
+  },
   async 'does not touch a word the keyboard only picked up'(b) {
     const e = await open(b, TRACKING);
     await e.select(11, 11);

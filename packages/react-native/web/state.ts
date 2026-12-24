@@ -1,4 +1,5 @@
 import type { BlockType, EditorState, TrackedChange } from '../src/protocol';
+import { hasFormat } from './typing';
 
 export const TRACK_CHANGE_SELECTOR = '[data-track-change]';
 
@@ -18,14 +19,6 @@ function firstElement(range: Range): Element | null {
     if (next && range.intersectsNode(next)) return elementOf(next);
   }
   return elementOf(node);
-}
-
-function commandState(command: string): boolean {
-  try {
-    return document.queryCommandState(command);
-  } catch {
-    return false;
-  }
 }
 
 /** One entry per change: a command can mark several blocks, which are decided together. */
@@ -50,16 +43,16 @@ function pastBlankText(node: Node | null | undefined, step: 'nextSibling' | 'pre
 }
 
 /** The marker the selection is in or right next to. */
-export function changeAt(content: HTMLElement, range: Range | null, kind = TRACK_CHANGE_SELECTOR): HTMLElement | null {
+export function changeAt(content: HTMLElement, range: Range | null): HTMLElement | null {
   if (!range || !content.contains(range.commonAncestorContainer)) return null;
   const { startContainer: node, startOffset: offset } = range;
-  const inside = elementOf(node)?.closest<HTMLElement>(kind);
+  const inside = elementOf(node)?.closest<HTMLElement>(TRACK_CHANGE_SELECTOR);
   if (inside && content.contains(inside)) return inside;
   const text = node.nodeType === 3 ? (node as Text).data : null;
   const next = text === null ? node.childNodes[offset] : isBlank(text.slice(offset)) ? node.nextSibling : null;
   const previous = text === null ? node.childNodes[offset - 1] : isBlank(text.slice(0, offset)) ? node.previousSibling : null;
   const near = [pastBlankText(next, 'nextSibling'), pastBlankText(previous, 'previousSibling')];
-  return (near.find((item) => item?.nodeType === 1 && (item as Element).matches(kind)) as HTMLElement) ?? null;
+  return (near.find((item) => item?.nodeType === 1 && (item as Element).matches(TRACK_CHANGE_SELECTOR)) as HTMLElement) ?? null;
 }
 
 function describe(marker: HTMLElement): TrackedChange {
@@ -89,11 +82,10 @@ export function readState(
     focused: document.activeElement === content,
     empty: editor.value === '',
     // These also know what the next typed letter will be, which the document does not show yet.
-    bold: commandState('bold') && !(block && block.tagName !== 'PRE' && !within('strong, b')),
-    italic: commandState('italic'),
-    // Links and suggestions are drawn underlined or struck through; that is not the text's formatting.
-    underline: commandState('underline') && !((within('a') || changeAt(content, range, '.rte-track-insert')) && !within('u')),
-    strikethrough: commandState('strikeThrough') && !(changeAt(content, range, '.rte-track-delete') && !within('s, strike, del')),
+    bold: hasFormat('bold') && !(block && block.tagName !== 'PRE' && !within('strong, b')),
+    italic: hasFormat('italic'),
+    underline: hasFormat('underline'),
+    strikethrough: hasFormat('strikethrough'),
     block: (block && BLOCKS[block.tagName]) || 'paragraph',
     bulletList: list?.tagName === 'UL',
     orderedList: list?.tagName === 'OL',

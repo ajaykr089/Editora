@@ -18,6 +18,7 @@ import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.nat
 import type { FromPage, PageConfig, ToPage } from '../src/protocol';
 import { runCommand } from './commands';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
+import { isInlineFormat, TypingFormats } from './typing';
 
 const PLUGINS: Record<string, (config?: any) => any> = {
   history: HistoryPlugin,
@@ -63,11 +64,25 @@ let waiting: ToPage[] = [];
 
 const contentOf = () => editor?.querySelector<HTMLElement>('.editora-content') ?? null;
 
+const formats = new TypingFormats(contentOf, (name) => runCommand(editor!, contentOf()!, name, undefined, null));
+let settling: ReturnType<typeof setTimeout> | undefined;
+
+/** After track changes has marked the text, which it does a moment after a composition ends. */
+function settleFormats(): void {
+  clearTimeout(settling);
+  settling = setTimeout(() => {
+    // The next word has begun: changing the text under the keyboard makes it drop letters. Both are done at its end.
+    if (composing) return;
+    formats.settle();
+    queueState();
+  }, 10);
+}
+
 function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = readState(editor, content, savedRange, tappedChange);
+  const state = formats.applyTo(readState(editor, content, savedRange, tappedChange));
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -187,9 +202,12 @@ function watch(content: HTMLElement, config: PageConfig): void {
     const range = selection.getRangeAt(0);
     if (!content.contains(range.commonAncestorContainer)) return;
     savedRange = range.cloneRange();
+    if (!composing) formats.caretMoved();
     queueState();
   });
+  content.addEventListener('beforeinput', () => formats.typingStarted(), true);
   content.addEventListener('input', () => {
+    if (!composing) settleFormats();
     tappedChange = null;
     showPlaceholder(content);
     queueFollow();
@@ -200,12 +218,14 @@ function watch(content: HTMLElement, config: PageConfig): void {
   new MutationObserver(queueState).observe(content, { attributes: true, attributeFilter: ['data-track-changes'] });
   content.addEventListener('compositionstart', () => {
     composing = true;
+    formats.typingStarted();
   });
   content.addEventListener(
     'compositionend',
     (event) => {
       composing = false;
       followEnter(content, event.data);
+      settleFormats();
     },
     // Before track changes reads where the caret is.
     true,
@@ -293,7 +313,11 @@ function handle(message: ToPage): void {
   switch (message.type) {
     case 'command':
       restoreSelection(content);
-      runCommand(editor, content, message.name, message.value, tappedChange);
+      if (isInlineFormat(message.name)) formats.press(message.name);
+      else {
+        formats.clear();
+        runCommand(editor, content, message.name, message.value, tappedChange);
+      }
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
       showPlaceholder(content);
       // Commands move the selection without an event for it in every browser.
@@ -302,6 +326,7 @@ function handle(message: ToPage): void {
     case 'setHTML':
       savedRange = null;
       tappedChange = null;
+      formats.clear();
       editor.setContent(message.html || EMPTY);
       showPlaceholder(content);
       queueState();

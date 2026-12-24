@@ -51,6 +51,10 @@ editora-editor.editora-editor,
 .editora-theme-dark .editora-content[data-blank][data-placeholder]::before {
   color: #a1a1aa;
 }
+/* While the browser is asked for the text's own formatting (typing.ts). */
+.no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
+  text-decoration: none !important;
+}
 /* The native review bar stands in for the card a desktop page opens beside a change. */
 .rte-track-card {
   display: none !important;
