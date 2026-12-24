@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle": "expo export --platform ios --platform android --output-dir .expo/bundle"
   },
   "dependencies": {
     "expo": "~57.0.34",

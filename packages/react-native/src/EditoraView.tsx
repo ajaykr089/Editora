@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { WebView, type WebViewErrorEvent, type WebViewMessageEvent } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { EditorController } from './controller';
 import { EDITOR_PAGE } from './editorPage.generated';
 import { parseFromPage } from './protocol';
@@ -64,7 +64,7 @@ export function EditoraView({
           const message = parseFromPage(event.nativeEvent.data);
           if (message) editor.receive(message);
         }}
-        onError={(event: WebViewErrorEvent) => editor.receive({ type: 'error', message: event.nativeEvent.description })}
+        onError={(event: { nativeEvent: { description: string } }) => editor.receive({ type: 'error', message: event.nativeEvent.description })}
         // The system can end the page's process to free memory. Start again from the last text it reported.
         onContentProcessDidTerminate={restart}
         onRenderProcessGone={restart}

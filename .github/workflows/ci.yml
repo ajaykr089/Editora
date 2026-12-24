@@ -247,6 +247,46 @@ jobs:
           path: e2e-ui/playwright-report
           retention-days: 7
 
+  # The React Native package: the editor page in the engines of Android and iOS, and the example app, type-checked
+  # against the real React Native and bundled for both platforms.
+  react-native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Use Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            examples/react-native-expo/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and type-check the package
+        run: npm run build -w @editora/react-native && npm run typecheck -w @editora/react-native
+
+      - name: Test the native side
+        run: npm test -w @editora/react-native
+
+      - name: Install browsers
+        run: npx playwright-core install --with-deps chromium webkit
+
+      - name: Check the editor page in Chromium and WebKit
+        run: npm run check:page -w @editora/react-native
+
+      - name: Install the example app
+        run: npm ci --prefix examples/react-native-expo
+
+      - name: Type-check and bundle the example app
+        working-directory: examples/react-native-expo
+        env:
+          EXPO_NO_TELEMETRY: 1
+        run: npm run typecheck && npm run bundle
+
   # axe over every Storybook story, unthemed and with the real light theme.
   a11y-stories:
     # Pinned: Playwright 1.58 does not support ubuntu-latest (26.04) yet, and screenshot

@@ -45,7 +45,6 @@ declare module 'react-native' {
 declare module 'react-native-webview' {
   import type { Component } from 'react';
   export interface WebViewMessageEvent { nativeEvent: { data: string } }
-  export interface WebViewErrorEvent { nativeEvent: { description: string } }
   export class WebView extends Component<Record<string, unknown>> {
     injectJavaScript(script: string): void;
     requestFocus(): void;

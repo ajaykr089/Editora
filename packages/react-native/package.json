@@ -1,10 +1,26 @@
 {
   "name": "@editora/react-native",
   "version": "0.0.0",
-  "private": true,
-  "description": "Prototype: the Editora rich text editor for React Native and Expo, with a native toolbar and track changes.",
+  "description": "The Editora rich text editor for React Native and Expo: native toolbar, track changes with accept and reject, pictures, lists and links. HTML in and out, works offline.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "rich-text-editor",
+    "rich-text",
+    "wysiwyg",
+    "editor",
+    "track-changes",
+    "suggestions",
+    "html-editor",
+    "webview",
+    "ios",
+    "android",
+    "typescript"
+  ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
+  "homepage": "https://editorakit.dev",
   "repository": {
     "type": "git",
     "url": "https://github.com/ajaykr089/Editora.git",
@@ -12,21 +28,32 @@
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build:page": "node scripts/build-page.mjs",
+    "build:icons": "node scripts/build-icons.mjs",
     "build": "npm run build:page && tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.test.json",
+    "typecheck": "npm run build:page && tsc -p tsconfig.test.json",
+    "check:page": "npm run build:page && node scripts/check-page.mjs",
     "test": "vitest run",
     "clean": "rm -rf dist src/editorPage.generated.ts"
   },
   "peerDependencies": {
     "react": ">=18",
-    "react-native": ">=0.74",
-    "react-native-webview": ">=13"
+    "react-native": ">=0.76",
+    "react-native-webview": ">=13.12"
   },
   "peerDependenciesMeta": {
     "react-native": {
@@ -37,9 +64,15 @@
     }
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.2",
     "jsdom": "^22.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.0.0",
     "vite": "^7.3.1",
     "vitest": "^1.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
