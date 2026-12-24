@@ -279,7 +279,7 @@ function configure(content: HTMLElement, { editable, placeholder, theme, label, 
     ownStyles.textContent = css;
     document.head.append(ownStyles);
   }
-  if (fontScale) document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(fontScale * 100)}%`);
+  if (fontScale) document.documentElement.style.setProperty('--editora-text-scale', String(fontScale));
 }
 
 async function init(config: PageConfig): Promise<void> {

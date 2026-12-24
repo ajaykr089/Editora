@@ -47,16 +47,16 @@ function Note() {
       <StatusBar style={dark ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={styles.editor} behavior="padding">
         <View style={[styles.header, { borderBottomColor: colors.line }]}>
-          <Text style={[styles.title, { color: colors.muted }]}>{startup === null ? 'Starting…' : `Ready in ${startup} ms`}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={[styles.title, { color: colors.muted }]}>{startup === null ? 'Starting…' : `Ready in ${startup} ms`}</Text>
           <Pressable accessibilityRole="button" onPress={() => editor.run('toggleTrackChanges')} style={styles.action}>
-            <Text style={[styles.actionText, { color: colors.action }]}>{trackChanges ? 'Suggesting' : 'Editing'}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.actionText, { color: colors.action }]}>{trackChanges ? 'Suggesting' : 'Editing'}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => (html === null ? editor.getHTML().then(setHtml) : setHtml(null))}
             style={styles.action}
           >
-            <Text style={[styles.actionText, { color: colors.action }]}>{html === null ? 'Show HTML' : 'Hide HTML'}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.actionText, { color: colors.action }]}>{html === null ? 'Show HTML' : 'Hide HTML'}</Text>
           </Pressable>
         </View>
         {html !== null && (

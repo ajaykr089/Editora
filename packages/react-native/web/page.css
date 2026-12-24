@@ -26,8 +26,8 @@ editora-editor.editora-editor,
   padding: 12px 16px;
   overflow: visible;
   background: transparent;
-  /* Below 16px iOS zooms in on focus. */
-  font-size: 16px;
+  /* Every size in the document is relative to this one. Below 16px iOS zooms in on focus. */
+  font-size: calc(16px * var(--editora-text-scale, 1));
   overflow-wrap: anywhere;
 }
 .auto-height .editora-editor .editora-content.editora-content {

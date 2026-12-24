@@ -380,6 +380,7 @@ const checks = {
     assert.equal(await content.getAttribute('aria-label'), 'Memo');
     assert.equal(await content.getAttribute('data-placeholder'), 'Type here');
     assert.equal(await content.evaluate((node) => getComputedStyle(node).color), 'rgb(1, 2, 3)');
+    assert.equal(await content.evaluate((node) => getComputedStyle(node).fontSize), '24px');
     assert.equal(await e.page.locator('.editora-theme-dark').count(), 1);
     await e.send({ type: 'configure', options: { css: '' } });
     const [red, green, blue] = (await content.evaluate((node) => getComputedStyle(node).color)).match(/\d+/g).map(Number);

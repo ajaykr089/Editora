@@ -73,7 +73,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `editable` | `false` to read only. Links can then be tapped: see `onLinkPress`. |
 | `placeholder` | Shown while the document is empty. |
 | `theme` | `light` (default), `dark`, or `auto` to follow the phone. The bars follow it. |
-| `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: 18px; }`. It wins over the editor's own. |
+| `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
