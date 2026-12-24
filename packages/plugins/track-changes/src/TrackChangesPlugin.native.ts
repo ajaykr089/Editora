@@ -613,14 +613,7 @@ function createCollapsedRangeAtSelectionEnd(editor: HTMLElement): Range {
 }
 
 function hasRenderableElementContent(element: HTMLElement): boolean {
-  return Array.from(element.childNodes).some((node) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return (node.textContent || '').length > 0;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return false;
-    const child = node as HTMLElement;
-    return ['BR', 'IMG', 'TABLE', 'VIDEO', 'AUDIO', 'SVG', 'MATH'].includes(child.tagName) || hasRenderableContentDeep(child);
-  });
+  return hasRenderableContentDeep(element) || Boolean(element.querySelector('table'));
 }
 
 function getAdjacentInsertMarkerForCollapsedDelete(
@@ -782,14 +775,10 @@ function isAtomicForDeletion(node: Node): node is HTMLElement {
 }
 
 /** `range`, reaching to the ends of a mention that it begins or ends inside. */
-function withWholeMentions(editor: HTMLElement, range: Range): Range {
-  const mentionOf = (node: Node) => {
-    const mention = getElementFromNode(node)?.closest(MENTION_SELECTOR);
-    return mention && editor.contains(mention) ? mention : null;
-  };
-  const [first, last] = [mentionOf(range.startContainer), mentionOf(range.endContainer)];
-  if (!first && !last) return range;
+function withWholeMentions(range: Range): Range {
   const whole = range.cloneRange();
+  const mentionAt = (node: Node) => getElementFromNode(node)?.closest(MENTION_SELECTOR);
+  const [first, last] = [mentionAt(range.startContainer), mentionAt(range.endContainer)];
   if (first) whole.setStartBefore(first);
   if (last) whole.setEndAfter(last);
   return whole;
@@ -896,7 +885,7 @@ function hasRenderableContentDeep(element: HTMLElement): boolean {
 function trackDeleteRange(editor: HTMLElement, range: Range, state: EditorTrackState): Range | null {
   if (range.collapsed) return null;
 
-  const units = collectDeletionUnits(editor, withWholeMentions(editor, range), state);
+  const units = collectDeletionUnits(editor, withWholeMentions(range), state);
   // Paragraphs that start inside the range lose the break before them.
   const startBlock = textBlockOf(editor, range.startContainer);
   const joined = textBlocks(editor).filter((block) => {
