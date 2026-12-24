@@ -608,6 +608,19 @@ describe('edits the browser makes itself', () => {
     expect([caret.startContainer, caret.startOffset]).toEqual([next, 1]);
   });
 
+  it('adds no empty suggestion when the browser splits one on Enter', () => {
+    vi.useFakeTimers();
+    const { content } = editor(`<p>a${INS('Bob', 'b')}</p>`);
+    content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    (content.querySelector('.rte-track-insert')!.firstChild as Text).insertData(1, 'c');
+    content.insertAdjacentHTML('beforeend', `<p>${INS('Bob', '<br>')}</p>`);
+    placeCaret(content.lastElementChild!.firstChild!, 0);
+    content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'c\n' }));
+    vi.runAllTimers();
+    expect(content.querySelectorAll('.rte-track-insert')).toHaveLength(1);
+    expect(content.lastElementChild!.lastElementChild!.localName).toBe('br');
+  });
+
   it('keeps suggestions editable on request, and goes on inside them', () => {
     vi.useFakeTimers();
     const { content, run } = editor('<p>a</p>', { author: 'Bob', editableSuggestions: true });

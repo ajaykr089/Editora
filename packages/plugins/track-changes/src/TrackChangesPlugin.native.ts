@@ -1965,6 +1965,11 @@ function markInsertedSpan(editor: HTMLElement, flat: FlatContent, start: number,
   pieces.reverse().forEach((piece) => {
     if ('block' in piece) {
       addParaMarker(piece.block, 'split', state);
+      // Enter in a suggestion: the browser splits it too, and the new half holds only the <br> that keeps the line open.
+      piece.block.querySelectorAll(TRACK_INSERT_SELECTOR).forEach((marker) => {
+        const only = marker.childNodes.length === 1 ? marker.firstChild : null;
+        if (only instanceof Element && only.localName === 'br' && isPlaceholderBreak(only)) marker.replaceWith(only);
+      });
       return;
     }
     let target: Node;
