@@ -153,6 +153,11 @@ editora-editor.editora-editor,
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
   text-decoration: none !important;
 }
+/* Beside the table: inside, the background of the header row covers it. */
+.editora-content table.rte-track-block[data-track-change] {
+  box-shadow: none;
+  border-inline-start: 3px solid var(--rte-track-bar);
+}
 /* The caption is part of its picture, which has the bar. */
 .editora-content figcaption.rte-track-block[data-track-change] {
   box-shadow: none;

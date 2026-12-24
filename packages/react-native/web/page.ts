@@ -310,7 +310,7 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
-      guardTables(content, (before) => report(content, before));
+      guardTables(content, (before) => report(content, before), caretPlaced);
       images = new Images(content, {
         post,
         changed: queueState,
@@ -369,6 +369,7 @@ function runTableCommand(content: HTMLElement, { name, value }: Extract<ToPage, 
   else if (name === 'nextCell' || name === 'previousCell') goToCell(cell, name === 'nextCell' ? 1 : -1);
   else changeTable(content, cell, name as TableCommand);
   if (content.innerHTML !== before) report(content, before);
+  caretPlaced();
 }
 
 function handle(message: ToPage): void {
@@ -381,6 +382,7 @@ function handle(message: ToPage): void {
   switch (message.type) {
     case 'addImages':
       images!.add(message.images);
+      caretPlaced();
       showPlaceholder(content);
       queueState();
       break;
@@ -404,6 +406,7 @@ function handle(message: ToPage): void {
     case 'command':
       if (/Image/.test(message.name)) {
         runImageCommand(message);
+        if (message.name === 'insertImage' || message.name === 'removeImage') caretPlaced();
         showPlaceholder(content);
         queueFollow();
         break;
@@ -465,13 +468,35 @@ function receive(message: ToPage): void {
 }
 
 /** Losing the focus is what makes the browser finish the word. Taken back at once, the keyboard stays open. */
-function finishComposition(): void {
+function refocus(): void {
   const content = contentOf();
   const selection = document.getSelection();
   if (!content || !selection?.rangeCount) return;
   const range = selection.getRangeAt(0).cloneRange();
   content.blur();
   content.focus({ preventScroll: true });
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/**
+ * The caret was put somewhere else, not by a tap. An iPhone's keyboard goes on as if it had not moved: it takes the letters
+ * typed next for the end of the word that was before, and corrects neither. It starts afresh when another field has had the
+ * focus, not when the same one gets it back.
+ */
+function caretPlaced(): void {
+  const content = contentOf();
+  const selection = document.getSelection();
+  if (!/Apple/.test(navigator.vendor) || document.activeElement !== content || !content || !selection?.rangeCount) return;
+  const range = selection.getRangeAt(0).cloneRange();
+  const field = document.createElement('input');
+  field.setAttribute('aria-hidden', 'true');
+  // Below 16px iOS would zoom in on it.
+  field.style.cssText = 'position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px;';
+  document.body.append(field);
+  field.focus({ preventScroll: true });
+  content.focus({ preventScroll: true });
+  field.remove();
   selection.removeAllRanges();
   selection.addRange(range);
 }
@@ -484,7 +509,7 @@ host.__editora = {
     }
     waiting.push(message);
     if (waiting.length > 1) return;
-    finishComposition();
+    refocus();
     // Track changes marks the word just after the composition ends.
     setTimeout(() => {
       const messages = waiting;

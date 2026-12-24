@@ -369,11 +369,11 @@ function InsertTableBar({ editor, colors, labels, onClose }: TableBarProps) {
   );
   return (
     <Bar colors={colors}>
+      <Button label={text.cancel} icon="previous" colors={colors} onPress={onClose} />
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
         {count(text.rows, rows, setRows, 30)}
         {count(text.columns, columns, setColumns, 10)}
         <Button label={text.headerRow} icon="headerRow" colors={colors} active={headerRow} onPress={() => setHeaderRow(!headerRow)} />
-        <Button label={text.cancel} colors={colors} onPress={onClose}>{text.cancel}</Button>
       </ScrollView>
       <Button
         label={text.insertTable}
@@ -531,6 +531,9 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
 
 export interface ReviewLabels extends Record<TrackedChange['kind'], string> {
   picture: string;
+  table: string;
+  row: string;
+  column: string;
   previous: string;
   next: string;
   accept: string;
@@ -548,6 +551,9 @@ const REVIEW_LABELS: ReviewLabels = {
   block: 'Changed block',
   'block-delete': 'Deleted block',
   picture: 'Picture',
+  table: 'Table',
+  row: 'Row',
+  column: 'Column',
   previous: 'Previous change',
   next: 'Next change',
   accept: 'Accept',
@@ -579,7 +585,7 @@ export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ow
         {change ? (
           <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
             {text[change.kind]}
-            {change.text || change.picture ? `: ${change.text || text.picture}` : ''}
+            {change.text || change.object ? `: ${change.text || text[change.object!]}` : ''}
           </Text>
         ) : null}
       </View>

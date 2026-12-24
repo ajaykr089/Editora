@@ -57,15 +57,32 @@ export function changeAt(content: HTMLElement, range: Range | null): HTMLElement
   return (near.find((item) => item?.nodeType === 1 && (item as Element).matches(TRACK_CHANGE_SELECTOR)) as HTMLElement) ?? null;
 }
 
+function objectOf(marker: HTMLElement): TrackedChange['object'] {
+  if (marker.matches('table, .rte-table-wrapper')) return 'table';
+  // Of a cell that is only changed (merged, made a header), 'column' would say too much.
+  if (/--(insert|delete)/.test(marker.className)) {
+    if (marker.matches('tr, thead, tbody')) return 'row';
+    if (marker.matches('td, th')) return 'column';
+  }
+  return marker.matches('figure') || marker.querySelector('img') ? 'picture' : null;
+}
+
+/** The cells of a table one after another, not as one word. */
+function textOf(marker: HTMLElement): string {
+  const cells = marker.matches('td, th') ? [] : [...marker.querySelectorAll('td, th')];
+  const parts = cells.length ? cells : [marker];
+  return parts.map((part) => part.textContent?.replace(/\u200B/g, '').trim()).filter(Boolean).join(', ');
+}
+
 function describe(marker: HTMLElement): TrackedChange {
   const kind = marker.getAttribute('data-track-change') as TrackedChange['kind'];
   return {
     // A whole new block, such as a picture, is something added.
     kind: kind === 'block' && marker.classList.contains('rte-track-block--insert') ? 'insert' : kind,
-    picture: marker.matches('figure') || !!marker.querySelector('img'),
+    object: objectOf(marker),
     author: marker.getAttribute('data-track-author')?.trim() || 'Unknown author',
     time: marker.getAttribute('data-track-time') || null,
-    text: (marker.textContent ?? '').trim().slice(0, 200),
+    text: textOf(marker).slice(0, 200),
   };
 }
 
@@ -86,7 +103,7 @@ export function readState(
     focused: document.activeElement === content,
     empty: isStructurallyEmpty(content),
     // These also know what the next typed letter will be, which the document does not show yet.
-    bold: hasFormat('bold') && !(block && block.tagName !== 'PRE' && !within('strong, b')),
+    bold: hasFormat('bold') && !(((block && block.tagName !== 'PRE') || within('th')) && !within('strong, b')),
     italic: hasFormat('italic'),
     underline: hasFormat('underline'),
     strikethrough: hasFormat('strikethrough'),

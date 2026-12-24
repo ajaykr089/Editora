@@ -567,7 +567,7 @@ const checks = {
     assert.deepEqual(await marked(), [['a', true], ['c', true]]);
     await e.page.tap('.editora-content img');
     const { change } = await e.state();
-    assert.equal(change?.picture, true);
+    assert.equal(change?.object, 'picture');
     await e.run('rejectAllChanges');
     assert.equal(await e.html(), '<p>Hello world</p>');
     return e;
@@ -670,6 +670,8 @@ const checks = {
     assert.match(await e.html(), /^<p>Hello<\/p><table.*<\/table><p> world<\/p>$/);
     let { table } = await e.state();
     assert.deepEqual([table.row, table.column, table.rows, table.columns, table.headerRow, table.headerColumn], [1, 1, 2, 3, true, false]);
+    // Drawn bold, but nobody made it bold.
+    assert.equal((await e.state()).bold, false);
     await e.page.keyboard.type('Name');
     assert.equal(grid(await e.html()), '[H:Name H H][. . .]');
     await e.run('undo');
@@ -812,12 +814,19 @@ const checks = {
       await e.cell(at);
       await e.run(command);
       assert.ok((await e.state()).changeCount > 0, `${command} is a suggestion`);
+      if (command === 'addRowBelow') assert.deepEqual([(await e.state()).change?.kind, (await e.state()).change?.object], ['insert', 'row']);
       await e.run('rejectAllChanges');
       assert.equal(await e.html(), start, `reject ${command}`);
     }
     await e.cell('Hello', 5);
     await e.run('insertTable', { rows: 2, columns: 2 });
     await e.page.keyboard.type('x');
+    await e.run('nextCell');
+    await e.page.keyboard.type('y');
+    await e.run('nextCell');
+    // It split a paragraph, so it is more than something added.
+    const { change } = await e.state();
+    assert.deepEqual([change.kind, change.object, change.text], ['block', 'table', 'x, y']);
     await e.run('rejectAllChanges');
     assert.equal(await e.html(), start, 'reject insertTable');
     await e.cell('c');

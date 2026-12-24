@@ -293,7 +293,7 @@ export function goToCell(cell: Cell, step: -1 | 1): boolean {
  * Deleting at the edge of a cell, or beside a table. Browsers then join cells, or pull the next paragraph into the table;
  * nothing there is what somebody pressing Backspace wants. The caret goes into the table instead.
  */
-export function guardTables(content: HTMLElement, record: (before: string) => void): void {
+export function guardTables(content: HTMLElement, record: (before: string) => void, moved: () => void): void {
   content.addEventListener(
     'beforeinput',
     (event) => {
@@ -327,6 +327,7 @@ export function guardTables(content: HTMLElement, record: (before: string) => vo
         if (goes) block.remove();
         caretIn(forward ? cells[0] : cells[cells.length - 1], !forward);
         if (goes) record(before);
+        moved();
       }
       event.preventDefault();
       event.stopImmediatePropagation();
