@@ -144,6 +144,39 @@ const checks = {
     assert.ok(bottom <= 260 && bottom > 0, `caret line ends at ${bottom} of 260`);
     return e;
   },
+  async 'keeps the caret in sight while typing'(b) {
+    for (const config of [{}, TRACKING]) {
+      for (const [html, last] of [['<p>Hello</p>', 'p'], ['<ul><li>Hello</li></ul>', 'li']]) {
+        const e = await open(b, { ...config, html });
+        await e.page.setViewportSize({ width: 390, height: 200 });
+        await e.select(5, 5, `.editora-content ${last}`);
+        const caret = () => e.page.evaluate(() => {
+          const range = document.getSelection().getRangeAt(0).cloneRange();
+          const probe = document.createElement('span');
+          probe.textContent = '\u200b';
+          range.insertNode(probe);
+          const { top, bottom } = probe.getBoundingClientRect();
+          probe.remove();
+          return { top, bottom };
+        });
+        // Leaving the list with Enter on an empty item is part of it.
+        for (let i = 0; i < 9; i += 1) await e.page.keyboard.press('Enter');
+        await e.page.waitForTimeout(80);
+        let { top, bottom } = await caret();
+        assert.ok(top >= 0 && bottom <= 200, `after Enter in ${last}: ${top} to ${bottom} of 200`);
+        await e.page.evaluate(() => window.scrollTo(0, 0));
+        await e.page.waitForTimeout(80);
+        assert.equal(await e.page.evaluate(() => window.scrollY), 0, 'reading further up is still possible');
+        await e.page.keyboard.type('x');
+        await e.page.waitForTimeout(80);
+        ({ top, bottom } = await caret());
+        assert.ok(top >= 0 && bottom <= 200, `after typing in ${last}: ${top} to ${bottom} of 200`);
+        assert.deepEqual(e.errors, []);
+        if (config === TRACKING && last === 'li') return e;
+        await e.close();
+      }
+    }
+  },
   async 'follows the height of the text, both ways'(b) {
     const e = await open(b, { autoHeight: true, html: '<p>a</p>' });
     await e.page.waitForTimeout(80);

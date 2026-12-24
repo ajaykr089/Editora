@@ -54,6 +54,8 @@ let tappedChange: HTMLElement | null = null;
 let lastState = '';
 let lastHeight = 0;
 let stateQueued = false;
+/** The text just changed, so the caret has to be in sight once the page has settled. */
+let followCaret = false;
 /** A word is being composed: on Android, every word is. */
 let composing = false;
 /** What arrived during a composition, to handle once it is over. */
@@ -79,7 +81,15 @@ function queueState(): void {
   setTimeout(() => {
     stateQueued = false;
     sendState();
+    if (followCaret) revealCaret();
+    followCaret = false;
   }, 0);
+}
+
+/** For a change of the text. Not for one of the selection alone: scrolling away from the caret to read must stay possible. */
+function queueFollow(): void {
+  followCaret = true;
+  queueState();
 }
 
 function sendHeight(): void {
@@ -91,18 +101,31 @@ function sendHeight(): void {
   post({ type: 'height', height });
 }
 
-/** Opening the keyboard makes the page shorter, which can leave the caret under it. */
+/** Where the caret is drawn. An empty line has no rectangle of its own: its element, or the <br> in it, stands in. */
+function caretRect(range: Range): DOMRect | undefined {
+  const drawn = [...range.getClientRects()].find((rect) => rect.height > 0);
+  if (drawn) return drawn;
+  const node = range.startContainer;
+  if (node.nodeType !== Node.ELEMENT_NODE) return node.parentElement?.getBoundingClientRect();
+  const beside = node.childNodes[range.startOffset] ?? node.childNodes[range.startOffset - 1];
+  if (!beside) return (node as Element).getBoundingClientRect();
+  const line = document.createRange();
+  line.selectNode(beside);
+  const rect = line.getBoundingClientRect();
+  return rect.height ? rect : (node as Element).getBoundingClientRect();
+}
+
+/** The browser scrolls for plain typing only: not when a plugin makes the new line, nor when the page gets shorter. */
 function revealCaret(): void {
   const content = contentOf();
-  if (!content || !savedRange || !content.contains(savedRange.startContainer) || document.activeElement !== content) return;
-  const range = savedRange.cloneRange();
+  if (!content || document.activeElement !== content) return;
+  const selection = document.getSelection();
+  // `selectionchange`, which saves the range, can still be on its way.
+  const current = selection?.rangeCount ? selection.getRangeAt(0) : savedRange;
+  if (!current || !content.contains(current.startContainer)) return;
+  const range = current.cloneRange();
   range.collapse(false);
-  let rect: DOMRect | undefined = range.getClientRects()[0];
-  if (!rect) {
-    const node = range.startContainer;
-    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-    rect = element?.getBoundingClientRect();
-  }
+  const rect = caretRect(range);
   if (!rect) return;
   const margin = 16;
   const bottom = window.visualViewport?.height ?? window.innerHeight;
@@ -169,7 +192,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   content.addEventListener('input', () => {
     tappedChange = null;
     showPlaceholder(content);
-    queueState();
+    queueFollow();
   });
   content.addEventListener('focus', queueState);
   content.addEventListener('blur', queueState);
@@ -274,7 +297,7 @@ function handle(message: ToPage): void {
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
       showPlaceholder(content);
       // Commands move the selection without an event for it in every browser.
-      queueState();
+      queueFollow();
       break;
     case 'setHTML':
       savedRange = null;
