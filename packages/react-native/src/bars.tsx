@@ -1,8 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
+import { ICONS } from './icons.generated';
 import type { EditorCommand, EditorState, TrackedChange } from './protocol';
-import { useEditorState } from './useEditora';
+import { useEditorState, useEditorTheme } from './useEditora';
+
+// Made once: a new source object would load the picture again on every render.
+const IMAGES = Object.fromEntries(
+  Object.entries(ICONS).map(([name, png]) => [name, { uri: `data:image/png;base64,${png}` }]),
+) as Record<keyof typeof ICONS, { uri: string }>;
 
 export type ToolbarItem =
   | 'bold'
@@ -14,64 +20,132 @@ export type ToolbarItem =
   | 'heading3'
   | 'bulletList'
   | 'orderedList'
+  | 'indent'
+  | 'outdent'
   | 'blockquote'
   | 'link'
+  | 'image'
   | 'clearFormatting'
   | 'undo'
   | 'redo'
-  | 'trackChanges';
+  | 'trackChanges'
+  | 'hideKeyboard';
 
-interface ItemSpec {
-  glyph: string;
+/** A button of your own among the others. */
+export interface CustomToolbarItem {
+  key: string;
+  /** What a screen reader says, and what is shown when there is no `icon`. */
   label: string;
-  command?: EditorCommand;
-  active?: (state: EditorState) => boolean;
-  text?: Record<string, unknown>;
+  icon?: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
 }
 
+interface ItemSpec {
+  icon?: keyof typeof ICONS;
+  command?: Exclude<EditorCommand, 'setLink' | 'insertImage'>;
+  active?: (state: EditorState) => boolean;
+  /** Out of place where the caret is. */
+  disabled?: (state: EditorState) => boolean;
+}
+
+const outsideLists = (s: EditorState) => !s.bulletList && !s.orderedList;
 const ITEMS: Record<ToolbarItem, ItemSpec> = {
-  bold: { glyph: 'B', label: 'Bold', command: 'bold', active: (s) => s.bold, text: { fontWeight: '700' } },
-  italic: { glyph: 'I', label: 'Italic', command: 'italic', active: (s) => s.italic, text: { fontStyle: 'italic' } },
-  underline: { glyph: 'U', label: 'Underline', command: 'underline', active: (s) => s.underline, text: { textDecorationLine: 'underline' } },
-  strikethrough: { glyph: 'S', label: 'Strikethrough', command: 'strikethrough', active: (s) => s.strikethrough, text: { textDecorationLine: 'line-through' } },
-  heading1: { glyph: 'H1', label: 'Heading 1', command: 'heading1', active: (s) => s.block === 'heading1' },
-  heading2: { glyph: 'H2', label: 'Heading 2', command: 'heading2', active: (s) => s.block === 'heading2' },
-  heading3: { glyph: 'H3', label: 'Heading 3', command: 'heading3', active: (s) => s.block === 'heading3' },
-  bulletList: { glyph: '•—', label: 'Bulleted list', command: 'bulletList', active: (s) => s.bulletList },
-  orderedList: { glyph: '1.', label: 'Numbered list', command: 'orderedList', active: (s) => s.orderedList },
-  blockquote: { glyph: '”', label: 'Quote', command: 'blockquote', active: (s) => s.blockquote },
-  link: { glyph: 'Link', label: 'Link', active: (s) => s.link !== null },
-  clearFormatting: { glyph: 'Tx', label: 'Clear formatting', command: 'clearFormatting' },
-  undo: { glyph: '↶', label: 'Undo', command: 'undo' },
-  redo: { glyph: '↷', label: 'Redo', command: 'redo' },
-  trackChanges: { glyph: 'Suggest', label: 'Track changes', command: 'toggleTrackChanges', active: (s) => s.trackChanges },
+  bold: { icon: 'bold', command: 'bold', active: (s) => s.bold },
+  italic: { icon: 'italic', command: 'italic', active: (s) => s.italic },
+  underline: { icon: 'underline', command: 'underline', active: (s) => s.underline },
+  strikethrough: { icon: 'strikethrough', command: 'strikethrough', active: (s) => s.strikethrough },
+  heading1: { icon: 'heading1', command: 'heading1', active: (s) => s.block === 'heading1' },
+  heading2: { icon: 'heading2', command: 'heading2', active: (s) => s.block === 'heading2' },
+  heading3: { icon: 'heading3', command: 'heading3', active: (s) => s.block === 'heading3' },
+  bulletList: { icon: 'bulletList', command: 'bulletList', active: (s) => s.bulletList },
+  orderedList: { icon: 'orderedList', command: 'orderedList', active: (s) => s.orderedList },
+  indent: { icon: 'indent', command: 'indent', disabled: outsideLists },
+  outdent: { icon: 'outdent', command: 'outdent', disabled: outsideLists },
+  blockquote: { icon: 'blockquote', command: 'blockquote', active: (s) => s.blockquote },
+  link: { icon: 'link', active: (s) => s.link !== null },
+  image: { icon: 'image' },
+  clearFormatting: { command: 'clearFormatting' },
+  undo: { icon: 'undo', command: 'undo' },
+  redo: { icon: 'redo', command: 'redo' },
+  trackChanges: { icon: 'trackChanges', command: 'toggleTrackChanges', active: (s) => s.trackChanges },
+  hideKeyboard: { icon: 'hideKeyboard' },
 };
 
+/** `image` shows when the toolbar has an `onImagePress`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'bulletList', 'orderedList',
-  'blockquote', 'link', 'clearFormatting',
+  'indent', 'outdent', 'blockquote', 'link', 'image', 'clearFormatting', 'hideKeyboard',
 ];
 
-const LIGHT = { bar: '#f4f4f5', line: '#d4d4d8', text: '#18181b', muted: '#52525b', active: '#dbeafe', activeText: '#1d4ed8' };
-const DARK = { bar: '#27272a', line: '#3f3f46', text: '#fafafa', muted: '#a1a1aa', active: '#1e3a8a', activeText: '#dbeafe' };
-type Colors = typeof LIGHT;
+export interface ToolbarLabels extends Record<ToolbarItem, string> {
+  linkAddress: string;
+  linkPlaceholder: string;
+  applyLink: string;
+  cancel: string;
+}
+
+const TOOLBAR_LABELS: ToolbarLabels = {
+  bold: 'Bold',
+  italic: 'Italic',
+  underline: 'Underline',
+  strikethrough: 'Strikethrough',
+  heading1: 'Heading 1',
+  heading2: 'Heading 2',
+  heading3: 'Heading 3',
+  bulletList: 'Bulleted list',
+  orderedList: 'Numbered list',
+  indent: 'Indent',
+  outdent: 'Outdent',
+  blockquote: 'Quote',
+  link: 'Link',
+  image: 'Picture',
+  clearFormatting: 'Clear formatting',
+  undo: 'Undo',
+  redo: 'Redo',
+  trackChanges: 'Track changes',
+  hideKeyboard: 'Hide keyboard',
+  linkAddress: 'Link address',
+  linkPlaceholder: 'https://example.com',
+  applyLink: 'Done',
+  cancel: 'Cancel',
+};
+
+export interface BarColors {
+  background: string;
+  border: string;
+  text: string;
+  mutedText: string;
+  activeBackground: string;
+  activeText: string;
+}
+
+const LIGHT: BarColors = { background: '#f4f4f5', border: '#d4d4d8', text: '#18181b', mutedText: '#52525b', activeBackground: '#dbeafe', activeText: '#1d4ed8' };
+const DARK: BarColors = { background: '#27272a', border: '#3f3f46', text: '#fafafa', mutedText: '#a1a1aa', activeBackground: '#1e3a8a', activeText: '#dbeafe' };
 
 interface BarProps {
   editor: EditorController;
-  theme?: 'light' | 'dark';
+  /** Replaces some of the colours of the theme in use. */
+  colors?: Partial<BarColors>;
+}
+
+function useColors({ editor, colors }: BarProps): BarColors {
+  return { ...(useEditorTheme(editor) === 'dark' ? DARK : LIGHT), ...colors };
 }
 
 function Button({
-  children, label, onPress, active, colors, text, disabled,
+  children, icon, label, onPress, active, colors, disabled,
 }: {
-  children: string;
+  children?: ReactNode;
+  icon?: keyof typeof ICONS;
   label: string;
   onPress: () => void;
   active?: boolean;
-  colors: Colors;
-  text?: Record<string, unknown>;
+  colors: BarColors;
   disabled?: boolean;
 }) {
+  const color = active ? colors.activeText : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -83,27 +157,39 @@ function Button({
       accessibilityState={{ selected: active, disabled }}
       style={({ pressed }) => [
         styles.button,
-        active && { backgroundColor: colors.active },
-        (pressed || disabled) && { opacity: 0.5 },
+        active && { backgroundColor: colors.activeBackground },
+        pressed && { opacity: 0.5 },
+        disabled && { opacity: 0.35 },
       ]}
     >
-      <Text style={[styles.glyph, { color: active ? colors.activeText : colors.text }, text]}>{children}</Text>
+      {icon ? (
+        <Image source={IMAGES[icon]} style={[styles.icon, { tintColor: color }]} accessible={false} />
+      ) : typeof children === 'string' ? (
+        <Text style={[styles.text, { color }]} maxFontSizeMultiplier={1.4}>{children}</Text>
+      ) : (
+        children
+      )}
     </Pressable>
   );
 }
 
-function Bar({ colors, children }: { colors: Colors; children: ReactNode }) {
-  return <View style={[styles.bar, { backgroundColor: colors.bar, borderTopColor: colors.line }]}>{children}</View>;
+function Bar({ colors, children }: { colors: BarColors; children: ReactNode }) {
+  return <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
 }
 
 export interface EditoraToolbarProps extends BarProps {
-  items?: ToolbarItem[];
+  items?: Array<ToolbarItem | CustomToolbarItem>;
+  /** Let the user pick a picture here, then insert it: `editor.run('insertImage', { url, alt })`. */
+  onImagePress?: () => void;
+  /** Translations. Those left out are in English. */
+  labels?: Partial<ToolbarLabels>;
 }
 
 /** A row of formatting buttons, to sit right above the keyboard. */
-export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, theme = 'light' }: EditoraToolbarProps) {
+export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, labels, colors: ownColors }: EditoraToolbarProps) {
   const state = useEditorState(editor);
-  const colors = theme === 'dark' ? DARK : LIGHT;
+  const colors = useColors({ editor, colors: ownColors });
+  const text = { ...TOOLBAR_LABELS, ...labels };
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
 
@@ -121,55 +207,79 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, theme = 'light
     return (
       <Bar colors={colors}>
         <TextInput
-          style={[styles.input, { color: colors.text, borderColor: colors.line }]}
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={setUrl}
           onSubmitEditing={applyLink}
-          placeholder="https://example.com"
-          placeholderTextColor={colors.muted}
+          placeholder={text.linkPlaceholder}
+          placeholderTextColor={colors.mutedText}
           autoFocus
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
           returnKeyType="done"
-          accessibilityLabel="Link address"
+          accessibilityLabel={text.linkAddress}
         />
-        <Button label="Cancel" colors={colors} onPress={closeLink}>Cancel</Button>
-        <Button label="Apply link" colors={colors} onPress={applyLink}>Done</Button>
+        <Button label={text.cancel} colors={colors} onPress={closeLink}>{text.cancel}</Button>
+        <Button label={text.applyLink} colors={colors} onPress={applyLink}>{text.applyLink}</Button>
       </Bar>
     );
   }
 
+  const press = (name: ToolbarItem) => {
+    const { command } = ITEMS[name];
+    if (command) editor.run(command);
+    else if (name === 'image') onImagePress?.();
+    else if (name === 'hideKeyboard') editor.blur();
+    else {
+      setUrl(state.link ?? '');
+      setLinking(true);
+    }
+  };
+  const button = (name: ToolbarItem) => (
+    <Button
+      key={name}
+      label={text[name]}
+      icon={ITEMS[name].icon}
+      colors={colors}
+      active={ITEMS[name].active?.(state)}
+      disabled={ITEMS[name].disabled?.(state)}
+      onPress={() => press(name)}
+    >
+      {name === 'clearFormatting' ? 'Tx' : null}
+    </Button>
+  );
+  const shown = items.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress));
+
   return (
     <Bar colors={colors}>
-      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {items.map((name) => {
-          const item = ITEMS[name];
-          return (
-            <Button
-              key={name}
-              label={item.label}
-              colors={colors}
-              text={item.text}
-              active={item.active?.(state)}
-              onPress={() => {
-                if (item.command) editor.run(item.command);
-                else {
-                  setUrl(state.link ?? '');
-                  setLinking(true);
-                }
-              }}
-            >
-              {item.glyph}
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        {shown.map((item) =>
+          typeof item === 'string' ? (
+            button(item)
+          ) : (
+            <Button key={item.key} label={item.label} colors={colors} active={item.active} disabled={item.disabled} onPress={item.onPress}>
+              {item.icon ?? item.label}
             </Button>
-          );
-        })}
+          ),
+        )}
       </ScrollView>
+      {/* Always in reach: an iPhone has no other way to close the keyboard. */}
+      {items.includes('hideKeyboard') && state.focused ? button('hideKeyboard') : null}
     </Bar>
   );
 }
 
-const KINDS: Record<TrackedChange['kind'], string> = {
+export interface ReviewLabels extends Record<TrackedChange['kind'], string> {
+  previous: string;
+  next: string;
+  accept: string;
+  reject: string;
+  /** For example "3 changes". */
+  count: (changes: number) => string;
+}
+
+const REVIEW_LABELS: ReviewLabels = {
   insert: 'Added',
   delete: 'Deleted',
   split: 'Added a paragraph break',
@@ -177,37 +287,45 @@ const KINDS: Record<TrackedChange['kind'], string> = {
   format: 'Formatting',
   block: 'Changed block',
   'block-delete': 'Deleted block',
+  previous: 'Previous change',
+  next: 'Next change',
+  accept: 'Accept',
+  reject: 'Reject',
+  count: (changes) => `${changes} ${changes === 1 ? 'change' : 'changes'}`,
 };
 
 export interface EditoraReviewBarProps extends BarProps {
   /** May this user accept changes and reject other people's? A reviewer may not. Defaults to true. */
   canResolve?: boolean;
+  /** Translations. Those left out are in English. */
+  labels?: Partial<ReviewLabels>;
 }
 
 /** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none. */
-export function EditoraReviewBar({ editor, theme = 'light', canResolve = true }: EditoraReviewBarProps) {
+export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ownColors }: EditoraReviewBarProps) {
   const { changeCount, change } = useEditorState(editor);
-  const colors = theme === 'dark' ? DARK : LIGHT;
+  const colors = useColors({ editor, colors: ownColors });
+  const text = { ...REVIEW_LABELS, ...labels };
   if (!changeCount) return null;
   return (
     <Bar colors={colors}>
-      <Button label="Previous change" colors={colors} onPress={() => editor.run('previousChange')}>‹</Button>
-      <Button label="Next change" colors={colors} onPress={() => editor.run('nextChange')}>›</Button>
-      <View style={styles.summary}>
-        <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1}>
-          {change ? change.author : `${changeCount} ${changeCount === 1 ? 'change' : 'changes'}`}
+      <Button label={text.previous} icon="previous" colors={colors} onPress={() => editor.run('previousChange')} />
+      <Button label={text.next} icon="next" colors={colors} onPress={() => editor.run('nextChange')} />
+      <View style={styles.summary} accessible accessibilityLiveRegion="polite">
+        <Text style={{ color: colors.text, fontWeight: '600' }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+          {change ? change.author : text.count(changeCount)}
         </Text>
         {change ? (
-          <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={1}>
-            {KINDS[change.kind]}
+          <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {text[change.kind]}
             {change.text ? `: ${change.text}` : ''}
           </Text>
         ) : null}
       </View>
       {canResolve && change ? (
         <>
-          <Button label="Reject change" colors={colors} onPress={() => editor.run('rejectChange')}>Reject</Button>
-          <Button label="Accept change" colors={colors} active onPress={() => editor.run('acceptChange')}>Accept</Button>
+          <Button label={text.reject} colors={colors} onPress={() => editor.run('rejectChange')}>{text.reject}</Button>
+          <Button label={text.accept} colors={colors} active onPress={() => editor.run('acceptChange')}>{text.accept}</Button>
         </>
       ) : null}
     </Bar>
@@ -216,9 +334,11 @@ export function EditoraReviewBar({ editor, theme = 'light', canResolve = true }:
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth },
+  items: { flex: 1 },
   row: { alignItems: 'center' },
   button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  glyph: { fontSize: 17 },
+  icon: { width: 22, height: 22 },
+  text: { fontSize: 17 },
   // Android adds vertical padding of its own, which cuts the text off.
   input: { flex: 1, height: 40, marginHorizontal: 8, paddingHorizontal: 10, paddingVertical: 0, borderWidth: 1, borderRadius: 8, fontSize: 16 },
   summary: { flex: 1, paddingHorizontal: 8 },

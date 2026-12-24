@@ -9,11 +9,26 @@ import { build } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+/** Puts the editor's CSS in a layer, so that page.css and the app's own CSS win over it, however specific its rules are. */
+const layered = {
+  name: 'layered-editor-css',
+  enforce: 'pre',
+  transform(code, id) {
+    // Also `styles.css?inline`, which the editor puts on the page itself.
+    const file = id.split('?')[0];
+    if (!file.endsWith('.css') || file === resolve(root, 'web/page.css')) return null;
+    const imports = [];
+    const rules = code.replace(/@import\s+([^;]+);/g, (_, target) => (imports.push(`@import ${target} layer(editor);`), ''));
+    return `${imports.join('\n')}\n@layer editor {\n${rules}\n}`;
+  },
+};
+
 const [bundle] = [
   await build({
     root,
     configFile: false,
     logLevel: 'warn',
+    plugins: [layered],
     define: { 'process.env.NODE_ENV': '"production"' },
     build: {
       write: false,
@@ -48,7 +63,7 @@ const csp = [
 ].join('; ');
 
 const html = [
-  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+  '<!DOCTYPE html><html><head><meta charset="utf-8">',
   `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
   '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">',
   '<style>', css, '</style></head><body>',

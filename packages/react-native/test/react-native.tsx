@@ -1,0 +1,29 @@
+// Stands in for react-native, which this repo does not install: enough of it to press the bars' buttons.
+import type { ReactNode } from 'react';
+
+type Props = Record<string, any> & { children?: ReactNode };
+const flat = (style: any): any => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
+
+export const View = ({ children, testID }: Props) => <div data-testid={testID}>{children}</div>;
+export const ScrollView = ({ children }: Props) => <div>{children}</div>;
+export const Text = ({ children }: Props) => <span>{children}</span>;
+export const Image = ({ source, style }: Props) => <img alt="" src={source.uri} data-tint={flat(style).tintColor} />;
+export const Pressable = ({ children, onPress, disabled, accessibilityLabel, accessibilityState }: Props) => (
+  <button type="button" onClick={onPress} disabled={disabled} aria-label={accessibilityLabel} aria-pressed={!!accessibilityState?.selected}>
+    {children}
+  </button>
+);
+export const TextInput = ({ value, onChangeText, onSubmitEditing, accessibilityLabel, placeholder }: Props) => (
+  <input
+    value={value}
+    aria-label={accessibilityLabel}
+    placeholder={placeholder}
+    onChange={(event) => onChangeText(event.target.value)}
+    onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing()}
+  />
+);
+export const StyleSheet = { create: <T,>(styles: T) => styles, hairlineWidth: 1 };
+export const Platform = { OS: 'ios' };
+export const useWindowDimensions = () => ({ width: 390, height: 800, scale: 3, fontScale: 1 });
+export const system = { scheme: 'light' as 'light' | 'dark' };
+export const useColorScheme = () => system.scheme;

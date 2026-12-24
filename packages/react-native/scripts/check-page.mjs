@@ -51,6 +51,16 @@ async function open(browser, config = {}) {
       }, [from, to, selector]);
       await page.waitForTimeout(60);
     },
+    paste: async (html, text) => {
+      await page.evaluate(([h, t]) => {
+        const data = new DataTransfer();
+        data.setData('text/html', h);
+        data.setData('text/plain', t);
+        const node = document.getSelection().anchorNode;
+        (node.nodeType === 3 ? node.parentElement : node).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      }, [html, text]);
+      await page.waitForTimeout(80);
+    },
     close: () => context.close(),
   };
   return editor;
@@ -198,7 +208,7 @@ const checks = {
     await e.run('setLink', { url: 'https://evil.example' });
     await e.run('bold');
     assert.equal(await e.html(), '<p><a href="https://a.co/x">go</a></p>');
-    await e.send({ type: 'setEditable', editable: true });
+    await e.send({ type: 'configure', options: { editable: true } });
     await e.select(0, 2, 'a');
     await e.run('bold');
     assert.match(await e.html(), /<b>/);
@@ -295,6 +305,119 @@ const checks = {
     assert.equal((await e.state()).change?.text, 'three');
     await e.run('previousChange');
     assert.equal((await e.state()).change?.text, 'two');
+    return e;
+  },
+  async 'adds a picture after the caret, and undoes it'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'A "cat"', width: 120.4 });
+    assert.equal(await e.html(), '<p>Hello<img src="https://page.test/a.png" alt="A &quot;cat&quot;" width="120"> world</p>');
+    await e.page.keyboard.type('!');
+    // The editor shows pictures as blocks, where a browser drops a space at the start of the next line.
+    assert.match(await e.html(), /width="120">! ?world/);
+    await e.run('undo');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    e.errors.length = 0; // The picture's address leads nowhere.
+    return e;
+  },
+  async 'keeps a picture when the document is loaded again'(b) {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const e = await open(b);
+    await e.select(11, 11);
+    await e.run('insertImage', { url: png, alt: '' });
+    const html = await e.html();
+    await e.send({ type: 'setHTML', html });
+    assert.equal(await e.html(), html);
+    assert.match(html, /<img src="data:image\/png/);
+    return e;
+  },
+  async 'refuses a picture address that would not last or not be safe'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    for (const url of ['file:///var/a.png', 'javascript:alert(1)', 'data:text/html,x', 'data:image/svg+xml,x', 'a.png']) await e.run('insertImage', { url, alt: '' });
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    assert.equal((await e.messages('error')).length, 5);
+    return e;
+  },
+  async 'tracks a picture as a suggestion'(b) {
+    const e = await open(b, { trackChanges: { author: 'Ana', enabled: true } });
+    await e.select(5, 5);
+    await e.run('insertImage', { url: 'https://page.test/a.png', alt: 'cat' });
+    assert.match(await e.html(), /data-track-change="insert"[^>]*><img/);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    e.errors.length = 0;
+    return e;
+  },
+  async 'indents and outdents a list item'(b) {
+    const e = await open(b, { html: '<ul><li>One</li><li>Two</li></ul>' });
+    await e.select(1, 1, '.editora-content li:nth-child(2)');
+    await e.run('indent');
+    assert.match(await e.html(), /<li>One<ul><li>Two<\/li><\/ul><\/li>/);
+    await e.run('outdent');
+    assert.equal(await e.html(), '<ul><li>One</li><li>Two</li></ul>');
+    return e;
+  },
+  async 'changes its options without touching the text'(b) {
+    const e = await open(b, { label: 'Note' });
+    const content = e.page.locator('.editora-content');
+    assert.equal(await content.getAttribute('aria-label'), 'Note');
+    await e.select(11, 11);
+    await e.page.keyboard.type('!');
+    await e.send({ type: 'configure', options: { theme: 'dark', label: 'Memo', placeholder: 'Type here', css: '.editora-content { color: rgb(1, 2, 3); }', fontScale: 1.5 } });
+    assert.equal(await e.html(), '<p>Hello world!</p>');
+    assert.equal(await content.getAttribute('aria-label'), 'Memo');
+    assert.equal(await content.getAttribute('data-placeholder'), 'Type here');
+    assert.equal(await content.evaluate((node) => getComputedStyle(node).color), 'rgb(1, 2, 3)');
+    assert.equal(await e.page.locator('.editora-theme-dark').count(), 1);
+    await e.send({ type: 'configure', options: { css: '' } });
+    const [red, green, blue] = (await content.evaluate((node) => getComputedStyle(node).color)).match(/\d+/g).map(Number);
+    assert.ok(red > 200 && green > 200 && blue > 200, `dark theme text is light: ${red} ${green} ${blue}`);
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'keeps the formatting of pasted text and drops what came with it'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.paste('<meta charset="utf-8"><b style="font-weight:normal" id="docs-internal-guid-1"><span style="font-size:11pt;font-weight:700;color:#000">bold</span></b>', 'bold');
+    assert.match(await e.html(), /^<p>Hello<(b|strong)>bold<\/\1> world<\/p>$/);
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.paste('<p onclick="x()">One<script>1</script></p><ul><li>Two</li></ul>', 'One\nTwo');
+    const html = await e.html();
+    assert.match(html, /One/);
+    assert.match(html, /<li>Two/);
+    assert.doesNotMatch(html, /script|onclick/);
+    return e;
+  },
+  async 'tracks pasted formatting, and rejecting it restores the text'(b) {
+    const e = await open(b, { trackChanges: { author: 'Ana', enabled: true } });
+    await e.select(5, 5);
+    await e.paste('<b>bold</b> and <i>italic</i>', 'bold and italic');
+    assert.match(await e.html(), /data-track-change="insert"[^>]*>.*<(b|strong)>bold/);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'runs each paragraph the way its text does'(b) {
+    const e = await open(b, { html: '<p>Hello</p><p>שלום עולם</p>' });
+    const start = (n) => e.page.evaluate((i) => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelectorAll('.editora-content p')[i]);
+      return range.getBoundingClientRect().left;
+    }, n);
+    assert.ok((await start(0)) < 40);
+    assert.ok((await start(1)) > 200);
+    return e;
+  },
+  async 'tells the app when the page fails'(b) {
+    const e = await open(b);
+    await e.page.evaluate(() => setTimeout(() => { throw new Error('broken'); }));
+    await e.page.waitForTimeout(60);
+    assert.match((await e.messages('error'))[0].message, /broken/);
+    e.errors.length = 0;
     return e;
   },
 };

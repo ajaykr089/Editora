@@ -1,6 +1,6 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Platform, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { WebView, type WebViewErrorEvent, type WebViewMessageEvent } from 'react-native-webview';
 import type { EditorController } from './controller';
 import { EDITOR_PAGE } from './editorPage.generated';
 import { parseFromPage } from './protocol';
@@ -13,7 +13,9 @@ export interface EditoraViewProps {
   minHeight?: number;
   /** With `autoHeight`: past this the text scrolls inside the editor, which keeps the caret in sight. */
   maxHeight?: number;
+  /** What a screen reader calls the editor. */
   accessibilityLabel?: string;
+  testID?: string;
 }
 
 const SOURCE = { html: EDITOR_PAGE };
@@ -28,9 +30,15 @@ export function EditoraView({
   minHeight = 120,
   maxHeight = 400,
   accessibilityLabel = 'Rich text editor',
+  testID,
 }: EditoraViewProps) {
   const [generation, setGeneration] = useState(0);
   const height = useSyncExternalStore(editor.subscribe, editor.getHeight, editor.getHeight);
+
+  // Android's WebView follows the text size set on the phone by itself.
+  const { fontScale: systemScale } = useWindowDimensions();
+  const fontScale = Platform.OS === 'ios' ? systemScale : 1;
+  useEffect(() => editor.configure({ label: accessibilityLabel, fontScale }), [editor, accessibilityLabel, fontScale]);
 
   const attach = useCallback(
     (page: WebView | null) => {
@@ -45,10 +53,7 @@ export function EditoraView({
   }, [editor]);
 
   return (
-    <View
-      style={[autoHeight ? { height: Math.min(Math.max(height, minHeight), maxHeight) } : { flex: 1 }, style]}
-      accessibilityLabel={accessibilityLabel}
-    >
+    <View testID={testID} style={[autoHeight ? { height: Math.min(Math.max(height, minHeight), maxHeight) } : { flex: 1 }, style]}>
       <WebView
         key={generation}
         ref={attach}
@@ -59,6 +64,7 @@ export function EditoraView({
           const message = parseFromPage(event.nativeEvent.data);
           if (message) editor.receive(message);
         }}
+        onError={(event: WebViewErrorEvent) => editor.receive({ type: 'error', message: event.nativeEvent.description })}
         // The system can end the page's process to free memory. Start again from the last text it reported.
         onContentProcessDidTerminate={restart}
         onRenderProcessGone={restart}

@@ -1,4 +1,3 @@
-import '../../core/src/webcomponent/styles.css';
 import '../../themes/src/index.css';
 import './page.css';
 import { PluginLoader } from '../../core/src/config/PluginLoader';
@@ -15,8 +14,9 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { FromPage, PageConfig, ToPage } from '../src/protocol';
+import type { FromPage, PageConfig, PageOptions, ToPage } from '../src/protocol';
 import { runCommand } from './commands';
+import { cleanPastes } from './paste';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
 
@@ -46,6 +46,8 @@ const host = window as unknown as {
 const post = (message: FromPage) => host.ReactNativeWebView?.postMessage(JSON.stringify(message));
 
 const EMPTY = '<p><br></p>';
+/** The app's CSS for the document. */
+const ownStyles = document.createElement('style');
 
 let editor: RichTextEditorElement | null = null;
 /** The last selection in the text. Focus moving to a native field drops the live one. */
@@ -82,7 +84,7 @@ function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = formats.applyTo(readState(editor, content, savedRange, tappedChange));
+  const state = formats.applyTo(readState(content, savedRange, tappedChange));
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -258,8 +260,33 @@ function watch(content: HTMLElement, config: PageConfig): void {
   }
 }
 
+function configure(content: HTMLElement, { editable, placeholder, theme, label, css, fontScale }: Partial<PageOptions>): void {
+  // Attributes, not a new configuration: the text, the undo history and the suggestions stay as they are.
+  if (editable !== undefined) editor!.setAttribute('readonly', String(!editable));
+  if (theme) {
+    editor!.setAttribute('theme', theme);
+    document.documentElement.style.colorScheme = theme;
+  }
+  if (placeholder !== undefined) {
+    content.toggleAttribute('data-placeholder', !!placeholder);
+    if (placeholder) {
+      content.dataset.placeholder = placeholder;
+      content.setAttribute('aria-placeholder', placeholder);
+    } else content.removeAttribute('aria-placeholder');
+  }
+  if (label) content.setAttribute('aria-label', label);
+  if (css !== undefined) {
+    ownStyles.textContent = css;
+    document.head.append(ownStyles);
+  }
+  if (fontScale) document.documentElement.style.setProperty('-webkit-text-size-adjust', `${Math.round(fontScale * 100)}%`);
+}
+
 async function init(config: PageConfig): Promise<void> {
   if (editor) return;
+  // Screen readers and hyphenation go by it.
+  document.documentElement.lang = navigator.language;
+  document.documentElement.style.colorScheme = config.theme;
   document.documentElement.classList.toggle('auto-height', config.autoHeight);
   const element = document.createElement('editora-editor') as RichTextEditorElement;
   editor = element;
@@ -270,11 +297,9 @@ async function init(config: PageConfig): Promise<void> {
       // Phone keyboards offer these; the desktop editor leaves them to the browser.
       content.setAttribute('autocapitalize', 'sentences');
       content.setAttribute('autocorrect', 'on');
-      if (config.placeholder) {
-        content.dataset.placeholder = config.placeholder;
-        content.setAttribute('aria-placeholder', config.placeholder);
-      }
+      configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
+      cleanPastes(content);
       watch(content, config);
       post({ type: 'ready' });
       sendState();
@@ -289,6 +314,7 @@ async function init(config: PageConfig): Promise<void> {
     theme: config.theme,
     readonly: !config.editable,
     content: config.html || EMPTY,
+    paste: { clean: false, keepFormatting: true },
     pluginConfig: trackChanges
       ? {
           trackChanges: {
@@ -334,9 +360,8 @@ function handle(message: ToPage): void {
     case 'getHTML':
       post({ type: 'html', id: message.id, html: editor.value });
       break;
-    case 'setEditable':
-      // Not the `readonly` attribute's rebuild: the text, undo history and suggestions stay as they are.
-      editor.setAttribute('readonly', String(!message.editable));
+    case 'configure':
+      configure(content, message.options);
       queueState();
       break;
     case 'focus': {
@@ -390,4 +415,9 @@ host.__editora = {
     }, 30);
   },
 };
+window.addEventListener('error', (event) => {
+  // Browsers report this when a size changes again while it is being handled. Nothing is wrong.
+  if (!event.message?.startsWith('ResizeObserver loop')) post({ type: 'error', message: event.message || 'The editor page failed.' });
+});
+window.addEventListener('unhandledrejection', (event) => post({ type: 'error', message: String(event.reason?.message ?? event.reason) }));
 post({ type: 'loaded' });

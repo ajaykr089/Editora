@@ -22,7 +22,10 @@ export type EditorCommand =
   | 'heading3'
   | 'bulletList'
   | 'orderedList'
+  | 'indent'
+  | 'outdent'
   | 'blockquote'
+  | 'insertImage'
   | 'setLink'
   | 'removeLink'
   | 'undo'
@@ -39,6 +42,15 @@ export interface LinkValue {
   url: string;
   /** The text to insert when nothing is selected. Defaults to the address. */
   text?: string;
+}
+
+export interface ImageValue {
+  /** An `https:` address, or a `data:image/…` one, which makes the document as large as the picture. */
+  url: string;
+  /** What the picture shows, for people who cannot see it. '' when it only decorates. */
+  alt: string;
+  /** In pixels. A picture is never wider than the editor. */
+  width?: number;
 }
 
 /** The suggested change the caret is on. */
@@ -95,22 +107,34 @@ export interface TrackChangesOptions {
   role?: 'editor' | 'reviewer';
 }
 
-export interface PageConfig {
-  html: string;
+/** What can change while the editor runs. */
+export interface PageOptions {
   editable: boolean;
   placeholder: string;
   theme: 'light' | 'dark';
+  /** What a screen reader calls the editor. */
+  label: string;
+  /** Styles for the document, after the editor's own. */
+  css: string;
+  /** The text size set on the phone, 1 being normal. Android's WebView applies it by itself. */
+  fontScale: number;
+}
+
+export interface PageConfig extends PageOptions {
+  html: string;
   /** Report the content's height instead of filling the WebView. */
   autoHeight: boolean;
   trackChanges?: TrackChangesOptions;
 }
 
+export type CommandValue = LinkValue | ImageValue;
+
 export type ToPage =
   | { type: 'init'; config: PageConfig }
-  | { type: 'command'; name: EditorCommand; value?: LinkValue }
+  | { type: 'command'; name: EditorCommand; value?: CommandValue }
   | { type: 'setHTML'; html: string }
   | { type: 'getHTML'; id: number }
-  | { type: 'setEditable'; editable: boolean }
+  | { type: 'configure'; options: Partial<PageOptions> }
   | { type: 'focus' }
   | { type: 'blur' };
 

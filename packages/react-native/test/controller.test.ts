@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorController } from '../src/controller';
 import { INITIAL_STATE, parseFromPage, scriptFor, type ToPage } from '../src/protocol';
 
 function setup() {
   const sent: ToPage[] = [];
-  const editor = new EditorController({ html: '<p>a</p>', editable: true, placeholder: '', theme: 'light', autoHeight: false });
+  const editor = new EditorController({ html: '<p>a</p>' });
   const page = {
     injectJavaScript: (script: string) => {
       new Function('window', script)({ __editora: { receive: (message: ToPage) => sent.push(message) } });
@@ -54,6 +54,56 @@ describe('EditorController', () => {
     editor.stop();
     editor.receive({ type: 'loaded' });
     expect(sent.at(-1)).toMatchObject({ type: 'init', config: { html: '<p>typed</p>' } });
+  });
+
+  it('sends the text and options set while the page was starting', () => {
+    const { editor, sent } = setup();
+    editor.receive({ type: 'loaded' });
+    editor.setHTML('<p>from the server</p>');
+    editor.configure({ theme: 'dark', editable: true });
+    editor.run('undo');
+    expect(sent).toHaveLength(1);
+    editor.receive({ type: 'ready' });
+    expect(sent.slice(1)).toEqual([
+      { type: 'setHTML', html: '<p>from the server</p>' },
+      { type: 'configure', options: { theme: 'dark' } },
+      { type: 'command', name: 'undo' },
+    ]);
+  });
+
+  it('sends only the options that changed', () => {
+    const { editor, sent } = setup();
+    editor.receive({ type: 'ready' });
+    editor.configure({ placeholder: '', editable: true });
+    editor.setEditable(false);
+    editor.setEditable(false);
+    expect(sent).toEqual([{ type: 'configure', options: { editable: false } }]);
+  });
+
+  it('is not focused once the page is gone', () => {
+    const { editor } = setup();
+    editor.receive({ type: 'state', state: { ...INITIAL_STATE, focused: true, bold: true } });
+    editor.stop();
+    expect(editor.getState()).toMatchObject({ focused: false, bold: true });
+  });
+
+  describe('when the page does not start', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    it('says so, once, and not when it did start or was closed', () => {
+      vi.useFakeTimers();
+      const errors = [0, 1, 2].map((index) => {
+        const { editor } = setup();
+        const onError = vi.fn();
+        editor.callbacks = { onError };
+        if (index === 1) editor.receive({ type: 'ready' });
+        if (index === 2) editor.attach(null);
+        return onError;
+      });
+      vi.advanceTimersByTime(60000);
+      expect(errors.map((onError) => onError.mock.calls.length)).toEqual([1, 0, 0]);
+    });
   });
 
   it('tells subscribers about state', () => {

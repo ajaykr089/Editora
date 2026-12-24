@@ -1,3 +1,4 @@
+import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
 import type { BlockType, EditorState, TrackedChange } from '../src/protocol';
 import { hasFormat } from './typing';
 
@@ -65,7 +66,6 @@ function describe(marker: HTMLElement): TrackedChange {
 }
 
 export function readState(
-  editor: { value: string },
   content: HTMLElement,
   range: Range | null,
   tapped: HTMLElement | null,
@@ -80,7 +80,7 @@ export function readState(
   const change = tapped ?? changeAt(content, range);
   return {
     focused: document.activeElement === content,
-    empty: editor.value === '',
+    empty: isStructurallyEmpty(content),
     // These also know what the next typed letter will be, which the document does not show yet.
     bold: hasFormat('bold') && !(block && block.tagName !== 'PRE' && !within('strong, b')),
     italic: hasFormat('italic'),

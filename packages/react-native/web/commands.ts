@@ -1,5 +1,5 @@
 import { normalizeLinkUrl } from '../../plugins/link/src/LinkPlugin.native';
-import type { EditorCommand, LinkValue } from '../src/protocol';
+import type { CommandValue, EditorCommand, ImageValue, LinkValue } from '../src/protocol';
 import { changeAt } from './state';
 
 interface Editor {
@@ -30,12 +30,20 @@ export function runCommand(
   editor: Editor,
   content: HTMLElement,
   name: EditorCommand,
-  value: LinkValue | undefined,
+  value: CommandValue | undefined,
   tapped: HTMLElement | null,
 ): void {
   switch (name) {
     case 'setLink':
-      if (value) setLink(content, value);
+      if (value) setLink(content, value as LinkValue);
+      return;
+    case 'insertImage':
+      if (value) insertImage(content, value as ImageValue);
+      return;
+    case 'indent':
+    case 'outdent':
+      // The list plugin has keys for this, not commands. Phone keyboards have no Tab.
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: name === 'outdent', bubbles: true, cancelable: true }));
       return;
     case 'heading1':
     case 'heading2':
@@ -79,24 +87,50 @@ function setLink(content: HTMLElement, { url, text }: LinkValue): void {
     const link = document.createElement('a');
     link.setAttribute('href', normalized.url);
     link.textContent = text?.trim() || url.trim();
-    // Focusing an empty document can leave the caret beside its paragraph instead of in it.
-    if (range.startContainer === content && content.lastElementChild) {
-      range.selectNodeContents(content.lastElementChild);
-      range.collapse(false);
-    }
-    const parent = range.startContainer as Element;
-    range.insertNode(link);
-    // An empty paragraph holds a <br>, which would leave a blank line.
-    if (parent.childNodes.length === 2) parent.querySelector?.(':scope > br')?.remove();
-    range.setStartAfter(link);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    insertAtCaret(content, range, link);
   } else {
     document.execCommand('createLink', false, normalized.url);
   }
 
-  // Undo and track changes both work from this report.
+  report(content, before);
+}
+
+function insertImage(content: HTMLElement, { url, alt, width }: ImageValue): void {
+  if (content.contentEditable !== 'true') return;
+  // What the editor keeps when the document is loaded again.
+  if (!/^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|avif);)/i.test(url)) throw new Error('A picture needs an https: address, or a data:image one.');
+  const range = document.getSelection()?.rangeCount ? document.getSelection()!.getRangeAt(0) : null;
+  if (!range) return;
+  const before = content.innerHTML;
+  const image = document.createElement('img');
+  image.src = url;
+  image.alt = alt;
+  if (width && width > 0) image.setAttribute('width', String(Math.round(width)));
+  // The selection stays: a picture is added after it.
+  range.collapse(false);
+  insertAtCaret(content, range, image);
+  report(content, before);
+}
+
+function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement): void {
+  // Focusing an empty document can leave the caret beside its paragraph instead of in it.
+  if (range.startContainer === content && content.lastElementChild) {
+    range.selectNodeContents(content.lastElementChild);
+    range.collapse(false);
+  }
+  const parent = range.startContainer as Element;
+  range.insertNode(node);
+  // An empty paragraph holds a <br>, which would leave a blank line.
+  if (parent.childNodes.length === 2) parent.querySelector?.(':scope > br')?.remove();
+  range.setStartAfter(node);
+  range.collapse(true);
+  const selection = document.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/** Undo and track changes both work from this. */
+function report(content: HTMLElement, before: string): void {
   (window as any).execEditorCommand?.('recordDomTransaction', content, before);
   content.dispatchEvent(new InputEvent('input', { bubbles: true }));
 }

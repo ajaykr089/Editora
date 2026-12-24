@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useColorScheme } from 'react-native';
 import { EditorController, type EditorCallbacks } from './controller';
 import type { EditorState, TrackChangesOptions } from './protocol';
 
@@ -7,33 +8,35 @@ export interface EditoraOptions extends EditorCallbacks {
   initialHTML?: string;
   editable?: boolean;
   placeholder?: string;
-  theme?: 'light' | 'dark';
+  /** `auto` follows the phone. Defaults to `light`. The bars follow it too. */
+  theme?: 'light' | 'dark' | 'auto';
+  /** CSS for the document, for example `.editora-content { font-family: Georgia; }`. */
+  contentCSS?: string;
   /** Turns the track changes feature on. Read once, when the editor starts. */
   trackChanges?: TrackChangesOptions;
 }
 
 /** Creates an editor for `<EditoraView>` and the bars that go with it. */
 export function useEditora(options: EditoraOptions = {}): EditorController {
-  const { editable = true, onChange, onReady, onLinkPress, onError } = options;
+  const { editable = true, placeholder = '', contentCSS: css = '', onChange, onReady, onLinkPress, onError } = options;
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const theme = options.theme === 'auto' ? system : options.theme ?? 'light';
   const [editor] = useState(
-    () =>
-      new EditorController({
-        html: options.initialHTML ?? '',
-        editable,
-        placeholder: options.placeholder ?? '',
-        theme: options.theme ?? 'light',
-        autoHeight: false,
-        trackChanges: options.trackChanges,
-      }),
+    () => new EditorController({ html: options.initialHTML ?? '', editable, placeholder, theme, css, trackChanges: options.trackChanges }),
   );
   useEffect(() => {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
   }, [editor, onChange, onReady, onLinkPress, onError]);
-  useEffect(() => editor.setEditable(editable), [editor, editable]);
+  useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);
   return editor;
 }
 
 /** What the caret is in, for a toolbar of your own. */
 export function useEditorState(editor: EditorController): EditorState {
   return useSyncExternalStore(editor.subscribe, editor.getState, editor.getState);
+}
+
+/** The theme in use, `auto` being worked out. */
+export function useEditorTheme(editor: EditorController): 'light' | 'dark' {
+  return useSyncExternalStore(editor.subscribe, editor.getTheme, editor.getTheme);
 }

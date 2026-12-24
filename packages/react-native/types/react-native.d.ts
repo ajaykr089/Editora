@@ -6,8 +6,9 @@ declare module 'react-native' {
   export type StyleProp<T> = T | null | undefined | false | ReadonlyArray<StyleProp<T>>;
   export type ViewStyle = Record<string, unknown>;
   export type TextStyle = Record<string, unknown>;
-  export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessibilityRole?: string; accessibilityLabel?: string }>;
-  export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }>;
+  export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessible?: boolean; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
+  export const Image: ComponentType<{ source: { uri: string }; style?: StyleProp<TextStyle>; accessible?: boolean }>;
+  export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number }>;
   export const ScrollView: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean }>;
   export const Pressable: ComponentType<{
     children?: ReactNode;
@@ -36,12 +37,15 @@ declare module 'react-native' {
     testID?: string;
   }>;
   export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
+  export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;
+  export function useWindowDimensions(): { width: number; height: number; scale: number; fontScale: number };
   export const Platform: { OS: 'ios' | 'android' | 'web' | 'windows' | 'macos' };
 }
 
 declare module 'react-native-webview' {
   import type { Component } from 'react';
   export interface WebViewMessageEvent { nativeEvent: { data: string } }
+  export interface WebViewErrorEvent { nativeEvent: { description: string } }
   export class WebView extends Component<Record<string, unknown>> {
     injectJavaScript(script: string): void;
     requestFocus(): void;

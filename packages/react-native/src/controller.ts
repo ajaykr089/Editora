@@ -2,10 +2,13 @@ import {
   INITIAL_STATE,
   scriptFor,
   type EditorCommand,
+  type CommandValue,
   type EditorState,
   type FromPage,
+  type ImageValue,
   type LinkValue,
   type PageConfig,
+  type PageOptions,
   type ToPage,
 } from './protocol';
 
@@ -24,6 +27,24 @@ export interface EditorCallbacks {
 }
 
 const REPLY_TIMEOUT = 5000;
+const START_TIMEOUT = 20000;
+
+const DEFAULTS: PageConfig = {
+  html: '',
+  editable: true,
+  placeholder: '',
+  theme: 'light',
+  label: '',
+  css: '',
+  fontScale: 1,
+  autoHeight: false,
+};
+
+/** The options that are not what `current` has, or null when they all are. */
+function difference(current: PageOptions, options: Partial<PageOptions>): Partial<PageOptions> | null {
+  const changed = Object.entries(options).filter(([name, value]) => value !== undefined && value !== current[name as keyof PageOptions]);
+  return changed.length ? Object.fromEntries(changed) : null;
+}
 
 /** One editor: its state, its commands, and the messages to and from the page that runs it. */
 export class EditorController {
@@ -37,8 +58,14 @@ export class EditorController {
   private listeners = new Set<() => void>();
   private replies = new Map<number, { resolve: (html: string) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private nextId = 1;
+  private config: PageConfig;
+  /** What the page was started with: what changed since has to follow once it is ready. */
+  private started: PageConfig | null = null;
+  private startTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private config: PageConfig) {}
+  constructor(config: Partial<PageConfig> = {}) {
+    this.config = { ...DEFAULTS, ...config };
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -49,9 +76,13 @@ export class EditorController {
 
   getState = (): EditorState => this.state;
   getHeight = (): number => this.height;
+  getTheme = (): 'light' | 'dark' => this.config.theme;
 
   /** Runs a command on the current selection, which a tap on a native button does not lose. */
-  run(name: EditorCommand, value?: LinkValue): void {
+  run(name: 'setLink', value: LinkValue): void;
+  run(name: 'insertImage', value: ImageValue): void;
+  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage'>): void;
+  run(name: EditorCommand, value?: CommandValue): void {
     this.send({ type: 'command', name, value });
   }
 
@@ -75,9 +106,16 @@ export class EditorController {
   }
 
   setEditable(editable: boolean): void {
-    if (editable === this.config.editable) return;
-    this.config = { ...this.config, editable };
-    this.send({ type: 'setEditable', editable });
+    this.configure({ editable });
+  }
+
+  /** @internal Changes options of a running editor. The text, the selection and the undo history stay. */
+  configure(options: Partial<PageOptions>): void {
+    const changed = difference(this.config, options);
+    if (!changed) return;
+    this.config = { ...this.config, ...changed };
+    this.send({ type: 'configure', options: changed });
+    if (changed.theme) this.notify();
   }
 
   focus(): void {
@@ -99,11 +137,18 @@ export class EditorController {
   attach(page: PageHandle | null): void {
     this.page = page;
     if (!page) this.stop();
+    else this.expectStart();
   }
 
   /** @internal The page is gone (the system ended its process, or the view closed). */
   stop(): void {
     this.ready = false;
+    this.started = null;
+    clearTimeout(this.startTimer);
+    if (this.state.focused) {
+      this.state = { ...this.state, focused: false };
+      this.notify();
+    }
     this.replies.forEach(({ reject, timer }) => {
       clearTimeout(timer);
       reject(new Error('The editor was closed.'));
@@ -118,10 +163,13 @@ export class EditorController {
       case 'loaded':
         // Also after the system reloaded the page: `config.html` is the last text it reported.
         this.ready = false;
+        this.started = this.config;
         this.post({ type: 'init', config: this.config });
         break;
       case 'ready': {
         this.ready = true;
+        clearTimeout(this.startTimer);
+        this.catchUp();
         const queued = this.queue;
         this.queue = [];
         queued.forEach((queuedMessage) => this.post(queuedMessage));
@@ -157,14 +205,32 @@ export class EditorController {
     }
   }
 
+  /** The page takes a moment to start. What the app set meanwhile was not in its `init`. */
+  private catchUp(): void {
+    const { started, config } = this;
+    if (!started) return;
+    this.started = null;
+    if (config.html !== started.html) this.post({ type: 'setHTML', html: config.html });
+    const { editable, placeholder, theme, label, css, fontScale } = config;
+    const changed = difference(started, { editable, placeholder, theme, label, css, fontScale });
+    if (changed) this.post({ type: 'configure', options: changed });
+  }
+
+  private expectStart(): void {
+    clearTimeout(this.startTimer);
+    this.startTimer = setTimeout(() => {
+      if (!this.ready) this.callbacks.onError?.('The editor did not start. The WebView on this device may be too old.');
+    }, START_TIMEOUT);
+  }
+
   private notify(): void {
     this.listeners.forEach((listener) => listener());
   }
 
   private send(message: ToPage): void {
     if (this.ready) this.post(message);
-    // `init` already carries the text and whether it can be edited.
-    else if (message.type !== 'setHTML' && message.type !== 'setEditable') this.queue.push(message);
+    // The text and the options are in `config`, which `init` and `catchUp` send.
+    else if (message.type !== 'setHTML' && message.type !== 'configure') this.queue.push(message);
   }
 
   private post(message: ToPage): void {
