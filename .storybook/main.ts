@@ -2,7 +2,10 @@ import type { StorybookConfig } from '@storybook/react-vite';
 import { mergeConfig } from 'vite';
 import path from 'path';
 
-const config: StorybookConfig = {
+// Storybook reads `title` for the page title in the built HTML ("<title> - Storybook"), but its type leaves it
+// out. Without it the title is "@storybook/cli - Storybook" until manager.ts runs.
+const config: StorybookConfig & { title: string } = {
+  title: 'Editora UI',
   stories: ['./stories/**/*.stories.@(js|jsx|ts|tsx)'],
   // Storybook takes favicon.svg from a static folder: this one is the Editora mark.
   // Storybook moved to Cloudflare (wrangler.jsonc). The old Netlify site's production build also adds
