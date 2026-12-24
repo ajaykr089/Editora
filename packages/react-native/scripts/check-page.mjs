@@ -1254,6 +1254,35 @@ const chromiumChecks = {
     await e.close();
     return open(b);
   },
+  async 'takes an item out although the WebView deletes what it was told to leave'(b) {
+    for (const [html, text, before, result] of [
+      [tasks(['Eggs', true], ['Milk'], ['Tea']), 'Milk', 'Eggs', '[xEggs]<p>Milk</p>[ Tea]'],
+      [`<p>Shop</p>${tasks(['Milk'], ['Tea'])}`, 'Milk', 'Shop', '<p>Shop</p><p>Milk</p>[ Tea]'],
+    ]) {
+      const e = await open(b, { html });
+      await e.cell(text, 0);
+      const cancelled = await e.page.evaluate(([from, to]) => {
+        // Google's keyboard selects back over the boundary. The WebView knows both ends before it asks.
+        const node = (t) => { const w = document.createTreeWalker(document.querySelector('.editora-content'), NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.data === t) return w.currentNode; };
+        const [start, end] = [node(from), node(to)];
+        const selection = getSelection();
+        selection.setBaseAndExtent(start, start.data.length, end, 0);
+        const asked = start.parentElement.closest('.editora-content').dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true }));
+        if (start.isConnected && end.isConnected) {
+          selection.setBaseAndExtent(start, start.data.length, end, 0);
+          document.execCommand('delete');
+        }
+        return !asked;
+      }, [before, text]);
+      await e.page.waitForTimeout(60);
+      assert.equal(cancelled, true);
+      assert.equal(list(await e.html()), result);
+      await e.run('undo');
+      assert.equal(await e.html(), html);
+      await e.close();
+    }
+    return open(b);
+  },
   async 'formats what is typed after a tap on a button, whatever the keyboard does'(b) {
     const tags = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's, strike' };
     const interruptions = {

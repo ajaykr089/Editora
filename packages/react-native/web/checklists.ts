@@ -1,5 +1,5 @@
 import { shiftHeld } from '../../plugins/shared/shiftHeld';
-import { caretOfDeletion } from './deletion';
+import { caretOfDeletion, swapped } from './deletion';
 
 const LIST = 'ul[data-type="checklist"]';
 const ITEM = 'li[data-type="checklist-item"]';
@@ -196,9 +196,14 @@ export class Checklists {
     if (head.toString().replace(/[\u200B\uFEFF]/g, '') || head.cloneContents().querySelector('img, br, table')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    document.getSelection()?.collapse(caret.startContainer, caret.startOffset);
     const before = this.content.innerHTML;
-    takeOut(item);
+    const selection = document.getSelection();
+    const list = item.parentElement!;
+    // Taken by the browser, whatever it is told: see swapped().
+    const [place, line] = selection && !selection.isCollapsed ? swapped(list, caret.startContainer, item) : [caret.startContainer, item];
+    selection?.collapse(place, caret.startOffset);
+    this.remember();
+    takeOut(line as HTMLElement);
     this.record(before);
   }
 

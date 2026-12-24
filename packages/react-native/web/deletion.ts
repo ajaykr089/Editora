@@ -15,3 +15,20 @@ export function caretOfDeletion(content: HTMLElement, event: InputEvent): Range 
   range.collapse(event.inputType.endsWith('Forward'));
   return range;
 }
+
+/**
+ * Puts a copy of `block` in its place, and returns what `nodes` in it are in the copy.
+ *
+ * Android's WebView deletes what Google's keyboard selected even when the event is cancelled: it knows the two ends
+ * from before. Nodes that are no longer in the document are left alone.
+ */
+export function swapped(block: Element, ...nodes: Node[]): Node[] {
+  const copy = block.cloneNode(true) as Element;
+  const found = nodes.map((node) => {
+    const path: number[] = [];
+    for (let at = node; at !== block; at = at.parentNode!) path.unshift(Array.prototype.indexOf.call(at.parentNode!.childNodes, at));
+    return path.reduce<Node>((at, index) => at.childNodes[index], copy);
+  });
+  block.replaceWith(copy);
+  return found;
+}
