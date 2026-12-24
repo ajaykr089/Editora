@@ -1145,6 +1145,32 @@ const checks = {
     assert.deepEqual(colors, ['rgb(24, 24, 27)', 'rgb(24, 24, 27)', 'rgb(185, 28, 28)']);
     return e;
   },
+  async 'keeps the document before out of the one that is loaded'(b) {
+    for (const extra of [{}, TRACKED]) {
+      const e = await open(b, { html: '<p>Private notes</p>', ...extra });
+      await e.cell('Private', 13);
+      await e.page.keyboard.type(' here');
+      await e.run('undo');
+      await e.send({ type: 'setHTML', html: '<p>Shared letter</p>', document: 1 });
+      await e.run('undo');
+      await e.run('redo');
+      await e.run('undo');
+      assert.equal(await e.html(), '<p>Shared letter</p>');
+      // Typing goes on in it, is reported as a change of it, and can be taken back.
+      await e.page.keyboard.type('!');
+      await e.page.waitForTimeout(500);
+      const text = (html) => html.replace(/<[^>]+>/g, '');
+      assert.equal(text(await e.html()), 'Shared letter!');
+      const last = (await e.messages('change')).at(-1);
+      assert.deepEqual([text(last.html), last.document], ['Shared letter!', 1]);
+      await e.run('undo');
+      await e.run('undo');
+      await e.run('undo');
+      assert.equal(await e.html(), '<p>Shared letter</p>');
+      await e.close();
+    }
+    return open(b);
+  },
 };
 
 /** What a phone keyboard does, through Chromium's own IME entry points: it composes every word. */
@@ -1164,6 +1190,24 @@ const TRACKING = { trackChanges: { author: 'Me', enabled: true } };
 const bare = (html) => html.replace(/ (data-track-(time|author|change|group|before)|class|contenteditable)="[^"]*"/g, '');
 
 const chromiumChecks = {
+  async 'finishes a word, and not in the document loaded meanwhile'(b) {
+    const e = await open(b, { html: '<p>Private notes</p>', ...TRACKING });
+    const { compose } = await keyboard(e);
+    await e.cell('Private', 13);
+    await compose('x');
+    // The word ends, and the app loads another document before track changes has looked at it.
+    await e.page.evaluate(() => {
+      document.querySelector('.editora-content').addEventListener('compositionend', () => {
+        window.__editora.receive({ type: 'setHTML', html: '<p>Shared letter</p>', document: 1 });
+      }, { once: true });
+      document.activeElement.blur();
+    });
+    await e.page.waitForTimeout(150);
+    assert.equal(await e.html(), '<p>Shared letter</p>');
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Shared letter</p>');
+    return e;
+  },
   async 'takes back a word from a phone keyboard with one Undo'(b) {
     const e = await open(b, { html: '<p>Shop</p>', ...TRACKING });
     const { compose, commit } = await keyboard(e);
@@ -1403,20 +1447,30 @@ const chromiumChecks = {
 };
 
 let failed = 0;
+/** Part of the name of the checks to run. */
+const only = process.argv[3];
+
+async function runCheck(name, browser, title, check) {
+  try {
+    const editor = await check(browser);
+    assert.deepEqual(editor.errors, []);
+    await editor.close();
+    console.log(`ok   ${name}: ${title}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL ${name}: ${title}\n     ${error.message.split('\n').slice(0, 12).join('\n     ')}`);
+  }
+}
+
 await Promise.all(
   ['chromium', 'webkit'].map(async (name) => {
     const browser = await playwright[name].launch();
-    for (const [title, check] of Object.entries(name === 'chromium' ? { ...checks, ...chromiumChecks } : checks)) {
-      try {
-        const editor = await check(browser);
-        assert.deepEqual(editor.errors, []);
-        await editor.close();
-        console.log(`ok   ${name}: ${title}`);
-      } catch (error) {
-        failed += 1;
-        console.log(`FAIL ${name}: ${title}\n     ${error.message.split('\n').slice(0, 12).join('\n     ')}`);
-      }
-    }
+    const waiting = Object.entries(name === 'chromium' ? { ...checks, ...chromiumChecks } : checks).filter(([title]) => !only || title.includes(only));
+    // Each check has a context of its own, so a few can run at once.
+    const lane = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) await runCheck(name, browser, ...next);
+    };
+    await Promise.all([lane(), lane()]);
     await browser.close();
   }),
 );

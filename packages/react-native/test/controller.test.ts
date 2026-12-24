@@ -50,7 +50,7 @@ describe('EditorController', () => {
     const { editor, sent } = setup();
     editor.receive({ type: 'loaded' });
     editor.receive({ type: 'ready' });
-    editor.receive({ type: 'change', html: '<p>typed</p>' });
+    editor.receive({ type: 'change', html: '<p>typed</p>', document: 0 });
     editor.stop();
     editor.receive({ type: 'loaded' });
     expect(sent.at(-1)).toMatchObject({ type: 'init', config: { html: '<p>typed</p>' } });
@@ -65,10 +65,22 @@ describe('EditorController', () => {
     expect(sent).toHaveLength(1);
     editor.receive({ type: 'ready' });
     expect(sent.slice(1)).toEqual([
-      { type: 'setHTML', html: '<p>from the server</p>' },
+      { type: 'setHTML', html: '<p>from the server</p>', document: 1 },
       { type: 'configure', options: { theme: 'dark' } },
       { type: 'command', name: 'undo' },
     ]);
+  });
+
+  it('leaves out what the page still reports of the document before', () => {
+    const { editor } = setup();
+    const onChange = vi.fn();
+    editor.callbacks = { onChange };
+    editor.receive({ type: 'ready' });
+    editor.setHTML('<p>second</p>');
+    editor.receive({ type: 'change', html: '<p>first, typed</p>', document: 0 });
+    expect(onChange).not.toHaveBeenCalled();
+    editor.receive({ type: 'change', html: '<p>second, typed</p>', document: 1 });
+    expect(onChange.mock.calls).toEqual([['<p>second, typed</p>']]);
   });
 
   it('sends only the options that changed', () => {
@@ -122,8 +134,8 @@ describe('messages', () => {
   it('carry any text through the script unchanged', () => {
     const html = `<p>"quotes" \\ \u2028 \u2029 </script> \${x} 日本語 😀</p>`;
     let got: unknown;
-    new Function('window', scriptFor({ type: 'setHTML', html }))({ __editora: { receive: (m: unknown) => (got = m) } });
-    expect(got).toEqual({ type: 'setHTML', html });
+    new Function('window', scriptFor({ type: 'setHTML', html, document: 1 }))({ __editora: { receive: (m: unknown) => (got = m) } });
+    expect(got).toEqual({ type: 'setHTML', html, document: 1 });
   });
 
   it('ignore what is not a message', () => {

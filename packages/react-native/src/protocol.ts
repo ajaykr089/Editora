@@ -248,6 +248,8 @@ export interface PageOptions {
 
 export interface PageConfig extends PageOptions {
   html: string;
+  /** Counts the documents the app has loaded. A report of a change says which one it is about. */
+  document: number;
   /** Report the content's height instead of filling the WebView. */
   autoHeight: boolean;
   trackChanges?: TrackChangesOptions;
@@ -258,7 +260,7 @@ export type CommandValue = LinkValue | ImageValue | ImageUpdate | TableValue | C
 export type ToPage =
   | { type: 'init'; config: PageConfig }
   | { type: 'command'; name: EditorCommand; value?: CommandValue }
-  | { type: 'setHTML'; html: string }
+  | { type: 'setHTML'; html: string; document: number }
   | { type: 'getHTML'; id: number }
   | { type: 'addImages'; images: NewImage[] }
   | { type: 'imageProgress'; id: string; progress: number }
@@ -274,7 +276,7 @@ export type FromPage =
   | { type: 'loaded' }
   | { type: 'ready' }
   | { type: 'state'; state: EditorState }
-  | { type: 'change'; html: string }
+  | { type: 'change'; html: string; document: number }
   | { type: 'html'; id: number; html: string }
   | { type: 'height'; height: number }
   | { type: 'link'; url: string }

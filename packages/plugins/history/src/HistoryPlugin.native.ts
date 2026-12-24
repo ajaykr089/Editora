@@ -732,6 +732,11 @@ export const recordDomTransaction = (
   return true;
 };
 
+/** For a host that puts another document in the editor: Undo and Redo do not go back to the one before. */
+export const forgetDomHistory = (editor: HTMLElement): void => {
+  domHistoryByEditor.delete(editor);
+};
+
 export const undoDom = (targetEditor?: HTMLElement): boolean => {
   const editor = getHistoryTargetEditor(targetEditor, 'undo');
   if (!editor) return false;

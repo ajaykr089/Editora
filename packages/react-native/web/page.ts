@@ -8,7 +8,7 @@ import { BoldPlugin } from '../../plugins/bold/src/BoldPlugin.native';
 import { ChecklistPlugin } from '../../plugins/checklist/src/ChecklistPlugin.native';
 import { ClearFormattingPlugin } from '../../plugins/clear-formatting/src/ClearFormattingPlugin.native';
 import { HeadingPlugin } from '../../plugins/heading/src/HeadingPlugin.native';
-import { HistoryPlugin } from '../../plugins/history/src/HistoryPlugin.native';
+import { forgetDomHistory, HistoryPlugin } from '../../plugins/history/src/HistoryPlugin.native';
 import { ItalicPlugin } from '../../plugins/italic/src/ItalicPlugin.native';
 import { LinkPlugin } from '../../plugins/link/src/LinkPlugin.native';
 import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
@@ -70,6 +70,10 @@ let stateQueued = false;
 let followCaret = false;
 /** A word is being composed: on Android, every word is. */
 let composing = false;
+/** It is over, and track changes has yet to mark it. */
+let finishing = false;
+/** Which document this is, as the app counts them. */
+let documentNumber = 0;
 /** What arrived during a composition, to handle once it is over. */
 let waiting: ToPage[] = [];
 
@@ -258,6 +262,10 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'compositionend',
     (event) => {
       composing = false;
+      finishing = true;
+      setTimeout(() => {
+        finishing = false;
+      }, 10);
       checklists?.newItems();
       followEnter(content, event.data);
       settleFormats();
@@ -268,7 +276,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   editor!.addEventListener('content-change', (event) => {
     // Track changes marks a word when it is finished, and the text is reported again then.
     if (composing && content.getAttribute('data-track-changes') === 'true') return;
-    post({ type: 'change', html: (event as CustomEvent<{ html: string }>).detail.html });
+    post({ type: 'change', html: (event as CustomEvent<{ html: string }>).detail.html, document: documentNumber });
   });
   document.addEventListener(
     'click',
@@ -337,6 +345,7 @@ function configure(content: HTMLElement, { editable, placeholder, theme, label, 
 
 async function init(config: PageConfig): Promise<void> {
   if (editor) return;
+  documentNumber = config.document;
   // Screen readers and hyphenation go by it.
   document.documentElement.lang = navigator.language;
   document.documentElement.style.colorScheme = config.theme;
@@ -519,8 +528,15 @@ function handle(message: ToPage): void {
       savedRange = null;
       tappedChange = null;
       formats.clear();
+      documentNumber = message.document;
       editor.setContent(message.html || EMPTY);
+      forgetDomHistory(content);
       images!.tidy();
+      if (document.activeElement === content) {
+        restoreSelection(content, false);
+        caretPlaced();
+      }
+      window.scrollTo(0, 0);
       showPlaceholder(content);
       queueState();
       break;
@@ -590,13 +606,13 @@ function caretPlaced(): void {
 
 host.__editora = {
   receive(message) {
-    if (!composing && !waiting.length) {
+    if (!composing && !finishing && !waiting.length) {
       receive(message);
       return;
     }
     waiting.push(message);
     if (waiting.length > 1) return;
-    refocus();
+    if (composing) refocus();
     // Track changes marks the word just after the composition ends.
     setTimeout(() => {
       const messages = waiting;

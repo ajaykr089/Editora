@@ -63,6 +63,8 @@ const html = await editor.getHTML();
 
 It is rejected when the editor is closed or does not answer in 5 seconds. An empty document is `''`.
 
+`editor.setHTML(html)` loads another document. It starts afresh: Undo does not go back to the one before, photos still being uploaded for that one are cancelled, and `onChange` is not called. Text typed in the last moment is not reported any more, so ask for it before you load the next one.
+
 The HTML is cleaned when it is loaded and when it is pasted, and no script in it can run in the editor. Clean it on your server all the same before you show it on a web page: a server cannot know what sent it.
 
 ## Options

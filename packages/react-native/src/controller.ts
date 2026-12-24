@@ -37,6 +37,7 @@ const START_TIMEOUT = 20000;
 
 const DEFAULTS: PageConfig = {
   html: '',
+  document: 0,
   editable: true,
   placeholder: '',
   theme: 'light',
@@ -145,10 +146,14 @@ export class EditorController {
     });
   }
 
-  /** Replaces the document. Does not call onChange. */
+  /**
+   * Loads another document. Undo does not go back to the one before, and `onChange` is not called: what was typed there
+   * in the last moment is not reported any more, so ask `getHTML()` first.
+   */
   setHTML(html: string): void {
-    this.config = { ...this.config, html };
-    this.send({ type: 'setHTML', html });
+    const document = this.config.document + 1;
+    this.config = { ...this.config, html, document };
+    this.send({ type: 'setHTML', html, document });
   }
 
   setEditable(editable: boolean): void {
@@ -228,6 +233,8 @@ export class EditorController {
         this.notify();
         break;
       case 'change':
+        // Of the document before, on its way while the app loaded another.
+        if (message.document !== this.config.document) break;
         this.config = { ...this.config, html: message.html };
         this.callbacks.onChange?.(message.html);
         break;
@@ -264,7 +271,7 @@ export class EditorController {
     const { started, config } = this;
     if (!started) return;
     this.started = null;
-    if (config.html !== started.html) this.post({ type: 'setHTML', html: config.html });
+    if (config.document !== started.document) this.post({ type: 'setHTML', html: config.html, document: config.document });
     const { editable, placeholder, theme, label, css, fontScale } = config;
     const changed = difference(started, { editable, placeholder, theme, label, css, fontScale });
     if (changed) this.post({ type: 'configure', options: changed });
