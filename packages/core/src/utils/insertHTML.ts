@@ -1,6 +1,31 @@
 import { activeSelection } from '../ui/shadowSelection';
 
 /**
+ * Sets `range` where typing goes on after a pasted block: at the end of a paragraph or a list, below a table. Right
+ * after the block itself, the text would be outside every paragraph. Returns false for what is not a block.
+ */
+function caretBeside(block: Element, range: Range): boolean {
+  if (block.matches('p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre')) {
+    let last = block;
+    while (last.lastElementChild?.matches('p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote')) last = last.lastElementChild;
+    range.selectNodeContents(last);
+    range.collapse(false);
+    return true;
+  }
+  if (!block.matches('table,hr,figure')) return false;
+  let next = block.nextElementSibling;
+  if (!next) {
+    next = document.createElement('p');
+    next.innerHTML = '<br>';
+    block.after(next);
+  }
+  if (!next.matches('p,h1,h2,h3,h4,h5,h6')) return false;
+  range.setStart(next, 0);
+  range.collapse(true);
+  return true;
+}
+
+/**
  * Puts HTML at the caret of an editor, in place of what is selected, and the caret after it. Pasted paragraphs become
  * paragraphs of the document: the one the caret is in is split around them. Returns false when nothing is selected.
  */
@@ -21,11 +46,13 @@ export function insertHTMLAtCaret(content: HTMLElement, html: string): boolean {
   // Paragraphs pasted into a paragraph went inside it (<p>start <p>one</p><p>two</p>end</p>): the browser then
   // left the rest of the line ("end") outside any paragraph, with an empty one after it. Split the paragraph
   // at the caret and put the pasted blocks between the halves, the first and last joining the text around them.
-  // One pasted paragraph is a run of text: it goes inline, so the line stays one line.
+  // One pasted paragraph is a run of text: it goes inline, so the line stays one line. In an empty editor there is no
+  // line yet: the paragraph is the first one.
   const meaningful = Array.from(fragment.childNodes).filter(
     (node) => !(node.nodeType === Node.TEXT_NODE && !(node.textContent || '').trim()),
   );
-  if (meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].tagName === 'P') {
+  const empty = !content.firstElementChild && !content.textContent?.trim();
+  if (!empty && meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].tagName === 'P') {
     const only = meaningful[0];
     while (fragment.firstChild) fragment.removeChild(fragment.firstChild);
     while (only.firstChild) fragment.appendChild(only.firstChild);
@@ -43,7 +70,9 @@ export function insertHTMLAtCaret(content: HTMLElement, html: string): boolean {
   if (!hasBlocks || !insideBlock) {
     const last = fragment.lastChild;
     range.insertNode(fragment);
-    if (last && last.isConnected) {
+    if (last instanceof Element && caretBeside(last, range)) {
+      // Done.
+    } else if (last && last.isConnected) {
       range.setStartAfter(last);
       range.collapse(true);
     } else {
@@ -108,7 +137,7 @@ export function insertHTMLAtCaret(content: HTMLElement, html: string): boolean {
       else if (caretNode instanceof Element && caretNode.matches(blockSelector)) {
         range.selectNodeContents(caretNode);
         range.collapse(false);
-      } else range.setStartAfter(caretNode);
+      } else if (!(caretNode instanceof Element) || !caretBeside(caretNode, range)) range.setStartAfter(caretNode);
       range.collapse(true);
     }
   }
