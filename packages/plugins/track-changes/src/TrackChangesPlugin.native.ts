@@ -768,11 +768,28 @@ function collapseRangeOutsideDeleteMarker(editor: HTMLElement, range: Range): Ra
   return range;
 }
 
+/** Someone's name, which is one thing: with a letter gone it would name nobody. */
+const MENTION_SELECTOR = '.rte-mention[data-mention="true"]';
+
 // Elements with no text of their own that a deletion takes whole.
 const ATOMIC_DELETE_TAGS = new Set(['br', 'img', 'video', 'audio', 'svg', 'math', 'iframe', 'canvas', 'input']);
 
 function isAtomicForDeletion(node: Node): node is HTMLElement {
-  return node instanceof Element && ATOMIC_DELETE_TAGS.has(node.localName);
+  return node instanceof Element && (ATOMIC_DELETE_TAGS.has(node.localName) || node.matches(MENTION_SELECTOR));
+}
+
+/** `range`, reaching to the ends of a mention that it begins or ends inside. */
+function withWholeMentions(editor: HTMLElement, range: Range): Range {
+  const mentionOf = (node: Node) => {
+    const mention = getElementFromNode(node)?.closest(MENTION_SELECTOR);
+    return mention && editor.contains(mention) ? mention : null;
+  };
+  const [first, last] = [mentionOf(range.startContainer), mentionOf(range.endContainer)];
+  if (!first && !last) return range;
+  const whole = range.cloneRange();
+  if (first) whole.setStartBefore(first);
+  if (last) whole.setEndAfter(last);
+  return whole;
 }
 
 function rangeCoversNode(range: Range, node: Node): boolean {
@@ -876,7 +893,7 @@ function hasRenderableContentDeep(element: HTMLElement): boolean {
 function trackDeleteRange(editor: HTMLElement, range: Range, state: EditorTrackState): Range | null {
   if (range.collapsed) return null;
 
-  const units = collectDeletionUnits(editor, range, state);
+  const units = collectDeletionUnits(editor, withWholeMentions(editor, range), state);
   // Paragraphs that start inside the range lose the break before them.
   const startBlock = textBlockOf(editor, range.startContainer);
   const joined = textBlocks(editor).filter((block) => {
