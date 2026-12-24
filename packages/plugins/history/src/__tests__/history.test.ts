@@ -327,6 +327,68 @@ describe('history: the caret after undo and redo', () => {
     expect(range.startOffset).toBe(16);
   });
 
+  describe('on empty lines', () => {
+    /** The caret, shown as | in the content. */
+    const shown = () => {
+      const range = window.getSelection()!.getRangeAt(0).cloneRange();
+      const mark = document.createTextNode('|');
+      range.insertNode(mark);
+      const html = editor.innerHTML;
+      mark.remove();
+      editor.normalize();
+      return html;
+    };
+    /** Goes from one content to the next, with the caret where each has a |, and returns to the caret of the first. */
+    const steps = (contents: string[], inputType?: string) => {
+      let before = '';
+      contents.forEach((html, index) => {
+        editor.innerHTML = html;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+          const at = node.data.indexOf('|');
+          if (at < 0) continue;
+          const range = document.createRange();
+          node.data = node.data.replace('|', '');
+          if (node.data) range.setStart(node, at);
+          else {
+            range.setStartBefore(node);
+            node.remove();
+          }
+          window.getSelection()!.removeAllRanges();
+          window.getSelection()!.addRange(range);
+          break;
+        }
+        if (index) recordDomTransaction(editor, before, editor.innerHTML, { inputType });
+        before = editor.innerHTML;
+        pause(2000);
+      });
+    };
+    const marker = '<span data-track-change="split" contenteditable="false"></span>';
+
+    it.each([
+      ['a word typed on the last of them', ['<p>One</p><p><br></p><p>|<br></p>', '<p>One</p><p><br></p><p>we|</p>']],
+      ['Enter at the end of a line', ['<p>One|</p>', '<p>One</p><p>|<br></p>', '<p>One</p><p><br></p><p>|<br></p>']],
+      ['Enter in front of a line that was empty', ['<p>One|</p><p><br></p><p>Two</p>', '<p>One</p><p>|<br></p><p><br></p><p>Two</p>']],
+      ['Enter in the middle of a line', ['<p>One |two</p>', '<p>One </p><p>|two</p>']],
+      ['Backspace on one of them', ['<p>One</p><p><br></p><p>|<br></p><p><br></p>', '<p>One</p><p>|<br></p><p><br></p>']],
+      ['Delete on one of them', ['<p>One</p><p>|<br></p><p><br></p>', '<p>One</p><p>|<br></p>'], 'deleteContentForward'],
+      ['leaving a list', ['<ul><li>One</li><li>|<br></li></ul>', '<ul><li>One</li></ul><p>|<br></p>', '<ul><li>One</li></ul><p>we|</p>']],
+      ['a line break', ['<p>One|</p>', '<p>One<br>|<br></p>', '<p>One<br>we|</p>']],
+      ['a line with only a ¶ marker', [`<p>One</p><p>${marker}|<br></p>`, `<p>One</p><p>${marker}we|</p>`]],
+      ['a table cell', ['<table><tbody><tr><td>a</td><td>|<br></td><td>b</td></tr></tbody></table>', '<table><tbody><tr><td>a</td><td>we|</td><td>b</td></tr></tbody></table>']],
+    ])('undo and redo %s', (_name, contents, inputType?: string) => {
+      steps(contents, inputType);
+      for (let i = contents.length - 2; i >= 0; i -= 1) {
+        undoDom(editor);
+        expect(shown()).toBe(contents[i]);
+      }
+      for (let i = 1; i < contents.length; i += 1) {
+        redoDom(editor);
+        expect(shown()).toBe(contents[i]);
+      }
+    });
+  });
+
   it('does not take the caret away from another field that has focus', () => {
     document.body.insertAdjacentHTML('beforeend', '<input id="other">');
     const other = document.getElementById('other') as HTMLInputElement;

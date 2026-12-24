@@ -11,6 +11,10 @@ interface DomHistoryEntry {
   /** Set on whole-content transactions so an identical duplicate can be ignored. */
   beforeHTML?: string;
   afterHTML?: string;
+  /** Where the caret was after the change. */
+  caret?: CaretPlace;
+  /** Made with Delete, which takes away what is after the caret. */
+  forward?: boolean;
   /** Set while the entry is a run of typed or deleted characters that later keystrokes may extend. */
   group?: TypingGroup;
   startedAt?: number;
@@ -194,81 +198,144 @@ function closeTypingGroup(editor: HTMLElement | null): void {
   if (top) top.closed = true;
 }
 
-/** The text of some HTML, with a no-break space counted as a space: browsers swap one for the other as you type. */
-function textOf(html: string): string {
-  const holder = document.createElement('div');
-  holder.innerHTML = html;
-  return (holder.textContent ?? '').replace(/\u00a0/g, ' ');
+const LINES = 'p, div, h1, h2, h3, h4, h5, h6, blockquote, pre, li, td, th';
+const CONTAINERS = `${LINES}, ul, ol, table, thead, tbody, tr`;
+
+/** A <br> that only holds an empty line open, or ends the last line of its paragraph, starts no line. */
+function breaksLine(br: Element): boolean {
+  for (let node = br; ; node = node.parentElement) {
+    let next = node.nextSibling;
+    while (next instanceof Text && !next.data) next = next.nextSibling;
+    if (next) return true;
+    if (!node.parentElement || node.parentElement.matches(LINES)) return false;
+  }
+}
+
+/** The text of `root`, with a character for the start of every line: an empty line is a place for the caret too. */
+interface Flat {
+  text: string;
+  /** What the text comes from, and where each part starts in it. */
+  parts: Array<[start: number, node: Node]>;
+}
+
+function flatten(root: Element): Flat {
+  const parts: Flat['parts'] = [];
+  let text = '';
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    let own = '';
+    // A no-break space counts as a space: browsers swap one for the other as you type.
+    if (node instanceof Text) own = node.data.replace(/\u00a0/g, ' ');
+    else if ((node as Element).matches(LINES)) own = '\n';
+    else if (node.nodeName === 'BR' && breaksLine(node as Element)) own = '\v';
+    if (!own) continue;
+    parts.push([text.length, node]);
+    text += own;
+  }
+  return { text, parts };
+}
+
+/** A caret: its line, as the way there through child elements from the editor, and the place in that line. */
+interface CaretPlace {
+  line: number[];
+  offset: number;
+}
+
+function caretPlace(editor: HTMLElement): CaretPlace | undefined {
+  const selection = activeSelection();
+  if (!selection?.rangeCount) return undefined;
+  const caret = selection.getRangeAt(0).cloneRange();
+  caret.collapse(false);
+  if (!editor.contains(caret.endContainer)) return undefined;
+
+  const closest = getElementForNode(caret.endContainer)?.closest(LINES);
+  const block = closest && editor.contains(closest) ? closest : editor;
+  const line: number[] = [];
+  for (let node: Element = block; node !== editor; node = node.parentElement!) {
+    let index = 0;
+    for (let before = node.previousElementSibling; before; before = before.previousElementSibling) index++;
+    line.unshift(index);
+  }
+
+  let offset = 0;
+  for (const [start, node] of flatten(block).parts) {
+    if (node === caret.endContainer && node instanceof Text) offset = start + caret.endOffset;
+    else if (caret.comparePoint(node, 0) < 0) offset = start + (node instanceof Text ? node.length : 1);
+    else break;
+  }
+  return { line, offset };
 }
 
 /**
- * Where the two versions of the content differ, as text offsets: the changed text of `beforeHTML` is
- * `[start, beforeEnd)` and the changed text of `afterHTML` is `[start, afterEnd)`.
+ * Where the caret goes in the flattened content before and after a step: to the end of what changed. When that could
+ * be in several places (one more empty line among others, a letter next to the same letter), `caret`, noted as the step
+ * was recorded, tells which it was.
  */
-function changedRegion(beforeHTML: string, afterHTML: string): { start: number; beforeEnd: number; afterEnd: number } {
-  const before = textOf(beforeHTML);
-  const after = textOf(afterHTML);
+function caretsOfStep({ beforeHTML, afterHTML, caret, forward }: DomHistoryEntry): { before: number; after: number } {
+  const [oldRoot, root] = [beforeHTML, afterHTML].map((html) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = html as string;
+    return holder;
+  });
+  const { text: before } = flatten(oldRoot);
+  const { text: after, parts } = flatten(root);
   const limit = Math.min(before.length, after.length);
-  let start = 0;
-  while (start < limit && before.charCodeAt(start) === after.charCodeAt(start)) start++;
+  let prefix = 0;
+  while (prefix < limit && before[prefix] === after[prefix]) prefix++;
   let suffix = 0;
-  while (
-    suffix < limit - start &&
-    before.charCodeAt(before.length - 1 - suffix) === after.charCodeAt(after.length - 1 - suffix)
-  ) {
-    suffix++;
+  while (suffix < limit && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++;
+
+  if (caret) {
+    const block = caret.line.reduce<Element | undefined>((node, index) => node?.children[index], root);
+    const part = parts.find(([, node]) => node === block);
+    if (part || block === root) {
+      const at = (part ? part[0] + 1 : 0) + caret.offset;
+      const start = Math.min(at, at - after.length + before.length);
+      // Before Delete, which takes away what is after the caret, it was in the same place.
+      const old = forward ? at : at - after.length + before.length;
+      if (start >= 0 && start <= prefix && limit - start <= suffix) return { before: old, after: at };
+    }
   }
-  return { start, beforeEnd: before.length - suffix, afterEnd: after.length - suffix };
+
+  suffix = Math.min(suffix, limit - prefix);
+  return { before: before.length - suffix, after: after.length - suffix };
 }
 
-/** Puts the caret at a text offset of the editor's content (setting innerHTML had left it at the start). */
-const TEXT_CONTAINERS = 'p, div, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol, li, table, thead, tbody, tr, td, th';
-
-function placeCaretAtTextOffset(editor: HTMLElement, offset: number): void {
+/** Puts the caret at an offset of the editor's flattened content (setting innerHTML had left it at the start). */
+function placeCaretAt(editor: HTMLElement, offset: number): void {
   const selection = activeSelection();
   if (!selection) return;
 
-  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-  let remaining = Math.max(0, offset);
-  let node: Node | null = null;
-  let last: Text | null = null;
-  while ((node = walker.nextNode())) {
-    const text = node as Text;
-    last = text;
-    if (remaining <= text.data.length) {
-      const range = document.createRange();
-      range.setStart(text, remaining);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return;
-    }
-    remaining -= text.data.length;
-  }
-
+  const [start, node] = flatten(editor).parts.filter(([from], index) => !index || from < offset).pop() ?? [0, editor];
   const range = document.createRange();
-  if (last) {
-    range.setStart(last, last.data.length);
+  if (node instanceof Text) {
+    range.setStart(node, Math.min(offset - start, node.length));
+  } else if (node.nodeName === 'BR') {
+    range.setStartAfter(node);
   } else {
-    // No text at all: inside the empty paragraph, not in front of it, where Firefox would put what is typed next.
-    let block: Element = editor;
-    while (block.firstElementChild?.matches(TEXT_CONTAINERS)) block = block.firstElementChild;
+    // Inside the paragraph, not in front of it, where Firefox would put what is typed next, and after a ¶ marker.
+    let block = node as Element;
+    while (block.firstElementChild?.matches(CONTAINERS)) block = block.firstElementChild;
     range.selectNodeContents(block);
+    let child = block.firstChild;
+    while (child instanceof HTMLElement && child.getAttribute('contenteditable') === 'false' && !child.textContent && child.nodeName === 'SPAN') {
+      range.setStartAfter(child);
+      child = child.nextSibling;
+    }
   }
   range.collapse(true);
   selection.removeAllRanges();
   selection.addRange(range);
 }
 
-function restoreCaretAfterHistory(editor: HTMLElement, beforeHTML: string, afterHTML: string, direction: 'undo' | 'redo'): void {
+function restoreCaretAfterHistory(editor: HTMLElement, entry: DomHistoryEntry, side: 'before' | 'after'): void {
   const active = document.activeElement;
   const root = editor.closest('[data-editora-editor], .rte-editor, .editora-editor, editora-editor') as HTMLElement | null;
   // Keep the caret in the editor when undo came from its own toolbar, but never take focus from another field.
   const editorOwnsFocus = !active || active === document.body || editor.contains(active) || !!root?.contains(active);
   if (!editorOwnsFocus) return;
 
-  const region = changedRegion(beforeHTML, afterHTML);
-  placeCaretAtTextOffset(editor, direction === 'undo' ? region.beforeEnd : region.afterEnd);
+  placeCaretAt(editor, caretsOfStep(entry)[side]);
   if (!editor.contains(document.activeElement)) editor.focus({ preventScroll: true });
 }
 
@@ -586,6 +653,7 @@ export const recordDomTransaction = (
     now - (topEntry.updatedAt ?? 0) <= SAME_CHANGE_MS
   ) {
     topEntry.afterHTML = finalAfter;
+    topEntry.caret = caretPlace(editor);
     topEntry.updatedAt = now;
     state.redoStack.length = 0;
     lastTouchedEditor = editor;
@@ -611,6 +679,7 @@ export const recordDomTransaction = (
     now - (topEntry.startedAt ?? 0) <= TYPING_GROUP_MAX_MS
   ) {
     topEntry.afterHTML = finalAfter;
+    topEntry.caret = caretPlace(editor);
     topEntry.updatedAt = now;
     if (endsWord) topEntry.closed = true;
     state.redoStack.length = 0;
@@ -622,19 +691,21 @@ export const recordDomTransaction = (
     // A step that starts where the one before it ended shares its string, instead of holding a second copy of the document.
     beforeHTML: topEntry && topEntry.afterHTML === beforeHTML ? topEntry.afterHTML : beforeHTML,
     afterHTML: finalAfter,
+    caret: caretPlace(editor),
     group: group ?? undefined,
+    forward: options?.inputType === 'deleteContentForward',
     startedAt: now,
     updatedAt: now,
     closed: endsWord,
     undo: () => {
       if (!editor.isConnected) return;
       editor.innerHTML = entry.beforeHTML as string;
-      restoreCaretAfterHistory(editor, entry.beforeHTML as string, entry.afterHTML as string, 'undo');
+      restoreCaretAfterHistory(editor, entry, 'before');
     },
     redo: () => {
       if (!editor.isConnected) return;
       editor.innerHTML = entry.afterHTML as string;
-      restoreCaretAfterHistory(editor, entry.beforeHTML as string, entry.afterHTML as string, 'redo');
+      restoreCaretAfterHistory(editor, entry, 'after');
     },
   };
   pushDomHistoryEntry(editor, entry);
