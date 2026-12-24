@@ -529,7 +529,7 @@ const checks = {
     const { change } = await e.state();
     assert.equal(change?.kind, 'block');
     await e.run('rejectAllChanges');
-    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
+    assert.equal(await e.html(), '<p>Hello world</p>');
     return e;
   },
   async 'tracks a picture that is added, and one that is deleted'(b) {
