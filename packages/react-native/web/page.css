@@ -158,6 +158,24 @@ editora-editor.editora-editor,
   box-shadow: none;
   border-inline-start: 3px solid var(--rte-track-bar);
 }
+/* The box of a checklist item. A finger leaves :hover behind, and a white box is glaring on a dark page. */
+.editora-content li[data-type='checklist-item'] > p {
+  margin: 0;
+}
+.editora-content li[data-type='checklist-item']:not([data-checked='true'])::before,
+.editora-content li[data-type='checklist-item']:not([data-checked='true']):hover::before {
+  border-color: #71717a;
+  background: transparent;
+  transition: none;
+}
+.editora-theme-dark .editora-content li[data-type='checklist-item'][data-checked='true'] > p {
+  color: #a1a1aa;
+}
+/* Highlights are pale: the light text of a dark page cannot be read on them. */
+.editora-theme-dark .editora-content :is(mark, [style*='background-color']):is(span, mark, font):not([style^='color:'], [style*=' color:']),
+.editora-theme-dark .editora-content :is(span, font)[style*='background-color'] :is(strong, b, em, i, u, s, a, span):not([style*='color:']) {
+  color: #18181b;
+}
 /* The caption is part of its picture, which has the bar. */
 .editora-content figcaption.rte-track-block[data-track-change] {
   box-shadow: none;

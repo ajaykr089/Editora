@@ -15,13 +15,16 @@ const NAMES = {
   indent: 'indent', outdent: 'outdent', blockquote: 'quote', link: 'link', image: 'image', trackChanges: 'pencil',
   replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
   moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
-  table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',
+  checklist: 'check-square', table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',
   hideKeyboard: 'keyboard', previous: 'chevron-left', next: 'chevron-right',
 };
 
 /** What the icon set has no icon for: changing a table. */
 const lines = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const OWN = {
+  textColor: lines('<path d="M6.500 14L12 3l5.500 11M8.500 10h7"/><path d="M4 20h16" stroke-width="3"/>'),
+  highlight: lines('<path d="M9 12.500l3.500 3.500M14.500 4.500l5 5-7 6.500H8.500L7 14.500v-4z"/><path d="M4 20.500h16" stroke-width="3"/>'),
+  alignJustify: lines('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'),
   addRowAbove: lines('<rect x="3" y="12" width="18" height="9" rx="1.5"/><path d="M9 12v9M15 12v9M12 3v6M9 6h6"/>'),
   addRowBelow: lines('<rect x="3" y="3" width="18" height="9" rx="1.5"/><path d="M9 3v9M15 3v9M12 15v6M9 18h6"/>'),
   addColumnLeft: lines('<rect x="12" y="3" width="9" height="18" rx="1.5"/><path d="M12 9h9M12 15h9M3 12h6M6 9v6"/>'),

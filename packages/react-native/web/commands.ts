@@ -15,6 +15,7 @@ const PLUGIN_COMMANDS: Partial<Record<EditorCommand, string>> = {
   paragraph: 'setParagraph',
   bulletList: 'toggleBulletList',
   orderedList: 'toggleOrderedList',
+  checklist: 'toggleChecklist',
   blockquote: 'toggleBlockquote',
   removeLink: 'removeLink',
   undo: 'undo',

@@ -63,6 +63,12 @@ async function open(browser, config = {}) {
       }, [text, offset]);
       await page.waitForTimeout(60);
     },
+    /** A tap on the box of the checklist item with `text`. */
+    box: async (text) => {
+      const { x, y } = await page.locator('.editora-content li', { hasText: text }).boundingBox();
+      await page.touchscreen.tap(x + 10, y + 12);
+      await page.waitForTimeout(60);
+    },
     /** How the editor hands `html` back. */
     loaded: (html) => html,
     paste: async (html, text) => {
@@ -100,6 +106,11 @@ const grid = (html) =>
       const merged = span('colspan') > 1 || span('rowspan') > 1 ? `*${span('colspan')}x${span('rowspan')}` : '';
       return (kind === 'h' ? 'H' : '.') + (text ? `:${text}` : '') + merged;
     }).join(' ')}]`).join('');
+
+const tasks = (...items) => `<ul data-type="checklist">${items.map(([text, done]) => `<li data-type="checklist-item" data-checked="${!!done}"><p>${text}</p></li>`).join('')}</ul>`;
+/** A checklist at a glance: [xMilk][ Eggs]. */
+const list = (html) =>
+  html.replace(/<ul data-type="checklist">(.*?)<\/ul>/g, '$1').replace(/<li data-type="checklist-item" data-checked="(true|false)"><p>(.*?)<\/p><\/li>/g, (_, done, text) => `[${done === 'true' ? 'x' : ' '}${text}]`);
 
 const checks = {
   async 'formats the selection and reports it'(b) {
@@ -876,6 +887,184 @@ const checks = {
     await e.run('nextCell');
     await e.run('previousCell');
     assert.ok((await e.page.evaluate(() => document.querySelector('table').scrollLeft)) > 100);
+    return e;
+  },
+  async 'makes a checklist, ticks it by tap without the keyboard, and undoes that'(b) {
+    const e = await open(b, { html: '<p>Milk</p><p>Eggs</p>' });
+    await e.cell('Milk', 2);
+    await e.run('checklist');
+    assert.equal(list(await e.html()), '[ Milk]<p>Eggs</p>');
+    let state = await e.state();
+    assert.deepEqual([state.checklist, state.checked, state.bulletList], [true, false, false]);
+    await e.send({ type: 'blur' });
+    await e.box('Milk');
+    assert.equal(list(await e.html()), '[xMilk]<p>Eggs</p>');
+    assert.equal((await e.state()).focused, false);
+    await e.run('undo');
+    assert.equal(list(await e.html()), '[ Milk]<p>Eggs</p>');
+    await e.cell('Milk', 4);
+    await e.run('toggleChecked');
+    assert.equal((await e.state()).checked, true);
+    // A tap on the text is for writing.
+    await e.page.tap('.editora-content li p');
+    assert.equal(list(await e.html()), '[xMilk]<p>Eggs</p>');
+    const html = await e.html();
+    await e.send({ type: 'setHTML', html });
+    assert.equal(await e.html(), html);
+    await e.send({ type: 'configure', options: { editable: false } });
+    await e.box('Milk');
+    assert.equal(await e.html(), html);
+    return e;
+  },
+  async 'goes on with an unticked item after Enter, and leaves the list from an empty one'(b) {
+    for (const native of [false, true]) {
+      const e = await open(b, { html: tasks(['Milk', true], ['Eggs']) });
+      await e.cell('Milk', 4);
+      // Without a key press, as some phone keyboards do it. iPhones send the key.
+      if (native && b.browserType().name() === 'chromium') await e.page.evaluate(() => document.execCommand('insertParagraph'));
+      else await e.page.keyboard.press('Enter');
+      await e.page.keyboard.type('Tea');
+      assert.equal(list(await e.html()), '[xMilk][ Tea][ Eggs]');
+      await e.cell('Eggs', 4);
+      await e.page.keyboard.press('Enter');
+      await e.page.keyboard.press('Enter');
+      await e.page.keyboard.type('End');
+      assert.equal(list(await e.html()), '[xMilk][ Tea][ Eggs]<p>End</p>');
+      await e.close();
+    }
+    return open(b);
+  },
+  async 'takes an item out of its checklist with Backspace at its start'(b) {
+    const e = await open(b, { html: tasks(['Milk', true], ['Eggs'], ['Tea', true]) });
+    const start = await e.html();
+    await e.cell('Eggs', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.equal(list(await e.html()), '[xMilk]<p>Eggs</p>[xTea]');
+    await e.page.keyboard.type('4 ');
+    assert.match(await e.html(), /<p>4 Eggs<\/p>/);
+    await e.run('undo');
+    await e.run('undo');
+    assert.equal(await e.html(), start);
+    await e.cell('Milk', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.equal(list(await e.html()), '<p>Milk</p>[ Eggs][xTea]');
+    return e;
+  },
+  async 'turns one kind of list into another and back, with nothing of its look in the text'(b) {
+    const e = await open(b, { html: tasks(['Milk', true], ['Eggs']) });
+    await e.cell('Milk', 2);
+    await e.run('orderedList');
+    assert.equal(await e.html(), '<ol><li>Milk</li><li>Eggs</li></ol>');
+    await e.run('checklist');
+    assert.equal(list(await e.html()), '[ Milk][ Eggs]');
+    await e.run('bulletList');
+    assert.equal(await e.html(), '<ul><li>Milk</li><li>Eggs</li></ul>');
+    await e.run('checklist');
+    await e.run('checklist');
+    assert.equal(await e.html(), '<p>Milk</p><p>Eggs</p>');
+    return e;
+  },
+  async 'colors and highlights the selection, and takes that off again'(b) {
+    const e = await open(b);
+    await e.select(0, 5);
+    await e.run('setTextColor', { color: '#b91c1c' });
+    await e.run('setHighlight', { color: '#fef08a' });
+    let state = await e.state();
+    assert.deepEqual([state.color, state.highlight], ['#b91c1c', '#fef08a']);
+    assert.equal(await e.html(), '<p><span style="color: rgb(185, 28, 28); background-color: rgb(254, 240, 138);">Hello</span> world</p>');
+    const html = await e.html();
+    await e.run('setTextColor', { color: null });
+    await e.run('setHighlight', { color: null });
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    state = await e.state();
+    assert.deepEqual([state.color, state.highlight], [null, null]);
+    await e.run('undo');
+    await e.run('undo');
+    assert.equal(await e.html(), html);
+    await e.send({ type: 'setHTML', html });
+    assert.equal(await e.html(), html);
+    await e.run('setTextColor', { color: 'url(x)' });
+    assert.match((await e.messages('error')).at(-1).message, /Not a color/);
+    return e;
+  },
+  async 'writes on in a color chosen at the caret, and without it after that'(b) {
+    const e = await open(b);
+    await e.select(11, 11);
+    await e.run('setTextColor', { color: '#1d4ed8' });
+    assert.equal((await e.state()).color, '#1d4ed8');
+    await e.page.keyboard.type(' in blue', { delay: 15 });
+    await e.page.waitForTimeout(40);
+    assert.match(await e.html(), /^<p>Hello world<span style="color: rgb\(29, 78, 216\);">( |&nbsp;)in blue<\/span><\/p>$/);
+    await e.run('setTextColor', { color: null });
+    assert.equal((await e.state()).color, null);
+    await e.page.keyboard.type(' plain', { delay: 15 });
+    await e.page.waitForTimeout(40);
+    assert.match(await e.html(), /in blue<\/span>( |&nbsp;)plain<\/p>$/);
+    await e.run('bold');
+    await e.run('setHighlight', { color: '#bbf7d0' });
+    await e.page.keyboard.type('X', { delay: 15 });
+    await e.page.waitForTimeout(40);
+    const { bold, highlight, color } = await e.state();
+    assert.deepEqual([bold, highlight, color], [true, '#bbf7d0', null]);
+    return e;
+  },
+  async 'undoes text written without the color as the words it is'(b) {
+    const e = await open(b, { html: '<p><span style="color: rgb(29, 78, 216);">Blue</span></p>' });
+    const start = await e.html();
+    await e.cell('Blue', 4);
+    await e.run('setTextColor', { color: null });
+    await e.page.keyboard.type('plain', { delay: 15 });
+    await e.page.waitForTimeout(40);
+    assert.equal(await e.html(), '<p><span style="color: rgb(29, 78, 216);">Blue</span>plain</p>');
+    await e.run('undo');
+    assert.equal(await e.html(), start);
+    return e;
+  },
+  async 'aligns the selected paragraphs, and leaves them to their text again'(b) {
+    const e = await open(b, { html: '<p>One</p><p>Two</p><ul><li>Three</li></ul>' });
+    await e.cell('Two', 1);
+    await e.run('align', { align: 'center' });
+    assert.equal(await e.html(), '<p>One</p><p style="text-align: center;">Two</p><ul><li>Three</li></ul>');
+    assert.equal((await e.state()).align, 'center');
+    await e.page.keyboard.press('Enter');
+    await e.page.keyboard.type('x');
+    assert.equal((await e.state()).align, 'center');
+    await e.run('undo');
+    await e.run('undo');
+    await e.run('align', { align: null });
+    assert.equal(await e.html(), '<p>One</p><p>Two</p><ul><li>Three</li></ul>');
+    await e.run('undo');
+    assert.equal((await e.state()).align, 'center');
+    return e;
+  },
+  async 'tracks checklists, colors and alignment, and takes them back'(b) {
+    for (const [name, value] of [['checklist'], ['setTextColor', { color: '#b91c1c' }], ['setHighlight', { color: '#fef08a' }], ['align', { align: 'right' }]]) {
+      const e = await open(b, TRACKED);
+      await e.select(0, 5);
+      await e.run(name, value);
+      assert.ok((await e.state()).changeCount > 0, name);
+      await e.run('rejectAllChanges');
+      assert.equal(await e.html(), '<p>Hello world</p>', name);
+      await e.close();
+    }
+    const e = await open(b, { html: tasks(['Milk'], ['Eggs']), ...TRACKED });
+    // A tick is how far the work is, not a change of the text.
+    await e.box('Milk');
+    const start = await e.html();
+    assert.equal(list(start), '[xMilk][ Eggs]');
+    assert.equal((await e.state()).changeCount, 0);
+    await e.cell('Eggs', 0);
+    await e.page.keyboard.press('Backspace');
+    await e.page.waitForTimeout(60);
+    assert.ok((await e.state()).changeCount > 0);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), start);
+    return e;
+  },
+  async 'keeps highlighted text readable on a dark page'(b) {
+    const e = await open(b, { theme: 'dark', html: '<p><span style="background-color: rgb(254, 240, 138);">Pale <strong>bold</strong></span> <span style="color: rgb(185, 28, 28); background-color: rgb(254, 240, 138);">own</span></p>' });
+    const colors = await e.page.evaluate(() => [...document.querySelectorAll('.editora-content p span, .editora-content p strong')].map((n) => getComputedStyle(n).color));
+    assert.deepEqual(colors, ['rgb(24, 24, 27)', 'rgb(24, 24, 27)', 'rgb(185, 28, 28)']);
     return e;
   },
 };

@@ -1,4 +1,6 @@
 import type { EditorCommand, EditorState } from '../src/protocol';
+import { report } from './commands';
+import { modernize, setStyle, styleAt, styleTyping, type StyleName } from './styles';
 
 export type InlineFormat = 'bold' | 'italic' | 'underline' | 'strikethrough';
 
@@ -8,7 +10,26 @@ const FORMATS: Record<InlineFormat, string> = {
   underline: 'underline',
   strikethrough: 'strikeThrough',
 };
-const NAMES = Object.keys(FORMATS) as InlineFormat[];
+
+type Wanted = InlineFormat | StyleName;
+const isStyle = (name: Wanted): name is StyleName => name === 'color' || name === 'highlight';
+
+/** Runs a change of typed text as typing: it is one step of the history with the letters around it. */
+function asTyping(run: () => void): void {
+  const host = window as unknown as { execEditorCommand?: (...args: unknown[]) => unknown };
+  const original = host.execEditorCommand;
+  if (!original) {
+    run();
+    return;
+  }
+  host.execEditorCommand = (command, ...args) =>
+    command === 'recordDomTransaction' ? original(command, ...args.slice(0, 3), { inputType: 'insertText', selectionCollapsed: true }) : original(command, ...args);
+  try {
+    run();
+  } finally {
+    host.execEditorCommand = original;
+  }
+}
 
 export const isInlineFormat = (name: EditorCommand): name is InlineFormat => name in FORMATS;
 
@@ -84,7 +105,7 @@ function textRange(content: HTMLElement, from: number, to: number): Range | null
  * makes it forget. So it is remembered here, and put on the typed text when the browser did not.
  */
 export class TypingFormats {
-  private wanted = new Map<InlineFormat, boolean>();
+  private wanted = new Map<Wanted, boolean | string | null>();
   private at: Position | null = null;
   private typing = false;
 
@@ -114,7 +135,24 @@ export class TypingFormats {
     }
     this.checkCaret();
     const on = !(this.wanted.get(name) ?? hasFormat(name));
-    this.wanted.set(name, on);
+    this.want(name, on, position);
+  }
+
+  /** A colour, or null for none. With text selected it goes on that. */
+  pick(name: StyleName, value: string | null): void {
+    const content = this.content();
+    const position = content && caretPosition(content);
+    if (!position) {
+      this.clear();
+      setStyle(name, value);
+      return;
+    }
+    this.checkCaret();
+    this.want(name, value, position);
+  }
+
+  private want(name: Wanted, value: boolean | string | null, position: Position): void {
+    this.wanted.set(name, value);
     this.at = position;
     this.remind();
   }
@@ -141,6 +179,10 @@ export class TypingFormats {
       this.clear();
       return;
     }
+    if (this.wanted.has('color')) {
+      const before = content.innerHTML;
+      if (modernize(content)) asTyping(() => report(content, before));
+    }
     const { text: from } = this.at;
     this.at = now;
     if (now.text <= from) {
@@ -150,14 +192,15 @@ export class TypingFormats {
       return;
     }
     const selection = document.getSelection()!;
-    this.wanted.forEach((on, name) => {
+    this.wanted.forEach((value, name) => {
       const typed = textRange(content, from, now.text);
       if (!typed) return;
       const caret = selection.getRangeAt(0).cloneRange();
       selection.removeAllRanges();
       selection.addRange(typed);
-      if (hasFormat(name) !== on) {
-        withoutDrawnLines(() => this.toggle(name));
+      if (!this.has(typed, name, value)) {
+        if (isStyle(name)) asTyping(() => setStyle(name, value as string | null));
+        else withoutDrawnLines(() => this.toggle(name));
         const end = textRange(content, now.text - 1, now.text);
         if (end) {
           selection.collapse(end.endContainer, end.endOffset);
@@ -170,6 +213,16 @@ export class TypingFormats {
     this.remind();
   }
 
+  private has(typed: Range, name: Wanted, value: boolean | string | null): boolean {
+    if (!isStyle(name)) return hasFormat(name) === value;
+    const content = this.content()!;
+    const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      if (typed.intersectsNode(node) && visible((node as Text).data) && styleAt(content, node, name) !== value) return false;
+    }
+    return true;
+  }
+
   private checkCaret(): void {
     const content = this.content();
     const now = content && caretPosition(content);
@@ -180,7 +233,10 @@ export class TypingFormats {
   private remind(): void {
     if (document.activeElement !== this.content()) return;
     this.wanted.forEach((on, name) => {
-      if (hasFormat(name) !== on) withoutDrawnLines(() => document.execCommand(FORMATS[name], false));
+      if (isStyle(name)) {
+        // There is no asking for none: the letters are cleaned once they are there.
+        if (typeof on === 'string') styleTyping(name, on);
+      } else if (hasFormat(name) !== on) withoutDrawnLines(() => document.execCommand(FORMATS[name], false));
     });
   }
 }

@@ -2,6 +2,8 @@ import { ImageUploads, type ImageOptions, type PickedImage } from './images';
 import {
   INITIAL_STATE,
   scriptFor,
+  type AlignValue,
+  type ColorValue,
   type EditorCommand,
   type CommandValue,
   type EditorState,
@@ -11,6 +13,7 @@ import {
   type LinkValue,
   type PageConfig,
   type PageOptions,
+  type PlainCommand,
   type TableValue,
   type ToPage,
 } from './protocol';
@@ -91,7 +94,9 @@ export class EditorController {
   run(name: 'insertImage', value: ImageValue): void;
   run(name: 'updateImage', value: ImageUpdate): void;
   run(name: 'insertTable', value: TableValue): void;
-  run(name: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable'>): void;
+  run(name: 'setTextColor' | 'setHighlight', value: ColorValue): void;
+  run(name: 'align', value: AlignValue): void;
+  run(name: PlainCommand): void;
   run(name: EditorCommand, value?: CommandValue): void {
     this.send({ type: 'command', name, value });
   }

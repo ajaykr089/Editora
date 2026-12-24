@@ -1,5 +1,7 @@
 import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
 import type { BlockType, EditorState, TrackedChange } from '../src/protocol';
+import { isChecked, itemAt } from './checklists';
+import { alignmentAt, styleAt } from './styles';
 import { tableState } from './tables';
 import { hasFormat } from './typing';
 
@@ -97,6 +99,7 @@ export function readState(
     return found && content.contains(found) && found !== content ? found : null;
   };
   const list = within('ul, ol');
+  const item = itemAt(content, range);
   const block = within('h1, h2, h3, h4, h5, h6, pre');
   const change = tapped ?? changeAt(content, range);
   return {
@@ -108,9 +111,14 @@ export function readState(
     underline: hasFormat('underline'),
     strikethrough: hasFormat('strikethrough'),
     block: (block && BLOCKS[block.tagName]) || 'paragraph',
-    bulletList: list?.tagName === 'UL',
+    bulletList: list?.tagName === 'UL' && !item,
     orderedList: list?.tagName === 'OL',
+    checklist: !!item,
+    checked: !!item && isChecked(item),
     blockquote: Boolean(within('blockquote')),
+    color: styleAt(content, start, 'color'),
+    highlight: styleAt(content, start, 'highlight'),
+    align: alignmentAt(content, start),
     link: within('a[href]')?.getAttribute('href') ?? null,
     table: tableState(content, range),
     trackChanges: content.getAttribute('data-track-changes') === 'true',

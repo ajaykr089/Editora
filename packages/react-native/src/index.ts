@@ -6,9 +6,11 @@ export {
   type EditoraReviewBarProps,
   type EditoraToolbarProps,
   type BarColors,
+  type ColorChoice,
   type CustomToolbarItem,
   type ImageLabels,
   type ReviewLabels,
+  type StyleLabels,
   type TableLabels,
   type ToolbarItem,
   type ToolbarLabels,
@@ -16,4 +18,4 @@ export {
 export { useEditora, useEditorState, useEditorTheme, type EditoraOptions } from './useEditora';
 export type { ImageOptions, PickedImage, UploadContext } from './images';
 export type { EditorController, EditorCallbacks } from './controller';
-export type { BlockType, EditorCommand, EditorState, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, TableState, TableValue, TrackChangesOptions, TrackedChange } from './protocol';
+export type { AlignValue, BlockType, ColorValue, EditorCommand, EditorState, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange } from './protocol';

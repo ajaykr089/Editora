@@ -2,7 +2,7 @@
 
 The Editora rich text editor for React Native and Expo, with a native toolbar and track changes. HTML in, HTML out.
 
-- **Formatting:** bold, italic, underline, strikethrough, headings, lists, quotes, links, undo and redo
+- **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
 - **Tables:** rows, columns, headers, merged cells
 - **Track changes:** suggestions as you type, with accept and reject, by touch
@@ -96,7 +96,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `bulletList`, `orderedList`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -154,6 +154,26 @@ editor.run('addRowBelow');
 ```
 
 `useEditorState(editor).table` tells which cell the caret is in, and what can be merged or split.
+
+## Colors, alignment and checklists
+
+The toolbar opens a row of colors for text and highlight. They go on the selected words, or on what is typed next. Offer your own instead:
+
+```tsx
+<EditoraToolbar editor={editor} textColors={[{ color: '#7c3aed', label: 'Brand' }]} />
+```
+
+`label` is what a screen reader says.
+
+A tap on the box of a checklist item ticks it, without opening the keyboard. Track changes does not record a tick: it says how far the work is, and changes no text.
+
+```ts
+editor.run('setTextColor', { color: '#b91c1c' }); // null takes it off
+editor.run('setHighlight', { color: '#fef08a' });
+editor.run('align', { align: 'center' });
+editor.run('checklist');
+editor.run('toggleChecked'); // the item the caret is in
+```
 
 ## The bars
 

@@ -23,6 +23,11 @@ export type EditorCommand =
   | 'heading3'
   | 'bulletList'
   | 'orderedList'
+  | 'checklist'
+  | 'toggleChecked'
+  | 'setTextColor'
+  | 'setHighlight'
+  | 'align'
   | 'indent'
   | 'outdent'
   | 'blockquote'
@@ -58,6 +63,9 @@ export type EditorCommand =
   | 'rejectChange'
   | 'acceptAllChanges'
   | 'rejectAllChanges';
+
+/** The commands that need nothing more said. */
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align'>;
 
 export interface LinkValue {
   url: string;
@@ -105,6 +113,18 @@ export interface ImageState {
   size: ImageSize | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
+}
+
+export interface ColorValue {
+  /** Any CSS colour, such as `#b91c1c`. null takes the colour off. */
+  color: string | null;
+}
+
+export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+
+export interface AlignValue {
+  /** null leaves the paragraph to the side its text runs from. */
+  align: TextAlign | null;
 }
 
 export interface TableValue {
@@ -157,7 +177,14 @@ export interface EditorState {
   block: BlockType;
   bulletList: boolean;
   orderedList: boolean;
+  checklist: boolean;
+  /** Whether the checklist item the caret is in is ticked. */
+  checked: boolean;
   blockquote: boolean;
+  /** As #rrggbb. null when the text has the colour of the document. */
+  color: string | null;
+  highlight: string | null;
+  align: TextAlign | null;
   /** The address of the link the caret is in. */
   link: string | null;
   trackChanges: boolean;
@@ -182,7 +209,12 @@ export const INITIAL_STATE: EditorState = {
   block: 'paragraph',
   bulletList: false,
   orderedList: false,
+  checklist: false,
+  checked: false,
   blockquote: false,
+  color: null,
+  highlight: null,
+  align: null,
   link: null,
   trackChanges: false,
   changeCount: 0,
@@ -220,7 +252,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | ImageValue | ImageUpdate | TableValue;
+export type CommandValue = LinkValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }

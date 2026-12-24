@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
-import type { EditorCommand, EditorState, ImageSize, ImageState, TableState, TrackedChange } from './protocol';
+import type { EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
 import { useEditorState, useEditorTheme } from './useEditora';
 
 // Made once: a new source object would load the picture again on every render.
@@ -20,6 +20,10 @@ export type ToolbarItem =
   | 'heading3'
   | 'bulletList'
   | 'orderedList'
+  | 'checklist'
+  | 'textColor'
+  | 'highlight'
+  | 'align'
   | 'indent'
   | 'outdent'
   | 'blockquote'
@@ -45,7 +49,7 @@ export interface CustomToolbarItem {
 
 interface ItemSpec {
   icon?: keyof typeof ICONS;
-  command?: Exclude<EditorCommand, 'setLink' | 'insertImage' | 'updateImage' | 'insertTable'>;
+  command?: PlainCommand;
   active?: (state: EditorState) => boolean;
   /** Out of place where the caret is. */
   disabled?: (state: EditorState) => boolean;
@@ -62,6 +66,10 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   heading3: { icon: 'heading3', command: 'heading3', active: (s) => s.block === 'heading3' },
   bulletList: { icon: 'bulletList', command: 'bulletList', active: (s) => s.bulletList },
   orderedList: { icon: 'orderedList', command: 'orderedList', active: (s) => s.orderedList },
+  checklist: { icon: 'checklist', command: 'checklist', active: (s) => s.checklist },
+  textColor: { icon: 'textColor', active: (s) => s.color !== null },
+  highlight: { icon: 'highlight', active: (s) => s.highlight !== null },
+  align: { icon: 'alignLeft', active: (s) => s.align !== null },
   indent: { icon: 'indent', command: 'indent', disabled: outsideLists },
   outdent: { icon: 'outdent', command: 'outdent', disabled: outsideLists },
   blockquote: { icon: 'blockquote', command: 'blockquote', active: (s) => s.blockquote },
@@ -77,7 +85,8 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
 
 /** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
-  'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'bulletList', 'orderedList',
+  'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
+  'bulletList', 'orderedList', 'checklist', 'align',
   'indent', 'outdent', 'blockquote', 'link', 'image', 'table', 'clearFormatting', 'hideKeyboard',
 ];
 
@@ -98,6 +107,10 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   heading3: 'Heading 3',
   bulletList: 'Bulleted list',
   orderedList: 'Numbered list',
+  checklist: 'Checklist',
+  textColor: 'Text color',
+  highlight: 'Highlight',
+  align: 'Alignment',
   indent: 'Indent',
   outdent: 'Outdent',
   blockquote: 'Quote',
@@ -428,21 +441,138 @@ function TableBar({ editor, table, colors, labels, onClose }: TableBarProps & { 
   );
 }
 
+export interface ColorChoice {
+  /** As #rrggbb, so that the one in use can be shown. */
+  color: string;
+  /** What a screen reader calls it. */
+  label: string;
+}
+
+/** The web editor's, those that can be read on a light page first. */
+const TEXT_COLORS: ColorChoice[] = [
+  { color: '#4b5563', label: 'Dark gray' },
+  { color: '#b91c1c', label: 'Dark red' },
+  { color: '#c2410c', label: 'Dark orange' },
+  { color: '#a16207', label: 'Dark yellow' },
+  { color: '#15803d', label: 'Dark green' },
+  { color: '#1d4ed8', label: 'Dark blue' },
+  { color: '#7e22ce', label: 'Dark purple' },
+  { color: '#be185d', label: 'Dark pink' },
+  { color: '#9ca3af', label: 'Gray' },
+  { color: '#ef4444', label: 'Red' },
+  { color: '#f97316', label: 'Orange' },
+  { color: '#eab308', label: 'Yellow' },
+  { color: '#22c55e', label: 'Green' },
+  { color: '#3b82f6', label: 'Blue' },
+  { color: '#a855f7', label: 'Purple' },
+  { color: '#ec4899', label: 'Pink' },
+];
+
+const HIGHLIGHT_COLORS: ColorChoice[] = [
+  { color: '#fef08a', label: 'Yellow' },
+  { color: '#bbf7d0', label: 'Green' },
+  { color: '#bfdbfe', label: 'Blue' },
+  { color: '#fbcfe8', label: 'Pink' },
+  { color: '#fed7aa', label: 'Orange' },
+  { color: '#e9d5ff', label: 'Purple' },
+  { color: '#fecaca', label: 'Red' },
+  { color: '#e5e7eb', label: 'Gray' },
+];
+
+export interface StyleLabels {
+  back: string;
+  noColor: string;
+  noHighlight: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignJustify: string;
+}
+
+const STYLE_LABELS: StyleLabels = {
+  back: 'Back',
+  noColor: 'No color',
+  noHighlight: 'No highlight',
+  alignLeft: 'Align left',
+  alignCenter: 'Center',
+  alignRight: 'Align right',
+  alignJustify: 'Justify',
+};
+
+const ALIGN_ICONS = { left: 'alignLeft', center: 'alignCenter', right: 'alignRight', justify: 'alignJustify' } as const;
+
+/** A row of colours to tap. */
+function ColorBar({
+  choices, current, none, back, colors, onPick, onClose,
+}: {
+  choices: ColorChoice[];
+  current: string | null;
+  none: string;
+  back: string;
+  colors: BarColors;
+  onPick: (color: string | null) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Bar colors={colors}>
+      <Button label={back} icon="previous" colors={colors} onPress={onClose} />
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        <Button label={none} colors={colors} active={current === null} onPress={() => onPick(null)}>{none}</Button>
+        {choices.map(({ color, label }) => {
+          const selected = current?.toLowerCase() === color.toLowerCase();
+          return (
+            <Button key={color} label={label} colors={colors} active={selected} onPress={() => onPick(color)}>
+              <View style={[styles.swatch, { backgroundColor: color, borderColor: selected ? colors.activeText : colors.border }]} />
+            </Button>
+          );
+        })}
+      </ScrollView>
+    </Bar>
+  );
+}
+
+function AlignBar({ editor, current, colors, labels, onClose }: { editor: EditorController; current: TextAlign | null; colors: BarColors; labels?: Partial<StyleLabels>; onClose: () => void }) {
+  const text = { ...STYLE_LABELS, ...labels };
+  return (
+    <Bar colors={colors}>
+      <Button label={text.back} icon="previous" colors={colors} onPress={onClose} />
+      {(Object.keys(ALIGN_ICONS) as TextAlign[]).map((align) => (
+        <Button
+          key={align}
+          label={text[ALIGN_ICONS[align]]}
+          icon={ALIGN_ICONS[align]}
+          colors={colors}
+          active={current === align}
+          // Pressed again, it goes back to the side the text runs from.
+          onPress={() => editor.run('align', { align: current === align ? null : align })}
+        />
+      ))}
+    </Bar>
+  );
+}
+
 export interface EditoraToolbarProps extends BarProps {
   items?: Array<ToolbarItem | CustomToolbarItem>;
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels>;
+  /** The colours to choose from, in place of the ones there are. */
+  textColors?: ColorChoice[];
+  highlightColors?: ColorChoice[];
 }
 
 /** A row of formatting buttons, to sit right above the keyboard. */
-export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, labels, colors: ownColors }: EditoraToolbarProps) {
+export function EditoraToolbar({
+  editor, items = DEFAULT_TOOLBAR, onImagePress, labels, colors: ownColors, textColors = TEXT_COLORS, highlightColors = HIGHLIGHT_COLORS,
+}: EditoraToolbarProps) {
   const state = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
-  const text = { ...TOOLBAR_LABELS, ...labels };
+  const text = { ...TOOLBAR_LABELS, ...STYLE_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
-  const [tables, setTables] = useState<'insert' | 'tools' | null>(null);
+  /** What stands in for the buttons. */
+  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'textColor' | 'highlight' | 'align' | null>(null);
+  const close = () => setPanel(null);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
 
@@ -456,9 +586,28 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
     else if (state.link !== null) editor.run('removeLink');
   };
 
-  if (tables === 'insert' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={() => setTables(null)} />;
-  if (tables === 'tools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={() => setTables(null)} />;
+  if (panel === 'insertTable' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={close} />;
+  if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
+
+  if (panel === 'textColor' || panel === 'highlight') {
+    const isText = panel === 'textColor';
+    return (
+      <ColorBar
+        choices={isText ? textColors : highlightColors}
+        current={isText ? state.color : state.highlight}
+        none={isText ? text.noColor : text.noHighlight}
+        back={text.back}
+        colors={colors}
+        onClose={close}
+        onPick={(color) => {
+          close();
+          editor.run(isText ? 'setTextColor' : 'setHighlight', { color });
+        }}
+      />
+    );
+  }
+  if (panel === 'align') return <AlignBar editor={editor} current={state.align} colors={colors} labels={labels} onClose={close} />;
 
   if (linking) {
     return (
@@ -490,7 +639,8 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
       if (onImagePress) onImagePress();
       else void editor.addImages();
     }
-    else if (name === 'table') setTables(state.table ? 'tools' : 'insert');
+    else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
+    else if (name === 'textColor' || name === 'highlight' || name === 'align') setPanel(name);
     else if (name === 'hideKeyboard') editor.blur();
     else {
       setUrl(state.link ?? '');
@@ -501,7 +651,7 @@ export function EditoraToolbar({ editor, items = DEFAULT_TOOLBAR, onImagePress, 
     <Button
       key={name}
       label={text[name]}
-      icon={ITEMS[name].icon}
+      icon={name === 'align' && state.align ? ALIGN_ICONS[state.align] : ITEMS[name].icon}
       colors={colors}
       active={ITEMS[name].active?.(state)}
       disabled={ITEMS[name].disabled?.(state)}
@@ -611,6 +761,7 @@ const styles = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center' },
   button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   icon: { width: 22, height: 22 },
+  swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
   text: { fontSize: 17 },
   // Android adds vertical padding of its own, which cuts the text off.
   input: { flex: 1, height: 40, marginHorizontal: 8, paddingHorizontal: 10, paddingVertical: 0, borderWidth: 1, borderRadius: 8, fontSize: 16 },

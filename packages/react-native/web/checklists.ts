@@ -1,0 +1,154 @@
+import { caretOfDeletion } from './deletion';
+
+const LIST = 'ul[data-type="checklist"]';
+const ITEM = 'li[data-type="checklist-item"]';
+const elementOf = (node: Node): Element | null => (node.nodeType === 1 ? (node as Element) : node.parentElement);
+
+/** The checklist item a selection starts in, when it is one of `content`'s. */
+export function itemAt(content: HTMLElement, range: Range | null): HTMLElement | null {
+  const item = range && elementOf(range.startContainer)?.closest<HTMLElement>('li');
+  return item && item.matches(ITEM) && content.contains(item) ? item : null;
+}
+
+export const isChecked = (item: HTMLElement): boolean => item.getAttribute('data-checked') === 'true';
+
+export function toggleChecked(item: HTMLElement): void {
+  item.setAttribute('data-checked', String(!isChecked(item)));
+}
+
+/** The item whose box is under a finger. The box is drawn by the stylesheet, left of the first line. */
+export function boxAt(content: HTMLElement, event: MouseEvent): HTMLElement | null {
+  if (content.contentEditable !== 'true' || !(event.target instanceof Element) || !content.contains(event.target)) return null;
+  const item = event.target.closest<HTMLElement>(ITEM);
+  if (!item) return null;
+  const { left, top } = item.getBoundingClientRect();
+  const { paddingLeft, lineHeight, fontSize } = getComputedStyle(item);
+  const line = parseFloat(lineHeight) || parseFloat(fontSize) * 1.6;
+  const beside = event.clientX - left < parseFloat(paddingLeft);
+  return beside && event.clientY - top < Math.max(line, 40) ? item : null;
+}
+
+/** Puts back a caret that was in an element which has been moved. */
+function keepCaret(change: () => void): void {
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  const at = range && ([range.startContainer, range.startOffset, range.endContainer, range.endOffset] as const);
+  change();
+  if (at && at[0].isConnected && at[2].isConnected) selection!.setBaseAndExtent(...at);
+}
+
+/** Makes the checklist an item is in a bulleted or numbered one. */
+export function convertChecklist(item: HTMLElement, tag: 'ul' | 'ol'): void {
+  const list = item.closest<HTMLElement>(LIST);
+  if (!list) return;
+  keepCaret(() => {
+    const other = document.createElement(tag);
+    [...list.children].forEach((child) => {
+      child.removeAttribute('data-type');
+      child.removeAttribute('data-checked');
+      // A plain list has its text right in the item.
+      const only = [...child.children].filter(({ tagName }) => tagName === 'P');
+      if (only.length === 1) only[0].replaceWith(...only[0].childNodes);
+      other.append(child);
+    });
+    list.replaceWith(other);
+  });
+}
+
+/** Takes one item out of its checklist, as a paragraph between what was above and below it. */
+function takeOut(item: HTMLElement): void {
+  const list = item.closest<HTMLElement>(LIST);
+  if (!list || item.parentElement !== list) return;
+  keepCaret(() => {
+    const below = list.cloneNode(false) as HTMLElement;
+    while (item.nextSibling) below.append(item.nextSibling);
+    const parts = [...item.childNodes].filter((node) => node.nodeType === 1 || node.textContent?.trim());
+    const blocks = parts.map((node) => {
+      if (node.nodeType === 1 && (node as Element).matches('p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, figure, table')) return node;
+      const paragraph = document.createElement('p');
+      paragraph.append(node);
+      return paragraph;
+    });
+    if (!blocks.length) blocks.push(Object.assign(document.createElement('p'), { innerHTML: '<br>' }));
+    item.remove();
+    list.after(...blocks, ...(below.firstElementChild ? [below] : []));
+    if (!list.firstElementChild) list.remove();
+  });
+}
+
+export class Checklists {
+  /** The items there were before the key that is being handled. */
+  private known = new WeakSet<Element>();
+
+  constructor(
+    private content: HTMLElement,
+    private record: (before: string) => void,
+  ) {
+    content.addEventListener('beforeinput', this.beforeInput, true);
+    content.addEventListener('keydown', this.keyDown, true);
+    content.addEventListener('compositionstart', this.remember);
+    content.addEventListener('input', this.remember);
+    document.addEventListener('selectionchange', this.remember);
+    // Before the editor records what was typed.
+    window.addEventListener('input', this.newItems, true);
+    // Ticking a box is not writing: it must not open the keyboard.
+    content.addEventListener('mousedown', (event) => boxAt(content, event) && event.preventDefault());
+  }
+
+  /** A tap. Returns whether it was on a box. */
+  tap(event: MouseEvent): boolean {
+    const item = boxAt(this.content, event);
+    if (!item) return false;
+    this.toggle(item);
+    return true;
+  }
+
+  toggle(item: HTMLElement): void {
+    const before = this.content.innerHTML;
+    toggleChecked(item);
+    this.record(before);
+  }
+
+  private remember = (): void => {
+    this.content.querySelectorAll(ITEM).forEach((item) => this.known.add(item));
+  };
+
+  private beforeInput = (event: InputEvent): void => {
+    this.remember();
+    if (event.inputType.startsWith('deleteContentBackward')) this.backspace(event, caretOfDeletion(this.content, event));
+  };
+
+  /** Safari says nothing before it deletes at the start of the document, where there is nothing to delete. */
+  private keyDown = (event: KeyboardEvent): void => {
+    const { key, isComposing, altKey, ctrlKey, metaKey } = event;
+    const selection = document.getSelection();
+    if (key !== 'Backspace' || isComposing || altKey || ctrlKey || metaKey || !selection?.rangeCount || !selection.isCollapsed) return;
+    this.backspace(event, selection.getRangeAt(0));
+  };
+
+  /** Backspace at the start of an item takes it out of the list, as in the other lists. The browsers join it to the one before. */
+  private backspace(event: Event, caret: Range | null): void {
+    const item = itemAt(this.content, caret);
+    if (!caret || !item) return;
+    const head = document.createRange();
+    head.selectNodeContents(item);
+    head.setEnd(caret.startContainer, caret.startOffset);
+    if (head.toString().replace(/[\u200B\uFEFF]/g, '') || head.cloneContents().querySelector('img, br, table')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    document.getSelection()?.collapse(caret.startContainer, caret.startOffset);
+    const before = this.content.innerHTML;
+    takeOut(item);
+    this.record(before);
+  }
+
+  /** The browser's own Enter copies the item, and its tick. A phone keyboard can bring one without a key press. */
+  newItems = (event?: Event): void => {
+    const type = (event as InputEvent | undefined)?.inputType ?? 'insertParagraph';
+    if (!/^insert(Paragraph|Text|CompositionText|LineBreak)/.test(type)) return;
+    this.content.querySelectorAll<HTMLElement>(`${ITEM}[data-checked="true"]`).forEach((item) => {
+      const previous = item.previousElementSibling;
+      if (!this.known.has(item) && previous && this.known.has(previous)) item.setAttribute('data-checked', 'false');
+    });
+  };
+}

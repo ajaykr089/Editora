@@ -5,6 +5,7 @@ import { isStructurallyEmpty } from '../../core/src/utils/emptyContent';
 import { RichTextEditorElement } from '../../core/src/webcomponent/RichTextEditor';
 import { BlockquotePlugin } from '../../plugins/blockquote/src/BlockquotePlugin.native';
 import { BoldPlugin } from '../../plugins/bold/src/BoldPlugin.native';
+import { ChecklistPlugin } from '../../plugins/checklist/src/ChecklistPlugin.native';
 import { ClearFormattingPlugin } from '../../plugins/clear-formatting/src/ClearFormattingPlugin.native';
 import { HeadingPlugin } from '../../plugins/heading/src/HeadingPlugin.native';
 import { HistoryPlugin } from '../../plugins/history/src/HistoryPlugin.native';
@@ -14,8 +15,10 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
+import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
@@ -32,6 +35,7 @@ const PLUGINS: Record<string, (config?: any) => any> = {
   heading: HeadingPlugin,
   blockquote: BlockquotePlugin,
   list: ListPlugin,
+  checklist: ChecklistPlugin,
   link: LinkPlugin,
   trackChanges: TrackChangesPlugin,
 };
@@ -53,6 +57,7 @@ const ownStyles = document.createElement('style');
 
 let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
+let checklists: Checklists | null = null;
 /** The last selection in the text. Focus moving to a native field drops the live one. */
 let savedRange: Range | null = null;
 /** The change the user tapped: the caret can land outside it. */
@@ -229,6 +234,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'compositionend',
     (event) => {
       composing = false;
+      checklists?.newItems();
       followEnter(content, event.data);
       settleFormats();
     },
@@ -244,6 +250,12 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'click',
     (event) => {
       const target = event.target as Element | null;
+      if (checklists?.tap(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        queueState();
+        return;
+      }
       if (images?.tap(target)) {
         event.preventDefault();
         event.stopPropagation();
@@ -310,6 +322,7 @@ async function init(config: PageConfig): Promise<void> {
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       cleanPastes(content);
+      checklists = new Checklists(content, (before) => report(content, before));
       guardTables(content, (before) => report(content, before), caretPlaced);
       images = new Images(content, {
         post,
@@ -354,6 +367,38 @@ function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   else if (name === 'moveImageUp') images!.move(-1);
   else if (name === 'moveImageDown') images!.move(1);
   else images!.select(null);
+}
+
+/** Checklists, colours and alignment. Returns whether it was one of those. */
+function runStyleCommand(content: HTMLElement, { name, value }: Extract<ToPage, { type: 'command' }>): boolean {
+  if (name === 'setTextColor' || name === 'setHighlight') {
+    const { color } = value as ColorValue;
+    const known = color === null ? null : colorOf(color);
+    if (color !== null && !known) throw new Error(`Not a color: ${color}`);
+    formats.pick(name === 'setTextColor' ? 'color' : 'highlight', known);
+    return true;
+  }
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  const item = itemAt(content, range);
+  if (name === 'toggleChecked') {
+    if (item) checklists!.toggle(item);
+    return true;
+  }
+  if (name === 'align') {
+    if (!range) return true;
+    const before = content.innerHTML;
+    setAlignment(content, range, (value as AlignValue).align);
+    if (content.innerHTML !== before) report(content, before);
+    return true;
+  }
+  if (item && (name === 'bulletList' || name === 'orderedList')) {
+    const before = content.innerHTML;
+    convertChecklist(item, name === 'bulletList' ? 'ul' : 'ol');
+    report(content, before);
+    return true;
+  }
+  return false;
 }
 
 const TABLE_COMMANDS = /^(add(Row|Column)|delete(Row|Column|Table)|toggleHeader|merge|splitCell|insertTable|(next|previous)Cell)/;
@@ -417,11 +462,14 @@ function handle(message: ToPage): void {
       else if (TABLE_COMMANDS.test(message.name)) {
         formats.clear();
         runTableCommand(content, message);
+      } else if (content.contentEditable === 'true' && runStyleCommand(content, message)) {
+        // Done.
       } else {
         formats.clear();
         const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
         if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);
         else run();
+        if (message.name === 'checklist') caretPlaced();
       }
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
       showPlaceholder(content);
