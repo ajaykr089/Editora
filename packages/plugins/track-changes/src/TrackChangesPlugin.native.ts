@@ -21,6 +21,7 @@ import {
   flattenContent,
   insertedSpan,
   joinBlocks,
+  nextTextBlock,
   previousTextBlock,
   replacedSpan,
   textBlockOf,
@@ -1291,6 +1292,14 @@ function closestBlock(editor: HTMLElement, node: Node): HTMLElement | null {
   return null;
 }
 
+/** Whether `block` holds anything besides suggested insertions and the <br> that keeps an empty line open. */
+function hasTextOfItsOwn(block: HTMLElement): boolean {
+  const copy = block.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(`${TRACK_INSERT_SELECTOR}, ${TRACK_PARA_SELECTOR}`).forEach((marker) => marker.remove());
+  copy.querySelectorAll('br').forEach((br) => isPlaceholderBreak(br) && br.remove());
+  return hasRenderableContentDeep(copy);
+}
+
 /** Decides one change. Returns false when it was not done (gone, or not allowed for this role). */
 function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' | 'reject', state: EditorTrackState): boolean {
   if (!marker.isConnected || !editor.contains(marker)) return false;
@@ -1317,7 +1326,18 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
     // Accepting a removed break, or rejecting an added one, joins the two paragraphs; otherwise the marker goes.
     const joins = (mode === 'accept') === (kind === 'join');
     marker.remove();
-    if (joins && block && editor.contains(block)) joinWithPrevious(editor, block);
+    if (joins && block && editor.contains(block)) {
+      // Paragraphs added in front of text that was there: that text keeps its own paragraph, which may be a heading.
+      const previous = kind === 'split' ? previousTextBlock(editor, block) : null;
+      if (previous && previous.parentElement === block.parentElement && !hasTextOfItsOwn(previous) && hasTextOfItsOwn(block)) {
+        const placeholder = previous.lastElementChild;
+        if (placeholder?.localName === 'br' && isPlaceholderBreak(placeholder)) placeholder.remove();
+        block.prepend(...Array.from(previous.childNodes));
+        previous.remove();
+      } else {
+        joinWithPrevious(editor, block);
+      }
+    }
     editor.dispatchEvent(new CustomEvent('editora:track-change-resolved', { bubbles: true, detail }));
     return true;
   }
@@ -1327,8 +1347,9 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
     const block = closestBlock(editor, marker);
     marker.remove();
     if (block && block.isConnected && !hasRenderableContentDeep(block)) {
-      if (block.querySelector(TRACK_PARA_SELECTOR)) {
-        // Its paragraph break is a change of its own, still to be decided: the empty line stays until then.
+      if (block.querySelector(TRACK_PARA_SELECTOR) || breakAfterIsPending(editor, block)) {
+        // The paragraph break before or after it is a change of its own, still to be decided: the empty line stays
+        // until then. Without it, undoing the break after it would join the next paragraph to the one before.
         if (!block.querySelector('br')) block.appendChild(document.createElement('br'));
       } else if (editor.children.length > 1) {
         // A paragraph whose whole content was this change goes with it, rather than staying behind empty.
@@ -1741,6 +1762,12 @@ function dropPlaceholderBreakAfter(node: Node): void {
     const block = next.parentElement;
     if (block && (block.textContent || '').replace(/\u200B/g, '').length > 0) next.remove();
   }
+}
+
+/** Whether the break between `block` and the text block after it is a change that is not decided yet. */
+function breakAfterIsPending(editor: HTMLElement, block: HTMLElement): boolean {
+  const next = nextTextBlock(editor, block);
+  return Boolean(next && (leadingParaMarker(next, 'split') || leadingParaMarker(next, 'join')));
 }
 
 /** Joins `block` to the text block before it (accepting a removed break, rejecting an added one). */
