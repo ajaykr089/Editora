@@ -77,5 +77,3 @@ Each question is a fieldset whose legend is its label, so screen readers read th
 ## Texts
 
 `backLabel`, `nextLabel`, `skipLabel`, `submitLabel`, `otherLabel`, `requiredMessage`, `progressLabel` (`Question {current} of {total}`).
-
-See the API reference for [Questionnaire](../api/questionnaire) and [Question](../api/question).

@@ -74,5 +74,3 @@ The group draws the border, background, hover and focus ring; the control inside
 | `borderlessRows` | no rule between the control and the top/bottom rows | `false` |
 
 The group only undoes what it set: a control you disabled or marked invalid yourself stays that way.
-
-See the [API reference](../api/input-group).

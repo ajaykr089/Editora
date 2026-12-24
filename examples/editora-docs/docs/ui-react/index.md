@@ -4,6 +4,8 @@ description: React-first UI package for Editora application and editor interface
 keywords: [ui-react, react components, editora]
 ---
 
+import ComponentIndex from "@site/src/components/ComponentPages";
+
 # @editora/ui-react
 
 React-first UI package for Editora application and editor interfaces.
@@ -50,6 +52,12 @@ For a full application example instead of isolated component snippets, use the h
 - [`Hospital Management Showcase`](/docs/examples/hospital-management-showcase)
 
 It demonstrates `@editora/ui-react` components working together across routing, drawers, dialogs, tables, date pickers, overlays, dashboards, and record-management workflows.
+
+## All components
+
+Each name opens the guide with live examples, or the list of props when there is no guide yet. **API** opens the full list of props.
+
+<ComponentIndex />
 
 ## API Reference
 

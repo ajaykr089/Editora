@@ -47,5 +47,3 @@ Use it when the platform's own picker is the better experience (the wheel on iOS
 | `inline` | as wide as its content | `false` |
 
 `disabled`, `required`, `multiple` and `:user-invalid` come from the `<select>` itself; a `multiple` select (or `size` above 1) shows its options inline without the chevron.
-
-See the [API reference](../api/native-select).
