@@ -807,6 +807,35 @@ const checks = {
     assert.equal(grid(await e.html()), '[H:a H:b][.:c .]');
     return e;
   },
+  async 'keeps a table whole when a keyboard deletes across its edges by selecting them'(b) {
+    for (const extra of [{}, TRACKED]) {
+      const e = await open(b, { html: `<p>Above</p>${TABLE}<p>Below</p><p>End</p>`, ...extra });
+      const start = await e.html();
+      // As Google's keyboard does it: from the end of the text before to the caret.
+      const across = async (from, to) => {
+        await e.page.evaluate(([f, t]) => {
+          const content = document.querySelector('.editora-content');
+          content.focus();
+          const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+          const nodes = {};
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) nodes[node.data] ??= node;
+          document.getSelection().setBaseAndExtent(nodes[f], f.length, nodes[t], 0);
+        }, [from, to]);
+        await e.page.waitForTimeout(40);
+        await e.page.keyboard.press('Backspace');
+        await e.page.waitForTimeout(40);
+        assert.equal(await e.html(), start, `${from} | ${to}`);
+      };
+      await across('c', 'd');
+      await across('b', 'c');
+      await across('Above', 'a');
+      await across('d', 'Below');
+      await e.page.keyboard.type('!');
+      assert.match(await e.html(), /d(<[^>]+>)*!/);
+      await e.close();
+    }
+    return open(b);
+  },
   async 'tracks changes to a table, and takes them back'(b) {
     const e = await open(b, { html: `<p>Hello world</p>${TABLE}<p>End</p>`, ...TRACKED });
     const start = await e.html();

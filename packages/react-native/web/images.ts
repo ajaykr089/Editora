@@ -3,6 +3,7 @@ import {
 } from '../../plugins/media-manager/src/model/figure';
 import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMedia';
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
+import { caretOfDeletion } from './deletion';
 import type { FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, NewImage } from '../src/protocol';
 
 /** The editor leaves elements with it out of the HTML it reports. */
@@ -490,9 +491,8 @@ export class Images {
       this.select(null);
       return;
     }
-    const selection = document.getSelection();
-    if (!selection?.rangeCount || !selection.isCollapsed) return;
-    const range = selection.getRangeAt(0);
+    const range = caretOfDeletion(this.content, event);
+    if (!range) return;
     const forward = inputType.endsWith('Forward');
     let block: Node | null = range.startContainer;
     while (block && block.parentNode !== this.content) block = block.parentNode;
@@ -505,6 +505,7 @@ export class Images {
     if (rest.toString().replace(/\u200B/g, '')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    document.getSelection()?.collapse(range.startContainer, range.startOffset);
     this.select(beside.hasAttribute(PENDING) ? (beside as HTMLElement) : beside.querySelector('img'));
     this.content.blur();
   };

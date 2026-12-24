@@ -2,6 +2,7 @@ import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMe
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { buildGrid, deleteColumn, deleteRow, insertColumn, insertRow, tableRows, type CellFactory } from '../../plugins/table/src/tableGrid';
 import type { TableState, TableValue } from '../src/protocol';
+import { caretOfDeletion } from './deletion';
 
 type Cell = HTMLTableCellElement;
 
@@ -297,11 +298,8 @@ export function guardTables(content: HTMLElement, record: (before: string) => vo
   content.addEventListener(
     'beforeinput',
     (event) => {
-      if (!event.inputType.startsWith('delete') || !event.cancelable) return;
-      const selection = document.getSelection();
-      if (!selection?.rangeCount || !selection.isCollapsed) return;
-      const range = selection.getRangeAt(0);
-      if (!content.contains(range.startContainer)) return;
+      const range = caretOfDeletion(content, event);
+      if (!range) return;
       const forward = event.inputType.endsWith('Forward');
       const cell = cellAt(content, range);
       let block: Element | null = cell ?? elementOf(range.startContainer);
@@ -316,6 +314,7 @@ export function guardTables(content: HTMLElement, record: (before: string) => vo
         // Lines of the cell can still be joined: only at its very edge is there nothing to delete.
         const lines = [...between.children].filter((line) => line.matches('p, h1, h2, h3, h4, h5, h6, li, ul, ol, blockquote, div'));
         if (lines.length > 1) return;
+        document.getSelection()?.collapse(range.startContainer, range.startOffset);
       } else {
         const beside = forward ? block.nextElementSibling : block.previousElementSibling;
         const table = beside?.matches('table') ? (beside as HTMLTableElement) : beside?.matches('.rte-table-wrapper') ? beside.querySelector('table') : null;
