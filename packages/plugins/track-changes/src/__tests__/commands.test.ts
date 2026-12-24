@@ -340,6 +340,32 @@ describe('blocks', () => {
     expect(content.innerHTML).toBe(table);
   });
 
+  it('takes back a list that was made a checklist, and leaves ticks alone', () => {
+    const before = '<ul><li>one</li><li>two</li></ul>';
+    const setup = () => {
+      const all = editor(before);
+      all.command(() => {
+        all.content.querySelector('ul')!.setAttribute('data-type', 'checklist');
+        all.content.querySelectorAll('li').forEach((item) => {
+          item.setAttribute('data-type', 'checklist-item');
+          item.setAttribute('data-checked', 'false');
+          item.innerHTML = `<p>${item.innerHTML}</p>`;
+        });
+      });
+      return all;
+    };
+    const rejected = setup();
+    rejected.run('rejectAllTrackChanges');
+    expect(rejected.content.innerHTML).toBe(before);
+
+    const { content, run, command } = setup();
+    run('acceptAllTrackChanges');
+    expect(content.querySelectorAll('ul[data-type="checklist"] > li > p')).toHaveLength(2);
+    const accepted = content.innerHTML;
+    command(() => content.querySelector('li')!.setAttribute('data-checked', 'true'));
+    expect(content.innerHTML).toBe(accepted.replace('data-checked="false"', 'data-checked="true"'));
+  });
+
   it('rejects a change that was made over an earlier one, and that one too', () => {
     const { content, run, command } = editor('<ul><li>one</li></ul>');
     command(() => content.querySelector('ul')!.insertAdjacentHTML('beforeend', '<li><br></li>'));

@@ -53,8 +53,9 @@ export function shallowSignature(element: Element): string {
   const parts: string[] = [];
   for (const attribute of Array.from(element.attributes)) {
     const name = attribute.name.toLowerCase();
-    if (IGNORED_ATTRIBUTE.test(name)) continue;
     let value = attribute.value;
+    // What makes a list a checklist counts; whether an item is ticked does not.
+    if (IGNORED_ATTRIBUTE.test(name) && !(name === 'data-type' && value.startsWith('checklist'))) continue;
     if (name === 'class') {
       value = value.split(/\s+/).filter((token) => token && !IGNORED_CLASS.test(token)).sort().join(' ');
     } else if (name === 'style') {
