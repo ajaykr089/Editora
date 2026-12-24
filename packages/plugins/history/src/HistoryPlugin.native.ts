@@ -641,10 +641,13 @@ export const recordDomTransaction = (
   const state = getEditorHistoryState(editor);
   if (options?.composed) {
     // The steps of its letters lead from where the word began: one step for the word takes their place.
-    const typed = (step?: DomHistoryEntry) => step?.group || step?.composing;
-    let first = state.undoStack.length - 1;
-    while (typed(state.undoStack[first]) && state.undoStack[first].beforeHTML !== beforeHTML) first--;
-    if (typed(state.undoStack[first])) state.undoStack.length = first;
+    const steps = state.undoStack;
+    for (let at = steps.length - 1; steps[at]?.group || steps[at]?.composing; at--) {
+      if (steps[at].beforeHTML === beforeHTML) {
+        steps.length = at;
+        break;
+      }
+    }
   }
   const topEntry = state.undoStack[state.undoStack.length - 1];
   if (topEntry && topEntry.beforeHTML === beforeHTML && topEntry.afterHTML === finalAfter) {
