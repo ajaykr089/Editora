@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
@@ -42,6 +43,17 @@ const shouldNoIndex = /^(1|true|yes)$/i.test(process.env.DOCS_NO_INDEX || "");
 // netlify-redirect/_redirects, which sends every old address to the same path on docs.editorakit.dev.
 // Netlify deploy previews still build the full docs, for checking pull requests.
 const isNetlifyProduction = process.env.NETLIFY === "true" && process.env.CONTEXT === "production";
+
+// Page dates come from git. In a shallow clone every page seems to have changed in the newest commit, so then
+// there are no dates at all: search engines stop trusting dates that are wrong. scripts/full-git-history.js
+// (run before the build) fetches the history that a hosting service leaves out.
+const hasPageDates = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--is-shallow-repository"], { encoding: "utf8" }).trim() === "false";
+  } catch {
+    return false;
+  }
+})();
 
 const hasAlgolia =
   Boolean(process.env.DOCSEARCH_APP_ID) &&
@@ -164,8 +176,8 @@ const config: Config = {
           editUrl: "https://github.com/ajaykr089/Editora/tree/main/examples/editora-docs/",
           // "Add it" (install / copy / shadcn) under the title of every ui-react component page.
           remarkPlugins: [addWithCli],
-          showLastUpdateAuthor: true,
-          showLastUpdateTime: true,
+          showLastUpdateAuthor: hasPageDates,
+          showLastUpdateTime: hasPageDates,
           includeCurrentVersion: true,
           lastVersion: "current",
           versions: {
@@ -184,6 +196,7 @@ const config: Config = {
         },
         blog: false,
         sitemap: {
+          lastmod: hasPageDates ? "date" : null,
           changefreq: "weekly",
           priority: 0.6,
           // Duplicate component pages point their canonical URL at the other copy.

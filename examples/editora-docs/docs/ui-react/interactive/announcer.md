@@ -55,5 +55,3 @@ import { Announcer } from '@editora/ui-react';
 | `clearAfter` | ms, 0 to keep | `7000` |
 | `within` | element to announce in | `document.body` |
 | `quiet` (`Announcer`) | do not announce the text present on mount | `false` |
-
-See the [API reference](../api/announcer).

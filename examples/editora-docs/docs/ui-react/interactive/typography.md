@@ -70,5 +70,3 @@ import { Prose } from '@editora/ui-react';
 `Prose` styles headings, paragraphs, links, lists, quotes, code, tables, images and figures inside it. The content stays your markup in the page (selectable, searchable, styleable). Its rules use the specificity of one element selector: they beat a CSS reset such as `h1 { margin: 0 }`, and any class rule of yours beats them. `size` (`sm` `md` `lg`), `measure` (lines of about 68 characters).
 
 Sanitise HTML from users before rendering it; `Prose` only styles it.
-
-See the API reference for [Heading](../api/heading), [Text](../api/text) and [Prose](../api/prose).
