@@ -91,6 +91,8 @@ export class Checklists {
     private content: HTMLElement,
     private record: (before: string) => void,
     private ticked: () => void,
+    /** Whether the change being made is someone else's, in a shared document. */
+    private isOthers: () => boolean,
   ) {
     content.addEventListener('beforeinput', this.beforeInput, true);
     content.addEventListener('keydown', this.keyDown, true);
@@ -203,6 +205,7 @@ export class Checklists {
 
   /** The browser's own Enter copies the item, and its tick. A phone keyboard can bring one without a key press. */
   newItems = (event?: Event): void => {
+    if (this.isOthers()) return;
     const type = (event as InputEvent | undefined)?.inputType ?? 'insertParagraph';
     if (!/^insert(Paragraph|Text|CompositionText|LineBreak)/.test(type)) return;
     this.content.querySelectorAll<HTMLElement>(`${ITEM}[data-checked="true"]`).forEach((item) => {

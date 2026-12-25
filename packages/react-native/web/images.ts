@@ -108,6 +108,8 @@ export class Images {
       record: (before: string) => void;
       /** Who writes, when changes are tracked. */
       author?: string;
+      /** Others may be writing in the same document. */
+      isShared: () => boolean;
       caret: () => Range | null;
     },
   ) {
@@ -157,8 +159,8 @@ export class Images {
   /** After the document was replaced, or rebuilt by Undo. */
   tidy(): void {
     adoptFigures(this.content);
-    // The caption is written from the app's side, where there is room for a keyboard.
-    this.content.querySelectorAll(`${FIGURE_SELECTOR} > figcaption`).forEach((caption) => caption.setAttribute('contenteditable', 'false'));
+    // The caption is written from the app's side, where there is room for a keyboard. In the web editor it is not.
+    if (!this.hooks.isShared()) this.content.querySelectorAll(`${FIGURE_SELECTOR} > figcaption`).forEach((caption) => caption.setAttribute('contenteditable', 'false'));
     this.content.querySelectorAll<HTMLElement>(`[${PENDING}]`).forEach((figure) => {
       const entry = this.pending.get(figure.getAttribute(PENDING)!);
       if (!entry) figure.remove();

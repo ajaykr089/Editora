@@ -75,7 +75,7 @@ export function Bar({ colors, children }: { colors: BarColors; children: ReactNo
   return <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
 }
 
-const initials = (label: string) => {
+export const initials = (label: string) => {
   const words = label.split(/\s+/).filter(Boolean).map((word) => [...word][0].toUpperCase());
   return words.length > 1 ? words[0] + words[words.length - 1] : words[0] ?? '';
 };

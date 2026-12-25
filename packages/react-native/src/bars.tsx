@@ -1153,7 +1153,7 @@ function Tools({
       icon={name === 'align' && state.align ? ALIGN_ICONS[state.align] : ITEMS[name].icon}
       colors={colors}
       active={ITEMS[name].active?.(state)}
-      disabled={ITEMS[name].disabled?.(state)}
+      disabled={!state.editable || ITEMS[name].disabled?.(state)}
       onPress={() => press(name)}
     >
       {name === 'clearFormatting' ? 'Tx' : null}

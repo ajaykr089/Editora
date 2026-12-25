@@ -1,4 +1,5 @@
 /** The messages between the native side and the editor page inside the WebView. Both sides import this file. */
+import type { CommentThread } from './comments';
 import type { PickedImage } from './images';
 
 export type BlockType =
@@ -325,6 +326,8 @@ export interface TrackedChange {
 }
 
 export interface EditorState {
+  /** Whether the text can be changed. Not while the editor is read-only, or a shared document is not there yet. */
+  editable: boolean;
   focused: boolean;
   empty: boolean;
   bold: boolean;
@@ -368,6 +371,7 @@ export interface EditorState {
 }
 
 export const INITIAL_STATE: EditorState = {
+  editable: true,
   focused: false,
   empty: true,
   bold: false,
@@ -418,6 +422,21 @@ export interface PageOptions {
   mentionTriggers: string;
   /** The text size set on the phone, 1 being normal. Android's WebView applies it by itself. */
   fontScale: number;
+  /** The document is one that several people write in: it is read-only until it is there. */
+  shared: boolean;
+}
+
+/** What someone may do in a shared document: read, suggest and comment, or edit. */
+export type CollaborationRole = 'viewer' | 'reviewer' | 'editor';
+
+export interface SharedDocument {
+  /** Counts the times a room was entered. What the page says about an earlier one no longer matters. */
+  session: number;
+  room: string;
+  role: CollaborationRole;
+  user: { name: string; color: string };
+  /** What the server may not have yet, from a page that has ended since. */
+  state: string | null;
 }
 
 export interface PageConfig extends PageOptions {
@@ -460,6 +479,13 @@ export type ToPage =
   | { type: 'cancelComment' }
   | { type: 'addComment'; id: string; anchorId: string }
   | { type: 'showComment'; id: string | null }
+  /** Enters a room. The page asks for a connection with `socketOpen`: it has no access to the network itself. */
+  | { type: 'collaborate'; document: SharedDocument }
+  | { type: 'socket'; id: number; event: 'open' }
+  | { type: 'socket'; id: number; event: 'message'; data: string }
+  | { type: 'socket'; id: number; event: 'close'; code: number; reason: string }
+  /** Comments the user has changed, for the others. */
+  | { type: 'threads'; set: CommentThread[]; removed: string[] }
   | { type: 'focus' }
   | { type: 'blur' };
 
@@ -485,6 +511,15 @@ export type FromPage =
   | { type: 'imageEdited'; id: string; image: PickedImage }
   /** The page may show this one but not read it. */
   | { type: 'pictureNeeded'; url: string }
+  | { type: 'socketOpen'; id: number; session: number }
+  | { type: 'socketSend'; id: number; data: string }
+  | { type: 'socketClose'; id: number }
+  /** `code` is the server's reason to end the connection for good. */
+  | { type: 'collaboration'; session: number; status: 'connecting' | 'connected' | 'offline' | 'stopped'; people: Array<{ id: string; name: string; color: string }>; code: number; reason: string }
+  /** The document with what the server may not have yet. null when it has everything. */
+  | { type: 'documentState'; session: number; state: string | null }
+  /** Comments others have changed. `first`: all there are, as the room is entered. */
+  | { type: 'threads'; session: number; first: boolean; set: CommentThread[]; removed: string[] }
   | { type: 'error'; message: string };
 
 export function parseFromPage(data: unknown): FromPage | null {

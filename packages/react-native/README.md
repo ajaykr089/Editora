@@ -85,6 +85,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `files` | `{ pick, upload }`: see Videos and files. |
 | `mentions` | `{ items }` or `{ search }`: see Mentions. |
 | `comments` | `{ currentUser, initialThreads, onChange }`: see Comments. |
+| `collaboration` | `{ url, room, token }`: see Writing together. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
@@ -377,6 +378,33 @@ editor.comments.set(threads);
 
 For a design of your own, `useComments(editor)` gives the threads in the order of the text, and `editor.comments` has `start()`, `startNote()`, `post(text)`, `open(id)`, `close()`, `reply(id, text)`, `edit(id, text, replyId)`, `resolve(id)`, `reopen(id)` and `delete(id, replyId)`. Without `EditoraToolbar`, put `<EditoraComments editor={editor} />` under the editor.
 
+## Writing together
+
+Several people can write in one document at the same time, on phones and in the web editor with [`@editora/collaboration`](https://www.npmjs.com/package/@editora/collaboration). It needs a server: run [`@editora/collab-server`](https://www.npmjs.com/package/@editora/collab-server), and let your backend sign a token for each user, as its README shows.
+
+```tsx
+const editor = useEditora({
+  initialHTML: note.html, // only used when nobody has written in the room yet
+  collaboration: {
+    url: 'wss://collab.example.com',
+    room: `doc-${note.id}`,
+    token: () => fetchToken(note.id), // asked again when one has expired
+  },
+});
+
+<EditoraPresence editor={editor} />
+<EditoraView editor={editor} />
+```
+
+`EditoraPresence` shows who else is there and whether there is a connection. For a design of your own, `useCollaboration(editor)` gives `{ status, role, people, problem, reason }`.
+
+- The text is read-only until the document has arrived. Without a connection the user writes on, and it is sent later.
+- Undo takes back only the user's own changes. Comments are shared too.
+- The token's role decides who may write. A `viewer` reads. A `reviewer` suggests, and needs `trackChanges: { role: 'reviewer', author }`, where `author` is the name in the token.
+- After `status: 'stopped'`, for example when the token is refused, `editor.collaboration.reconnect()` tries again.
+- To keep unsent changes when the app is closed, give `storage: { load(room), save(room, state) }`. `state` is a string, or null when the server has everything.
+- `editor.setHTML()` is refused in a shared document. Another `room` opens another one.
+
 ## The bars
 
 ```tsx
@@ -389,10 +417,6 @@ For a design of your own, `useComments(editor)` gives the threads in the order o
 ```
 
 Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboard. The review bar takes `labels` and `colors` too, and `canResolve={false}` for people who may not decide.
-
-## Not there yet
-
-Writing together live.
 
 ## Working on it
 

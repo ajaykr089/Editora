@@ -15,8 +15,9 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, AudioValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, TableValue, ToPage, VideoValue } from '../src/protocol';
+import type { AlignValue, AudioValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, SharedDocument, TableValue, ToPage, VideoValue } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
+import { Collaboration, socketEvent } from './collaboration';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { Comments, keepCaret } from './comments';
@@ -88,6 +89,16 @@ let triggers = '';
 /** What arrived during a composition, to handle once it is over. */
 let waiting: ToPage[] = [];
 
+/** The document is shared, or about to be. */
+let shares = false;
+let collaboration: Collaboration | null = null;
+/** When the server refused a change, lately. */
+let refusals: number[] = [];
+/** Whether the app lets the user write. */
+let editable = true;
+/** Every change of the user's is a suggestion. */
+let onlySuggests = false;
+
 const contentOf = () => editor?.querySelector<HTMLElement>('.editora-content') ?? null;
 
 const formats = new TypingFormats(contentOf, (name) => runCommand(editor!, contentOf()!, name, undefined, null));
@@ -118,6 +129,7 @@ function sendState(): void {
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
   const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, media: images?.media() ?? null, playing: !!player?.isOpen, crop: crop?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
   comments!.tell();
+  collaboration?.draw();
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -291,6 +303,13 @@ function watch(content: HTMLElement, config: PageConfig): void {
         return;
       }
       if (composing && event.isTrusted && !event.isComposing) endComposition(content);
+      // Shaking an iPhone, for one. The browser only knows what was typed.
+      if (collaboration?.isBound && /^history/.test(event.inputType)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        collaboration.step(event.inputType === 'historyRedo');
+        return;
+      }
       formats.typingStarted();
       if (event.inputType.startsWith('insert')) comments!.typingStarts(composing);
       if (!shift && enterBesideMention(content, event)) return;
@@ -302,6 +321,12 @@ function watch(content: HTMLElement, config: PageConfig): void {
     true,
   );
   content.addEventListener('input', () => {
+    if (collaboration?.isApplying) {
+      // Someone else's. The page stays where it is.
+      showPlaceholder(content);
+      queueState();
+      return;
+    }
     if (!composing) {
       mentions!.restore();
       settleFormats();
@@ -396,9 +421,69 @@ function watch(content: HTMLElement, config: PageConfig): void {
   }
 }
 
-function configure(content: HTMLElement, { editable, placeholder, theme, label, css, fontScale, mentionTriggers }: Partial<PageOptions>): void {
-  // Attributes, not a new configuration: the text, the undo history and the suggestions stay as they are.
-  if (editable !== undefined) editor!.setAttribute('readonly', String(!editable));
+/** What a screen reader calls the text. */
+let name = '';
+
+/** An attribute, not a new configuration: the text, the undo history and the suggestions stay as they are. */
+function applyEditable(): void {
+  const readonly = String(!(editable && (!shares || !!collaboration?.canWrite(onlySuggests))));
+  if (editor!.querySelector<HTMLElement>('.editora-content')?.contentEditable === String(readonly === 'false')) return;
+  if (readonly === 'true') {
+    crop!.close();
+    player!.close();
+    images!.select(null);
+  }
+  editor!.setAttribute('readonly', readonly);
+  // Plugins go by the attribute being there, whatever it says. One that was never there cannot be taken away.
+  if (readonly === 'false') editor!.removeAttribute('readonly');
+  // The editor has just put its own there.
+  if (name) editor!.querySelector('.editora-content')?.setAttribute('aria-label', name);
+}
+
+function stopSharing(): void {
+  collaboration?.destroy();
+  collaboration = null;
+}
+
+function share(content: HTMLElement, document_: SharedDocument): void {
+  stopSharing();
+  shares = true;
+  collaboration = new Collaboration(content, document_, {
+    post,
+    changed: () => {
+      // The first time, the constructor is still at work.
+      setTimeout(() => {
+        if (collaboration?.isBound) {
+          forgetDomHistory(content);
+          forgetComposition(content);
+        }
+        applyEditable();
+        showPlaceholder(content);
+        queueState();
+      }, 0);
+    },
+    refused: (reason) => {
+      const now = Date.now();
+      refusals = [...refusals.filter((at) => now - at < 60_000), now];
+      post({ type: 'error', message: `The server refused the last change: ${reason}` });
+      // Entered again, the room has what the server has. More of the same would go on for ever.
+      if (refusals.length <= 3) {
+        post({ type: 'documentState', session: document_.session, state: null });
+        share(content, { ...document_, state: null });
+      } else collaboration?.stop(4409, reason);
+    },
+    ranges: () => [savedRange, comments!.range].filter((range): range is Range => !!range),
+  });
+  applyEditable();
+}
+
+function configure(content: HTMLElement, options: Partial<PageOptions>): void {
+  const { placeholder, theme, label, css, fontScale, mentionTriggers } = options;
+  if (options.shared !== undefined && options.shared !== shares) {
+    shares = options.shared;
+    if (!shares) stopSharing();
+  }
+  if (options.editable !== undefined) editable = options.editable;
   if (theme) {
     editor!.setAttribute('theme', theme);
     document.documentElement.style.colorScheme = theme;
@@ -414,17 +499,22 @@ function configure(content: HTMLElement, { editable, placeholder, theme, label, 
       content.setAttribute('aria-placeholder', placeholder);
     } else content.removeAttribute('aria-placeholder');
   }
-  if (label) content.setAttribute('aria-label', label);
+  if (label) {
+    name = label;
+    content.setAttribute('aria-label', label);
+  }
   if (css !== undefined) {
     ownStyles.textContent = css;
     document.head.append(ownStyles);
   }
   if (fontScale) document.documentElement.style.setProperty('--editora-text-scale', String(fontScale));
+  applyEditable();
 }
 
 async function init(config: PageConfig): Promise<void> {
   if (editor) return;
   documentNumber = config.document;
+  onlySuggests = config.trackChanges?.role === 'reviewer';
   // Screen readers and hyphenation go by it.
   document.documentElement.lang = navigator.language;
   document.documentElement.style.colorScheme = config.theme;
@@ -439,7 +529,6 @@ async function init(config: PageConfig): Promise<void> {
       // Phone keyboards offer these; the desktop editor leaves them to the browser.
       content.setAttribute('autocapitalize', 'sentences');
       content.setAttribute('autocorrect', 'on');
-      configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
       comments = new Comments(content, post);
       comments.loaded(documentNumber);
@@ -453,6 +542,7 @@ async function init(config: PageConfig): Promise<void> {
           followCaret = false;
           queueState();
         },
+        () => !!collaboration?.isApplying,
       );
       guardTables(content, (before) => report(content, before), caretPlaced);
       images = new Images(content, {
@@ -466,6 +556,7 @@ async function init(config: PageConfig): Promise<void> {
         },
         caret: () => savedRange,
         author: config.trackChanges?.author,
+        isShared: () => shares,
       });
       images.tidy();
       crop = new Crop(element, {
@@ -474,6 +565,7 @@ async function init(config: PageConfig): Promise<void> {
         done: (image) => post({ type: 'imageEdited', id: images!.hold(), image }),
       });
       player = new Player(element, queueState);
+      configure(content, { ...config, theme: undefined });
       watch(content, config);
       post({ type: 'ready' });
       sendState();
@@ -486,7 +578,7 @@ async function init(config: PageConfig): Promise<void> {
     toolbar: false,
     statusbar: false,
     theme: config.theme,
-    readonly: !config.editable,
+    readonly: !config.editable || config.shared,
     content: config.html || EMPTY,
     paste: { clean: false, keepFormatting: true },
     pluginConfig: trackChanges
@@ -598,6 +690,16 @@ function handle(message: ToPage): void {
   const content = contentOf();
   if (!editor || !content) return;
   switch (message.type) {
+    case 'collaborate':
+      refusals = [];
+      share(content, message.document);
+      break;
+    case 'socket':
+      socketEvent(message.id, message);
+      break;
+    case 'threads':
+      collaboration?.share(message.set, message.removed);
+      break;
     case 'addImages':
       images!.add(message.images);
       caretPlaced();
@@ -631,6 +733,9 @@ function handle(message: ToPage): void {
       images!.replaceMedia(message.id, message.url, message.item);
       break;
     case 'command':
+      collaboration?.newStep();
+      // Once this is in the shared document.
+      setTimeout(() => collaboration?.newStep(), 0);
       if (/Crop/.test(message.name)) {
         runCropCommand(message);
         break;
@@ -661,8 +766,9 @@ function handle(message: ToPage): void {
         // Done.
       } else {
         formats.clear();
-        const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
-        if (message.name === 'undo' || message.name === 'redo') keepCaret(content, () => images!.throughHistory(run));
+        const isStep = message.name === 'undo' || message.name === 'redo';
+        const run = () => (isStep && shares ? collaboration?.step(message.name === 'redo') : runCommand(editor!, content, message.name, message.value, tappedChange));
+        if (isStep) keepCaret(content, () => images!.throughHistory(run));
         else run();
         if (/^(undo|redo)$/.test(message.name)) leaveMention();
         if (/^(checklist|undo|redo|accept|reject)/.test(message.name)) caretPlaced();
@@ -698,6 +804,9 @@ function handle(message: ToPage): void {
       comments!.show(message.id);
       break;
     case 'setHTML':
+      // First: for the others, the text would be deleted.
+      stopSharing();
+      applyEditable();
       crop!.close();
       player!.close();
       images!.forget();
@@ -725,10 +834,6 @@ function handle(message: ToPage): void {
       post({ type: 'html', id: message.id, html: editor.value });
       break;
     case 'configure':
-      if (message.options.editable === false) {
-        crop!.close();
-        player!.close();
-      }
       configure(content, message.options);
       queueState();
       break;
@@ -794,6 +899,16 @@ function caretPlaced(): void {
 
 host.__editora = {
   receive(message) {
+    // What others do must not end the word that is being composed.
+    const ofOthers = message.type === 'socket' || message.type === 'threads' || (message.type === 'comments' && !message.set.length && !waiting.length);
+    if (ofOthers && editor) {
+      try {
+        handle(message);
+      } catch (error) {
+        post({ type: 'error', message: String((error as Error)?.message ?? error) });
+      }
+      return;
+    }
     if (!composing && !finishing && !waiting.length) {
       receive(message);
       return;

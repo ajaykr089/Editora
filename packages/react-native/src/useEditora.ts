@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
+import type { CollaborationOptions, CollaborationState } from './collaboration';
 import type { CommentOptions, CommentThread } from './comments';
 import { EditorController, type EditorCallbacks } from './controller';
 import type { AudioOptions, FileOptions, ImageOptions, VideoOptions } from './images';
@@ -27,6 +28,8 @@ export interface EditoraOptions extends EditorCallbacks {
   mentions?: MentionOptions;
   /** Comments on the text. The toolbar then has a button for them, and shows them. */
   comments?: CommentOptions;
+  /** Writing in the same document with others, here and in the web editor. `initialHTML` is what a new one begins with. */
+  collaboration?: CollaborationOptions;
   /** Turns the track changes feature on. Read once, when the editor starts. */
   trackChanges?: TrackChangesOptions;
 }
@@ -37,7 +40,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = options.theme === 'auto' ? system : options.theme ?? 'light';
   const [editor] = useState(
-    () => new EditorController({ html: options.initialHTML ?? '', editable, placeholder, theme, css, trackChanges: options.trackChanges }),
+    () => new EditorController({ html: options.initialHTML ?? '', editable, placeholder, theme, css, shared: !!options.collaboration, trackChanges: options.trackChanges }),
   );
   useEffect(() => {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
@@ -46,6 +49,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
   useEffect(() => editor.setMedia(options.videos, options.files, options.audio));
   useEffect(() => editor.setMentions(options.mentions));
   useEffect(() => editor.setComments(options.comments));
+  useEffect(() => editor.setCollaboration(options.collaboration));
   useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);
   return editor;
 }
@@ -59,6 +63,12 @@ export function useEditorState(editor: EditorController): EditorState {
 export function useComments(editor: EditorController): CommentThread[] {
   const { getVisible } = editor.comments;
   return useSyncExternalStore(editor.subscribe, getVisible, getVisible);
+}
+
+/** Whether there is a connection, and who else has the document open. */
+export function useCollaboration(editor: EditorController): CollaborationState {
+  const { getState } = editor.collaboration;
+  return useSyncExternalStore(editor.subscribe, getState, getState);
 }
 
 /** The theme in use, `auto` being worked out. */

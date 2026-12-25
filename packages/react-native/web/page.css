@@ -207,6 +207,18 @@ html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(v
 .editora-content figure.rte-media:has(audio) {
   padding-block: 7px;
 }
+/* While others write, collaboration.ts keeps the text in its place itself. */
+html.shared {
+  overflow-anchor: none;
+}
+
+/* The others see this attribute too: the caption is written from the app's side all the same. */
+html.shared .editora-content figcaption {
+  -webkit-user-modify: read-only;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* A comment on what is in the figure is as large as that. */
 .editora-content figure .rte-comment-anchor:not(figcaption *) {
   display: block;

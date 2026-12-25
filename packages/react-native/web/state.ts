@@ -108,6 +108,7 @@ export function readState(
   const change = tapped ?? changeAt(content, range);
   const typed = document.activeElement === content && content.contentEditable === 'true' ? mentionAt(content, range, triggers) : null;
   return {
+    editable: content.contentEditable === 'true',
     focused: document.activeElement === content,
     empty: isStructurallyEmpty(content),
     // These also know what the next typed letter will be, which the document does not show yet.

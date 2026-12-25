@@ -1,3 +1,4 @@
+import { Collaboration, type CollaborationOptions } from './collaboration';
 import { Comments, type CommentOptions, type CommentThread } from './comments';
 import { ImageUploads, type AudioOptions, type FileOptions, type ImageOptions, type PickedAudio, type PickedFile, type PickedImage, type PickedVideo, type VideoOptions } from './images';
 import { MentionSearch, type MentionItem, type MentionOptions, type MentionSuggestions } from './mentions';
@@ -54,6 +55,7 @@ const DEFAULTS: PageConfig = {
   css: '',
   mentionTriggers: '',
   fontScale: 1,
+  shared: false,
   autoHeight: false,
 };
 
@@ -88,6 +90,18 @@ export class EditorController {
     isFocused: () => this.state.focused,
     focus: () => this.focus(),
     blur: () => this.blur(),
+    isOpen: () => this.collaboration.isOpen,
+    share: (set, removed) => this.collaboration.shareThreads(set, removed),
+  });
+  /** The connection to the others, when `useEditora` has `collaboration`. */
+  readonly collaboration = new Collaboration({
+    send: (message) => this.ready && this.post(message),
+    changed: () => this.notify(),
+    error: (message) => this.callbacks.onError?.(message),
+    share: (shared) => this.configure({ shared }),
+    clear: () => this.load('', []),
+    onlySuggests: () => this.config.trackChanges?.role === 'reviewer',
+    threads: (message) => this.comments.received(message),
   });
   private page: PageHandle | null = null;
   private ready = false;
@@ -261,6 +275,11 @@ export class EditorController {
     this.comments.setOptions(options);
   }
 
+  /** @internal */
+  setCollaboration(options: CollaborationOptions | undefined): void {
+    this.collaboration.setOptions(options);
+  }
+
   /** The current HTML, with nothing still waiting to be reported. An empty document is ''. */
   getHTML(): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -277,9 +296,14 @@ export class EditorController {
   /**
    * Loads another document. Undo does not go back to the one before, and `onChange` is not called: what was typed there
    * in the last moment is not reported any more, so ask `getHTML()` first. The comments go with the document: give those
-   * of this one, or it has none.
+   * of this one, or it has none. A shared document is the server's: for another one, change the `room`.
    */
   setHTML(html: string, { comments = [] }: { comments?: CommentThread[] } = {}): void {
+    if (this.config.shared) this.callbacks.onError?.('setHTML would replace the text for everyone who writes in it. For another document, change the room.');
+    else this.load(html, comments);
+  }
+
+  private load(html: string, comments: CommentThread[]): void {
     const document = this.config.document + 1;
     this.config = { ...this.config, html, document };
     this.send({ type: 'setHTML', html, document });
@@ -332,6 +356,7 @@ export class EditorController {
     this.started = null;
     clearTimeout(this.startTimer);
     this.images.stop();
+    this.collaboration.ended();
     this.mentions.update(null);
     if (this.state.focused || this.state.image || this.state.media || this.state.uploading) {
       this.state = { ...this.state, focused: false, image: null, media: null, playing: false, crop: null, mention: null, comment: null, uploading: 0 };
@@ -359,6 +384,7 @@ export class EditorController {
         clearTimeout(this.startTimer);
         this.catchUp();
         this.comments.started();
+        this.collaboration.started();
         const queued = this.queue;
         this.queue = [];
         queued.forEach((queuedMessage) => this.post(queuedMessage));
@@ -413,6 +439,14 @@ export class EditorController {
       case 'pictureNeeded':
         void this.images.read(message.url);
         break;
+      case 'socketOpen':
+      case 'socketSend':
+      case 'socketClose':
+      case 'collaboration':
+      case 'documentState':
+      case 'threads':
+        this.collaboration.receive(message);
+        break;
       case 'link':
         this.callbacks.onLinkPress?.(message.url);
         break;
@@ -432,8 +466,8 @@ export class EditorController {
     if (!started) return;
     this.started = null;
     if (config.document !== started.document) this.post({ type: 'setHTML', html: config.html, document: config.document });
-    const { editable, placeholder, theme, label, css, fontScale, mentionTriggers } = config;
-    const changed = difference(started, { editable, placeholder, theme, label, css, fontScale, mentionTriggers });
+    const { editable, placeholder, theme, label, css, fontScale, mentionTriggers, shared } = config;
+    const changed = difference(started, { editable, placeholder, theme, label, css, fontScale, mentionTriggers, shared });
     if (changed) this.post({ type: 'configure', options: changed });
   }
 

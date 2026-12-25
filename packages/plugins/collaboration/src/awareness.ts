@@ -287,6 +287,11 @@ export class CollaborationAwareness {
     }
   }
 
+  /** Draws the cursors again, after the text they are in has moved. */
+  refresh(): void {
+    this.renderRemoteCursors();
+  }
+
   private warnOutdatedPeer(name: string): void {
     if (this.warnedOutdated) return;
     this.warnedOutdated = true;

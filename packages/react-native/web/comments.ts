@@ -279,6 +279,11 @@ export class Comments {
     this.post(message);
   }
 
+  /** What a comment is being written on, for when others change the text around it. */
+  get range(): Range | null {
+    return this.pending instanceof HTMLElement ? null : this.pending;
+  }
+
   /** Another document: nothing of the one before holds any more. */
   loaded(document: number): void {
     this.number = document;

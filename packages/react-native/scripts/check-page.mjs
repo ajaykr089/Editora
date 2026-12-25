@@ -874,7 +874,7 @@ const checks = {
     const e = await open(b, { html: `<p>Above</p>${figure()}<p>Below</p>` });
     await e.page.tap('.editora-content img');
     let { image, focused } = await e.state();
-    assert.deepEqual({ ...image, focused }, { id: null, status: 'ready', progress: 1, url: null, alt: 'cat', caption: '', align: 'left', size: 'full', canMoveUp: true, canMoveDown: true, replaces: false, canCrop: true, canRestore: false, focused: false });
+    assert.deepEqual({ ...image, focused }, { id: null, status: 'ready', progress: 1, url: null, alt: 'cat', caption: '', align: 'left', size: 'full', canMoveUp: true, canMoveDown: true, replaces: false, canCrop: true, canRestore: false, canComment: true, focused: false });
     const start = plain(await e.html());
     await e.run('updateImage', { size: 'medium' });
     ({ image } = await e.state());
@@ -1790,6 +1790,10 @@ const checks = {
     assert.equal(await content.evaluate((node) => getComputedStyle(node).color), 'rgb(1, 2, 3)');
     assert.equal(await content.evaluate((node) => getComputedStyle(node).fontSize), '24px');
     assert.equal(await e.page.locator('.editora-theme-dark').count(), 1);
+    for (const editable of [false, true]) {
+      await e.send({ type: 'configure', options: { editable } });
+      assert.equal(await content.getAttribute('aria-label'), 'Memo');
+    }
     await e.send({ type: 'configure', options: { css: '' } });
     const [red, green, blue] = (await content.evaluate((node) => getComputedStyle(node).color)).match(/\d+/g).map(Number);
     assert.ok(red > 200 && green > 200 && blue > 200, `dark theme text is light: ${red} ${green} ${blue}`);
@@ -2273,6 +2277,8 @@ const checks = {
       await e.close();
     }
     const e = await open(b, { html: tasks(['Milk'], ['Eggs']), ...TRACKED });
+    // As when a shared document has arrived.
+    for (const editable of [false, true]) await e.send({ type: 'configure', options: { editable } });
     // An iPhone's Return after a word comes without a key press.
     await e.cell('Eggs', 4);
     const taken = await e.page.evaluate(() => !document.querySelector('.editora-content').dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true })));

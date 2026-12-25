@@ -56,6 +56,8 @@ interface Entry {
   thread: CommentThread;
   /** Deleted together with its highlight. Undo brings both back. */
   deleted?: boolean;
+  /** As the others have it, when the document is shared. */
+  shared?: CommentThread;
 }
 
 const SAFE_ID = /^[A-Za-z0-9_:.-]{1,200}$/;
@@ -124,6 +126,10 @@ interface Hooks {
   isFocused: () => boolean;
   focus: () => void;
   blur: () => void;
+  /** False while a shared document is not there, or for someone who can only read it. */
+  isOpen: () => boolean;
+  /** For the others who write in the same document. */
+  share: (set: CommentThread[], removed: string[]) => void;
 }
 
 /** The comments of one editor: `editor.comments`. */
@@ -158,7 +164,7 @@ export class Comments {
   }
 
   isOn = (): boolean => !!this.options;
-  canWrite = (): boolean => !!this.options && !this.options.readOnly;
+  canWrite = (): boolean => !!this.options && !this.options.readOnly && this.hooks.isOpen();
   canModify(author: CommentUser): boolean {
     if (!this.canWrite()) return false;
     const { user } = this;
@@ -347,6 +353,38 @@ export class Comments {
 
   private emit(reason: CommentsChange['reason'], threadId: string): void {
     this.options?.onChange?.(this.getAll(), { reason, threadId });
+    const entry = this.entries.get(threadId);
+    // The highlight is part of the text, and gets to the others by itself. What Undo does to it they see there too.
+    if (reason === 'document' && entry?.shared) return;
+    if (entry && !entry.deleted) {
+      entry.shared = entry.thread;
+      this.hooks.share([entry.thread], []);
+    } else {
+      if (entry) entry.shared = undefined;
+      this.hooks.share([], [threadId]);
+    }
+  }
+
+  /** @internal What others have changed, or, as a shared document is entered, all there is. */
+  received({ first, set, removed }: { first: boolean; set: CommentThread[]; removed: string[] }): void {
+    const threads = toThreads(set);
+    threads.forEach((thread) => this.entries.set(thread.id, { thread, shared: thread }));
+    removed.forEach((id) => this.entries.delete(id));
+    if (first) {
+      const theirs = new Set(threads.map(({ id }) => id));
+      const mine: CommentThread[] = [];
+      this.entries.forEach((entry, id) => {
+        if (theirs.has(id)) return;
+        // Someone deleted it while there was no connection. The others are new to the document.
+        if (entry.shared || entry.deleted) this.entries.delete(id);
+        else if (this.hooks.isOpen()) {
+          entry.shared = entry.thread;
+          mine.push(entry.thread);
+        }
+      });
+      this.hooks.share(mine, []);
+    }
+    this.align([]);
   }
 
   /** Makes the document follow in `entries`. What it reported before no longer counts. */
@@ -398,6 +436,8 @@ export class Comments {
       if (!entry || (!entry.deleted && entry.thread.resolved === resolved)) return;
       entry.deleted = false;
       entry.thread = { ...entry.thread, resolved };
+      // Someone else did, and the text was here before the comment was.
+      if (resolved && entry.shared?.resolved) entry.thread = { ...entry.thread, resolvedAt: entry.shared.resolvedAt, resolvedBy: entry.shared.resolvedBy };
       if (!resolved) {
         delete entry.thread.resolvedAt;
         delete entry.thread.resolvedBy;
