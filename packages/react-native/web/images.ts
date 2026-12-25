@@ -100,6 +100,8 @@ const isApple = () => document.documentElement.classList.contains('apple');
 /** The pictures, videos and files of the document: adding, selecting and changing them, and those that are still being uploaded. */
 export class Images {
   private selected: HTMLElement | null = null;
+  /** By a finger, not by a deletion beside it. */
+  private tapped = false;
   private pending = new Map<string, Pending>();
   private held = new Map<string, Held>();
   private nextEdit = 1;
@@ -129,6 +131,7 @@ export class Images {
     // Pressing one selects it. Left to the browser, it would also open the keyboard.
     content.addEventListener('mousedown', (event) => this.imageAt(event.target) && event.preventDefault());
     content.addEventListener('beforeinput', this.beforeInput, true);
+    window.addEventListener('keydown', this.keyDown, true);
     content.addEventListener('input', () => this.tidy());
     content.addEventListener('load', () => this.draw(), true);
     content.addEventListener('paste', this.pasteFile, true);
@@ -234,6 +237,7 @@ export class Images {
     if (this.frame.contains(target as Node)) return true;
     const image = this.imageAt(target);
     this.select(image);
+    this.tapped = !!image;
     if (image) this.content.blur();
     return !!image;
   }
@@ -852,9 +856,26 @@ export class Images {
     this.handle.addEventListener('pointercancel', end);
   };
 
+  /** Of a keyboard that is connected: the one on the screen is closed while a picture is selected. */
+  private keyDown = (event: KeyboardEvent): void => {
+    if (!this.selected || !this.tapped || (event.key !== 'Backspace' && event.key !== 'Delete') || this.content.contentEditable !== 'true') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.remove();
+  };
+
   /** Deleting beside a picture, a video or a file selects it first, so that one never goes by one key too many. */
   private beforeInput = (event: InputEvent): void => {
     const { inputType } = event;
+    const isDeletion = inputType.startsWith('delete');
+    if (this.selected && (isDeletion || inputType.startsWith('insert'))) {
+      // There is no caret now. An iPhone would write at the start of the document, and delete where the caret was.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      // Not what a key that is held down has only just selected.
+      if (isDeletion && this.tapped) this.remove();
+      return;
+    }
     if (!inputType.startsWith('deleteContent')) {
       this.select(null);
       return;

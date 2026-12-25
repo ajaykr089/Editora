@@ -1487,6 +1487,32 @@ const checks = {
       await e.close();
     }
   },
+  async 'writes nothing while a video is selected'(b) {
+    const e = await open(b);
+    await movies(e);
+    const html = `<p>One</p><figure class="rte-media" data-align="left" style="display: table; max-width: 100%; margin: 1em auto 1em 0px;"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><p>Two</p>`;
+    await e.send({ type: 'setHTML', html, document: 1 });
+    await e.page.tap('.editora-content p:last-child');
+    await e.page.tap('.editora-content figure', { position: { x: 4, y: 4 } });
+    await e.until(({ media }) => media);
+    // As an iPhone does: its keyboard goes on writing in a text that has lost the focus.
+    for (const focused of [false, true]) {
+      if (focused) await e.page.evaluate(() => document.querySelector('.editora-content').focus());
+      await e.page.keyboard.type('x');
+      await e.page.keyboard.press('Enter');
+      await e.page.waitForTimeout(50);
+      assert.equal((await e.html()).replace(/<figure.*figure>/, '#'), '<p>One</p>#<p>Two</p>');
+      assert.ok((await e.state()).media);
+    }
+    await e.page.keyboard.press('Backspace');
+    await e.page.waitForTimeout(50);
+    assert.equal((await e.html()).replace(/<figure.*figure>/, '#'), '<p>One</p><p>Two</p>');
+    await e.run('undo');
+    await e.page.tap('.editora-content p:last-child');
+    await e.page.keyboard.type('x');
+    assert.match(await e.html(), /video.*x/);
+    return e;
+  },
   async 'suggests another video or file as one change'(b) {
     const start = `<p>One</p><figure class="rte-media" data-align="left" style="display: table; max-width: 100%; margin: 1em auto 1em 0px;"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p><p>Two</p>`;
     const e = await open(b, { trackChanges: { author: 'You', enabled: true } });
