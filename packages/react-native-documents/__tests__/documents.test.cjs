@@ -377,6 +377,62 @@ test('pictures are read a few at a time, and one that fails does not hold up the
   assert.equal(most, 4);
 });
 
+test('nothing saved yet, and characters no file can show', async () => {
+  await phone(async (docs) => {
+    for (const nothing of ['', null, undefined]) {
+      assert.equal((await docs.exportPdf(nothing)).pageCount, 1);
+      assert.equal(docs.toMarkdown(nothing).markdown.trim(), '');
+    }
+    const pdf = await docs.exportPdf('<p>a\u0000b\u0008c\uffff</p>');
+    assert.deepEqual([pdf.warnings, pdf.unreadable.missing], [[], []]);
+  });
+});
+
+test('text that looks like a Markdown list or heading stays text', () => {
+  const docs = require(join(dist, 'index.js'));
+  const lines = ['1. one', '2) two', '- dash', '+ plus', '# hash', '> more', '10. ten *x*'];
+  const html = lines.map((line) => `<p>${line.replace('>', '&gt;')}</p>`).join('');
+  const { markdown } = docs.toMarkdown(html);
+  assert.match(markdown, /^1\\\. one$/m);
+  assert.equal(docs.importMarkdown(markdown).html, html);
+});
+
+test('a picture the app cannot store is not called a damaged file', async () => {
+  const docs = require(join(dist, 'index.js'));
+  const { data } = await docs.exportWord(`<p><img src="data:image/jpeg;base64,${readFileSync(join(__dirname, 'photo.jpg')).toString('base64')}" alt="p"></p>`);
+  const offline = new Error('offline');
+  await assert.rejects(docs.importWord(data, { saveImage: async () => { throw offline; } }), (error) => error === offline);
+});
+
+test('files with a wrong or unknown content are refused in words for people', async () => {
+  const docs = require(join(dist, 'index.js'));
+  const refused = (data, name, pattern) => assert.rejects(docs.importDocument({ data, name }), (error) => error.name === 'DocumentError' && pattern.test(error.message) && !/xml/.test(error.message));
+  await refused(new Uint8Array(0), 'empty.docx', /./);
+  await refused(Buffer.from('hello'), 'renamed.docx', /cannot be imported/);
+  await refused(Buffer.from('{\\rtf1 hello}'), 'a.rtf', /RTF/);
+  const { zipSync } = require('fflate');
+  await refused(zipSync({ 'content.xml': Buffer.from('<x/>') }), 'a.odt', /cannot be imported/);
+  await refused(zipSync({ 'xl/workbook.xml': Buffer.from('<x/>') }), 'a.xlsx', /Excel/);
+  const pdf = await docs.exportPdf('<p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="g"></p>');
+  assert.ok(pdf.warnings.length && !/rasterize|alt text/.test(pdf.warnings.join()));
+});
+
+test('the app is never kept waiting long by a long document', async () => {
+  const docs = require(join(dist, 'index.js'));
+  const html = '<h2>Part</h2><p>Some <b>text</b> of a usual length, with a <a href="https://x.y">link</a>.</p><ul><li>a</li><li>b</li></ul>'.repeat(1500);
+  let turns = 0;
+  const timer = setInterval(() => (turns += 1), 1);
+  let word = 0;
+  try {
+    await docs.exportWord(html);
+    word = turns;
+    await docs.exportPdf(html);
+  } finally {
+    clearInterval(timer);
+  }
+  assert.ok(word >= 3 && turns - word >= 3, `${word} and ${turns - word} turns`);
+});
+
 test('broken and hostile text neither crashes nor hangs', async () => {
   const many = (part) => part.repeat(4000);
   const started = Date.now();

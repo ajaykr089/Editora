@@ -116,10 +116,11 @@ Without Expo, write `file.data` with the file library you have, and give `import
 
 ## Good to know
 
-- The work is done on the JavaScript thread, about a tenth of a second for each page on an Android emulator: a few pages take a moment, and 70 pages take 6 to 8 seconds. Buttons do not answer during most of it. Show an `ActivityIndicator`: it is drawn before the work starts, and keeps turning.
+- The work is done on the JavaScript thread, about a tenth of a second for each page on an Android emulator. The app gets a turn between the steps, so a spinner is drawn first and buttons still answer, if slowly: with 70 pages the longest wait was about 2 seconds on a slow emulator.
 - Pictures are read four at a time, and a web picture that does not answer in 20 seconds is left out.
 - Tried with React Native 0.86 and Expo SDK 57, with the Hermes engine. Older versions may work, but have not been tried.
-- PDF files cannot be imported.
+- PDF, RTF and old `.doc` files cannot be imported.
+- An error thrown by your own `saveImage` comes back as it is, not as a `DocumentError`.
 - Nothing is added to your app's globals.
 
 ## License

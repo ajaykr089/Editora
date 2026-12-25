@@ -9,7 +9,7 @@ import { pause } from './pause';
 import { exportPdf } from './pdf';
 import { forPeople } from './prepare';
 import { TextDecoder } from './shims';
-import { DocumentError, MAX_SIZE, reading, tooLarge, type Bytes, type DocumentFile, type ExportOptions, type ImportedDocument, type ImportFormat, type ImportOptions, type PdfExportOptions, type PdfFile, type WordExportOptions } from './types';
+import { DocumentError, MAX_SIZE, NOT_READABLE, reading, tooLarge, type Bytes, type DocumentFile, type ExportOptions, type ImportedDocument, type ImportFormat, type ImportOptions, type PdfExportOptions, type PdfFile, type WordExportOptions } from './types';
 import { exportWord, importWord } from './word';
 
 export type ExportFormat = 'word' | 'pdf' | 'markdown';
@@ -43,7 +43,7 @@ function decode(bytes: Uint8Array): string {
     for (let at = 2; at + 1 < bytes.length; at += 2) units.push(String.fromCharCode(little ? bytes[at] | (bytes[at + 1] << 8) : (bytes[at] << 8) | bytes[at + 1]));
     return units.join('');
   }
-  if (bytes.subarray(0, 4096).includes(0)) throw new DocumentError('This kind of file cannot be imported. Choose a Word, Markdown, HTML or text file.', 'unsupported');
+  if (bytes.subarray(0, 4096).includes(0)) throw new DocumentError(NOT_READABLE, 'unsupported');
   const text = new TextDecoder().decode(bytes);
   // Not UTF-8 anywhere: text saved by an older Windows program.
   return text.includes('\ufffd') && !/[^\u0000-\u007f\ufffd]/.test(text) ? fromWindows(bytes) : text;
@@ -89,12 +89,14 @@ export async function importDocument(file: FileToImport, options: ImportOptions 
   if (typeof file.data === 'string') text = file.data;
   else {
     const bytes = asBytes(file.data);
-    const zip = starts(bytes, 0x50, 0x4b);
+    // By its name a Word file, whatever is in it: an empty or damaged one must not become an empty document.
+    const zip = starts(bytes, 0x50, 0x4b) || /\.do[ct][xm]$/i.test(name) || /wordprocessingml/i.test(file.mimeType ?? '');
     // Old and password-protected Word files: the reader says which.
     if (format === 'word' || (!format && (zip || starts(bytes, 0xd0, 0xcf, 0x11, 0xe0)))) return importWord(bytes, word);
     if (!format && starts(bytes, 0x25, 0x50, 0x44, 0x46)) throw new DocumentError('PDF files cannot be imported. Choose a Word, Markdown, HTML or text file.', 'unsupported');
     const limit = options.maxSize ?? MAX_SIZE;
     if (bytes.length > limit) throw tooLarge(limit);
+    if (!format && starts(bytes, 0x7b, 0x5c, 0x72, 0x74, 0x66)) throw new DocumentError('RTF files cannot be imported. Save it as a Word (.docx) file first.', 'unsupported');
     text = decode(bytes);
   }
   if (format === 'word') throw new TypeError('A Word file is read from its bytes, not from text.');

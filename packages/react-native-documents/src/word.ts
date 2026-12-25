@@ -4,9 +4,9 @@ import { DocxError, readDocx, writeDocx } from '../../docx/src/index';
 import { asBytes, toBase64 } from './bytes';
 import { imageLoader } from './images';
 import { cleanDoc, toEditorHtml } from './output';
-import { pause } from './pause';
+import { pause, pauseIfLong } from './pause';
 import { fileName, forPeople, prepare } from './prepare';
-import { DocumentError, type Bytes, type CommentThread, type DocumentErrorCode, type DocumentFile, type ImportedDocument, type WordExportOptions, type WordImportOptions } from './types';
+import { DocumentError, NOT_READABLE, type Bytes, type CommentThread, type DocumentErrorCode, type DocumentFile, type ImportedDocument, type WordExportOptions, type WordImportOptions } from './types';
 
 const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const MB = 1024 * 1024;
@@ -20,6 +20,7 @@ export async function exportWord(html: string, options: WordExportOptions = {}):
   const written = await writeDocx(doc, {
     page: 'a4',
     ...rest,
+    pause: pauseIfLong,
     title: options.title ?? (title || undefined),
     loadImage: imageLoader(loadImage, options.baseUrl),
     ...(convertImage ? { rasterizeImage: convertImage } : {}),
@@ -33,16 +34,27 @@ const CODES: Record<DocxError['code'], DocumentErrorCode> = { 'not-docx': 'unsup
 export async function importWord(data: Bytes, options: WordImportOptions = {}): Promise<ImportedDocument> {
   const { saveImage, takenCommentIds, ...rest } = options;
   await pause();
+  let failed: { error: unknown } | undefined;
   let read: Awaited<ReturnType<typeof readDocx>>;
   try {
     read = await readDocx(asBytes(data), {
       maxSize: 50 * MB,
       maxUncompressedSize: 200 * MB,
       ...rest,
-      image: ({ data: bytes, contentType, alt }) =>
-        saveImage ? saveImage({ data: bytes, contentType, ...(alt ? { alt } : {}) }) : `data:${contentType};base64,${toBase64(bytes)}`,
+      image: async ({ data: bytes, contentType, alt }) => {
+        if (!saveImage) return `data:${contentType};base64,${toBase64(bytes)}`;
+        try {
+          return await saveImage({ data: bytes, contentType, ...(alt ? { alt } : {}) });
+        } catch (error) {
+          failed = { error };
+          throw error;
+        }
+      },
     });
   } catch (error) {
+    // The app could not store a picture: that says nothing about the file.
+    if (failed) throw failed.error;
+    if (error instanceof DocxError && error.code === 'not-docx' && !/Excel|PowerPoint/.test(error.message)) throw new DocumentError(NOT_READABLE, 'unsupported', error);
     if (error instanceof DocxError) throw new DocumentError(error.message.replace(/\s*\((?:maxSize|maxUncompressedSize)\)/, ''), CODES[error.code], error);
     throw error;
   }

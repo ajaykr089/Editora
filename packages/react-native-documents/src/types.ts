@@ -200,6 +200,9 @@ export class DocumentError extends Error {
 }
 
 /** @internal */
+export const NOT_READABLE = 'This kind of file cannot be imported. Choose a Word, Markdown, HTML or text file.';
+
+/** @internal */
 export const MAX_SIZE = 50 * 1024 * 1024;
 
 /** @internal */

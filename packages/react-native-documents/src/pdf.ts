@@ -1,6 +1,6 @@
 import { writePdf } from '../../pdf/src/index';
 import { imageLoader } from './images';
-import { pause } from './pause';
+import { pause, pauseIfLong } from './pause';
 import { fileName, forPeople, prepare } from './prepare';
 import type { PdfExportOptions, PdfFile } from './types';
 
@@ -13,6 +13,7 @@ export async function exportPdf(html: string, options: PdfExportOptions = {}): P
   const written = await writePdf(doc, {
     page: 'a4',
     ...rest,
+    pause: pauseIfLong,
     title: options.title ?? (title || undefined),
     loadImage: imageLoader(loadImage, options.baseUrl),
     ...(convertImage ? { rasterizeImage: convertImage } : {}),

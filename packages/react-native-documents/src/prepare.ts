@@ -83,7 +83,9 @@ function moveTargets(root: HtmlElement): void {
 
 /** The document as a file can hold it. */
 export function prepare(html: string, format: FileFormat): Prepared {
-  const parsed = parseHtml(html);
+  // Nothing saved yet is an empty document. Control characters come with pasted text, and no file can show them.
+  // eslint-disable-next-line no-control-regex
+  const parsed = parseHtml((html ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]/g, ''));
   const report = new Report();
   const found = { suggestions: 0, formulas: 0, linked: 0, dropped: 0, indent: false, line: false, rtl: false, comments: false };
 
@@ -172,4 +174,4 @@ export function fileName(wanted: string | undefined, title: string, ending: stri
 
 /** The writers' warnings also tell a developer which option helps: no use to the person who reads them. */
 export const forPeople = (warnings: string[]): string[] =>
-  Array.from(new Set(warnings.map((warning) => warning.replace(/;\s*(?:pass|convert) [^(]*|\s*\(pass [^)]*\)|\.\s*Pass .*$/g, ''))));
+  Array.from(new Set(warnings.map((warning) => warning.replace('need rasterizeImage to go', 'cannot go').replace(/alt text/g, 'description').replace(/;\s*(?:pass|convert) [^(]*|\s*\(pass [^)]*\)|\.\s*Pass .*$/g, ''))));
