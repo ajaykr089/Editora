@@ -27,6 +27,7 @@ export { FootnotePlugin } from '../footnote/src/index';
 export { MarkdownShortcutsPlugin } from '../markdown-shortcuts/src/index';
 export { FindReplacePlugin } from '../find-replace/src/index';
 export { TocPlugin } from '../toc/src/index';
+export { LinkCheckerPlugin } from '../link-checker/src/index';
 export { FullscreenPlugin } from '../fullscreen/src/index';
 export { PreviewPlugin } from '../preview/src/index';
 export { PrintPlugin } from '../print/src/index';

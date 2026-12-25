@@ -179,6 +179,19 @@ export {
   type TocOptions,
   type TocPluginOptions,
 } from './toc/src';
+export {
+  LinkCheckerPlugin,
+  findLinkIssues,
+  type AddressIssue,
+  type LinkCheck,
+  type LinkCheckerLabels,
+  type LinkCheckerPluginOptions,
+  type LinkCheckResult,
+  type LinkIssue,
+  type LinkIssueKind,
+  type LinkReason,
+  type LinkStatus,
+} from './link-checker/src';
 export { CodeSamplePlugin } from './code-sample/src';
 export { AnchorPlugin } from './anchor/src';
 // 5 Enterprise Plugins (Second Batch)

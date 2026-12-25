@@ -10,7 +10,7 @@ Every Editora plugin, what it does and where it stops, with stacks to start from
 
 ## Plugin catalog
 
-All 59 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
+All 60 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
 
 ### Review and working together
 
@@ -28,6 +28,7 @@ All 59 plugins are free and MIT licensed. "Good to know" says where a plugin sto
 | Plugin | What it does | Good to know |
 | --- | --- | --- |
 | [`A11yCheckerPlugin`](./a11y-checker.md) | 28 accessibility rules, each with the WCAG criterion where there is one, and fixes for many | Automatic checks find some problems, not all. A clean list is not WCAG conformance |
+| [`LinkCheckerPlugin`](./link-checker.md) | Finds links that do not work, and helps fix them | Finding pages that are gone needs an endpoint on your server |
 | [`SpellCheckPlugin`](./spell-check.md) | Underlines misspelled words, with suggestions and a personal dictionary | English is built in; you supply other dictionaries. No grammar |
 | [`ContentRulesPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/content-rules#readme) | Banned words, required headings, sentence length, readability, your own rules | The readability score is for English |
 | [`DocSchemaPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/doc-schema#readme) | Checks that a document has the sections it needs, in order, and adds missing headings | Looks at headings, not at what is written under them |

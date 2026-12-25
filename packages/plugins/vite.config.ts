@@ -39,6 +39,7 @@ const pluginEntryNames = [
   'italic',
   'line-height',
   'link',
+  'link-checker',
   'list',
   'markdown-shortcuts',
   'math',

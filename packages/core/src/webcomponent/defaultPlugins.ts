@@ -41,6 +41,7 @@ export const BUILT_IN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
   'a11yChecker', 'comments', 'collaboration', 'document-manager', 'fullscreen', 'template', 'footnote',
   'markdownShortcuts', 'markdown-shortcuts', 'markdownshortcuts',
   'toc', 'tableOfContents', 'table-of-contents', 'tableofcontents',
+  'linkChecker', 'link-checker', 'linkchecker',
   'findReplace', 'find-replace', 'findreplace',
 ]);
 
@@ -116,6 +117,7 @@ export const TOOLBAR_COMMAND_PLUGINS: Readonly<Record<string, string>> = {
   insertTemplate: 'template',
   insertFootnote: 'footnote',
   toggleFindReplace: 'findReplace',
+  toggleLinkChecker: 'linkChecker',
   insertToc: 'toc',
 };
 

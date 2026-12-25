@@ -147,6 +147,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `IndentPlugin` | Indent and outdent | `indent` `outdent` | `lite` | `indent` | `indent` |
 | `ItalicPlugin` | Italic | `italic` | `lite` | `italic` | `italic` |
 | `LineHeightPlugin` | Line spacing | `lineheight` | `lite` | `line-height` | `lineHeight` |
+| `LinkCheckerPlugin` | A panel that finds links that do not work, and fixes them | `linkchecker` | `lite` | `link-checker` | `linkChecker` |
 | `LinkPlugin` | Links | `link` | `lite` | `link` | `link` |
 | `ListPlugin` | Bulleted and numbered lists | `bullist` `numlist` | `lite` | `list` | `list` |
 | `MarkdownShortcutsPlugin` | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more as you type |  | `lite` | `markdown-shortcuts` | `markdownShortcuts` |

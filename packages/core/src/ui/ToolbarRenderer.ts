@@ -79,6 +79,8 @@ export const TOOLBAR_ITEM_ALIASES: Readonly<Record<string, string>> = {
   findReplace: "toggleFindReplace",
   findreplace: "toggleFindReplace",
   searchreplace: "toggleFindReplace",
+  linkChecker: "toggleLinkChecker",
+  linkchecker: "toggleLinkChecker",
   toc: "insertToc",
   tableOfContents: "insertToc",
   tableofcontents: "insertToc",

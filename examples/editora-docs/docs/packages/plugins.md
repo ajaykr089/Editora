@@ -34,6 +34,8 @@ import "@editora/plugins/styles.css";
 | `findInElement`, `replaceAllInElement` | Functions | Search and replace any element without the panel |
 | `TocPlugin` | Plugin factory | Table of contents that follows the headings |
 | `tableOfContents` | Function | The headings of any element, with ids to link to |
+| `LinkCheckerPlugin` | Plugin factory | Panel that finds and fixes links that do not work |
+| `findLinkIssues` | Function | The same check for any element, without the panel |
 | `MarkdownShortcutsPlugin` | Plugin factory | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more |
 | `FontSizePlugin`, `FontFamilyPlugin`, `LineHeightPlugin` | Plugin factories | Typography controls |
 | `TextAlignmentPlugin`, `IndentPlugin`, `DirectionPlugin`, `CapitalizationPlugin` | Plugin factories | Layout + writing direction controls |

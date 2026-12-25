@@ -35,6 +35,7 @@
     "IndentPlugin": 2425,
     "ItalicPlugin": 2513,
     "LineHeightPlugin": 2502,
+    "LinkCheckerPlugin": 6286,
     "LinkPlugin": 11520,
     "ListPlugin": 5465,
     "MarkdownShortcutsPlugin": 8960,

@@ -86,7 +86,7 @@ Use root exports for fast integration, subpath exports for bundle control, `lite
 | Content insertion factories | Plugin exports | `LinkPlugin`, `TablePlugin`, `MathPlugin`, `SpecialCharactersPlugin`, `EmojisPlugin`, `EmbedIframePlugin`, `AnchorPlugin`, `TocPlugin` |
 | Workflow factories | Plugin exports | `HistoryPlugin`, `FindReplacePlugin`, `PreviewPlugin`, `FullscreenPlugin`, `PrintPlugin`, `PageBreakPlugin`, `CodeSamplePlugin`, `MergeTagPlugin`, `FootnotePlugin`, `TemplatePlugin` |
 | Review factories | Plugin exports | `TrackChangesPlugin`, `VersionDiffPlugin`, `CommentsPlugin`, `MentionPlugin`, `ApprovalWorkflowPlugin`, `CollaborationPlugin` |
-| Content check factories | Plugin exports | `A11yCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin` |
+| Content check factories | Plugin exports | `A11yCheckerPlugin`, `LinkCheckerPlugin`, `SpellCheckPlugin`, `ContentRulesPlugin`, `DocSchemaPlugin`, `PIIRedactionPlugin`, `TranslationWorkflowPlugin` |
 | Structured content and speed | Plugin exports | `ConditionalContentPlugin`, `DataBindingPlugin`, `BlocksLibraryPlugin`, `CitationsPlugin`, `SlashCommandsPlugin`, `SmartPastePlugin`, `FormatPainterPlugin` |
 | Manager-backed factories | Plugin exports | `MediaManagerPlugin`, `DocumentManagerPlugin` |
 | Manager config helpers | Functions | `setMediaManagerConfig`, `getMediaManagerConfig`, `setDocumentManagerConfig`, `getDocumentManagerConfig` |

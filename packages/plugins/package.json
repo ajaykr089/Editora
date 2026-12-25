@@ -346,6 +346,13 @@
       "require": "./dist/link.cjs.js",
       "default": "./dist/link.esm.js"
     },
+    "./link-checker": {
+      "types": "./index.d.ts",
+      "module": "./dist/link-checker.esm.js",
+      "import": "./dist/link-checker.esm.mjs",
+      "require": "./dist/link-checker.cjs.js",
+      "default": "./dist/link-checker.esm.js"
+    },
     "./list": {
       "types": "./index.d.ts",
       "module": "./dist/list.esm.js",
