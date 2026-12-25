@@ -312,9 +312,13 @@ export const EditorContent: React.FC<EditorContentProps> = ({
   // An editor that is gone reports nothing: a page that swaps editors by `key` usually gives them the same
   // onChange, which would write the old document's text into the new one.
   useEffect(() => dropPendingChange, []);
+  useEffect(() => () => clearTimeout(compositionEndTimerRef.current), []);
   const pendingHistorySnapshotRef = useRef<{ beforeHTML: string; inputType: string | null; data: string | null; selectionCollapsed: boolean } | null>(null);
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   const pasteInProgressRef = useRef(false);
+  /** True while text is being composed with an input method: the browser holds on to the nodes it writes in. */
+  const composingRef = useRef(false);
+  const compositionEndTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Style spans already in the blocks the current edit can change (see joinStyles in core). */
   const spansBeforeInputRef = useRef<InlineStyles | null>(null);
   /** The paragraph made for the keystroke now being handled (see gatherTypedText). */
@@ -520,12 +524,24 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
     // Composed text needs its paragraph before the composition begins (see ensureParagraphForTyping).
     const handleCompositionStart = () => {
+      clearTimeout(compositionEndTimerRef.current);
+      composingRef.current = true;
       if (contentRef.current && !readonly) ensureParagraphForTyping(contentRef.current);
     };
     // Cancelled in an empty editor: handleInput empties it again, now that nothing is being composed.
     const handleCompositionEnd = () => {
       const el = contentRef.current;
       if (placeholder && !readonly && el?.firstChild && isStructurallyEmpty(el)) el.dispatchEvent(new Event('input', { bubbles: true }));
+      // Sanitize what was left alone meanwhile. A moment later, as Safari may still put the final text in.
+      clearTimeout(compositionEndTimerRef.current);
+      compositionEndTimerRef.current = setTimeout(() => {
+        composingRef.current = false;
+        const content = contentRef.current;
+        if (!content || readonly || securityConfig?.sanitizeOnInput === false || contentConfig?.sanitize === false) return;
+        if (sanitizeInputHTML(content.innerHTML, contentConfig, securityConfig) !== content.innerHTML) {
+          content.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }, 0);
     };
 
     const handleInput = (event?: Event) => {
@@ -544,6 +560,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       }
 
       let html = contentRef.current.innerHTML;
+      // What the history records: the content as it is, which during a composition is not yet sanitized.
+      let liveHtml = html;
 
       // A plugin that just made its own trusted, explicit insertion (e.g.
       // embed-iframe's dialog) can mark the 'input' event it dispatches with
@@ -558,8 +576,11 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       if (securityConfig?.sanitizeOnInput !== false && contentConfig?.sanitize !== false) {
         const sanitizedHtml = sanitizeInputHTML(html, contentConfig, securityConfig, trustedAllowedTags);
 
-        // Update content if sanitization changed it
-        if (sanitizedHtml !== contentRef.current.innerHTML) {
+        // Update content if sanitization changed it. Not while text is being composed: with its nodes replaced, the
+        // browser writes the next step beside the last one ("ににほ"). It is done when the composition ends.
+        if (composingRef.current) {
+          html = sanitizedHtml;
+        } else if (sanitizedHtml !== contentRef.current.innerHTML) {
           // Keep caret/selection stable when sanitization rewrites DOM.
           const snapshot = insertSelectionMarkers(contentRef.current);
           const htmlWithMarkers = contentRef.current.innerHTML;
@@ -574,6 +595,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
           removeSelectionMarkers(contentRef.current);
           html = contentRef.current.innerHTML;
+          liveHtml = html;
         } else {
           html = sanitizedHtml;
         }
@@ -586,7 +608,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       const pluginReported =
         !pasteInProgressRef.current && (event as (Event & { editoraRecorded?: boolean }) | undefined)?.editoraRecorded === true;
       if (pluginReported) pendingHistorySnapshotRef.current = null;
-      else recordNativeInputHistory(contentRef.current, html);
+      else recordNativeInputHistory(contentRef.current, liveHtml);
 
       if (!onChange) return;
 
