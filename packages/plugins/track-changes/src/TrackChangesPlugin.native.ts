@@ -1102,6 +1102,8 @@ function expandCollapsedDeletionRange(editor: HTMLElement, range: Range, directi
   return null;
 }
 
+const isParaMarker = (node: Node | null | undefined): node is Element => node instanceof Element && node.matches(TRACK_PARA_SELECTOR);
+
 function handleInsertText(editor: HTMLElement, state: EditorTrackState, text: string, typed = false): boolean {
   let range = getSelectionRangeInEditor(editor);
   if (!range) return false;
@@ -1124,6 +1126,18 @@ function handleInsertText(editor: HTMLElement, state: EditorTrackState, text: st
   if (!range.collapsed) {
     const point = trackDeleteRange(editor, range.cloneRange(), state);
     range = point || createCollapsedRangeAtSelectionEnd(editor);
+  }
+
+  // The start of a paragraph is behind its ¶, which stays the first thing in it.
+  if (range.startContainer.nodeType === Node.ELEMENT_NODE) {
+    const { startContainer } = range;
+    let { startOffset } = range;
+    while (isParaMarker(startContainer.childNodes[startOffset])) startOffset += 1;
+    if (startOffset !== range.startOffset) {
+      range = document.createRange();
+      range.setStart(startContainer, startOffset);
+      range.collapse(true);
+    }
   }
 
   const startElement = getElementFromNode(range.startContainer);
@@ -1926,11 +1940,27 @@ function runNativeEdit<T>(fn: () => T): T {
   }
 }
 
+/** Whether the caret is in the middle of words the user has just written, with some on both sides. */
+function isInsideOwnInsertion(editor: HTMLElement, state: EditorTrackState): boolean {
+  const range = getSelectionRangeInEditor(editor);
+  const marker = range?.collapsed ? (getElementFromNode(range.startContainer)?.closest(TRACK_INSERT_SELECTOR) as HTMLElement | null) : null;
+  if (!range || !marker || !isOwnMarker(marker, state)) return false;
+  const head = document.createRange();
+  head.selectNodeContents(marker);
+  head.setEnd(range.startContainer, range.startOffset);
+  const tail = document.createRange();
+  tail.selectNodeContents(marker);
+  tail.setStart(range.startContainer, range.startOffset);
+  return hasContent(head.cloneContents()) && hasContent(tail.cloneContents());
+}
+
 /** Enter with tracking on: the browser splits the paragraph, then the new break is marked. */
 function executeParagraphInsertion(editor: HTMLElement, inputType: string, state: EditorTrackState): boolean {
   const beforeHTML = editor.innerHTML;
   normalizeInsertMarkers(editor);
-  moveCaretOutsideActiveInsertMarker(editor);
+  // In the middle of the user's own words these are divided, as any others.
+  const divides = isInsideOwnInsertion(editor, state);
+  if (!divides) moveCaretOutsideActiveInsertMarker(editor);
   editor.focus({ preventScroll: true });
 
   const range = getSelectionRangeInEditor(editor);
@@ -1952,6 +1982,11 @@ function executeParagraphInsertion(editor: HTMLElement, inputType: string, state
       placeCaretAfterParaMarkers(next);
       handled = true;
     }
+  } else if (divides) {
+    const lineBreak = document.createElement('br');
+    range.insertNode(lineBreak);
+    placeCaretAfter(lineBreak);
+    handled = true;
   } else if (block && block !== editor) {
     // A line break inside a paragraph is content: a <br> marked inserted.
     const marker = createInsertMarker('', state);
@@ -2161,8 +2196,15 @@ function markNativeInsertion(editor: HTMLElement, before: string, state: EditorT
     selection.addRange(caret);
     // The browser put the caret at the start of a new paragraph, which now begins with its ¶: the next word goes after it.
     const block = caret.startContainer;
-    if (block instanceof HTMLElement && block.childNodes[caret.startOffset] instanceof Element && (block.childNodes[caret.startOffset] as Element).matches(TRACK_PARA_SELECTOR)) {
-      placeCaretAfterParaMarkers(block);
+    if (block instanceof HTMLElement && isParaMarker(block.childNodes[caret.startOffset])) {
+      if (isParaMarker(block.firstChild)) placeCaretAfterParaMarkers(block);
+      else {
+        // A phone keyboard put the word in front of the ¶, which belongs at the start of its paragraph.
+        const typed = block.childNodes[caret.startOffset - 1];
+        block.prepend(...Array.from(block.children).filter(isParaMarker));
+        if (typed instanceof HTMLElement) dropPlaceholderBreakAfter(typed);
+        placeCaretAfter(typed);
+      }
     }
   }
   return true;
@@ -2286,6 +2328,82 @@ function trackedPaste(editor: HTMLElement, state: EditorTrackState, data: DataTr
 }
 
 let pasteCaptureBound = false;
+
+/**
+ * With suggesting off, what is written in or right behind a suggestion is no part of it: the browser puts it in there,
+ * and in the lines after it, so that accepting a deletion would take the new words along.
+ */
+function keepTypedTextOut(editor: HTMLElement, typed: string, before: { node: Node; data: string } | null): void {
+  const caret = getSelectionRangeInEditor(editor);
+  const text = caret?.collapsed ? caret.startContainer : null;
+  const marker = text?.parentElement?.closest<HTMLElement>(`${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}`);
+  if (!caret || !(text instanceof Text) || !marker || !editor.contains(marker)) return;
+
+  const end = caret.startOffset;
+  let start = end - typed.length;
+  let old = '';
+  if (before && before.node === text) {
+    // A phone keyboard takes up the word before the caret and writes it again.
+    const kept = before.data.length - (text.length - end);
+    const same = [...before.data].findIndex((letter, i) => i >= end || letter !== text.data[i]);
+    start = same < 0 ? before.data.length : same;
+    old = before.data.slice(start, Math.max(start, kept));
+  }
+  if (start < 0 || start >= end) return;
+
+  const words = document.createTextNode(text.data.slice(start, end));
+  text.replaceData(start, end - start, old);
+  const rest = document.createRange();
+  rest.setStart(text, start + old.length);
+  rest.setEnd(marker, marker.childNodes.length);
+  if (rest.toString()) {
+    const second = marker.cloneNode(false) as HTMLElement;
+    second.appendChild(rest.extractContents());
+    marker.after(second);
+  }
+  marker.after(words);
+  if (!marker.textContent && !marker.querySelector('img, br')) marker.remove();
+  setCaretAtOffset(editor, words, words.length);
+}
+
+let typingOutsideBound = false;
+
+export function bindTypingOutside(): void {
+  if (typingOutsideBound || typeof window === 'undefined') return;
+  typingOutsideBound = true;
+  let before: { node: Node; data: string } | null = null;
+  const untracked = (event: Event) => {
+    const editor = nativeEditDepth ? null : resolveEditorForEventTarget(event.target);
+    return editor && editor.getAttribute('data-track-changes') !== 'true' ? editor : null;
+  };
+  window.addEventListener(
+    'compositionstart',
+    (event) => {
+      const editor = untracked(event);
+      const node = editor && getSelectionRangeInEditor(editor)?.startContainer;
+      before = node instanceof Text ? { node, data: node.data } : null;
+    },
+    true,
+  );
+  window.addEventListener(
+    'compositionend',
+    (event) => {
+      const editor = untracked(event);
+      if (editor) keepTypedTextOut(editor, event.data || '', before);
+      before = null;
+    },
+    true,
+  );
+  window.addEventListener(
+    'input',
+    (event) => {
+      const { inputType, data, isComposing } = event as InputEvent;
+      const editor = inputType === 'insertText' && data && !isComposing ? untracked(event) : null;
+      if (editor) keepTypedTextOut(editor, data!, null);
+    },
+    true,
+  );
+}
 
 /** Takes a paste into a tracked editor before anything else sees it, and runs it again as a tracked paste. */
 function bindPasteCapture(): void {
@@ -2783,6 +2901,7 @@ export const TrackChangesPlugin = (options: TrackChangesPluginOptions = {}): Plu
   bindAutoEnableHandlers();
   bindReviewClicks();
   bindPasteCapture();
+  bindTypingOutside();
   bindTransactionFilter();
   const startsTracking = (value?: TrackChangesPluginOptions | null) =>
     Boolean(value?.enabledByDefault) || value?.role === 'reviewer';

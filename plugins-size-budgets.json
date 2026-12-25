@@ -9,7 +9,7 @@
     "BlocksLibraryPlugin": 16640,
     "BoldPlugin": 2602,
     "CapitalizationPlugin": 2927,
-    "ChecklistPlugin": 4645,
+    "ChecklistPlugin": 5120,
     "CitationsPlugin": 17920,
     "ClearFormattingPlugin": 4182,
     "CodePlugin": 65024,
@@ -55,7 +55,7 @@
     "TemplatePlugin": 25856,
     "TextAlignmentPlugin": 2222,
     "TextColorPlugin": 13312,
-    "TrackChangesPlugin": 23040,
+    "TrackChangesPlugin": 24576,
     "TranslationWorkflowPlugin": 20224,
     "UnderlinePlugin": 2384,
     "VersionDiffPlugin": 6463
