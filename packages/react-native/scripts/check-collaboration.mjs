@@ -190,6 +190,25 @@ const network = {
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
+async function caretOnEmptyLines(g, browser, tracked) {
+  const ana = await (await g.phone('Ana', { browser, config: { html: '<p>One</p><p>Two</p>', ...(tracked && { trackChanges: { author: 'Ana', enabled: true } }) } })).joined();
+  const ben = await (await g.phone('Ben', { browser })).joined();
+  const off = () => ben.page.evaluate(() => {
+    const caret = document.querySelector('.editora-collab-caret')?.getBoundingClientRect();
+    const line = [...document.querySelectorAll('.editora-content :is(p, li)')].find((block) => !block.textContent.trim() && !block.querySelector('p'));
+    const box = line?.getBoundingClientRect();
+    return caret && box ? [caret.top - box.top, caret.left - box.left, box.bottom - caret.bottom].map(Math.round) : null;
+  });
+  const beside = (at) => at && at[0] > -4 && at[0] < 24 && at[1] >= 0 && at[1] < 60 && at[2] > -6;
+  await ana.caret('One', 3);
+  await ana.page.keyboard.press('Enter');
+  await until(off, beside, 'the caret on an empty line is');
+  for (const command of ['bulletList', 'checklist']) {
+    await ana.run(command);
+    await until(off, beside, `the caret in an empty ${command} is`);
+  }
+}
+
 const checks = {
   async 'two phones write in one document, and each undoes what is their own'(g) {
     const ana = await (await g.phone('Ana', { config: { html: '<p>One</p><p>Two</p>' } })).joined();
@@ -213,6 +232,8 @@ const checks = {
     ben.leave();
     await until(() => ana.editor.collaboration.getState().people.length, 0, 'people with Ana:');
   },
+  'shows the caret of someone on an empty line there': (g) => caretOnEmptyLines(g, 'chromium', false),
+  'shows the caret of someone on an empty line they suggest': (g) => caretOnEmptyLines(g, 'webkit', true),
   async 'each command is a step of its own for Undo'(g) {
     const ana = await (await g.phone('Ana', { config: { html: '<p>One</p>' } })).joined();
     const ben = await (await g.phone('Ben')).joined();

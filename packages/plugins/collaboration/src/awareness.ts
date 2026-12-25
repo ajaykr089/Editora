@@ -145,6 +145,36 @@ function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]
   return { path, offset };
 }
 
+/** Where a caret is on the screen. On an empty line, or beside a picture, a range has no place of its own: it says 0, 0. */
+function caretRect(node: Node, offset: number): { top: number; left: number; height: number } {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  const own = range.getBoundingClientRect();
+  if (own.height || own.top || own.left) return own;
+
+  const element = node instanceof Element ? node : node.parentElement!;
+  const rtl = getComputedStyle(element).direction === 'rtl';
+  const shown = (child: Node | undefined) => {
+    const rect = child instanceof Element ? child.getBoundingClientRect() : null;
+    return rect?.height ? { rect, isBlock: !/^inline/.test(getComputedStyle(child as Element).display) } : null;
+  };
+  const before = node === element ? shown(node.childNodes[offset - 1]) : null;
+  const after = node === element ? shown(node.childNodes[offset]) : null;
+  if (before && !before.isBlock) return { top: before.rect.top, left: rtl ? before.rect.left : before.rect.right, height: before.rect.height };
+  if (after) return { top: after.rect.top, left: rtl ? after.rect.right : after.rect.left, height: after.isBlock ? 16 : after.rect.height };
+  if (before) return { top: before.rect.bottom - 16, left: rtl ? before.rect.left : before.rect.right, height: 16 };
+
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const size = (value: string) => parseFloat(value) || 0;
+  return {
+    top: box.top + size(style.borderTopWidth) + size(style.paddingTop),
+    left: rtl ? box.right - size(style.borderRightWidth) - size(style.paddingRight) : box.left + size(style.borderLeftWidth) + size(style.paddingLeft),
+    height: Math.min(size(style.lineHeight) || 16, box.height || 16),
+  };
+}
+
 export class CollaborationAwareness {
   private readonly caretElements = new Map<number, { caret: HTMLElement; selectionBox: HTMLElement }>();
   private warnedOutdated = false;
@@ -258,10 +288,7 @@ export class CollaborationAwareness {
     entry.selectionBox.style.backgroundColor = user.color;
 
     try {
-      const range = document.createRange();
-      range.setStart(anchor.node, anchor.offset);
-      range.setEnd(anchor.node, anchor.offset);
-      const rect = range.getBoundingClientRect();
+      const rect = caretRect(anchor.node, anchor.offset);
       entry.caret.style.top = `${rect.top}px`;
       entry.caret.style.left = `${rect.left}px`;
       entry.caret.style.height = `${rect.height || 16}px`;
