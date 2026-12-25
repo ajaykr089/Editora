@@ -1,0 +1,5 @@
+---
+'@editora/react-native-ai-review': minor
+---
+
+First release: edit text with AI in React Native and Expo, and accept or reject each change. A finished native screen or a hook for your own, word-by-word comparison, streaming, and HTML in and out with everything else in it left as it was. Works through your own server, with OpenAI-compatible services and with Ollama.
