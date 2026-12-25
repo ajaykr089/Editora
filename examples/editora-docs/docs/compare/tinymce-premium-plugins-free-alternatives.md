@@ -15,9 +15,9 @@ Each ✅ links to the page or README that shows how the plugin works and where i
 
 ## The short answer
 
-- **Free in Editora:** comments, suggested edits (track changes), mentions, Word import and export, PDF export, cleaning pasted Word and Google Docs content, email-ready HTML, an accessibility checker, case change, format painter, math, merge tags, templates, checklists, footnotes, an HTML source editor, image editing, page embeds and AI rewriting. They do the same job; they are not copies, so the options and the markup differ.
+- **Free in Editora:** comments, suggested edits (track changes), mentions, Word import and export, PDF export, cleaning pasted Word and Google Docs content, email-ready HTML, an accessibility checker, case change, format painter, math, merge tags, templates, checklists, footnotes, a table of contents, a link checker, an HTML source editor, image editing, page embeds and AI rewriting. They do the same job; they are not copies, so the options and the markup differ.
 - **Free but smaller:** revision history (Editora compares two versions, it doesn't keep a history), spell checking (an English dictionary is built in; for other languages you supply one) and media embeds (YouTube and Vimeo are built in; you add other services).
-- **No equivalent in Editora:** sortable tables with row numbers, table of contents, link checker, advanced typography, spelling autocorrect, permanent pen, full-page HTML editing and the hosted file managers.
+- **No equivalent in Editora:** sortable tables with row numbers, advanced typography, spelling autocorrect, permanent pen, full-page HTML editing and the hosted file managers.
 
 The editor itself costs nothing either: no license key, no editor-load metering and no "Powered by" link.
 
@@ -51,7 +51,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 | Spell Checker | Professional, Enterprise | ⚠️ [Spell check plugin](../plugins/spell-check.md): runs in the browser with a built-in English dictionary and a personal one; for other languages you supply the dictionary. The browser's own spell check also works |
 | Spelling Autocorrect | Professional, Enterprise | ❌ |
 | Advanced Typography | Professional, Enterprise | ❌ |
-| Link Checker | Essential+ | ❌ |
+| Link Checker | Essential+ | ✅ [Link checker plugin](../plugins/link-checker.md): finds mistyped and empty addresses in the browser. Finding pages that are gone needs a small endpoint on your server, which the package includes |
 | TinyMCE AI (Chat, Quick Actions, Review) | paid plans; add-on from $133 a month | ✅ [`@editora/ai-review`](../content-tools/ai-review.md): AI rewrites as accept-or-reject suggestions, with your own model or key (OpenAI-compatible APIs, Ollama). [`@editora/agent`](https://github.com/ajaykr089/Editora/tree/main/packages/agent#readme) has a chat panel that edits through suggestions. No model is included |
 
 ### Editing tools
@@ -65,7 +65,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 | Templates | Essential+ | ✅ [Template plugin](../plugins/template.md) |
 | Checklist | Essential+ | ✅ [Checklist plugin](../plugins/checklist.md) |
 | Footnotes | Essential+ | ✅ [Footnote plugin](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/footnote#readme): numbered and renumbered for you |
-| Table of Contents | Essential+ | ❌ |
+| Table of Contents | Essential+ | ✅ [Table of contents plugin](../plugins/table-of-contents.md): follows the headings as they change; no page numbers |
 | Enhanced Tables (sorting, row numbering) | Essential+ | ❌ The [table plugin](../plugins/table.md) has resizing and merging, but no sorting or row numbers |
 | Enhanced Code Editor | Essential+ | ✅ [Source view plugin](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/code#readme): the HTML with syntax highlighting, line numbers, search, folding and matching brackets |
 | Full Page HTML | Essential+ | ❌ |

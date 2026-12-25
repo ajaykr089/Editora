@@ -130,7 +130,7 @@ All 36 TinyMCE premium plugins, with what Editora has and doesn't have: [TinyMCE
 - **Checks:** [accessibility](https://docs.editorakit.dev/docs/plugins/a11y-checker), [spelling](https://docs.editorakit.dev/docs/plugins/spell-check) (English built in), content rules, document structure, personal data that follows a pattern, translations
 - **Files:** [import Word, export Word and PDF](https://docs.editorakit.dev/docs/plugins/document-manager) in the browser
 
-All 58 plugins, with what each one does and where it stops: [plugin directory](https://docs.editorakit.dev/docs/plugins/plugin-directory).
+All 60 plugins, with what each one does and where it stops: [plugin directory](https://docs.editorakit.dev/docs/plugins/plugin-directory).
 
 ### What it does not do
 
@@ -341,7 +341,7 @@ The document is the HTML in a `contenteditable` element, and plugins add toolbar
 packages/
 ├── core/           the editor and the web component, no framework
 ├── react/          the React component
-├── plugins/        58 plugins, also published one by one
+├── plugins/        60 plugins, also published one by one
 ├── themes/         stylesheets and CSS variables
 ├── docx/ pdf/ …    document tools that work with any editor
 └── ui-core/ …      the UI kit

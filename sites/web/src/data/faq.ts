@@ -26,7 +26,7 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "Does Editora have comments, track changes and Word export, like TinyMCE's premium plugins?",
-      a: "Yes, for free. Comments, track changes, mentions, Word import and export, PDF export, cleaning pastes from Word, an accessibility checker, math, merge tags and templates are MIT-licensed plugins and packages. A few TinyMCE premium plugins have no Editora equivalent yet, such as a table of contents and a link checker; the comparison lists them all.",
+      a: "Yes, for free. Comments, track changes, mentions, Word import and export, PDF export, cleaning pastes from Word, an accessibility checker, math, merge tags and templates are MIT-licensed plugins and packages. A few TinyMCE premium plugins have no Editora equivalent yet, such as sortable tables and spelling autocorrect; the comparison lists them all.",
       link: {
         label: "TinyMCE premium plugins, free",
         href: docs("compare/tinymce-premium-plugins-free-alternatives"),
@@ -44,7 +44,7 @@ export function faqs(editorKb: number | null): Faq[] {
     },
     {
       q: "How does Editora compare with TinyMCE, CKEditor, Tiptap, Quill and Lexical?",
-      a: "Editora ships the editor, 58 plugins and a 156-component UI kit as one MIT-licensed system, with no features held back for a paid plan. The comparison page goes through licences, bundle size and features one by one.",
+      a: "Editora ships the editor, 60 plugins and a 156-component UI kit as one MIT-licensed system, with no features held back for a paid plan. The comparison page goes through licences, bundle size and features one by one.",
       link: {
         label: "Editor comparison",
         href: docs("getting-started/alternatives"),
