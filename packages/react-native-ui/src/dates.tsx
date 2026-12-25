@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { I18nManager, Pressable, ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button, IconButton } from './Button';
 import { useUI } from './context';
-import { dateOf, daysIn, firstWeekday, format, parseDay, parseTime, today, toISO, toTime, type Day } from './date';
+import { dateOf, digits, firstWeekday, format, monthLength, monthStart, nextMonth, parseDay, parseTime, previousMonth, shift, today, toISO, toTime, yearsAround } from './date';
 import { Field, Trigger, type FieldProps } from './Field';
 import { Chevron } from './marks';
 import { Sheet } from './overlays';
@@ -70,17 +70,18 @@ function Column({ items, value, onChange, label, columns = 1, height }: { items:
 const NOT_DIGITS = /[^\p{Nd}]/gu;
 
 export function Calendar({ value, onChange, min, max, isDisabled, style }: CalendarProps) {
-  const { theme: { colors, tones: { primary } }, labels, locale, weekStartsOn } = useUI();
+  const { theme: { colors, tones: { primary } }, labels, locale, weekStartsOn, calendar } = useUI();
   const chosen = parseDay(value);
   const now = today();
-  const [{ year, month }, setMonth] = useState<Pick<Day, 'year' | 'month'>>(() => {
+  // Any day of the month to show.
+  const [shown, setShown] = useState(() => {
     const iso = toISO(now);
     return chosen ?? (min && iso < min ? parseDay(min) : max && iso > max ? parseDay(max) : null) ?? now;
   });
   const [years, setYears] = useState(false);
   useEffect(() => {
     const day = parseDay(value);
-    if (day) setMonth(day);
+    if (day) setShown(day);
   }, [value]);
 
   const start = weekStartsOn ?? firstWeekday(locale);
@@ -89,47 +90,44 @@ export function Calendar({ value, onChange, min, max, isDisabled, style }: Calen
     () => Array.from({ length: 7 }, (_, index) => dateOf({ year: 2023, month: 1, day: 1 + ((start + index) % 7) })).map((date) => [format(date, locale, { weekday: 'short' }), format(date, locale, { weekday: 'long' })]),
     [locale, start],
   );
+  const { year, month, day: first } = monthStart(shown, calendar);
   const days = useMemo(
     () =>
-      Array.from({ length: daysIn(year, month) }, (_, index) => {
-        const day = { year, month, day: index + 1 };
+      Array.from({ length: monthLength({ year, month, day: first }, calendar) }, (_, index) => {
+        const day = shift({ year, month, day: first }, index);
         const date = dateOf(day);
-        return { iso: toISO(day), text: format(date, locale, { day: 'numeric' }).replace(NOT_DIGITS, ''), name: format(date, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) };
+        return { iso: toISO(day), text: format(date, locale, { calendar, day: 'numeric' }).replace(NOT_DIGITS, ''), name: format(date, locale, { calendar, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) };
       }),
-    [year, month, locale],
+    [year, month, first, locale, calendar],
   );
-  const blanks = (dateOf({ year, month, day: 1 }).getDay() - start + 7) % 7;
-  const move = (by: number) => {
-    const to = dateOf({ year, month: month + by, day: 1 });
-    setMonth({ year: to.getFullYear(), month: to.getMonth() + 1 });
-  };
-  const firstYear = Math.min(parseDay(min)?.year ?? now.year - 100, year);
-  const lastYear = Math.max(parseDay(max)?.year ?? now.year + 50, year);
-  const monthName = format(dateOf({ year, month, day: 1 }), locale, { month: 'long', year: 'numeric' });
+  const begin = { year, month, day: first };
+  const blanks = (dateOf(begin).getDay() - start + 7) % 7;
+  const list = years ? yearsAround(begin, parseDay(min) ?? { ...now, year: now.year - 100 }, parseDay(max) ?? { ...now, year: now.year + 50 }, locale, calendar) : null;
+  const monthName = format(dateOf(begin), locale, { calendar, month: 'long', year: 'numeric' });
   // Seven columns, and always six weeks, so that nothing jumps from month to month.
   const cell = { width: `${100 / 7}%`, minHeight: 44, alignItems: 'center', justifyContent: 'center' };
   return (
     <View style={style}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <IconButton label={labels.previousMonth} disabled={!!min && toISO({ year, month, day: 1 }) <= min} onPress={() => move(-1)} icon={({ color }) => <Chevron color={color} direction="back" />} />
+        <IconButton label={labels.previousMonth} disabled={!!min && days[0].iso <= min} onPress={() => setShown(previousMonth(begin, calendar))} icon={({ color }) => <Chevron color={color} direction="back" />} />
         <Pressable onPress={() => setYears(!years)} accessibilityRole="button" accessibilityLabel={`${monthName}, ${labels.chooseYear}`} accessibilityState={{ expanded: years }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 }}>
           <Text weight="bold" accessibilityLiveRegion="polite">{monthName}</Text>
           <Chevron color={colors.mutedText} direction="down" />
         </Pressable>
-        <IconButton label={labels.nextMonth} disabled={!!max && toISO({ year, month, day: daysIn(year, month) }) >= max} onPress={() => move(1)} icon={({ color }) => <Chevron color={color} direction="forward" />} />
+        <IconButton label={labels.nextMonth} disabled={!!max && days[days.length - 1].iso >= max} onPress={() => setShown(nextMonth(begin, calendar))} icon={({ color }) => <Chevron color={color} direction="forward" />} />
       </View>
-      {years ? (
+      {list ? (
         <Column
           label={labels.chooseYear}
-          columns={4}
+          columns={calendar ? 3 : 4}
           height={7 * 44}
-          value={year}
-          items={Array.from({ length: lastYear - firstYear + 1 }, (_, index) => ({ value: firstYear + index, label: String(firstYear + index) }))}
+          value={0}
+          items={list.years}
           onChange={(to) => {
             // The same month, or the nearest one with a day to choose.
-            const first = toISO({ year: to, month, day: 1 });
-            const last = toISO({ year: to, month, day: daysIn(to, month) });
-            setMonth((min && last < min && parseDay(min)) || (max && first > max && parseDay(max)) || { year: to, month });
+            const there = list.monthIn(to);
+            const last = toISO(shift(nextMonth(there, calendar), -1));
+            setShown((min && last < min && parseDay(min)) || (max && toISO(there) > max && parseDay(max)) || there);
             setYears(false);
           }}
         />
@@ -180,12 +178,12 @@ export type DatePickerProps = PickerProps & Clearable & {
 const DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
 
 export function DatePicker({ value, onChange, clearable, min, max, isDisabled, format: written = DATE, placeholder = '', testID, ...field }: DatePickerProps) {
-  const { labels, locale } = useUI();
+  const { labels, locale, calendar } = useUI();
   const [open, setOpen] = useState(false);
   const day = parseDay(value);
   return (
     <Field {...field}>
-      <Trigger field={field} testID={testID} open={open} onPress={() => setOpen(true)} placeholder={placeholder} text={day ? format(dateOf(day), locale, written) : ''} />
+      <Trigger field={field} testID={testID} open={open} onPress={() => setOpen(true)} placeholder={placeholder} text={day ? format(dateOf(day), locale, { calendar, ...written }) : ''} />
       <Sheet visible={open} onClose={() => setOpen(false)} title={field.label}>
         <Calendar
           {...{ value, min, max, isDisabled }}
@@ -216,10 +214,10 @@ export type TimePickerProps = PickerProps & Clearable & {
 };
 
 export function TimePicker({ value, onChange, clearable, min, max, step = 5, placeholder = '', testID, ...field }: TimePickerProps) {
-  const { labels, locale } = useUI();
+  const { labels, locale, clock24 } = useUI();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<[number, number]>([0, 0]);
-  const write = (hour: number, minute: number, options: Intl.DateTimeFormatOptions) => format(dateOf({ year: 2023, month: 1, day: 1 }, hour, minute), locale, options);
+  const write = (hour: number, minute: number, options: Intl.DateTimeFormatOptions) => format(dateOf({ year: 2023, month: 1, day: 1 }, hour, minute), locale, clock24 === undefined ? options : { ...options, hourCycle: clock24 ? 'h23' : 'h12' });
   const time = parseTime(value);
   const own = time?.[1];
   const minutes = useMemo(() => {
@@ -243,9 +241,10 @@ export function TimePicker({ value, onChange, clearable, min, max, step = 5, pla
     <Field {...field}>
       <Trigger field={field} testID={testID} open={open} onPress={begin} placeholder={placeholder} text={time ? write(time[0], time[1], { hour: 'numeric', minute: '2-digit' }) : ''} />
       <Sheet visible={open} onClose={() => setOpen(false)} title={field.label}>
-        <View style={{ flexDirection: 'row', gap: 16 }}>
+        {/* A time is written from left to right in Arabic and Hebrew too. */}
+        <View style={{ flexDirection: I18nManager.isRTL ? 'row-reverse' : 'row', gap: 16 }}>
           <Column label={labels.hour} height={ROW * 5} value={draft[0]} onChange={(hour) => choose(hour, draft[1])} items={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: write(hour, 0, { hour: 'numeric' }), disabled: !possible(hour).length }))} />
-          <Column label={labels.minute} height={ROW * 5} value={draft[1]} onChange={(minute) => choose(draft[0], minute)} items={minutes.map((minute) => ({ value: minute, label: String(minute).padStart(2, '0'), disabled: !within(toTime(draft[0], minute), { min, max }) }))} />
+          <Column label={labels.minute} height={ROW * 5} value={draft[1]} onChange={(minute) => choose(draft[0], minute)} items={minutes.map((minute) => ({ value: minute, label: digits(minute, locale, 2), disabled: !within(toTime(draft[0], minute), { min, max }) }))} />
         </View>
         <Button
           disabled={!within(toTime(...draft), { min, max })}

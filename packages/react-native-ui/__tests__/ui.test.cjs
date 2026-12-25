@@ -446,6 +446,82 @@ test('the calendar is Gregorian in every language', async () => {
   }
 });
 
+const CALENDARS = ['buddhist', 'persian', 'islamic-umalqura', 'islamic-civil', 'hebrew', 'japanese', 'roc', 'indian', 'ethiopic', 'coptic', 'chinese', undefined];
+const yearOf = (day, calendar) => date.yearName(day, 'en', calendar);
+const dayIn = (day, calendar) => Number(new Intl.DateTimeFormat('en-u-nu-latn', { calendar: calendar ?? 'gregory', day: 'numeric' }).format(date.dateOf(day)).replace(/\D/g, ''));
+
+test('months of other calendars follow each other without a gap', () => {
+  for (const calendar of CALENDARS) {
+    let start = date.monthStart({ year: 2023, month: 12, day: 25 }, calendar);
+    for (let count = 0; count < 40; count += 1) {
+      const next = date.nextMonth(start, calendar);
+      const length = date.monthLength(start, calendar);
+      for (let index = 0; index < length; index += 1) assert.equal(dayIn(date.shift(start, index), calendar), index + 1, `${calendar} ${date.toISO(start)}`);
+      assert.equal(dayIn(next, calendar), 1);
+      assert.deepEqual(date.previousMonth(next, calendar), start);
+      start = next;
+    }
+  }
+});
+
+test('years of other calendars: each one once, and the same month in them', () => {
+  for (const calendar of CALENDARS) for (const now of [{ year: 2026, month: 3, day: 21 }, { year: 2026, month: 12, day: 25 }]) {
+    const start = date.monthStart(now, calendar);
+    const [from, to] = [{ year: 1950, month: 6, day: 10 }, { year: 2040, month: 2, day: 3 }];
+    const { years, monthIn } = date.yearsAround(start, from, to, 'en', calendar);
+    const names = years.map((year) => year.label);
+    assert.equal(new Set(names).size, names.length, `${calendar}: ${names}`);
+    assert.deepEqual([names[0], names[names.length - 1]], [yearOf(from, calendar), yearOf(to, calendar)], calendar);
+    // The years between, counted day by day.
+    const all = new Set();
+    for (let day = from; date.toISO(day) <= date.toISO(to); day = date.shift(day, 20)) all.add(yearOf(day, calendar));
+    // In the year a Japanese era begins there are two names, and the list has one of them.
+    if (calendar !== 'japanese') assert.deepEqual(names, [...all], calendar);
+    assert.deepEqual(monthIn(0), start, calendar);
+    for (const step of [-30, -1, 1, 13]) {
+      const month = monthIn(step);
+      assert.equal(dayIn(month, calendar), 1);
+      assert.equal(yearOf(month, calendar), years.find((year) => year.value === step).label, `${calendar} ${step}`);
+    }
+  }
+});
+
+test('a date picker in the Persian calendar, with plain dates as values', async () => {
+  const log = [];
+  await show(h(ui.UIProvider, { locale: 'en-GB', calendar: 'persian' }, h(Kept, { of: ui.DatePicker, log, label: 'Birthday', first: '2024-03-20' })));
+  assert.match(find('combobox', 'Birthday').dataset.value, /1 Farvardin 1403/);
+  await press('combobox', 'Birthday');
+  assert.equal(all('[role=button]').filter((node) => /Farvardin 1403 AP$/.test(nameOf(node))).length, 31);
+  await press('button', all('[role=button]').map(nameOf).find((name) => name.endsWith('Choose a year')));
+  await act(async () => all('[role=radio]').find((node) => /1400/.test(nameOf(node))).click());
+  await act(async () => all('[role=button]').find((node) => /\b13 Farvardin 1400/.test(nameOf(node))).click());
+  assert.deepEqual(log, ['2021-04-02']);
+});
+
+test('minutes and years have the digits of the locale', () => {
+  assert.deepEqual([date.digits(5, 'en-GB', 2), date.digits(5, 'fa-IR', 2), date.digits(2026, 'en-US'), date.digits(2026, 'ar-EG'), date.digits(2026, 'de-DE')], ['05', '۰۵', '2026', '٢٠٢٦', '2026']);
+});
+
+test('a calendar the phone refuses never throws', (t) => {
+  // Hermes on Android: 'Invalid calendar option', though it knows the calendar from the language tag.
+  const Real = Intl.DateTimeFormat;
+  t.mock.method(Intl, 'DateTimeFormat', function (locale, options) {
+    if (options?.calendar?.includes('-')) throw new RangeError('Invalid calendar option !');
+    return new Real(locale, options);
+  });
+  const write = (locale, calendar) => date.format(new Date(2026, 11, 25, 12), locale, { calendar, day: 'numeric', month: 'long', year: 'numeric' });
+  assert.equal(write('en-US-u-nu-latn', 'islamic-umalqura'), 'Rajab 16, 1448 AH');
+  assert.match(write('en-AU', 'no-such!'), /2026/);
+});
+
+test('what expo-localization returns can be handed on as it is', async () => {
+  for (const [calendar, clock24, day, time] of [['gregory', true, '20 March 2024', /^0?0:05$/], ['iso8601', false, '20 March 2024', /^12:05\sam$/i], [null, null, '20 March 2024', /^0?0:05$/], ['buddhist', true, /2567/, /^0?0:05$/]]) {
+    await show(h(ui.UIProvider, { locale: 'en-GB', calendar, clock24 }, h(ui.DatePicker, { label: 'Day', value: '2024-03-20', onChange() {} }), h(ui.TimePicker, { label: 'Start', value: '00:05', onChange() {} })));
+    assert.match(find('combobox', 'Day').dataset.value, new RegExp(day));
+    assert.match(find('combobox', 'Start').dataset.value, time);
+  }
+});
+
 test('time picker: steps, a value between them, and limits', async () => {
   const log = [];
   await show(h(ui.UIProvider, { locale: 'en-US' }, h(Kept, { of: ui.TimePicker, first: '14:07', log, label: 'Start', step: 15, min: '09:30', max: '17:00' })));

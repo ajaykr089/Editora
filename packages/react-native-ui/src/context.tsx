@@ -35,6 +35,8 @@ interface UIValue {
   insets: Insets;
   locale?: string;
   weekStartsOn?: 0 | 1 | 6;
+  calendar?: string;
+  clock24?: boolean;
 }
 
 const THEMES: Record<Mode, Theme> = { light: createTheme('light'), dark: createTheme('dark') };
@@ -64,9 +66,13 @@ export interface UIProviderProps {
   locale?: string;
   /** 0 is Sunday, 1 Monday, 6 Saturday. Without it, what is usual in the region of the locale. */
   weekStartsOn?: 0 | 1 | 6;
+  /** The calendar people see, such as `buddhist`, `persian` or `islamic-umalqura`. Values stay `YYYY-MM-DD`. Default `gregory`. */
+  calendar?: string | null;
+  /** Whether times are written with 24 hours. Without it, what is usual for the locale. */
+  clock24?: boolean | null;
 }
 
-export function UIProvider({ children, mode = 'system', theme, darkTheme, labels, insets, toastPosition = 'bottom', locale, weekStartsOn }: UIProviderProps) {
+export function UIProvider({ children, mode = 'system', theme, darkTheme, labels, insets, toastPosition = 'bottom', locale, weekStartsOn, calendar, clock24 }: UIProviderProps) {
   const scheme = useColorScheme();
   const used: Mode = mode === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : mode;
   const top = insets?.top ?? INSETS.top;
@@ -81,10 +87,12 @@ export function UIProvider({ children, mode = 'system', theme, darkTheme, labels
       insets: { top, bottom },
       locale,
       weekStartsOn,
+      calendar: calendar && calendar !== 'gregory' && calendar !== 'iso8601' ? calendar : undefined,
+      clock24: clock24 ?? undefined,
     };
     // `key` stands for the options.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, top, bottom, locale, weekStartsOn]);
+  }, [key, top, bottom, locale, weekStartsOn, calendar, clock24]);
   return (
     <UIContext.Provider value={value}>
       <ToastHost position={toastPosition}>{children}</ToastHost>

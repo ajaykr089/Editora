@@ -2,7 +2,7 @@
 
 A small UI kit for React Native and Expo: the parts most screens need, with one theme.
 
-- 24 components and toasts, about 18 KB compressed, and nothing to install besides React Native
+- 24 components and toasts, about 20 KB compressed, and nothing to install besides React Native
 - Light and dark, following the phone
 - Give it your brand color: text on it, tints and borders are worked out so that they can be read
 - Labels, roles and states for VoiceOver and TalkBack, large touch areas, and less motion when the phone asks for it
@@ -64,6 +64,8 @@ function Profile() {
 | `labels` | English | `close`, `search`, `noResults`, `show`, `hide`, `loading`, `required`, `done`, `clear`, `previousMonth`, `nextMonth`, `chooseYear`, `hour`, `minute` |
 | `locale` | the phone's | For dates and times, such as `'de-AT'` |
 | `weekStartsOn` | by region | `0` is Sunday, `1` Monday, `6` Saturday |
+| `calendar` | `'gregory'` | The calendar people see, such as `'persian'` |
+| `clock24` | by locale | `true` writes times with 24 hours, `false` with 12 |
 | `insets` | usual values | `{ top, bottom }` |
 | `toastPosition` | `'bottom'` | or `'top'` |
 
@@ -159,6 +161,19 @@ For a `FlatList` in a sheet, set `scroll={false}`.
 
 A date is text such as `'2026-12-25'` and a time `'14:30'`, as in the kit for the web. They have no time zone, so a birthday stays on its day everywhere. For a moment in time, make a `Date` of both: ``new Date(`${date}T${time}`)``.
 
+#### The phone's calendar and clock
+
+Without more, dates are Gregorian and times are written as is usual for the locale. React Native itself does not tell JavaScript what the person chose in the settings of the phone, but [`expo-localization`](https://docs.expo.dev/versions/latest/sdk/localization/) does, and the provider takes it as it is:
+
+```tsx
+import { useCalendars } from 'expo-localization';
+
+const [phone] = useCalendars();
+<UIProvider calendar={phone.calendar} clock24={phone.uses24hourClock}>
+```
+
+`calendar` is any one the phone knows, such as `buddhist`, `persian`, `islamic-umalqura` or `hebrew`. It changes what people see and choose from. Your values stay `'2026-12-25'`.
+
 ### Toasts
 
 Toasts are drawn over dialogs, sheets and menus too. In a `Modal` of your own, put a `<ToastViewport />` at the end.
@@ -173,11 +188,6 @@ import { ThemeProvider } from '@react-navigation/native';
 const theme = useTheme();
 <ThemeProvider value={toNavigationTheme(theme)}>
 ```
-
-## Limits
-
-- Dates are Gregorian, also where another calendar is usual
-- Phones do not tell JavaScript whether the person set a 24-hour clock. Times are written as is usual for the locale; `locale="en-US-u-hc-h23"` gives 24 hours
 
 ## License
 
