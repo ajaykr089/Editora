@@ -55,6 +55,11 @@ export interface PdfOptions extends ImageOptions {
   pageNumbers?: boolean;
   /** Bookmarks from the headings, in the viewer's sidebar (default true). */
   bookmarks?: boolean;
+  /**
+   * Called again and again during the work, between blocks and pages. Return a promise to let the page or app draw and answer
+   * in the meantime; throw to stop. Without it the document is written in one go.
+   */
+  pause?: () => void | Promise<void>;
 }
 
 export type PageText = string | ((page: { number: number; count: number }) => string);
@@ -310,13 +315,14 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const root = new StructElem('Document', null);
   const { images, problems } = await loadImages(doc.children, options);
   const headings: Heading[] = [];
-  const flow = layoutDocument(doc.children, left, contentWidth, root, {
+  const flow = await layoutDocument(doc.children, left, contentWidth, root, {
     fonts,
     report,
     settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight },
     resolveLink: resolveLinkWith(options.baseUrl, report),
     headings,
     image: (src) => images.get(src),
+    pause: options.pause,
     onMissingImage: (src) => report.warn(problems.get(src) ?? 'Images that could not be loaded were written as their alt text'),
   });
 
@@ -338,6 +344,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const marginText = { fonts, fontSize, left, width: contentWidth };
 
   for (const [index, placed] of pages.entries()) {
+    if (options.pause) await options.pause();
     const canvas = new Canvas(index, page.height, fontResources);
     drawPlaced(canvas, placed, top);
     const number = { number: index + 1, count: pages.length };
@@ -362,6 +369,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
 
   const annotations: TaggedAnnotation[] = [];
   for (const [index, canvas] of canvases.entries()) {
+    if (options.pause) await options.pause();
     const content = canvas.content();
     const packed = compress ? await deflate(content) : null;
     const contents = packed === null ? file.addStream({}, content) : file.addStream({ Filter: name('FlateDecode') }, packed);
@@ -417,6 +425,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   });
   file.set(pageTree, { Type: name('Pages'), Kids: pageRefs, Count: pageRefs.length });
 
+  if (options.pause) await options.pause();
   const structTree = writeStructure(file, root, pageRefs, canvases.map((canvas) => canvas.marks), annotations);
   const outlines = options.bookmarks === false ? undefined : writeOutline(file, headings, anchors, destination);
 
@@ -463,5 +472,6 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   if (fonts.rightToLeft.size) {
     report.warn(`Right-to-left text (${Array.from(fonts.rightToLeft).join(', ')}) was written left to right`);
   }
+  if (options.pause) await options.pause();
   return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: Array.from(fonts.rightToLeft) } };
 }

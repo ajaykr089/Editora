@@ -251,6 +251,7 @@ too long.
 | `loadImage`, `rasterizeImage` | | See Images |
 | `header`, `footer`, `pageNumbers` | | See Headers and footers |
 | `bookmarks` | `true` | Bookmarks from the headings |
+| `pause` | none | Called between blocks and pages. Return a promise to let the page draw during a long document |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
 
 ## CLI

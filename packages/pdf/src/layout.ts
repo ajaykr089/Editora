@@ -55,6 +55,8 @@ export interface LayoutEnv extends InlineEnv {
   settings: LayoutSettings;
   /** Headings in document order, with the anchor id links and bookmarks use. */
   headings: Heading[];
+  /** Called between the blocks of the document. */
+  pause?: () => void | Promise<void>;
 }
 
 export interface Heading {
@@ -87,9 +89,15 @@ export interface Ctx {
 
 const HEADING_SCALE = [2, 1.6, 1.35, 1.15, 1, 0.9];
 
-export function layoutDocument(blocks: Block[], x: number, width: number, root: StructElem, env: LayoutEnv): FlowItem[] {
+export async function layoutDocument(blocks: Block[], x: number, width: number, root: StructElem, env: LayoutEnv): Promise<FlowItem[]> {
   const { fontSize } = env.settings;
-  return layoutBlocks(blocks, { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0 }, env);
+  const ctx: Ctx = { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0 };
+  const flow: FlowItem[] = [];
+  for (const block of blocks) {
+    if (env.pause) await env.pause();
+    for (const item of layoutBlock(block, ctx, env)) flow.push(item);
+  }
+  return flow;
 }
 
 export function layoutBlocks(blocks: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
