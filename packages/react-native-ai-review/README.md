@@ -133,6 +133,142 @@ With `formatting: true` in `start`, a change can also be `bold` or `italic`, a `
 
 `AIReviewSession` does the same without React. It also comes from `@editora/react-native-ai-review/core`, which does not load React Native.
 
+## Examples
+
+### A note with an AI button
+
+A whole screen, with a way back after the changes:
+
+```tsx
+import { useState } from 'react';
+import { Button, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AIReviewModal, createServerProvider } from '@editora/react-native-ai-review';
+import { EditoraContent } from '@editora/react-native-viewer'; // or your editor
+
+const provider = createServerProvider({ url: 'https://api.example.com/ai-review' });
+
+export function NoteScreen({ saved }: { saved: string }) {
+  const [html, setHtml] = useState(saved);
+  const [before, setBefore] = useState<string>();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <EditoraContent html={html} />
+      </ScrollView>
+      <Button title="Improve with AI" onPress={() => setOpen(true)} />
+      {before !== undefined && <Button title="Undo AI changes" onPress={() => { setHtml(before); setBefore(undefined); }} />}
+      <AIReviewModal
+        visible={open}
+        html={html}
+        provider={provider}
+        insets={useSafeAreaInsets()}
+        notice="Your text is sent to Example AI."
+        onApply={(next) => { setBefore(html); setHtml(next); setOpen(false); }}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+```
+
+### One tap: fix the spelling
+
+With `instruction`, the review starts at once, without the page of choices:
+
+```tsx
+import { AIReviewModal, type AIProvider } from '@editora/react-native-ai-review';
+
+type Props = { html: string; provider: AIProvider; visible: boolean; onDone: (html?: string) => void };
+
+export function SpellingReview({ html, provider, visible, onDone }: Props) {
+  return (
+    <AIReviewModal
+      visible={visible}
+      html={html}
+      provider={provider}
+      instruction="Fix spelling, grammar and punctuation. Change nothing else."
+      formatting={false}
+      onApply={(next) => onDone(next)}
+      onClose={() => onDone()}
+    />
+  );
+}
+```
+
+The text is sent as soon as this opens, so tell people before they press your button.
+
+### Your own actions and house style
+
+```tsx
+import { AIReviewModal, DEFAULT_PRESETS, type AIProvider, type Preset } from '@editora/react-native-ai-review';
+
+const PRESETS: Preset[] = [
+  ...DEFAULT_PRESETS,
+  { id: 'support', label: 'Reply to a customer', instruction: 'Make this a warm and clear answer to a customer. Keep every fact.' },
+  { id: 'steps', label: 'As steps', instruction: 'Turn this into numbered steps.', formatting: true },
+];
+
+type Props = { html: string; question: string; provider: AIProvider; visible: boolean; onApply: (html: string) => void; onClose: () => void };
+
+export function ReplyReview({ question, ...props }: Props) {
+  return (
+    <AIReviewModal
+      {...props}
+      presets={PRESETS}
+      guidelines="Write British English. Say “we”, never “I”. Do not promise dates."
+      context={question} // the model reads it, but does not change it
+    />
+  );
+}
+```
+
+### Try it with Ollama on your computer
+
+No key and no server. Start Ollama so that your network can reach it, and use the address of your computer:
+
+```bash
+OLLAMA_HOST=0.0.0.0 ollama serve
+```
+
+```tsx
+import { createOllamaProvider } from '@editora/react-native-ai-review';
+
+export const provider = createOllamaProvider({ baseUrl: 'http://192.168.1.20:11434', model: 'llama3.1' });
+```
+
+This is for development: everyone in your network can use the model then, and the connection is not encrypted.
+
+### Your own list of changes
+
+```tsx
+import { useEffect } from 'react';
+import { Button, ScrollView, Text, View } from 'react-native';
+import { useAIReview, type AIProvider } from '@editora/react-native-ai-review';
+
+export function ChangeList({ html, provider, onDone }: { html: string; provider: AIProvider; onDone: (html: string) => void }) {
+  const { review, snapshot, start } = useAIReview();
+  useEffect(() => { start({ html, provider, instruction: 'Make it shorter.' }); }, [html, provider, start]);
+
+  if (!review || !snapshot) return null;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+      {snapshot.status === 'writing' ? <Text>Writing…</Text> : null}
+      {snapshot.error ? <Button title="Try again" onPress={() => review.retry()} /> : null}
+      {snapshot.changes.filter((change) => change.decision === 'pending').map((change) => (
+        <View key={change.id} style={{ gap: 4 }}>
+          <Text><Text style={{ textDecorationLine: 'line-through' }}>{change.deleted}</Text> {change.inserted}</Text>
+          <Button title="Accept" onPress={() => review.accept(change.id)} />
+          <Button title="Reject" onPress={() => review.reject(change.id)} />
+        </View>
+      ))}
+      <Button title="Done" disabled={snapshot.status === 'writing'} onPress={() => onDone(review.toHTML())} />
+    </ScrollView>
+  );
+}
+```
+
 ## What to know
 
 - With formatting, the model can change bold, italic, headings, bulleted and numbered lists and quotes. It cannot make links, tables or colors. In table cells, checklists and nested list items it changes words, bold and italic only. HTML in its answer is written as text.
@@ -142,6 +278,15 @@ With `formatting: true` in `start`, a change can also be `bold` or `italic`, a `
 - Text that is already suggested for deletion (track changes) is not sent. Accepted AI changes are part of the text, not suggestions of the editor.
 - An answer that breaks off is an error, and the paragraphs that were finished stay. Your server says when an answer is complete from `@editora/ai-review` 0.4.0 on. With an older one, a loss exactly at the end of a sentence cannot be noticed.
 - If the app goes to the background while the model writes, the phone may end the request. What was finished stays, and **Try again** does the rest.
+
+## Goes well with
+
+- [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
+- [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer): shows what the editor saved, as native text
+- [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
+- [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui): buttons, fields, sheets, date pickers and toasts
+
+Each works by itself. None of them needs the others.
 
 ## License
 
