@@ -449,7 +449,12 @@ async function init(config: PageConfig): Promise<void> {
       images = new Images(content, {
         post,
         changed: queueState,
-        record: (before) => report(content, before),
+        record: (before) => {
+          // Recording a change puts the focus in the text. It may be in a field of the app by the time a photo is stored.
+          const writing = document.activeElement === content;
+          report(content, before);
+          if (!writing) content.blur();
+        },
         caret: () => savedRange,
       });
       images.tidy();

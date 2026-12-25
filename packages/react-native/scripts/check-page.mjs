@@ -1166,6 +1166,41 @@ const checks = {
     assert.ok(Math.abs(stage.y + stage.height / 2 - middle) < 2, `${stage.y} for ${middle}`);
     return e;
   },
+  async 'does not take the focus when a picture changes'(b) {
+    for (const config of [{}, TRACKED]) {
+      const e = await open(b, { ...config, html: `<p>Above</p>${figure()}<p>Below</p>` });
+      await e.cell('Above');
+      await e.page.tap('.editora-content img');
+      const focused = () => e.page.evaluate(() => document.activeElement.classList.contains('editora-content'));
+      await e.run('updateImage', { size: 'small' });
+      assert.equal(await focused(), false, 'after a new size');
+      await e.send({ type: 'holdImage', id: 'r' });
+      await e.send({ type: 'replaceImage', id: 'r', url: PNG2, data: null, alt: null });
+      await e.page.waitForTimeout(200);
+      assert.ok((await e.html()).includes(PNG2));
+      assert.equal(await focused(), false, 'after another picture');
+      // Someone who writes goes on writing.
+      await e.run('deselectImage');
+      await e.cell('Below', 5);
+      await e.page.keyboard.type(' a');
+      await e.page.tap('.editora-content img');
+      await e.send({ type: 'holdImage', id: 's' });
+      await e.run('deselectImage');
+      await e.page.evaluate(() => {
+        const content = document.querySelector('.editora-content');
+        content.focus();
+        getSelection().selectAllChildren(content.lastElementChild);
+        getSelection().collapseToEnd();
+      });
+      await e.page.waitForTimeout(60);
+      await e.send({ type: 'replaceImage', id: 's', url: PNG, data: null, alt: null });
+      await e.page.waitForTimeout(200);
+      await e.page.keyboard.type('b');
+      assert.match(text(await e.html()), /Below ab$/);
+      await e.close();
+    }
+    return open(b);
+  },
   async 'crops a very large photo within what a phone can hold'(b) {
     const big = await inPage(b, () => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 6000, height: 3000 });
