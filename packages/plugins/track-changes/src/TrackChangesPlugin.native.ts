@@ -98,6 +98,7 @@ interface EditorTrackHandlers {
   keydown: (event: KeyboardEvent) => void;
   compositionStart: () => void;
   compositionEnd: () => void;
+  others: (event: Event) => void;
   cut: (event: ClipboardEvent) => void;
 }
 
@@ -2473,7 +2474,48 @@ function selectTargetRange(editor: HTMLElement, event: InputEvent): boolean {
 // the browser writes the composed text itself. The plugin lets it run, and marks what it changed when it ends. Until then
 // it leaves the document alone: a phone keyboard starts a composition on the word the caret touches, with that word
 // selected, whether or not the user goes on to change it, and drops letters when the text moves under it.
-const compositions = new WeakMap<HTMLElement, { before: string; beforeHTML: string }>();
+interface Composition {
+  before: string;
+  beforeHTML: string;
+  /** The line it is in, and what was in that. */
+  line: Element | null;
+  lineHTML: string;
+}
+const compositions = new WeakMap<HTMLElement, Composition>();
+const COMPOSED_LINE = 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th, dt, dd, figcaption, blockquote, div';
+
+function lineOfCaret(editor: HTMLElement): Element | null {
+  const range = getSelectionRangeInEditor(editor);
+  const line = range && getElementFromNode(range.startContainer)?.closest(COMPOSED_LINE);
+  return line && line !== editor && editor.contains(line) ? line : null;
+}
+
+/** What someone else changes while a word is composed belongs to the text before it, or it would count as this user's. */
+function takeInOthers(editor: HTMLElement): void {
+  const pending = compositions.get(editor);
+  if (!pending) return;
+  const { line, lineHTML } = pending;
+  const before = editor.cloneNode(true) as HTMLElement;
+  if (line && editor.contains(line)) {
+    const path: number[] = [];
+    for (let node: Element = line; node !== editor; node = node.parentElement!) path.unshift([...node.parentElement!.children].indexOf(node));
+    path.reduce<Element>((element, index) => element.children[index], before).innerHTML = lineHTML;
+  }
+  pending.before = flattenContent(before, skipUi).text;
+  pending.beforeHTML = before.innerHTML;
+}
+
+/** The collaboration plugin says before it writes what others did, and sends an `input` event after. */
+function expectOthers(editor: HTMLElement, event: Event): void {
+  if ((event as CustomEvent<{ kind?: string } | null>).detail?.kind !== 'collaborator' || !compositions.has(editor)) return;
+  editor.addEventListener('input', () => takeInOthers(editor), { once: true });
+}
+
+/** Back to before the word. The rest of the document is left alone where it can be: others may be writing in it. */
+function restoreComposed(editor: HTMLElement, { beforeHTML, line, lineHTML }: Composition): void {
+  if (line && editor.contains(line)) line.innerHTML = lineHTML;
+  if (editor.innerHTML !== beforeHTML) editor.innerHTML = beforeHTML;
+}
 
 function handleCompositionStart(editor: HTMLElement, state: EditorTrackState): void {
   // The user's own insertion takes the new text as it is.
@@ -2481,7 +2523,8 @@ function handleCompositionStart(editor: HTMLElement, state: EditorTrackState): v
   if (!range || !ownInsertionAt(range.startContainer, state)) moveCaretOutsideActiveInsertMarker(editor);
   // The next word can begin before the last one was dealt with: the two are tracked together.
   const pending = compositions.get(editor);
-  compositions.set(editor, pending ? { ...pending } : { before: flattenContent(editor, skipUi).text, beforeHTML: editor.innerHTML });
+  const line = pending ? null : lineOfCaret(editor);
+  compositions.set(editor, pending ? { ...pending } : { before: flattenContent(editor, skipUi).text, beforeHTML: editor.innerHTML, line, lineHTML: line?.innerHTML ?? '' });
 }
 
 function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): void {
@@ -2498,7 +2541,7 @@ function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): voi
     if (isWithinOwnInsertion(flat, change, pending.beforeHTML, state)) {
       finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
     } else if (change.end > change.start || isInDeletion(flat, change.start)) {
-      trackReplacement(editor, pending.beforeHTML, change, state);
+      trackReplacement(editor, pending, change, state);
     } else {
       markNativeInsertion(editor, pending.before, state);
       finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
@@ -2541,11 +2584,12 @@ function pressEnter(editor: HTMLElement): void {
 }
 
 /** Puts the text a composition replaced back, and makes the same change again as a deletion and an insertion. */
-function trackReplacement(editor: HTMLElement, beforeHTML: string, change: ReplacedSpan, state: EditorTrackState): void {
+function trackReplacement(editor: HTMLElement, composition: Composition, change: ReplacedSpan, state: EditorTrackState): void {
   // A phone keyboard sends the word and the Return after it as one text.
   const [text, ...lines] = change.text.split('\n');
+  const { beforeHTML } = composition;
   withHistorySuppressed(() => {
-    editor.innerHTML = beforeHTML;
+    restoreComposed(editor, composition);
     const flat = flattenContent(editor, skipUi);
     // Nothing taken out: right after the character before it.
     const replaced = change.end > change.start ? flatRange(flat, change.start, change.end) : flatRange(flat, change.start - 1, change.start);
@@ -2750,6 +2794,7 @@ function attachEditorTracking(editor: HTMLElement, state: EditorTrackState): voi
     compositionStart: () => {
       if (state.enabled) handleCompositionStart(editor, state);
     },
+    others: (event) => expectOthers(editor, event),
     compositionEnd: () => {
       if (state.enabled) handleCompositionEnd(editor, state);
     },
@@ -2760,6 +2805,7 @@ function attachEditorTracking(editor: HTMLElement, state: EditorTrackState): voi
   editor.addEventListener('keydown', handlers.keydown as EventListener);
   editor.addEventListener('compositionstart', handlers.compositionStart);
   editor.addEventListener('compositionend', handlers.compositionEnd);
+  editor.addEventListener('provenance:expect', handlers.others);
   editor.addEventListener('cut', handlers.cut as EventListener);
 
   editorHandlers.set(editor, handlers);
@@ -2774,6 +2820,7 @@ function detachEditorTracking(editor: HTMLElement): void {
   editor.removeEventListener('keydown', handlers.keydown as EventListener);
   editor.removeEventListener('compositionstart', handlers.compositionStart);
   editor.removeEventListener('compositionend', handlers.compositionEnd);
+  editor.removeEventListener('provenance:expect', handlers.others);
   editor.removeEventListener('cut', handlers.cut as EventListener);
   compositions.delete(editor);
 

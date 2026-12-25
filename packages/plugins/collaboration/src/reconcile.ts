@@ -617,6 +617,17 @@ function sharedRuns(y: Token[], dom: Token[], ys: number, ye: number, ds: number
   return runs.filter((run) => run[2] >= MIN_SHARED_RUN);
 }
 
+/** What to change in the formatting of `from` to get that of `to`, or null. */
+function formatChange(from: Token, to: Token): Attrs | null {
+  if (from.sig === to.sig) return null;
+  const change: Attrs = {};
+  for (const key of Object.keys(from.attrs)) if (!(key in to.attrs)) change[key] = null;
+  for (const [key, value] of Object.entries(to.attrs)) {
+    if (!(key in from.attrs) || stableJson(from.attrs[key]) !== stableJson(value)) change[key] = value;
+  }
+  return change;
+}
+
 /** Makes a text holder's Y.XmlText match the element's DOM content. */
 function reconcileTextFromDom(ytext: Y.XmlText, el: Element, listItem = false): void {
   const dom = flattenDom(el, listItem);
@@ -678,14 +689,7 @@ function reconcileTextFromDom(ytext: Y.XmlText, el: Element, listItem = false): 
     runSig = '';
   };
   for (let i = 0; i < dom.length; i++) {
-    let change: Attrs | null = null;
-    if (dom[i].sig !== y[i].sig) {
-      change = {};
-      for (const key of Object.keys(y[i].attrs)) if (!(key in dom[i].attrs)) change[key] = null;
-      for (const [key, value] of Object.entries(dom[i].attrs)) {
-        if (!(key in y[i].attrs) || stableJson(y[i].attrs[key]) !== stableJson(value)) change[key] = value;
-      }
-    }
+    const change = formatChange(y[i], dom[i]);
     const sig = change ? signature(change) : '';
     if (sig !== runSig || !change) flush(i);
     if (change && runStart < 0) {
@@ -1488,6 +1492,28 @@ export function applyLocalTextEdit(ytext: Y.XmlText, before: TextSnapshot, el: E
   let suffix = 0;
   const maxSuffix = maxPrefix - prefix;
   while (suffix < maxSuffix && base[base.length - 1 - suffix].tok === now[now.length - 1 - suffix].tok) suffix++;
+
+  // Formatting first, which moves nothing: track changes marks the letters of the word when it is finished.
+  let run: { start: number; end: number; change: Attrs; sig: string } | null = null;
+  const flush = () => {
+    if (run) ytext.format(run.start, run.end - run.start, run.change);
+    run = null;
+  };
+  for (let i = 0; i < base.length; i++) {
+    const behind = i - base.length + now.length;
+    const token = i < prefix ? now[i] : i >= base.length - suffix ? now[behind] : null;
+    const change = token && formatChange(base[i], token);
+    const at = mapOffset(i, deltas, true);
+    // Someone else has deleted it.
+    if (!change || mapOffset(i + 1, deltas) !== at + 1) continue;
+    const sig = signature(change);
+    if (run && run.end === at && run.sig === sig) run.end = at + 1;
+    else {
+      flush();
+      run = { start: at, end: at + 1, change, sig };
+    }
+  }
+  flush();
 
   const start = mapOffset(prefix, deltas, true);
   const end = Math.max(start, mapOffset(base.length - suffix, deltas, false));

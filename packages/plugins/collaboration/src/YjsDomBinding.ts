@@ -190,6 +190,8 @@ export class YjsDomBinding {
 
   private readonly onCompositionStart = (): void => {
     this.composing = true;
+    // The next word can begin before the last one was dealt with. What came in for its line still has to be put there.
+    if (this.composition?.before && this.composition.block.isConnected) return;
     const sel = this.root.ownerDocument.defaultView?.getSelection();
     const block = sel?.anchorNode ? textBlockOf(sel.anchorNode, this.root) : null;
     const text = block ? yTextOf(block) : null;
@@ -198,8 +200,9 @@ export class YjsDomBinding {
 
   private readonly onCompositionEnd = (): void => {
     this.composing = false;
-    // The browser's last composition mutation lands after this event; finish after it.
-    setTimeout(() => this.finishComposition(), 0);
+    // The browser's last composition mutation lands after this event; finish after it. Track changes marks the word
+    // after it too, and has to see the line as the user left it: go after that as well.
+    setTimeout(() => setTimeout(() => this.finishComposition(), 0), 0);
   };
 
   /** Whether this client may write a new room's starting content (editors only, when a server checks roles). */

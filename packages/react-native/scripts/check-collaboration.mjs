@@ -209,6 +209,36 @@ async function caretOnEmptyLines(g, browser, tracked) {
   }
 }
 
+/** A phone keyboard is in the middle of a word, `from`..`to` of its line or a new one, when `others` write. */
+async function wordMeetsOthers(g, tracked, [from, to, steps], others) {
+  const options = tracked ? { trackChanges: { author: 'Ana', enabled: true } } : {};
+  const ana = await (await g.phone('Ana', { config: { html: '<h2>Title</h2><p>First line</p><ul><li>Some words here</li></ul><p>Last line</p>', ...options } })).joined();
+  const web = await g.web();
+  await web.has((html) => html.includes('Last line'));
+  const keyboard = await ana.page.context().newCDPSession(ana.page);
+  const compose = (text) => keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await ana.caret('Some', from, to);
+  for (const text of steps) await compose(text);
+  for (const [line, offset, text] of others) {
+    await web.caret(line, offset);
+    await web.page.keyboard.type(text);
+  }
+  await wait(400);
+  await compose(`${steps.at(-1)}!`);
+  await keyboard.send('Input.insertText', { text: `${steps.at(-1)}!` });
+  await wait(400);
+  const read = (html) => html.replace(/<span data-track-change="(insert|delete)">(.*?)<\/span>/g, (_, kind, text) => (kind === 'insert' ? `[+${text}]` : `[-${text}]`));
+  const tidy = (html) => read(html.replace(/ (?!data-track-change=)[\w-]+="[^"]*"/g, '').replace(/&nbsp;|\u00a0/g, ' '));
+  const mine = tidy(await ana.editor.getHTML());
+  await until(async () => tidy(await web.peer('html')), mine, 'both have the same');
+  return mine;
+}
+const WORDS = { 'a new word': [15, 15, [' m', ' mo', ' more']], 'a word that was there': [5, 10, ['words', 'wor', 'work']] };
+const OTHERS = {
+  'above it': [[['Title', 5, ' today']], (line) => `<h2>Title today</h2><p>First line</p><ul><li>${line}</li></ul><p>Last line</p>`],
+  'around it': [[['First', 5, ' new'], ['Last', 4, ' new']], (line) => `<h2>Title</h2><p>First new line</p><ul><li>${line}</li></ul><p>Last new line</p>`],
+  'in the same line': [[['Some', 4, ' few']], (line) => `<h2>Title</h2><p>First line</p><ul><li>${line.replace('Some', 'Some few')}</li></ul><p>Last line</p>`],
+};
 const checks = {
   async 'two phones write in one document, and each undoes what is their own'(g) {
     const ana = await (await g.phone('Ana', { config: { html: '<p>One</p><p>Two</p>' } })).joined();
@@ -381,6 +411,16 @@ const checks = {
     await until(() => reader.editor.getState().editable, false, 'the text can be changed:');
     await web.has('<p>One kept and more</p>');
   },
+  ...Object.fromEntries([true, false].flatMap((tracked) => Object.entries(WORDS).flatMap(([what, word]) => Object.entries(OTHERS).map(([where, [others, whole]]) => [
+    `${what} on a phone keyboard, ${tracked ? 'suggested' : 'written'}, while another writes ${where}`,
+    async (g) => {
+      const isNew = word[0] === word[1];
+      // Of a word that was there, only the letters that changed are a suggestion.
+      const changed = isNew ? (tracked ? '[+ more!]' : ' more!') : tracked ? 'wor[-ds][+k!]' : 'work!';
+      const said = await wordMeetsOthers(g, tracked, word, others);
+      assert.equal(said, whole(isNew ? `Some words here${changed}` : `Some ${changed} here`));
+    },
+  ])))),
   async 'gets a new token when one has expired, and stops when that is refused too'(g) {
     let asked = 0;
     const token = async () => (asked++ ? tokenFor(g.room, 'Ana') : tokenFor(g.room, 'Ana', 'editor', -60));
