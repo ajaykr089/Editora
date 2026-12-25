@@ -20,11 +20,12 @@ export const Tick = ({ color, size }: { color: string; size: number }) => (
 );
 
 /** Half of a square that stands on its corner. The half at the end of the line is the one to show, on either side. */
-export const Chevron = ({ color, direction }: { color: string; direction: 'down' | 'forward' }) => {
+export const Chevron = ({ color, direction }: { color: string; direction: 'down' | 'forward' | 'back' }) => {
   const down = direction === 'down';
+  const back = direction === 'back';
   return (
-    <View style={{ overflow: 'hidden', ...(down ? { width: 14, height: 7, alignItems: 'center', justifyContent: 'flex-end' } : { width: 7, height: 14, alignItems: 'flex-end', justifyContent: 'center' }) }}>
-      <View style={{ width: 9, height: 9, flexShrink: 0, borderWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }], ...(down ? { marginBottom: 2 } : { marginEnd: 2 }) }} />
+    <View style={{ overflow: 'hidden', ...(down ? { width: 14, height: 7, alignItems: 'center', justifyContent: 'flex-end' } : { width: 7, height: 14, alignItems: back ? 'flex-start' : 'flex-end', justifyContent: 'center' }) }}>
+      <View style={{ width: 9, height: 9, flexShrink: 0, borderWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }], ...(down ? { marginBottom: 2 } : back ? { marginStart: 2 } : { marginEnd: 2 }) }} />
     </View>
   );
 };

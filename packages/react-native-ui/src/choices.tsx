@@ -12,7 +12,7 @@ export interface Option<T extends string = string> {
   disabled?: boolean;
 }
 
-const Words = ({ label, description }: { label: string; description?: string }) => (
+export const Words = ({ label, description }: { label: string; description?: string }) => (
   <View style={{ flex: 1 }}>
     <Text>{label}</Text>
     {description ? <Text size="sm" tone="muted">{description}</Text> : null}
@@ -63,16 +63,22 @@ export interface CheckboxProps extends ToggleProps {
   indeterminate?: boolean;
 }
 
-export function Checkbox({ checked, indeterminate, onChange, ...row }: CheckboxProps) {
+export function Box({ on, mixed, pressed }: { on: boolean; mixed?: boolean; pressed: boolean }) {
   const { colors, tones: { primary } } = useTheme();
-  const on = checked || indeterminate;
+  const filled = on || mixed;
+  return (
+    <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: filled ? primary.text : colors.fieldBorder, backgroundColor: filled ? primary.solid : pressed ? colors.fill : 'transparent' }}>
+      {mixed ? <View style={{ width: 10, height: 2, backgroundColor: primary.onSolid }} /> : on ? <Tick color={primary.onSolid} size={20} /> : null}
+    </View>
+  );
+}
+
+export function Checkbox({ checked, indeterminate, onChange, ...row }: CheckboxProps) {
   return (
     <ChoiceRow {...row} role="checkbox" checked={indeterminate ? 'mixed' : checked} onPress={() => onChange(indeterminate ? true : !checked)}>
       {(pressed) => (
         <>
-          <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: on ? primary.text : colors.fieldBorder, backgroundColor: on ? primary.solid : pressed ? colors.fill : 'transparent' }}>
-            {indeterminate ? <View style={{ width: 10, height: 2, backgroundColor: primary.onSolid }} /> : checked ? <Tick color={primary.onSolid} size={20} /> : null}
-          </View>
+          <Box on={checked} mixed={indeterminate} pressed={pressed} />
           <Words {...row} />
         </>
       )}

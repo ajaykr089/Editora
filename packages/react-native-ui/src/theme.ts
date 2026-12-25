@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { mix, readable, readableOn } from './color';
 
 export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
@@ -100,5 +101,19 @@ export function createTheme(mode: Mode = 'light', { colors: chosen, radius = 8, 
       danger: tone(colors.danger),
       info: tone(colors.info),
     },
+  };
+}
+
+/** The theme in the form React Navigation and Expo Router take, so that headers and tab bars match. */
+export function toNavigationTheme({ mode, colors, tones, fonts }: Theme) {
+  const font = <W extends '400' | '500' | '600' | '700'>(family: string | undefined, fontWeight: W) => ({
+    fontFamily: family ?? fonts.regular ?? (Platform.OS === 'ios' ? 'System' : 'sans-serif'),
+    // A custom family has its weight already.
+    fontWeight: family ? ('normal' as const) : fontWeight,
+  });
+  return {
+    dark: mode === 'dark',
+    colors: { primary: tones.primary.text, background: colors.background, card: colors.raised, text: colors.text, border: colors.border, notification: tones.danger.solid },
+    fonts: { regular: font(fonts.regular, '400'), medium: font(fonts.medium, '500'), bold: font(fonts.bold, '600'), heavy: font(fonts.bold, '700') },
   };
 }

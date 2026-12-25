@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, useColorScheme } from 'react-native';
 import { createTheme, type Mode, type Theme, type ThemeOptions } from './theme';
 import { ToastHost } from './Toast';
 
@@ -12,9 +12,16 @@ export interface UILabels {
   hide: string;
   loading: string;
   required: string;
+  done: string;
+  clear: string;
+  previousMonth: string;
+  nextMonth: string;
+  chooseYear: string;
+  hour: string;
+  minute: string;
 }
 
-const LABELS: UILabels = { close: 'Close', search: 'Search', noResults: 'Nothing found', show: 'Show', hide: 'Hide', loading: 'Loading', required: 'required' };
+const LABELS: UILabels = { close: 'Close', search: 'Search', noResults: 'Nothing found', show: 'Show', hide: 'Hide', loading: 'Loading', required: 'required', done: 'Done', clear: 'Clear', previousMonth: 'Previous month', nextMonth: 'Next month', chooseYear: 'Choose a year', hour: 'Hour', minute: 'Minute' };
 
 /** Space the phone needs at the edges, such as for the home indicator. */
 export interface Insets {
@@ -26,6 +33,8 @@ interface UIValue {
   theme: Theme;
   labels: UILabels;
   insets: Insets;
+  locale?: string;
+  weekStartsOn?: 0 | 1 | 6;
 }
 
 const THEMES: Record<Mode, Theme> = { light: createTheme('light'), dark: createTheme('dark') };
@@ -51,9 +60,13 @@ export interface UIProviderProps {
   /** What `useSafeAreaInsets()` returns. Without it, usual values for the system are taken. */
   insets?: Partial<Insets>;
   toastPosition?: 'top' | 'bottom';
+  /** For dates and times, such as `de-AT`. Without it, that of the phone. */
+  locale?: string;
+  /** 0 is Sunday, 1 Monday, 6 Saturday. Without it, what is usual in the region of the locale. */
+  weekStartsOn?: 0 | 1 | 6;
 }
 
-export function UIProvider({ children, mode = 'system', theme, darkTheme, labels, insets, toastPosition = 'bottom' }: UIProviderProps) {
+export function UIProvider({ children, mode = 'system', theme, darkTheme, labels, insets, toastPosition = 'bottom', locale, weekStartsOn }: UIProviderProps) {
   const scheme = useColorScheme();
   const used: Mode = mode === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : mode;
   const top = insets?.top ?? INSETS.top;
@@ -66,10 +79,12 @@ export function UIProvider({ children, mode = 'system', theme, darkTheme, labels
       theme: createTheme(used, { ...theme, ...own, colors: { ...theme?.colors, ...own?.colors }, fonts: { ...theme?.fonts, ...own?.fonts } }),
       labels: { ...LABELS, ...labels },
       insets: { top, bottom },
+      locale,
+      weekStartsOn,
     };
     // `key` stands for the options.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, top, bottom]);
+  }, [key, top, bottom, locale, weekStartsOn]);
   return (
     <UIContext.Provider value={value}>
       <ToastHost position={toastPosition}>{children}</ToastHost>
@@ -95,3 +110,12 @@ const readMotion = () => AccessibilityInfo.isReduceMotionEnabled();
 const readReader = () => AccessibilityInfo.isScreenReaderEnabled();
 export const useReducedMotion = () => useSystemSwitch(readMotion, 'reduceMotionChanged');
 export const useScreenReader = () => useSystemSwitch(readReader, 'screenReaderChanged');
+
+export function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const listeners = [Keyboard.addListener('keyboardDidShow', () => setOpen(true)), Keyboard.addListener('keyboardDidHide', () => setOpen(false))];
+    return () => listeners.forEach((listener) => listener.remove());
+  }, []);
+  return open;
+}

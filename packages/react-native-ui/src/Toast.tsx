@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, View } from 'react-native';
-import { useReducedMotion, useScreenReader, useUI } from './context';
+import { useKeyboardOpen, useReducedMotion, useScreenReader, useUI } from './context';
 import { Cross } from './marks';
 import { Text } from './Text';
 import type { Tone } from './theme';
@@ -35,52 +35,94 @@ export function useToast(): ToastControls {
   return controls;
 }
 
+interface Layers {
+  toasts: Shown[];
+  /** The window in front. Toasts are drawn there, because a window covers everything that is not in it. */
+  front: object | undefined;
+  enter: (layer: object) => () => void;
+  /** Toasts that have faded in already: they do not do so again in another window. */
+  seen: Set<number>;
+}
+
+const LayersContext = createContext<Layers | null>(null);
+
 export function ToastHost({ position, children }: { position: 'top' | 'bottom'; children?: ReactNode }) {
-  const { insets } = useUI();
   const [toasts, setToasts] = useState<Shown[]>([]);
+  const [layers, setLayers] = useState<object[]>([]);
   const count = useRef(0);
-  const controls = useMemo<ToastControls>(
-    () => ({
+  const timers = useRef(new Map<number, number>()).current;
+  const seen = useRef(new Set<number>()).current;
+  const reading = useRef(false);
+  reading.current = useScreenReader();
+  useEffect(() => () => timers.forEach((timer) => clearTimeout(timer)), [timers]);
+  const controls = useMemo<ToastControls>(() => {
+    const dismiss = (id?: number) => {
+      for (const [key, timer] of timers) if (id === undefined || id === key) {
+        clearTimeout(timer);
+        timers.delete(key);
+      }
+      setToasts((all) => (id === undefined ? [] : all.filter((toast) => toast.id !== id)));
+    };
+    return {
+      dismiss,
       show(given) {
         const toast = typeof given === 'string' ? { message: given } : given;
         const id = (count.current += 1);
         setToasts((all) => [...all, { ...toast, id }].slice(-MOST));
+        // Someone who listens needs longer to get to the button than a toast lasts.
+        const time = toast.action && reading.current ? 0 : (toast.duration ?? (toast.action ? 7000 : 4000));
+        if (time) timers.set(id, setTimeout(() => dismiss(id), time));
         if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility([toast.title, toast.message].filter(Boolean).join('. '));
         return id;
       },
-      dismiss: (id) => setToasts((all) => (id === undefined ? [] : all.filter((toast) => toast.id !== id))),
-    }),
-    [],
-  );
+    };
+  }, [timers]);
+  const enter = useCallback((layer: object) => {
+    setLayers((all) => [...all, layer]);
+    return () => setLayers((all) => all.filter((other) => other !== layer));
+  }, []);
+  const shared = useMemo<Layers>(() => ({ toasts, front: layers[layers.length - 1], enter, seen }), [toasts, layers, enter, seen]);
   return (
     <ToastContext.Provider value={controls}>
-      {children}
-      {toasts.length ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', start: 0, end: 0, [position]: insets[position] + 8, alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
-          {toasts.map((toast) => <Toast key={toast.id} {...toast} close={() => controls.dismiss(toast.id)} />)}
-        </View>
-      ) : null}
+      <LayersContext.Provider value={shared}>
+        {children}
+        {layers.length ? null : <Stack position={position} />}
+      </LayersContext.Provider>
     </ToastContext.Provider>
   );
 }
 
-function Toast({ title, message, tone = 'neutral', duration, action, close }: Shown & { close: () => void }) {
+/** Shows toasts in a `Modal` of your own while it is open. Dialogs, sheets and menus have it already. */
+export function ToastViewport({ position = 'top' }: { position?: 'top' | 'bottom' }) {
+  const layers = useContext(LayersContext);
+  const layer = useRef({}).current;
+  const enter = layers?.enter;
+  useEffect(() => enter?.(layer), [enter, layer]);
+  return layers?.front === layer ? <Stack position={position} /> : null;
+}
+
+function Stack({ position }: { position: 'top' | 'bottom' }) {
+  const { insets } = useUI();
+  const { dismiss } = useContext(ToastContext)!;
+  const { toasts, seen } = useContext(LayersContext)!;
+  // The keyboard would cover them at the bottom.
+  const side = useKeyboardOpen() ? 'top' : position;
+  if (!toasts.length) return null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', start: 0, end: 0, [side]: insets[side] + 8, alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
+      {toasts.map((toast) => <Toast key={toast.id} {...toast} seen={seen} close={() => dismiss(toast.id)} />)}
+    </View>
+  );
+}
+
+function Toast({ id, title, message, tone = 'neutral', action, seen, close }: Shown & { seen: Set<number>; close: () => void }) {
   const { theme: { colors, radius, tones }, labels } = useUI();
   const still = useReducedMotion();
-  const reading = useScreenReader();
-  const opacity = useRef(new Animated.Value(0)).current;
-  const latest = useRef(close);
-  latest.current = close;
-  // Someone who listens needs longer to get to the button than a toast lasts.
-  const time = action && reading ? 0 : (duration ?? (action ? 7000 : 4000));
+  const opacity = useRef(new Animated.Value(seen.has(id) ? 1 : 0)).current;
   useEffect(() => {
+    seen.add(id);
     Animated.timing(opacity, { toValue: 1, duration: still ? 0 : 180, useNativeDriver: true }).start();
-  }, [opacity, still]);
-  useEffect(() => {
-    if (!time) return;
-    const timer = setTimeout(() => latest.current(), time);
-    return () => clearTimeout(timer);
-  }, [time]);
+  }, [id, opacity, seen, still]);
   return (
     <Animated.View
       accessibilityLiveRegion="polite"

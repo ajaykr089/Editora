@@ -17,6 +17,7 @@ const said = [];
 let back;
 let dismissed;
 let drags = [];
+const keyboard = {};
 const flat = (style) => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
 const box = (type, tag = 'div') => ({ children, style, onPress, disabled, pointerEvents, ...props }) => {
   const state = props.accessibilityState ?? {};
@@ -33,7 +34,8 @@ class Value {
   interpolate() { return this; }
 }
 const timing = (value, { toValue }) => ({ start(done) { this.timer = setTimeout(() => { value.setValue(toValue); done?.({ finished: true }); }, 5); }, stop() { clearTimeout(this.timer); } });
-const listen = (name) => () => ({ remove() {} });
+const system = {};
+const listen = () => (event, handler) => { system[event] = handler; return { remove() {} }; };
 const native = {
   Platform: { OS: 'android' }, I18nManager: { isRTL: false },
   StyleSheet: { create: (styles) => styles, hairlineWidth: 1, absoluteFill: { position: 'absolute' } },
@@ -49,15 +51,19 @@ const native = {
   TextInput: React.forwardRef(({ value, onChangeText, accessibilityLabel, accessibilityHint, editable, secureTextEntry, onFocus, onBlur }, ref) =>
     h('input', { ref, value, readOnly: !onChangeText, 'aria-label': accessibilityLabel, 'aria-description': accessibilityHint, disabled: !editable, type: secureTextEntry ? 'password' : 'text', onFocus, onBlur, onChange: (event) => onChangeText?.(event.target.value) })),
   Image: ({ source, onError }) => h('img', { src: source.uri, onError }),
-  useColorScheme: () => phone.scheme, useWindowDimensions: () => ({ width: 390, height: 800 }),
+  Keyboard: { isVisible: () => false, addListener: (event, handler) => { keyboard[event] = handler; return { remove() {} }; } },
+  useColorScheme: () => phone.scheme, useWindowDimensions: () => ({ width: 390, height: 800, fontScale: 1 }),
 };
 for (const name of ['View', 'Pressable', 'ScrollView', 'KeyboardAvoidingView', 'ActivityIndicator', 'Switch']) native[name] = box(name);
 native.Text = box('Text', 'span');
+const Scroll = native.ScrollView;
+native.ScrollView = React.forwardRef((props, ref) => (React.useImperativeHandle(ref, () => ({ scrollTo() {} })), Scroll(props)));
 const load = Module._load;
 Module._load = function (request, ...rest) {
   return request === 'react-native' ? native : load.call(this, request, ...rest);
 };
 const ui = require(join(__dirname, '..'));
+const date = require(join(__dirname, '../dist/cjs/date.js'));
 const { contrast } = require(join(__dirname, '../dist/cjs/color.js'));
 
 let root;
@@ -280,7 +286,7 @@ test('toasts: shown, closed, at most three, and gone after their time', async ()
   assert.ok(!page.textContent.includes('one') && /two.*three.*four/.test(page.textContent));
   await settle(70);
   assert.ok(!page.textContent.includes('four'));
-  phone.reader = true;
+  await act(async () => system.screenReaderChanged(true));
   await act(async () => { toast.show({ message: 'five', duration: 40, action: { label: 'Undo', onPress: () => log.push('undo') } }); });
   await settle(70);
   assert.match(page.textContent, /five/, 'an action waits for someone who listens');
@@ -320,4 +326,147 @@ test('list items, alerts and progress', async () => {
   assert.deepEqual(log, ['row', 'alert']);
   assert.match(page.textContent, /Version0/);
   assert.deepEqual([find('progressbar', 'Upload').dataset.value, find('progressbar', 'None').dataset.value], ['100', '0']);
+});
+
+test('toasts are drawn in the window in front, and keep their time', async (t) => {
+  // A clock of its own: on a busy computer drawing takes longer than a toast is shown.
+  let now = 0;
+  const due = new Map();
+  t.mock.method(globalThis, 'setTimeout', (run, time = 0) => { const id = {}; due.set(id, { run, at: now + time }); return id; });
+  t.mock.method(globalThis, 'clearTimeout', (id) => { due.delete(id); });
+  const pass = (time) => act(async () => {
+    now += time;
+    for (const [id, { run, at }] of [...due]) if (at <= now && due.delete(id)) run();
+  });
+  const draw = async (element) => {
+    root ??= createRoot(page);
+    await act(async () => root.render(element));
+    await pass(25);
+  };
+  let toast;
+  const Use = () => ((toast = ui.useToast()), null);
+  const app = (sheet, dialog) => h(ui.UIProvider, null, h(Use), h(ui.Sheet, { visible: sheet, title: 'Sheet', onClose() {} }), h(ui.Dialog, { visible: dialog, title: 'Dialog', onClose() {}, actions: [] }));
+  const windows = () => all('main').map((node) => node.textContent.includes('Saved'));
+  await draw(app(false, false));
+  await act(async () => { toast.show({ message: 'Saved', duration: 1000 }); });
+  assert.ok(page.textContent.includes('Saved'));
+  await pass(300);
+  await draw(app(true, false));
+  assert.deepEqual(windows(), [true]);
+  await pass(300);
+  await draw(app(true, true));
+  assert.deepEqual(windows(), [false, true]);
+  assert.equal(page.textContent.split('Saved').length, 2, 'once only');
+  await draw(app(true, false));
+  assert.deepEqual(windows(), [true]);
+  await draw(app(false, false));
+  assert.ok(page.textContent.includes('Saved'));
+  await pass(290);
+  assert.ok(page.textContent.includes('Saved'), 'a new window does not start the time again, nor cut it short');
+  await pass(20);
+  assert.ok(!page.textContent.includes('Saved'));
+});
+
+test('a toast is not under the keyboard', async () => {
+  let toast;
+  const Use = () => ((toast = ui.useToast()), null);
+  await show(h(ui.UIProvider, { insets: { top: 50, bottom: 30 } }, h(Use)));
+  await act(async () => { toast.show({ message: 'Saved', duration: 0 }); });
+  const place = () => JSON.parse(all('[data-type=View]').find((node) => JSON.parse(node.dataset.look).position === 'absolute').dataset.look);
+  assert.equal(place().bottom, 38);
+  await act(async () => keyboard.keyboardDidShow());
+  assert.deepEqual([place().top, place().bottom], [58, undefined]);
+});
+
+test('select several: in the order of the options, open until done', async () => {
+  const log = [];
+  const options = ['a', 'b', 'c'].map((value) => ({ value, label: value.toUpperCase() }));
+  await show(h(Kept, { of: ui.Select, multiple: true, first: ['c'], log, label: 'Tags', placeholder: 'None', options }));
+  await press('combobox', 'Tags');
+  await press('checkbox', 'A');
+  await press('checkbox', 'C');
+  assert.deepEqual(log, [['a', 'c'], ['a']]);
+  await press('checkbox', 'B');
+  assert.equal(find('combobox', 'Tags').dataset.value, 'A, B');
+  await press('button', 'Done');
+  assert.equal(page.querySelector('main'), null);
+});
+
+test('days: valid ones only, leap years, and the week of the region', () => {
+  assert.deepEqual(date.parseDay('2024-02-29'), { year: 2024, month: 2, day: 29 });
+  for (const wrong of ['2023-02-29', '2024-13-01', '2024-00-10', '24-01-01', '', null, 'x']) assert.equal(date.parseDay(wrong), null);
+  assert.deepEqual([date.daysIn(2024, 2), date.daysIn(2100, 2), date.daysIn(2026, 12), date.daysIn(50, 1)], [29, 28, 31, 31]);
+  assert.deepEqual([date.parseTime('09:05'), date.parseTime('23:59:10'), date.parseTime('24:00'), date.parseTime('9:05')], [[9, 5], [23, 59], null, null]);
+  assert.deepEqual(['en-US', 'de-DE', 'ar-EG', 'pt-BR', 'zh-Hant-TW', 'he', 'fr', 'en-GB'].map(date.firstWeekday), [0, 1, 6, 0, 0, 0, 1, 1]);
+});
+
+test('every day of 60 months is under its weekday', async () => {
+  for (const weekStartsOn of [0, 1, 6]) for (let month = 1; month <= 20; month += 1) {
+    const iso = date.toISO({ year: 2024 + Math.floor((month - 1) / 12), month: ((month - 1) % 12) + 1, day: 1 });
+    await act(async () => { root ??= createRoot(page); root.render(h(ui.UIProvider, { locale: 'en-GB', weekStartsOn }, h(ui.Calendar, { key: iso, value: iso, onChange() {} }))); });
+    const first = all('[role=button]').find((node) => node.getAttribute('aria-selected') === 'true');
+    const column = Array.from(first.parentNode.children).indexOf(first) % 7;
+    const heads = Array.from(first.parentNode.children).slice(0, 7).map((node) => node.firstChild.getAttribute('aria-label'));
+    assert.equal(heads[column], new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(new Date(`${iso}T12:00`)));
+  }
+});
+
+const long = (iso) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${iso}T12:00`));
+test('date picker: months, years, limits, and clearing', async () => {
+  const log = [];
+  const picker = (props) => h(ui.UIProvider, { locale: 'en-GB' }, h(Kept, { of: ui.DatePicker, log, label: 'Birthday', placeholder: 'Choose', ...props }));
+  await show(picker({ first: '2024-02-28', min: '2023-12-10', max: '2024-03-20', clearable: true, isDisabled: (day) => day === '2024-03-05' }));
+  assert.equal(find('combobox', 'Birthday').dataset.value, '28 February 2024');
+  await press('combobox', 'Birthday');
+  await press('button', 'Next month');
+  assert.equal(find('button', 'Next month').getAttribute('aria-disabled'), 'true');
+  await press('button', long('2024-03-05'));
+  await press('button', long('2024-03-21'));
+  assert.deepEqual(log, []);
+  await press('button', 'March 2024, Choose a year');
+  assert.deepEqual(all('[role=radio]').map(nameOf), ['2023', '2024']);
+  await press('radio', '2023');
+  assert.equal(find('button', 'Previous month').getAttribute('aria-disabled'), 'true');
+  await press('button', 'December 2023, Choose a year');
+  await press('radio', '2024');
+  await press('button', long('2024-03-20'));
+  assert.deepEqual(log, ['2024-03-20']);
+  assert.equal(page.querySelector('main'), null);
+  await press('combobox', 'Birthday');
+  await press('button', 'Clear');
+  assert.deepEqual(log, ['2024-03-20', null]);
+  assert.equal(find('combobox', 'Birthday').dataset.value, 'Choose');
+});
+
+test('the calendar is Gregorian in every language', async () => {
+  for (const [locale, year] of [['th-TH', /2024/], ['fa-IR', /[۲2][۰0][۲2][۴4]/], ['ja-JP', /2024/], ['ar-SA', /[٢2][٠0][٢2][٤4]/]]) {
+    await show(h(ui.UIProvider, { locale }, h(ui.Calendar, { value: '2024-02-28', onChange() {} })));
+    assert.match(page.textContent, year, locale);
+    assert.equal(all('[role=button]').length, 3 + 29, locale);
+  }
+});
+
+test('time picker: steps, a value between them, and limits', async () => {
+  const log = [];
+  await show(h(ui.UIProvider, { locale: 'en-US' }, h(Kept, { of: ui.TimePicker, first: '14:07', log, label: 'Start', step: 15, min: '09:30', max: '17:00' })));
+  assert.match(find('combobox', 'Start').dataset.value, /^2:07\sPM$/);
+  await press('combobox', 'Start');
+  const minutes = () => all('[role=radio]').map(nameOf).filter((name) => name.startsWith('Minute'));
+  assert.deepEqual(minutes(), ['Minute: 00', 'Minute: 07', 'Minute: 15', 'Minute: 30', 'Minute: 45']);
+  await press('button', 'Done');
+  assert.deepEqual(log, [], 'nothing changed');
+  await press('combobox', 'Start');
+  const hour = (text) => all('[role=radio]').find((node) => nameOf(node).replace(/\s/g, ' ') === `Hour: ${text}`);
+  assert.equal(hour('8 AM').getAttribute('aria-disabled'), 'true');
+  await act(async () => hour('9 AM').click());
+  assert.equal(find('radio', 'Minute: 30').getAttribute('aria-checked'), 'true', 'the first possible minute');
+  assert.equal(find('radio', 'Minute: 15').getAttribute('aria-disabled'), 'true');
+  await press('radio', 'Minute: 45');
+  await press('button', 'Done');
+  assert.deepEqual(log, ['09:45']);
+});
+
+test('colors and fonts for navigation', () => {
+  const theme = ui.toNavigationTheme(ui.createTheme('dark', { colors: { primary: '#ffc53d' }, fonts: { bold: 'Inter_700Bold' } }));
+  assert.deepEqual([theme.dark, theme.colors.background, theme.fonts.regular, theme.fonts.bold], [true, '#111827', { fontFamily: 'sans-serif', fontWeight: '400' }, { fontFamily: 'Inter_700Bold', fontWeight: 'normal' }]);
 });

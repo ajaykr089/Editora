@@ -2,13 +2,13 @@
 
 A small UI kit for React Native and Expo: the parts most screens need, with one theme.
 
-- 21 components and toasts, about 12 KB compressed, and nothing to install besides React Native
+- 24 components and toasts, about 18 KB compressed, and nothing to install besides React Native
 - Light and dark, following the phone
 - Give it your brand color: text on it, tints and borders are worked out so that they can be read
 - Labels, roles and states for VoiceOver and TalkBack, large touch areas, and less motion when the phone asks for it
 - Right-to-left layout, and every word can be translated
 
-Names, variants and tones follow [`@editora/ui-react`](../ui-react/README.md), the kit for the web. The components are made for phones: a select opens a sheet, and so does a menu.
+Names, variants and tones follow [`@editora/ui-react`](../ui-react/README.md), the kit for the web. The components are made for phones: a select opens a sheet, and so do a menu and a calendar.
 
 ## Install
 
@@ -61,7 +61,9 @@ function Profile() {
 | `mode` | `'system'` | `'light'`, `'dark'` or `'system'` |
 | `theme` | | `colors`, `radius` and `fonts` |
 | `darkTheme` | | What is different in dark mode, on top of `theme` |
-| `labels` | English | `close`, `search`, `noResults`, `show`, `hide`, `loading`, `required` |
+| `labels` | English | `close`, `search`, `noResults`, `show`, `hide`, `loading`, `required`, `done`, `clear`, `previousMonth`, `nextMonth`, `chooseYear`, `hour`, `minute` |
+| `locale` | the phone's | For dates and times, such as `'de-AT'` |
+| `weekStartsOn` | by region | `0` is Sunday, `1` Monday, `6` Saturday |
 | `insets` | usual values | `{ top, bottom }` |
 | `toastPosition` | `'bottom'` | or `'top'` |
 
@@ -85,7 +87,10 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 | `Checkbox`, `Switch` | `label`, `description`, `checked`, `onChange`; `indeterminate` for a checkbox |
 | `RadioGroup` | `label`, `options`, `value`, `onChange`, `error` |
 | `SegmentedControl` | `options`, `value`, `onChange`, `label` |
-| `Select` | `label`, `options`, `value`, `onChange`, `placeholder`, `searchable`, `error` |
+| `Select` | `label`, `options`, `value`, `onChange`, `multiple`, `placeholder`, `searchable`, `error` |
+| `DatePicker` | `label`, `value`, `onChange`, `min`, `max`, `isDisabled`, `clearable`, `format`, `placeholder`, `error` |
+| `TimePicker` | `label`, `value`, `onChange`, `min`, `max`, `step`, `clearable`, `placeholder`, `error` |
+| `Calendar` | `value`, `onChange`, `min`, `max`, `isDisabled`: the month by itself, for your own screen |
 | `Badge` | `tone`, `variant` |
 | `Avatar` | `name`, `src`, `size`. Shows initials without a picture |
 | `Card` | `onPress` and `label` make it a button |
@@ -137,11 +142,42 @@ A menu runs the action when the menu is gone, so it can open a dialog. After a `
 
 For a `FlatList` in a sheet, set `scroll={false}`.
 
+### Several values
+
+```tsx
+<Select multiple label="Tags" options={options} value={tags} onChange={setTags} />
+```
+
+`value` is a list then, and `onChange` gets the whole list, in the order of the options. The sheet stays open until the person presses Done.
+
+### Dates and times
+
+```tsx
+<DatePicker label="Birthday" value={birthday} onChange={setBirthday} max="2026-12-31" />
+<TimePicker label="Start" value={start} onChange={setStart} step={15} />
+```
+
+A date is text such as `'2026-12-25'` and a time `'14:30'`, as in the kit for the web. They have no time zone, so a birthday stays on its day everywhere. For a moment in time, make a `Date` of both: ``new Date(`${date}T${time}`)``.
+
+### Toasts
+
+Toasts are drawn over dialogs, sheets and menus too. In a `Modal` of your own, put a `<ToastViewport />` at the end.
+
+### Navigation
+
+This package has no navigation: screens, headers and tab bars belong to Expo Router or React Navigation. `toNavigationTheme` gives them the same colors and fonts:
+
+```tsx
+import { ThemeProvider } from '@react-navigation/native';
+
+const theme = useTheme();
+<ThemeProvider value={toNavigationTheme(theme)}>
+```
+
 ## Limits
 
-- Toasts are drawn under open dialogs and sheets, because React Native puts those in a window of their own
-- `Select` chooses one value
-- There are no date pickers, tabs with pages, or navigation: use your navigation library and the pickers of the system
+- Dates are Gregorian, also where another calendar is usual
+- Phones do not tell JavaScript whether the person set a 24-hour clock. Times are written as is usual for the locale; `locale="en-US-u-hc-h23"` gives 24 hours
 
 ## License
 

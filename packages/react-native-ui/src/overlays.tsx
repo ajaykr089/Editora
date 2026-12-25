@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from './Button';
-import { ChoiceRow, Dot, type Option } from './choices';
-import { useReducedMotion, useUI } from './context';
-import { Field, spoken, TextField, type FieldProps } from './Field';
-import { Chevron, Cross, drawIcon, type Icon } from './marks';
+import { Box, ChoiceRow, Dot, Words, type Option } from './choices';
+import { useKeyboardOpen, useReducedMotion, useUI } from './context';
+import { Field, TextField, Trigger, type FieldProps } from './Field';
+import { Cross, drawIcon, type Icon } from './marks';
 import { Heading, Text } from './Text';
 import type { Tone } from './theme';
+import { ToastViewport } from './Toast';
 
 interface OverlayProps {
   visible: boolean;
@@ -24,6 +25,8 @@ function Overlay({ visible, onClose, onClosed, dismissable = true, testID, side,
   const { theme: { colors, radius }, labels, insets } = useUI();
   const { height, width } = useWindowDimensions();
   const still = useReducedMotion();
+  // The keyboard covers the home indicator, so its space is not needed then.
+  const below = useKeyboardOpen() ? 0 : insets.bottom;
   const [shown, setShown] = useState(visible);
   const progress = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.Value(0)).current;
@@ -81,22 +84,23 @@ function Overlay({ visible, onClose, onClosed, dismissable = true, testID, side,
   return (
     <Modal visible={shown} transparent animationType="none" statusBarTranslucent navigationBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={() => close?.()} onDismiss={gone}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: progress }]} />
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, alignItems: 'center', justifyContent: bottom ? 'flex-end' : 'center', paddingTop: insets.top, ...(bottom ? {} : { paddingBottom: insets.bottom }) }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, alignItems: 'center', justifyContent: bottom ? 'flex-end' : 'center', paddingTop: insets.top, ...(bottom ? {} : { paddingBottom: below }) }}>
         <Pressable onPress={close} disabled={!close} accessible={!!close} accessibilityRole="button" accessibilityLabel={labels.close} style={StyleSheet.absoluteFill} />
         <Animated.View
           testID={testID}
-          accessibilityViewIsModal
           onAccessibilityEscape={close}
           style={[
             { flexShrink: 1, backgroundColor: colors.raised, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, transform: [{ translateY: Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }), drag) }] },
             bottom
-              ? { width: '100%', maxWidth: 640, borderTopLeftRadius: radius + 10, borderTopRightRadius: radius + 10, paddingBottom: insets.bottom }
+              ? { width: '100%', maxWidth: 640, borderTopLeftRadius: radius + 10, borderTopRightRadius: radius + 10, paddingBottom: below }
               : { width: Math.min(width - 40, 440), borderRadius: radius + 6, opacity: progress },
           ]}
         >
           {children(dismissable ? handle : {})}
         </Animated.View>
       </KeyboardAvoidingView>
+      {/* Beside a sheet at the bottom, the free place is at the top. */}
+      {shown ? <ToastViewport /> : null}
     </Modal>
   );
 }
@@ -174,84 +178,83 @@ export function Sheet({ title, children, scroll = true, dismissable = true, ...o
   );
 }
 
-export interface SelectProps<T extends string> extends FieldProps {
+interface SelectCommon<T extends string> extends FieldProps {
   /** Needed: it is also the title of the list. */
   label: string;
   options: ReadonlyArray<Option<T>>;
-  value: T | null | undefined;
-  onChange: (value: T) => void;
   placeholder?: string;
   /** A search field above the list. Without a word about it, lists of more than 10 have one. */
   searchable?: boolean;
   testID?: string;
 }
 
+export type SelectProps<T extends string> = SelectCommon<T> &
+  (
+    | { multiple?: false; value: T | null | undefined; onChange: (value: T) => void }
+    /** The values come in the order of the options. */
+    | { multiple: true; value: ReadonlyArray<T>; onChange: (value: T[]) => void }
+  );
+
 /** For searching: no capitals and no accents. */
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export function Select<T extends string>({ options, value, onChange, placeholder = '', searchable = options.length > 10, testID, ...field }: SelectProps<T>) {
-  const { theme: { colors, radius, tones }, labels } = useUI();
+export function Select<T extends string>(props: SelectProps<T>) {
+  const { options, placeholder = '', searchable = options.length > 10, multiple, value, onChange: _, testID, ...field } = props;
+  const { theme: { colors }, labels } = useUI();
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const chosen = options.find((option) => option.value === value);
+  const isOn = (option: Option<T>) => (props.multiple ? props.value.includes(option.value) : option.value === props.value);
   const found = useMemo(() => {
     const words = plain(query).split(/\s+/).filter(Boolean);
     return words.length ? options.filter((option) => words.every((word) => plain(`${option.label} ${option.description ?? ''}`).includes(word))) : options;
   }, [options, query]);
+  const choose = (chosen: Option<T>) => {
+    if (props.multiple) return props.onChange(options.filter((option) => isOn(option) !== (option.value === chosen.value)).map((option) => option.value));
+    setOpen(false);
+    if (chosen.value !== props.value) props.onChange(chosen.value);
+  };
   return (
     <Field {...field}>
-      <Pressable
+      <Trigger
+        field={field}
         testID={testID}
+        text={options.filter(isOn).map((option) => option.label).join(', ')}
+        placeholder={placeholder}
+        open={open}
         onPress={() => {
           setQuery('');
           setOpen(true);
         }}
-        disabled={field.disabled}
-        {...spoken(field, labels)}
-        accessibilityRole="combobox"
-        accessibilityValue={{ text: chosen?.label ?? placeholder }}
-        accessibilityState={{ expanded: open, disabled: !!field.disabled }}
-        style={({ pressed }: { pressed: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius, borderWidth: field.error ? 2 : 1, borderColor: field.error ? tones.danger.text : colors.fieldBorder, backgroundColor: pressed ? colors.fill : colors.background })}
-      >
-        <Text style={{ flex: 1, ...(chosen ? {} : { color: colors.placeholder }) }}>{chosen?.label ?? placeholder}</Text>
-        <Chevron color={colors.mutedText} direction="down" />
-      </Pressable>
+      />
       <Sheet visible={open} onClose={() => setOpen(false)} title={field.label} scroll={false}>
         {/* A steady height while searching, so that the list does not jump. */}
         <View style={{ flexShrink: 1, ...(searchable ? { height: height * 0.6 } : {}) }}>
-          {searchable ? <TextField value={query} onChangeText={setQuery} placeholder={labels.search} accessibilityLabel={labels.search} autoCorrect={false} style={{ paddingHorizontal: 20, paddingBottom: 8 }} /> : null}
+          {searchable ? <TextField value={query} onChangeText={setQuery} placeholder={labels.search} accessibilityLabel={labels.search} autoCorrect={false} autoCapitalize="none" style={{ paddingHorizontal: 20, paddingBottom: 8 }} /> : null}
           <FlatList
             data={found}
+            extraData={value}
             keyExtractor={(option: Option<T>) => option.value}
             keyboardShouldPersistTaps="handled"
-            style={{ flexShrink: 1 }}
+            style={{ flexShrink: 1, ...(searchable ? { flexGrow: 1 } : { flexGrow: 0 }) }}
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12 }}
             ListEmptyComponent={<Text tone="muted" style={{ paddingVertical: 16 }}>{labels.noResults}</Text>}
             renderItem={({ item }: { item: Option<T> }) => (
-              <ChoiceRow
-                label={item.label}
-                description={item.description}
-                disabled={item.disabled}
-                role="radio"
-                checked={item.value === value}
-                onPress={() => {
-                  setOpen(false);
-                  if (item.value !== value) onChange(item.value);
-                }}
-              >
+              <ChoiceRow label={item.label} description={item.description} disabled={item.disabled} role={multiple ? 'checkbox' : 'radio'} checked={isOn(item)} onPress={() => choose(item)}>
                 {(pressed) => (
                   <>
-                    <Dot on={item.value === value} pressed={pressed} />
-                    <View style={{ flex: 1 }}>
-                      <Text>{item.label}</Text>
-                      {item.description ? <Text size="sm" tone="muted">{item.description}</Text> : null}
-                    </View>
+                    {multiple ? <Box on={isOn(item)} pressed={pressed} /> : <Dot on={isOn(item)} pressed={pressed} />}
+                    <Words {...item} />
                   </>
                 )}
               </ChoiceRow>
             )}
           />
+          {multiple ? (
+            <View style={{ paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
+              <Button onPress={() => setOpen(false)}>{labels.done}</Button>
+            </View>
+          ) : null}
         </View>
       </Sheet>
     </Field>

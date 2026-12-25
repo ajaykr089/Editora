@@ -1,5 +1,9 @@
 // The parts of react-native this package uses, so it builds without installing it.
 // Not published: an app type-checks the package against its own copy.
+// Engines that know it.
+declare namespace Intl {
+  interface Locale { weekInfo?: { firstDay: number } }
+}
 declare function setTimeout(run: () => void, after: number): number;
 declare function clearTimeout(timer: number): void;
 
@@ -26,6 +30,7 @@ declare module 'react-native' {
   export const I18nManager: { isRTL: boolean };
   export const Platform: { OS: 'ios' | 'android' | 'web' | 'windows' | 'macos' };
   export const StyleSheet: { create<T>(styles: T): T; hairlineWidth: number; absoluteFill: any };
+  export const Keyboard: { isVisible(): boolean; addListener(event: 'keyboardDidShow' | 'keyboardDidHide', handler: () => void): { remove(): void } };
   export const PanResponder: { create(handlers: Record<string, (event: any, gesture: { dx: number; dy: number; vy: number }) => any>): { panHandlers: object } };
   export const AccessibilityInfo: {
     announceForAccessibility(message: string): void;
@@ -50,5 +55,5 @@ declare module 'react-native' {
   }
   export const Easing: { out(easing: any): any; in(easing: any): any; cubic: any };
   export function useColorScheme(): string | null | undefined;
-  export function useWindowDimensions(): { width: number; height: number };
+  export function useWindowDimensions(): { width: number; height: number; fontScale: number };
 }

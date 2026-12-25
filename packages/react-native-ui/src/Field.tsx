@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, I18nManager, Platform, Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useUI, type UILabels } from './context';
-import { drawIcon, type Icon } from './marks';
+import { Chevron, drawIcon, type Icon } from './marks';
 import { fontOf, Text } from './Text';
 
 export interface FieldProps {
@@ -42,6 +42,36 @@ export function Field({ label, description, error, required, disabled, style, ch
   );
 }
 
+interface TriggerProps {
+  field: FieldProps;
+  /** What is chosen. */
+  text?: string;
+  placeholder: string;
+  open: boolean;
+  onPress: () => void;
+  testID?: string;
+}
+
+/** Looks like a field, and opens a list, a calendar or a clock. */
+export function Trigger({ field, text, placeholder, open, onPress, testID }: TriggerProps) {
+  const { theme: { colors, radius, tones }, labels } = useUI();
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={field.disabled}
+      {...spoken(field, labels)}
+      accessibilityRole="combobox"
+      accessibilityValue={{ text: text || placeholder }}
+      accessibilityState={{ expanded: open, disabled: !!field.disabled }}
+      style={({ pressed }: { pressed: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: field.error ? 11 : 12, paddingVertical: field.error ? 7 : 8, borderRadius: radius, borderWidth: field.error ? 2 : 1, borderColor: field.error ? tones.danger.text : colors.fieldBorder, backgroundColor: pressed ? colors.fill : colors.background })}
+    >
+      <Text style={{ flex: 1, ...(text ? {} : { color: colors.placeholder }) }}>{text || placeholder}</Text>
+      <Chevron color={colors.mutedText} direction="down" />
+    </Pressable>
+  );
+}
+
 export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable'>, FieldProps {
   icon?: Icon;
   /** At the end of the field, such as a unit or a button. */
@@ -56,7 +86,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   const edge = error ? tones.danger.text : focused ? tones.primary.text : colors.fieldBorder;
   return (
     <Field {...{ label, description, error, required, disabled, style }}>
-      <View style={{ flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', gap: 8, minHeight: 48, paddingHorizontal: 11, borderRadius: radius, borderWidth: 1, borderColor: edge, backgroundColor: colors.background, ...(focused || error ? { borderWidth: 2, paddingHorizontal: 10 } : {}) }}>
+      <View style={{ flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', gap: 8, minHeight: 48, paddingHorizontal: 11, paddingVertical: 1, borderRadius: radius, borderWidth: 1, borderColor: edge, backgroundColor: colors.background, ...(focused || error ? { borderWidth: 2, paddingHorizontal: 10, paddingVertical: 0 } : {}) }}>
         {drawIcon(icon, colors.mutedText, 20)}
         <TextInput
           {...spoken({ label, description, error, required }, labels)}
