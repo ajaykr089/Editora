@@ -139,6 +139,97 @@ export const WaveIcon = defineIcon({
 
 The definition has the same shape as in `@editora/icons`, so one file can serve the web and the app. A path without a fill or a stroke is drawn as a line in the icon's color. Set `rtlMirror: true` on an icon that points somewhere.
 
+## Examples
+
+### Tab bar
+
+Expo Router and React Navigation tell the icon which color and size fit:
+
+```tsx
+import { Tabs } from 'expo-router';
+import { HomeIcon } from '@editora/react-native-icons/icons/home';
+import { SettingsIcon } from '@editora/react-native-icons/icons/settings';
+
+export default function TabLayout() {
+  return (
+    <Tabs>
+      <Tabs.Screen
+        name="index"
+        options={{ title: 'Home', tabBarIcon: ({ color, size, focused }) => <HomeIcon color={color} size={size} variant={focused ? 'solid' : 'outline'} /> }}
+      />
+      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} /> }} />
+    </Tabs>
+  );
+}
+```
+
+### A search field
+
+```tsx
+import { useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+import { SearchIcon } from '@editora/react-native-icons/icons/search';
+import { XIcon } from '@editora/react-native-icons/icons/x';
+
+export function SearchField({ onSearch }: { onSearch: (text: string) => void }) {
+  const [text, setText] = useState('');
+  const change = (next: string) => {
+    setText(next);
+    onSearch(next);
+  };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#f4f4f5' }}>
+      <SearchIcon size={20} color="#71717a" />
+      <TextInput style={{ flex: 1, height: 44 }} accessibilityLabel="Search" value={text} onChangeText={change} />
+      {text ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Clear" hitSlop={12} onPress={() => change('')}>
+          <XIcon size={18} color="#71717a" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+```
+
+### A like button
+
+```tsx
+import { useState } from 'react';
+import { Pressable } from 'react-native';
+import { HeartIcon } from '@editora/react-native-icons/icons/heart';
+
+export function LikeButton() {
+  const [liked, setLiked] = useState(false);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Like" accessibilityState={{ selected: liked }} hitSlop={10} onPress={() => setLiked(!liked)}>
+      <HeartIcon variant={liked ? 'solid' : 'outline'} color={liked ? '#e11d48' : '#52525b'} />
+    </Pressable>
+  );
+}
+```
+
+### A list from your server
+
+Only names your app knows become icons. The rest get a fallback:
+
+```tsx
+import { Text, View } from 'react-native';
+import { getIconComponent } from '@editora/react-native-icons';
+import { FileIcon } from '@editora/react-native-icons/icons/file';
+
+export function Categories({ items }: { items: Array<{ id: string; title: string; icon: string }> }) {
+  return items.map(({ id, title, icon }) => {
+    const Picture = getIconComponent(icon) ?? FileIcon;
+    return (
+      <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+        <Picture size={20} />
+        <Text>{title}</Text>
+      </View>
+    );
+  });
+}
+```
+
 ## Differences from `@editora/react-icons`
 
 - The default size is 24, not 15, and the default color is black, because React Native has no `currentColor` to inherit.
@@ -146,6 +237,15 @@ The definition has the same shape as in `@editora/icons`, so one file can serve 
 - `size` is a number.
 - `rotate` always turns clockwise, also on a flipped icon.
 - There is no `registerIcon`: use `defineIcon`.
+
+## Goes well with
+
+- [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer): shows what the editor saved, as native text
+- [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
+- [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one
+- [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui): buttons, fields, sheets, date pickers and toasts
+
+Each works by itself. None of them needs the others.
 
 ## License
 
