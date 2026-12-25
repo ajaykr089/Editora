@@ -1006,6 +1006,19 @@ function hasRenderableContentDeepWithout(marker: HTMLElement, removed: Node): bo
   return hasRenderableContentDeep(clone);
 }
 
+/** Where the character beside `offset` begins or ends. As in browsers, Backspace takes an accent off its letter, but an emoji whole. */
+function characterEdge(text: string, offset: number, direction: 'backward' | 'forward'): number {
+  const forward = direction === 'forward';
+  const rest = forward ? text.slice(offset) : text.slice(0, offset);
+  const Segmenter = (Intl as any).Segmenter;
+  // An emoji is a few of these at most; the whole of a long paragraph would be slow.
+  const near = forward ? rest.slice(0, 64) : rest.slice(-64);
+  const characters: string[] = Segmenter ? Array.from(new Segmenter().segment(near), (part: any) => part.segment) : Array.from(near);
+  let character = forward ? characters[0] : characters[characters.length - 1];
+  if (!forward && !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(character)) character = Array.from(character).pop()!;
+  return forward ? offset + character.length : offset - character.length;
+}
+
 /**
  * The one character (or atomic element) a collapsed Backspace / Delete removes, skipping content that is already
  * deleted. Inline formatting is entered, so one key press never takes a whole bold word.
@@ -1018,11 +1031,11 @@ function edgeDeletableRange(node: Node, direction: 'backward' | 'forward'): Rang
     if (text.length === 0) return null;
     const range = document.createRange();
     if (direction === 'backward') {
-      range.setStart(text, text.length - 1);
+      range.setStart(text, characterEdge(text.data, text.length, direction));
       range.setEnd(text, text.length);
     } else {
       range.setStart(text, 0);
-      range.setEnd(text, 1);
+      range.setEnd(text, characterEdge(text.data, 0, direction));
     }
     return range;
   }
@@ -1053,13 +1066,13 @@ function expandCollapsedDeletionRange(editor: HTMLElement, range: Range, directi
     const textNode = container as Text;
     if (direction === 'backward' && offset > 0) {
       const expanded = range.cloneRange();
-      expanded.setStart(textNode, offset - 1);
+      expanded.setStart(textNode, characterEdge(textNode.data, offset, direction));
       return expanded;
     }
 
     if (direction === 'forward' && offset < textNode.length) {
       const expanded = range.cloneRange();
-      expanded.setEnd(textNode, offset + 1);
+      expanded.setEnd(textNode, characterEdge(textNode.data, offset, direction));
       return expanded;
     }
 
