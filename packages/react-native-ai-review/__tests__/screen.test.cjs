@@ -147,3 +147,32 @@ test('closing the screen stops the model', async () => {
   assert.equal(signal.aborted, true);
   root = createRoot(page);
 });
+
+test('formatting is shown and decided like words', async () => {
+  asked.length = 0;
+  const html = '<p>Cats sleep all day.</p><p>Buy milk, eggs</p>';
+  const answer = '## Cats\n\n**Cats** sleep all day.\n\n1. Buy milk\n2. eggs';
+  const calls = await open({ html, provider: provider(answer) });
+  await press('Headings & lists');
+  assert.match(asked[0].system, /two stars/);
+  assert.match(page.textContent, /Change 1 of 3.*Add a heading: “Cats”/);
+  assert.match(page.textContent, /1\. {2}Buy milk2\. {2}eggs/);
+  await press('Accept');
+  assert.match(page.textContent, /Make “Cats” bold/);
+  await press('Reject');
+  assert.match(page.textContent, /Divide this paragraph into 2/);
+  await press('Accept');
+  await press('Apply 2');
+  assert.deepEqual(calls.applied, [['<h2>Cats</h2><p>Cats sleep all day.</p><ol><li>Buy milk</li><li>eggs</li></ol>', { accepted: 2 }]]);
+});
+
+test('a paragraph that turns into something else says so, and formatting can be ruled out', async () => {
+  await open({ html: '<p>Plan</p>', provider: provider('# Plan'), instruction: 'x', formatting: true });
+  assert.match(page.textContent, /paragraph → large heading/);
+  assert.match(page.textContent, /Turn into a large heading: “Plan”/);
+  await press('Reject');
+  assert.match(page.textContent, /Rejected/);
+  await act(async () => root.unmount());
+  await open({ html: '<p>Plan</p>', provider: provider('Plan'), formatting: false });
+  assert.ok(find('Make shorter') && !find('Headings & lists'));
+});

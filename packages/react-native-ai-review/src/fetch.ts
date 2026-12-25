@@ -66,6 +66,7 @@ export function streamingFetch(url: string, init: PhoneRequest = {}): Promise<un
         ok: request.status >= 200 && request.status < 300,
         status: request.status,
         statusText: request.statusText ?? '',
+        headers: { get: (name: string) => request.getResponseHeader(name) },
         body: {
           getReader: () => ({
             read: () => new Promise<Part>((done, failed) => {

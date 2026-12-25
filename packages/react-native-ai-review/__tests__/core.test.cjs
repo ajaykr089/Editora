@@ -100,6 +100,23 @@ test('an answer that broke off is an error, and nothing is taken for deleted', a
   assert.equal(await accepted('<p>We was home.</p>', 'We were home'), '<p>We were home</p>');
 });
 
+test('a connection that breaks keeps the paragraphs that were finished', async () => {
+  const html = '<p>First one is hear.</p><p>Second one is hear.</p><p>Third one is hear.</p>';
+  const breaking = { id: 'test', async *stream() { yield 'First one is here.\n\nSecond one is here.\n\nThird one.'; throw new Error('The connection was lost before the answer was complete.'); } };
+  for (const formatting of [false, true]) {
+    const session = await review(html, breaking, { formatting });
+    const { error, paragraphs } = session.getSnapshot();
+    assert.deepEqual([error.code, paragraphs.map(({ state }) => state)], ['offline', ['ready', 'ready', 'kept']]);
+    session.acceptAll();
+    assert.equal(session.toHTML(), html.replace('hear', 'here').replace('hear', 'here'));
+  }
+  // When the service says that it is done, a short answer is meant that way.
+  const short = { id: 'test', async *stream(request) { yield 'We went home'; request.onComplete(); } };
+  assert.equal(await accepted('<p>We all went home by train at night.</p>', short), '<p>We went home</p>');
+  const limit = await review('<p>Hi you.</p>', model(new Error('The answer reached the length limit before it was complete.')));
+  assert.equal(limit.getSnapshot().error.code, 'too-long');
+});
+
 test('a long document goes in several requests, and an error keeps what is finished', async () => {
   const html = '<p>First one is hear.</p><p>Second one is hear.</p><p>Third one is hear.</p>';
   const provider = model('First one is here.', Object.assign(new Error('slow down'), { status: 429 }), 'Second one is here.', 'Third one is here.');

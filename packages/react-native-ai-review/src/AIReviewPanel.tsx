@@ -3,10 +3,10 @@ import { AccessibilityInfo, ActivityIndicator, Alert, BackHandler, FlatList, I18
 import { DEFAULT_LABELS, DEFAULT_PRESETS, type AIReviewLabels, type Preset } from './labels';
 import { readParagraphs, type ReviewOptions } from './session';
 import { DARK, LIGHT, type AIReviewColors } from './theme';
-import type { AIReviewError, Paragraph, ReviewChange, ReviewedParagraph } from './types';
+import type { AIReviewError, BlockKind, Paragraph, ReviewChange, ReviewedParagraph, ReviewPart } from './types';
 import { useAIReview } from './useAIReview';
 
-export interface AIReviewPanelProps extends Omit<ReviewOptions, 'instruction' | 'paragraphs'> {
+export interface AIReviewPanelProps extends Omit<ReviewOptions, 'instruction' | 'paragraphs' | 'formatting'> {
   /** The person pressed Apply: the document with the accepted changes. */
   onApply: (html: string, info: { accepted: number }) => void;
   /** The person wants to leave without changing anything. */
@@ -17,6 +17,11 @@ export interface AIReviewPanelProps extends Omit<ReviewOptions, 'instruction' | 
   presets?: readonly Preset[];
   /** `false` leaves out the field for an instruction in the person's own words. */
   customInstruction?: boolean;
+  /**
+   * Whether the model may change formatting: bold, italic, headings, lists and quotes. By default it may for what the
+   * person types, and for presets that say so. `false`: never, and those presets are left out. `true`: always.
+   */
+  formatting?: boolean;
   /** Shown before anything is sent, for example which company reads the text. */
   notice?: string;
   labels?: Partial<Omit<AIReviewLabels, 'errors'>> & { errors?: Partial<AIReviewLabels['errors']> };
@@ -38,8 +43,15 @@ const short = (text: string) => {
   const chars = Array.from(one);
   return chars.length > 60 ? `${chars.slice(0, 59).join('')}…` : one;
 };
-const describe = ({ deleted, inserted }: ReviewChange, labels: AIReviewLabels) =>
-  !deleted.trim() ? labels.insert(short(inserted)) : !inserted.trim() ? labels.remove(short(deleted)) : labels.replace(short(deleted), short(inserted));
+const describe = (change: ReviewChange, labels: AIReviewLabels) => {
+  const { type, deleted, inserted, text = '', block = 'paragraph', on = true, blocks = [] } = change;
+  if (type === 'bold' || type === 'italic') return labels.look(short(text), type, on);
+  if (type === 'block') return labels.turn(short(text), labels.blocks[block]);
+  if (type === 'add') return labels.add(short(inserted), labels.blocks[block]);
+  if (type === 'split') return labels.split(blocks.length);
+  return !deleted.trim() ? labels.insert(short(inserted)) : !inserted.trim() ? labels.remove(short(deleted)) : labels.replace(short(deleted), short(inserted));
+};
+const tagOf = (block: BlockKind, tag = 'p') => (block.startsWith('heading') ? `h${block[7]}` : /^(th|summary|dt|dd)$/.test(tag) ? tag : 'p');
 
 function Button({ children, label, onPress, colors, kind = 'plain', disabled }: { children: ReactNode; label?: string; onPress: () => void; colors: AIReviewColors; kind?: 'plain' | 'filled' | 'outline'; disabled?: boolean }) {
   return (
@@ -64,41 +76,52 @@ function Button({ children, label, onPress, colors, kind = 'plain', disabled }: 
   );
 }
 
-const ReviewedText = memo(function ReviewedText({ paragraph, decisions, current, onPress, colors }: { paragraph: ReviewedParagraph; decisions: ReadonlyMap<string, ReviewChange>; current: string | undefined; onPress: (id: string) => void; colors: AIReviewColors }) {
-  const list = /^(li|dt|dd)$/.test(paragraph.tag);
+interface LineProps {
+  parts: ReviewPart[];
+  block: BlockKind;
+  tag?: string;
+  /** Of a numbered item. */
+  number: number;
+  rtl: boolean;
+  muted?: boolean;
+  decisions: ReadonlyMap<string, ReviewChange>;
+  current: string | undefined;
+  onPress: (id: string) => void;
+  colors: AIReviewColors;
+}
+
+/** One paragraph, heading or list item. */
+function Line({ parts, block, tag, number, rtl, muted, decisions, current, onPress, colors }: LineProps) {
+  const look = looks(tagOf(block, tag));
+  const list = block === 'bullet' || block === 'number' || tag === 'dt' || tag === 'dd';
   const text = (
-    <Text
-      style={[
-        looks(paragraph.tag),
-        { color: paragraph.state === 'waiting' || paragraph.state === 'kept' ? colors.mutedText : colors.text, writingDirection: paragraph.rtl ? 'rtl' : 'auto' },
-        paragraph.rtl && RIGHT,
-        list && styles.grow,
-      ]}
-    >
-      {paragraph.parts.map((part, index) => {
-        if (part.type === 'same') return part.text;
+    <Text style={[look, { color: muted ? colors.mutedText : colors.text, writingDirection: rtl ? 'rtl' : 'auto' }, rtl && RIGHT, (list || block === 'quote') && styles.grow]}>
+      {parts.map((part, index) => {
         const id = part.change;
+        const style = [part.bold && styles.bold, part.italic && styles.italic];
+        if (part.type === 'same') return part.bold || part.italic ? <Text key={index} style={style}>{part.text}</Text> : part.text;
         const decision = id ? decisions.get(id)?.decision : undefined;
         const chosen = id !== undefined && id === current;
         // Once decided, only what stays is shown, unless the change is looked at again.
-        if (!chosen && (part.type === 'deleted' ? decision === 'accepted' : decision === 'rejected')) return null;
+        if (!chosen && (part.type === 'deleted' ? decision === 'accepted' : part.type === 'inserted' && decision === 'rejected')) return null;
         const decided = !chosen && decision !== undefined && decision !== 'pending';
         const removed = part.type === 'deleted';
+        const isLook = part.type === 'formatted';
         return (
           <Text
             key={index}
             onPress={id ? () => onPress(id) : undefined}
             suppressHighlighting
-            style={
+            style={[
+              style,
               decided
                 ? { backgroundColor: colors.surface }
                 : {
-                    color: removed ? colors.deletedText : colors.insertedText,
+                    color: chosen || isLook ? colors.text : removed ? colors.deletedText : colors.insertedText,
                     backgroundColor: chosen ? colors.currentBackground : removed ? colors.deletedBackground : colors.insertedBackground,
-                    textDecorationLine: removed ? 'line-through' : 'underline',
-                    ...(chosen ? { color: colors.text } : {}),
-                  }
-            }
+                    textDecorationLine: isLook ? 'none' : removed ? 'line-through' : 'underline',
+                  },
+            ]}
           >
             {part.text}
           </Text>
@@ -106,11 +129,54 @@ const ReviewedText = memo(function ReviewedText({ paragraph, decisions, current,
       })}
     </Text>
   );
+  if (block === 'quote') return <View style={[styles.paragraph, styles.quote, rtl ? styles.quoteEnd : styles.quoteStart, { borderColor: colors.border }]}>{text}</View>;
   if (!list) return <View style={styles.paragraph}>{text}</View>;
   return (
-    <View style={[styles.paragraph, styles.row, paragraph.rtl && styles.reversed]}>
-      <Text accessible={false} importantForAccessibility="no" style={[looks('li'), { color: colors.mutedText }]}>{'•  '}</Text>
+    <View style={[styles.paragraph, styles.row, styles.item, rtl && styles.reversed]}>
+      <Text accessible={false} importantForAccessibility="no" style={[looks('li'), { color: colors.mutedText }]}>{block === 'number' ? `${number}.  ` : '•  '}</Text>
       {text}
+    </View>
+  );
+}
+
+/** What a paragraph is on the screen: what it would become, until that is rejected. */
+const blockOf = ({ block, turns }: ReviewedParagraph, decisions: ReadonlyMap<string, ReviewChange>) => (turns && decisions.get(turns.change)?.decision !== 'rejected' ? turns.block : block);
+
+/** The number each paragraph starts to count from. */
+function numbersOf(paragraphs: ReviewedParagraph[], decisions: ReadonlyMap<string, ReviewChange>): number[] {
+  let last = 0;
+  const shown = (change: string) => decisions.get(change)?.decision !== 'rejected';
+  return paragraphs.map((paragraph) => {
+    const from = last;
+    const split = paragraph.after?.find(({ change }) => decisions.get(change)?.type === 'split');
+    const own = split && decisions.get(split.change)?.decision === 'accepted' ? [] : [blockOf(paragraph, decisions)];
+    const all = [...(paragraph.before ?? []).filter(({ change }) => shown(change)).map(({ block }) => block), ...own, ...(paragraph.after ?? []).filter(({ change }) => shown(change)).map(({ block }) => block)];
+    for (const block of all) last = block === 'number' ? last + 1 : 0;
+    return from;
+  });
+}
+
+const ReviewedText = memo(function ReviewedText({ paragraph, from, decisions, current, onPress, colors, labels }: { paragraph: ReviewedParagraph; from: number; decisions: ReadonlyMap<string, ReviewChange>; current: string | undefined; onPress: (id: string) => void; colors: AIReviewColors; labels: AIReviewLabels }) {
+  const { before = [], after = [], turns, rtl } = paragraph;
+  const shared = { rtl, decisions, current, onPress, colors };
+  const decisionOf = (change: string) => (change === current ? 'pending' : decisions.get(change)?.decision);
+  let number = from;
+  const count = (block: BlockKind) => (number = block === 'number' ? number + 1 : 0);
+  const added = (blocks: typeof before) =>
+    blocks.map(({ change, block, parts }, index) => (decisionOf(change) === 'rejected' ? null : <Line key={index} {...shared} parts={parts} block={block} number={count(block)} />));
+  const block = blockOf(paragraph, decisions);
+  const gone = paragraph.parts.every((part) => part.type === 'deleted' && part.change !== undefined && decisionOf(part.change) === 'accepted');
+  const turn = turns ? decisionOf(turns.change) : undefined;
+  return (
+    <View>
+      {added(before)}
+      {turns && turn === 'pending' ? (
+        <Text onPress={() => onPress(turns.change)} style={[styles.small, styles.turn, { color: colors.text, backgroundColor: turns.change === current ? colors.currentBackground : colors.insertedBackground }]}>
+          {`${labels.blocks[paragraph.block]} → ${labels.blocks[turns.block]}`}
+        </Text>
+      ) : null}
+      {gone ? null : <Line {...shared} parts={paragraph.parts} block={block} tag={paragraph.tag} number={count(block)} muted={paragraph.state === 'waiting' || paragraph.state === 'kept'} />}
+      {added(after)}
     </View>
   );
 });
@@ -139,7 +205,7 @@ const Choice = memo(function Choice({ paragraph, chosen, onToggle, colors }: { p
  * fills the space it is given. `AIReviewModal` is the same over the whole screen.
  */
 export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ leaveRef?: MutableRefObject<(() => void) | null> }) {
-  const { html, onApply, onClose, presets = DEFAULT_PRESETS, customInstruction = true, notice, insets } = props;
+  const { html, onApply, onClose, presets = DEFAULT_PRESETS, customInstruction = true, formatting, notice, insets } = props;
   const phone = useColorScheme();
   const dark = props.colorScheme === 'dark' || (props.colorScheme !== 'light' && phone === 'dark');
   const colors = useMemo(() => ({ ...(dark ? DARK : LIGHT), ...props.colors }), [dark, props.colors]);
@@ -154,14 +220,14 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
 
   const latest = useRef(props);
   latest.current = props;
-  const ask = useCallback((instruction: string, paragraphs?: number[]) => {
+  const ask = useCallback((instruction: string, paragraphs?: number[], formats = false) => {
     const { provider, context, guidelines, model, temperature, maxTokens, requestLength, timeout, html: document } = latest.current;
     setChosen(undefined);
-    start({ html: document, provider, instruction, paragraphs, context, guidelines, model, temperature, maxTokens, requestLength, timeout });
+    start({ html: document, provider, instruction, paragraphs, formatting: latest.current.formatting ?? formats, context, guidelines, model, temperature, maxTokens, requestLength, timeout });
   }, [start]);
-  const askFor = (instruction: string) => {
+  const askFor = (instruction: string, formats?: boolean) => {
     const paragraphs = all.filter(({ index }) => !left.has(index)).map(({ index }) => index);
-    if (instruction.trim() && paragraphs.length) ask(instruction.trim(), paragraphs);
+    if (instruction.trim() && paragraphs.length) ask(instruction.trim(), paragraphs, formats);
   };
 
   const given = props.instruction;
@@ -173,6 +239,7 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
   const error = snapshot?.error;
   const changes = useMemo(() => snapshot?.changes ?? [], [snapshot]);
   const decisions = useMemo(() => new Map(changes.map((change) => [change.id, change])), [changes]);
+  const numbers = useMemo(() => numbersOf(snapshot?.paragraphs ?? [], decisions), [snapshot, decisions]);
   const accepted = changes.filter((change) => change.decision === 'accepted').length;
   const pending = changes.filter((change) => change.decision === 'pending');
   const current = (chosen !== undefined && decisions.get(chosen)) || pending[0] || changes[0];
@@ -277,15 +344,15 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
                       accessibilityLabel={labels.placeholder}
                       returnKeyType="go"
                       maxLength={2000}
-                      onSubmitEditing={() => askFor(typed)}
+                      onSubmitEditing={() => askFor(typed, true)}
                       style={[styles.input, { color: colors.text, borderColor: colors.mutedText }]}
                     />
-                    <Button colors={colors} kind="filled" disabled={!typed.trim() || !count} onPress={() => askFor(typed)}>{labels.ask}</Button>
+                    <Button colors={colors} kind="filled" disabled={!typed.trim() || !count} onPress={() => askFor(typed, true)}>{labels.ask}</Button>
                   </View>
                 ) : null}
                 <View style={styles.presets}>
-                  {presets.map((preset) => (
-                    <Button key={preset.id} colors={colors} kind="outline" disabled={!count} onPress={() => askFor(preset.instruction)}>{preset.label}</Button>
+                  {presets.filter((preset) => formatting !== false || !preset.formatting).map((preset) => (
+                    <Button key={preset.id} colors={colors} kind="outline" disabled={!count} onPress={() => askFor(preset.instruction, preset.formatting)}>{preset.label}</Button>
                   ))}
                 </View>
                 {all.length > 1 ? (
@@ -314,8 +381,8 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
         extraData={current}
         keyExtractor={(paragraph: ReviewedParagraph) => String(paragraph.index)}
         contentContainerStyle={{ padding: 16 }}
-        renderItem={({ item }: { item: ReviewedParagraph }) => (
-          <ReviewedText paragraph={item} decisions={decisions} current={status === 'ready' && current?.paragraph === item.index ? current.id : undefined} onPress={setChosen} colors={colors} />
+        renderItem={({ item, index }: { item: ReviewedParagraph; index: number }) => (
+          <ReviewedText paragraph={item} from={numbers[index] ?? 0} labels={labels} decisions={decisions} current={status === 'ready' && current?.paragraph === item.index ? current.id : undefined} onPress={setChosen} colors={colors} />
         )}
         onScrollToIndexFailed={({ index, averageItemLength }: { index: number; averageItemLength: number }) => {
           list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
@@ -389,6 +456,13 @@ const styles = StyleSheet.create({
   small: { fontSize: 14, lineHeight: 20 },
   strong: { fontSize: 16, fontWeight: '600' },
   notice: { marginBottom: 14 },
+  bold: { fontWeight: '700' },
+  italic: { fontStyle: 'italic' },
+  item: { alignItems: 'flex-start' },
+  quote: { flexDirection: 'row' },
+  quoteStart: { borderLeftWidth: 3, paddingLeft: 12 },
+  quoteEnd: { borderRightWidth: 3, paddingRight: 12 },
+  turn: { alignSelf: 'flex-start', paddingHorizontal: 6, borderRadius: 4, marginBottom: 4 },
   input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

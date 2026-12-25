@@ -1,5 +1,5 @@
 import { REWRITE_PRESETS } from '../../ai-review/src/core/prompt';
-import type { AIReviewErrorCode } from './types';
+import type { AIReviewErrorCode, BlockKind } from './types';
 
 export interface Preset {
   id: string;
@@ -7,10 +7,20 @@ export interface Preset {
   label: string;
   /** What the model is asked to do. */
   instruction: string;
+  /** The model may also change bold and italic, headings, lists and quotes for this. */
+  formatting?: boolean;
 }
 
 /** The choices shown when you give none of your own. */
-export const DEFAULT_PRESETS: Preset[] = REWRITE_PRESETS;
+export const DEFAULT_PRESETS: Preset[] = [
+  ...REWRITE_PRESETS,
+  {
+    id: 'format',
+    label: 'Headings & lists',
+    instruction: 'Make it easy to scan. Add short headings where a new subject begins, turn enumerations into lists, and make a few key terms bold. Keep the wording otherwise.',
+    formatting: true,
+  },
+];
 
 export interface AIReviewLabels {
   title: string;
@@ -41,6 +51,12 @@ export interface AIReviewLabels {
   replace: (before: string, after: string) => string;
   remove: (text: string) => string;
   insert: (text: string) => string;
+  /** Bold or italic, put on or taken off. */
+  look: (text: string, look: 'bold' | 'italic', on: boolean) => string;
+  turn: (text: string, block: string) => string;
+  add: (text: string, block: string) => string;
+  split: (count: number) => string;
+  blocks: Record<BlockKind, string>;
   accepted: string;
   rejected: string;
   skipped: (count: number) => string;
@@ -76,9 +92,25 @@ export const DEFAULT_LABELS: AIReviewLabels = {
   replace: (before, after) => `Replace “${before}” with “${after}”`,
   remove: (text) => `Delete “${text}”`,
   insert: (text) => `Add “${text}”`,
+  look: (text, look, on) => (on ? `Make “${text}” ${look}` : `Make “${text}” not ${look}`),
+  turn: (text, block) => `Turn into a ${block}: “${text}”`,
+  add: (text, block) => `Add a ${block}: “${text}”`,
+  split: (count) => `Divide this paragraph into ${count}`,
+  blocks: {
+    paragraph: 'paragraph',
+    heading1: 'large heading',
+    heading2: 'heading',
+    heading3: 'small heading',
+    heading4: 'small heading',
+    heading5: 'small heading',
+    heading6: 'small heading',
+    bullet: 'list item',
+    number: 'numbered item',
+    quote: 'quote',
+  },
   accepted: 'Accepted',
   rejected: 'Rejected',
-  skipped: (count) => (count === 1 ? '1 change was left out because it would have altered a mention or formula.' : `${count} changes were left out because they would have altered a mention or formula.`),
+  skipped: (count) => (count === 1 ? '1 change was left out: it would have altered a mention, a formula or a layout that has to stay.' : `${count} changes were left out: they would have altered a mention, a formula or a layout that has to stay.`),
   discardTitle: 'Discard the accepted changes?',
   discard: 'Discard',
   keepReviewing: 'Keep reviewing',

@@ -1,9 +1,9 @@
-import type { TextChange } from '../../ai-review/src/core/diff';
 import { buildRewritePrompt, cleanModelOutput } from '../../ai-review/src/core/prompt';
 import { splitBlocks } from '../../ai-review/src/core/review';
 import { align, compare, compareUnfinished } from './compare';
-import { applyEdits, readSource, touchesFixed, type SourceParagraph } from './html';
-import { AIReviewError, type AIProvider, type Decision, type Paragraph, type ReviewChange, type ReviewedParagraph, type ReviewPart, type ReviewSnapshot } from './types';
+import { alignBlocks, buildFormatPrompt, decode, encode, preview, suggest, type Suggestion } from './format';
+import { applyPlans, BOLD, ITALIC, readMarks, readSource, touchesFixed, type NewBlock, type Plan, type SourceParagraph } from './html';
+import { AIReviewError, type AddedParagraph, type AIProvider, type Decision, type Paragraph, type ReviewChange, type ReviewedParagraph, type ReviewPart, type ReviewSnapshot } from './types';
 
 export interface ReviewOptions {
   /** The document. */
@@ -13,6 +13,11 @@ export interface ReviewOptions {
   instruction: string;
   /** Which paragraphs to work on, by their `index` from `readParagraphs`. Default: all. */
   paragraphs?: readonly number[];
+  /**
+   * Whether the model may also change bold and italic, turn paragraphs into headings, lists and quotes, and add new ones.
+   * Without it, it only changes words. Default: false.
+   */
+  formatting?: boolean;
   /** Text the model may read but not change, such as the message that is answered. */
   context?: string;
   /** More rules for the model, such as a house style. */
@@ -32,7 +37,8 @@ interface Item {
   state: ReviewedParagraph['state'];
   /** The new version so far, while it is being written. */
   draft?: string;
-  changes: Array<TextChange & { id: string; decision: Decision }>;
+  suggestion?: Suggestion;
+  changes: ReviewChange[];
   /** The drawn paragraph, until something in it changes. */
   view?: ReviewedParagraph;
 }
@@ -46,7 +52,8 @@ function toError(error: unknown): AIReviewError {
   if (error instanceof AIReviewError) return error;
   const { status, message = 'The request failed.' } = (error ?? {}) as { status?: number; message?: string };
   const code =
-    status === 401 || status === 403 ? 'denied'
+    /length limit/.test(message) ? 'too-long'
+    : status === 401 || status === 403 ? 'denied'
     : status === 429 || status === 503 || status === 529 ? 'busy'
     : status === 413 ? 'too-long'
     : status === undefined && /could not reach|not running|network|connection|offline/i.test(message) ? 'offline'
@@ -82,9 +89,7 @@ export class AIReviewSession {
   getSnapshot = (): ReviewSnapshot => {
     if (!this.snapshot) {
       const paragraphs = this.items.map((item) => (item.view ??= draw(item)));
-      const changes = this.items.flatMap((item) =>
-        item.state === 'ready' ? item.changes.map(({ id, deleted, inserted, decision }): ReviewChange => ({ id, paragraph: item.index, deleted, inserted, decision })) : []
-      );
+      const changes = this.items.flatMap((item) => (item.state === 'ready' ? item.changes : []));
       this.snapshot = { status: this.status, paragraphs, changes, skipped: this.skipped, ...(this.error ? { error: this.error } : {}) };
     }
     return this.snapshot;
@@ -150,10 +155,12 @@ export class AIReviewSession {
 
   /** The document with the accepted changes. Everything else in it is exactly as it was. */
   toHTML(): string {
-    const edits = this.items.flatMap((item) =>
-      item.state === 'ready' ? item.changes.filter((change) => change.decision === 'accepted').map(({ start, end, inserted }) => ({ paragraph: item.index, start, end, inserted })) : []
-    );
-    return edits.length ? applyEdits(this.options.html, this.source, edits) : this.options.html ?? '';
+    const plans = new Map<number, Plan>();
+    for (const item of this.items) {
+      const plan = item.state === 'ready' ? planOf(item) : undefined;
+      if (plan) plans.set(item.index, plan);
+    }
+    return plans.size ? applyPlans(this.options.html, this.source, plans) : this.options.html ?? '';
   }
 
   private decide(which: (change: Item['changes'][number]) => boolean, decision: Decision): void {
@@ -183,8 +190,9 @@ export class AIReviewSession {
   }
 
   private async rewrite(batch: Item[], controller: AbortController): Promise<void> {
-    const { provider, instruction, context, guidelines, model, temperature = 0.3, maxTokens, timeout = 60 } = this.options;
-    const before = batch.map((item) => item.paragraph.text);
+    const { provider, instruction, context, guidelines, model, temperature = 0.3, maxTokens, timeout = 60, formatting } = this.options;
+    const paragraphs = batch.map((item) => item.paragraph);
+    const before = paragraphs.map((paragraph) => (formatting ? encode(paragraph) : paragraph.text));
     const original = before.join('\n\n');
     // A request of its own, so that giving up on it is not taken for the person pressing Stop.
     const request = new AbortController();
@@ -192,13 +200,15 @@ export class AIReviewSession {
     controller.signal.addEventListener('abort', cancel);
 
     let raw = '';
+    let isWhole = false;
     let drawn = 0;
     const show = () => {
       const now = Date.now();
       if (now - drawn < FRAME) return;
       drawn = now;
-      const written = splitBlocks(cleanModelOutput(raw, original));
-      const parts = batch.length === 1 ? [written.join('\n\n')] : written;
+      const text = cleanModelOutput(raw, original);
+      const written = formatting ? [] : splitBlocks(text);
+      const parts = formatting ? preview(paragraphs, decode(text)) : batch.length === 1 ? [written.join('\n\n')] : written;
       batch.forEach((item, index) => {
         const draft = parts[index];
         if (draft !== undefined && draft !== item.draft) this.set(item, { state: 'writing', draft });
@@ -206,7 +216,8 @@ export class AIReviewSession {
       this.emit();
     };
 
-    const answer = provider.stream({ ...buildRewritePrompt({ instruction, blocks: before, context, guidelines }), model, temperature, maxTokens, signal: request.signal })[Symbol.asyncIterator]();
+    const answer = provider.stream({ ...(formatting ? buildFormatPrompt : buildRewritePrompt)({ instruction, blocks: before, context, guidelines }), model, temperature, maxTokens, signal: request.signal, onComplete: () => (isWhole = true) })[Symbol.asyncIterator]();
+    let failure: unknown;
     try {
       for (;;) {
         const part = await within(answer.next(), timeout, controller.signal);
@@ -214,6 +225,10 @@ export class AIReviewSession {
         raw += part.value;
         show();
       }
+    } catch (error) {
+      // What was finished before it broke off is still good.
+      if (controller.signal.aborted || !raw) throw error;
+      failure = error ?? new Error();
     } finally {
       controller.signal.removeEventListener('abort', cancel);
       request.abort();
@@ -222,19 +237,21 @@ export class AIReviewSession {
     }
 
     const cleaned = cleanModelOutput(raw, original).trim();
-    if (!cleaned) throw new AIReviewError('The model returned no text.', 'empty');
-    const versions = align(before, splitBlocks(cleaned));
+    if (!cleaned) throw failure ?? new AIReviewError('The model returned no text.', 'empty');
+    const end = failure ? 'broken' : isWhole ? 'whole' : 'unknown';
+    const suggestions = formatting
+      ? alignBlocks(paragraphs, decode(cleaned), end).map((version, index) => version && suggest(paragraphs[index], version))
+      : align(before, splitBlocks(cleaned), end).map((version, index) => version === undefined ? undefined : suggestWords(paragraphs[index], version.trim()));
     batch.forEach((item, index) => {
-      const version = versions[index];
-      if (version === undefined) return;
-      const all = compare(item.paragraph.text, version.trim());
-      const allowed = all.filter((change) => !touchesFixed(item.paragraph, change.start, change.end));
-      this.skipped += all.length - allowed.length;
-      this.set(item, { state: 'ready', draft: undefined, changes: allowed.map((change, at) => ({ ...change, id: `${item.index}-${at}`, decision: 'pending' })) });
+      const suggestion = suggestions[index];
+      if (!suggestion) return;
+      this.skipped += suggestion.skipped;
+      this.set(item, { state: 'ready', draft: undefined, suggestion, changes: listChanges(item, suggestion) });
     });
     this.emit();
+    if (failure) throw failure;
     // A lost connection can look like the end of the answer.
-    if (versions.includes(undefined)) throw new AIReviewError('The answer broke off.', 'failed');
+    if (suggestions.includes(undefined)) throw new AIReviewError('The answer broke off.', 'failed');
   }
 
   private end(): void {
@@ -270,17 +287,115 @@ function within<T>(next: Promise<T>, seconds: number, signal: AbortSignal): Prom
   });
 }
 
-function draw(item: Item): ReviewedParagraph {
-  const { text, tag, rtl } = item.paragraph;
-  const changes: Array<TextChange & { id?: string }> = item.draft === undefined ? item.changes : compareUnfinished(text, item.draft);
-  const parts: ReviewPart[] = [];
-  let at = 0;
-  for (const change of changes) {
-    if (change.start > at) parts.push({ type: 'same', text: text.slice(at, change.start) });
-    if (change.deleted) parts.push({ type: 'deleted', text: change.deleted, change: change.id });
-    if (change.inserted) parts.push({ type: 'inserted', text: change.inserted, change: change.id });
-    at = change.end;
+function suggestWords(paragraph: SourceParagraph, version: string): Suggestion {
+  const all = compare(paragraph.text, version);
+  const words = all.filter((change) => !touchesFixed(paragraph, change.start, change.end));
+  return { words, looks: [], before: [], after: [], skipped: all.length - words.length };
+}
+
+const named = (blocks: NewBlock[]) => blocks.map(({ kind, text }) => ({ block: kind, text }));
+
+/** What the person decides on, in reading order. The number in an id is the place in the suggestion. */
+function listChanges({ index, paragraph }: Item, { words, looks, kind, before, after, split }: Suggestion): ReviewChange[] {
+  const base = { paragraph: index, deleted: '', inserted: '', decision: 'pending' as const };
+  if (split) return [{ ...base, id: `${index}-split`, type: 'split', deleted: paragraph.text, inserted: split.map(({ text }) => text).join('\n'), blocks: named(split) }];
+  const added = (side: string, blocks: NewBlock[]) => blocks.map((block, at): ReviewChange => ({ ...base, id: `${index}-${side}${at}`, type: 'add', inserted: block.text, block: block.kind }));
+  const inside = [
+    ...words.map(({ start, deleted, inserted }, at) => ({ start, change: { ...base, id: `${index}-${at}`, type: 'text', deleted, inserted } as ReviewChange })),
+    ...looks.map(({ start, end, mark, on }, at) => ({ start, change: { ...base, id: `${index}-look${at}`, type: mark === BOLD ? 'bold' : 'italic', on, text: paragraph.text.slice(start, end).trim() } as ReviewChange })),
+  ].sort((a, b) => a.start - b.start);
+  return [
+    ...added('before', before),
+    ...(kind ? [{ ...base, id: `${index}-block`, type: 'block' as const, text: paragraph.text, block: kind }] : []),
+    ...inside.map(({ change }) => change),
+    ...added('after', after),
+  ];
+}
+
+const isDecided = (item: Item, decision: Decision) => {
+  const all = new Set(item.changes.filter((change) => change.decision === decision).map((change) => change.id));
+  return (name: string) => all.has(`${item.index}-${name}`);
+};
+/** The formatting of new words that are part of a change of formatting depends on that one. */
+const settled = (word: Suggestion['words'][number], looks: Suggestion['looks'], isOn: (look: number) => boolean) =>
+  word.marks?.map((marks) => [BOLD, ITALIC].reduce((all, mark) => {
+    const look = word.follows?.[mark];
+    return look === undefined || isOn(look) === looks[look].on ? (look === undefined ? all : all | mark) : all & ~mark;
+  }, marks));
+
+function planOf(item: Item): Plan | undefined {
+  const { suggestion } = item;
+  if (!suggestion || !item.changes.some((change) => change.decision === 'accepted')) return undefined;
+  const { words, looks, kind, before, after, split } = suggestion;
+  if (split) return { edits: words, marks: looks, kinds: split.map((block) => block.kind) };
+  const has = isDecided(item, 'accepted');
+  return {
+    edits: words.filter((_, at) => has(String(at))).map((word) => ({ ...word, marks: settled(word, looks, (look) => has(`look${look}`)) })),
+    marks: looks.filter((_, at) => has(`look${at}`)),
+    ...(kind && has('block') ? { kinds: [kind] } : {}),
+    before: before.filter((_, at) => has(`before${at}`)),
+    after: after.filter((_, at) => has(`after${at}`)),
+  };
+}
+
+const part = (type: ReviewPart['type'], text: string, marks: number, change?: string): ReviewPart => ({ type, text, ...(change ? { change } : {}), ...(marks & BOLD ? { bold: true } : {}), ...(marks & ITALIC ? { italic: true } : {}) });
+/** New text in pieces that look the same. */
+function pieces(text: string, marks: number[] | undefined, change?: string): ReviewPart[] {
+  const out: ReviewPart[] = [];
+  for (let from = 0; from < text.length; ) {
+    let to = from + 1;
+    while (to < text.length && (marks?.[to] ?? 0) === (marks?.[from] ?? 0)) to += 1;
+    out.push(part('inserted', text.slice(from, to), marks?.[from] ?? 0, change));
+    from = to;
   }
-  if (at < text.length) parts.push({ type: 'same', text: text.slice(at) });
-  return { index: item.index, text, tag, rtl, state: item.state, parts };
+  return out;
+}
+
+function draw(item: Item): ReviewedParagraph {
+  const { text, tag, rtl, kind: block } = item.paragraph;
+  const { index, state, suggestion, draft } = item;
+  const { split, looks = [], kind } = (draft === undefined && suggestion) || {};
+  const rejected = isDecided(item, 'rejected');
+  const id = (name: string | number) => (draft === undefined ? `${index}-${name}` : undefined);
+  const words: Suggestion['words'] = draft !== undefined ? compareUnfinished(text, draft) : split ? [{ start: 0, end: text.length, deleted: text, inserted: '' }] : suggestion?.words ?? [];
+  const runs = readMarks(item.paragraph);
+  const parts: ReviewPart[] = [];
+  let run = 0;
+  /** The text of the document up to `end`, in pieces that look the same. */
+  const old = (from: number, end: number, change?: string) => {
+    for (let at = from; at < end; ) {
+      while (run < runs.length - 1 && runs[run].end <= at) run += 1;
+      let marks = runs[run]?.marks ?? 0;
+      let to = Math.min(end, run < runs.length - 1 ? runs[run].end : end);
+      let look: string | undefined;
+      if (!split) looks.forEach(({ start, end: stop, mark, on }, which) => {
+        if (start > at) to = Math.min(to, start);
+        else if (stop > at) {
+          to = Math.min(to, stop);
+          look = id(`look${which}`);
+          if (!rejected(`look${which}`)) marks = on ? marks | mark : marks & ~mark;
+        }
+      });
+      parts.push(change ? part('deleted', text.slice(at, to), marks, change) : part(look ? 'formatted' : 'same', text.slice(at, to), marks, look));
+      at = to;
+    }
+  };
+  let at = 0;
+  words.forEach((word, which) => {
+    old(at, word.start);
+    const change = id(split ? 'split' : which);
+    if (word.deleted) change ? old(word.start, word.end, change) : parts.push({ type: 'deleted', text: word.deleted });
+    if (word.inserted) parts.push(...pieces(word.inserted, settled(word, looks, (look) => !rejected(`look${look}`)), change));
+    at = word.end;
+  });
+  old(at, text.length);
+  const added = (blocks: NewBlock[], name: (at: number) => string) => blocks.map((block, which): AddedParagraph => ({ change: `${index}-${name(which)}`, block: block.kind, parts: pieces(block.text, block.marks, `${index}-${name(which)}`) }));
+  const before = draft === undefined && suggestion ? added(suggestion.before, (which) => `before${which}`) : [];
+  const after = draft === undefined && suggestion ? (split ? added(split, () => 'split') : added(suggestion.after, (which) => `after${which}`)) : [];
+  return {
+    index, text, tag, rtl, state, parts, block,
+    ...(kind ? { turns: { change: `${index}-block`, block: kind } } : {}),
+    ...(before.length ? { before } : {}),
+    ...(after.length ? { after } : {}),
+  };
 }

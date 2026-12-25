@@ -4,6 +4,7 @@ Lets people edit text with AI in a React Native or Expo app, and decide on every
 
 - **A finished screen:** choose what to do, watch the model write, accept or reject each change, apply
 - **Only the words that change:** the new text is compared with the old one word by word
+- **Formatting too, when it is asked for:** bold, italic, headings, lists and quotes, each a change to accept or reject
 - **HTML in, HTML out.** Accepted changes are cut into your HTML. Formatting, links and pictures around them stay exactly as they were
 - **Your model:** through your own server, or any service that speaks the OpenAI chat API
 - Streaming, dark mode, right-to-left text, screen readers, and every word can be translated
@@ -51,7 +52,20 @@ const html = await editor.getHTML();
 editor.setHTML(next);
 ```
 
-`setHTML` loads a document afresh, so Undo does not go back to the text before the review.
+`setHTML` loads a document afresh, so the editor's own Undo does not go back to the text before the review. Keep that text, and offer the way back yourself until the person types again:
+
+```tsx
+const [before, setBefore] = useState<string>();
+
+// in onApply:
+setBefore(html);
+editor.setHTML(next);
+
+// next to the editor, whose onChange calls setBefore(undefined):
+{before !== undefined && <Button title="Undo AI changes" onPress={() => { editor.setHTML(before); setBefore(undefined); }} />}
+```
+
+In a document that several people write in at the same time, the editor refuses `setHTML`, so a review cannot be applied there.
 
 ## Your server
 
@@ -72,7 +86,7 @@ Other ways to reach a model:
 | --- | --- |
 | `createOpenAIProvider({ baseUrl, model, apiKey })` | A service that speaks the OpenAI chat API, with a key the user typed in. |
 | `createOllamaProvider({ baseUrl, model })` | Ollama on a computer in the same network, to try things out. A phone does not know that computer as `localhost`. |
-| your own | An object with `id` and `stream({ system, prompt, signal })`, which gives the answer piece by piece. |
+| your own | An object with `id` and `stream({ system, prompt, signal, onComplete })`, which gives the answer piece by piece. Call `onComplete()` at the end when the service said that the answer is complete. |
 
 A provider made with `@editora/ai-review` itself has the same shape, but its requests need a `fetch` that streams, and React Native's does not. The ones here bring their own. `streamingFetch` is exported for a provider of yours.
 
@@ -87,7 +101,8 @@ Tell people which company reads their text, with `notice`. Apple and Google ask 
 | `onApply(html, { accepted })` | **Apply** was pressed. |
 | `onClose()` | The person left without changing anything. When changes were accepted, they are asked first. |
 | `instruction` | Starts with this at once, on the whole text, without the first page. |
-| `presets` | `[{ id, label, instruction }]`: the actions offered. |
+| `presets` | `[{ id, label, instruction, formatting }]`: the actions offered. `DEFAULT_PRESETS` has the ones shown without it. |
+| `formatting` | Whether the model may change formatting. By default it may for what the person types, and for presets with `formatting: true`, such as **Headings & lists**. `false`: never. `true`: always. |
 | `customInstruction` | `false` leaves out the field for an instruction of one's own. |
 | `notice` | Shown before anything is sent. |
 | `context` | Text the model may read but not change, such as the message that is answered. |
@@ -109,20 +124,23 @@ const { review, snapshot, start, close } = useAIReview();
 
 start({ html, provider, instruction: 'Make it shorter.' });
 snapshot.paragraphs; // the text in pieces: same, deleted, inserted
-snapshot.changes; // [{ id, deleted, inserted, decision }]
+snapshot.changes; // [{ id, type, deleted, inserted, decision }]
 review.accept(id); // or reject(id), reset(id), acceptAll(), rejectAll(), stop(), retry()
 review.toHTML(); // with the accepted changes
 ```
+
+With `formatting: true` in `start`, a change can also be `bold` or `italic`, a `block` that becomes a heading, list item or quote, an `add` of a new one, or a `split` of a paragraph into several. In `snapshot.paragraphs`, `turns`, `before` and `after` say where they show. Without it, every change is a `text`.
 
 `AIReviewSession` does the same without React. It also comes from `@editora/react-native-ai-review/core`, which does not load React Native.
 
 ## What to know
 
-- The model works on the words. It cannot add headings, lists or bold text, and what looks like HTML in its answer is written as text.
+- With formatting, the model can change bold, italic, headings, bulleted and numbered lists and quotes. It cannot make links, tables or colors. In table cells, checklists and nested list items it changes words, bold and italic only. HTML in its answer is written as text.
+- Models differ in how well they keep to the marks for formatting. Try yours with your own kind of text.
 - Code blocks are left out. Mentions, formulas, footnote numbers and files are kept: a change that would alter one is not offered, and the screen says so.
-- New text gets the formatting of the text it replaces.
-- When the model adds a paragraph, it becomes a new line in the paragraph before it.
+- Without formatting, new text looks like the text it replaces, and a paragraph the model adds becomes a new line in the one before it.
 - Text that is already suggested for deletion (track changes) is not sent. Accepted AI changes are part of the text, not suggestions of the editor.
+- An answer that breaks off is an error, and the paragraphs that were finished stay. Your server says when an answer is complete from `@editora/ai-review` 0.4.0 on. With an older one, a loss exactly at the end of a sentence cannot be noticed.
 - If the app goes to the background while the model writes, the phone may end the request. What was finished stays, and **Try again** does the rest.
 
 ## License

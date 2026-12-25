@@ -5,7 +5,9 @@ const MAX_DISTANCE = 600;
 /** When less than this share of a paragraph's words is left, one change is easier to judge than dozens. */
 const KEPT = 0.35;
 
-const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+// Made once: Hermes would build this large pattern again for every paragraph.
+const WORDS = /[\p{L}\p{N}]+/gu;
+export const wordsOf = (text: string) => text.toLowerCase().match(WORDS) ?? [];
 
 /** The changes that turn a paragraph into its new version. */
 export function compare(before: string, after: string): TextChange[] {
@@ -35,51 +37,63 @@ function stopsShort(before: string, after: string): boolean {
 
 const ENDS = /[.!?…:;。！？؟।"'”’)\]]\s*$/;
 
+/** How much two texts have in common, from 0 to 1. */
+export function alike(a: Map<string, number>, b: Map<string, number>): number {
+  let shared = 0;
+  let size = 0;
+  a.forEach((count) => (size += count));
+  b.forEach((count, word) => {
+    size += count;
+    shared += Math.min(count, a.get(word) ?? 0);
+  });
+  return (2 * shared) / Math.max(1, size);
+}
+
+/** How the answer ended. When nobody can tell, a stop in the middle of a sentence counts as broken. */
+export type Ending = 'whole' | 'broken' | 'unknown';
+
 /**
- * One new version for each paragraph. Models are asked to keep the number of paragraphs, and do not always. Then each new
- * paragraph goes to the one it has the most words in common with, in order. `undefined`: the answer broke off in or before
- * it, in the middle of a sentence, so what is missing was not left out on purpose.
+ * Which new paragraphs belong to which old one. Models are asked to keep the number of paragraphs, and do not always. Then
+ * each new paragraph goes to the one it has the most words in common with, in order. `undefined`: the answer broke off in
+ * or before it, so what is missing was not left out on purpose.
  */
-export function align(before: string[], after: string[]): Array<string | undefined> {
-  if (before.length === 1 || before.length === after.length) {
-    const versions: Array<string | undefined> = before.length === 1 ? [after.join('\n\n')] : after.slice();
-    const end = versions.length - 1;
-    if (stopsShort(before[end], versions[end]!)) versions[end] = undefined;
-    return versions;
-  }
-
-  const counts = (text: string) => {
-    const map = new Map<string, number>();
-    for (const word of wordsOf(text)) map.set(word, (map.get(word) ?? 0) + 1);
-    return map;
-  };
-  const old = before.map(counts);
-  const fresh = after.map(counts);
-  const size = (map: Map<string, number>) => Array.from(map.values()).reduce((sum, count) => sum + count, 0);
-  const alike = (a: Map<string, number>, b: Map<string, number>) => {
-    let shared = 0;
-    b.forEach((count, word) => (shared += Math.min(count, a.get(word) ?? 0)));
-    return (2 * shared) / Math.max(1, size(a) + size(b));
-  };
-  // best[i][j]: the most that the first j new paragraphs can have in common with the first i old ones.
-  const best = Array.from({ length: before.length + 1 }, () => new Array<number>(after.length + 1).fill(0));
-  const score = old.map((a) => fresh.map((b) => alike(a, b) + 1e-6));
-  for (let j = 1; j <= after.length; j += 1) best[0][j] = -Infinity;
-  for (let i = 1; i <= before.length; i += 1) for (let j = 1; j <= after.length; j += 1) best[i][j] = Math.max(best[i - 1][j], best[i][j - 1] + score[i - 1][j - 1]);
-
-  const groups: string[][] = before.map(() => []);
-  for (let i = before.length, j = after.length; i > 0 && j > 0; ) {
-    if (best[i][j] === best[i - 1][j]) i -= 1;
-    else {
-      groups[i - 1].unshift(after[j - 1]);
-      j -= 1;
+export function assign(before: string[], after: string[], ending: Ending): Array<number[] | undefined> {
+  const groups: Array<number[] | undefined> = before.map(() => []);
+  if (before.length === 1) groups[0] = after.map((_, index) => index);
+  else if (before.length === after.length && ending !== 'broken') after.forEach((_, index) => (groups[index] = [index]));
+  else {
+    const counts = (text: string) => {
+      const map = new Map<string, number>();
+      for (const word of wordsOf(text)) map.set(word, (map.get(word) ?? 0) + 1);
+      return map;
+    };
+    const old = before.map(counts);
+    const fresh = after.map(counts);
+    // best[i][j]: the most that the first j new paragraphs can have in common with the first i old ones.
+    const best = Array.from({ length: before.length + 1 }, () => new Array<number>(after.length + 1).fill(0));
+    const score = old.map((a) => fresh.map((b) => alike(a, b) + 1e-6));
+    for (let j = 1; j <= after.length; j += 1) best[0][j] = -Infinity;
+    for (let i = 1; i <= before.length; i += 1) for (let j = 1; j <= after.length; j += 1) best[i][j] = Math.max(best[i - 1][j], best[i][j - 1] + score[i - 1][j - 1]);
+    for (let i = before.length, j = after.length; i > 0 && j > 0; ) {
+      if (best[i][j] === best[i - 1][j]) i -= 1;
+      else {
+        groups[i - 1]!.unshift(j - 1);
+        j -= 1;
+      }
     }
   }
-  const versions: Array<string | undefined> = groups.map((group) => group.join('\n\n'));
-  if (after.length < before.length && !ENDS.test(after[after.length - 1] ?? '') && ENDS.test(before[before.length - 1])) {
-    let from = versions.length - 1;
-    while (from > 0 && !versions[from]) from -= 1;
-    for (let index = from; index < versions.length; index += 1) versions[index] = undefined;
-  }
-  return versions;
+
+  let end = before.length - 1;
+  while (end > 0 && !groups[end]!.length) end -= 1;
+  const last = groups[end]!.map((index) => after[index]).join('\n\n');
+  const isShort =
+    ending === 'broken' ||
+    (ending === 'unknown' && (end === before.length - 1 ? stopsShort(before[end], last) : !ENDS.test(after[after.length - 1] ?? '') && ENDS.test(before[before.length - 1])));
+  if (isShort) for (let index = end; index < before.length; index += 1) groups[index] = undefined;
+  return groups;
+}
+
+/** One new version for each paragraph. */
+export function align(before: string[], after: string[], ending: Ending): Array<string | undefined> {
+  return assign(before, after, ending).map((group) => group?.map((index) => after[index]).join('\n\n'));
 }
