@@ -128,6 +128,15 @@ export function EditoraComments({ editor, labels, colors: ownColors }: EditoraCo
   const mentioning = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...LABELS, ...labels };
+  const isOpen = !!panel;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return () => {
+      // With a picture selected, or a text that is only read, there is nowhere to write: Android would leave the keyboard open.
+      const { image, media, editable } = editor.getState();
+      if (image || media || !editable) Keyboard.dismiss();
+    };
+  }, [isOpen, editor]);
 
   if (panel) {
     const thread = panel.view === 'thread' ? threads.find(({ id }) => id === panel.id) : undefined;

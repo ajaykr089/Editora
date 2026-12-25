@@ -6,7 +6,7 @@ import { EditoraReviewBar, EditoraToolbar } from '../src/bars';
 import { toThreads, type CommentOptions, type CommentThread } from '../src/comments';
 import { EditorController } from '../src/controller';
 import { INITIAL_STATE, type CommentMark, type EditorState, type ToPage } from '../src/protocol';
-import { system } from './react-native';
+import { Keyboard, system } from './react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const thread = (id: string, more: Partial<CommentThread> = {}): CommentThread => ({
@@ -105,6 +105,23 @@ describe('comments', () => {
     receive({ type: 'commentStarted', quote: 'r.pdf', object: 'file' });
     expect(has('File: r.pdf')).toBe(true);
     void report;
+  });
+
+  it('closes the keyboard after a comment on a picture: there is nowhere to write', () => {
+    const { editor, state } = setup({ initialThreads: [thread('a')] });
+    const dismiss = vi.spyOn(Keyboard, 'dismiss');
+    render(<EditoraToolbar editor={editor} />);
+    const about = (more: Partial<EditorState>) => {
+      state({ editable: true, focused: true, ...more });
+      act(() => editor.comments.open('a'));
+      dismiss.mockClear();
+      act(() => editor.comments.close());
+      return dismiss.mock.calls.length;
+    };
+    expect(about({})).toBe(0);
+    expect(about({ media: { kind: 'audio' } as EditorState['media'] })).toBe(1);
+    expect(about({ editable: false })).toBe(1);
+    dismiss.mockRestore();
   });
 
   it('keeps what was written when the text is gone', () => {
