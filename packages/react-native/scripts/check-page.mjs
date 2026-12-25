@@ -1708,6 +1708,21 @@ const chromiumChecks = {
     }
     return open(b);
   },
+  async 'has the keyboard read the document that was loaded'(b) {
+    const e = await open(b, { html: '<p>Before</p>' });
+    await e.cell('Before', 6);
+    await e.page.evaluate(() => {
+      window.read = [];
+      const content = document.querySelector('.editora-content');
+      content.addEventListener('focus', () => window.read.push(content.textContent));
+    });
+    await e.send({ type: 'setHTML', html: '<p>After</p>', document: 2 });
+    await e.page.waitForTimeout(60);
+    // Google's keyboard reads the text when the focus comes, and keeps the word it finds there.
+    assert.equal(await e.page.evaluate(() => window.read.at(-1)), 'After');
+    assert.ok(await e.page.evaluate(() => document.activeElement === document.querySelector('.editora-content')));
+    return e;
+  },
   async 'keeps what is struck out although the WebView deletes it'(b) {
     const del = (words) => `<del>${words}</del>`;
     for (const [html, from, to, result] of [

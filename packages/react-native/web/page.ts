@@ -593,6 +593,8 @@ function handle(message: ToPage): void {
       if (document.activeElement === content) {
         restoreSelection(content, false);
         caretPlaced();
+        // Google's keyboard would add the word it knows from the document before to this one, with the next Enter.
+        if (!/Apple/.test(navigator.vendor)) refocus();
       }
       window.scrollTo(0, 0);
       showPlaceholder(content);
