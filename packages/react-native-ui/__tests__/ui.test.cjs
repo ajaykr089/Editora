@@ -550,3 +550,17 @@ test('colors and fonts for navigation', () => {
   const theme = ui.toNavigationTheme(ui.createTheme('dark', { colors: { primary: '#ffc53d' }, fonts: { bold: 'Inter_700Bold' } }));
   assert.deepEqual([theme.dark, theme.colors.background, theme.fonts.regular, theme.fonts.bold], [true, '#111827', { fontFamily: 'sans-serif', fontWeight: '400' }, { fontFamily: 'Inter_700Bold', fontWeight: 'normal' }]);
 });
+
+test('Latin text starts at the right in a right-to-left app on the iPhone', async (t) => {
+  const look = async (style) => {
+    await show(h(ui.UIProvider, null, h(ui.Text, { style }, 'Name')));
+    return JSON.parse([...document.querySelectorAll('[data-type=Text]')].find((text) => text.textContent === 'Name').dataset.look).textAlign;
+  };
+  assert.equal(await look(), undefined);
+  native.Platform.OS = 'ios';
+  native.I18nManager.isRTL = true;
+  t.after(() => { native.Platform.OS = 'android'; native.I18nManager.isRTL = false; });
+  // iOS swaps the two sides.
+  assert.equal(await look(), 'left');
+  assert.equal(await look({ textAlign: 'center' }), 'center');
+});

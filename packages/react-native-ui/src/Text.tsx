@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text as NativeText, type StyleProp, type TextProps as NativeTextProps, type TextStyle } from 'react-native';
+import { I18nManager, Platform, Text as NativeText, type StyleProp, type TextProps as NativeTextProps, type TextStyle } from 'react-native';
 import { useTheme } from './context';
 import type { Theme, Tone } from './theme';
 
@@ -14,6 +14,9 @@ export const fontOf = (theme: Theme, weight: Weight = 'regular') => {
   return theme.fonts[weight] ? { fontFamily: family } : { fontFamily: family, fontWeight: WEIGHTS[weight] };
 };
 
+/** On the iPhone, a Latin name in an Arabic app would be on the left. There, 'left' is the side where lines start. */
+const atStart = () => (Platform.OS === 'ios' && I18nManager.isRTL ? ({ textAlign: 'left' } as const) : undefined);
+
 export interface TextProps extends NativeTextProps {
   children?: ReactNode;
   size?: keyof typeof SIZES;
@@ -25,7 +28,7 @@ export interface TextProps extends NativeTextProps {
 export function Text({ size = 'md', weight = 'regular', tone = 'neutral', style, ...props }: TextProps) {
   const theme = useTheme();
   const [fontSize, lineHeight] = SIZES[size];
-  return <NativeText {...props} style={[fontOf(theme, weight), { fontSize, lineHeight, color: tone === 'muted' ? theme.colors.mutedText : theme.tones[tone].text }, style]} />;
+  return <NativeText {...props} style={[fontOf(theme, weight), { fontSize, lineHeight, color: tone === 'muted' ? theme.colors.mutedText : theme.tones[tone].text }, atStart(), style]} />;
 }
 
 export interface HeadingProps extends NativeTextProps {
@@ -37,5 +40,5 @@ export interface HeadingProps extends NativeTextProps {
 export function Heading({ level = 2, style, ...props }: HeadingProps) {
   const theme = useTheme();
   const [fontSize, lineHeight] = HEADINGS[level];
-  return <NativeText accessibilityRole="header" {...props} style={[fontOf(theme, 'bold'), { fontSize, lineHeight, color: theme.colors.text }, style]} />;
+  return <NativeText accessibilityRole="header" {...props} style={[fontOf(theme, 'bold'), { fontSize, lineHeight, color: theme.colors.text }, atStart(), style]} />;
 }
