@@ -1,0 +1,64 @@
+import { Directory, File, Paths } from 'expo-file-system';
+import { isAvailableAsync, shareAsync } from 'expo-sharing';
+import { asBytes } from './bytes';
+import type { FileToImport } from './index';
+import type { Bytes, DocumentFile } from './types';
+
+const FOLDER = 'editora-documents';
+
+/** Writes the file where the system may clear it, for sharing or uploading, and returns its address. */
+export async function writeTemporaryFile(file: Pick<DocumentFile, 'name' | 'data'>): Promise<string> {
+  // A folder of its own for each file: two documents may have the same name.
+  const folder = new Directory(Paths.cache, FOLDER, `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  folder.create({ intermediates: true });
+  const target = new File(folder, file.name);
+  target.create();
+  target.write(file.data);
+  return target.uri;
+}
+
+/** Deletes what `shareDocument` and `writeTemporaryFile` left. Call it when the app starts, not while a file is being shared. */
+export function clearTemporaryFiles(): void {
+  const folder = new Directory(Paths.cache, FOLDER);
+  if (folder.exists) folder.delete();
+}
+
+/** Opens the phone's share sheet with the file: mail, chat, printing, and "Save to Files" on an iPhone. */
+export async function shareDocument(file: DocumentFile, options: { title?: string } = {}): Promise<void> {
+  if (!(await isAvailableAsync())) throw new Error('This device cannot share files.');
+  await shareAsync(await writeTemporaryFile(file), {
+    mimeType: file.mimeType,
+    dialogTitle: options.title ?? file.name,
+    UTI: { pdf: 'com.adobe.pdf', docx: 'org.openxmlformats.wordprocessingml.document', md: 'net.daringfireball.markdown' }[file.name.split('.').pop() ?? ''],
+  });
+}
+
+const wasCancelled = (error: unknown) => /cancel/i.test(`${(error as { code?: unknown })?.code ?? ''} ${(error as Error)?.message ?? ''}`);
+
+/** Lets the person choose a folder and saves the file in it. Returns its address, or null when they change their mind. */
+export async function saveDocument(file: DocumentFile): Promise<string | null> {
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (error) {
+    if (wasCancelled(error)) return null;
+    throw error;
+  }
+  const target = folder.createFile(file.name, file.mimeType);
+  target.write(file.data);
+  return target.uri;
+}
+
+/** Lets the person choose a file for `importDocument`. Returns null when they change their mind. */
+export async function pickDocument(): Promise<FileToImport | null> {
+  const { result, canceled } = await File.pickFileAsync({
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/*', 'application/octet-stream'],
+  });
+  if (canceled || !result) return null;
+  return { data: await result.bytes(), name: result.name, mimeType: result.type };
+}
+
+/** For `loadImage`: reads pictures kept on the phone (`file:` and `content:` addresses). */
+export async function loadImage(src: string): Promise<Bytes | undefined> {
+  return /^(file|content):/i.test(src) ? asBytes(await new File(src).bytes()) : undefined;
+}

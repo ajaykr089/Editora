@@ -1,0 +1,5 @@
+{
+  "main": "../dist/cjs/word.js",
+  "module": "../dist/esm/word.js",
+  "types": "../dist/types/word.d.ts"
+}
