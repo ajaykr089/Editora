@@ -150,7 +150,8 @@ describe('writing together', () => {
   });
 
   it('keeps what was not sent, and gives it to the page the next time', async () => {
-    const storage = { load: vi.fn(async () => 'c3RhdGU='), save: vi.fn() };
+    const kept = JSON.stringify({ state: 'c3RhdGU=', role: 'editor', name: 'Arun' });
+    const storage = { load: vi.fn(async () => kept), save: vi.fn() };
     const { page, sent } = start({ url: 'wss://a.test', room: 'n', token: arun, storage });
     await settled();
     expect(sent('collaborate')[0].document.state).toBe('c3RhdGU=');
@@ -158,6 +159,23 @@ describe('writing together', () => {
     page({ type: 'documentState', state: null });
     await settled();
     expect(storage.save.mock.calls).toEqual([['n', null]]);
+    page({ type: 'documentState', state: 'bW9yZQ==' });
+    await settled();
+    expect(JSON.parse(storage.save.mock.calls[1][1])).toMatchObject({ state: 'bW9yZQ==' });
+  });
+
+  it('shows what was not sent without waiting for a token, and goes by the token once there is one', async () => {
+    const kept = JSON.stringify({ state: 'c3RhdGU=', role: 'editor', name: 'Old name' });
+    const { sent } = start({ url: 'wss://a.test', room: 'n', token: () => new Promise(() => undefined), storage: { load: () => kept, save: () => undefined } });
+    await settled();
+    expect(sent('collaborate')[0].document).toMatchObject({ state: 'c3RhdGU=', role: 'editor', user: { name: 'Old name' } });
+  });
+
+  it('starts without what was kept when that is damaged, and says so', async () => {
+    const { sent, hooks } = start({ url: 'wss://a.test', room: 'n', token: arun, storage: { load: () => '{"state":"c3Rh', save: () => undefined } });
+    await settled();
+    expect(sent('collaborate')[0].document.state).toBe(null);
+    expect(hooks.error.mock.calls).toEqual([[expect.stringMatching(/^What was not sent could not be read/)]]);
   });
 
   it('takes nothing of one room into another', async () => {

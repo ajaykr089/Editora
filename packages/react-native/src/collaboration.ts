@@ -18,7 +18,8 @@ export interface CollaborationOptions {
   role?: CollaborationRole;
   /**
    * Where to keep what could not be sent yet, should the app be closed before there is a connection again. `state` is
-   * null when the server has everything.
+   * null when the server has everything. It is all there is of the user's last changes, so delete it only where they are
+   * not wanted any more, such as when someone signs out of a shared phone.
    */
   storage?: {
     load(room: string): string | null | undefined | Promise<string | null | undefined>;
@@ -50,6 +51,20 @@ export interface CollaborationState {
   problem: CollaborationProblem | null;
   /** What the server said about it. */
   reason: string;
+}
+
+/** What is kept: also who wrote it, since there may be no token either when the app is opened without a connection. */
+interface Kept {
+  state: string;
+  role: CollaborationRole;
+  name: string;
+}
+
+function readKept(text: string | null | undefined): Kept | null {
+  if (!text) return null;
+  const { state, role, name } = JSON.parse(text) as Partial<Kept>;
+  if (typeof state !== 'string' || typeof name !== 'string' || !/^(viewer|reviewer|editor)$/.test(role ?? '')) throw new Error('it is not complete.');
+  return { state, role: role!, name };
 }
 
 const OFF: CollaborationState = { status: 'off', role: 'editor', people: [], problem: null, reason: '' };
@@ -111,6 +126,10 @@ export class Collaboration {
   private failures = 0;
   /** What the server may not have yet. */
   private unsent: string | null = null;
+  /** Who the page takes the user for, and whether that is from the last time and not from a token. */
+  private who: { role: CollaborationRole; name: string; assumed: boolean } | null = null;
+  /** One at a time, or an older one could be the last. */
+  private saving: Promise<void> = Promise.resolve();
   private toldReviewer = false;
 
   constructor(private hooks: Hooks) {}
@@ -133,6 +152,7 @@ export class Collaboration {
     this.leave();
     if (moves) {
       this.unsent = null;
+      this.who = null;
       this.hooks.clear();
     }
     if (!before !== !options) this.hooks.share(!!options);
@@ -186,28 +206,34 @@ export class Collaboration {
     const isOver = () => session !== this.session;
     if (this.unsent === null && options.storage) {
       try {
-        const stored = await options.storage.load(options.room);
+        await this.saving;
+        const kept = readKept(await options.storage.load(options.room));
         if (isOver()) return;
-        this.unsent = stored || null;
+        this.unsent = kept?.state ?? null;
+        if (kept) this.who = { ...kept, assumed: true };
       } catch (error) {
         this.hooks.error(`What was not sent could not be read: ${messageOf(error)}`);
       }
     }
-    // Who the user is, and what they may do, is in the token.
-    while (typeof options.token === 'function' && !this.token && !(options.role && options.user)) {
+    // Who the user is, and what they may do, is in the token. What they wrote last is shown without waiting for it.
+    while (typeof options.token === 'function' && !this.token && !(this.unsent !== null && this.who) && !(options.role && options.user)) {
       await this.renew(isOver);
       if (isOver()) return;
     }
     if (isOver()) return;
-    const claims = claimsOf(this.token);
-    const role = options.role ?? claims.role ?? 'editor';
-    const name = options.user?.name || claims.name || 'Guest';
+    const assumed = !this.token && typeof options.token === 'function' && !!this.who;
+    const { role, name } = assumed ? this.whoIs(options, this.who!) : this.whoIs(options, claimsOf(this.token));
+    this.who = { role, name, assumed };
     this.update({ ...this.state, role });
     if (role === 'reviewer' && !this.hooks.onlySuggests() && !this.toldReviewer) {
       this.toldReviewer = true;
       this.hooks.error("This user may only suggest, so the text is read-only. Start the editor with trackChanges: { role: 'reviewer', author }, the author being the name in the token.");
     }
     this.hooks.send({ type: 'collaborate', document: { session, room: options.room, role, user: { name, color: options.user?.color ?? colorFor(name) }, state: this.unsent } });
+  }
+
+  private whoIs(options: CollaborationOptions, known: { role?: CollaborationRole; name?: string }): { role: CollaborationRole; name: string } {
+    return { role: options.role ?? known.role ?? 'editor', name: options.user?.name || known.name || 'Guest' };
   }
 
   /** Asks the app for a token. After a failure it waits, longer each time. */
@@ -259,8 +285,10 @@ export class Collaboration {
     this.unsent = state;
     const { room, storage } = this.options!;
     if (!storage) return;
-    Promise.resolve()
-      .then(() => storage.save(room, state))
+    const { role, name } = this.who!;
+    const kept = state === null ? null : JSON.stringify({ state, role, name } satisfies Kept);
+    this.saving = this.saving
+      .then(() => storage.save(room, kept))
       .catch((error) => this.hooks.error(`What was not sent could not be kept: ${messageOf(error)}`));
   }
 
@@ -290,6 +318,15 @@ export class Collaboration {
       await this.renew(isOver);
       if (isOver()) return;
       if (!this.token) return lost(LOST, '');
+    }
+    if (this.who?.assumed && this.token) {
+      const { role, name } = this.whoIs(this.options!, claimsOf(this.token));
+      if (role !== this.who.role || name !== this.who.name) {
+        // The user may do something else by now, or is someone else.
+        this.leave();
+        return void this.enter();
+      }
+      this.who.assumed = false;
     }
     const { address, protocols } = connectionFor(this.options!, this.token);
     try {

@@ -335,6 +335,52 @@ const checks = {
     await again.has('<p>One kept</p>');
     await web.has('<p>One kept</p>');
   },
+  async 'shows what was not sent when the app is opened without a connection, and lets the user write on'(g) {
+    let kept = null;
+    let online = true;
+    let role = 'editor';
+    const storage = { load: async () => kept, save: (_room, state) => void (kept = state) };
+    const token = async () => {
+      if (!online) throw new Error('No connection');
+      return tokenFor(g.room, 'Ana', role);
+    };
+    const ana = await (await g.phone('Ana', { config: { html: '<p>One</p>' }, collaboration: { storage, token } })).joined();
+    const web = await g.web();
+    network.off(g.room);
+    online = false;
+    await until(ana.status, 'offline', 'Ana is');
+    await ana.caret('One', 3);
+    await ana.type(' kept');
+    await wait(500);
+    ana.leave();
+    const again = await g.phone('Ana', { config: { html: '<p>One</p>' }, collaboration: { storage, token } });
+    await until(again.status, 'offline', 'opened again, Ana is');
+    await again.has('<p>One kept</p>');
+    await again.caret('One kept', 8);
+    await again.type(' and more');
+    await wait(400);
+    online = true;
+    network.on(g.room);
+    await web.has('<p>One kept and more</p>');
+    await until(again.status, 'connected', 'at the end Ana is');
+    await until(() => kept, null, 'nothing more to keep:');
+    // By the next time, this user may only read.
+    network.off(g.room);
+    online = false;
+    await until(again.status, 'offline', 'Ana is');
+    await again.caret('One kept and more', 17);
+    await again.type('!');
+    await wait(400);
+    again.leave();
+    role = 'viewer';
+    const reader = await g.phone('Ana', { collaboration: { storage, token } });
+    await until(reader.status, 'offline', 'Ana is');
+    online = true;
+    network.on(g.room);
+    await until(() => reader.editor.collaboration.getState().role, 'viewer', 'the role is');
+    await until(() => reader.editor.getState().editable, false, 'the text can be changed:');
+    await web.has('<p>One kept and more</p>');
+  },
   async 'gets a new token when one has expired, and stops when that is refused too'(g) {
     let asked = 0;
     const token = async () => (asked++ ? tokenFor(g.room, 'Ana') : tokenFor(g.room, 'Ana', 'editor', -60));

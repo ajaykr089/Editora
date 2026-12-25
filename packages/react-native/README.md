@@ -389,6 +389,7 @@ const editor = useEditora({
     url: 'wss://collab.example.com',
     room: `doc-${note.id}`,
     token: () => fetchToken(note.id), // asked again when one has expired
+    storage: unsentChanges, // what could not be sent yet, see below
   },
 });
 
@@ -402,7 +403,7 @@ const editor = useEditora({
 - Undo takes back only the user's own changes. Comments are shared too.
 - The token's role decides who may write. A `viewer` reads. A `reviewer` suggests, and needs `trackChanges: { role: 'reviewer', author }`, where `author` is the name in the token.
 - After `status: 'stopped'`, for example when the token is refused, `editor.collaboration.reconnect()` tries again.
-- To keep unsent changes when the app is closed, give `storage: { load(room), save(room, state) }`. `state` is a string, or null when the server has everything.
+- **Give a `storage` too**, or what the user writes without a connection is gone when the app is closed. `storage: { load(room), save(room, state) }` keeps it, in a file for example: `state` is a string, or null when the server has everything. The next time, the document opens with it even if there is still no connection. Delete it when someone signs out of a shared phone.
 - `editor.setHTML()` is refused in a shared document. Another `room` opens another one.
 
 ## The bars

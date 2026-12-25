@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -189,6 +189,16 @@ async function fetchToken(): Promise<string> {
   return response.text();
 }
 
+/** Keeps what could not be sent, so that closing the app without a connection loses nothing. */
+const unsentIn = (room: string) => new File(Paths.document, `unsent-${room}.json`);
+const unsent = {
+  load: async (room: string) => (unsentIn(room).exists ? unsentIn(room).text() : null),
+  save: (room: string, state: string | null) => {
+    if (state !== null) unsentIn(room).write(state);
+    else if (unsentIn(room).exists) unsentIn(room).delete();
+  },
+};
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -210,7 +220,7 @@ function Note() {
     initialHTML: CONTENT,
     placeholder: 'Write something…',
     trackChanges: { author: ME, enabled: true },
-    collaboration: COLLAB ? { url: COLLAB.replace(/^http/, 'ws'), room: ROOM, token: fetchToken } : undefined,
+    collaboration: COLLAB ? { url: COLLAB.replace(/^http/, 'ws'), room: ROOM, token: fetchToken, storage: unsent } : undefined,
     images: { pick, upload },
     videos: { pick: pickVideo, upload: uploadVideo },
     audio: { record, pick: pickAudio, upload: uploadAudio },
