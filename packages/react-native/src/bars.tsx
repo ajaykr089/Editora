@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EditoraComments, type CommentLabels } from './commentPanel';
 import type { EditorController } from './controller';
-import { ICONS } from './icons.generated';
+import type { ICONS } from './icons.generated';
 import type { MentionItem } from './mentions';
 import type { EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
-import { useEditorState, useEditorTheme } from './useEditora';
+import { Avatar, Bar, Button, textStyle, useColors, type BarColors, type BarProps } from './ui';
+import { useEditorState } from './useEditora';
 
-// Made once: a new source object would load the picture again on every render.
-const IMAGES = Object.fromEntries(
-  Object.entries(ICONS).map(([name, png]) => [name, { uri: `data:image/png;base64,${png}` }]),
-) as Record<keyof typeof ICONS, { uri: string }>;
+export type { BarColors } from './ui';
 
 export type ToolbarItem =
   | 'bold'
@@ -29,6 +28,7 @@ export type ToolbarItem =
   | 'outdent'
   | 'blockquote'
   | 'link'
+  | 'comment'
   | 'mention'
   | 'image'
   | 'table'
@@ -83,12 +83,13 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   undo: { icon: 'undo', command: 'undo' },
   redo: { icon: 'redo', command: 'redo' },
   trackChanges: { icon: 'trackChanges', command: 'toggleTrackChanges', active: (s) => s.trackChanges },
+  comment: { icon: 'comment', active: (s) => s.comment !== null },
   hideKeyboard: { icon: 'hideKeyboard' },
 };
 
-/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `mention` when it has `mentions`, `hideKeyboard` while the keyboard is open. */
+/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `mention` when it has `mentions`, `comment` when it has `comments`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
-  'undo', 'redo', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
+  'undo', 'redo', 'comment', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
   'bulletList', 'orderedList', 'checklist', 'align',
   'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'table', 'clearFormatting', 'hideKeyboard',
 ];
@@ -118,6 +119,7 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   outdent: 'Outdent',
   blockquote: 'Quote',
   link: 'Link',
+  comment: 'Comment',
   mention: 'Mention',
   image: 'Picture',
   table: 'Table',
@@ -131,71 +133,6 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   applyLink: 'Done',
   cancel: 'Cancel',
 };
-
-export interface BarColors {
-  background: string;
-  border: string;
-  text: string;
-  mutedText: string;
-  activeBackground: string;
-  activeText: string;
-}
-
-const LIGHT: BarColors = { background: '#f4f4f5', border: '#d4d4d8', text: '#18181b', mutedText: '#52525b', activeBackground: '#dbeafe', activeText: '#1d4ed8' };
-const DARK: BarColors = { background: '#27272a', border: '#3f3f46', text: '#fafafa', mutedText: '#a1a1aa', activeBackground: '#1e3a8a', activeText: '#dbeafe' };
-
-interface BarProps {
-  editor: EditorController;
-  /** Replaces some of the colours of the theme in use. */
-  colors?: Partial<BarColors>;
-}
-
-function useColors({ editor, colors }: BarProps): BarColors {
-  return { ...(useEditorTheme(editor) === 'dark' ? DARK : LIGHT), ...colors };
-}
-
-function Button({
-  children, icon, label, onPress, active, colors, disabled,
-}: {
-  children?: ReactNode;
-  icon?: keyof typeof ICONS;
-  label: string;
-  onPress: () => void;
-  active?: boolean;
-  colors: BarColors;
-  disabled?: boolean;
-}) {
-  const color = active ? colors.activeText : colors.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      // Taking the focus would close the keyboard and drop the selection.
-      focusable={false}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active, disabled }}
-      style={({ pressed }) => [
-        styles.button,
-        active && { backgroundColor: colors.activeBackground },
-        pressed && { opacity: 0.5 },
-        disabled && { opacity: 0.35 },
-      ]}
-    >
-      {icon ? (
-        <Image source={IMAGES[icon]} style={[styles.icon, { tintColor: color }]} accessible={false} />
-      ) : typeof children === 'string' ? (
-        <Text style={[styles.text, { color }]} maxFontSizeMultiplier={1.4}>{children}</Text>
-      ) : (
-        children
-      )}
-    </Pressable>
-  );
-}
-
-function Bar({ colors, children }: { colors: BarColors; children: ReactNode }) {
-  return <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
-}
 
 export interface ImageLabels {
   replace: string;
@@ -299,7 +236,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
     <Bar colors={colors}>
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
         {replacing !== null ? (
-          <Text style={[styles.text, { color: colors.mutedText, paddingHorizontal: 10 }]} maxFontSizeMultiplier={1.4}>{text.uploading(Math.round(replacing * 100))}</Text>
+          <Text style={[textStyle, { color: colors.mutedText, paddingHorizontal: 10 }]} maxFontSizeMultiplier={1.4}>{text.uploading(Math.round(replacing * 100))}</Text>
         ) : canPick ? (
           <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceImage()} />
         ) : null}
@@ -573,11 +510,6 @@ const MENTION_LABELS: MentionLabels = {
   closeSuggestions: 'Close suggestions',
 };
 
-const initials = (label: string) => {
-  const words = label.split(/\s+/).filter(Boolean).map((word) => [...word][0].toUpperCase());
-  return words.length > 1 ? words[0] + words[words.length - 1] : words[0] ?? '';
-};
-
 export interface EditoraMentionListProps extends BarProps {
   /** Translations. Those left out are in English. */
   labels?: Partial<MentionLabels>;
@@ -612,13 +544,7 @@ export function EditoraMentionList({ editor, labels, renderItem, colors: ownColo
             >
               {renderItem?.(item) ?? (
                 <>
-                  {item.image ? (
-                    <Image source={{ uri: item.image }} style={styles.avatar} accessible={false} />
-                  ) : (
-                    <View style={[styles.avatar, { backgroundColor: colors.activeBackground }]}>
-                      <Text style={{ color: colors.activeText, fontWeight: '600' }} maxFontSizeMultiplier={1.2}>{initials(item.label)}</Text>
-                    </View>
-                  )}
+                  <Avatar name={item.label} image={item.image} colors={colors} />
                   <View style={styles.mentionText}>
                     <Text style={{ color: colors.text, fontSize: 16 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{item.label}</Text>
                     {item.meta ? (
@@ -646,7 +572,7 @@ export interface EditoraToolbarProps extends BarProps {
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels & MentionLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels & MentionLabels & CommentLabels>;
   /** A row of your own in the list of who can be mentioned. */
   renderMention?: (item: MentionItem) => ReactNode;
   /** The colours to choose from, in place of the ones there are. */
@@ -654,10 +580,14 @@ export interface EditoraToolbarProps extends BarProps {
   highlightColors?: ColorChoice[];
 }
 
-/** A row of formatting buttons, to sit right above the keyboard. Above it, who can be mentioned while one is typed. */
+/**
+ * A row of formatting buttons, to sit right above the keyboard. Above it, who can be mentioned while one is typed, and the
+ * comments, which take its place while they are open.
+ */
 export function EditoraToolbar({ renderMention, ...props }: EditoraToolbarProps) {
   return (
     <>
+      <EditoraComments editor={props.editor} colors={props.colors} labels={props.labels} />
       <EditoraMentionList editor={props.editor} colors={props.colors} labels={props.labels} renderItem={renderMention} />
       <Tools {...props} />
     </>
@@ -672,6 +602,8 @@ function Tools({
   const text = { ...TOOLBAR_LABELS, ...STYLE_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   const canMention = useSyncExternalStore(editor.subscribe, editor.hasMentions, editor.hasMentions);
+  const canComment = useSyncExternalStore(editor.subscribe, editor.comments.isOn, editor.comments.isOn);
+  const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
   const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'textColor' | 'highlight' | 'align' | null>(null);
@@ -689,6 +621,7 @@ function Tools({
     else if (state.link !== null) editor.run('removeLink');
   };
 
+  if (commenting) return null;
   if (panel === 'insertTable' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={close} />;
   if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
@@ -746,6 +679,7 @@ function Tools({
       if (!state.focused) editor.focus();
       editor.run('startMention');
     }
+    else if (name === 'comment') editor.comments.start();
     else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
     else if (name === 'textColor' || name === 'highlight' || name === 'align') setPanel(name);
     else if (name === 'hideKeyboard') editor.blur();
@@ -768,7 +702,7 @@ function Tools({
     </Button>
   );
   const ordered = state.table && items.includes('table') ? ['table' as const, ...items.filter((item) => item !== 'table')] : items;
-  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'mention' || canMention));
+  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'mention' || canMention) && (item !== 'comment' || canComment));
 
   return (
     <Bar colors={colors}>
@@ -840,14 +774,15 @@ export interface EditoraReviewBarProps extends BarProps {
   labels?: Partial<ReviewLabels>;
 }
 
-/** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none, or while a mention is typed. */
+/** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none, while a mention is typed, or while comments are open. */
 export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ownColors }: EditoraReviewBarProps) {
   const { changeCount, change } = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...REVIEW_LABELS, ...labels };
   const mentioning = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
+  const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   // While someone is chosen, the list needs the room: a phone with its keyboard open shows a few lines.
-  if (!changeCount || mentioning) return null;
+  if (!changeCount || mentioning || commenting) return null;
   return (
     <Bar colors={colors}>
       <Button label={text.previous} icon="previous" colors={colors} onPress={() => editor.run('previousChange')} />
@@ -874,16 +809,12 @@ export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ow
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth },
   items: { flex: 1 },
   row: { alignItems: 'center' },
   sheet: { paddingHorizontal: 4, paddingVertical: 2, borderTopWidth: StyleSheet.hairlineWidth },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   count: { flexDirection: 'row', alignItems: 'center' },
-  button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  icon: { width: 22, height: 22 },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
-  text: { fontSize: 17 },
   // Android adds vertical padding of its own, which cuts the text off.
   input: { flex: 1, height: 40, marginHorizontal: 8, paddingHorizontal: 10, paddingVertical: 0, borderWidth: 1, borderRadius: 8, fontSize: 16 },
   mentions: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: 4, borderTopWidth: StyleSheet.hairlineWidth },
@@ -892,6 +823,5 @@ const styles = StyleSheet.create({
   mention: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 12, paddingVertical: 4 },
   mentionText: { flex: 1, paddingLeft: 10 },
   mentionStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
-  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   summary: { flex: 1, paddingHorizontal: 8 },
 });

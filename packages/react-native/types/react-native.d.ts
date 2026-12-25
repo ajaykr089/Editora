@@ -2,14 +2,16 @@
 // the rest of the workspace. These are only the parts the package uses, for building it; an app type-checks against
 // the real packages (examples/react-native-expo does).
 declare module 'react-native' {
-  import type { ComponentType, ReactNode } from 'react';
+  import type { Component, ComponentType, ReactNode } from 'react';
   export type StyleProp<T> = T | null | undefined | false | ReadonlyArray<StyleProp<T>>;
   export type ViewStyle = Record<string, unknown>;
   export type TextStyle = Record<string, unknown>;
   export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessible?: boolean; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export const Image: ComponentType<{ source: { uri: string }; style?: StyleProp<TextStyle>; accessible?: boolean }>;
   export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
-  export const ScrollView: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean; contentOffset?: { x: number; y: number }; scrollEventThrottle?: number; onScroll?: (event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void }>;
+  export class ScrollView extends Component<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean; contentOffset?: { x: number; y: number }; scrollEventThrottle?: number; onScroll?: (event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void; onContentSizeChange?: () => void }> {
+    scrollToEnd(): void;
+  }
   export const Pressable: ComponentType<{
     children?: ReactNode;
     style?: StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
@@ -26,6 +28,8 @@ declare module 'react-native' {
     value?: string;
     onChangeText?: (text: string) => void;
     onSubmitEditing?: () => void;
+    multiline?: boolean;
+    submitBehavior?: 'submit' | 'newline' | 'blurAndSubmit';
     placeholder?: string;
     placeholderTextColor?: string;
     autoFocus?: boolean;
@@ -36,6 +40,15 @@ declare module 'react-native' {
     accessibilityLabel?: string;
     testID?: string;
   }>;
+  interface Subscription {
+    remove(): void;
+  }
+  export const Keyboard: {
+    addListener(event: 'keyboardDidShow' | 'keyboardDidHide', listener: (event: { endCoordinates: { height: number } }) => void): Subscription;
+    dismiss(): void;
+  };
+  export const BackHandler: { addEventListener(event: 'hardwareBackPress', listener: () => boolean): Subscription };
+  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>): void };
   export const AccessibilityInfo: { announceForAccessibility(text: string): void };
   export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;

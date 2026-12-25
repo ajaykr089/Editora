@@ -233,6 +233,10 @@ editora-editor.editora-editor,
 html:not(.apple, .closed-mentions) .editora-content .rte-mention {
   -webkit-user-modify: read-write-plaintext-only;
 }
+/* What a comment is being written on, while the native field has the focus. */
+::highlight(editora-comment-pending) {
+  background-color: rgba(250, 204, 21, 0.5);
+}
 /* The native review bar stands in for the card a desktop page opens beside a change. */
 .rte-track-card {
   display: none !important;

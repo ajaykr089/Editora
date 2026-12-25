@@ -19,12 +19,21 @@ export const TextInput = ({ value, onChangeText, onSubmitEditing, accessibilityL
     aria-label={accessibilityLabel}
     placeholder={placeholder}
     onChange={(event) => onChangeText(event.target.value)}
-    onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing()}
+    onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing?.()}
   />
 );
 export const StyleSheet = { create: <T,>(styles: T) => styles, hairlineWidth: 1 };
 export const AccessibilityInfo = { announceForAccessibility: (text: string) => system.announced.push(text) };
 export const Platform = { OS: 'ios' };
 export const useWindowDimensions = () => ({ width: 390, height: 800, scale: 3, fontScale: 1 });
-export const system = { scheme: 'light' as 'light' | 'dark', announced: [] as string[] };
+export const system = { scheme: 'light' as 'light' | 'dark', announced: [] as string[], back: null as null | (() => boolean) };
 export const useColorScheme = () => system.scheme;
+export const Keyboard = { dismiss() {}, addListener: () => ({ remove() {} }) };
+export const BackHandler = {
+  addEventListener: (_: string, listener: () => boolean) => {
+    system.back = listener;
+    return { remove: () => (system.back = null) };
+  },
+};
+/** Answers with the last button, which is the one that does it. */
+export const Alert = { alert: (_title: string, _message: unknown, buttons: Array<{ onPress?: () => void }>) => buttons[buttons.length - 1].onPress?.() };

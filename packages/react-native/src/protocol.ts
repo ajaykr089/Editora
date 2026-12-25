@@ -150,6 +150,12 @@ export interface TableState {
   canSplit: boolean;
 }
 
+/** A comment, as far as the document knows it. */
+export interface CommentMark {
+  id: string;
+  resolved: boolean;
+}
+
 export interface NewImage {
   id: string;
   preview: string | null;
@@ -217,6 +223,8 @@ export interface EditorState {
   table: TableState | null;
   /** The mention being typed before the caret. */
   mention: MentionQuery | null;
+  /** The id of the comment on the text the caret is in. */
+  comment: string | null;
   /** How many photos are being stored. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
@@ -244,6 +252,7 @@ export const INITIAL_STATE: EditorState = {
   image: null,
   table: null,
   mention: null,
+  comment: null,
   uploading: 0,
 };
 
@@ -292,6 +301,19 @@ export type ToPage =
   | { type: 'imageFailed'; id: string }
   | { type: 'replaceImage'; url: string | null; data: string | null; alt: string }
   | { type: 'configure'; options: Partial<PageOptions> }
+  /** Which comments the app has. The document has to follow it in those in `set`, as a step for Undo when `record` is set. */
+  | {
+      type: 'comments';
+      seq: number;
+      known: Array<{ id: string; anchorId?: string }>;
+      set: Array<CommentMark & { removed?: boolean }>;
+      record: boolean;
+    }
+  /** Remembers the selection for a comment, which `addComment` then puts there. */
+  | { type: 'startComment' }
+  | { type: 'cancelComment' }
+  | { type: 'addComment'; id: string; anchorId: string }
+  | { type: 'showComment'; id: string | null }
   | { type: 'focus' }
   | { type: 'blur' };
 
@@ -305,6 +327,12 @@ export type FromPage =
   | { type: 'height'; height: number }
   | { type: 'link'; url: string }
   | { type: 'mention'; id: string; text: string }
+  /** Those in the document, in its order. `seq` is that of the last `comments` it has taken in. */
+  | { type: 'comments'; document: number; seq: number; marks: CommentMark[] }
+  | { type: 'commentStarted'; quote: string }
+  /** The button without a selection, or a tap on commented text in a read-only editor. */
+  | { type: 'commentPressed'; id: string | null }
+  | { type: 'commentAdded'; id: string; placed: boolean }
   | { type: 'imageCancelled'; id: string }
   | { type: 'imagePasted'; image: PickedImage }
   | { type: 'error'; message: string };

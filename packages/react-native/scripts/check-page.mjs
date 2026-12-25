@@ -118,7 +118,257 @@ const tasks = (...items) => `<ul data-type="checklist">${items.map(([text, done]
 const list = (html) =>
   html.replace(/<ul data-type="checklist">(.*?)<\/ul>/g, '$1').replace(/<li data-type="checklist-item" data-checked="(true|false)"><p>(.*?)<\/p><\/li>/g, (_, done, text) => `[${done === 'true' ? 'x' : ' '}${text}]`);
 
+/** Comments at a glance: {c1:Hello} in the text, {!c1:Hello} when it is resolved. */
+const commented = (html) => {
+  let out = html;
+  for (let before = ''; before !== out; ) {
+    before = out;
+    out = out.replace(/<span(?=[^>]*class="rte-comment-anchor( rte-comment-anchor-resolved)?")(?=[^>]*data-comment-id="([^"]*)")[^>]*>((?:(?!<\/?span).)*)<\/span>/, (_, resolved, id, inner) => `{${resolved ? '!' : ''}${id}:${inner}}`);
+  }
+  return out;
+};
+const anchor = (id, text) => `<span id="${id}-a" class="rte-comment-anchor" data-comment-id="${id}" title="Commented text">${text}</span>`;
+let seq = 0;
+/** Tells the page which comments the app has. */
+const tell = async (e, ids, set = [], record = false) => {
+  await e.send({ type: 'comments', seq: (seq += 1), known: ids.map((id) => ({ id, anchorId: `${id}-a` })), set, record });
+  await e.page.waitForTimeout(60);
+};
+const comment = async (e, id) => {
+  await e.send({ type: 'startComment' });
+  await e.send({ type: 'addComment', id, anchorId: `${id}-a` });
+  await e.page.waitForTimeout(60);
+};
+const marks = async (e) => (await e.messages('comments')).at(-1).marks.map(({ id, resolved }) => (resolved ? `!${id}` : id)).join(' ');
+const selectAll = (e, from, to) =>
+  e.page.evaluate(([f, t]) => {
+    const find = ([text, at]) => {
+      const texts = document.createTreeWalker(document.querySelector('.editora-content'), NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) if (node.data.includes(text)) return [node, node.data.indexOf(text) + at];
+    };
+    document.querySelector('.editora-content').focus();
+    document.getSelection().setBaseAndExtent(...find(f), ...find(t));
+  }, [from, to]).then(() => e.page.waitForTimeout(60));
+
 const checks = {
+  async 'comments on the selected text, as one step for Undo'(b) {
+    const e = await open(b);
+    await tell(e, []);
+    await e.select(0, 5);
+    await comment(e, 'c1');
+    assert.equal((await e.messages('commentStarted'))[0].quote, 'Hello');
+    assert.deepEqual((await e.messages('commentAdded'))[0], { type: 'commentAdded', id: 'c1', placed: true });
+    assert.equal(await e.html(), `<p>${anchor('c1', 'Hello')} world</p>`);
+    assert.equal(await marks(e), 'c1');
+    await e.page.waitForTimeout(400);
+    assert.match((await e.messages('change')).at(-1).html, /comment-anchor/);
+    await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    await e.page.waitForTimeout(60);
+    assert.equal(await marks(e), '');
+    await e.run('redo');
+    await e.page.waitForTimeout(60);
+    assert.equal(await marks(e), 'c1');
+    return e;
+  },
+  async 'comments on several paragraphs without joining or cutting them'(b) {
+    const e = await open(b, { html: '<p>One two</p><ul><li>three</li><li>four <b>five</b> six</li></ul><p>seven</p>' });
+    await tell(e, []);
+    await selectAll(e, ['One two', 4], ['five', 2]);
+    await comment(e, 'c1');
+    assert.equal((await e.messages('commentStarted'))[0].quote, 'two three four fi');
+    const html = await e.html();
+    assert.equal(commented(html).replace(/ class="[^"]*"/g, ''), '<p>One {c1:two}</p><ul><li>{c1:three}</li><li>{c1:four }<b>{c1:fi}ve</b> six</li></ul><p>seven</p>');
+    assert.equal(html.split('id="c1-a"').length, 3 - 1);
+    await tell(e, ['c1'], [{ id: 'c1', resolved: true }], true);
+    assert.equal(await marks(e), '!c1');
+    assert.equal((await e.html()).split('anchor-resolved').length - 1, 4);
+    await tell(e, ['c1'], [{ id: 'c1', resolved: true, removed: true }], true);
+    assert.doesNotMatch(await e.html(), /comment/);
+    await e.run('undo');
+    await e.page.waitForTimeout(60);
+    assert.equal(await marks(e), '!c1');
+    return e;
+  },
+  async 'takes a mention into a comment whole, and leaves a suggestion in one piece'(b) {
+    const e = await open(b, { ...TRACKED, html: `<p>Ask ${mention()} about ${marker('insert', 'red paint')} now</p>` });
+    await tell(e, []);
+    await selectAll(e, ['Ask', 1], ['red paint', 3]);
+    await comment(e, 'c1');
+    const html = await e.html();
+    assert.equal(html.split('data-track-change=').length, 2);
+    assert.equal(commented(html.replace(/<span[^>]*mention[^>]*>(.*?)<\/span>/, '$1')).replace(/<span[^>]*track[^>]*>(.*?)<\/span>/, '[$1]'), '<p>A{c1:sk @Priya Sharma about }[{c1:red} paint] now</p>');
+    assert.equal((await e.state()).changeCount, 1);
+    return e;
+  },
+  async 'a comment is not a suggested change'(b) {
+    const e = await open(b, TRACKED);
+    await tell(e, []);
+    await e.select(0, 5);
+    await comment(e, 'c1');
+    await tell(e, ['c1'], [{ id: 'c1', resolved: true }], true);
+    assert.equal((await e.state()).changeCount, 0);
+    assert.equal(commented(await e.html()), '<p>{!c1:Hello} world</p>');
+    return e;
+  },
+  async 'text typed behind a comment, and the next line, are not part of it'(b) {
+    for (const config of [{}, TRACKED]) {
+      const e = await open(b, { ...config, html: '<p>Hello world</p>' });
+      await tell(e, []);
+      await e.select(6, 11);
+      await comment(e, 'c1');
+      await e.page.keyboard.type(' and more', { delay: 30 });
+      await e.page.waitForTimeout(80);
+      assert.equal(text(commented(await e.html())), 'Hello {c1:world} and more');
+      await e.close();
+      const f = await open(b, { ...config, html: `<p>Hello ${anchor('c1', 'world')}</p>` });
+      await tell(f, ['c1']);
+      await f.cell('world', 5);
+      await f.page.keyboard.press('Enter');
+      await f.page.waitForTimeout(60);
+      await f.page.keyboard.type('next', { delay: 30 });
+      await f.page.waitForTimeout(80);
+      const html = commented(await f.html());
+      assert.match(html, /\{c1:world\}/);
+      assert.equal(text(html).replace(/\u200b/g, ''), 'Hello {c1:world}next');
+      // In the middle it grows.
+      await f.cell('world', 2);
+      await f.page.keyboard.type('X');
+      await f.page.waitForTimeout(80);
+      assert.equal(text((await f.html()).replace(/.*comment-anchor[^>]*>/, '').replace(/<\/p>.*/, '')).replace(/\u200b/g, ''), 'woXrld');
+      assert.deepEqual(f.errors, []);
+      if (config === TRACKED) return f;
+      await f.close();
+    }
+  },
+  async 'types behind a comment on part of a suggestion, and not at the end of it'(b) {
+    for (const inside of ['hi you there', 'hi you<b> there</b>', 'hi <i>you</i> there', 'hi <i>you</i><b> there</b>']) {
+      const e = await open(b, {
+        html: `<p>One <span class="rte-track-insert" data-track-change="insert" data-track-author="A">${inside}</span> two</p>`,
+        trackChanges: { author: 'A', enabled: true },
+      });
+      await tell(e, []);
+      await e.page.evaluate(() => {
+        const texts = [];
+        const walker = document.createTreeWalker(document.querySelector('.editora-content'), 4);
+        while (walker.nextNode()) texts.push(walker.currentNode);
+        const text = texts.find((node) => node.data.includes('you'));
+        document.querySelector('.editora-content').focus();
+        getSelection().setBaseAndExtent(text, text.data.indexOf('you'), text, text.data.indexOf('you') + 3);
+      });
+      await e.page.waitForTimeout(60);
+      await e.page.evaluate(() => {
+        window.__editora.receive({ type: 'startComment' });
+        window.__editora.receive({ type: 'addComment', id: 'c1', anchorId: 'c1-anchor' });
+      });
+      await e.page.keyboard.type(' ab', { delay: 15 });
+      await e.page.waitForTimeout(60);
+      const [text, comment] = await e.page.evaluate(() => [document.querySelector('.editora-content p').textContent, document.querySelector('.rte-comment-anchor').textContent].map((part) => part.replace(/\u200b/g, '').replace(/\u00a0/g, ' ')));
+      assert.equal(text, 'One hi you ab there two', inside);
+      assert.equal(comment, 'you', inside);
+      if (inside.endsWith('</i><b> there</b>')) return e;
+      await e.page.close();
+    }
+  },
+  async 'Undo of a comment leaves the caret where it is'(b) {
+    const e = await open(b, { html: `<p>First ${anchor('c1', 'one')} here</p><p>Second</p><p>Third</p>` });
+    await tell(e, ['c1']);
+    await e.cell('Second', 0);
+    await tell(e, ['c1'], [{ id: 'c1', resolved: true }], true);
+    const caret = () => e.page.evaluate(() => `${getSelection().anchorNode.data}:${getSelection().anchorOffset}`);
+    for (const name of ['undo', 'redo']) {
+      await e.run(name);
+      assert.equal(await caret(), 'Second:0');
+    }
+    assert.equal(await marks(e), '!c1');
+    return e;
+  },
+  async 'text typed after a comment was deleted with its text has none of its looks'(b) {
+    const e = await open(b, { html: `<p>The ${anchor('c1', 'fox')} ran</p>` });
+    await tell(e, ['c1']);
+    await e.cell('fox', 3);
+    for (let i = 0; i < 3; i += 1) await e.page.keyboard.press('Backspace');
+    await e.page.keyboard.type('cat', { delay: 30 });
+    await e.page.waitForTimeout(80);
+    assert.equal((await e.html()).replace(/&nbsp;/g, ' '), '<p>The cat ran</p>');
+    assert.equal(await marks(e), '');
+    return e;
+  },
+  async 'Enter in a comment leaves it on both halves, with one id'(b) {
+    const e = await open(b, { html: `<p>${anchor('c1', 'Hello world')}</p>` });
+    await tell(e, ['c1']);
+    await e.cell('Hello', 5);
+    await e.page.keyboard.press('Enter');
+    await e.page.waitForTimeout(80);
+    const html = await e.html();
+    assert.match(commented(html), /^<p>\{c1:Hello\}<\/p><p>\{c1:(&nbsp;| )?world\}<\/p>$/);
+    assert.equal(html.split('id="c1-a"').length - 1, 1);
+    return e;
+  },
+  async 'a comment moves with text that is cut and pasted, and is not doubled by a copy'(b) {
+    const e = await open(b, { html: `<p>Say ${anchor('c1', 'Hello <b>big</b> world')} now</p><p>End</p>` });
+    await tell(e, ['c1']);
+    const copied = `<p>Say ${anchor('c1', 'Hello <b>big</b> world')}${anchor('cx', '!')}</p>`;
+    await e.cell('End', 3);
+    await e.paste(copied, 'Say Hello big world!');
+    assert.equal(commented(await e.html()).split('{').length, 2);
+    await e.send({ type: 'setHTML', html: '<p>End</p>', document: 1 });
+    await tell(e, ['c1']);
+    await e.cell('End', 3);
+    await e.paste(copied, 'Say Hello big world!');
+    const html = await e.html();
+    assert.match(commented(html), /Say \{c1:Hello <(b|strong)>big<\/\1> world\}!/);
+    assert.match(html, /id="c1-a"/);
+    assert.doesNotMatch(html, /[\uE000-\uF8FF]/);
+    return e;
+  },
+  async 'lights up only comments the app has, and says which the caret is in'(b) {
+    const e = await open(b, { html: `<p>${anchor('c1', 'One')} ${anchor('c2', 'Two')} ${anchor('c3', `Th${anchor('c1x', 'ree')}`)}</p>` });
+    const color = (id) => e.page.evaluate((i) => getComputedStyle(document.getElementById(`${i}-a`)).backgroundImage, id);
+    assert.equal(await color('c1'), 'none');
+    await tell(e, ['c1', 'c3', 'c1x'], [{ id: 'c3', resolved: true }]);
+    assert.match(await color('c1'), /gradient/);
+    assert.equal(await color('c2'), 'none');
+    assert.equal(await marks(e), 'c1 !c3 c1x');
+    for (const [at, id] of [['One', 'c1'], ['Two', null], ['Th', 'c3'], ['ree', 'c1x']]) {
+      await e.cell(at, 1);
+      assert.equal((await e.state()).comment, id);
+    }
+    assert.equal((await e.messages('change')).length, 0);
+    return e;
+  },
+  async 'opens the comment at the caret, and brings its text into view'(b) {
+    const e = await open(b, { html: `${'<p>line</p>'.repeat(40)}<p>${anchor('c1', 'Far down')}</p>${'<p>line</p>'.repeat(40)}` });
+    await tell(e, ['c1']);
+    await e.cell('line', 1);
+    await e.send({ type: 'startComment' });
+    assert.equal((await e.messages('commentPressed')).at(-1).id, null);
+    await e.send({ type: 'showComment', id: 'c1' });
+    const top = () => e.page.evaluate(() => document.getElementById('c1-a').getBoundingClientRect().top);
+    assert.ok((await top()) > 0 && (await top()) < 560);
+    await e.page.setViewportSize({ width: 390, height: 200 });
+    await e.page.waitForTimeout(100);
+    assert.ok((await top()) > 0 && (await top()) < 180, String(await top()));
+    assert.doesNotMatch(await e.html(), /outline/);
+    return e;
+  },
+  async 'comments on a document that can only be read'(b) {
+    const e = await open(b, { editable: false, html: `<p>Hello world ${anchor('c1', 'here')}</p>` });
+    await tell(e, ['c1']);
+    await e.page.evaluate(() => {
+      const node = document.querySelector('.editora-content p').firstChild;
+      document.getSelection().setBaseAndExtent(node, 0, node, 5);
+    });
+    await e.page.waitForTimeout(60);
+    await comment(e, 'c2');
+    assert.equal(commented(await e.html()), '<p>{c2:Hello} world {c1:here}</p>');
+    await e.page.waitForTimeout(500);
+    assert.match((await e.messages('change')).at(-1)?.html ?? '', /c2/);
+    await e.page.touchscreen.tap(...(await e.page.evaluate(() => { const r = document.getElementById('c1-a').getBoundingClientRect(); return [r.left + 10, r.top + 8]; })));
+    await e.page.waitForTimeout(100);
+    assert.equal((await e.messages('commentPressed')).at(-1).id, 'c1');
+    return e;
+  },
   async 'formats the selection and reports it'(b) {
     const e = await open(b);
     await e.select(0, 5);

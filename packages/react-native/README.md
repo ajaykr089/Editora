@@ -1,11 +1,12 @@
 # @editora/react-native
 
-The Editora rich text editor for React Native and Expo, with a native toolbar and track changes. HTML in, HTML out.
+The Editora rich text editor for React Native and Expo, with a native toolbar, track changes and comments. HTML in, HTML out.
 
 - **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
 - **Tables:** rows, columns, headers, merged cells
 - **Track changes:** suggestions as you type, with accept and reject, by touch
+- **Comments** on the text, with replies, resolve and reopen; the same as the web editor's
 - **Clean paste** from Word, Google Docs and web pages
 - **Works offline.** The editor is built into the package and loads nothing from the network
 - **Native bars** above the keyboard, with your own buttons, colours and translations
@@ -63,7 +64,7 @@ const html = await editor.getHTML();
 
 It is rejected when the editor is closed or does not answer in 5 seconds. An empty document is `''`.
 
-`editor.setHTML(html)` loads another document. It starts afresh: Undo does not go back to the one before, photos still being uploaded for that one are cancelled, and `onChange` is not called. Text typed in the last moment is not reported any more, so ask for it before you load the next one.
+`editor.setHTML(html)` loads another document. It starts afresh: Undo does not go back to the one before, photos still being uploaded for that one are cancelled, its comments go, and `onChange` is not called. Text typed in the last moment is not reported any more, so ask for it before you load the next one.
 
 The HTML is cleaned when it is loaded and when it is pasted, and no script in it can run in the editor. Clean it on your server all the same before you show it on a web page: a server cannot know what sent it.
 
@@ -80,6 +81,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
 | `images` | `{ pick, upload }`: see Photos. |
 | `mentions` | `{ items }` or `{ search }`: see Mentions. |
+| `comments` | `{ currentUser, initialThreads, onChange }`: see Comments. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
@@ -227,6 +229,50 @@ editor.run('startMention'); // types the @
 editor.run('insertMention', { id: 'u1', label: 'Priya Sharma' });
 ```
 
+## Comments
+
+Say who is writing, load the comments saved with the document, and save them when they change. The toolbar then has a button for them.
+
+```tsx
+const editor = useEditora({
+  initialHTML: note.html,
+  onChange: (html) => save({ html }),
+  comments: {
+    currentUser: { id: 'u42', name: 'Ada Lovelace', avatar: 'https://example.com/ada.png' },
+    initialThreads: note.comments,
+    onChange: (threads, { reason, threadId }) => save({ comments: threads }),
+  },
+});
+```
+
+Select text and press the button to comment on it. Without a selection, the button opens all comments, where **+** adds a note about the whole document. With the caret in commented text, a line above the toolbar shows the comment; a tap opens it.
+
+**Save the HTML and the comments together.** The HTML holds which text each comment is about, and the threads hold what was said. They are the web editor's own, so a document commented on the phone opens on the web, and the other way round. `editor.setHTML(html, { comments })` loads another document with its comments; without `comments`, it has none.
+
+A comment whose text is deleted is no longer shown, but stays in what `onChange` gives you: Undo brings back the text, and the comment with it.
+
+| Option | |
+| --- | --- |
+| `currentUser` | `{ id, name, avatar }`, or a name. |
+| `initialThreads` | The comments to start with. Later, use `editor.comments.set()`. |
+| `onChange(threads, { reason, threadId })` | After every change by the user, with all threads. `reason` is `create`, `reply`, `edit`, `resolve`, `reopen`, `delete` or `document`, when Undo or an edit of the text changed them. |
+| `canModify(author, user)` | Who may edit or delete what someone wrote. By default its author, or anyone when there are no ids. |
+| `readOnly` | `true` to read the comments and nothing else. |
+
+This decides what the phone offers. Check on your server who may change what.
+
+People can comment on a document they may not edit: with `editable: false`, a tap on commented text opens the comment. Commenting changes the HTML there too, because it marks the text.
+
+For what other people write meanwhile, use these. They do not call `onChange`:
+
+```ts
+editor.comments.upsert(thread); // new, or changed
+editor.comments.remove(threadId);
+editor.comments.set(threads);
+```
+
+For a design of your own, `useComments(editor)` gives the threads in the order of the text, and `editor.comments` has `start()`, `startNote()`, `post(text)`, `open(id)`, `close()`, `reply(id, text)`, `edit(id, text, replyId)`, `resolve(id)`, `reopen(id)` and `delete(id, replyId)`. Without `EditoraToolbar`, put `<EditoraComments editor={editor} />` under the editor.
+
 ## The bars
 
 ```tsx
@@ -242,7 +288,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Video and files, comments, and writing together live.
+Video and files, comments on a picture, and writing together live.
 
 ## Working on it
 

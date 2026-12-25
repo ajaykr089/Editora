@@ -5,7 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "declaration": false,
-    "rootDir": ".",
+    "rootDir": "../..",
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
     "types": ["vitest/globals", "node"]
   },

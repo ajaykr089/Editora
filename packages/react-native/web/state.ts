@@ -15,7 +15,7 @@ const BLOCKS: Record<string, BlockType> = {
 const elementOf = (node: Node): Element | null => (node.nodeType === 1 ? (node as Element) : node.parentElement);
 
 /** The element a range starts in. A selected word can start, for the browser, at the end of the text before it. */
-function firstElement(range: Range): Element | null {
+export function firstElement(range: Range): Element | null {
   const { startContainer: node, startOffset: offset } = range;
   if (!range.collapsed && node.nodeType === 3 && offset === (node as Text).length) {
     const texts = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
@@ -94,7 +94,7 @@ export function readState(
   range: Range | null,
   tapped: HTMLElement | null,
   triggers = '',
-): Omit<EditorState, 'image' | 'uploading'> {
+): Omit<EditorState, 'image' | 'uploading' | 'comment'> {
   const start = range && content.contains(range.startContainer) ? firstElement(range) : null;
   const within = (selector: string) => {
     const found = start?.closest(selector);

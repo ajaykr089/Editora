@@ -3,16 +3,30 @@ import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type MentionItem, type PickedImage, type UploadContext } from '@editora/react-native';
+import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type CommentThread, type MentionItem, type PickedImage, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
   '<h2>Launch notes</h2>',
-  '<p>The editor runs <strong>offline</strong> inside the app. ',
+  '<p>The editor runs <span id="offline-anchor" class="rte-comment-anchor" data-comment-id="offline"><strong>offline</strong></span> inside the app. ',
   `It starts <span class="rte-track-delete" data-track-change="delete" data-track-author="Priya" data-track-time="${TIME}">slowly</span>`,
   `<span class="rte-track-insert" data-track-change="insert" data-track-author="Priya" data-track-time="${TIME}">quickly</span> on most phones.</p>`,
   '<ul><li>Bold, headings, lists and <a href="https://editorakit.dev">links</a></li><li>Track changes</li></ul>',
 ].join('');
+
+/** Saved next to the HTML, which only holds the text they are about. */
+const COMMENTS: CommentThread[] = [
+  {
+    id: 'offline',
+    anchorId: 'offline-anchor',
+    quote: 'offline',
+    author: { id: 'priya', name: 'Priya Sharma' },
+    text: 'Can we say that photos need a connection?',
+    createdAt: TIME,
+    resolved: false,
+    replies: [{ id: 'offline-1', author: { id: 'jose', name: 'José Ortega' }, text: 'Only to be stored. Writing works without.', createdAt: '2026-12-20T10:05:00.000Z' }],
+  },
+];
 
 /** The gallery or the camera, whichever the user chooses. */
 async function pick({ multiple }: { multiple: boolean }): Promise<PickedImage[] | null> {
@@ -83,6 +97,12 @@ function Note() {
     trackChanges: { author: 'You', enabled: true },
     images: { pick, upload },
     mentions: { search: findPeople, onPress: ({ text }) => Alert.alert(text) },
+    comments: {
+      currentUser: { id: 'you', name: 'You' },
+      initialThreads: COMMENTS,
+      // Save them here, together with the HTML.
+      onChange: (threads, { reason }) => console.log(`${reason}: ${threads.length} comments`),
+    },
     onReady: () => setStartup(Date.now() - startedAt),
     onLinkPress: (url) => Linking.openURL(url),
     onError: (message) => console.warn('Editora:', message),

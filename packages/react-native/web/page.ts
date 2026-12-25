@@ -19,12 +19,13 @@ import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, Mention
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
+import { Comments, keepCaret } from './comments';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
-import { readState, TRACK_CHANGE_SELECTOR } from './state';
+import { firstElement, readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
 
 const PLUGINS: Record<string, (config?: any) => any> = {
@@ -61,6 +62,7 @@ let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
 let checklists: Checklists | null = null;
 let mentions: WholeMentions | null = null;
+let comments: Comments | null = null;
 /** The last selection in the text. Focus moving to a native field drops the live one. */
 let savedRange: Range | null = null;
 /** The change the user tapped: the caret can land outside it. */
@@ -92,16 +94,24 @@ function settleFormats(): void {
   settling = setTimeout(() => {
     // The next word has begun: changing the text under the keyboard makes it drop letters. Both are done at its end.
     if (composing) return;
+    comments!.settle();
     formats.settle();
     queueState();
   }, 10);
+}
+
+/** The comment the caret is in. */
+function commentAt(): string | null {
+  const range = savedRange;
+  return range && !images?.block ? comments!.at(firstElement(range)) : null;
 }
 
 function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, uploading: images?.uploading ?? 0 };
+  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
+  comments!.tell();
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -271,6 +281,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     (event) => {
       if (composing && event.isTrusted && !event.isComposing) endComposition(content);
       formats.typingStarted();
+      if (event.inputType.startsWith('insert')) comments!.typingStarts(composing);
       if (!shift && enterBesideMention(content, event)) return;
       if (event.inputType !== 'insertText' || event.data !== '\n' || !event.cancelable) return;
       event.preventDefault();
@@ -295,6 +306,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   content.addEventListener('compositionstart', () => {
     composing = true;
     formats.typingStarted();
+    comments!.typingStarts(false);
   });
   content.addEventListener(
     'compositionend',
@@ -342,6 +354,8 @@ function watch(content: HTMLElement, config: PageConfig): void {
         event.preventDefault();
         if (content.contentEditable !== 'true') post({ type: 'link', url: link.getAttribute('href')! });
       }
+      const comment = content.contentEditable !== 'true' && !link && !mention ? comments!.at(target) : null;
+      if (comment) post({ type: 'commentPressed', id: comment });
       const change = target?.closest?.(TRACK_CHANGE_SELECTOR) as HTMLElement | null;
       tappedChange = change && content.contains(change) ? change : null;
       queueState();
@@ -358,7 +372,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     },
     true,
   );
-  window.addEventListener('resize', revealCaret);
+  window.addEventListener('resize', () => comments!.reveal() || revealCaret());
   if (config.autoHeight) {
     new ResizeObserver(sendHeight).observe(content);
     sendHeight();
@@ -410,7 +424,9 @@ async function init(config: PageConfig): Promise<void> {
       content.setAttribute('autocorrect', 'on');
       configure(content, { ...config, editable: undefined, theme: undefined });
       showPlaceholder(content);
-      cleanPastes(content);
+      comments = new Comments(content, post);
+      comments.loaded(documentNumber);
+      cleanPastes(content, comments);
       tidyMentions(content);
       checklists = new Checklists(
         content,
@@ -570,7 +586,7 @@ function handle(message: ToPage): void {
       } else {
         formats.clear();
         const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
-        if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);
+        if (message.name === 'undo' || message.name === 'redo') keepCaret(content, () => images!.throughHistory(run));
         else run();
         if (/^(undo|redo)$/.test(message.name)) leaveMention();
         if (/^(checklist|undo|redo|accept|reject)/.test(message.name)) caretPlaced();
@@ -579,6 +595,30 @@ function handle(message: ToPage): void {
       showPlaceholder(content);
       // Commands move the selection without an event for it in every browser.
       queueFollow();
+      break;
+    case 'comments':
+      comments!.update(message);
+      queueState();
+      break;
+    case 'startComment':
+      comments!.start(!images!.block && savedRange && content.contains(savedRange.commonAncestorContainer) ? savedRange : null);
+      break;
+    case 'cancelComment':
+      comments!.cancel();
+      break;
+    case 'addComment': {
+      const caret = comments!.add(message.id, message.anchorId);
+      if (caret) {
+        // Behind the comment, not on what was selected: the next letter would take its place.
+        savedRange = caret;
+        document.getSelection()?.removeAllRanges();
+        if (document.activeElement === content) restoreSelection(content, false);
+      }
+      queueState();
+      break;
+    }
+    case 'showComment':
+      comments!.show(message.id);
       break;
     case 'setHTML':
       savedRange = null;
@@ -589,6 +629,7 @@ function handle(message: ToPage): void {
       forgetDomHistory(content);
       forgetComposition(content);
       tidyMentions(content);
+      comments!.loaded(message.document);
       images!.tidy();
       if (document.activeElement === content) {
         restoreSelection(content, false);

@@ -18,8 +18,10 @@ export {
   type ToolbarItem,
   type ToolbarLabels,
 } from './bars';
-export { useEditora, useEditorState, useEditorTheme, type EditoraOptions } from './useEditora';
+export { EditoraComments, type CommentLabels, type EditoraCommentsProps } from './commentPanel';
+export { useComments, useEditora, useEditorState, useEditorTheme, type EditoraOptions } from './useEditora';
 export type { ImageOptions, PickedImage, UploadContext } from './images';
+export type { CommentOptions, CommentPanel, CommentReply, Comments, CommentsChange, CommentThread, CommentUser } from './comments';
 export { filterMentions } from './mentions';
 export type { MentionItem, MentionOptions, MentionSearchContext, MentionSuggestions } from './mentions';
 export type { EditorController, EditorCallbacks } from './controller';

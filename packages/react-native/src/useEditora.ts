@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
+import type { CommentOptions, CommentThread } from './comments';
 import { EditorController, type EditorCallbacks } from './controller';
 import type { ImageOptions } from './images';
 import type { MentionOptions } from './mentions';
@@ -18,6 +19,8 @@ export interface EditoraOptions extends EditorCallbacks {
   images?: ImageOptions;
   /** People, or anything else, to name with `@`. The toolbar then has a button for it, and shows who can be chosen. */
   mentions?: MentionOptions;
+  /** Comments on the text. The toolbar then has a button for them, and shows them. */
+  comments?: CommentOptions;
   /** Turns the track changes feature on. Read once, when the editor starts. */
   trackChanges?: TrackChangesOptions;
 }
@@ -35,6 +38,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
   }, [editor, onChange, onReady, onLinkPress, onError]);
   useEffect(() => editor.setImages(options.images));
   useEffect(() => editor.setMentions(options.mentions));
+  useEffect(() => editor.setComments(options.comments));
   useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);
   return editor;
 }
@@ -42,6 +46,12 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
 /** What the caret is in, for a toolbar of your own. */
 export function useEditorState(editor: EditorController): EditorState {
   return useSyncExternalStore(editor.subscribe, editor.getState, editor.getState);
+}
+
+/** The comments to show: in the order of the text, then the notes about the whole document. */
+export function useComments(editor: EditorController): CommentThread[] {
+  const { getVisible } = editor.comments;
+  return useSyncExternalStore(editor.subscribe, getVisible, getVisible);
 }
 
 /** The theme in use, `auto` being worked out. */

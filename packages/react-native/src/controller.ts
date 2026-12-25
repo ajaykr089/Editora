@@ -1,3 +1,4 @@
+import { Comments, type CommentOptions, type CommentThread } from './comments';
 import { ImageUploads, type ImageOptions, type PickedImage } from './images';
 import { MentionSearch, type MentionItem, type MentionOptions, type MentionSuggestions } from './mentions';
 import {
@@ -67,6 +68,15 @@ export class EditorController {
   private mentions = new MentionSearch({
     changed: () => this.notify(),
     error: (message) => this.callbacks.onError?.(message),
+  });
+  /** Comments on the text, when `useEditora` has `comments`. */
+  readonly comments = new Comments({
+    // Before the page has started there is no text to mark: `started()` tells it everything.
+    send: (message) => this.ready && this.post(message),
+    changed: () => this.notify(),
+    isFocused: () => this.state.focused,
+    focus: () => this.focus(),
+    blur: () => this.blur(),
   });
   private page: PageHandle | null = null;
   private ready = false;
@@ -170,6 +180,11 @@ export class EditorController {
     this.mentions.retry();
   }
 
+  /** @internal */
+  setComments(options: CommentOptions | undefined): void {
+    this.comments.setOptions(options);
+  }
+
   /** The current HTML, with nothing still waiting to be reported. An empty document is ''. */
   getHTML(): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -185,12 +200,14 @@ export class EditorController {
 
   /**
    * Loads another document. Undo does not go back to the one before, and `onChange` is not called: what was typed there
-   * in the last moment is not reported any more, so ask `getHTML()` first.
+   * in the last moment is not reported any more, so ask `getHTML()` first. The comments go with the document: give those
+   * of this one, or it has none.
    */
-  setHTML(html: string): void {
+  setHTML(html: string, { comments = [] }: { comments?: CommentThread[] } = {}): void {
     const document = this.config.document + 1;
     this.config = { ...this.config, html, document };
     this.send({ type: 'setHTML', html, document });
+    this.comments.load(comments);
   }
 
   setEditable(editable: boolean): void {
@@ -236,7 +253,7 @@ export class EditorController {
     this.images.stop();
     this.mentions.update(null);
     if (this.state.focused || this.state.image || this.state.uploading) {
-      this.state = { ...this.state, focused: false, image: null, mention: null, uploading: 0 };
+      this.state = { ...this.state, focused: false, image: null, mention: null, comment: null, uploading: 0 };
       this.notify();
     }
     this.replies.forEach(({ reject, timer }) => {
@@ -260,6 +277,7 @@ export class EditorController {
         this.ready = true;
         clearTimeout(this.startTimer);
         this.catchUp();
+        this.comments.started();
         const queued = this.queue;
         this.queue = [];
         queued.forEach((queuedMessage) => this.post(queuedMessage));
@@ -289,6 +307,18 @@ export class EditorController {
         reply.resolve(message.html);
         break;
       }
+      case 'comments':
+        if (message.document === this.config.document) this.comments.reported(message.seq, message.marks);
+        break;
+      case 'commentStarted':
+        this.comments.quoted(message.quote);
+        break;
+      case 'commentPressed':
+        this.comments.pressed(message.id);
+        break;
+      case 'commentAdded':
+        this.comments.added(message.id, message.placed);
+        break;
       case 'imageCancelled':
         this.images.cancelled(message.id);
         break;
@@ -303,6 +333,7 @@ export class EditorController {
         this.mentions.options?.onPress?.({ id: message.id, text: message.text });
         break;
       case 'error':
+        this.comments.failed();
         this.callbacks.onError?.(message.message);
         break;
     }
