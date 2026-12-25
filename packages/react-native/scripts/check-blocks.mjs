@@ -157,7 +157,7 @@ async function goesOn([browser, tracked, composes], next, command) {
 }
 
 /** Gboard sends a word, what was taken off or put on it, and the Return after it as one text. */
-async function endsLine([browser, tracked], [before, at, wanted, rejected = before], [text, word]) {
+async function endsLine([browser, tracked], [before, at, wanted, rejected = before], [text, word, quick]) {
   const e = await start(browser, before, tracked, true);
   const problems = [];
   await e.cell('Track changes', 99);
@@ -166,9 +166,20 @@ async function endsLine([browser, tracked], [before, at, wanted, rejected = befo
   await compose('changes', { replacementStart: at, replacementEnd: at + 7 });
   await compose('chang');
   await compose(text);
-  await keyboard.send('Input.insertText', { text: `${text}\n` });
-  await e.settled();
-  await e.write(word);
+  if (quick) {
+    // A slow phone gets to the next letters before it is done with Return.
+    const busy = e.page.evaluate(() => new Promise((done) => setTimeout(() => {
+      const end = performance.now() + 250;
+      while (performance.now() < end);
+      done();
+    })));
+    await e.page.waitForTimeout(60);
+    await Promise.all([keyboard.send('Input.insertText', { text: `${text}\n` }), ...[...word].map((_, i) => compose(word.slice(0, i + 1))), keyboard.send('Input.insertText', { text: word }), busy]);
+  } else {
+    await keyboard.send('Input.insertText', { text: `${text}\n` });
+    await e.settled();
+    await e.write(word);
+  }
   await e.settled();
   const now = await lines(e);
   if (now !== wanted.replace('@', `Track ${text}`).replace('#', word)) problems.push(`has ${now}`);
@@ -196,7 +207,9 @@ for (const way of ways) {
 
 for (const tracked of [true, false])
   for (const [name, line] of Object.entries(ENDS))
-    for (const text of ['chang', 'changed']) checks.push([`Return behind "${text}" in ${name} (chromium, ${tracked ? 'suggesting' : 'editing'}, composed)`, () => endsLine(['chromium', tracked], line, [text, 'new'])]);
+    for (const text of ['chang', 'changed'])
+      for (const quick of [false, true])
+        checks.push([`Return behind "${text}"${quick ? ' and quickly on' : ''} in ${name} (chromium, ${tracked ? 'suggesting' : 'editing'}, composed)`, () => endsLine(['chromium', tracked], line, [text, 'new', quick])]);
 
 for (const way of ways.filter(([, tracked]) => tracked))
   for (const key of ['Enter', 'Backspace'])
@@ -210,6 +223,33 @@ for (const way of ways.filter(([, tracked]) => tracked))
       await e.settled();
       const problems = (await e.html()).startsWith('<ul><li>One</li></ul><p>') ? [] : [await e.html()];
       await decided(e, way[0], before, await lines(e), problems);
+      await e.close();
+      return problems;
+    }]);
+
+/** Return as a key behind a word that is a suggestion, in a list or once it is made one, and the next word at once. */
+for (const way of ways)
+  for (const [name, before, line, command, wanted] of [
+    ['a list', '<ul><li>One</li><li>Two</li></ul>', 'Two', null, 'ul:One|ul:Two more|ul:next'],
+    ['a list, made after the word', '<ul><li>One</li><li>Two</li></ul>', 'Two', 'checklist', 'check:One|check:Two more|check:next'],
+    ['a paragraph', '<p>One</p><p>Two</p>', 'Two', null, 'p:One|p:Two more|p:next'],
+    ['a paragraph, a list after the word', '<p>One</p><p>Two</p>', 'Two', 'checklist', 'p:One|check:Two more|check:next'],
+    ['a checklist', `<ul data-type="checklist">${ITEM}</ul>`, 'Track changes', null, 'check:Track changes more|check:next'],
+    ['bold in a checklist', `<ul data-type="checklist">${ITEM.replace('Track changes', '<strong>Track changes</strong>')}</ul>`, 'Track changes', null, 'check:Track changes more|check:next'],
+  ])
+    checks.push([`Return as a key behind a new word in ${name} (${way[0]}, ${way[1] ? 'suggesting' : 'editing'}, ${way[2] ? 'composed' : 'by key'})`, async () => {
+      const e = await start(way[0], before, way[1], way[2]);
+      await e.cell(line, 99);
+      await e.write(' more');
+      await e.settled();
+      if (command) await e.run(command);
+      await e.key('Enter');
+      await e.write('next');
+      await e.settled();
+      const now = await lines(e);
+      const problems = now === wanted ? [] : [`has ${now}`, await e.html()];
+      if (way[1]) await decided(e, way[0], before, now, problems);
+      problems.push(...e.errors);
       await e.close();
       return problems;
     }]);

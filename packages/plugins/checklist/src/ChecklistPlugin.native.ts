@@ -223,11 +223,27 @@ const placeCaretAtStart = (element: HTMLElement, editor: HTMLElement): void => {
   editor.focus({ preventScroll: true });
 };
 
+/** What goes on in the next line. Links, comments and suggestions end with the text they are on. */
+const FORMATS = 'strong, b, em, i, u, s, del, strike, code, sub, sup, span[style]:not([data-track-change], [data-comment-id])';
+
+/**
+ * Splitting behind formatted text leaves an empty copy of its elements. A caret in one of those is drawn, and types, at
+ * the end of the line before.
+ */
+const giveEmptyLineItsPlace = (paragraph: HTMLElement): void => {
+  if (!isNodeVisuallyEmpty(paragraph) || paragraph.querySelector('br')) return;
+  let place = paragraph;
+  for (let next = paragraph.firstElementChild; next; next = next.firstElementChild) {
+    if (!next.matches(FORMATS)) continue;
+    place.replaceChildren(next);
+    place = next as HTMLElement;
+  }
+  place.replaceChildren(document.createElement('br'));
+};
+
 const appendFragmentOrPlaceholder = (paragraph: HTMLParagraphElement, fragment: DocumentFragment): void => {
   paragraph.appendChild(fragment);
-  if (!paragraph.innerHTML.trim()) {
-    paragraph.innerHTML = '<br>';
-  }
+  giveEmptyLineItsPlace(paragraph);
 };
 
 const exitChecklistFromEmptyItem = (
@@ -267,9 +283,7 @@ const splitChecklistItemAtRange = (
     // If the range is temporarily invalid, fall back to an empty next item.
   }
 
-  if (!paragraph.innerHTML.trim()) {
-    paragraph.innerHTML = '<br>';
-  }
+  giveEmptyLineItsPlace(paragraph);
 
   const nextItem = document.createElement('li');
   nextItem.setAttribute('data-type', 'checklist-item');
