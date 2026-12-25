@@ -73,6 +73,7 @@ export const footerColumns: FooterColumn[] = [
       { label: "Blocks", href: "/blocks/" },
       { label: "Editor", href: "/editor/" },
       { label: "Markdown editor", href: "/markdown/" },
+      { label: "React Native", href: "/react-native/" },
       { label: "Themes", href: "/themes/" },
     ],
   },

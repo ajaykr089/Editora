@@ -26,6 +26,13 @@ export const searchIndex: SearchEntry[] = [
       group: "Pages" as const,
       hint: item.hint,
     })),
+  {
+    label: "React Native",
+    href: "/react-native/",
+    group: "Pages",
+    hint: "Rich text editor and viewer, AI review, PDF and Word, a UI kit and icons for iOS and Android",
+    keywords: "expo ios android mobile app viewer html webview",
+  },
 
   {
     label: "Installation",
@@ -124,6 +131,28 @@ export const searchIndex: SearchEntry[] = [
     keywords: "shadcn mui mantine chakra compare",
   },
 
+  {
+    label: "@editora/react-native",
+    href: docs("react-native/editor"),
+    group: "Packages",
+    hint: "Rich text editor for iOS and Android",
+    keywords: "expo mobile wysiwyg toolbar",
+  },
+  ...(
+    [
+      ["viewer", "Shows saved rich text as native text", "html render webview"],
+      ["ai-review", "Accept or reject AI changes on the phone", "llm ollama openai"],
+      ["documents", "PDF, Word and Markdown files on the phone", "docx export import share"],
+      ["ui", "24 components for React Native", "button sheet date picker toast"],
+      ["icons", "504 icons for React Native", "svg"],
+    ] as const
+  ).map(([name, hint, keywords]) => ({
+    label: `@editora/react-native-${name}`,
+    href: docs(`react-native/${name}`),
+    group: "Packages" as const,
+    hint,
+    keywords: `expo mobile ${keywords}`,
+  })),
   {
     label: "@editora/core",
     href: docs("packages/core"),

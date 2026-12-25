@@ -15,6 +15,7 @@ const {
   routes,
   faqs,
   markdownFaqs,
+  reactNativeFaqs,
   componentsData,
   SITE_URL,
   DOCS_URL,
@@ -100,6 +101,7 @@ ${install}
 - [Blocks](${SITE_URL}/blocks/): page sections and admin templates to copy. ([Markdown](${mdUrl("/blocks")}))
 - [Editor playground](${SITE_URL}/editor/): the editor with three plugin presets and their sizes. ([Markdown](${mdUrl("/editor")}))
 - [WYSIWYG Markdown editor](${SITE_URL}/markdown/): write Markdown online with a live preview and download the .md file. ([Markdown](${mdUrl("/markdown")}))
+- [React Native](${SITE_URL}/react-native/): packages for iOS and Android apps, with Expo. ([Markdown](${mdUrl("/react-native")}))
 - [Theme builder](${SITE_URL}/themes/): light and dark themes with contrast checks. ([Markdown](${mdUrl("/themes")}))
 - [Documentation](${docs("intro")}), [Storybook](${STORYBOOK_URL}), [GitHub](${GITHUB_URL}).
 
@@ -162,6 +164,25 @@ import "@editora/light-code-editor/light-code-editor.css";
 
 ${markdownFaqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
 `,
+  "/react-native": `# ${page("/react-native").title}
+
+> ${page("/react-native").description}
+
+Six packages for React Native 0.76 or later and Expo, on iOS and Android. They work in Expo Go and do not depend on each other. They read and write HTML, the same as the Editora editor on the web.
+
+- [\`@editora/react-native\`](${docs("react-native/editor")}): the editor: \`useEditora()\`, \`<EditoraView />\` and \`<EditoraToolbar />\` (needs react-native-webview; the text area is a WebView, the bars are native).
+- [\`@editora/react-native-viewer\`](${docs("react-native/viewer")}): \`<EditoraContent html={html} />\` shows rich text as native text and views, without a WebView.
+- [\`@editora/react-native-ai-review\`](${docs("react-native/ai-review")}): \`<AIReviewModal />\` lets people accept or reject each change of an AI rewrite.
+- [\`@editora/react-native-documents\`](${docs("react-native/documents")}): \`exportPdf\`, \`exportWord\`, \`exportMarkdown\` and \`importDocument\`; \`/expo\` has \`shareDocument\` and \`pickDocument\` (needs expo-file-system and expo-sharing).
+- [\`@editora/react-native-ui\`](${docs("react-native/ui")}): 24 components in a \`<UIProvider>\`.
+- [\`@editora/react-native-icons\`](${docs("react-native/icons")}): 504 icons, for example \`import { BellIcon } from "@editora/react-native-icons/icons/bell"\` (needs react-native-svg).
+
+[Build a notes app with them](${docs("react-native/build-a-notes-app")})
+
+## Questions
+
+${reactNativeFaqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
+`,
   "/themes": `# ${page("/themes").title}
 
 > ${page("/themes").description}
@@ -209,6 +230,7 @@ Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora
 - [Blocks](${mdUrl("/blocks")}): page sections and admin templates to copy
 - [Editor playground](${mdUrl("/editor")}): plugin presets with measured sizes
 - [Markdown editor](${mdUrl("/markdown")}): free online WYSIWYG Markdown editor with .md, HTML and PDF export
+- [React Native](${mdUrl("/react-native")}): rich text editor and viewer, AI review, PDF and Word files, UI kit and icons for React Native and Expo
 - [Theme builder](${mdUrl("/themes")}): how themes work
 - [Support](${mdUrl("/support")}): free help and paid work
 

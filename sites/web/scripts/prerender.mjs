@@ -33,6 +33,7 @@ const {
   playgroundCounts,
   faqs,
   markdownFaqs,
+  reactNativeFaqs,
   componentsData,
 } = await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
 
@@ -275,6 +276,7 @@ function structuredDataFor(route, meta) {
       faqPage(markdownFaqs),
     );
   }
+  if (route.path === "/react-native") graph.push(faqPage(reactNativeFaqs));
   return { "@context": "https://schema.org", "@graph": graph };
 }
 

@@ -196,6 +196,41 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
     ],
   },
+  {
+    title: "React Native",
+    packages: [
+      {
+        name: "@editora/react-native",
+        body: "The editor for iOS and Android, with a native toolbar.",
+        docs: docs("react-native/editor"),
+      },
+      {
+        name: "@editora/react-native-viewer",
+        body: "Shows saved rich text as native text and views, without a WebView.",
+        docs: docs("react-native/viewer"),
+      },
+      {
+        name: "@editora/react-native-ai-review",
+        body: "A screen where people accept or reject what AI changed.",
+        docs: docs("react-native/ai-review"),
+      },
+      {
+        name: "@editora/react-native-documents",
+        body: "PDF, Word and Markdown files, made and opened on the phone.",
+        docs: docs("react-native/documents"),
+      },
+      {
+        name: "@editora/react-native-ui",
+        body: "24 components with date pickers, sheets, toasts and one theme.",
+        docs: docs("react-native/ui"),
+      },
+      {
+        name: "@editora/react-native-icons",
+        body: "504 icons, imported one by one.",
+        docs: docs("react-native/icons"),
+      },
+    ],
+  },
 ];
 
 export function Ecosystem() {
@@ -231,6 +266,9 @@ export function Ecosystem() {
           </div>
         ))}
       </div>
+      <a className="text-link" href="/react-native/">
+        See the React Native packages <ArrowRight />
+      </a>
     </section>
   );
 }

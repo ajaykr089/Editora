@@ -39,6 +39,7 @@ export async function playgroundCounts() {
 // Data the pre-render publishes as structured data and llms.txt, so it matches the pages exactly.
 export { faqs } from "./data/faq";
 export { markdownFaqs } from "./markdown-page/faq";
+export { reactNativeFaqs } from "./react-native-page/faq";
 export { default as componentsData } from "./data/components.generated.json";
 export { SITE_URL, DOCS_URL, STORYBOOK_URL, GITHUB_URL } from "./data/site";
 export { showcaseTabs } from "./home/showcase-data";
