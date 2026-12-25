@@ -144,6 +144,13 @@ const placeCaretAtEnd = (element: HTMLElement, editor: HTMLElement): void => {
   const range = document.createRange();
   range.selectNodeContents(element);
   range.collapse(false);
+  // The last line break of a block is not a line: behind it, what is typed goes to the line below.
+  let last = element.lastChild;
+  while (last?.lastChild && last.nodeName !== 'BR') last = last.lastChild;
+  if (last?.nodeName === 'BR') {
+    range.setStartBefore(last);
+    range.collapse(true);
+  }
   selection.removeAllRanges();
   try {
     selection.addRange(range);

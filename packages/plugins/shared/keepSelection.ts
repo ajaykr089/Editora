@@ -46,9 +46,13 @@ export function keepSelection<T>(editor: HTMLElement | null, change: () => T): T
 
   const result = change();
 
+  /** Beside a paragraph, where there is no line to write in: the text that was here has been put in one. */
+  const isBetweenBlocks = (node: Node, offset: number) =>
+    [node.childNodes[offset - 1], node.childNodes[offset]].some((child) => child instanceof Element && child.matches(BLOCK_ELEMENTS));
+
   const find = (point: Point, atEnd: boolean): [Node, number] | null => {
     const { node, offset, text } = point;
-    const kept = node !== editor && editor.contains(node) && offset <= (node.nodeType === Node.TEXT_NODE ? (node as Text).length : node.childNodes.length);
+    const kept = node !== editor && editor.contains(node) && offset <= (node.nodeType === Node.TEXT_NODE ? (node as Text).length : node.childNodes.length) && !isBetweenBlocks(node, offset);
     return kept && textBefore(editor, node, offset) === text ? [node, offset] : pointAt(editor, text, atEnd);
   };
   const from = find(start, collapsed);

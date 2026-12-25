@@ -7,6 +7,18 @@ afterEach(() => {
 });
 
 describe('checklist command', () => {
+  it('puts the caret beside the box on an empty line, not behind the line break that holds it open', () => {
+    const { editor, run } = testEditor('<p>one</p><p><br></p>', [ChecklistPlugin()]);
+    getSelection()!.collapse(editor.lastChild, 0);
+    run('toggleChecklist');
+    const range = getSelection()!.getRangeAt(0);
+    const item = editor.querySelector('li[data-type="checklist-item"]')!;
+    expect(item.contains(range.startContainer)).toBe(true);
+    const behind = range.cloneRange();
+    behind.setEndAfter(item.lastChild!);
+    expect(behind.cloneContents().querySelector('br')).not.toBeNull();
+  });
+
   it('turns paragraphs into items and back, with the same words selected', () => {
     const { editor, run, select } = testEditor('<p>one</p><p>two</p>', [ChecklistPlugin()]);
     select('one');

@@ -1121,6 +1121,8 @@ function insertHTMLAtRange(editor: HTMLElement, range: Range, html: string): boo
   while (target.lastChild?.nodeType === Node.ELEMENT_NODE && target.lastChild.nodeName !== 'BR') target = target.lastChild;
   if (!phrase && target.nodeType === Node.ELEMENT_NODE && /^(P|H[1-6]|LI|TD|TH|DIV|BLOCKQUOTE|PRE|FIGCAPTION|SPAN|A|B|I|EM|STRONG)$/.test(target.nodeName)) {
     next.selectNodeContents(target);
+    // The line break of an empty line is not a line: behind it, what is typed goes to the line below.
+    if (target.lastChild?.nodeName === 'BR') next.setEndBefore(target.lastChild);
     next.collapse(false);
   } else {
     next.setStartAfter(lastNode);
