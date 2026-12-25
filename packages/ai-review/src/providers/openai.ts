@@ -1,5 +1,5 @@
 import { readServerSentData } from './streams.js';
-import { errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
+import { brokenOff, cutShort, errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
 
 /**
  * Base URLs of common services that speak the OpenAI chat completions API.
@@ -66,13 +66,21 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleProvider
 
       if (!response.ok || !response.body) throw await errorFromResponse(id, response);
 
+      let finished: string | undefined;
       for await (const data of readServerSentData(response.body, request.signal)) {
-        if (data === '[DONE]') return;
+        if (data === '[DONE]') {
+          finished ??= 'stop';
+          break;
+        }
         const chunk = JSON.parse(data);
         if (chunk.error) throw new AIProviderError(id, chunk.error.message ?? String(chunk.error));
         const content = chunk.choices?.[0]?.delta?.content;
         if (content) yield content as string;
+        finished = chunk.choices?.[0]?.finish_reason ?? finished;
       }
+      if (!finished) throw brokenOff(id);
+      if (finished === 'length') throw cutShort(id);
+      request.onComplete?.();
     },
   };
 }

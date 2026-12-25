@@ -1,5 +1,5 @@
 import { readLines } from './streams.js';
-import { errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
+import { brokenOff, cutShort, errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
 
 export interface ModelOption {
   id: string;
@@ -108,8 +108,13 @@ export function createOllamaProvider(options: OllamaProviderOptions = {}): AIPro
         if (chunk.error) throw new AIProviderError('ollama', String(chunk.error));
         const content = chunk.message?.content;
         if (content) yield content as string;
-        if (chunk.done) return;
+        if (chunk.done && chunk.done_reason === 'length') throw cutShort('ollama');
+        if (chunk.done) {
+          request.onComplete?.();
+          return;
+        }
       }
+      throw brokenOff('ollama');
     },
   };
 }
