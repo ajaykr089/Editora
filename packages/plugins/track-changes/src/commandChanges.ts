@@ -322,7 +322,18 @@ function markupOf(nodes: Node[]): string {
 
 function sameItem(before: Item, after: Item): boolean {
   if (before.kind !== after.kind) return false;
-  return markupOf(itemNodes(before)) === markupOf(itemNodes(after));
+  const b = markupOf(itemNodes(before));
+  const now = markupOf(itemNodes(after));
+  return b === now || withoutUpkeep(b) === withoutUpkeep(now);
+}
+
+/**
+ * Markup without what the table of contents plugin keeps up by itself: the ids it links headings by, and the entries
+ * of its list. A heading that got an id reads as before, and a list that followed a heading is no edit of its own.
+ */
+function withoutUpkeep(html: string): string {
+  if (/^<div [^>]*data-type="toc"/.test(html)) return html.slice(0, html.indexOf('>') + 1).replace(/ (aria-label|data-toc-empty)="[^"]*"/g, '');
+  return html.replace(/(<h[1-6]\b[^>]*?) id="[^"]*"/g, '$1');
 }
 
 function pairable(before: Item, after: Item): boolean {

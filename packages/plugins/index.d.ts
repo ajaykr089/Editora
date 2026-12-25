@@ -1005,6 +1005,54 @@ export interface FindResult {
   error?: string;
 }
 
+export interface TocLabels {
+  /** The toolbar button, and the name of a list without a title for screen readers. */
+  name: string;
+  /** The title a new list starts with. */
+  title: string;
+  empty: string;
+  titleField: string;
+  levelsField: string;
+  /** "Heading 1 to 3". */
+  levels: (depth: number) => string;
+  numbered: string;
+  remove: string;
+  cancel: string;
+  save: string;
+}
+
+export interface TocOptions {
+  /** The line above the list; '' for none. */
+  title?: string;
+  /** The deepest heading level to list, 1 to 6. Default 3. */
+  depth?: number;
+  /** Number the entries. Default false. */
+  numbered?: boolean;
+}
+
+export interface TocPluginOptions extends TocOptions {
+  /** Put before the ids given to headings, for a page where "features" may already be the id of something else. */
+  idPrefix?: string;
+  /** Text for other languages. */
+  labels?: Partial<TocLabels>;
+}
+
+export interface TocEntry {
+  /** The heading's id: what a link to it needs. */
+  id: string;
+  /** The heading as text, on one line. */
+  text: string;
+  level: number;
+  element: HTMLElement;
+}
+
+export interface TocEntriesOptions {
+  /** The deepest heading level to list, 1 to 6. Default 3. */
+  depth?: number;
+  /** Put before the ids given to headings. */
+  idPrefix?: string;
+}
+
 export interface FindReplaceLabels {
   panel: string;
   find: string;
@@ -1097,6 +1145,10 @@ export function FontSizePlugin(): Plugin;
 export function FontFamilyPlugin(): Plugin;
 export function FormatPainterPlugin(options?: FormatPainterPluginOptions): Plugin;
 export function MarkdownShortcutsPlugin(options?: MarkdownShortcutsPluginOptions): Plugin;
+/** A list of links to the headings, which follows them as they are edited. Commands: insertToc, updateToc, removeToc. */
+export function TocPlugin(options?: TocPluginOptions): Plugin;
+/** The headings of a document in order, for a list of your own. Headings without an id get one. */
+export function tableOfContents(root: Element, options?: TocEntriesOptions): TocEntry[];
 export function FindReplacePlugin(options?: FindReplacePluginOptions): Plugin;
 export function TextAlignmentPlugin(): Plugin;
 export function TextColorPlugin(): Plugin;

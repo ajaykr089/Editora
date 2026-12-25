@@ -55,6 +55,7 @@ const pluginEntryNames = [
   'spell-check',
   'strikethrough',
   'table',
+  'toc',
   'track-changes',
   'version-diff',
   'template',

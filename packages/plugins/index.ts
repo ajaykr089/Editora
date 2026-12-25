@@ -170,6 +170,15 @@ export {
   type FindResult,
   type TextMatch,
 } from './find-replace/src';
+export {
+  TocPlugin,
+  tableOfContents,
+  type TocEntriesOptions,
+  type TocEntry,
+  type TocLabels,
+  type TocOptions,
+  type TocPluginOptions,
+} from './toc/src';
 export { CodeSamplePlugin } from './code-sample/src';
 export { AnchorPlugin } from './anchor/src';
 // 5 Enterprise Plugins (Second Batch)

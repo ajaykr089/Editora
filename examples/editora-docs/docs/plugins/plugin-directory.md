@@ -10,7 +10,7 @@ Every Editora plugin, what it does and where it stops, with stacks to start from
 
 ## Plugin catalog
 
-All 58 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
+All 59 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
 
 ### Review and working together
 
@@ -45,6 +45,7 @@ All 58 plugins are free and MIT licensed. "Good to know" says where a plugin sto
 | [`BlocksLibraryPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/blocks-library#readme) | A searchable list of your own reusable blocks | Empty until you give it blocks |
 | [`CitationsPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/citations#readme) | Inline citations and a bibliography in APA, MLA or Chicago author-date style | One general entry form (authors, year, title, source, address); no DOI lookup or reference-manager import |
 | [`FootnotePlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/footnote#readme) | Footnotes, numbered for you |  |
+| [`TocPlugin`](./table-of-contents.md) | A table of contents: links to the headings, kept up to date | No page numbers |
 
 ### Files, pasting and output
 

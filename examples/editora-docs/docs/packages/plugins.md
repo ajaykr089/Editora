@@ -32,6 +32,8 @@ import "@editora/plugins/styles.css";
 | `ClearFormattingPlugin` | Plugin factory | Formatting reset behavior |
 | `FindReplacePlugin` | Plugin factory | Find and replace panel (Cmd/Ctrl+F) with match case, whole words and regular expressions |
 | `findInElement`, `replaceAllInElement` | Functions | Search and replace any element without the panel |
+| `TocPlugin` | Plugin factory | Table of contents that follows the headings |
+| `tableOfContents` | Function | The headings of any element, with ids to link to |
 | `MarkdownShortcutsPlugin` | Plugin factory | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more |
 | `FontSizePlugin`, `FontFamilyPlugin`, `LineHeightPlugin` | Plugin factories | Typography controls |
 | `TextAlignmentPlugin`, `IndentPlugin`, `DirectionPlugin`, `CapitalizationPlugin` | Plugin factories | Layout + writing direction controls |

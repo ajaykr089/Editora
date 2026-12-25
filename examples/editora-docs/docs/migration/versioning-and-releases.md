@@ -14,7 +14,7 @@ Every `@editora/*` package has its own version and its own `CHANGELOG.md`; a rel
 | --- | --- | --- |
 | Editor: `@editora/core`, `@editora/react`, `@editora/plugins` and the single-plugin packages, `@editora/themes`, `@editora/light-code-editor`, `@editora/toast`, `@editora/cli`, `@editora/performance` | 1.x and later | Additions, and changes to default behaviour when needed (below). Public API is not removed. |
 | UI kit: `@editora/ui-core`, `@editora/ui-react`, `@editora/icons`, `@editora/react-icons`, `@editora/ui-testing`, `@editora/codemods` | 0.x | Additions, and breaking changes when needed. See [UI kit stability](./ui-stability.md). |
-| Content tools and newer plugins: `@editora/paste-cleaner`, `@editora/content-a11y`, `@editora/ai-review`, `@editora/agent`, `@editora/authorship`, `@editora/rich-text-convert`, `@editora/docx`, `@editora/pdf`, `@editora/email-html`, `@editora/markdown-editor`, `@editora/find-replace`, `@editora/markdown-shortcuts` | 0.x | Additions, and breaking changes when needed, announced the same way. |
+| Content tools and newer plugins: `@editora/paste-cleaner`, `@editora/content-a11y`, `@editora/ai-review`, `@editora/agent`, `@editora/authorship`, `@editora/rich-text-convert`, `@editora/docx`, `@editora/pdf`, `@editora/email-html`, `@editora/markdown-editor`, `@editora/find-replace`, `@editora/markdown-shortcuts`, `@editora/toc` | 0.x | Additions, and breaking changes when needed, announced the same way. |
 
 npm's default `^` range already protects you on 0.x: `"@editora/docx": "^0.2.0"` installs 0.2.x and never 0.3.0.
 

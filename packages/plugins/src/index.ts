@@ -198,6 +198,15 @@ export {
   type FindResult,
   type TextMatch,
 } from '../find-replace/src/index';
+export {
+  TocPlugin,
+  tableOfContents,
+  type TocEntriesOptions,
+  type TocEntry,
+  type TocLabels,
+  type TocOptions,
+  type TocPluginOptions,
+} from '../toc/src/index';
 export { CodeSamplePlugin } from '../code-sample/src/index';
 export {
   MergeTagPlugin,

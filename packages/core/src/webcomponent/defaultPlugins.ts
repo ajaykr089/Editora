@@ -40,6 +40,7 @@ export const BUILT_IN_PLUGIN_NAMES: ReadonlySet<string> = new Set([
   'print', 'preview', 'specialCharacters', 'slashCommands', 'slash-commands', 'spellCheck', 'emojis',
   'a11yChecker', 'comments', 'collaboration', 'document-manager', 'fullscreen', 'template', 'footnote',
   'markdownShortcuts', 'markdown-shortcuts', 'markdownshortcuts',
+  'toc', 'tableOfContents', 'table-of-contents', 'tableofcontents',
   'findReplace', 'find-replace', 'findreplace',
 ]);
 
@@ -115,6 +116,7 @@ export const TOOLBAR_COMMAND_PLUGINS: Readonly<Record<string, string>> = {
   insertTemplate: 'template',
   insertFootnote: 'footnote',
   toggleFindReplace: 'findReplace',
+  insertToc: 'toc',
 };
 
 /**

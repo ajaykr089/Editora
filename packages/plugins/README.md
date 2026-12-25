@@ -167,6 +167,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `TemplatePlugin` | Insert content templates | `template` | `enterprise` | `template` | `template` |
 | `TextAlignmentPlugin` | Text alignment | `textalignment` | `lite` | `text-alignment` | `textAlignment` |
 | `TextColorPlugin` | Text colour | `textcolor` | `lite` | `text-color` | `textColor` |
+| `TocPlugin` | Table of contents: links to the headings, kept up to date | `toc` | `lite` | `toc` | `toc` |
 | `TrackChangesPlugin` | Suggested edits, attributed to an author, that can be accepted or rejected | `trackchanges` | `enterprise` | `track-changes` | `trackChanges` |
 | `TranslationWorkflowPlugin` | Compare a translation with its source, and lock finished segments | `translationworkflow` | `enterprise` | `translation-workflow` | `translationWorkflow` |
 | `UnderlinePlugin` | Underline | `underline` | `lite` | `underline` | `underline` |

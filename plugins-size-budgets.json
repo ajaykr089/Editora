@@ -55,6 +55,7 @@
     "TemplatePlugin": 25856,
     "TextAlignmentPlugin": 2222,
     "TextColorPlugin": 13312,
+    "TocPlugin": 14336,
     "TrackChangesPlugin": 21504,
     "TranslationWorkflowPlugin": 20224,
     "UnderlinePlugin": 2384,
