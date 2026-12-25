@@ -35,7 +35,7 @@ async function share(html: string) {
 |---|---|---|
 | `exportWord(html, options)` | `/word` | A `.docx` file, with the editor's `comments` if you pass them |
 | `exportPdf(html, options)` | `/pdf` | A `.pdf` file |
-| `exportMarkdown(html, options)` | `/markdown` | A `.md` file; `toMarkdown(html)` gives the text |
+| `exportMarkdown(html, options)` | `/markdown` | A `.md` file; `toMarkdown(html).markdown` is the text |
 | `exportDocument(html, format, options)` | the package itself | One of them: `word`, `pdf` or `markdown` |
 
 A phone's bundle holds everything a file imports, so import from the short paths when you need one format only.
@@ -114,6 +114,135 @@ It tells Word, Markdown, HTML and text files apart by their content, type and na
 
 Without Expo, write `file.data` with the file library you have, and give `importDocument` the bytes you read.
 
+## Examples
+
+### An export menu
+
+One button for each format, with a spinner and a message when it goes wrong:
+
+```tsx
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Button, View } from 'react-native';
+import { exportDocument, type ExportFormat } from '@editora/react-native-documents';
+import { loadImage, shareDocument } from '@editora/react-native-documents/expo';
+
+const FORMATS: Array<{ format: ExportFormat; label: string }> = [
+  { format: 'pdf', label: 'PDF' },
+  { format: 'word', label: 'Word' },
+  { format: 'markdown', label: 'Markdown' },
+];
+
+export function ExportButtons({ html }: { html: string }) {
+  const [busy, setBusy] = useState(false);
+
+  const share = async (format: ExportFormat) => {
+    setBusy(true);
+    try {
+      const file = await exportDocument(html, format, { loadImage });
+      if (file.warnings.length) console.log(file.warnings); // what the file could not hold
+      await shareDocument(file);
+    } catch {
+      Alert.alert('The file could not be made', 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (busy) return <ActivityIndicator />;
+  return (
+    <View style={{ gap: 8 }}>
+      {FORMATS.map(({ format, label }) => <Button key={format} title={`Share as ${label}`} onPress={() => share(format)} />)}
+    </View>
+  );
+}
+```
+
+### An import button
+
+```tsx
+import { Alert, Button } from 'react-native';
+import { DocumentError, importDocument } from '@editora/react-native-documents';
+import { pickDocument } from '@editora/react-native-documents/expo';
+
+export function ImportButton({ onImport }: { onImport: (html: string) => void }) {
+  const open = async () => {
+    try {
+      const picked = await pickDocument();
+      if (!picked) return; // the person changed their mind
+      const { html, warnings } = await importDocument(picked);
+      onImport(html);
+      if (warnings.length) Alert.alert('Some parts were left out', warnings.join('\n'));
+    } catch (error) {
+      Alert.alert('The file could not be opened', error instanceof DocumentError ? error.message : 'Please try again.');
+    }
+  };
+  return <Button title="Open a Word file" onPress={open} />;
+}
+```
+
+### A letter or an invoice
+
+```tsx
+import { exportPdf } from '@editora/react-native-documents/pdf';
+import { shareDocument } from '@editora/react-native-documents/expo';
+
+export async function shareInvoice(html: string, number: string) {
+  const file = await exportPdf(html, {
+    fileName: `invoice-${number}`,
+    title: `Invoice ${number}`,
+    author: 'Example Ltd',
+    lang: 'en',
+    page: 'a4',
+    header: 'Example Ltd',
+    footer: `Invoice ${number}`,
+    pageNumbers: true,
+  });
+  await shareDocument(file, { title: `Invoice ${number}` });
+}
+```
+
+### Send the file to your server
+
+```tsx
+import { exportWord } from '@editora/react-native-documents/word';
+import { writeTemporaryFile } from '@editora/react-native-documents/expo';
+
+export async function upload(html: string, token: string) {
+  const file = await exportWord(html);
+  const body = new FormData();
+  // React Native reads the file from this address by itself.
+  body.append('file', { uri: await writeTemporaryFile(file), name: file.name, type: file.mimeType } as unknown as Blob);
+  const response = await fetch('https://api.example.com/files', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
+  if (!response.ok) throw new Error(`Status ${response.status}`);
+}
+```
+
+### Upload the pictures of an imported file
+
+Pictures would otherwise be inside the HTML, which makes it large:
+
+```tsx
+import { importDocument, type FileToImport } from '@editora/react-native-documents';
+
+export async function importWithUploads(file: FileToImport, uploadPicture: (data: Uint8Array, type: string) => Promise<string>) {
+  const { html } = await importDocument(file, {
+    saveImage: ({ data, contentType }) => uploadPicture(data, contentType), // returns the new address
+  });
+  return html;
+}
+```
+
+### Only the text of a Markdown file
+
+This small part does not load Word or PDF code:
+
+```tsx
+import { importMarkdown, toMarkdown } from '@editora/react-native-documents/markdown';
+
+export const html = importMarkdown('# Hello\n\n- one\n- two').html;
+export const markdown = toMarkdown('<h1>Hello</h1><p>From the <strong>editor</strong></p>').markdown;
+```
+
 ## Good to know
 
 - The work is done on the JavaScript thread, about a tenth of a second for each page on an Android emulator. The app gets a turn between the steps, so a spinner is drawn first and buttons still answer, if slowly: with 70 pages the longest wait was about 2 seconds on a slow emulator.
@@ -123,6 +252,15 @@ Without Expo, write `file.data` with the file library you have, and give `import
 - Blank lines are kept in Word and PDF files, but not when a file is imported. Lists are always numbered 1, 2, 3.
 - An error thrown by your own `saveImage` comes back as it is, not as a `DocumentError`.
 - Nothing is added to your app's globals.
+
+## Goes well with
+
+- [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
+- [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer): shows what the editor saved, as native text
+- [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one
+- [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui): buttons, fields, sheets, date pickers and toasts
+
+Each works by itself. None of them needs the others.
 
 ## License
 
