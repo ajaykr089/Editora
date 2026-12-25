@@ -13,7 +13,7 @@ import { ItalicPlugin } from '../../plugins/italic/src/ItalicPlugin.native';
 import { LinkPlugin } from '../../plugins/link/src/LinkPlugin.native';
 import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
-import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
+import { bindTypingOutside, forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
 import type { AlignValue, AudioValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, SharedDocument, TableValue, ToPage, VideoValue } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
@@ -573,6 +573,8 @@ async function init(config: PageConfig): Promise<void> {
     { once: true },
   );
   const { trackChanges } = config;
+  // Also for an app without suggestions: a document can come with some.
+  bindTypingOutside();
   await element.setConfig({
     plugins: Object.keys(PLUGINS).filter((name) => name !== 'trackChanges' || trackChanges).join(' '),
     toolbar: false,

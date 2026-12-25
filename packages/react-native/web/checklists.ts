@@ -34,8 +34,11 @@ function keepCaret(change: () => void): void {
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
   const at = range && ([range.startContainer, range.startOffset, range.endContainer, range.endOffset] as const);
+  // Beside a mark of a suggestion it is in the paragraph itself, which may be replaced.
+  const before = range?.collapsed && range.startContainer.nodeType === 1 ? range.startContainer.childNodes[range.startOffset - 1] : null;
   change();
   if (at && at[0].isConnected && at[2].isConnected) selection!.setBaseAndExtent(...at);
+  else if (before?.isConnected) selection!.collapse(before.parentNode, [...before.parentNode!.childNodes].indexOf(before) + 1);
 }
 
 /** Makes the checklist an item is in a bulleted or numbered one. */

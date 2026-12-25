@@ -50,7 +50,7 @@
     "build:icons": "node scripts/build-icons.mjs",
     "build": "npm run build:page && tsc -p tsconfig.json",
     "typecheck": "npm run build:page && tsc -p tsconfig.test.json",
-    "check:page": "npm run build:page && node scripts/check-page.mjs",
+    "check:page": "npm run build:page && node scripts/check-page.mjs && node scripts/check-blocks.mjs",
     "test": "vitest run",
     "clean": "rm -rf dist src/editorPage.generated.ts"
   },
