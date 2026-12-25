@@ -118,6 +118,139 @@ Documents can hold pictures from any address, so send a token only to your own s
 import { parseContent, toPlainText } from '@editora/react-native-viewer/text';
 ```
 
+## Examples
+
+### An article screen
+
+Loads a post, and handles the wait and the failure:
+
+```tsx
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Button, ScrollView, Text, View } from 'react-native';
+import { EditoraContent } from '@editora/react-native-viewer';
+
+export function ArticleScreen({ id }: { id: string }) {
+  const [html, setHtml] = useState<string>();
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const response = await fetch(`https://api.example.com/posts/${id}`);
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      setHtml((await response.json()).html);
+    } catch {
+      setFailed(true);
+    }
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', gap: 12 }}>
+        <Text style={{ textAlign: 'center' }}>The article could not be loaded.</Text>
+        <Button title="Try again" onPress={load} />
+      </View>
+    );
+  }
+  if (html === undefined) return <ActivityIndicator style={{ flex: 1 }} />;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <EditoraContent html={html} baseUrl="https://example.com" selectable />
+    </ScrollView>
+  );
+}
+```
+
+### A feed with a picture and a preview
+
+`parseContent` finds the first picture, `toPlainText` makes the preview:
+
+```tsx
+import { useMemo } from 'react';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
+import { parseContent, toPlainText } from '@editora/react-native-viewer';
+
+type Post = { id: string; title: string; html: string };
+
+function Preview({ post, onOpen }: { post: Post; onOpen: (id: string) => void }) {
+  const { cover, text } = useMemo(() => {
+    const picture = parseContent(post.html).find((block) => block.type === 'image');
+    return { cover: picture?.type === 'image' ? picture.src : undefined, text: toPlainText(post.html, { maxLength: 160 }) };
+  }, [post.html]);
+  return (
+    <Pressable accessibilityRole="button" onPress={() => onOpen(post.id)} style={{ padding: 16, gap: 8 }}>
+      {cover ? <Image source={{ uri: cover }} style={{ height: 180, borderRadius: 12 }} accessible={false} /> : null}
+      <Text style={{ fontSize: 18, fontWeight: '600' }}>{post.title}</Text>
+      <Text numberOfLines={3}>{text}</Text>
+    </Pressable>
+  );
+}
+
+export function Feed({ posts, onOpen }: { posts: Post[]; onOpen: (id: string) => void }) {
+  return (
+    <FlatList
+      data={posts}
+      keyExtractor={(post) => post.id}
+      renderItem={({ item }) => <Preview post={item} onOpen={onOpen} />}
+      ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: '#e4e4e7' }} />}
+    />
+  );
+}
+```
+
+### Links, mentions and comments
+
+```tsx
+import { ScrollView } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { EditoraContent } from '@editora/react-native-viewer';
+
+type Props = { html: string; openPerson: (id: string) => void; openThread: (id: string) => void };
+
+export function DocumentScreen({ html, openPerson, openThread }: Props) {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <EditoraContent
+        html={html}
+        onLinkPress={(url) => { WebBrowser.openBrowserAsync(url); }} // stays in the app
+        onMentionPress={({ id }) => openPerson(id)}
+        onCommentPress={({ id }) => openThread(id)}
+      />
+    </ScrollView>
+  );
+}
+```
+
+`openBrowserAsync` takes web addresses only. If your documents have mail or phone links, send those to `Linking.openURL(url)`.
+
+### In the colors of your app
+
+```tsx
+import { useColorScheme } from 'react-native';
+import { EditoraContent } from '@editora/react-native-viewer';
+
+const LIGHT = { fontSize: 17, colors: { background: '#ffffff', link: '#7c3aed' } };
+const DARK = { fontSize: 17, colors: { background: '#18181b', link: '#c4b5fd' } };
+
+export function Body({ html }: { html: string }) {
+  const dark = useColorScheme() === 'dark';
+  return <EditoraContent html={html} colorScheme={dark ? 'dark' : 'light'} theme={dark ? DARK : LIGHT} />;
+}
+```
+
+### The first words, on a server
+
+For a notification or a search index, in Node.js:
+
+```ts
+import { toPlainText } from '@editora/react-native-viewer/text';
+
+export function notificationFor(post: { title: string; html: string }) {
+  return { title: post.title, body: toPlainText(post.html, { maxLength: 120 }) };
+}
+```
+
 ## What to know
 
 - Links open only when they are web, mail, phone or message links. Links to a place in the same document do nothing.
@@ -125,6 +258,15 @@ import { parseContent, toPlainText } from '@editora/react-native-viewer/text';
 - The viewer cannot show the text as it was before the suggestions, only marked or accepted.
 - Page breaks are left out: a phone has no pages.
 - To change a document, use the Editora editor.
+
+## Goes well with
+
+- [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
+- [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
+- [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one
+- [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui): buttons, fields, sheets, date pickers and toasts
+
+Each works by itself. None of them needs the others.
 
 ## License
 
