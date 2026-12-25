@@ -41,6 +41,8 @@ export function keepSelection<T>(editor: HTMLElement | null, change: () => T): T
   // An empty line has no words to find it by: the change itself knows where the caret goes.
   if (collapsed && !block?.textContent) return change();
   const save = (node: Node, offset: number): Point => ({ node, offset, text: textBefore(editor, node, offset) });
+  // The start of a line has as many letters before it as the end of the line above.
+  const atLineStart = collapsed && !!block && editor.contains(block) && textBefore(block as HTMLElement, range.startContainer, range.startOffset) === 0;
   const start = save(range.startContainer, range.startOffset);
   const end = save(range.endContainer, range.endOffset);
 
@@ -51,7 +53,7 @@ export function keepSelection<T>(editor: HTMLElement | null, change: () => T): T
     const kept = node !== editor && editor.contains(node) && offset <= (node.nodeType === Node.TEXT_NODE ? (node as Text).length : node.childNodes.length);
     return kept && textBefore(editor, node, offset) === text ? [node, offset] : pointAt(editor, text, atEnd);
   };
-  const from = find(start, collapsed);
+  const from = find(start, collapsed && !atLineStart);
   const to = collapsed ? from : find(end, true);
   if (from && to) {
     const next = document.createRange();
