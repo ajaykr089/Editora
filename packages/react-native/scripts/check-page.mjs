@@ -499,6 +499,90 @@ const checks = {
     assert.doesNotMatch(await e.html(), /outline/);
     return e;
   },
+  async 'comments on a picture, a video, a recording and a file'(b) {
+    const start = `<p>One</p><figure class="rte-media" data-align="left" style="display: table; max-width: 100%; margin: 1em auto 1em 0px;"><a href="https://x.test/"><img src="${PNG}" alt="A cat" width="120" height="80" style="display: block; max-width: 100%;"></a><figcaption>Tom</figcaption></figure><figure class="rte-media"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><figure class="rte-media"><audio src="http://movies.test/a.m4a" controls=""></audio></figure><p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p><p>Two <img src="${PNG}" alt="" width="40" height="40"> three</p>`;
+    const e = await open(b, TRACKED);
+    await movies(e);
+    await e.send({ type: 'setHTML', html: start, document: 1 });
+    await tell(e, []);
+    await e.page.waitForTimeout(80);
+    const first = await e.html();
+    const started = [];
+    for (const [id, selector] of [['c1', 'figure img'], ['c2', 'figure:has(video)'], ['c3', 'figure:has(audio)'], ['c4', '.rte-file'], ['c5', 'p img']]) {
+      await e.page.tap(`.editora-content ${selector}`);
+      assert.equal((await e.state()).comment, null);
+      const wide = await e.page.locator(`.editora-content ${selector}`).boundingBox();
+      await comment(e, id);
+      const { quote, object } = (await e.messages('commentStarted')).at(-1);
+      started.push(`${object} ${quote}`);
+      const state = await e.state();
+      assert.equal(state.comment, id);
+      assert.equal(state.changeCount, 0, `${id} ${await e.html()}`);
+      const now = await e.page.locator(`.editora-content ${selector}`).boundingBox();
+      assert.ok(Math.abs(now.width - wide.width) < 1 && Math.abs(now.height - wide.height) < 1, `${id} ${JSON.stringify([wide, now])}`);
+    }
+    assert.deepEqual(started, ['image A cat', 'video ', 'audio ', 'file r.pdf', 'image ']);
+    const last = (await e.messages('comments')).at(-1).marks.map(({ id, object }) => `${id} ${object}`);
+    assert.deepEqual(last, ['c1 image', 'c2 video', 'c3 audio', 'c4 file', 'c5 image']);
+    const html = await e.html();
+    assert.match(html, /<figure[^>]*><span [^>]*data-comment-id="c1"[^>]*><a [^>]*><img [^>]*><\/a><\/span><figcaption/);
+    assert.match(html, /<p><span [^>]*data-comment-id="c4"[^>]*><a class="rte-file"/);
+    // Pressed again, it opens the one there is.
+    await e.page.tap('.editora-content figure img');
+    await e.send({ type: 'startComment' });
+    assert.equal((await e.messages('commentPressed')).at(-1).id, 'c1');
+    const outline = (id) => e.page.evaluate((i) => getComputedStyle(document.querySelector(`[data-comment-id="${i}"]`)).outlineStyle, id);
+    assert.equal(await outline('c1'), 'solid');
+    await e.send({ type: 'showComment', id: 'c1' });
+    await e.send({ type: 'showComment', id: null });
+    // The document goes on working around it.
+    await e.run('undo');
+    assert.doesNotMatch(await e.html(), /c5/);
+    await e.run('redo');
+    assert.match(await e.html(), /c5/);
+    await tell(e, ['c1', 'c2', 'c3', 'c4', 'c5'], [{ id: 'c1', resolved: true }], true);
+    assert.equal(await outline('c1'), 'dashed');
+    await tell(e, ['c1', 'c2', 'c3', 'c4', 'c5'], ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => ({ id, resolved: false, removed: true })), true);
+    assert.equal(sorted(await e.html()), sorted(first));
+    assert.equal((await e.state()).changeCount, 0);
+    return e;
+  },
+  async 'a comment stays on a picture or a file that is changed'(b) {
+    const start = `<p>One</p><figure class="rte-media" data-align="left"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p><p>Two <img src="${PNG}" alt="" width="40" height="40"> three</p><p>End</p>`;
+    const e = await open(b);
+    await movies(e);
+    await e.send({ type: 'setHTML', html: start, document: 1 });
+    await tell(e, []);
+    await e.page.tap('.editora-content figure:has(video)');
+    await comment(e, 'c1');
+    await e.run('updateMedia', { size: 'medium', align: 'center', caption: 'Tom' });
+    await e.run('moveMediaDown');
+    await e.run('updateMedia', { url: 'https://youtu.be/dQw4w9WgXcQ' });
+    assert.match(await e.html(), /<p><a class="rte-file"[^]*<figure [^>]*data-provider="youtube"[^>]*><span [^>]*data-comment-id="c1"[^>]*><iframe [^>]*><\/iframe><\/span><figcaption[^>]*>Tom/);
+    await e.page.tap('.editora-content .rte-file');
+    await comment(e, 'c2');
+    await e.run('updateMedia', { name: 'new.pdf' });
+    await e.run('moveMediaDown');
+    await e.run('moveMediaDown');
+    assert.match(await e.html(), /three<\/p><p><span [^>]*data-comment-id="c2"[^>]*><a [^>]*>new\.pdf<\/a><\/span><\/p><p>End/);
+    // One in a line of text gets a place of its own, with its comment.
+    await e.page.tap('.editora-content p img');
+    await comment(e, 'c3');
+    await e.run('updateImage', { align: 'right' });
+    assert.match(await e.html(), /<figure [^>]*data-align="right"[^>]*><span [^>]*data-comment-id="c3"[^>]*><img [^>]*><\/span><\/figure>/);
+    assert.equal((await e.html()).match(/data-comment-id/g).length, 3);
+    // Deleted with what it is on, and back with it.
+    await e.run('removeImage');
+    assert.doesNotMatch(await e.html(), /c3|<img/);
+    await e.run('undo');
+    assert.match(await e.html(), /c3[^]*<img/);
+    // Not in a gallery.
+    await e.send({ type: 'setHTML', html: `<figure class="rte-media rte-gallery"><img src="${PNG}" alt="" width="40" height="40"><img src="${PNG}" alt="" width="40" height="40"></figure><p>x</p>`, document: 2 });
+    await e.page.tap('.editora-content figure img');
+    assert.equal((await e.state()).image.canComment, false);
+    e.errors.splice(0, e.errors.length, ...e.errors.filter((error) => !/fram|content security/i.test(error)));
+    return e;
+  },
   async 'comments on a document that can only be read'(b) {
     const e = await open(b, { editable: false, html: `<p>Hello world ${anchor('c1', 'here')}</p>` });
     await tell(e, ['c1']);

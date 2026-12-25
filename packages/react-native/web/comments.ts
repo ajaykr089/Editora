@@ -1,5 +1,7 @@
 import type { CommentMark, FromPage, ToPage } from '../src/protocol';
-import { report } from './commands';
+import { report, untracked } from './commands';
+import { mediaRootOf } from '../../plugins/media-manager/src/model/figure';
+import { FILE, kindOf } from './media';
 import { MENTION } from './mentions';
 import { firstElement } from './state';
 import { asTyping } from './typing';
@@ -10,11 +12,12 @@ const RESOLVED = 'rte-comment-anchor-resolved';
 const INLINE = /^(SPAN|A|B|STRONG|I|EM|U|S|STRIKE|DEL|INS|MARK|FONT|SUB|SUP|SMALL|CODE)$/;
 const LINE = 'p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, td, th, figcaption';
 const PENDING = 'editora-comment-pending';
+const MEDIA = 'img, video, audio, iframe';
 
 type Known = Extract<ToPage, { type: 'comments' }>;
 
 const isBlank = (text: string | null) => !text?.replace(/[\s\u200B\uFEFF]/g, '');
-const holdsNothing = (node: Element) => isBlank(node.textContent) && !node.querySelector('img');
+const holdsNothing = (node: Element) => isBlank(node.textContent) && !node.querySelector(MEDIA);
 const lineOf = (node: Node) => (node.nodeType === 1 ? (node as Element) : node.parentElement)?.closest(LINE) ?? null;
 
 function textsIn(node: Node): Text[] {
@@ -144,6 +147,27 @@ function caretIntoText(content: HTMLElement): void {
   else if (next?.nodeType === 3) selection!.collapse(next, 0);
 }
 
+/** The comments that are on `element` and nothing else, as one piece with it. */
+export function commentAround(element: HTMLElement): HTMLElement {
+  let whole = element;
+  for (let next = whole.parentElement; next?.matches(ANCHOR) && [...next.childNodes].every((node) => node === whole || isBlank(node.textContent)); next = next.parentElement) whole = next;
+  return whole;
+}
+
+/** The picture, video, recording or file a comment is on. */
+function objectIn(anchor: Element): HTMLElement | null {
+  const media = anchor.querySelector<HTMLElement>(MEDIA);
+  if (media) return isBlank(anchor.textContent) ? media : null;
+  const file = anchor.querySelector<HTMLElement>(FILE);
+  return file && file.textContent === anchor.textContent ? file : null;
+}
+
+/** What the app shows of it: what it is called, or what its caption says. */
+function nameOf(element: HTMLElement): string {
+  const label = element.getAttribute('alt') || element.getAttribute('aria-label') || element.getAttribute(element.localName === 'iframe' ? 'title' : 'data-name');
+  return (label || element.closest('figure')?.querySelector('figcaption')?.textContent || element.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
 const unwrap = (element: Element) => element.replaceWith(...element.childNodes);
 
 /** The comments as the document knows them: where they are, and which are resolved. What they say is with the app. */
@@ -155,7 +179,7 @@ export class Comments {
   /** Which document this is, as the app counts them. */
   private number = 0;
   /** What a comment is being written on. The selection itself goes when the native field has the focus. */
-  private pending: Range | null = null;
+  private pending: Range | HTMLElement | null = null;
   private quote = '';
   /** The native field is about to take the keyboard over. What is typed until then would take the place of the text. */
   private opening: ReturnType<typeof setTimeout> | undefined;
@@ -223,15 +247,19 @@ export class Comments {
     this.seq = seq;
     this.known = new Map(known.map(({ id, anchorId }) => [id, anchorId]));
     const before = this.content.innerHTML;
+    let onObject = false;
     set.forEach(({ id, resolved, removed }) => {
       this.partsOf(id).forEach((anchor) => {
+        onObject ||= !!objectIn(anchor);
         if (removed) unwrap(anchor);
         else if (anchor.classList.contains(RESOLVED) !== resolved) anchor.classList.toggle(RESOLVED, resolved);
       });
     });
     this.look();
-    if (record && this.content.innerHTML !== before) report(this.content, before);
-    else this.tell();
+    if (record && this.content.innerHTML !== before) {
+      if (onObject) untracked(this.content, () => report(this.content, before));
+      else report(this.content, before);
+    } else this.tell();
   }
 
   /** Which comments the document holds, in its order, when that has changed. */
@@ -240,7 +268,9 @@ export class Comments {
     const marks = new Map<string, CommentMark>();
     this.anchors.forEach((anchor) => {
       const id = this.idOf(anchor);
-      if (id && !marks.has(id)) marks.set(id, { id, resolved: anchor.classList.contains(RESOLVED) });
+      if (!id || marks.has(id)) return;
+      const object = objectIn(anchor);
+      marks.set(id, { id, resolved: anchor.classList.contains(RESOLVED), ...(object && { object: kindOf(object) }) });
     });
     const message: FromPage = { type: 'comments', document: this.number, seq: this.seq, marks: [...marks.values()] };
     const json = JSON.stringify(message);
@@ -270,6 +300,17 @@ export class Comments {
     else this.post({ type: 'commentPressed', id: this.atRange(range) });
   }
 
+  /** The same, for a picture or something else that is selected. One that has a comment opens it. */
+  startOn(element: HTMLElement): void {
+    const id = this.at(element);
+    if (id && !this.partsOf(id)[0].classList.contains(RESOLVED)) {
+      this.post({ type: 'commentPressed', id });
+      return;
+    }
+    this.keep(element);
+    this.post({ type: 'commentStarted', quote: nameOf(element), object: kindOf(element) });
+  }
+
   cancel(): void {
     this.keep(null);
   }
@@ -286,27 +327,34 @@ export class Comments {
 
   /** Whether what the comment is being written on is still there as it was. A range moves to other text when its own goes. */
   private checkPending(): void {
-    if (this.pending && (!this.content.contains(this.pending.commonAncestorContainer) || quoteOf(this.pending) !== this.quote)) this.keep(null);
+    if (this.pending instanceof HTMLElement) {
+      if (!this.content.contains(this.pending)) this.keep(null);
+    } else if (this.pending && (!this.content.contains(this.pending.commonAncestorContainer) || quoteOf(this.pending) !== this.quote)) this.keep(null);
   }
 
-  /** Puts the comment on the remembered text. Returns where the caret belongs, or null when that text is gone. */
+  /** Puts the comment on what was remembered. Returns where the caret belongs, or null when it stays or the text is gone. */
   add(id: string, anchorId: string): Range | null {
     this.checkPending();
-    const range = this.pending;
+    const { pending } = this;
     this.keep(null);
     const before = this.content.innerHTML;
-    const parts =
-      range
-        ? wrapText(range, (index) => {
-            const anchor = document.createElement('span');
-            // One of them has it, however many there are.
-            if (!index) anchor.id = anchorId;
-            anchor.className = 'rte-comment-anchor';
-            anchor.setAttribute('data-comment-id', id);
-            anchor.title = 'Commented text';
-            return anchor;
-          })
-        : [];
+    const make = (index: number) => {
+      const anchor = document.createElement('span');
+      // One of them has it, however many there are.
+      if (!index) anchor.id = anchorId;
+      anchor.className = 'rte-comment-anchor';
+      anchor.setAttribute('data-comment-id', id);
+      anchor.title = 'Commented text';
+      return anchor;
+    };
+    let parts: HTMLElement[] = [];
+    if (pending instanceof HTMLElement) {
+      // Inside its figure, around its link: the figure is the picture's place, and stays when the comment goes.
+      const whole = pending.matches(FILE) ? pending : mediaRootOf(pending as HTMLImageElement);
+      parts = [make(0)];
+      whole.replaceWith(parts[0]);
+      parts[0].append(whole);
+    } else if (pending) parts = wrapText(pending, make);
     if (!parts.length) {
       this.post({ type: 'commentAdded', id, placed: false });
       return null;
@@ -314,6 +362,11 @@ export class Comments {
     this.known.set(id, anchorId);
     this.look();
     this.post({ type: 'commentAdded', id, placed: true });
+    if (pending instanceof HTMLElement) {
+      // Track changes takes a video in a comment for a changed one.
+      untracked(this.content, () => report(this.content, before));
+      return null;
+    }
     const after = document.createRange();
     after.setStart(...placeAfter(parts[parts.length - 1]));
     report(this.content, before);
@@ -439,9 +492,11 @@ export class Comments {
     return !!id && !this.partsOf(id).length;
   }
 
-  private keep(range: Range | null): void {
+  private keep(pending: Range | HTMLElement | null): void {
     this.opened();
-    this.pending = range;
+    this.pending = pending;
+    // Of a picture, the frame around it says so.
+    const range = pending instanceof HTMLElement ? null : pending;
     // iOS before 17.2 has none of this: there the text is only quoted.
     const { highlights } = CSS as unknown as { highlights?: Map<string, unknown> };
     const Highlight = (window as unknown as { Highlight?: new (range: Range) => unknown }).Highlight;
@@ -463,7 +518,9 @@ export class Comments {
     this.looks.textContent = ids.length
       ? `.editora-content ${ANCHOR}:is(${ids.map(selector).join(', ')}) { ${looks} }
 .editora-content ${ANCHOR}.${RESOLVED}:is(${ids.map(selector).join(', ')}) { background: none; border-bottom: 1px dashed rgba(100, 116, 139, 0.6); }
-${this.active && this.known.has(this.active) ? `.editora-content ${ANCHOR}:is(${selector(this.active)}) { outline: 2px solid #2563eb; outline-offset: 1px; ${paint('rgba(250, 204, 21, 0.55)')} }` : ''}`
+.editora-content figure ${ANCHOR}:is(${ids.map(selector).join(', ')}):not(figcaption *) { background: none; border: 0; outline: 3px solid rgba(217, 119, 6, 0.75); }
+.editora-content figure ${ANCHOR}.${RESOLVED}:is(${ids.map(selector).join(', ')}):not(figcaption *) { outline: 1px dashed rgba(100, 116, 139, 0.6); }
+${this.active && this.known.has(this.active) ? `.editora-content ${ANCHOR}${ANCHOR}${ANCHOR}:is(${selector(this.active)}) { outline: 2px solid #2563eb; outline-offset: 1px; ${paint('rgba(250, 204, 21, 0.55)')} }` : ''}`
       : '';
   }
 }

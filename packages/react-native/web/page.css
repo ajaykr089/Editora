@@ -163,7 +163,7 @@ editora-editor.editora-editor,
 }
 /* An iPhone draws a play button of its own on a video. */
 .editora-content figure.rte-embed::after,
-html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(> video)::after {
+html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(video)::after {
   content: '';
   position: absolute;
   inset: calc(50% - 26px) auto auto calc(50% - 26px);
@@ -174,7 +174,7 @@ html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(>
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
   pointer-events: none;
 }
-.editora-content[contenteditable='true'] figure.rte-media:has(> video) {
+.editora-content[contenteditable='true'] figure.rte-media:has(video) {
   position: relative;
 }
 /* Android's row of controls: they do nothing while the text is edited. */
@@ -206,6 +206,10 @@ html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(>
 /* The row of controls is shorter than a finger needs, and WebKit lets nothing change that. */
 .editora-content figure.rte-media:has(audio) {
   padding-block: 7px;
+}
+/* A comment on what is in the figure is as large as that. */
+.editora-content figure .rte-comment-anchor:not(figcaption *) {
+  display: block;
 }
 .image-frame {
   position: absolute;

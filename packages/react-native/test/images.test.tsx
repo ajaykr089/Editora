@@ -23,7 +23,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve));
 const PHOTO = { uri: 'file:///a.jpg', base64: 'AAAA', mimeType: 'image/jpeg', width: 400, height: 300 };
 const IMAGE: ImageState = {
   id: null, status: 'ready', progress: 1, url: 'https://e.test/a.jpg', alt: '', caption: '', align: 'left', size: 'full', canMoveUp: false, canMoveDown: true,
-  replaces: false, canCrop: true, canRestore: false,
+  replaces: false, canComment: true, canCrop: true, canRestore: false,
 };
 
 /** An upload the test finishes by hand. */

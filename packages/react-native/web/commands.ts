@@ -110,6 +110,18 @@ function insertAtCaret(content: HTMLElement, range: Range, node: HTMLElement): v
   selection.addRange(range);
 }
 
+/** Runs `step`, and what it reports is no suggestion. */
+export function untracked(content: HTMLElement, step: () => void): void {
+  const tracking = content.getAttribute('data-track-changes');
+  // Track changes marks nothing while this says it is off.
+  if (tracking) content.setAttribute('data-track-changes', 'false');
+  try {
+    step();
+  } finally {
+    if (tracking) content.setAttribute('data-track-changes', tracking);
+  }
+}
+
 /** Undo and track changes both work from this. */
 export function report(content: HTMLElement, before: string): void {
   (window as any).execEditorCommand?.('recordDomTransaction', content, before);

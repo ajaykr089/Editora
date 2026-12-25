@@ -349,9 +349,9 @@ const editor = useEditora({
 });
 ```
 
-Select text and press the button to comment on it. Without a selection, the button opens all comments, where **+** adds a note about the whole document. With the caret in commented text, a line above the toolbar shows the comment; a tap opens it.
+Select text and press the button to comment on it. A picture, a video, a recording or a file that is selected has the button too. Without a selection, the button opens all comments, where **+** adds a note about the whole document. With the caret in commented text, a line above the toolbar shows the comment; a tap opens it.
 
-**Save the HTML and the comments together.** The HTML holds which text each comment is about, and the threads hold what was said. They are the web editor's own, so a document commented on the phone opens on the web, and the other way round. `editor.setHTML(html, { comments })` loads another document with its comments; without `comments`, it has none.
+**Save the HTML and the comments together.** The HTML holds which text each comment is about, and the threads hold what was said. They are the web editor's own, so a document commented on the phone opens on the web, and the other way round. The one on a picture has no text to quote: `quote` is then its description or caption, or missing. `editor.setHTML(html, { comments })` loads another document with its comments; without `comments`, it has none.
 
 A comment whose text is deleted is no longer shown, but stays in what `onChange` gives you: Undo brings back the text, and the comment with it.
 
@@ -392,7 +392,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Comments on a picture, and writing together live.
+Writing together live.
 
 ## Working on it
 

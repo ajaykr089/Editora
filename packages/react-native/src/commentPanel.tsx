@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Alert, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { CommentReply, CommentThread } from './comments';
 import type { EditorController } from './controller';
+import type { CommentMark } from './protocol';
 import { Avatar, Button, Field, useColors, type BarColors, type BarProps } from './ui';
 import { useComments, useEditorState } from './useEditora';
 
@@ -19,6 +20,11 @@ export interface CommentLabels {
   noResolved: string;
   /** Of a comment on no text. */
   note: string;
+  /** What a comment is on, when that is not text. */
+  onPicture: string;
+  onVideo: string;
+  onAudio: string;
+  onFile: string;
   replies: (count: number) => string;
   resolve: string;
   reopen: string;
@@ -51,9 +57,13 @@ const LABELS: CommentLabels = {
   sendReply: 'Send reply',
   open: (count) => `Open (${count})`,
   resolved: (count) => `Resolved (${count})`,
-  noComments: 'No open comments. Select some text and press the comment button, or press + for a note about the whole document.',
+  noComments: 'No open comments. Select some text or a picture and press the comment button, or press + for a note about the whole document.',
   noResolved: 'Nothing resolved yet.',
   note: 'About the whole document',
+  onPicture: 'Picture',
+  onVideo: 'Video',
+  onAudio: 'Recording',
+  onFile: 'File',
   replies: (count) => `${count} ${count === 1 ? 'reply' : 'replies'}`,
   resolve: 'Resolve',
   reopen: 'Reopen',
@@ -122,7 +132,7 @@ export function EditoraComments({ editor, labels, colors: ownColors }: EditoraCo
   if (panel) {
     const thread = panel.view === 'thread' ? threads.find(({ id }) => id === panel.id) : undefined;
     // A key each: nothing typed for one goes to the other.
-    return <Panel key={thread?.id ?? panel.view} editor={editor} threads={threads} thread={thread} quote={panel.view === 'new' ? panel.quote : undefined} colors={colors} text={text} />;
+    return <Panel key={thread?.id ?? panel.view} editor={editor} threads={threads} thread={thread} quote={panel.view !== 'new' ? undefined : panel.quote === null ? null : quoted(panel.quote, panel.object, text)} colors={colors} text={text} />;
   }
   const here = comment && !mentioning ? threads.find(({ id, resolved }) => id === comment && !resolved) : undefined;
   if (!here) return null;
@@ -159,6 +169,7 @@ interface PanelProps {
 function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
   const { comments } = editor;
   const writing = quote !== undefined;
+  const about = (item: CommentThread) => quoted(item.quote, comments.getObject(item.id), text);
   const canWrite = useSyncExternalStore(editor.subscribe, comments.canWrite, comments.canWrite);
   const [showResolved, setShowResolved] = useState(false);
   const [editing, setEditing] = useState<{ replyId?: string } | null>(null);
@@ -278,7 +289,7 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
         >
           {thread ? (
             <>
-              <Quote colors={colors}>{thread.quote ?? text.note}</Quote>
+              <Quote colors={colors}>{about(thread)}</Quote>
               {thread.resolved && thread.resolvedBy ? <Text style={[styles.status, { color: colors.mutedText }]} maxFontSizeMultiplier={1.4}>{text.resolvedBy(thread.resolvedBy.name)}</Text> : null}
               {said(thread)}
               {thread.replies.map((reply) => said(reply, reply.id))}
@@ -289,10 +300,10 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
                 key={item.id}
                 onPress={() => comments.open(item.id)}
                 accessibilityRole="button"
-                accessibilityLabel={[item.author.name, item.text, item.quote ?? text.note, item.replies.length ? text.replies(item.replies.length) : ''].filter(Boolean).join(', ')}
+                accessibilityLabel={[item.author.name, item.text, about(item), item.replies.length ? text.replies(item.replies.length) : ''].filter(Boolean).join(', ')}
                 style={({ pressed }) => [{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingBottom: 8 }, pressed && { backgroundColor: colors.activeBackground }]}
               >
-                <Quote colors={colors} lines={1}>{item.quote ?? text.note}</Quote>
+                <Quote colors={colors} lines={1}>{about(item)}</Quote>
                 <View style={styles.said}>
                   <Said item={item} colors={colors} text={text} lines={2} replies={item.replies.length} />
                 </View>
@@ -331,6 +342,12 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
       ) : null}
     </View>
   );
+}
+
+/** What a comment is on, in a line. */
+function quoted(quote: string | undefined, object: CommentMark['object'], text: CommentLabels): string {
+  const kind = object && { image: text.onPicture, video: text.onVideo, player: text.onVideo, audio: text.onAudio, file: text.onFile }[object];
+  return [kind, quote].filter(Boolean).join(': ') || text.note;
 }
 
 function Quote({ children, colors, lines = 2 }: { children: string; colors: BarColors; lines?: number }) {

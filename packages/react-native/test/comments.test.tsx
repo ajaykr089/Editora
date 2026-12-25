@@ -82,6 +82,31 @@ describe('comments', () => {
     expect(editor.comments.getVisible()).toHaveLength(1);
   });
 
+  it('comments on a picture, and says what the comment is on', () => {
+    const { editor, last, receive, onChange, report, state } = setup();
+    render(<EditoraToolbar editor={editor} />);
+    const media = { kind: 'video', id: null, status: 'ready', progress: 1, url: 'https://e.test/a.mp4', name: '', bytes: null, description: '', caption: '', align: 'left', size: 'full', canMoveUp: false, canMoveDown: false, replaces: false } as const;
+    state({ media });
+    press('Comment');
+    receive({ type: 'commentStarted', quote: '', object: 'video' });
+    expect([has('Video'), has('New comment')]).toEqual([true, true]);
+    write('Write a comment', 'Too long');
+    press('Post comment');
+    const { id } = last('addComment')!;
+    receive({ type: 'commentAdded', id, placed: true });
+    expect(onChange.mock.lastCall![0][0].quote).toBeUndefined();
+    receive({ type: 'comments', document: 0, seq: last('comments')!.seq, marks: [{ id, resolved: false, object: 'video' }] });
+    state({ media, comment: id });
+    expect(screen.getByRole('button', { name: 'Comment' }).getAttribute('aria-pressed')).toBe('true');
+    receive({ type: 'commentPressed', id });
+    expect([has('Video'), has('About the whole document')]).toEqual([true, false]);
+    act(() => editor.comments.close());
+    // On a file, its name.
+    receive({ type: 'commentStarted', quote: 'r.pdf', object: 'file' });
+    expect(has('File: r.pdf')).toBe(true);
+    void report;
+  });
+
   it('keeps what was written when the text is gone', () => {
     const { editor, last, receive, onChange } = setup();
     receive({ type: 'commentStarted', quote: 'fox' });

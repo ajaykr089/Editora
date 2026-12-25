@@ -146,6 +146,8 @@ export interface ImageState {
   canMoveDown: boolean;
   /** The picture is in the document, and what is being stored is to take its place. */
   replaces: boolean;
+  /** Not a picture of a gallery. */
+  canComment: boolean;
   /** Not a GIF: it would stop moving. */
   canCrop: boolean;
   /** It was cropped, and the picture it was before is still where it was stored. */
@@ -275,6 +277,8 @@ export interface TableState {
 export interface CommentMark {
   id: string;
   resolved: boolean;
+  /** What it is on, when that is not text. */
+  object?: MediaKind | 'image';
 }
 
 /** A photo, a video, a recording or a file that is on its way. */
@@ -357,7 +361,7 @@ export interface EditorState {
   table: TableState | null;
   /** The mention being typed before the caret. */
   mention: MentionQuery | null;
-  /** The id of the comment on the text the caret is in. */
+  /** The id of the comment on what is selected, or on the text the caret is in. */
   comment: string | null;
   /** How many photos, videos, recordings and files are being stored, cropped photos too. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
@@ -471,7 +475,7 @@ export type FromPage =
   | { type: 'mention'; id: string; text: string }
   /** Those in the document, in its order. `seq` is that of the last `comments` it has taken in. */
   | { type: 'comments'; document: number; seq: number; marks: CommentMark[] }
-  | { type: 'commentStarted'; quote: string }
+  | { type: 'commentStarted'; quote: string; object?: CommentMark['object'] }
   /** The button without a selection, or a tap on commented text in a read-only editor. */
   | { type: 'commentPressed'; id: string | null }
   | { type: 'commentAdded'; id: string; placed: boolean }

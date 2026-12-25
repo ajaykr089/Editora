@@ -108,7 +108,8 @@ function settleFormats(): void {
 /** The comment the caret is in. */
 function commentAt(): string | null {
   const range = savedRange;
-  return range && !images?.block ? comments!.atRange(range) : null;
+  if (images?.block) return images.commentable && comments!.at(images.commentable);
+  return range ? comments!.atRange(range) : null;
 }
 
 function sendState(): void {
@@ -368,7 +369,9 @@ function watch(content: HTMLElement, config: PageConfig): void {
       }
       const embedded = content.contentEditable !== 'true' && !link ? mediaIn(target?.closest?.('figure.rte-embed')) : null;
       if (embedded) post({ type: 'link', url: watchUrl(embedded.getAttribute('src') ?? '') });
-      const comment = content.contentEditable !== 'true' && !embedded && !link && !mention ? comments!.at(target) : null;
+      // A tap on a video or a recording plays it.
+      const plays = target?.matches?.('video, audio');
+      const comment = content.contentEditable !== 'true' && !embedded && !link && !mention && !plays ? comments!.at(target) : null;
       if (comment) post({ type: 'commentPressed', id: comment });
       const change = target?.closest?.(TRACK_CHANGE_SELECTOR) as HTMLElement | null;
       tappedChange = change && content.contains(change) ? change : null;
@@ -674,7 +677,8 @@ function handle(message: ToPage): void {
       queueState();
       break;
     case 'startComment':
-      comments!.start(!images!.block && savedRange && content.contains(savedRange.commonAncestorContainer) ? savedRange : null);
+      if (images!.commentable) comments!.startOn(images!.commentable);
+      else comments!.start(!images!.block && savedRange && content.contains(savedRange.commonAncestorContainer) ? savedRange : null);
       break;
     case 'cancelComment':
       comments!.cancel();

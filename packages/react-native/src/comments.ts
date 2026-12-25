@@ -22,7 +22,7 @@ export interface CommentReply {
 export interface CommentThread extends CommentReply {
   /** The `id` of the highlighted text in the HTML. Missing for a note about the whole document. */
   anchorId?: string;
-  /** The text that was selected. */
+  /** The text that was selected, or what a picture, a video, a recording or a file is called. */
   quote?: string;
   resolved: boolean;
   resolvedAt?: string;
@@ -50,7 +50,7 @@ export interface CommentOptions {
 }
 
 /** What is open above the toolbar. */
-export type CommentPanel = { view: 'list' } | { view: 'thread'; id: string } | { view: 'new'; quote: string | null };
+export type CommentPanel = { view: 'list' } | { view: 'thread'; id: string } | { view: 'new'; quote: string | null; object?: CommentMark['object'] };
 
 interface Entry {
   thread: CommentThread;
@@ -177,6 +177,8 @@ export class Comments {
 
   /** Those to show: in the order of the text, then the notes about the whole document. */
   getVisible = (): CommentThread[] => this.visible;
+  /** What the comment is on, when that is not text. */
+  getObject = (id: string): CommentMark['object'] => this.marks?.find((mark) => mark.id === id)?.object;
   getPanel = (): CommentPanel | null => this.panel;
 
   /** Takes the place of all there are. `onChange` is not called. */
@@ -202,7 +204,7 @@ export class Comments {
     this.align([]);
   }
 
-  /** Begins a comment on the selected text. Without a selection, it opens the comment the caret is in, or all of them. */
+  /** Begins a comment on the selected text, picture, video, recording or file. Without a selection, it opens the comment the caret is in, or all of them. */
   start(): void {
     if (this.canWrite()) this.hooks.send({ type: 'startComment' });
     else this.open();
@@ -265,7 +267,7 @@ export class Comments {
       this.posted('create', thread.id);
       return;
     }
-    thread.quote = panel.quote;
+    if (panel.quote) thread.quote = panel.quote;
     thread.anchorId = newId('comment-anchor');
     this.posting = { thread };
     this.hooks.send({ type: 'addComment', id: thread.id, anchorId: thread.anchorId });
@@ -279,7 +281,7 @@ export class Comments {
     if (!placed) delete entry.thread.anchorId;
     this.entries.set(id, entry);
     // Until the page tells, it stands with the others.
-    if (placed) this.marks = [...(this.marks ?? []), { id, resolved: false }];
+    if (placed) this.marks = [...(this.marks ?? []), { id, resolved: false, object: this.panel?.view === 'new' ? this.panel.object : undefined }];
     this.align([]);
     this.posted('create', id);
   }
@@ -424,7 +426,7 @@ export class Comments {
   }
 
   /** @internal */
-  quoted(quote: string): void {
-    if (this.canWrite()) this.show({ view: 'new', quote });
+  quoted(quote: string, object?: CommentMark['object']): void {
+    if (this.canWrite()) this.show({ view: 'new', quote, object });
   }
 }

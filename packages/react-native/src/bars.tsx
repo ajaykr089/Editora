@@ -284,11 +284,20 @@ function CropBar({ editor, crop, colors, labels }: { editor: EditorController; c
   );
 }
 
+/** For what is selected: begins a comment on it, or opens the one it has. */
+function CommentButton({ editor, label, colors }: { editor: EditorController; label: string; colors: BarColors }) {
+  const { comment } = useEditorState(editor);
+  // Where nobody can write, there is still the one it has.
+  const isOn = useSyncExternalStore(editor.subscribe, editor.comments.isOn, editor.comments.isOn);
+  if (!isOn || !(comment || editor.comments.canWrite())) return null;
+  return <Button label={label} icon="comment" colors={colors} active={comment !== null} onPress={() => (editor.comments.canWrite() ? editor.comments.start() : editor.comments.open(comment!))} />;
+}
+
 const SIZES: Array<[ImageSize, string]> = [['small', 'S'], ['medium', 'M'], ['large', 'L'], ['full', 'Full']];
 
 /** Stands in for the toolbar while a picture is selected. */
-function ImageBar({ editor, image, colors, labels }: { editor: EditorController; image: ImageState; colors: BarColors; labels?: Partial<ImageLabels> }) {
-  const text = { ...IMAGE_LABELS, ...labels };
+function ImageBar({ editor, image, colors, labels }: { editor: EditorController; image: ImageState; colors: BarColors; labels?: Partial<ImageLabels & Pick<ToolbarLabels, 'comment'>> }) {
+  const text = { ...IMAGE_LABELS, comment: TOOLBAR_LABELS.comment, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   const [writing, setWriting] = useState<'alt' | 'caption' | null>(null);
   const [value, setValue] = useState('');
@@ -346,6 +355,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
         {canPick && image.canCrop ? <Button label={text.crop} icon="crop" colors={colors} onPress={() => editor.run('cropImage')} /> : null}
         {canPick ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceImage()} /> : null}
+        {image.canComment ? <CommentButton editor={editor} label={text.comment} colors={colors} /> : null}
         {SIZES.map(([size, short]) => (
           <Button key={size} label={text[size]} colors={colors} active={image.size === size} onPress={() => editor.run('updateImage', { size })}>{short}</Button>
         ))}
@@ -445,11 +455,11 @@ const MEDIA_LABELS: MediaLabels = {
   fileSize: (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`),
 };
 
-type AllMediaLabels = Partial<MediaLabels & ImageLabels & Pick<ToolbarLabels, 'cancel'>>;
+type AllMediaLabels = Partial<MediaLabels & ImageLabels & Pick<ToolbarLabels, 'cancel' | 'comment'>>;
 
 /** Stands in for the toolbar while a video or a file is selected. */
 function MediaBar({ editor, media, colors, labels }: { editor: EditorController; media: MediaState; colors: BarColors; labels?: AllMediaLabels }) {
-  const text = { ...IMAGE_LABELS, ...MEDIA_LABELS, ...labels };
+  const text = { ...IMAGE_LABELS, ...MEDIA_LABELS, comment: TOOLBAR_LABELS.comment, ...labels };
   const canPickFile = useSyncExternalStore(editor.subscribe, editor.hasFiles, editor.hasFiles);
   const canPickAudio = useSyncExternalStore(editor.subscribe, editor.canPickAudio, editor.canPickAudio);
   const hasVideos = useSyncExternalStore(editor.subscribe, editor.hasVideos, editor.hasVideos);
@@ -519,6 +529,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
         {opens ? <Button label={text.open} icon="open" colors={colors} onPress={() => editor.openLink(url)} /> : null}
         {(isFile && canPickFile) || (isAudio && canPickAudio) ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceMedia()} /> : null}
         {(kind === 'video' || kind === 'player') && hasVideos ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => setReplacing(true)} /> : null}
+        <CommentButton editor={editor} label={text.comment} colors={colors} />
         {isFile ? (
           <>
             <Button label={text.rename} icon="edit" colors={colors} onPress={() => write('name')} />

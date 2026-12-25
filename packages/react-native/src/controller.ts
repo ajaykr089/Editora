@@ -392,7 +392,7 @@ export class EditorController {
         if (message.document === this.config.document) this.comments.reported(message.seq, message.marks);
         break;
       case 'commentStarted':
-        this.comments.quoted(message.quote);
+        this.comments.quoted(message.quote, message.object);
         break;
       case 'commentPressed':
         this.comments.pressed(message.id);

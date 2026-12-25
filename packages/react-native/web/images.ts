@@ -1,10 +1,12 @@
 import {
-  adoptFigure, adoptFigures, buildFigure, captionOf, captionStyleFor, EMBED_CLASS, FIGURE_SELECTOR, figureOf, getAlign, setAlign, setWidth,
+  adoptFigure, adoptFigures, buildFigure, captionOf, captionStyleFor, EMBED_CLASS, FIGURE_SELECTOR, figureOf, getAlign, isGalleryItem, setAlign, setWidth,
 } from '../../plugins/media-manager/src/model/figure';
 import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMedia';
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { caretOfDeletion } from './deletion';
 import { typeOf } from './crop';
+import { untracked } from './commands';
+import { commentAround } from './comments';
 import { buildAudio, buildFile, buildVideo, bytesOf, FILE, kindOf, mediaIn, paragraphOf, watchUrl } from './media';
 import type { AudioValue, FileValue, FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, MediaState, MediaUpdate, NewImage, VideoValue } from '../src/protocol';
 
@@ -207,9 +209,15 @@ export class Images {
     return this.selected && this.wholeOf(this.selected);
   }
 
+  /** What is selected and can be commented on. A picture of a gallery has to stay right in it for the web editor to find it. */
+  get commentable(): HTMLElement | null {
+    const { selected } = this;
+    return selected && !selected.hasAttribute(PENDING) && !isGalleryItem(selected) ? selected : null;
+  }
+
   /** With its caption, or the paragraph that only holds it. */
   private wholeOf(element: HTMLElement): HTMLElement {
-    return figureOf(element) ?? (element.matches(FILE) ? paragraphOf(element) : null) ?? element;
+    return figureOf(element) ?? (element.matches(FILE) ? paragraphOf(element) : null) ?? commentAround(element);
   }
 
   /** What a tap was on. Returns whether it was one of these. */
@@ -262,7 +270,7 @@ export class Images {
     const id = selected.getAttribute(PENDING);
     const pending = id ? this.pending.get(id) : undefined;
     const change = this.heldFor(selected);
-    const base = { canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), replaces: !!change, canCrop: false, canRestore: false };
+    const base = { canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), replaces: !!change, canComment: !!this.commentable, canCrop: false, canRestore: false };
     if (id && pending) {
       return { ...base, id, status: pending.failed ? 'failed' : 'uploading', progress: pending.progress, url: null, alt: '', caption: '', align: 'left', size: null };
     }
@@ -396,15 +404,8 @@ export class Images {
 
   /** Records a change of something's text or looks: a plain one when it is the writer's `own` addition. */
   private record(before: string, own: boolean): void {
-    const { content } = this;
-    const tracking = own ? content.getAttribute('data-track-changes') : null;
-    // Track changes marks nothing while this says it is off.
-    if (tracking) content.setAttribute('data-track-changes', 'false');
-    try {
-      this.hooks.record(before);
-    } finally {
-      if (tracking) content.setAttribute('data-track-changes', tracking);
-    }
+    if (own) untracked(this.content, () => this.hooks.record(before));
+    else this.hooks.record(before);
   }
 
   private setSize(media: HTMLVideoElement, size: ImageSize): void {
@@ -712,20 +713,26 @@ export class Images {
   /** The figure of a picture. One that is in a line of text (from elsewhere) gets a place of its own, as figures have. */
   private asBlock(element: HTMLElement): HTMLElement {
     const whole = this.wholeOf(element);
-    if (whole !== element || element.hasAttribute(PENDING)) return whole;
+    const comment = commentAround(element);
+    if (whole !== comment || element.hasAttribute(PENDING)) return whole;
     const range = document.createRange();
-    range.selectNode(element);
+    range.selectNode(comment);
     range.collapse(true);
     if (element.matches(FILE)) {
       const paragraph = document.createElement('p');
-      paragraph.append(element);
+      paragraph.append(comment);
       insertBlocks(range, this.content, [paragraph]);
       return paragraph;
     }
     const image = element as HTMLImageElement;
     const align = getAlign(image);
-    image.remove();
+    const inside = image.parentElement!;
+    comment.remove();
     const figure = buildFigure(image, align);
+    if (comment !== image) {
+      figure.prepend(comment);
+      inside.append(image);
+    }
     insertBlocks(range, this.content, [figure]);
     return figure;
   }
