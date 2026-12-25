@@ -335,6 +335,7 @@ The package ships its typings. The element is `RichTextEditorElement`; `EditorAP
 | [`@editora/themes`](https://www.npmjs.com/package/@editora/themes) | Light, dark and acme themes. |
 | [`@editora/light-code-editor`](https://www.npmjs.com/package/@editora/light-code-editor) | A small code editor. |
 | [`@editora/markdown-editor`](https://www.npmjs.com/package/@editora/markdown-editor) | A markdown editor with a live preview. |
+| [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer) | Shows what the editor saved in a React Native app, without a WebView. |
 
 ## License
 

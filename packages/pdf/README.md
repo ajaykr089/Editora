@@ -267,6 +267,17 @@ file's page size, margins, header and footer are used unless you pass your own. 
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
 `--strict` exits with code 1 when anything was lost. `--help` lists every option.
 
+## In a React Native app
+
+[`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents) makes the PDF on the phone, without a server:
+
+```ts
+import { exportPdf } from '@editora/react-native-documents';
+import { shareDocument } from '@editora/react-native-documents/expo';
+
+await shareDocument(await exportPdf(html, { title: 'Report' }));
+```
+
 ## Tested
 
 - **Unit tests** for the file structure, fonts, line breaking, pagination, images, tables, tags and the UI
