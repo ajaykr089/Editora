@@ -263,7 +263,8 @@ function watch(content: HTMLElement, config: PageConfig): void {
   let shift = false;
   for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (event) => (shift = event.shiftKey), true);
   pressDeletionAtCaret(content);
-  guardMentions(content, caretPlaced);
+  // Not in a word that was begun meanwhile: the keyboard would lose it.
+  guardMentions(content, () => !composing && caretPlaced());
   content.addEventListener(
     'beforeinput',
     (event) => {

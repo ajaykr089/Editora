@@ -372,7 +372,8 @@ function selectWhole(selection: Selection): void {
 export function guardMentions(content: HTMLElement, caretPlaced: () => void): void {
   const remove = (mention: HTMLElement, inputType: string) => {
     removeMention(content, mention, inputType);
-    setTimeout(caretPlaced, 0);
+    // Once the keyboard is done with its key: before that, it takes the line for an empty one and turns capitals on.
+    setTimeout(caretPlaced, 100);
   };
   content.addEventListener(
     'beforeinput',
@@ -431,7 +432,7 @@ function removeMention(content: HTMLElement, mention: HTMLElement, inputType: st
   selection.addRange(whole);
   // Track changes strikes it out.
   if (!content.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType }))) {
-    keepLastSpace(content);
+    settleBehindText(content);
     return;
   }
   // Without it: not left to the browser, which takes the paragraph along when the mention is all there is in it.
@@ -448,25 +449,32 @@ function removeMention(content: HTMLElement, mention: HTMLElement, inputType: st
     place.setStart(line, 0);
   }
   selection.collapse(place.startContainer, place.startOffset);
-  keepLastSpace(content);
+  settleBehindText(content);
   report(content, before);
 }
 
-/** A space that the deletion left at the end of the line is not shown, and the next word typed would lose it. */
-function keepLastSpace(content: HTMLElement): void {
+/**
+ * Has the caret in the text that the deletion left before it: beside it, an iPhone's keyboard begins a sentence. A space at
+ * the end of the line would not be shown, and the next word typed would lose it.
+ */
+function settleBehindText(content: HTMLElement): void {
   const caret = caretOf(content);
   const line = caret && elementOf(caret.startContainer).closest(BLOCKS);
   if (!caret || !line) return;
   const rest = document.createRange();
   rest.selectNodeContents(line);
   rest.setStart(caret.startContainer, caret.startOffset);
-  if (visible(rest.toString())) return;
+  const last = !visible(rest.toString());
+  const between = document.createRange();
+  between.setEnd(caret.startContainer, caret.startOffset);
+  const { startContainer: start, startOffset: offset } = caret;
   for (const { node, end } of textsBefore(content, caret)) {
     if (!visible(node.data.slice(0, end))) continue;
-    if (node.data[end - 1] !== ' ') return;
-    const { startContainer: start, startOffset: offset } = caret;
-    node.replaceData(end - 1, 1, '\u00A0');
-    document.getSelection()!.collapse(start, offset);
+    between.setStart(node, end);
+    // Not into what is struck out, or into a suggestion that this was not a part of.
+    const into = !visible(between.toString()) && (content.getAttribute('data-track-changes') === 'true' || !node.parentElement!.closest('[data-track-change]'));
+    if (last && node.data[end - 1] === ' ') node.replaceData(end - 1, 1, '\u00A0');
+    document.getSelection()!.collapse(into ? node : start, into ? end : offset);
     return;
   }
 }
