@@ -101,7 +101,7 @@ The editor is where Editora started, but it is one part of the project now. Ever
 | **Editors** | [`core`](packages/core/README.md) (framework-agnostic editor and web component) · [`react`](packages/react/README.md) · [`plugins`](packages/plugins/README.md) · [`themes`](packages/themes/README.md) · [`markdown-editor`](packages/markdown-editor/README.md) · [`light-code-editor`](packages/light-code-editor/README.md) |
 | **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
 | **AI and authorship** | [`agent`](packages/agent/README.md) (models and MCP clients edit through suggestions) · [`ai-review`](packages/ai-review/README.md) (accept or reject AI rewrites) · [`authorship`](packages/authorship/README.md) (who or what wrote each passage) |
-| **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) |
+| **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) · [`react-native-icons`](packages/react-native-icons/README.md) |
 | **Tooling** | [`cli`](packages/cli/README.md) · [`ui-testing`](packages/ui-testing/README.md) · [`codemods`](packages/codemods/README.md) |
 
 ## 🚀 Why Editora? Free where other editors charge
@@ -147,7 +147,7 @@ All 58 plugins, with what each one does and where it stops: [plugin directory](h
 - **Server rendering:** the packages can be imported and rendered without a DOM, checked with Next.js
 - **Small bundles:** you pay for the plugins you import; see [sizes](packages/plugins/README.md#choose-an-entry-point)
 - **Themes:** light, dark and your own, with CSS variables
-- **Icons:** 504 in [`@editora/icons`](packages/icons/README.md) and [`@editora/react-icons`](packages/react-icons/README.md)
+- **Icons:** 504 in [`@editora/icons`](packages/icons/README.md), [`@editora/react-icons`](packages/react-icons/README.md) and [`@editora/react-native-icons`](packages/react-native-icons/README.md)
 
 ## 📸 What it looks like
 

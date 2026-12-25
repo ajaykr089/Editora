@@ -155,7 +155,7 @@ jobs:
       - name: Check the editor can be imported and server-rendered without a DOM
         run: npm run test:server-import
 
-      - name: Run icons, react-icons and toast tests
+      - name: Run icons, react-icons, react-native-icons and toast tests
         run: npm run test:libs
 
       # ui-core, ui-react, ui-sortable and collaboration each have a vitest suite that nothing ran

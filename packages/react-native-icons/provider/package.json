@@ -1,0 +1,6 @@
+{
+  "main": "../dist/cjs/IconProvider.js",
+  "module": "../dist/esm/IconProvider.js",
+  "types": "../dist/types/IconProvider.d.ts",
+  "sideEffects": false
+}
