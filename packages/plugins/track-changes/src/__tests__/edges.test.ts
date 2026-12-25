@@ -181,6 +181,14 @@ afterEach(() => {
 });
 
 describe('paragraph breaks', () => {
+  it('Enter in the middle of a comment leaves its id with the first half', () => {
+    const { content } = editor('<p>One <span id="a1" class="rte-comment-anchor" data-comment-id="c1">two</span></p>');
+    placeCaret(content.querySelector('#a1')!.firstChild!, 2);
+    beforeinput(content, 'insertParagraph');
+    const anchors = Array.from(content.querySelectorAll('.rte-comment-anchor'));
+    expect(anchors.map((anchor) => [anchor.id, anchor.getAttribute('data-comment-id'), anchor.textContent])).toEqual([['a1', 'c1', 'tw'], ['', 'c1', 'o']]);
+  });
+
   it('marks a break added with Enter, and rejecting it joins the paragraphs again', () => {
     const { content, run } = editor('<p>hello world</p>');
     placeCaret(text(content, 'hello'), 6);

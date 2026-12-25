@@ -1925,6 +1925,9 @@ function splitTextBlock(block: HTMLElement, range: Range): HTMLElement {
 
   removeEmptyInlines(block);
   removeEmptyInlines(next);
+  // The wrappers that were split, such as the highlight of a comment, are in both halves now; the id stays with the first.
+  const ids = new Set(Array.from(block.querySelectorAll('[id]'), (element) => element.id));
+  next.querySelectorAll('[id]').forEach((element) => ids.has(element.id) && element.removeAttribute('id'));
   if (!hasContent(block) && !block.querySelector('br')) block.appendChild(document.createElement('br'));
   if (!hasContent(next) && !next.querySelector('br') && !next.querySelector('ul, ol')) {
     const firstList = next.querySelector(':scope > ul, :scope > ol');
