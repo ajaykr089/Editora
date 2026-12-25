@@ -524,7 +524,8 @@ function runMediaCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   else if (name === 'playMedia') {
     const { playable } = images!;
     if (playable) player!.open(playable);
-  } else if (name === 'deselectMedia') images!.select(null);
+  } else if (name === 'cancelMediaChange') images!.cancelChange();
+  else if (name === 'deselectMedia') images!.select(null);
 }
 
 function runCropCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
@@ -614,13 +615,16 @@ function handle(message: ToPage): void {
       break;
     }
     case 'holdImage':
-      images!.hold(message.id);
+      images!.hold(message.id, message.kind);
       break;
     case 'picture':
       crop!.provide(message.url, message.data);
       break;
     case 'replaceImage':
       void images!.replace(message.id, message.url, message.data, message.alt).catch((error: Error) => post({ type: 'error', message: error.message }));
+      break;
+    case 'replaceMedia':
+      images!.replaceMedia(message.id, message.url, message.item);
       break;
     case 'command':
       if (/Crop/.test(message.name)) {

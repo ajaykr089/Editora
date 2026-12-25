@@ -134,7 +134,7 @@ export class EditorController {
 
   /** Adds photos you already have, for example from your own camera screen. They are uploaded like picked ones. */
   addPickedImages(images: PickedImage[]): void {
-    this.images.start(images);
+    this.images.startImages(images);
   }
 
   /** Lets the user pick a photo to take the place of the selected one. */
@@ -144,7 +144,7 @@ export class EditorController {
 
   /** Lets the user pick videos, with the `videos.pick` you gave, and adds them at the caret. */
   addVideos(): Promise<void> {
-    return this.images.addVideos();
+    return this.images.add('video');
   }
 
   /** Adds videos you already have, for example from your own camera screen. They are uploaded like picked ones. */
@@ -154,11 +154,20 @@ export class EditorController {
 
   /** Lets the user pick files, with the `files.pick` you gave, and adds them at the caret. */
   addFiles(): Promise<void> {
-    return this.images.addFiles();
+    return this.images.add('file');
   }
 
   addPickedFiles(files: PickedFile[]): void {
     this.images.startFiles(files);
+  }
+
+  /**
+   * Lets the user pick another video or file to take the place of the selected one. It keeps the size, the side and the
+   * caption. For one by its address: `run('updateMedia', { url })`.
+   */
+  async replaceMedia(): Promise<void> {
+    const { media } = this.state;
+    if (media && media.kind !== 'audio') await this.images.replace(media.kind === 'file' ? 'file' : 'video');
   }
 
   /** Hands an address to your `onLinkPress`. */
@@ -365,7 +374,7 @@ export class EditorController {
         break;
       case 'imagePasted':
         // Without `images`, the app has nowhere to keep one.
-        if (this.hasImages()) this.images.start([message.image]);
+        if (this.hasImages()) this.images.startImages([message.image]);
         break;
       case 'imageEdited':
         this.images.edited(message.id, message.image);

@@ -1336,6 +1336,97 @@ const checks = {
     assert.equal(await e.html(), '<p>Hello world</p>');
     return e;
   },
+  async 'swaps a video for another, with its size, side and caption'(b) {
+    const e = await open(b);
+    await movies(e);
+    await e.run('insertVideo', { url: MOVIE, width: 1600, height: 900 });
+    await e.page.tap('.editora-content figure:has(video)');
+    await e.run('updateMedia', { size: 'medium', align: 'right' });
+    await e.run('updateMedia', { caption: 'Our cat', description: 'A cat' });
+    const before = await e.html();
+    await e.send({ type: 'holdImage', id: 'x', kind: 'video' });
+    await e.send({ type: 'imageProgress', id: 'x', progress: 0.5 });
+    let { media, uploading } = await e.state();
+    assert.deepEqual([media.id, media.status, media.progress, media.replaces, media.url, uploading], ['x', 'uploading', 0.5, true, MOVIE, 1]);
+    assert.equal(await e.html(), before);
+    // The user goes on writing meanwhile.
+    await e.run('deselectMedia');
+    await e.cell('Hello', 5);
+    await e.page.keyboard.type('!');
+    await e.send({ type: 'replaceMedia', id: 'x', url: 'http://movies.test/dog.mp4', item: { id: 'x', kind: 'video', preview: null, width: 900, height: 1600 } });
+    await e.page.tap('.editora-content figure:has(video)');
+    ({ media, uploading } = await e.state());
+    assert.deepEqual([media.id, media.replaces, media.url, media.size, media.align, media.caption, media.description, uploading], [null, false, 'http://movies.test/dog.mp4', 'medium', 'right', 'Our cat', '', 0]);
+    const box = await e.page.locator('.editora-content video').boundingBox();
+    assert.ok(Math.abs(box.height / box.width - 16 / 9) < 0.03, JSON.stringify(box));
+    assert.match(await e.html(), /Hello!/);
+    // To YouTube's player and back.
+    await e.run('updateMedia', { url: 'https://youtu.be/dQw4w9WgXcQ' });
+    ({ media } = await e.state());
+    assert.deepEqual([media.kind, media.align, media.caption, media.size], ['player', 'right', 'Our cat', 'medium']);
+    assert.match(await e.html(), /<figure class="rte-media rte-embed"[^>]*data-provider="youtube"/);
+    await e.run('updateMedia', { url: MOVIE });
+    assert.doesNotMatch(await e.html(), /embed|provider/);
+    await e.run('updateMedia', { url: 'javascript:alert(1)' });
+    assert.equal((await e.messages('error')).length, 1);
+    assert.equal((await e.state()).media.url, MOVIE);
+    await e.run('undo');
+    await e.run('undo');
+    assert.match(await e.html(), /dog\.mp4/);
+    await e.run('undo');
+    assert.match(await e.html(), /cat\.mp4[^]*A cat|A cat[^]*cat\.mp4/);
+    e.errors.splice(0, e.errors.length, ...e.errors.filter((error) => !/fram|content security/i.test(error)));
+    return e;
+  },
+  async 'swaps a file for another, or leaves it as it is'(b) {
+    const file = '<p>One</p><p><a class="rte-file" href="https://files.test/r.pdf" data-file-size="9" data-file-type="application/pdf">r.pdf</a></p><p>Two</p>';
+    const e = await open(b, { html: file });
+    await e.page.tap('.rte-file');
+    // Not what is selected.
+    await e.send({ type: 'holdImage', id: 'v', kind: 'video' });
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, 'v');
+    await e.send({ type: 'holdImage', id: 'x', kind: 'file' });
+    await e.run('cancelMediaChange');
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, 'x');
+    await e.send({ type: 'replaceMedia', id: 'x', url: 'https://files.test/n', item: { id: 'x', kind: 'file', preview: null, name: 'n.txt' } });
+    assert.equal(sorted(await e.html()), sorted(file));
+    await e.send({ type: 'holdImage', id: 'y', kind: 'file' });
+    await e.send({ type: 'imageFailed', id: 'y' });
+    assert.equal((await e.state()).media.status, 'failed');
+    await e.send({ type: 'replaceMedia', id: 'y', url: 'https://files.test/n', item: { id: 'y', kind: 'file', preview: null, name: 'n.txt', size: 12, type: 'text/plain' } });
+    const { media } = await e.state();
+    assert.deepEqual([media.id, media.url, media.name, media.bytes], [null, 'https://files.test/n', 'n.txt', 12]);
+    assert.equal(sorted(await e.html()), sorted('<p>One</p><p><a class="rte-file" href="https://files.test/n" data-file-size="12" data-file-type="text/plain" title="n.txt">n.txt</a></p><p>Two</p>'));
+    await e.run('undo');
+    assert.equal(sorted(await e.html()), sorted(file));
+    return e;
+  },
+  async 'suggests another video or file as one change'(b) {
+    const start = `<p>One</p><figure class="rte-media" data-align="left" style="display: table; max-width: 100%; margin: 1em auto 1em 0px;"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p><p>Two</p>`;
+    const e = await open(b, { trackChanges: { author: 'You', enabled: true } });
+    await movies(e);
+    await e.send({ type: 'setHTML', html: start, document: 1 });
+    await e.page.waitForTimeout(100);
+    const swap = async (selector, kind, value) => {
+      await e.page.tap(selector);
+      await e.send({ type: 'holdImage', id: kind, kind });
+      await e.send({ type: 'replaceMedia', id: kind, item: { id: kind, kind, preview: null, name: 'r.pdf' }, url: value });
+      await e.page.waitForTimeout(80);
+    };
+    await swap('.editora-content figure:has(video)', 'video', 'http://movies.test/dog.mp4');
+    assert.equal((await e.state()).changeCount, 1);
+    await swap('.rte-file', 'file', 'https://files.test/new.pdf');
+    assert.equal((await e.state()).changeCount, 2, await e.html());
+    const both = await e.html();
+    await e.run('rejectAllChanges');
+    assert.match(await e.html(), /cat\.mp4[^]*r\.pdf/);
+    assert.doesNotMatch(await e.html(), /dog|new\.pdf|data-track/);
+    await e.send({ type: 'setHTML', html: both, document: 2 });
+    await e.run('acceptAllChanges');
+    assert.match(await e.html(), /dog\.mp4[^]*new\.pdf/);
+    assert.doesNotMatch(await e.html(), /cat\.mp4|\/r\.pdf|data-track/);
+    return e;
+  },
   async 'plays a video over the text, and leaves the document as it was'(b) {
     const e = await open(b);
     await movies(e);

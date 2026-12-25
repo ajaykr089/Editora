@@ -1,5 +1,5 @@
 import {
-  adoptFigure, adoptFigures, buildFigure, captionOf, captionStyleFor, FIGURE_SELECTOR, figureOf, getAlign, setAlign, setWidth,
+  adoptFigure, adoptFigures, buildFigure, captionOf, captionStyleFor, EMBED_CLASS, FIGURE_SELECTOR, figureOf, getAlign, setAlign, setWidth,
 } from '../../plugins/media-manager/src/model/figure';
 import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMedia';
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
@@ -30,10 +30,10 @@ interface Pending {
   after: string;
 }
 
-/** A picture of the document that another is to take the place of. */
+/** What is in the document, and another is to take the place of. */
 interface Held {
-  image: HTMLImageElement;
-  src: string;
+  element: HTMLElement;
+  address: string | null;
   progress: number;
   failed: boolean;
 }
@@ -80,6 +80,11 @@ async function addressOf(source: string | null): Promise<string> {
   checkImageUrl(source);
   return source.startsWith('data:') ? madeSmaller(source) : source;
 }
+
+const addressIn = (element: Element) => element.getAttribute('src') ?? element.getAttribute('href');
+
+/** YouTube's player and a video of one's own can take each other's place. */
+const sortOf = (kind: string) => (kind === 'player' ? 'video' : kind);
 
 const isApple = () => document.documentElement.classList.contains('apple');
 
@@ -168,11 +173,11 @@ export class Images {
       this.hooks.post({ type: 'imageCancelled', id });
     });
     this.held.forEach((entry, id) => {
-      if (this.content.contains(entry.image)) return;
+      if (this.content.contains(entry.element)) return;
       // Undo and Redo rebuild the document: the same picture is another element now.
-      const taken = [...this.held.values()].map(({ image }) => image);
-      const same = [...this.content.querySelectorAll('img')].find((image) => image.getAttribute('src') === entry.src && !taken.includes(image));
-      if (same) entry.image = same;
+      const taken = [...this.held.values()].map(({ element }) => element);
+      const same = [...this.content.querySelectorAll<HTMLElement>(entry.element.localName)].find((element) => addressIn(element) === entry.address && !taken.includes(element));
+      if (same) entry.element = same;
       else if (!this.stepping) this.letGo(id);
     });
     if (this.selected && !this.content.contains(this.selected)) this.selected = null;
@@ -230,12 +235,13 @@ export class Images {
     const entry = this.pending.get(selected.getAttribute(PENDING) ?? '');
     const kind = entry ? entry.item.kind ?? 'image' : kindOf(selected);
     if (kind === 'image') return null;
-    const base = { kind, canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), bytes: null, description: '', caption: '', align: 'left' as const, size: null };
+    const base = { kind, canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), replaces: false, bytes: null, description: '', caption: '', align: 'left' as const, size: null };
     if (entry) {
       const { id, name = '', size } = entry.item;
       return { ...base, id, status: entry.failed ? 'failed' : 'uploading', progress: entry.progress, url: null, name, bytes: size ?? null };
     }
-    const ready = { ...base, id: null, status: 'ready' as const, progress: 1 };
+    const change = this.heldFor(selected);
+    const ready = { ...base, ...this.progressOf(change), replaces: !!change };
     if (kind === 'file') return { ...ready, url: selected.getAttribute('href'), name: selected.textContent?.trim() ?? '', bytes: bytesOf(selected) };
     const src = selected.getAttribute('src') ?? '';
     const figure = figureOf(selected);
@@ -265,9 +271,7 @@ export class Images {
     const src = image.getAttribute('src') ?? '';
     return {
       ...base,
-      id: change?.[0] ?? null,
-      status: !change ? 'ready' : change[1].failed ? 'failed' : 'uploading',
-      progress: change?.[1].progress ?? 1,
+      ...this.progressOf(change),
       canCrop: !change && typeOf(src) !== 'image/gif',
       canRestore: !change && image.hasAttribute(ORIGINAL),
       // The state is sent often: not with a whole photo in it.
@@ -277,6 +281,10 @@ export class Images {
       align: getAlign(image),
       size: this.sizeOf(image),
     };
+  }
+
+  private progressOf(change: [string, Held] | undefined): Pick<ImageState, 'id' | 'status' | 'progress'> {
+    return { id: change?.[0] ?? null, status: !change ? 'ready' : change[1].failed ? 'failed' : 'uploading', progress: change?.[1].progress ?? 1 };
   }
 
   insert({ url, alt, width, align, caption }: ImageValue): void {
@@ -310,12 +318,13 @@ export class Images {
     block.scrollIntoView({ block: 'nearest' });
   }
 
-  updateMedia({ align, size, caption, description, name }: MediaUpdate): void {
-    const { selected } = this;
-    if (!selected || selected.hasAttribute(PENDING)) return;
-    const kind = kindOf(selected);
+  updateMedia({ url, align, size, caption, description, name }: MediaUpdate): void {
+    let { selected } = this;
+    if (!selected || selected.hasAttribute(PENDING) || kindOf(selected) === 'image') return;
     const before = this.content.innerHTML;
     const own = this.isOwnAddition(selected);
+    if (url !== undefined) this.selected = selected = this.swap(selected, { url, name }, own);
+    const kind = kindOf(selected);
     if (kind === 'file') {
       if (name?.trim() && name.trim() !== selected.textContent) {
         selected.textContent = name.trim();
@@ -323,7 +332,7 @@ export class Images {
         // a file of its own: with a title that differs, the link is replaced whole.
         if (selected.title || !own) selected.title = name.trim();
       }
-    } else if (kind !== 'image') {
+    } else {
       const media = selected as HTMLVideoElement;
       if (align || caption) this.asBlock(media);
       if (align) setAlign(media, align);
@@ -343,18 +352,40 @@ export class Images {
     this.hooks.changed();
   }
 
+  /** Another video or file takes the place of `element`, with its size, side and caption. Returns the new one. */
+  private swap(element: HTMLElement, value: { url: string; name?: string; size?: number; type?: string; width?: number; height?: number }, own: boolean): HTMLElement {
+    if (kindOf(element) === 'file') {
+      const file = buildFile({ ...value, name: value.name ?? '' }).querySelector<HTMLElement>(FILE)!;
+      // See `updateMedia`: the link is replaced whole.
+      if (!own) file.title = file.textContent!;
+      element.replaceWith(file);
+      return file;
+    }
+    const made = buildVideo({ ...value, align: getAlign(element as HTMLVideoElement) });
+    const wide = this.sizeOf(element) === 'full' ? null : element.getBoundingClientRect().width;
+    const figure = this.asBlock(element);
+    const media = mediaIn(made)!;
+    element.replaceWith(media);
+    // The figure stays: it can hold a suggestion. What YouTube's is and a video's is not, or the other way round, changes.
+    figure.classList.toggle(EMBED_CLASS, made.classList.contains(EMBED_CLASS));
+    if (made.dataset.provider) figure.dataset.provider = made.dataset.provider;
+    else delete figure.dataset.provider;
+    figure.style.cssText = made.style.cssText;
+    if (wide) setWidth(media as HTMLVideoElement, wide);
+    return media;
+  }
+
   /** Whether it is the writer's own suggestion, new in the document: it is not yet there to suggest a change of. */
   private isOwnAddition(element: HTMLElement): boolean {
     const mark = element.closest<HTMLElement>('.rte-track-insert, .rte-track-block[data-track-change="block"]');
     if (!mark || !this.content.contains(mark) || mark.dataset.trackAuthor !== this.hooks.author) return false;
     if (mark.matches('.rte-track-insert')) return true;
     // A changed block is marked in the same way. The first one of the change holds what was there before.
-    const address = (of: Element) => of.getAttribute('src') ?? of.getAttribute('href');
     const group = Array.from(this.content.querySelectorAll<HTMLElement>('[data-track-before]')).filter((one) => one.dataset.trackGroup === mark.dataset.trackGroup);
     return !group.some((one) => {
       const template = document.createElement('template');
       template.innerHTML = one.dataset.trackBefore!;
-      return Array.from(template.content.querySelectorAll('[src], [href]')).some((was) => address(was) === address(element));
+      return Array.from(template.content.querySelectorAll('[src], [href]')).some((was) => addressIn(was) === addressIn(element));
     });
   }
 
@@ -419,16 +450,16 @@ export class Images {
     return this.selected instanceof HTMLImageElement ? this.selected : null;
   }
 
-  /** Something is on its way to take the place of the selected picture. It does, whatever is selected by then. */
-  hold(id = `edit-${this.nextEdit++}`): string {
-    const image = this.picture;
-    if (!image) {
+  /** Something is on its way to take the place of what is selected. It does, whatever is selected by then. */
+  hold(id = `edit-${this.nextEdit++}`, kind: NewImage['kind'] = 'image'): string {
+    const { selected } = this;
+    if (!selected || selected.hasAttribute(PENDING) || sortOf(kindOf(selected)) !== kind) {
       this.hooks.post({ type: 'imageCancelled', id });
       return id;
     }
-    const before = this.heldFor(image);
+    const before = this.heldFor(selected);
     if (before) this.letGo(before[0]);
-    this.held.set(id, { image, src: image.getAttribute('src') ?? '', progress: 0, failed: false });
+    this.held.set(id, { element: selected, address: addressIn(selected), progress: 0, failed: false });
     this.hooks.changed();
     return id;
   }
@@ -440,13 +471,31 @@ export class Images {
       const src = await addressOf(url ?? data);
       await Promise.race([loaded(src).catch(() => null), new Promise((resolve) => setTimeout(resolve, 5000))]);
       const entry = this.held.get(id);
-      if (!entry || !this.content.contains(entry.image)) return;
-      const { image } = entry;
+      if (!entry || !this.content.contains(entry.element)) return;
+      const image = entry.element as HTMLImageElement;
       const original = image.getAttribute(ORIGINAL) ?? image.getAttribute('src')!;
       const before = this.content.innerHTML;
       this.setSource(image, src, alt === null && !original.startsWith('data:') ? original : null);
       if (alt !== null) image.alt = alt;
       this.hooks.record(before);
+    } finally {
+      this.held.delete(id);
+      this.tidy();
+      this.hooks.changed();
+    }
+  }
+
+  /** The other video or file is stored. */
+  replaceMedia(id: string, url: string, { name, size, type, width, height }: NewImage): void {
+    const entry = this.held.get(id);
+    if (!entry) return;
+    const { element } = entry;
+    try {
+      const before = this.content.innerHTML;
+      const own = this.isOwnAddition(element);
+      const media = this.swap(element, { url, name, size, type, width, height }, own);
+      if (this.selected === element) this.selected = media;
+      this.record(before, own);
     } finally {
       this.held.delete(id);
       this.tidy();
@@ -467,14 +516,14 @@ export class Images {
     this.hooks.changed();
   }
 
-  /** The selected picture stays as it is. */
+  /** What is selected stays as it is. */
   cancelChange(): void {
     const change = this.selected && this.heldFor(this.selected);
     if (change) this.letGo(change[0]);
   }
 
-  private heldFor(image: HTMLElement): [string, Held] | undefined {
-    return [...this.held].find(([, entry]) => entry.image === image);
+  private heldFor(element: HTMLElement): [string, Held] | undefined {
+    return [...this.held].find(([, entry]) => entry.element === element);
   }
 
   private letGo(id: string): void {

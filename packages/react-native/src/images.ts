@@ -68,12 +68,13 @@ export interface FileOptions {
   upload: (file: PickedFile, context: UploadContext) => Promise<string | { url: string; name?: string }>;
 }
 
+type Kind = 'image' | 'video' | 'file';
 type Picked = ({ kind: 'image' } & PickedImage) | ({ kind: 'video' } & PickedVideo) | ({ kind: 'file' } & PickedFile);
 
 interface Upload {
   image: Picked;
   abort: AbortController;
-  /** For what takes the place of a picture: the document is only changed once it is stored. */
+  /** For what takes the place of another: the document is only changed once it is stored. */
   replaces: 'another' | 'edited' | null;
 }
 
@@ -82,6 +83,15 @@ const LONGEST_PREVIEW = 12_000_000;
 
 export const dataUrl = ({ base64, mimeType }: PickedImage): string | null =>
   base64 ? `data:${mimeType && /^image\/(png|jpe?g|gif|webp|avif)$/.test(mimeType) ? mimeType : 'image/jpeg'};base64,${base64}` : null;
+
+/** What the page has to know of it. */
+function describe(id: string, item: Picked): NewImage {
+  if (item.kind === 'file') return { id, kind: 'file', preview: null, name: item.name, size: item.size ?? undefined, type: item.mimeType ?? undefined };
+  const { width, height } = item;
+  if (item.kind === 'video') return { id, kind: 'video', preview: null, name: item.fileName ?? undefined, size: item.fileSize ?? undefined, width, height };
+  const preview = dataUrl(item);
+  return { id, preview: preview && preview.length <= LONGEST_PREVIEW ? preview : null, width, height };
+}
 
 const messageOf = (error: unknown): string => String((error as Error)?.message ?? error);
 
@@ -97,41 +107,33 @@ export class ImageUploads {
     private hooks: { send: (message: ToPage) => void; error: (message: string) => void },
   ) {}
 
-  /** Lets the user pick photos and adds them at the caret. */
-  async add(): Promise<void> {
-    const images = await this.pick(true);
-    if (images.length) this.start(images);
-  }
-
-  async addVideos(): Promise<void> {
-    const { videos } = this;
-    if (!videos?.pick) return;
-    this.startVideos(await this.choose(() => videos.pick!({ multiple: true })));
-  }
-
-  async addFiles(): Promise<void> {
-    const { files } = this;
-    if (!files) return;
-    this.startFiles(await this.choose(() => files.pick({ multiple: true })));
+  /** Lets the user pick some and adds them at the caret. */
+  async add(kind: Kind = 'image'): Promise<void> {
+    this.start(await this.pick(kind, true));
   }
 
   startVideos(videos: PickedVideo[]): void {
-    if (videos.length && !this.videos?.upload) this.hooks.error('Videos need `videos.upload`: they are too large for the document.');
-    else this.begin(videos.map((video) => ({ kind: 'video' as const, ...video })));
+    this.start(videos.map((video) => ({ kind: 'video', ...video })));
   }
 
   startFiles(files: PickedFile[]): void {
-    if (files.length && !this.files) this.hooks.error('Files need `files.upload`.');
-    else this.begin(files.map((file) => ({ kind: 'file' as const, ...file })));
+    this.start(files.map((file) => ({ kind: 'file', ...file })));
   }
 
-  /** Lets the user pick a photo to take the place of the selected one. */
-  async replace(): Promise<void> {
-    const [image] = await this.pick(false);
-    if (!image) return;
-    const id = this.register({ kind: 'image', ...image }, 'another');
-    this.hooks.send({ type: 'holdImage', id });
+  /** Lets the user pick one to take the place of the selected one. */
+  async replace(kind: Kind = 'image'): Promise<void> {
+    const [item] = await this.pick(kind, false);
+    if (!item || !this.canStore(item)) return;
+    const id = this.register(item, 'another');
+    this.hooks.send(kind === 'image' ? { type: 'holdImage', id } : { type: 'holdImage', id, kind });
     await this.store(id);
+  }
+
+  private canStore({ kind }: Picked): boolean {
+    if (kind === 'video' && !this.videos?.upload) this.hooks.error('Videos need `videos.upload`: they are too large for the document.');
+    else if (kind === 'file' && !this.files) this.hooks.error('Files need `files.upload`.');
+    else return true;
+    return false;
   }
 
   /** The page cropped a picture, which holds its place under `id`. */
@@ -162,23 +164,14 @@ export class ImageUploads {
     this.hooks.send({ type: 'picture', url, data });
   }
 
-  start(images: PickedImage[]): void {
-    this.begin(images.map((image) => ({ kind: 'image' as const, ...image })));
+  startImages(images: PickedImage[]): void {
+    this.start(images.map((image) => ({ kind: 'image', ...image })));
   }
 
-  private begin(items: Picked[]): void {
-    if (!items.length) return;
-    const added = items.map((image) => ({ id: this.register(image, null), image }));
-    this.hooks.send({
-      type: 'addImages',
-      images: added.map(({ id, image }): NewImage => {
-        if (image.kind === 'file') return { id, kind: 'file', preview: null, name: image.name, size: image.size ?? undefined, type: image.mimeType ?? undefined };
-        const { width, height } = image;
-        if (image.kind === 'video') return { id, kind: 'video', preview: null, name: image.fileName ?? undefined, size: image.fileSize ?? undefined, width, height };
-        const preview = dataUrl(image);
-        return { id, preview: preview && preview.length <= LONGEST_PREVIEW ? preview : null, width, height };
-      }),
-    });
+  private start(items: Picked[]): void {
+    if (!items.length || !this.canStore(items[0])) return;
+    const added = items.map((item) => ({ id: this.register(item, null), item }));
+    this.hooks.send({ type: 'addImages', images: added.map(({ id, item }) => describe(id, item)) });
     added.forEach(({ id }) => void this.store(id));
   }
 
@@ -201,18 +194,14 @@ export class ImageUploads {
     this.uploads.clear();
   }
 
-  private async pick(multiple: boolean): Promise<PickedImage[]> {
-    const { options } = this;
-    return options ? this.choose(() => options.pick({ multiple })) : [];
-  }
-
-  private async choose<T>(pick: () => Promise<T | T[] | null | undefined>): Promise<T[]> {
+  private async pick(kind: Kind, multiple: boolean): Promise<Picked[]> {
+    const source = { image: this.options, video: this.videos, file: this.files }[kind];
     // A second tap while the picker is opening would open it twice.
-    if (this.picking) return [];
+    if (!source?.pick || this.picking) return [];
     this.picking = true;
     try {
-      const picked = await pick();
-      return (Array.isArray(picked) ? picked : [picked]).filter((item): item is T => !!item);
+      const picked = await source.pick({ multiple });
+      return (Array.isArray(picked) ? picked : [picked]).filter((item) => !!item).map((item) => ({ kind, ...item }) as Picked);
     } catch (error) {
       this.hooks.error(messageOf(error));
       return [];
@@ -261,7 +250,8 @@ export class ImageUploads {
       } else if (kind !== 'image') throw new Error('There is no upload for it.');
       if (!ours()) return;
       this.uploads.delete(id);
-      if (replaces) this.hooks.send({ type: 'replaceImage', id, url, data: url || image.kind !== 'image' ? null : dataUrl(image), alt: replaces === 'edited' ? null : alt });
+      if (replaces && kind !== 'image') this.hooks.send({ type: 'replaceMedia', id, url: url!, item: { ...describe(id, image), ...(kind === 'file' && alt ? { name: alt } : {}) } });
+      else if (replaces) this.hooks.send({ type: 'replaceImage', id, url, data: url || image.kind !== 'image' ? null : dataUrl(image), alt: replaces === 'edited' ? null : alt });
       else this.hooks.send({ type: 'imageDone', id, url, alt });
     } catch (error) {
       if (!ours()) return;

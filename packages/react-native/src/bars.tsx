@@ -370,6 +370,9 @@ export interface MediaLabels {
   captionVideoPlaceholder: string;
   removeVideo: string;
   removeFile: string;
+  /** Leaves the video or file as it is, while another is being stored in its place. */
+  keepOldVideo: string;
+  keepOldFile: string;
   closePlayer: string;
   playing: string;
   /** Opens your `videos.pick`. */
@@ -377,6 +380,8 @@ export interface MediaLabels {
   videoAddress: string;
   videoAddressPlaceholder: string;
   addVideo: string;
+  /** Puts the video of the address in the place of the selected one. */
+  useVideo: string;
   /** For a page that has no video of its own to show. */
   notAVideo: string;
   /** The size of a file. */
@@ -392,12 +397,15 @@ const MEDIA_LABELS: MediaLabels = {
   captionVideoPlaceholder: 'Shown under the video',
   removeVideo: 'Delete video',
   removeFile: 'Delete file',
+  keepOldVideo: 'Keep the old video',
+  keepOldFile: 'Keep the old file',
   closePlayer: 'Close the video',
   playing: 'Playing',
   chooseVideo: 'Choose a video',
   videoAddress: 'Address of the video',
   videoAddressPlaceholder: 'YouTube or Vimeo link',
   addVideo: 'Add',
+  useVideo: 'Use',
   notAVideo: 'Not a link to a video',
   fileSize: (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`),
 };
@@ -407,6 +415,9 @@ type AllMediaLabels = Partial<MediaLabels & ImageLabels & Pick<ToolbarLabels, 'c
 /** Stands in for the toolbar while a video or a file is selected. */
 function MediaBar({ editor, media, colors, labels }: { editor: EditorController; media: MediaState; colors: BarColors; labels?: AllMediaLabels }) {
   const text = { ...IMAGE_LABELS, ...MEDIA_LABELS, ...labels };
+  const canPickFile = useSyncExternalStore(editor.subscribe, editor.hasFiles, editor.hasFiles);
+  const hasVideos = useSyncExternalStore(editor.subscribe, editor.hasVideos, editor.hasVideos);
+  const [replacing, setReplacing] = useState(false);
   const [writing, setWriting] = useState<'name' | 'description' | 'caption' | null>(null);
   const [value, setValue] = useState('');
   const { id, kind, url } = media;
@@ -424,7 +435,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
           {about ? <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{about}</Text> : null}
         </View>
         {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryUpload(id)}>{text.retry}</Button> : null}
-        {remove}
+        {media.replaces ? <Button label={isFile ? text.keepOldFile : text.keepOldVideo} icon="close" colors={colors} onPress={() => editor.run('cancelMediaChange')} /> : remove}
         {done}
       </Bar>
     );
@@ -453,6 +464,8 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
     );
   }
 
+  if (replacing) return <VideoBar editor={editor} colors={colors} labels={labels} replaces onClose={() => setReplacing(false)} />;
+
   const write = (what: 'name' | 'description' | 'caption') => {
     setValue(media[what]);
     setWriting(what);
@@ -463,6 +476,8 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
         {kind === 'video' || kind === 'audio' ? <Button label={text.play} icon="play" colors={colors} onPress={() => editor.run('playMedia')} /> : null}
         {opens ? <Button label={text.open} icon="open" colors={colors} onPress={() => editor.openLink(url)} /> : null}
+        {isFile && canPickFile ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceMedia()} /> : null}
+        {(kind === 'video' || kind === 'player') && hasVideos ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => setReplacing(true)} /> : null}
         {isFile ? (
           <>
             <Button label={text.rename} icon="edit" colors={colors} onPress={() => write('name')} />
@@ -514,7 +529,7 @@ const isVideoAddress = (url: string) =>
   /^(https?:\/\/)?([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|vimeo\.com)\/./i.test(url) || /^https?:\/\/[^\s?#]+\.(mp4|m4v|mov|webm|ogv)([?#]\S*)?$/i.test(url);
 
 /** One from the phone, or one from the web. */
-function VideoBar({ editor, colors, labels, onClose }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels; onClose: () => void }) {
+function VideoBar({ editor, colors, labels, replaces, onClose }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels; replaces?: boolean; onClose: () => void }) {
   const text = { ...TOOLBAR_LABELS, ...MEDIA_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.canPickVideos, editor.canPickVideos);
   const [url, setUrl] = useState('');
@@ -526,7 +541,8 @@ function VideoBar({ editor, colors, labels, onClose }: { editor: EditorControlle
       return;
     }
     onClose();
-    editor.run('insertVideo', { url: address });
+    if (replaces) editor.run('updateMedia', { url: address });
+    else editor.run('insertVideo', { url: address });
   };
   return (
     <View style={[styles.sheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
@@ -547,7 +563,7 @@ function VideoBar({ editor, colors, labels, onClose }: { editor: EditorControlle
           returnKeyType="done"
           accessibilityLabel={text.videoAddress}
         />
-        <Button label={text.addVideo} colors={colors} active={!!url.trim()} disabled={!url.trim()} onPress={add}>{text.addVideo}</Button>
+        <Button label={replaces ? text.useVideo : text.addVideo} colors={colors} active={!!url.trim()} disabled={!url.trim()} onPress={add}>{replaces ? text.useVideo : text.addVideo}</Button>
       </View>
       {refused ? <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontSize: 13, paddingHorizontal: 12 }} maxFontSizeMultiplier={1.4}>{text.notAVideo}</Text> : null}
       <View style={styles.line}>
@@ -559,7 +575,7 @@ function VideoBar({ editor, colors, labels, onClose }: { editor: EditorControlle
             active
             onPress={() => {
               onClose();
-              void editor.addVideos();
+              void (replaces ? editor.replaceMedia() : editor.addVideos());
             }}
           >
             {text.chooseVideo}

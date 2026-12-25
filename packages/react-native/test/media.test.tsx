@@ -27,7 +27,7 @@ const VIDEO = { uri: 'file:///a.mp4', mimeType: 'video/mp4', fileName: 'a.mp4', 
 const FILE = { uri: 'file:///r.pdf', name: 'r.pdf', mimeType: 'application/pdf', size: 2_400_000 };
 const MEDIA: MediaState = {
   kind: 'video', id: null, status: 'ready', progress: 1, url: 'https://e.test/a.mp4', name: '', bytes: null, description: '', caption: '',
-  align: 'left', size: 'full', canMoveUp: false, canMoveDown: true,
+  align: 'left', size: 'full', canMoveUp: false, canMoveDown: true, replaces: false,
 };
 
 afterEach(cleanup);
@@ -87,6 +87,25 @@ describe('adding videos and files', () => {
     }
   });
 
+  it('stores another one for the selected one, which stays until then', async () => {
+    const { editor, sent, state } = setup(
+      { pick: async () => VIDEO, upload: async () => 'https://e.test/b.mp4' },
+      { pick: async () => FILE, upload: async () => ({ url: 'https://e.test/2', name: 'new.pdf' }) },
+    );
+    await editor.replaceMedia();
+    expect(sent).toEqual([]);
+    state({ media: { ...MEDIA, kind: 'player' } });
+    await editor.replaceMedia();
+    state({ media: { ...MEDIA, kind: 'file' } });
+    await editor.replaceMedia();
+    expect(sent).toEqual([
+      { type: 'holdImage', id: 'image-1', kind: 'video' },
+      { type: 'replaceMedia', id: 'image-1', url: 'https://e.test/b.mp4', item: { id: 'image-1', kind: 'video', preview: null, name: 'a.mp4', size: 5_000_000, width: 1920, height: 1080 } },
+      { type: 'holdImage', id: 'image-2', kind: 'file' },
+      { type: 'replaceMedia', id: 'image-2', url: 'https://e.test/2', item: { id: 'image-2', kind: 'file', preview: null, name: 'new.pdf', size: 2_400_000, type: 'application/pdf' } },
+    ]);
+  });
+
   it('says so when there is nowhere to store them', () => {
     const { editor, sent, onError } = setup({});
     editor.addPickedVideos([VIDEO]);
@@ -140,6 +159,24 @@ describe('the bars', () => {
     expect(sent.map((message) => message.type === 'command' && [message.name, message.value])).toEqual([
       ['playMedia', undefined], ['updateMedia', { size: 'medium' }], ['updateMedia', { caption: 'Our cat' }], ['removeMedia', undefined],
     ]);
+  });
+
+  it('swaps a video for one by its address, or one from the phone', async () => {
+    const pick = vi.fn(async () => null);
+    const { editor, sent, state } = setup({ pick, upload: async () => '' });
+    show(editor);
+    state({ media: MEDIA });
+    press('Replace');
+    fireEvent.change(screen.getByLabelText('Address of the video'), { target: { value: 'https://youtu.be/dQw4w9WgXcQ' } });
+    press('Use');
+    expect(sent.at(-1)).toMatchObject({ name: 'updateMedia', value: { url: 'https://youtu.be/dQw4w9WgXcQ' } });
+    press('Replace');
+    await act(async () => press('Choose a video'));
+    expect(pick).toHaveBeenCalledWith({ multiple: false });
+    state({ media: { ...MEDIA, id: 'image-1', status: 'uploading', progress: 0.5, replaces: true } });
+    expect(screen.queryByRole('button', { name: 'Delete video' })).toBeNull();
+    press('Keep the old video');
+    expect(sent.at(-1)).toMatchObject({ name: 'cancelMediaChange' });
   });
 
   it('opens and renames a file', () => {

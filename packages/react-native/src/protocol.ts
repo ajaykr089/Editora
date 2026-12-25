@@ -59,6 +59,8 @@ export type EditorCommand =
   | 'moveMediaUp'
   | 'moveMediaDown'
   | 'deselectMedia'
+  /** Keeps the video or file as it is while another is being stored in its place. */
+  | 'cancelMediaChange'
   /** Plays the selected video over the text: `state.playing`. */
   | 'playMedia'
   | 'stopMedia'
@@ -172,6 +174,11 @@ export type MediaKind = 'video' | 'player' | 'audio' | 'file';
 
 /** Changes to the selected video or file. An empty `caption` takes it away. */
 export interface MediaUpdate {
+  /**
+   * The address of another one, to take its place: it keeps the size, the side and the caption. For a video, also that of
+   * a YouTube or Vimeo page. A file needs its new `name` too.
+   */
+  url?: string;
   align?: ImageAlign;
   size?: ImageSize;
   caption?: string;
@@ -202,6 +209,8 @@ export interface MediaState {
   size: ImageSize | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  /** It is in the document, and what is being stored is to take its place. */
+  replaces: boolean;
 }
 
 export type CropShape = 'free' | 'original' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
@@ -419,10 +428,11 @@ export type ToPage =
   | { type: 'imageProgress'; id: string; progress: number }
   | { type: 'imageDone'; id: string; url: string | null; alt: string }
   | { type: 'imageFailed'; id: string }
-  /** A photo is on its way to take the place of the selected one, whatever is selected by then. */
-  | { type: 'holdImage'; id: string }
+  /** One is on its way to take the place of the selected one, whatever is selected by then. `kind` defaults to `image`. */
+  | { type: 'holdImage'; id: string; kind?: NewImage['kind'] }
   /** `alt` is null for the same picture cropped: what it shows is still the same. */
   | { type: 'replaceImage'; id: string; url: string | null; data: string | null; alt: string | null }
+  | { type: 'replaceMedia'; id: string; item: NewImage; url: string }
   | { type: 'picture'; url: string; data: string | null }
   | { type: 'configure'; options: Partial<PageOptions> }
   /** Which comments the app has. The document has to follow it in those in `set`, as a step for Undo when `record` is set. */
