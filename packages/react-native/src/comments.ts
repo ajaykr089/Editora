@@ -129,7 +129,7 @@ interface Hooks {
   /** False while a shared document is not there, or for someone who can only read it. */
   isOpen: () => boolean;
   /** For the others who write in the same document. */
-  share: (set: CommentThread[], removed: string[]) => void;
+  share: (set: CommentThread[], removed: string[], before?: CommentThread[]) => void;
 }
 
 /** The comments of one editor: `editor.comments`. */
@@ -335,8 +335,8 @@ export class Comments {
     }
     const entry = this.entries.get(id);
     if (!entry || !this.canWrite()) return;
-    if (entry.thread.anchorId) entry.deleted = true;
-    else this.entries.delete(id);
+    // Kept: Undo may bring it back, and someone's change to it may still be on its way.
+    entry.deleted = true;
     this.align(entry.thread.anchorId ? [entry] : [], true);
     this.emit('delete', id);
   }
@@ -357,8 +357,9 @@ export class Comments {
     // The highlight is part of the text, and gets to the others by itself. What Undo does to it they see there too.
     if (reason === 'document' && entry?.shared) return;
     if (entry && !entry.deleted) {
+      const before = entry.shared ? [entry.shared] : [];
       entry.shared = entry.thread;
-      this.hooks.share([entry.thread], []);
+      this.hooks.share([entry.thread], [], before);
     } else {
       if (entry) entry.shared = undefined;
       this.hooks.share([], [threadId]);
@@ -368,7 +369,10 @@ export class Comments {
   /** @internal What others have changed, or, as a shared document is entered, all there is. */
   received({ first, set, removed }: { first: boolean; set: CommentThread[]; removed: string[] }): void {
     const threads = toThreads(set);
-    threads.forEach((thread) => this.entries.set(thread.id, { thread, shared: thread }));
+    // Changed there before it was known to be deleted here.
+    const late = first ? [] : threads.filter(({ id }) => this.entries.get(id)?.deleted).map(({ id }) => id);
+    threads.forEach((thread) => late.includes(thread.id) || this.entries.set(thread.id, { thread, shared: thread }));
+    if (late.length) this.hooks.share([], late);
     removed.forEach((id) => this.entries.delete(id));
     if (first) {
       const theirs = new Set(threads.map(({ id }) => id));

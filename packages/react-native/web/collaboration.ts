@@ -77,6 +77,30 @@ interface Hooks {
   ranges: () => Range[];
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** `theirs` with what the user made of `base`. null when it is not there any more: it was deleted. */
+function mergeThread(theirs: CommentThread | null, base: CommentThread, mine: CommentThread): CommentThread | null {
+  if (!theirs) return null;
+  const merged = { ...theirs } as Record<string, unknown>;
+  const [was, is] = [base, mine] as unknown as Array<Record<string, unknown>>;
+  new Set([...Object.keys(was), ...Object.keys(is)]).forEach((key) => {
+    if (key === 'replies' || same(was[key], is[key])) return;
+    if (is[key] === undefined) delete merged[key];
+    else merged[key] = is[key];
+  });
+  const find = ({ replies }: CommentThread, id: string) => replies.find((reply) => reply.id === id);
+  const replies = theirs.replies.flatMap((reply) => {
+    const [old, own] = [find(base, reply.id), find(mine, reply.id)];
+    if (old && !own) return [];
+    return [own && !same(own, old) ? own : reply];
+  });
+  mine.replies.forEach((reply) => {
+    if (!find(base, reply.id) && !find(theirs, reply.id)) replies.push(reply);
+  });
+  return { ...(merged as unknown as CommentThread), replies };
+}
+
 /** One document that several people write in, in the web editor or this one. */
 export class Collaboration {
   private readonly doc = new Y.Doc();
@@ -147,13 +171,26 @@ export class Collaboration {
     this.history?.stopCapturing();
   }
 
-  /** The app's side has changed these comments. */
-  share(set: CommentThread[], removed: string[]): void {
+  /** The app's side has changed these comments. Someone else may have too, and the app not know yet: it is told what came of it. */
+  share(set: CommentThread[], removed: string[], before: CommentThread[]): void {
     if (!this.isOpen) return;
+    const results = set.map((mine) => {
+      const base = before.find(({ id }) => id === mine.id);
+      return { mine, result: base ? mergeThread(readThread(this.threads, mine.id), base, mine) : mine };
+    });
     this.doc.transact(() => {
-      set.forEach((thread) => writeThread(this.threads, thread));
+      results.forEach(({ result }) => result && writeThread(this.threads, result));
       removed.forEach((id) => deleteThread(this.threads, id));
     }, THREADS);
+    const other = results.filter(({ mine, result }) => !same(result, mine));
+    if (!other.length) return;
+    this.hooks.post({
+      type: 'threads',
+      session: this.config.session,
+      first: false,
+      set: other.flatMap(({ result }) => result ?? []),
+      removed: other.filter(({ result }) => !result).map(({ mine }) => mine.id),
+    });
   }
 
   /** The carets of the others move along with the text. */

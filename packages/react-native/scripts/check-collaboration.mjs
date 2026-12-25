@@ -130,6 +130,16 @@ function group(browsers) {
           await old.close();
           await start();
         },
+        /** What the page tells the app waits, as on a slow phone, until the returned function is called. */
+        hold: () => {
+          const { receive } = editor;
+          const waiting = [];
+          editor.receive = (message) => void waiting.push(message);
+          return () => {
+            editor.receive = receive;
+            waiting.forEach((message) => editor.receive(message));
+          };
+        },
         leave: () => editor.attach(null),
       };
       contexts.push({ close: () => phone.leave() });
@@ -546,6 +556,74 @@ const checks = {
     const { x, y } = await ben.page.locator('.editora-content li', { hasText: 'Eggs' }).boundingBox();
     await ben.page.touchscreen.tap(x + 10, y + 12);
     await until(() => ana.page.locator('[data-checked="true"]').count(), 1, 'ticked for Ana:');
+  },
+  async 'two change a comment at the same moment'(g) {
+    const web = await g.web();
+    await web.at('p').click();
+    await web.page.keyboard.type('Hello world');
+    await web.page.evaluate(() => void window.peer.share());
+    const ana = await (await g.phone('Ana', { comments: {} })).joined();
+    const ben = await (await g.phone('Ben', { browser: 'webkit', comments: {} })).joined();
+    const { comments } = ana.editor;
+    const threads = (of) => of.map(({ text, replies, resolved }) => [text, ...replies.map((reply) => reply.text).sort(), resolved ? 'resolved' : ''].join('/')).join(' ');
+    const all = async (test) => {
+      await until(() => threads(comments.getVisible()), test, 'Ana reads');
+      await until(() => threads(ben.editor.comments.getVisible()), test, 'Ben reads');
+      await until(async () => threads(await web.peer('threads')), test, 'the web editor has');
+    };
+    await ana.shows('Hello world');
+    await ana.caret('Hello', 0, 5);
+    comments.start();
+    await until(() => comments.getPanel()?.quote, 'Hello', 'a comment on');
+    comments.post('Why?');
+    await all('Why?/');
+    const [{ id }] = comments.getVisible();
+    // Both reply.
+    let release = ana.hold();
+    await web.peer('reply', id, 'From Wanda');
+    await wait(200);
+    comments.reply(id, 'From Ana');
+    await wait(200);
+    release();
+    await all('Why?/From Ana/From Wanda/');
+    // One resolves it while the other replies.
+    release = ana.hold();
+    await web.peer('reply', id, 'More');
+    await wait(200);
+    comments.resolve(id);
+    await wait(200);
+    release();
+    await all('Why?/From Ana/From Wanda/More/resolved');
+    // It is deleted while someone changes it, and Undo brings all of it back.
+    release = ana.hold();
+    ben.editor.comments.reopen(id);
+    await wait(200);
+    comments.delete(id);
+    await wait(200);
+    release();
+    await all('');
+    await ana.run('undo');
+    await all((text) => /^Why\?\/From Ana\/From Wanda\/More\//.test(text));
+    // A note has no text that could go.
+    comments.startNote();
+    comments.post('Note');
+    await until(() => threads(ben.editor.comments.getVisible()), (text) => text.endsWith(' Note/'), 'Ben reads');
+    const note = comments.getVisible().at(-1).id;
+    release = ana.hold();
+    ben.editor.comments.reply(note, 'Late');
+    await wait(200);
+    comments.delete(note);
+    await wait(200);
+    release();
+    await all((text) => text.startsWith('Why?/') && !text.includes('Note'));
+    // Deleted there, changed here.
+    release = ana.hold();
+    await web.peer('remove', id);
+    await wait(200);
+    comments.reply(id, 'Too late');
+    await wait(200);
+    release();
+    await all('');
   },
   async 'comments are shared, with the web editor too'(g) {
     const web = await g.web();

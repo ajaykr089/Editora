@@ -295,3 +295,40 @@ describe('comments', () => {
     expect(screen.queryByRole('button', { name: 'Comment' })).toBeNull();
   });
 });
+
+describe('changed by two at the same moment', () => {
+  const shared = () => {
+    const all = setup();
+    const share = vi.spyOn(all.editor.collaboration, 'shareThreads');
+    act(() => all.editor.comments.received({ first: true, set: [thread('a'), thread('n', { anchorId: undefined })], removed: [] }));
+    all.report('a');
+    share.mockClear();
+    return { ...all, share };
+  };
+
+  it('says what the user started from, so that nothing of the others is lost', () => {
+    const { editor, share } = shared();
+    act(() => editor.comments.reply('a', 'Mine'));
+    const [set, removed, before] = share.mock.lastCall as [CommentThread[], string[], CommentThread[]];
+    expect([set[0].replies.map(({ text }) => text), removed, before[0].replies]).toEqual([['Mine'], [], []]);
+  });
+
+  it.each(['a', 'n'])('leaves %s deleted when a change to it arrives late', (id) => {
+    const { editor, share } = shared();
+    act(() => editor.comments.delete(id));
+    share.mockClear();
+    act(() => editor.comments.received({ first: false, set: [thread(id, { text: 'late', anchorId: id === 'a' ? 'a-anchor' : undefined })], removed: [] }));
+    expect(editor.comments.getAll().map((one) => one.id)).not.toContain(id);
+    expect(share).toHaveBeenCalledWith([], [id], undefined);
+  });
+
+  it('brings it back for the others with Undo', () => {
+    const { editor, share, report } = shared();
+    act(() => editor.comments.delete('a'));
+    act(() => editor.comments.received({ first: false, set: [thread('a')], removed: [] }));
+    report();
+    share.mockClear();
+    report('a');
+    expect((share.mock.lastCall![0] as CommentThread[]).map(({ id }) => id)).toEqual(['a']);
+  });
+});

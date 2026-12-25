@@ -484,8 +484,8 @@ export type ToPage =
   | { type: 'socket'; id: number; event: 'open' }
   | { type: 'socket'; id: number; event: 'message'; data: string }
   | { type: 'socket'; id: number; event: 'close'; code: number; reason: string }
-  /** Comments the user has changed, for the others. */
-  | { type: 'threads'; set: CommentThread[]; removed: string[] }
+  /** Comments the user has changed, for the others. `before`: as the app had them, where it did. */
+  | { type: 'threads'; set: CommentThread[]; removed: string[]; before: CommentThread[] }
   | { type: 'focus' }
   | { type: 'blur' };
 

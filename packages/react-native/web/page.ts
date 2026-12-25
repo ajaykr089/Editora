@@ -700,7 +700,7 @@ function handle(message: ToPage): void {
       socketEvent(message.id, message);
       break;
     case 'threads':
-      collaboration?.share(message.set, message.removed);
+      collaboration?.share(message.set, message.removed, message.before);
       break;
     case 'addImages':
       images!.add(message.images);
@@ -781,7 +781,9 @@ function handle(message: ToPage): void {
       queueFollow();
       break;
     case 'comments':
+      if (message.record) collaboration?.newStep();
       comments!.update(message);
+      if (message.record) setTimeout(() => collaboration?.newStep(), 0);
       queueState();
       break;
     case 'startComment':
@@ -792,7 +794,9 @@ function handle(message: ToPage): void {
       comments!.cancel();
       break;
     case 'addComment': {
+      collaboration?.newStep();
       const caret = comments!.add(message.id, message.anchorId);
+      setTimeout(() => collaboration?.newStep(), 0);
       if (caret) {
         // Behind the comment, not on what was selected: the next letter would take its place.
         savedRange = caret;

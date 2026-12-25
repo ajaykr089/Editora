@@ -174,8 +174,8 @@ export class Collaboration {
   }
 
   /** @internal The comments the user has changed, for the others. */
-  shareThreads(set: CommentThread[], removed: string[]): void {
-    if (this.isOpen && this.state.status !== 'off' && set.length + removed.length) this.hooks.send({ type: 'threads', set, removed });
+  shareThreads(set: CommentThread[], removed: string[], before: CommentThread[] = []): void {
+    if (this.isOpen && this.state.status !== 'off' && set.length + removed.length) this.hooks.send({ type: 'threads', set, removed, before });
   }
 
   /** @internal The page is there, for the first time or again. */

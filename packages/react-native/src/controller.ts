@@ -91,7 +91,7 @@ export class EditorController {
     focus: () => this.focus(),
     blur: () => this.blur(),
     isOpen: () => this.collaboration.isOpen,
-    share: (set, removed) => this.collaboration.shareThreads(set, removed),
+    share: (set, removed, before) => this.collaboration.shareThreads(set, removed, before),
   });
   /** The connection to the others, when `useEditora` has `collaboration`. */
   readonly collaboration = new Collaboration({
