@@ -74,4 +74,22 @@ describe('checklist command', () => {
     run('toggleChecklist');
     expect(editor.querySelector('li')!.contains(getSelection()!.anchorNode)).toBe(true);
   });
+
+  it.each([
+    ['a paragraph', '<p>one</p><p>two</p>'],
+    ['bold text', '<p>one</p><p><strong>two</strong></p>'],
+    ['a heading', '<p>one</p><h2>two</h2>'],
+    ['a checklist item', '<p>one</p><ul data-type="checklist"><li data-type="checklist-item" data-checked="false"><p>two</p></li></ul>'],
+  ])('keeps the caret in its line, wherever it is in %s', (_, html) => {
+    for (const offset of [0, 1, 3]) {
+      document.body.innerHTML = '';
+      const { editor, run, select } = testEditor(html, [ChecklistPlugin()]);
+      select('two', true);
+      getSelection()!.collapse(getSelection()!.anchorNode, offset);
+      run('toggleChecklist');
+      const { anchorNode, anchorOffset } = getSelection()!;
+      expect([anchorNode!.textContent, anchorOffset]).toEqual(['two', offset]);
+      expect(editor.textContent).toBe('onetwo');
+    }
+  });
 });

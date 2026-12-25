@@ -46,7 +46,7 @@ addons.setConfig({ theme });
 const BRAND = 'Editora UI';
 const retitle = () => {
   const next = document.title
-    .replace(/^@storybook\/cli - Storybook$/, BRAND)
+    .replace(/^Editora UI - Storybook$/, BRAND)
     .replace(/ ⋅ Storybook$/, ` ⋅ ${BRAND}`)
     .replace(/^Storybook$/, BRAND);
   if (next !== document.title) document.title = next;

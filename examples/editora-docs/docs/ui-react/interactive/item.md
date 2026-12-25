@@ -56,5 +56,3 @@ With `href`, the media and text become one link named by the title and descripti
 | `disabled` | | `false` |
 
 `ItemGroup` is a `role="list"` and each `Item` in it a listitem, including items added later. `divided` draws a rule between items.
-
-See the API reference for [Item](../api/item) and [ItemGroup](../api/item-group).

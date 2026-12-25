@@ -64,5 +64,3 @@ Inside a control that already says it is busy (a button with `loading`, a region
 <script type="module">import '@editora/ui-core/spinner';</script>
 <ui-spinner size="lg" label="Loading invoices"></ui-spinner>
 ```
-
-See the [API reference](../api/spinner).

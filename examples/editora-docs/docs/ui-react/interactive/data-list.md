@@ -80,5 +80,3 @@ A horizontal list stacks label above value when it is narrower than 30rem (a con
 ```
 
 Theme it with `--ui-data-list-label-width`, `--ui-data-list-gap`, `--ui-data-list-label`, `--ui-data-list-value` and `--ui-data-list-rule`.
-
-See the [API reference](../api/data-list).

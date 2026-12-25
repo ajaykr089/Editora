@@ -63,5 +63,3 @@ Children share borders and only the outer corners stay round; filled buttons get
 ## Accessibility
 
 The host is a `role="group"`. Give it an `aria-label` when the buttons' purpose is not clear from their text. For a toolbar with arrow-key navigation use [Toolbar](./toolbar) instead (or set `role="toolbar"`, which also sets `aria-orientation`).
-
-See the [API reference](../api/button-group).

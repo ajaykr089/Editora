@@ -47,10 +47,23 @@ const pages = readdirSync(legacy).filter(
   (f) => f.endsWith(".html") && f !== "index.html" && !retired.has(f),
 );
 const bare = (page) => `/${page.replace(/\.html$/, "")}`;
+// Every demo page names its own address as the canonical one, so search engines do not have to guess
+// between it and copies of the address with a query string. A canonical in the source page is replaced.
+const withCanonical = (html, page) => {
+  const url = `${SITE_URL}${bare(page)}`;
+  const cleaned = html
+    .replace(/[ \t]*<link\b[^>]*\brel=["']?canonical\b[^>]*>\n?/gi, "")
+    .replace(/(<meta property="og:url" content=")[^"]*(")/g, `$1${url}$2`);
+  // Two pages leave out the closing head tag, which HTML allows: their head ends where the body starts.
+  const headEnd = cleaned.search(/<\/head>|<body\b/i);
+  if (headEnd === -1)
+    throw new Error(`legacy page ${page} has no place for its canonical tag`);
+  return `${cleaned.slice(0, headEnd)}  <link rel="canonical" href="${url}">\n${cleaned.slice(headEnd)}`;
+};
 for (const page of pages) {
   if (existsSync(join(out, page)))
     throw new Error(`legacy page ${page} would overwrite a new page`);
-  // Their canonical and social tags name the old address; point them at this site's address instead.
+  // Some of their links and social tags name the old address; point them at this site's address instead.
   const html = readFileSync(join(legacy, page), "utf8")
     .replaceAll("https://editora-free.netlify.app", SITE_URL)
     .replace(/href="([a-z0-9-]+\.html)"/g, (link, target) =>
@@ -60,7 +73,7 @@ for (const page of pages) {
           ? `href="${bare(target)}"`
           : link,
     );
-  writeFileSync(join(out, page), html);
+  writeFileSync(join(out, page), withCanonical(html, page));
 }
 // Their stylesheets, scripts and images live in assets/{css,js,img}, next to Vite's hashed files.
 for (const dir of ["css", "js", "img"]) {
@@ -112,10 +125,12 @@ writeFileSync(
 writeFileSync(
   join(out, "robots.txt"),
   [
-    "# Search engines and AI crawlers are all welcome. The AI crawlers are named so the intent is explicit;",
+    "# Search engines and AI crawlers are all welcome. The main ones are named so the intent is explicit;",
     "# they share these rules with everyone else.",
     "User-agent: *",
     ...[
+      "Googlebot",
+      "Applebot",
       "GPTBot",
       "OAI-SearchBot",
       "ChatGPT-User",

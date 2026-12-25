@@ -31,5 +31,3 @@ import { AccessibleIcon } from '@editora/ui-react';
 ```
 
 The icon is marked `aria-hidden` (an `<svg>` also gets `focusable="false"`), and `label` is rendered as visually hidden text, so the button is announced as "Close, button". Use it for icon-only controls; an icon next to visible text needs no label. It warns in the console when `label` is missing.
-
-See the [API reference](../api/accessible-icon).
