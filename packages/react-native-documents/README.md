@@ -107,7 +107,7 @@ It tells Word, Markdown, HTML and text files apart by their content, type and na
 | Function from `/expo` | What it does |
 |---|---|
 | `shareDocument(file)` | Opens the share sheet |
-| `saveDocument(file)` | Asks for a folder and saves the file there; `null` when cancelled |
+| `saveDocument(file)` | Asks for a folder and saves the file there, with a number behind the name when it is taken; `null` when cancelled |
 | `pickDocument()` | Asks for a file; `null` when cancelled |
 | `writeTemporaryFile(file)` | Gives a file address, for uploading or previewing |
 | `clearTemporaryFiles()` | Deletes the files the functions above left. Call it when the app starts |

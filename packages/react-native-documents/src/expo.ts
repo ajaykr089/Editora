@@ -35,7 +35,21 @@ export async function shareDocument(file: DocumentFile, options: { title?: strin
 
 const wasCancelled = (error: unknown) => /cancel/i.test(`${(error as { code?: unknown })?.code ?? ''} ${(error as Error)?.message ?? ''}`);
 
-/** Lets the person choose a folder and saves the file in it. Returns its address, or null when they change their mind. */
+const isTaken = (error: unknown) => /already.?exists/i.test(`${(error as { code?: unknown })?.code ?? ''} ${(error as Error)?.message ?? ''}`);
+
+/** A new file in the folder. Android numbers a name that is taken; an iPhone refuses it, so it is numbered here. */
+function createNew(folder: Directory, { name, mimeType }: DocumentFile): File {
+  const dot = name.lastIndexOf('.');
+  for (let copy = 0; ; copy += 1) {
+    try {
+      return folder.createFile(copy ? `${name.slice(0, dot)} (${copy})${name.slice(dot)}` : name, mimeType);
+    } catch (error) {
+      if (!isTaken(error) || copy >= 999) throw error;
+    }
+  }
+}
+
+/** Lets the person choose a folder and saves the file in it, never over another one. Returns its address, or null when they change their mind. */
 export async function saveDocument(file: DocumentFile): Promise<string | null> {
   let folder: Directory;
   try {
@@ -44,13 +58,14 @@ export async function saveDocument(file: DocumentFile): Promise<string | null> {
     if (wasCancelled(error)) return null;
     throw error;
   }
-  const target = folder.createFile(file.name, file.mimeType);
+  const target = createNew(folder, file);
   target.write(file.data);
   return target.uri;
 }
 
 /** Lets the person choose a file for `importDocument`. Returns null when they change their mind. */
 export async function pickDocument(): Promise<FileToImport | null> {
+  // Some phones give a Markdown file no type of its own, hence the last one. An iPhone then offers every file; `importDocument` says which it cannot read.
   const { result, canceled } = await File.pickFileAsync({
     mimeTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/*', 'application/octet-stream'],
   });

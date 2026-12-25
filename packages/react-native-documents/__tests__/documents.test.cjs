@@ -279,9 +279,19 @@ test('Expo: a file is shared from a folder of its own, and a cancelled choice is
   const Module = require('node:module');
   const load = Module._load;
   const written = [];
+  let taken;
   class Directory {
     constructor(...parts) { this.uri = parts.map((part) => part.uri ?? part).join('/'); }
-    static async pickDirectoryAsync() { throw Object.assign(new Error('User cancelled the picker'), { code: 'ERR_PICKER_CANCELLED' }); }
+    static async pickDirectoryAsync() {
+      if (taken) return new Directory('file:///docs');
+      throw Object.assign(new Error('User cancelled the picker'), { code: 'ERR_PICKER_CANCELLED' });
+    }
+    createFile(name) {
+      if (name.startsWith('Locked')) throw new Error('No permission');
+      if (taken.has(name)) throw new Error(`Calling the 'createFile' function has failed\n→ Caused by: FileAlreadyExistsException: File '${name}' already exists`);
+      taken.add(name);
+      return new File(this, name);
+    }
     create() {}
   }
   class File extends Directory {
@@ -305,6 +315,9 @@ test('Expo: a file is shared from a folder of its own, and a cancelled choice is
     assert.equal(shared[0][1].UTI, 'com.adobe.pdf');
     assert.equal(await expo.saveDocument(file), null);
     assert.equal(await expo.pickDocument(), null);
+    taken = new Set(['A.pdf', 'A (1).pdf']);
+    assert.equal(await expo.saveDocument(file), 'file:///docs/A (2).pdf');
+    await assert.rejects(expo.saveDocument({ ...file, name: 'Locked.pdf' }), /No permission/);
   } finally {
     Module._load = load;
   }
