@@ -1,5 +1,5 @@
 import { useMemo, useRef, type ComponentType, type ReactElement } from 'react';
-import { FlatList, Image, Linking, View, useColorScheme, type FlatListProps, type ImageURISource, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, Image, Linking, View, useColorScheme, useWindowDimensions, type FlatListProps, type ImageURISource, type StyleProp, type ViewStyle } from 'react-native';
 import { BlockList, BlockView, gapBetween } from './Blocks';
 import type { Block, Mention } from './model';
 import { parseContent, type ParseOptions } from './parse';
@@ -42,9 +42,11 @@ const openLink = (url: string) => {
 };
 
 /** Everything the blocks need, unchanged while nothing that shows has changed: handlers may be new on every render. */
-function useContent(props: EditoraContentProps): { blocks: Block[]; shared: Shared } {
+function useContent(props: EditoraContentProps): { blocks: Block[]; shared: Shared; textSize: number } {
   const { html, blocks: given, baseUrl, changes, colorScheme = 'auto', theme = NONE, labels = NONE, renderers = NONE } = props;
   const phone = useColorScheme();
+  // Used as a key: React Native does not measure text again when the phone's text size changes, and would cut it off.
+  const textSize = useWindowDimensions().fontScale;
   const dark = (colorScheme === 'auto' ? phone : colorScheme) === 'dark';
   const latest = useRef(props);
   latest.current = props;
@@ -74,17 +76,19 @@ function useContent(props: EditoraContentProps): { blocks: Block[]; shared: Shar
     }),
     [themeKey, labelsKey, dark, media, code, formula, image, gallery, table, selectable, maxFontSizeMultiplier, imageComponent, mentions, comments, images]
   );
-  return { blocks, shared };
+  return { blocks, shared, textSize };
 }
 
 /** What the Editora editor saved, as native text and views. */
 export function EditoraContent(props: EditoraContentProps): ReactElement {
-  const { blocks, shared } = useContent(props);
+  const { blocks, shared, textSize } = useContent(props);
   // The same element while nothing changed, so that React leaves the document alone.
   const body = useMemo(() => <BlockList blocks={blocks} />, [blocks]);
   return (
     <View style={props.style} testID={props.testID}>
-      <SharedProvider value={shared}>{body}</SharedProvider>
+      <SharedProvider key={textSize} value={shared}>
+        {body}
+      </SharedProvider>
     </View>
   );
 }
@@ -96,7 +100,7 @@ export interface EditoraContentListProps extends EditoraContentProps {
 
 /** The same content as a list that scrolls by itself and draws only what is near the screen, for long documents. */
 export function EditoraContentList(props: EditoraContentListProps): ReactElement {
-  const { blocks, shared } = useContent(props);
+  const { blocks, shared, textSize } = useContent(props);
   const { theme } = shared;
   const renderItem = useMemo(
     () =>
@@ -108,7 +112,7 @@ export function EditoraContentList(props: EditoraContentListProps): ReactElement
     [blocks, theme]
   );
   return (
-    <SharedProvider value={shared}>
+    <SharedProvider key={textSize} value={shared}>
       <FlatList<Block> {...props.listProps} style={props.style} testID={props.testID} data={blocks} renderItem={renderItem} keyExtractor={(_: Block, index: number) => String(index)} />
     </SharedProvider>
   );

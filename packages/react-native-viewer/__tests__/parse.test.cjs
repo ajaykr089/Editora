@@ -48,6 +48,8 @@ test('lists: numbers, letters, nesting, and a list put straight into a list', ()
   assert.deepEqual(list.items.map((item) => item.marker), ['3.', '9.']);
   assert.equal(list.items[1].blocks[1].items[0].marker, 'a.');
   assert.equal(list.items[1].blocks[2].items[0].marker, '◦');
+  const [deep] = parseContent('<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>');
+  assert.equal(deep.items[0].blocks[1].items[0].blocks[1].items[0].marker, '▪\ufe0e');
   const [roman] = parseContent('<ol type="I" start="4"><li>a</li><li>b</li></ol>');
   assert.deepEqual(roman.items.map((item) => item.marker), ['IV.', 'V.']);
 });

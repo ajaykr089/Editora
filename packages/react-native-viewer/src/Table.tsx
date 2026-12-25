@@ -9,18 +9,24 @@ import { useShared } from './shared';
 const NARROWEST = 72;
 const PADDING = 10;
 
+/** The width of a character in text of size 1: on average, and in a short word, which may be all wide letters. */
+const AVERAGE = 0.54;
+const WIDE = 0.7;
+
 /**
  * How wide each column is. A phone has no automatic table layout, so a column is as wide as its longest line would
- * be, between limits that keep it readable; a table narrower than the screen is stretched to fill it.
+ * be, between limits that keep it readable and its words whole; a table narrower than the screen is stretched to fill it.
  */
-export function columnWidths(table: TableBlock, available: number, characterWidth: number): number[] {
+export function columnWidths(table: TableBlock, available: number, textSize: number): number[] {
   const widest = Math.max(NARROWEST, available * 0.6);
   const widths = Array.from({ length: table.columns }, () => NARROWEST);
   for (const cell of table.cells) {
     if (cell.columnSpan > 1) continue;
-    const longest = blocksToText(cell.blocks).split('\n').reduce((most, line) => Math.max(most, line.length), 0);
+    const text = blocksToText(cell.blocks);
+    const longest = (parts: string[]) => parts.reduce((most, part) => Math.max(most, part.length), 0);
+    const content = Math.max(longest(text.split('\n')) * AVERAGE, longest(text.split(/\s+/)) * WIDE) * textSize;
     const hasPicture = cell.blocks.some((block) => block.type === 'image' || block.type === 'gallery' || block.type === 'media');
-    const wanted = Math.max(longest * characterWidth + PADDING * 2 + 4, hasPicture ? 140 : 0);
+    const wanted = Math.max(content + PADDING * 2 + 4, hasPicture ? 140 : 0);
     widths[cell.column] = Math.max(widths[cell.column], Math.min(widest, wanted));
   }
   table.widths.forEach((width, column) => {
@@ -44,7 +50,7 @@ export function TableView({ block, renderCell }: { block: TableBlock; renderCell
   const [heights, setHeights] = useState<Record<number, number>>({});
   const available = Math.floor((space || Math.max(200, window.width - 32)) - 1);
   const scale = Math.min(window.fontScale || 1, maxFontSizeMultiplier || Infinity);
-  const widths = columnWidths(block, available, theme.fontSize * 0.54 * scale);
+  const widths = columnWidths(block, available, theme.fontSize * scale);
   const starts = widths.reduce<number[]>((all, width) => [...all, all[all.length - 1] + width], [0]);
   const total = starts[block.columns];
   const merged = block.cells.some((cell) => cell.rowSpan > 1);

@@ -182,7 +182,9 @@ export function listMarker(type: string, number: number): string {
       return `${number}.`;
   }
 }
-const BULLETS: Record<string, string> = { disc: '•', circle: '◦', square: '▪', none: '' };
+// The last character asks for the plain square: an iPhone would draw an emoji.
+const SQUARE = '▪\ufe0e';
+const BULLETS: Record<string, string> = { disc: '•', circle: '◦', square: SQUARE, none: '' };
 
 interface Piece {
   text?: string;
@@ -556,7 +558,7 @@ class Reader {
       const state = child.attrs['data-checked'];
       const checked = state !== undefined ? state !== 'false' : isChecklist ? false : reader.checkbox;
       const kind = (itemStyle['list-style-type'] ?? child.attrs.type ?? type).toLowerCase() === 'none' ? 'none' : itemStyle['list-style-type'] ?? child.attrs.type ?? type;
-      const marker = checked !== undefined || kind === 'none' ? '' : ordered ? listMarker(kind, number) : BULLETS[kind] ?? ['•', '◦', '▪'][Math.min(this.bulletDepth, 2)];
+      const marker = checked !== undefined || kind === 'none' ? '' : ordered ? listMarker(kind, number) : BULLETS[kind] ?? ['•', '◦', SQUARE][Math.min(this.bulletDepth, 2)];
       number += 1;
       const change = this.shownChange(child);
       items.push({ marker, blocks: reader.blocks, ...(checked === undefined ? {} : { checked }), ...(change ? { change } : {}) });

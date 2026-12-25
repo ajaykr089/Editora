@@ -110,6 +110,16 @@ test('Arabic starts from the right on every platform', () => {
   assert.equal(withText('مرحبا').style.textAlign, 'right');
 });
 
+test('the number of an Arabic list has its dot on the left, and every bullet the same room', () => {
+  draw('<ol><li>مرحبا</li></ol>');
+  assert.equal(withText('1.').style.writingDirection, 'rtl');
+  const room = (style) => {
+    draw(`<ul style="list-style-type: ${style}"><li>a</li></ul>`);
+    return drawn.find((item) => item.type === 'View' && item.style?.width).style.width;
+  };
+  assert.equal(room('square'), room('disc'));
+});
+
 test('raised numbers use the characters made for them, other text is smaller', () => {
   draw('<p>m<sup>2</sup> 4<sup>th</sup> H<sub>2</sub></p>');
   assert.ok(inner('²') && inner('₂'));
@@ -140,6 +150,16 @@ test('a wide table scrolls sideways and a narrow one fills the width', () => {
   assert.equal(drawn.filter((item) => item.type === 'ScrollView' && item.horizontal).length, 1);
   draw('<table><tr><td>a</td><td>b</td></tr></table>');
   assert.equal(drawn.filter((item) => item.type === 'ScrollView').length, 0);
+});
+
+test('columns grow with the text size of the phone, so that words stay whole', () => {
+  const width = () => {
+    draw('<table><tr><th>Name</th><td>quite a long cell with a lot of text in it</td></tr></table>');
+    return drawn.find((item) => item.type === 'View' && item.style?.borderEndWidth).style.width;
+  };
+  const normal = width();
+  phone.fontScale = 2;
+  assert.ok(width() >= 4 * 0.7 * 32 + 20 && width() > normal);
 });
 
 test('pictures: a picture with no address shows its description, sources can carry a token', () => {

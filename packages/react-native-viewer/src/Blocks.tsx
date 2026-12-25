@@ -217,7 +217,7 @@ function List({ block, inherited }: { block: ListBlock; inherited: Inherited }) 
   const { colors, fontSize } = theme;
   const scale = useScale();
   const isChecklist = block.items.some((item) => item.checked !== undefined);
-  const longest = block.items.reduce((most, item) => Math.max(most, item.marker.length), 0);
+  const longest = block.ordered ? block.items.reduce((most, item) => Math.max(most, item.marker.length), 0) : 1;
   // Room for the longest marker, so that "100." does not push its text out of line.
   const room = (isChecklist ? fontSize * 1.9 : Math.max(fontSize * 1.5, (longest + 1) * fontSize * 0.62)) * scale;
   // Against the text: the side a line ends on.
@@ -249,7 +249,7 @@ function List({ block, inherited }: { block: ListBlock; inherited: Inherited }) 
                   aria-hidden={!block.ordered}
                   numberOfLines={1}
                   maxFontSizeMultiplier={maxFontSizeMultiplier}
-                  style={{ color: inherited.color ?? colors.text, fontSize, lineHeight: line, textAlign: markerAlign, paddingEnd: fontSize * 0.5 }}
+                  style={{ color: inherited.color ?? colors.text, fontSize, lineHeight: line, textAlign: markerAlign, writingDirection: block.dir, paddingEnd: fontSize * 0.5 }}
                 >
                   {item.marker}
                 </Text>
