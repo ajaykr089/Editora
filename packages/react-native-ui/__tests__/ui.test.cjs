@@ -502,16 +502,18 @@ test('minutes and years have the digits of the locale', () => {
   assert.deepEqual([date.digits(5, 'en-GB', 2), date.digits(5, 'fa-IR', 2), date.digits(2026, 'en-US'), date.digits(2026, 'ar-EG'), date.digits(2026, 'de-DE')], ['05', '۰۵', '2026', '٢٠٢٦', '2026']);
 });
 
-test('a calendar the phone refuses never throws', (t) => {
-  // Hermes on Android: 'Invalid calendar option', though it knows the calendar from the language tag.
+test('the calendar is asked for in the language tag, and a wrong name never throws', (t) => {
+  // As an option, Hermes ignores 'gregory' on the iPhone and throws for 'islamic-umalqura' on Android.
   const Real = Intl.DateTimeFormat;
   t.mock.method(Intl, 'DateTimeFormat', function (locale, options) {
-    if (options?.calendar?.includes('-')) throw new RangeError('Invalid calendar option !');
+    if (options && 'calendar' in options) throw new RangeError('Invalid calendar option !');
     return new Real(locale, options);
   });
   const write = (locale, calendar) => date.format(new Date(2026, 11, 25, 12), locale, { calendar, day: 'numeric', month: 'long', year: 'numeric' });
   assert.equal(write('en-US-u-nu-latn', 'islamic-umalqura'), 'Rajab 16, 1448 AH');
-  assert.match(write('en-AU', 'no-such!'), /2026/);
+  assert.equal(write('en-US', 'no such!'), 'December 25, 2026');
+  assert.equal(write('fa-IR-u-nu-latn', undefined).replace(/[^\d ]/g, '').trim().split(/ +/).join(' '), '25 2026');
+  assert.match(write(undefined, 'buddhist'), /2569/);
 });
 
 test('what expo-localization returns can be handed on as it is', async () => {
@@ -520,6 +522,8 @@ test('what expo-localization returns can be handed on as it is', async () => {
     assert.match(find('combobox', 'Day').dataset.value, new RegExp(day));
     assert.match(find('combobox', 'Start').dataset.value, time);
   }
+  await show(h(ui.UIProvider, { locale: 'fa-IR-u-nu-latn', calendar: 'nonsense' }, h(ui.DatePicker, { label: 'Day', value: '2024-03-20', onChange() {} })));
+  assert.match(find('combobox', 'Day').dataset.value, /2024/);
 });
 
 test('time picker: steps, a value between them, and limits', async () => {

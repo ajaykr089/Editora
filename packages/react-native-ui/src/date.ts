@@ -44,27 +44,28 @@ const dayOf = (date: Date): Day => ({ year: date.getFullYear(), month: date.getM
 export const today = () => dayOf(new Date());
 export const shift = (day: Day, by: number) => dayOf(dateOf({ ...day, day: day.day + by }));
 
-function formatterFor(locale: string | undefined, { calendar, ...options }: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+/**
+ * The calendar goes into the language tag. As an option, Hermes ignores `gregory` on the iPhone, leaves out the era of a
+ * year, and throws for names of two words, such as `islamic-umalqura`, on Android.
+ */
+function formatterFor(locale: string | undefined, calendar: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const [tag, extension] = (locale ?? new Intl.DateTimeFormat().resolvedOptions().locale).split('-u-');
+  const within = (name: string) => new Intl.DateTimeFormat(`${tag}-u-ca-${name}${extension ? `-${extension}` : ''}`, options);
   try {
-    return new Intl.DateTimeFormat(locale, { ...options, calendar });
+    return within(calendar);
   } catch {
-    // Hermes on Android takes names of two words, such as `islamic-umalqura`, only in the language tag.
-    const [tag, extension] = (locale ?? new Intl.DateTimeFormat().resolvedOptions().locale).split('-u-');
-    try {
-      return new Intl.DateTimeFormat(`${tag}-u-ca-${calendar}${extension ? `-${extension}` : ''}`, options);
-    } catch {
-      return new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory' });
-    }
+    // Not the name of a calendar.
+    return within('gregory');
   }
 }
 
 // Making a formatter takes long on a phone.
 const formatters = new Map<string, Intl.DateTimeFormat>();
-export function format(date: Date, locale: string | undefined, options: Intl.DateTimeFormatOptions): string {
-  const key = `${locale}${JSON.stringify(options)}`;
+export function format(date: Date, locale: string | undefined, { calendar = 'gregory', ...options }: Intl.DateTimeFormatOptions): string {
+  const key = `${locale} ${calendar} ${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   // Some locales have another calendar of their own. The one asked for has to be used in the grid and in its names.
-  if (!formatter) formatters.set(key, (formatter = formatterFor(locale, { ...options, calendar: options.calendar ?? 'gregory' })));
+  if (!formatter) formatters.set(key, (formatter = formatterFor(locale, calendar, options)));
   return formatter.format(date);
 }
 

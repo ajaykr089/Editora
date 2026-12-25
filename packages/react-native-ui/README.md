@@ -172,7 +172,7 @@ const [phone] = useCalendars();
 <UIProvider calendar={phone.calendar} clock24={phone.uses24hourClock}>
 ```
 
-`calendar` is any one the phone knows, such as `buddhist`, `persian`, `islamic-umalqura` or `hebrew`. It changes what people see and choose from. Your values stay `'2026-12-25'`.
+`calendar` is `gregory`, `buddhist`, `chinese`, `coptic`, `ethiopic`, `hebrew`, `indian`, `islamic`, `islamic-civil`, `islamic-tbla`, `islamic-umalqura`, `japanese`, `persian` or `roc`. Any other name means Gregorian. It changes what people see and choose from. Your values stay `'2026-12-25'`.
 
 ### Toasts
 

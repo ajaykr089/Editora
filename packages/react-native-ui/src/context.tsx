@@ -39,6 +39,9 @@ interface UIValue {
   clock24?: boolean;
 }
 
+/** Those that both iOS and Android know, besides the Gregorian one. For any other name they would silently take the usual one of the locale. */
+const CALENDARS = 'buddhist chinese coptic ethiopic hebrew indian islamic islamic-civil islamic-tbla islamic-umalqura japanese persian roc'.split(' ');
+
 const THEMES: Record<Mode, Theme> = { light: createTheme('light'), dark: createTheme('dark') };
 const INSETS: Insets = Platform.OS === 'ios' ? { top: 54, bottom: 34 } : Platform.OS === 'android' ? { top: 32, bottom: 24 } : { top: 16, bottom: 16 };
 const UIContext = createContext<UIValue | null>(null);
@@ -66,7 +69,7 @@ export interface UIProviderProps {
   locale?: string;
   /** 0 is Sunday, 1 Monday, 6 Saturday. Without it, what is usual in the region of the locale. */
   weekStartsOn?: 0 | 1 | 6;
-  /** The calendar people see, such as `buddhist`, `persian` or `islamic-umalqura`. Values stay `YYYY-MM-DD`. Default `gregory`. */
+  /** The calendar people see, such as `buddhist`, `persian` or `islamic-umalqura`. Values stay `YYYY-MM-DD`. Default `gregory`, also for a name that is not known. */
   calendar?: string | null;
   /** Whether times are written with 24 hours. Without it, what is usual for the locale. */
   clock24?: boolean | null;
@@ -87,7 +90,7 @@ export function UIProvider({ children, mode = 'system', theme, darkTheme, labels
       insets: { top, bottom },
       locale,
       weekStartsOn,
-      calendar: calendar && calendar !== 'gregory' && calendar !== 'iso8601' ? calendar : undefined,
+      calendar: calendar && CALENDARS.includes(calendar) ? calendar : undefined,
       clock24: clock24 ?? undefined,
     };
     // `key` stands for the options.
