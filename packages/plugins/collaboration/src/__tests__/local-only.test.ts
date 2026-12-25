@@ -24,7 +24,9 @@ function makePair(html: string) {
 }
 const fragment = (html: string) => document.createRange().createContextualFragment(html);
 
-afterEach(() => (document.body.innerHTML = ''));
+afterEach(() => {
+  document.body.innerHTML = '';
+});
 
 describe('what only one client shows', () => {
   it.each([

@@ -24,7 +24,9 @@ function makePair(html: string) {
   return { a: make(html, a), b: make('', b) };
 }
 
-afterEach(() => (document.body.innerHTML = ''));
+afterEach(() => {
+  document.body.innerHTML = '';
+});
 
 describe('Redo in a shared document', () => {
   it.each([[' more', 1], [' a good deal more', 1], [' more', 3]])('brings back %j for everyone, %i times', async (text, times) => {
