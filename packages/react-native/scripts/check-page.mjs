@@ -270,6 +270,29 @@ const checks = {
       await e.page.close();
     }
   },
+  async 'keeps the space typed behind a mention, with a comment on it and without'(b) {
+    for (const config of [{}, TRACKED]) {
+      for (const commented of [false, true]) {
+        const e = await open(b, { ...config, html: `<p>Ask ${mention()}</p>` });
+        await tell(e, []);
+        await e.page.evaluate((from) => {
+          const line = document.querySelector('.editora-content p');
+          line.parentElement.focus();
+          document.getSelection().setBaseAndExtent(line, from, line, line.childNodes.length);
+        }, commented ? 0 : 2);
+        await e.page.waitForTimeout(60);
+        if (commented) await comment(e, 'c1');
+        await e.page.keyboard.type(' ab', { delay: 15 });
+        await e.page.waitForTimeout(60);
+        const read = (selector) => e.page.evaluate((it) => document.querySelector(it).textContent.replace(/[\u200b\ufeff]/g, '').replace(/\u00a0/g, ' '), selector);
+        assert.equal(await read('.editora-content p'), 'Ask @Priya Sharma ab');
+        assert.equal(await read('.rte-mention'), '@Priya Sharma');
+        if (commented) assert.equal(await read('.rte-comment-anchor'), 'Ask @Priya Sharma');
+        if (commented && config === TRACKED) return e;
+        await e.page.close();
+      }
+    }
+  },
   async 'Undo of a comment leaves the caret where it is'(b) {
     const e = await open(b, { html: `<p>First ${anchor('c1', 'one')} here</p><p>Second</p><p>Third</p>` });
     await tell(e, ['c1']);

@@ -269,6 +269,7 @@ export class WholeMentions {
       const [first, last] = [front.lastChild, behind.firstChild];
       mention.before(front);
       mention.after(behind);
+      keepSpaceAtEnd(last);
       if (at === null) continue;
       if (first && at <= before) collapseIn(selection!, first, at, true);
       else if (last) collapseIn(selection!, last, at - before - name.length, false);
@@ -287,6 +288,16 @@ export class WholeMentions {
     const at = offsetIn(mention, caret);
     if ((at > 0 && at < mention.textContent!.length) || /Apple/.test(navigator.vendor)) leaveMention();
   }
+}
+
+/** A space that ends the line is not shown, and the next letter typed would take its place. */
+function keepSpaceAtEnd(typed: Node | null): void {
+  const line = typed && elementOf(typed).closest(BLOCKS);
+  if (!(typed instanceof Text) || !line || !typed.data.endsWith(' ')) return;
+  const rest = document.createRange();
+  rest.selectNodeContents(line);
+  rest.setStartAfter(typed);
+  if (!visible(rest.toString())) typed.replaceData(typed.length - 1, 1, '\u00A0');
 }
 
 function offsetIn(element: HTMLElement, caret: Range): number {
