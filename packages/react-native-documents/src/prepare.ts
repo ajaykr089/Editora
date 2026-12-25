@@ -14,6 +14,10 @@ export interface Prepared {
 }
 
 const TEXT_BLOCK = /^(p|h[1-6])$/;
+/** An address that runs something when it is opened. */
+const RUNS = /^(?:javascript|vbscript|data):/i;
+/** More columns than this leave a PDF page a few letters for each. */
+const MANY_COLUMNS = 12;
 const MEDIA = new Set(['iframe', 'video', 'audio', 'embed', 'object']);
 const HOLDS_BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'table', 'blockquote', 'pre', 'div', 'figure', 'hr']);
 
@@ -81,13 +85,26 @@ function moveTargets(root: HtmlElement): void {
   visit(root, undefined);
 }
 
+/** A space with no width stands for a blank line. */
+const BLANK = '\u200b';
+
+const isBlankLine = (node: HtmlElement): boolean => {
+  let breaks = 0;
+  let other = false;
+  walk(node, ({ tag }) => {
+    if (tag === 'br') breaks += 1;
+    else if (tag === 'img' || tag === 'input') other = true;
+  });
+  return breaks === 1 && !other && !textOf(node).trim();
+};
+
 /** The document as a file can hold it. */
 export function prepare(html: string, format: FileFormat): Prepared {
   // Nothing saved yet is an empty document. Control characters come with pasted text, and no file can show them.
   // eslint-disable-next-line no-control-regex
-  const parsed = parseHtml((html ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]/g, ''));
+  const parsed = parseHtml((html ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, ''));
   const report = new Report();
-  const found = { suggestions: 0, formulas: 0, linked: 0, dropped: 0, indent: false, line: false, rtl: false, comments: false };
+  const found = { suggestions: 0, formulas: 0, linked: 0, dropped: 0, scripts: 0, pictures: 0, wide: false, numbering: false, indent: false, line: false, rtl: false, comments: false };
 
   walk(parsed, (node) => {
     if (node.attrs['data-track-change']) found.suggestions += 1;
@@ -113,6 +130,17 @@ export function prepare(html: string, format: FileFormat): Prepared {
       const link = element('a', [attrs.title || address], { href: address });
       return [inText ? link : element('p', [link])];
     }
+    if (node.tag === 'img' && !attrs.src?.trim()) {
+      found.pictures += 1;
+      const alt = attrs.alt?.trim();
+      return alt ? [inText ? alt : element('p', [alt])] : [];
+    }
+    if (node.tag === 'a' && RUNS.test((attrs.href ?? '').replace(/\s+/g, ''))) {
+      found.scripts += 1;
+      delete attrs.href;
+    }
+    if (node.tag === 'tr' && node.children.filter(isElement).reduce((sum, cell) => sum + (Number(cell.attrs.colspan) || 1), 0) > MANY_COLUMNS) found.wide = true;
+    if ((node.tag === 'li' && attrs.value) || (node.tag === 'ol' && attrs.type && attrs.type !== '1')) found.numbering = true;
     // The arrow back to the text is for a screen; the number of a footnote becomes a link to it.
     const classes = (attrs.class ?? '').split(/\s+/);
     if (classes.includes('rte-footnote-backref')) return [];
@@ -139,7 +167,15 @@ export function prepare(html: string, format: FileFormat): Prepared {
   };
   root.children = root.children.flatMap((child) => (isElement(child) ? visit(child, false) : [child]));
   moveTargets(root);
+  // A blank line somebody typed: the reader skips it, so it is marked first. Markdown has none.
+  if (format !== 'markdown' && root.children.length > 1) {
+    for (const node of root.children) if (isElement(node) && node.tag === 'p' && isBlankLine(node)) node.children = [BLANK];
+  }
 
+  if (found.scripts) report.warn(`${count(found.scripts, 'link that could run a script was', 'links that could run a script were')} written as plain text`);
+  if (found.pictures) report.warn(`${count(found.pictures, 'picture has', 'pictures have')} no address: the description was written instead`);
+  if (found.wide && format === 'pdf') report.warn('A table has too many columns to read well on the page: a page on its side has more room');
+  if (found.numbering) report.warn('Lists are numbered 1, 2, 3: letters, Roman numerals and changed numbers were not kept');
   if (found.suggestions) report.warn(`${count(found.suggestions, 'suggested change was', 'suggested changes were')} written as if accepted`);
   if (found.formulas) report.warn(`${count(found.formulas, 'formula was', 'formulas were')} written as text`);
   if (found.linked) report.warn(`${count(found.linked, 'video, recording or embedded page was', 'videos, recordings or embedded pages were')} written as a link`);
@@ -150,6 +186,7 @@ export function prepare(html: string, format: FileFormat): Prepared {
   if (found.comments && format === 'pdf') report.warn('Comments are not in the PDF');
 
   const doc = normalize({ type: 'doc', children: readBlocks(root.children, report) });
+  for (const block of doc.children) if (block.type === 'paragraph' && block.children.length === 1 && inlineText(block.children) === BLANK) block.children = format === 'pdf' ? [{ type: 'text', text: '\u00a0' }] : [];
   return { doc, title: firstHeading(doc.children), warnings: report.warnings };
 }
 

@@ -383,9 +383,28 @@ test('nothing saved yet, and characters no file can show', async () => {
       assert.equal((await docs.exportPdf(nothing)).pageCount, 1);
       assert.equal(docs.toMarkdown(nothing).markdown.trim(), '');
     }
-    const pdf = await docs.exportPdf('<p>a\u0000b\u0008c\uffff</p>');
+    const pdf = await docs.exportPdf('<p>a\u0000b\u0008c\uffff\ud800</p>');
     assert.deepEqual([pdf.warnings, pdf.unreadable.missing], [[], []]);
   });
+});
+
+test('blank lines, script links, pictures with no address and crowded tables', async () => {
+  const docs = require(join(dist, 'index.js'));
+  const word = await docs.exportWord('<p>a</p><p><br></p><p>b</p>');
+  assert.equal((documentXml(word).match(/<w:p>|<w:p /g) ?? []).length, 3);
+  assert.equal(docs.toMarkdown('<p>\u{1F600}</p>').markdown.trim(), '\u{1F600}');
+  const lines = async (html) => (pdfContent((await docs.exportPdf(html)).data).match(/ Tm/g) ?? []).length;
+  assert.equal(await lines('<p>a</p><p><br></p><p>b</p>'), 1 + (await lines('<p>a</p><p>b</p>')));
+  for (const href of ['javascript:alert(1)', ' JAVA&#10;SCRIPT:alert(1)', 'data:text/html,x', 'vbscript:x']) {
+    const { markdown, warnings } = docs.toMarkdown(`<p><a href="${href}">go</a> <a href="https://x.y">ok</a></p>`);
+    assert.equal(markdown.trim(), 'go [ok](https://x.y)');
+    assert.match(warnings.join(), /1 link that could run a script/);
+  }
+  const { markdown, warnings } = docs.toMarkdown('<p>x <img src="" alt="cat"></p><img alt="dog"><ol type="a"><li>i</li></ol>');
+  assert.match(markdown, /x cat\n\ndog/);
+  assert.match(warnings.join(), /2 pictures have no address.*Lists are numbered/);
+  const wide = await docs.exportPdf(`<table><tr>${'<td>word</td>'.repeat(25)}</tr></table>`);
+  assert.match(wide.warnings.join(), /too many columns/);
 });
 
 test('text that looks like a Markdown list or heading stays text', () => {

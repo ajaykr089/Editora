@@ -120,6 +120,7 @@ Without Expo, write `file.data` with the file library you have, and give `import
 - Pictures are read four at a time, and a web picture that does not answer in 20 seconds is left out.
 - Tried with React Native 0.86 and Expo SDK 57, with the Hermes engine. Older versions may work, but have not been tried.
 - PDF, RTF and old `.doc` files cannot be imported.
+- Blank lines are kept in Word and PDF files, but not when a file is imported. Lists are always numbered 1, 2, 3.
 - An error thrown by your own `saveImage` comes back as it is, not as a `DocumentError`.
 - Nothing is added to your app's globals.
 
