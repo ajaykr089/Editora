@@ -156,6 +156,35 @@ async function goesOn([browser, tracked, composes], next, command) {
   return problems;
 }
 
+/** Gboard sends a word, what was taken off or put on it, and the Return after it as one text. */
+async function endsLine([browser, tracked], [before, at, wanted, rejected = before], [text, word]) {
+  const e = await start(browser, before, tracked, true);
+  const problems = [];
+  await e.cell('Track changes', 99);
+  const keyboard = await e.page.context().newCDPSession(e.page);
+  const compose = (value, more) => keyboard.send('Input.imeSetComposition', { text: value, selectionStart: value.length, selectionEnd: value.length, ...more });
+  await compose('changes', { replacementStart: at, replacementEnd: at + 7 });
+  await compose('chang');
+  await compose(text);
+  await keyboard.send('Input.insertText', { text: `${text}\n` });
+  await e.settled();
+  await e.write(word);
+  await e.settled();
+  const now = await lines(e);
+  if (now !== wanted.replace('@', `Track ${text}`).replace('#', word)) problems.push(`has ${now}`);
+  if (tracked) await decided(e, browser, rejected, now, problems);
+  problems.push(...e.errors);
+  await e.close();
+  return problems;
+}
+const ITEM = '<li data-type="checklist-item" data-checked="false"><p>Track changes</p></li>';
+const ENDS = {
+  'a list': ['<ul><li>Track changes</li><li>Next</li></ul>', 6, 'ul:@|ul:#|ul:Next'],
+  'a paragraph': ['<p>Track changes</p><p>Next</p>', 6, 'p:@|p:#|p:Next'],
+  'a checklist': [`<ul data-type="checklist">${ITEM}</ul>`, 6, 'check:@|check:#'],
+  'a heading': ['<h2>Track changes</h2>', 6, 'h2:@|p:#'],
+};
+
 const ways = [];
 for (const [browser, composes] of [['chromium', true], ['chromium', false], ['webkit', false]]) for (const tracked of [true, false]) ways.push([browser, tracked, composes]);
 const checks = [];
@@ -164,6 +193,26 @@ for (const way of ways) {
   for (const command of Object.keys(KINDS)) for (const line of Object.keys(LINES)) checks.push([`${command} on ${line} (${where})`, () => makes(way, line, command)]);
   for (const command of LISTS) for (const next of Object.keys(NEXT)) checks.push([`${command}, then ${next} (${where})`, () => goesOn(way, next, command)]);
 }
+
+for (const tracked of [true, false])
+  for (const [name, line] of Object.entries(ENDS))
+    for (const text of ['chang', 'changed']) checks.push([`Return behind "${text}" in ${name} (chromium, ${tracked ? 'suggesting' : 'editing'}, composed)`, () => endsLine(['chromium', tracked], line, [text, 'new'])]);
+
+for (const way of ways.filter(([, tracked]) => tracked))
+  for (const key of ['Enter', 'Backspace'])
+    checks.push([`a list that a new line left with ${key} is not shown as changed (${way[0]}, ${way[2] ? 'composed' : 'by key'})`, async () => {
+      const before = '<ul><li>One</li></ul><p>Next</p>';
+      const e = await start(way[0], before, true, way[2]);
+      await e.cell('One', 99);
+      await e.key('Enter');
+      await e.key(key);
+      await e.write('out');
+      await e.settled();
+      const problems = (await e.html()).startsWith('<ul><li>One</li></ul><p>') ? [] : [await e.html()];
+      await decided(e, way[0], before, await lines(e), problems);
+      await e.close();
+      return problems;
+    }]);
 
 let failed = 0;
 let ran = 0;

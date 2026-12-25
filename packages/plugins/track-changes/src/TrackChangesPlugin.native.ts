@@ -325,8 +325,30 @@ let ownRecording = 0;
 const TRANSACTION_FILTERS = Symbol.for('editora.domTransactionFilters');
 
 /** Turns what changed since `beforeHTML` that is not yet a suggestion into one. */
+/**
+ * True when all that happened is that a line the user has just added to the end of a list goes on below it, as Return
+ * and Backspace do on an empty item. It is the same suggestion still, and the list is as it was.
+ */
+function onlyLeftList(editor: HTMLElement, beforeHTML: string, state: EditorTrackState): boolean {
+  const earlier = document.createElement('div');
+  earlier.innerHTML = beforeHTML;
+  return Array.from(earlier.querySelectorAll('li:last-child:not(:first-child)')).some((item) => {
+    const list = item.parentElement!;
+    const mark = item.firstElementChild;
+    if (!mark?.matches('.rte-track-para[data-track-change="split"]') || !isOwnMarker(mark, state) || list.closest('li')) return false;
+    const line = document.createElement('p');
+    line.innerHTML = item.innerHTML;
+    item.remove();
+    list.after(line);
+    const same = earlier.innerHTML === editor.innerHTML;
+    line.remove();
+    list.append(item);
+    return same;
+  });
+}
+
 function trackCommandChanges(editor: HTMLElement, beforeHTML: string, state: EditorTrackState): boolean {
-  if (beforeHTML === editor.innerHTML) return false;
+  if (beforeHTML === editor.innerHTML || onlyLeftList(editor, beforeHTML, state)) return false;
   closeReviewCard();
   const changed = trackContentChanges(editor, beforeHTML, createChangeMeta(state), activeSelection());
   if (changed) {
@@ -2511,8 +2533,17 @@ function isInDeletion(flat: FlatContent, index: number): boolean {
   return position?.kind === 'text' && Boolean(getElementFromNode(position.node)?.closest(TRACK_DELETE_SELECTOR));
 }
 
+/** Return, for all that go by the key: a checklist makes its own item. */
+function pressEnter(editor: HTMLElement): void {
+  const init = { bubbles: true, cancelable: true };
+  if (!editor.dispatchEvent(new KeyboardEvent('keydown', { ...init, key: 'Enter' }))) return;
+  if (editor.dispatchEvent(new InputEvent('beforeinput', { ...init, inputType: 'insertParagraph' }))) document.execCommand('insertParagraph');
+}
+
 /** Puts the text a composition replaced back, and makes the same change again as a deletion and an insertion. */
 function trackReplacement(editor: HTMLElement, beforeHTML: string, change: ReplacedSpan, state: EditorTrackState): void {
+  // A phone keyboard sends the word and the Return after it as one text.
+  const [text, ...lines] = change.text.split('\n');
   withHistorySuppressed(() => {
     editor.innerHTML = beforeHTML;
     const flat = flattenContent(editor, skipUi);
@@ -2525,11 +2556,21 @@ function trackReplacement(editor: HTMLElement, beforeHTML: string, change: Repla
       selection?.addRange(range);
     };
     select(replaced);
-    if (change.text) {
-      handleInsertText(editor, state, change.text);
+    if (text) {
+      handleInsertText(editor, state, text);
       return;
     }
     const point = trackDeleteRange(editor, replaced.cloneRange(), state);
+    if (lines.length) {
+      const last = flattenContent(editor, skipUi).positions[change.end - 1];
+      const deleted = last?.kind === 'text' ? getElementFromNode(last.node)?.closest(TRACK_DELETE_SELECTOR) : null;
+      if (deleted) {
+        const caret = document.createRange();
+        caret.setStartAfter(deleted);
+        select(caret);
+      }
+      return;
+    }
     // In front of the deleted text, so the next Backspace takes what is before it.
     const after = flattenContent(editor, skipUi);
     const first = after.positions[change.start];
@@ -2549,6 +2590,10 @@ function trackReplacement(editor: HTMLElement, beforeHTML: string, change: Repla
   normalizeInsertMarkers(editor);
   normalizeDeleteMarkers(editor);
   finalizeTrackedMutation(editor, beforeHTML, { composed: true });
+  lines.forEach((line) => {
+    pressEnter(editor);
+    if (line) handleInsertText(editor, state, line);
+  });
 }
 
 function resolveEditorForEventTarget(target: EventTarget | null): HTMLElement | null {
