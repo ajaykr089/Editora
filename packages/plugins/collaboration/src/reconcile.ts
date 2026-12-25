@@ -32,7 +32,7 @@
  * Only Element and Text DOM nodes are mirrored - comments and other node types are ignored.
  */
 import * as Y from 'yjs';
-import { createBlockedPlaceholder, isAllowedAttribute, isBlockedElement, isBlockedPlaceholder } from './sanitize';
+import { createBlockedPlaceholder, isAllowedAttribute, isBlockedElement, isBlockedPlaceholder, isLocalOnly } from './sanitize';
 
 type YChild = Y.XmlText | Y.XmlElement;
 type YParent = Y.XmlFragment | Y.XmlElement;
@@ -51,8 +51,13 @@ function yChildrenOf(parent: YParent): YChild[] {
   return parent.toArray().filter(isYChild);
 }
 
+/** The child nodes the shared document knows of: all but what only this client shows. */
+function sharedNodesOf(parent: Node): ChildNode[] {
+  return Array.from(parent.childNodes).filter((n) => !isLocalOnly(n));
+}
+
 function domChildrenOf(parent: Node): ChildNode[] {
-  return Array.from(parent.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE);
+  return sharedNodesOf(parent).filter((n) => n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE);
 }
 
 export function diffText(oldStr: string, newStr: string): { start: number; deleteCount: number; insertText: string } | null {
@@ -203,7 +208,7 @@ function isMark(el: Element): boolean {
   if (!MARK_TAGS.has(tagOf(el)) || isBlockedPlaceholder(el)) return false;
   if (subtreeIsLiteral(el, false)) return false;
   // An empty <span class="x"></span> would vanish as formatting over no text: keep it as an embed.
-  return Array.from(el.childNodes).some(
+  return sharedNodesOf(el).some(
     (n) => n.nodeType === Node.ELEMENT_NODE || (n.nodeType === Node.TEXT_NODE && (n as Text).data.length > 0)
   );
 }
@@ -273,7 +278,7 @@ function yKind(node: unknown, literal = false): string {
 function domOwnText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return (node as Text).data;
   let text = '';
-  for (const child of Array.from(node.childNodes)) {
+  for (const child of sharedNodesOf(node)) {
     if (child.nodeType === Node.TEXT_NODE) text += (child as Text).data;
     else if (child.nodeType === Node.ELEMENT_NODE && !BLOCK_TAGS.has(tagOf(child as Element))) text += domOwnText(child);
   }
@@ -434,7 +439,7 @@ const markTag = (key: string): string => key.split(' ', 1)[0].toLowerCase();
 function flattenDom(el: Element, listItem = false): Token[] {
   const tokens: Token[] = [];
   const walk = (parent: Node, attrs: Attrs, sig: string): void => {
-    for (const child of Array.from(parent.childNodes)) {
+    for (const child of sharedNodesOf(parent)) {
       if (listItem && parent === el && child.nodeType === Node.ELEMENT_NODE && LIST_TAGS.has(tagOf(child as Element))) continue;
       if (child.nodeType === Node.TEXT_NODE) {
         const data = (child as Text).data;
@@ -704,16 +709,16 @@ function domElementToY(el: Element, literal: boolean): Y.XmlElement {
   } else if (!literal && holdsText(el)) {
     yEl.insert(0, [buildText(el)]);
   } else {
-    const children = domChildrenToY(el.childNodes, literal);
+    const children = domChildrenToY(domChildrenOf(el), literal);
     if (children.length) yEl.insert(0, children);
   }
   yElementByDom.set(el, yEl);
   return yEl;
 }
 
-function domChildrenToY(nodes: NodeListOf<ChildNode> | ChildNode[], literal: boolean): YChild[] {
+function domChildrenToY(nodes: ChildNode[], literal: boolean): YChild[] {
   const result: YChild[] = [];
-  for (const node of Array.from(nodes)) {
+  for (const node of nodes) {
     if (node.nodeType === Node.TEXT_NODE) {
       result.push(new Y.XmlText(node.textContent ?? ''));
     } else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -745,7 +750,7 @@ const isMeaningful = (node: ChildNode): boolean =>
 function flattenList(list: Element): FlatItem[] | null {
   const items: FlatItem[] = [];
   const walk = (listEl: Element, depth: number): boolean => {
-    for (const child of Array.from(listEl.childNodes)) {
+    for (const child of sharedNodesOf(listEl)) {
       if (child.nodeType === Node.TEXT_NODE) {
         if (/\S/.test((child as Text).data)) return false;
         continue;
@@ -755,7 +760,7 @@ function flattenList(list: Element): FlatItem[] | null {
       if (tagOf(li) !== 'li' || isBlockedPlaceholder(li) || subtreeIsLiteral(li, false)) return false;
       items.push({ li, depth, list: listEl });
       let sublist = false;
-      for (const part of Array.from(li.childNodes)) {
+      for (const part of sharedNodesOf(li)) {
         if (part.nodeType === Node.ELEMENT_NODE && LIST_TAGS.has(tagOf(part as Element))) {
           if (subtreeIsLiteral(part as Element, false) || isBlockedPlaceholder(part)) return false;
           sublist = true;
@@ -933,7 +938,7 @@ function reconcileElementY(yEl: Y.XmlElement, domEl: Element, parentLiteral: boo
       setOrRemove(yEl, LIST_MODEL_ATTRIBUTE, items ? 'flat' : null);
       if (items) yEl.insert(0, items.map(flatItemToY));
       else {
-        const fresh = domChildrenToY(domEl.childNodes, false);
+        const fresh = domChildrenToY(domChildrenOf(domEl), false);
         if (fresh.length) yEl.insert(0, fresh);
       }
       return;
@@ -1185,8 +1190,8 @@ function syncAttributes(target: Element, source: Element): void {
 function placeInOrder(parent: Node, nodes: ChildNode[]): void {
   let expected: ChildNode | null = parent.firstChild;
   for (const node of nodes) {
-    while (expected && expected !== node && expected.nodeType !== Node.TEXT_NODE && expected.nodeType !== Node.ELEMENT_NODE) {
-      expected = expected.nextSibling; // comments stay where they are
+    while (expected && expected !== node && (isLocalOnly(expected) || (expected.nodeType !== Node.TEXT_NODE && expected.nodeType !== Node.ELEMENT_NODE))) {
+      expected = expected.nextSibling; // comments, and what only this client shows, stay where they are
     }
     if (node !== expected) parent.insertBefore(node, expected);
     expected = node.nextSibling;
@@ -1365,6 +1370,7 @@ export function offsetInTextBlock(block: Element, node: Node, offset: number): n
         return true;
       }
       const child = children[i];
+      if (isLocalOnly(child)) continue;
       if (child.nodeType === Node.TEXT_NODE) {
         const length = (child as Text).data.length;
         if (child === node) {
@@ -1403,6 +1409,7 @@ export function positionInTextBlock(block: Element, target: number): { node: Nod
     const children = Array.from(parent.childNodes);
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
+      if (isLocalOnly(child)) continue;
       if (child.nodeType === Node.TEXT_NODE) {
         const length = (child as Text).data.length;
         if (target <= count + length) {

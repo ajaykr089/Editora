@@ -3,6 +3,7 @@ import type { CollaborationUser, CursorState } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { isLocalOnly } from './sanitize';
 import { offsetInTextBlock, positionInTextBlock, textBlockOf } from './reconcile';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
@@ -90,11 +91,14 @@ function readCursor(value: unknown): RemoteCursor | null {
   };
 }
 
+/** Counted without what only this client shows: the others do not have it. */
+const childrenOf = (node: Node): ChildNode[] => Array.from(node.childNodes).filter((child) => !isLocalOnly(child));
+
 /** Path -> DOM node resolution mirroring YjsDomBinding's path capture format. */
 function resolvePath(root: HTMLElement, path: number[]): Node | null {
   let node: Node = root;
   for (const index of path) {
-    const child: ChildNode | undefined = node.childNodes[index];
+    const child: ChildNode | undefined = childrenOf(node)[index];
     if (!child) return null;
     node = child;
   }
@@ -134,8 +138,8 @@ function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]
   let current: Node | null = node;
   while (current && current !== root) {
     const parent: Node | null = current.parentNode;
-    if (!parent) return null;
-    path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    if (!parent || isLocalOnly(current)) return null;
+    path.unshift(childrenOf(parent).indexOf(current as ChildNode));
     current = parent;
   }
   return { path, offset };
