@@ -124,6 +124,8 @@ export class ImageUploads {
   videos: VideoOptions | undefined;
   audio: AudioOptions | undefined;
   files: FileOptions | undefined;
+  /** Told the name of what could not be stored, or nothing where it has none. */
+  failures = new Set<(name: string) => void>();
   private uploads = new Map<string, Upload>();
   private nextId = 1;
   private picking = false;
@@ -288,6 +290,8 @@ export class ImageUploads {
       if (!ours()) return;
       this.hooks.error(messageOf(error));
       this.hooks.send({ type: 'imageFailed', id });
+      const { name = '' } = describe(id, image);
+      this.failures.forEach((listener) => listener(name));
     }
   }
 }

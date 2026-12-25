@@ -163,7 +163,7 @@ describe('mentions', () => {
     const { editor, type } = setup({ search });
     const onError = vi.fn();
     editor.callbacks = { onError };
-    render(<EditoraToolbar editor={editor} labels={{ failed: 'Geht nicht' }} />);
+    render(<EditoraToolbar editor={editor} labels={{ searchFailed: 'Geht nicht' }} />);
     type('j');
     await wait(200);
     expect(screen.getByText('Geht nicht')).toBeTruthy();

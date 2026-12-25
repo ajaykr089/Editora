@@ -937,7 +937,7 @@ export interface MentionLabels {
   suggestions: (count: number) => string;
   loading: string;
   noResults: string;
-  failed: string;
+  searchFailed: string;
   tryAgain: string;
   closeSuggestions: string;
 }
@@ -946,7 +946,7 @@ const MENTION_LABELS: MentionLabels = {
   suggestions: (count) => `${count} ${count === 1 ? 'suggestion' : 'suggestions'}`,
   loading: 'Searching…',
   noResults: 'No one found',
-  failed: 'Could not search',
+  searchFailed: 'Could not search',
   tryAgain: 'Try again',
   closeSuggestions: 'Close suggestions',
 };
@@ -964,7 +964,7 @@ export function EditoraMentionList({ editor, labels, renderItem, colors: ownColo
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...MENTION_LABELS, ...labels };
   const items = found?.items ?? [];
-  const status = !found ? null : items.length ? text.suggestions(items.length) : found.status === 'loading' ? text.loading : found.status === 'failed' ? text.failed : text.noResults;
+  const status = !found ? null : items.length ? text.suggestions(items.length) : found.status === 'loading' ? text.loading : found.status === 'failed' ? text.searchFailed : text.noResults;
   useEffect(() => {
     // The focus stays in the text: without this, nobody who cannot see the list knows of it.
     if (status && status !== text.loading) AccessibilityInfo.announceForAccessibility(status);
@@ -1056,6 +1056,8 @@ function Tools({
   const close = () => setPanel(null);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
+  const failed = labels?.failed ?? IMAGE_LABELS.failed;
+  useEffect(() => editor.onUploadFailed((name) => AccessibilityInfo.announceForAccessibility([name, failed].filter(Boolean).join('. '))), [editor, failed]);
 
   const closeLink = () => {
     setLinking(false);

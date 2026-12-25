@@ -218,6 +218,12 @@ export class EditorController {
     this.images.retry(id);
   }
 
+  /** @internal For what a screen reader says: the sign in the text is only seen. */
+  onUploadFailed = (listener: (name: string) => void): (() => void) => {
+    this.images.failures.add(listener);
+    return () => void this.images.failures.delete(listener);
+  };
+
   /** @internal */
   setImages(options: ImageOptions | undefined): void {
     const had = this.hasImages();

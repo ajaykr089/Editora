@@ -33,6 +33,15 @@ const MEDIA: MediaState = {
 afterEach(cleanup);
 
 describe('adding videos and files', () => {
+  it('says that something was not stored, for who cannot see the sign', async () => {
+    const { editor } = setup(undefined, { pick: async () => FILE, upload: async () => Promise.reject(new Error('No connection')) });
+    render(<EditoraToolbar editor={editor} labels={{ failed: 'Nicht hochgeladen' }} />);
+    system.announced = [];
+    await editor.addFiles();
+    await settled();
+    expect(system.announced).toEqual(['r.pdf. Nicht hochgeladen']);
+  });
+
   it('stores a video and hands over its address', async () => {
     const upload = vi.fn(async (_video: unknown, { onProgress }: UploadContext) => {
       onProgress(0.5);
