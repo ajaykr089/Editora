@@ -50,7 +50,7 @@ All 58 plugins are free and MIT licensed. "Good to know" says where a plugin sto
 
 | Plugin | What it does | Good to know |
 | --- | --- | --- |
-| [`DocumentManagerPlugin`](./document-manager.md) | Opens Word files; saves Word and PDF with real text, in the browser | `.docx` only. For a PDF in other scripts, pass a font; Arabic, Hebrew, Thai and the Indic scripts are not supported yet |
+| [`DocumentManagerPlugin`](./document-manager.md) | Opens Word files; saves Word and PDF with real text, in the browser | `.docx` only. For a PDF in other scripts, pass a font, and for Arabic, Thai and the Indic scripts also `harfbuzzjs` |
 | [`SmartPastePlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/smart-paste#readme) | Cleans pastes from Word, Google Docs and web pages, with three levels of cleaning |  |
 | [`PreviewPlugin`](./preview.md) | Shows the document as readers will see it |  |
 | [`PrintPlugin`](./print.md) | Prints the document without the editor around it |  |

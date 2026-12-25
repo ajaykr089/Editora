@@ -6,6 +6,7 @@
 //   npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Inter-Bold.ttf
 //
 // Inputs other than the document tree (ast) need @editora/rich-text-convert; .docx input needs @editora/docx.
+// Arabic, Hindi, Thai and other scripts whose letters join need harfbuzzjs.
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import { defaultImageLoader, fontCovers, writePdf } from '../dist/index.js';
@@ -20,6 +21,7 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --title <text>            document title (default: the first heading)
   --author <text>           document author
   --lang <code>             document language (default en-US)
+  --dir <auto|ltr|rtl>      text direction (default auto: by the first letter of each paragraph)
   --page <letter|a4>        page size (default letter)
   --margin <points>         page margins (default 72, one inch)
   --font <name>             Helvetica, Times or Courier (default Helvetica)
@@ -42,15 +44,19 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
 // Fonts that come with macOS, Windows and common Linux packages. TrueType first: those are cut down to the letters used.
 const windows = `${process.env.WINDIR ?? 'C:\\Windows'}\\Fonts\\`;
 const SYSTEM_FONTS = {
-  darwin: ['Supplemental/Arial Unicode.ttf', 'Supplemental/Arial.ttf', 'Supplemental/DevanagariMT.ttc', 'Kohinoor.ttc', 'STHeiti Light.ttc', 'AppleSDGothicNeo.ttc'].map(
-    (file) => `/System/Library/Fonts/${file}`,
-  ),
+  // Fonts with the joining rules of a script before Arial Unicode, which has the letters of many but few rules.
+  darwin: [
+    'Supplemental/Arial.ttf', 'Kohinoor.ttc', 'KohinoorBangla.ttc', 'KohinoorTelugu.ttc', 'Supplemental/Tamil MN.ttc', 'Supplemental/Tahoma.ttf',
+    'Supplemental/Khmer MN.ttc', 'Supplemental/Arial Unicode.ttf', 'STHeiti Light.ttc', 'AppleSDGothicNeo.ttc',
+  ].map((file) => `/System/Library/Fonts/${file}`),
   win32: ['segoeui.ttf', 'arial.ttf', 'Nirmala.ttc', 'Nirmala.ttf', 'LeelawUI.ttf', 'msyh.ttc', 'simsun.ttc', 'YuGothR.ttc', 'meiryo.ttc', 'malgun.ttf', 'seguisym.ttf'].map(
     (file) => windows + file,
   ),
   linux: [
     'truetype/dejavu/DejaVuSans.ttf', 'truetype/noto/NotoSans-Regular.ttf', 'truetype/noto/NotoSansDevanagari-Regular.ttf',
-    'truetype/noto/NotoSansArabic-Regular.ttf', 'truetype/noto/NotoSansThai-Regular.ttf', 'truetype/droid/DroidSansFallbackFull.ttf',
+    'truetype/noto/NotoSansArabic-Regular.ttf', 'truetype/noto/NotoSansHebrew-Regular.ttf', 'truetype/noto/NotoSansThai-Regular.ttf',
+    'truetype/noto/NotoSansBengali-Regular.ttf', 'truetype/noto/NotoSansTamil-Regular.ttf', 'truetype/noto/NotoSansTelugu-Regular.ttf',
+    'truetype/noto/NotoSansGujarati-Regular.ttf', 'truetype/noto/NotoSansKannada-Regular.ttf', 'truetype/noto/NotoSansMalayalam-Regular.ttf', 'truetype/droid/DroidSansFallbackFull.ttf',
     'truetype/wqy/wqy-microhei.ttc', 'opentype/noto/NotoSansCJK-Regular.ttc', 'google-noto-cjk/NotoSansCJK-Regular.ttc', 'noto-cjk/NotoSansCJK-Regular.ttc',
   ].map((file) => `/usr/share/fonts/${file}`),
 };
@@ -109,6 +115,7 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--title') options.title = next();
   else if (arg === '--author') options.author = next();
   else if (arg === '--lang') options.lang = next();
+  else if (arg === '--dir') options.dir = next();
   else if (arg === '--page') options.page = next();
   else if (arg === '--margin') options.margin = number(next(), arg);
   else if (arg === '--font') options.font = next();
@@ -139,6 +146,10 @@ if (!input || !output) {
 }
 if (options.page && !['letter', 'a4'].includes(options.page)) {
   console.error('--page is letter or a4.');
+  process.exit(2);
+}
+if (options.dir && !['auto', 'ltr', 'rtl'].includes(options.dir)) {
+  console.error('--dir is auto, ltr or rtl.');
   process.exit(2);
 }
 if (options.font && !['Helvetica', 'Times', 'Courier'].includes(options.font)) {
@@ -189,6 +200,10 @@ try {
     if (files.code) options.fonts.code = { regular: await readFile(files.code) };
     if (files.fallback.length) options.fonts.fallback = await Promise.all(files.fallback.map((file) => readFile(file)));
   }
+
+  // Joins the letters of Arabic, Hindi, Thai and others; asked for only when the document has them.
+  const shaper = await import('harfbuzzjs').catch(() => undefined);
+  if (shaper) options.fonts = { ...options.fonts, shaper };
 
   if (systemFonts) {
     options.fonts ??= {};

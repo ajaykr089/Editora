@@ -8,9 +8,10 @@
 
 import { deflate } from './compress.js';
 import type { FontFace, Synthetic } from './fonts.js';
+import type { Cluster } from './shape.js';
 import { md5 } from './md5.js';
 import { SfntFont, PdfFontError, type FontBytes } from './sfnt.js';
-import { binary, name, type PdfFile, type Ref } from './serialize.js';
+import { binary, name, num, type PdfFile, type Ref } from './serialize.js';
 
 export type FontSource = FontBytes | { data: FontBytes; /** Font number in a .ttc collection (default 0). */ index?: number };
 
@@ -56,6 +57,8 @@ export class EmbeddedFace implements FontFace {
   /** PDF glyph number to the text it stands for. */
   private unicode = new Map<number, string>();
   private scale: number;
+  /** The character of each glyph that has one of its own. */
+  private chars: Map<number, string> | undefined;
 
   constructor(readonly font: SfntFont) {
     // PostScript names are printable ASCII without delimiters or spaces.
@@ -94,16 +97,94 @@ export class EmbeddedFace implements FontFace {
     for (const char of text) {
       const glyph = this.font.cmap.get(char.codePointAt(0)!);
       if (glyph === undefined) continue;
-      let id = this.ids.get(glyph);
-      if (id === undefined) {
-        id = this.whole ? glyph : this.order.length;
-        this.ids.set(glyph, id);
-        this.order.push(glyph);
-      }
+      const id = this.use(glyph);
       if (!this.unicode.has(id)) this.unicode.set(id, char);
       out += String.fromCharCode(id >> 8, id & 0xff);
     }
     return out;
+  }
+
+  /** The number a glyph has in the PDF, which will hold it. */
+  private use(glyph: number): number {
+    let id = this.ids.get(glyph);
+    if (id === undefined) {
+      id = this.whole ? glyph : this.order.length;
+      this.ids.set(glyph, id);
+      this.order.push(glyph);
+    }
+    return id;
+  }
+
+  show(clusters: Cluster[], size: number): string {
+    const ops: string[] = [];
+    let run: string[] = [];
+    let rise = 0;
+    // Where the next glyph belongs, and where the PDF reader would put it: after the font's own (rounded) widths.
+    let pen = 0;
+    let reader = 0;
+    const flush = () => {
+      if (run.length) ops.push(`[${run.join('')}] TJ`);
+      run = [];
+    };
+    for (const { text, glyphs } of clusters) {
+      const ids = glyphs.map((glyph) => this.use(glyph.id));
+      this.describe(text, glyphs.map((glyph) => glyph.id), ids);
+      // Text that its glyphs do not spell out one by one is written next to them, for copying and screen readers.
+      const spelled = ids.length === 1 && this.unicode.get(ids[0]) === text;
+      if (!spelled) {
+        flush();
+        ops.push(`/Span <</ActualText <FEFF${utf16Hex(text)}>>> BDC`);
+      }
+      glyphs.forEach((glyph, index) => {
+        if (Math.abs(glyph.dy - rise) > 0.5) {
+          flush();
+          ops.push(`${num((glyph.dy * size) / 1000)} Ts`);
+          rise = glyph.dy;
+        }
+        const at = pen + glyph.dx;
+        if (Math.abs(reader - at) > 0.5) {
+          run.push(num(reader - at));
+          reader = at;
+        }
+        run.push(`<${hex4(ids[index])}>`);
+        reader += Math.round(this.font.advance(glyph.id) * this.scale);
+        pen += glyph.advance;
+      });
+      if (!spelled) {
+        flush();
+        ops.push('EMC');
+      }
+    }
+    flush();
+    if (rise) ops.push('0 Ts');
+    return ops.join(' ');
+  }
+
+  /** Give the glyphs of a cluster the text they stand for, as far as that can be said of each. */
+  private describe(text: string, glyphs: number[], ids: number[]): void {
+    if (ids.length === 1) {
+      if (!this.unicode.has(ids[0])) this.unicode.set(ids[0], text);
+      return;
+    }
+    if (!this.chars) {
+      this.chars = new Map();
+      for (const [code, glyph] of this.font.cmap) if (!this.chars.has(glyph)) this.chars.set(glyph, String.fromCodePoint(code));
+    }
+    let rest = text;
+    const own = glyphs.map((glyph) => {
+      const char = this.chars!.get(glyph);
+      if (char && rest.includes(char)) rest = rest.replace(char, '');
+      return char;
+    });
+    ids.forEach((id, index) => {
+      if (this.unicode.has(id)) return;
+      if (own[index]) this.unicode.set(id, own[index]!);
+      else {
+        // Every glyph needs some text (PDF/UA): what the others do not cover, or a character that takes no space.
+        this.unicode.set(id, rest || '\u200b');
+        rest = '';
+      }
+    });
   }
 
   async write(file: PdfFile, compress: boolean): Promise<Ref> {
@@ -115,7 +196,10 @@ export class EmbeddedFace implements FontFace {
       widths = Array.from(this.ids.keys()).sort((a, b) => a - b).map((glyph) => [glyph, font.advance(glyph)]);
     } else {
       const unicodes = new Map<number, number>();
-      for (const [id, char] of this.unicode) unicodes.set(char.codePointAt(0)!, id);
+      for (const [id, char] of this.unicode) {
+        const code = char.codePointAt(0)!;
+        if (char === String.fromCodePoint(code) && !unicodes.has(code)) unicodes.set(code, id);
+      }
       let subset: ReturnType<SfntFont['subset']>;
       try {
         subset = font.subset(this.order, unicodes);

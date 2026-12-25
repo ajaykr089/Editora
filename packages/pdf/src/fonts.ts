@@ -7,9 +7,11 @@
  * font has are replaced by "?" and listed in a warning.
  */
 
-import { loadFont, type FontSource } from './embedded.js';
+import { isMirrored, reversed } from './bidi.js';
+import { EmbeddedFace, loadFont, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
+import { Shaper, type Cluster, type ShaperSource } from './shape.js';
 
 export type StandardFamily = 'Helvetica' | 'Times' | 'Courier';
 
@@ -43,6 +45,8 @@ export interface FontFace {
   width(text: string): number;
   /** The bytes a text operator shows for this text, as a binary string. */
   encode(text: string): string;
+  /** The operators that show shaped text. Embedded fonts only. */
+  show?(clusters: Cluster[], size: number): string;
   /** Write the font's objects. Called once, after all pages are drawn, so a face can keep only what was used. */
   write(file: PdfFile, compress: boolean): Promise<Ref>;
 }
@@ -67,6 +71,11 @@ export interface FontOptions {
    * font for Chinese is megabytes, and most documents do not need it.
    */
   load?: (missing: MissingText) => MaybePromise<Array<FontSource | FontFamilyFiles> | FontSource | FontFamilyFiles | undefined>;
+  /**
+   * The `harfbuzzjs` package, which joins and combines the letters of Arabic, Hindi, Thai and other scripts that need
+   * it: `() => import('harfbuzzjs')`. Loaded only when the document has such text.
+   */
+  shaper?: ShaperSource;
 }
 
 type MaybePromise<T> = T | Promise<T>;
@@ -191,6 +200,10 @@ class SyntheticFace implements FontFace {
     return this.base.encode(text);
   }
 
+  show(clusters: Cluster[], size: number): string {
+    return this.base.show!(clusters, size);
+  }
+
   write(file: PdfFile, compress: boolean): Promise<Ref> {
     return this.base.write(file, compress);
   }
@@ -245,25 +258,29 @@ const SUBSTITUTES: Record<string, string> = {
   '\u2032': "'", '\u2033': '"', '\u2024': '.', '\u2027': '\u00b7', '\u2044': '/',
 };
 /** Characters that take no space and are dropped. */
-const INVISIBLE = /[\u200b-\u200d\u2060\ufeff\u00ad]/;
+const INVISIBLE = /[\u200b-\u200f\u2028-\u202e\u2060-\u206f\u061c\ufeff\u00ad]/;
+/** The two that say whether the letters beside them join. */
+const JOINER = /[\u200c\u200d]/;
+const JOINERS = /[\u200c\u200d]/g;
 
-/** Scripts whose letters change shape or combine (and so need a shaping engine), and scripts written right to left. */
-const SCRIPTS: Array<[number, number, string, 'shape' | 'rtl' | 'both']> = [
-  [0x0590, 0x05ff, 'Hebrew', 'rtl'], [0xfb1d, 0xfb4f, 'Hebrew', 'rtl'],
-  [0x0600, 0x06ff, 'Arabic', 'both'], [0x0750, 0x077f, 'Arabic', 'both'], [0x08a0, 0x08ff, 'Arabic', 'both'],
-  [0xfb50, 0xfdff, 'Arabic', 'both'], [0xfe70, 0xfeff, 'Arabic', 'both'],
-  [0x0700, 0x074f, 'Syriac', 'both'], [0x0780, 0x07bf, 'Thaana', 'both'], [0x07c0, 0x07ff, 'N\u2019Ko', 'both'],
-  [0x0900, 0x097f, 'Devanagari', 'shape'], [0x0980, 0x09ff, 'Bengali', 'shape'], [0x0a00, 0x0a7f, 'Gurmukhi', 'shape'],
-  [0x0a80, 0x0aff, 'Gujarati', 'shape'], [0x0b00, 0x0b7f, 'Odia', 'shape'], [0x0b80, 0x0bff, 'Tamil', 'shape'],
-  [0x0c00, 0x0c7f, 'Telugu', 'shape'], [0x0c80, 0x0cff, 'Kannada', 'shape'], [0x0d00, 0x0d7f, 'Malayalam', 'shape'],
-  [0x0d80, 0x0dff, 'Sinhala', 'shape'], [0x0e00, 0x0e7f, 'Thai', 'shape'], [0x0e80, 0x0eff, 'Lao', 'shape'],
-  [0x0f00, 0x0fff, 'Tibetan', 'shape'], [0x1000, 0x109f, 'Myanmar', 'shape'], [0x1780, 0x17ff, 'Khmer', 'shape'],
-  [0x1800, 0x18af, 'Mongolian', 'shape'],
+/** Scripts whose letters change shape, combine or carry marks that the font has rules for. */
+const SCRIPTS: Array<[number, number, string]> = [
+  [0x0590, 0x05ff, 'Hebrew'], [0xfb1d, 0xfb4f, 'Hebrew'],
+  [0x0600, 0x06ff, 'Arabic'], [0x0750, 0x077f, 'Arabic'], [0x08a0, 0x08ff, 'Arabic'],
+  [0xfb50, 0xfdff, 'Arabic'], [0xfe70, 0xfeff, 'Arabic'],
+  [0x0700, 0x074f, 'Syriac'], [0x0780, 0x07bf, 'Thaana'], [0x07c0, 0x07ff, 'N\u2019Ko'],
+  [0x0900, 0x097f, 'Devanagari'], [0x0980, 0x09ff, 'Bengali'], [0x0a00, 0x0a7f, 'Gurmukhi'],
+  [0x0a80, 0x0aff, 'Gujarati'], [0x0b00, 0x0b7f, 'Odia'], [0x0b80, 0x0bff, 'Tamil'],
+  [0x0c00, 0x0c7f, 'Telugu'], [0x0c80, 0x0cff, 'Kannada'], [0x0d00, 0x0d7f, 'Malayalam'],
+  [0x0d80, 0x0dff, 'Sinhala'], [0x0e00, 0x0e7f, 'Thai'], [0x0e80, 0x0eff, 'Lao'],
+  [0x0f00, 0x0fff, 'Tibetan'], [0x1000, 0x109f, 'Myanmar'], [0x1780, 0x17ff, 'Khmer'],
+  [0x1800, 0x18af, 'Mongolian'],
 ];
 
-function scriptOf(code: number): (typeof SCRIPTS)[number] | undefined {
-  if (code < 0x0590 || (code > 0x18af && code < 0xfb1d)) return undefined;
-  return SCRIPTS.find(([first, last]) => code >= first && code <= last);
+function scriptOf(code: number): string | undefined {
+  // The danda ends sentences in many Indic scripts.
+  if (code < 0x0590 || (code > 0x18af && code < 0xfb1d) || code === 0x0964 || code === 0x0965) return undefined;
+  return SCRIPTS.find(([first, last]) => code >= first && code <= last)?.[2];
 }
 
 /** Fonts that look the same as a standard one, line for line. */
@@ -277,18 +294,45 @@ function closestFamily(font: string): StandardFamily {
   return SERIF.test(font.replace(/sans[- ]serif/gi, '')) ? 'Times' : 'Helvetica';
 }
 
+/** ISO 15924 names of the scripts above, as OpenType uses them. */
+const SCRIPT_TAGS: Record<string, string> = {
+  Hebrew: 'Hebr', Arabic: 'Arab', Syriac: 'Syrc', Thaana: 'Thaa', 'N\u2019Ko': 'Nkoo', Devanagari: 'Deva', Bengali: 'Beng', Gurmukhi: 'Guru',
+  Gujarati: 'Gujr', Odia: 'Orya', Tamil: 'Taml', Telugu: 'Telu', Kannada: 'Knda', Malayalam: 'Mlym', Sinhala: 'Sinh', Thai: 'Thai',
+  Lao: 'Laoo', Tibetan: 'Tibt', Myanmar: 'Mymr', Khmer: 'Khmr', Mongolian: 'Mong',
+};
+const LETTER = /\p{L}/u;
+const MARK = /\p{M}/u;
+const BRACKETS = /[()[\]{}<>\u00ab\u00bb\u2039\u203a\u2264\u2265\u2045\u2046\u207d\u207e\u208d\u208e\u2329\u232a\u27e6-\u27eb\u3008-\u3011]|[^()[\]{}<>\u00ab\u00bb\u2039\u203a\u2264\u2265\u2045\u2046\u207d\u207e\u208d\u208e\u2329\u232a\u27e6-\u27eb\u3008-\u3011]+/g;
+const COMPLEX = /[\u0590-\u18af\ufb1d-\ufdff\ufe70-\ufeff]/;
+
+/** The shaper for these texts, or undefined when none of them needs one. */
+export async function loadShaper(texts: Iterable<string>, source: ShaperSource | undefined, language?: string): Promise<Shaper | undefined> {
+  if (!source) return undefined;
+  for (const text of texts) if (COMPLEX.test(text)) return new Shaper(await (typeof source === 'function' ? source() : source), language);
+  return undefined;
+}
+
 export interface Segment {
   face: FontFace;
   text: string;
+  /** Set for text in a script with shaping rules. */
+  script?: string;
+}
+
+/** A segment with its width in thousandths of the font size. Right-to-left text without `clusters` is in the order it is drawn. */
+export interface ShapedSegment extends Segment {
+  units: number;
+  clusters?: Cluster[];
+  /** What the text says, where it is drawn with other characters: the other bracket, in right-to-left text. */
+  says?: string;
 }
 
 /** Picks a face for each character of styled text, and remembers which characters no face had. */
 export class FontSet {
   /** Characters replaced by "?". */
   readonly missing = new Set<string>();
-  /** Scripts written that need shaping, and right-to-left scripts written. */
+  /** Scripts whose letters should have joined or combined, and did not. */
   readonly needsShaping = new Set<string>();
-  readonly rightToLeft = new Set<string>();
   /** Fonts named in the document that something else was written in. */
   readonly replaced = new Set<string>();
   private families: ((family: StandardFamily) => Family) | undefined;
@@ -299,7 +343,7 @@ export class FontSet {
   private lastBody: Family | undefined;
   private lastMono: Family | undefined;
 
-  constructor(body: StandardFamily = 'Helvetica', options: FontOptions = {}) {
+  constructor(body: StandardFamily = 'Helvetica', options: FontOptions = {}, private shaper?: Shaper) {
     const standard = new Map<string, FontFace>();
     const standardBody = standardFamily(body, standard);
     const standardMono = standardFamily('Courier', standard);
@@ -330,22 +374,56 @@ export class FontSet {
 
   private chain(style: FontStyle): FontFace[] {
     const last = style.mono ? this.lastMono : this.lastBody;
-    return [this.face(style), ...this.fallbacks.map((family) => family(style)), ...(last ? [last(style)] : [])];
+    // Letters the code font lacks, such as Arabic in a comment, are written in the body font before giving up.
+    return [this.face(style), ...this.fallbacks.map((family) => family(style)), ...(style.mono ? [this.body(style)] : []), ...(last ? [last(style)] : [])];
   }
 
-  /** Split text into runs of one face each. Characters no face has become "?". */
+  /**
+   * Text measured and shaped, in reading order. `before` and `after` are the letters around it in the same word, which
+   * it may join with.
+   */
+  shape(text: string, style: FontStyle, rtl = false, before = '', after = ''): ShapedSegment[] {
+    const segments = this.segments(text, style);
+    const whole = before + segments.map((segment) => segment.text).join('') + after;
+    let at = before.length;
+    return segments.flatMap((segment): ShapedSegment[] => {
+      const start = at;
+      at += segment.text.length;
+      if (segment.script) {
+        const face = segment.face.base ?? segment.face;
+        const clusters = face instanceof EmbeddedFace ? this.shaper?.shape(face.font, whole, start, at, SCRIPT_TAGS[segment.script], rtl) : undefined;
+        if (clusters) return [{ ...segment, clusters, units: clusters.reduce((sum, cluster) => cluster.glyphs.reduce((total, glyph) => total + glyph.advance, sum), 0) }];
+        // Hebrew letters stand alone; only its vowel points need placing.
+        if (segment.script !== 'Hebrew' || MARK.test(segment.text)) this.needsShaping.add(segment.script);
+      }
+      const plain = segment.text.replace(JOINERS, '');
+      if (!rtl) return [{ ...segment, text: plain, units: segment.face.width(plain) }];
+      // Brackets on their own, as they are drawn with the opposite one.
+      return (plain.match(BRACKETS) ?? []).map((piece) => {
+        const shown = reversed(piece);
+        return { ...segment, text: shown, units: segment.face.width(shown), ...(isMirrored(piece) ? { says: piece } : {}) };
+      });
+    });
+  }
+
+  /** Split text into runs of one face and script each. Characters no face has become "?". */
   segments(text: string, style: FontStyle): Segment[] {
     const chain = this.chain(style);
     const out: Segment[] = [];
-    const push = (face: FontFace, char: string) => {
+    const push = (face: FontFace, char: string, script: string | undefined) => {
       const last = out[out.length - 1];
-      if (last?.face === face) last.text += char;
-      else out.push({ face, text: char });
+      if (last?.face === face && last.script === script) last.text += char;
+      else out.push(script ? { face, text: char, script } : { face, text: char });
     };
     for (let char of text.normalize('NFC')) {
-      if (INVISIBLE.test(char)) continue;
+      const run = out[out.length - 1];
+      if (INVISIBLE.test(char)) {
+        if (run?.script && JOINER.test(char)) run.text += char;
+        continue;
+      }
       if (char === '\t') char = ' ';
-      let face = chain.find((candidate) => candidate.has(char));
+      // A mark is drawn on its letter, so in the same font when that has it.
+      let face = run && MARK.test(char) && run.face.has(char) ? run.face : chain.find((candidate) => candidate.has(char));
       if (!face && SUBSTITUTES[char]) {
         char = SUBSTITUTES[char];
         face = chain.find((candidate) => candidate.has(char));
@@ -355,12 +433,9 @@ export class FontSet {
         char = '?';
         face = chain.find((candidate) => candidate.has('?')) ?? chain[chain.length - 1];
       }
-      const script = scriptOf(char.codePointAt(0)!);
-      if (script) {
-        if (script[3] !== 'rtl') this.needsShaping.add(script[2]);
-        if (script[3] !== 'shape') this.rightToLeft.add(script[2]);
-      }
-      push(face, char);
+      // Digits, punctuation and marks go with the text before them.
+      const script = scriptOf(char.codePointAt(0)!) ?? (LETTER.test(char) || run?.face !== face ? undefined : run.script);
+      push(face, char, script);
     }
     return out;
   }

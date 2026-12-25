@@ -38,7 +38,7 @@ The editor itself costs nothing either: no license key, no editor-load metering 
 | --- | --- | --- |
 | Export to Word | paid plans; usage-priced add-on from $39 a month | ✅ [`@editora/docx`](../content-tools/docx.md) writes .docx in the browser or on your server |
 | Import from Word | paid plans; usage-priced add-on from $39 a month | ✅ [`@editora/docx`](../content-tools/docx.md) reads .docx |
-| Export to PDF | paid plans; usage-priced add-on from $29 a month | ✅ [`@editora/pdf`](../content-tools/pdf.md): real text, tagged for screen readers, no server needed. It passes PDF/UA-1 when you give it a font to embed. Arabic, Hebrew, Thai and the Indic scripts are not written correctly yet |
+| Export to PDF | paid plans; usage-priced add-on from $29 a month | ✅ [`@editora/pdf`](../content-tools/pdf.md): real text, tagged for screen readers, no server needed. It passes PDF/UA-1 when you give it a font to embed. Arabic, Thai and the Indic scripts also need the free `harfbuzzjs` package |
 | PowerPaste | Professional, Enterprise | ✅ [`@editora/paste-cleaner`](../content-tools/paste-cleaner.md) cleans pastes from Word, Google Docs, Sheets and web pages. The [smart paste plugin](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/smart-paste#readme) uses it for Word and Google Docs and lets the writer choose how much of the look to keep |
 | Markdown | Essential+ | ✅ Pasted Markdown becomes formatting ([paste cleaner](../content-tools/paste-cleaner.md)), and [Markdown shortcuts](../plugins/markdown-shortcuts.md) format as you type |
 | Inline CSS | Essential+ | ✅ [`@editora/email-html`](../content-tools/email-html.md) turns editor HTML into email-client-safe HTML |

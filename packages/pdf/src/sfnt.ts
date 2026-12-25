@@ -21,6 +21,12 @@ interface TableRecord {
 
 const tag = (view: DataView, offset: number) => String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
 
+/** OpenType names that are not the ISO name in lower case. */
+const OLD_SCRIPT_TAGS: Record<string, string> = { Laoo: 'lao ', Nkoo: 'nko ' };
+const NEW_SCRIPT_TAGS: Record<string, string> = {
+  Beng: 'bng', Deva: 'dev', Gujr: 'gjr', Guru: 'gur', Knda: 'knd', Mlym: 'mlm', Orya: 'ory', Taml: 'tml', Telu: 'tel', Mymr: 'mym',
+};
+
 export class SfntFont {
   readonly bytes: Uint8Array;
   readonly view: DataView;
@@ -41,7 +47,7 @@ export class SfntFont {
   readonly postscriptName: string;
   readonly cmap: Map<number, number>;
 
-  constructor(data: FontBytes, index = 0) {
+  constructor(data: FontBytes, readonly index = 0) {
     // A plain Uint8Array view: a Node Buffer's slice() shares memory instead of copying, and subsets edit copies.
     this.bytes = data instanceof Uint8Array ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
     this.view = new DataView(this.bytes.buffer, this.bytes.byteOffset, this.bytes.byteLength);
@@ -108,6 +114,26 @@ export class SfntFont {
     const record = this.tables.get(name);
     if (!record) throw new PdfFontError(`The font file has no "${name}" table.`);
     return record.offset;
+  }
+
+  private layoutScripts: Set<string> | undefined;
+
+  /** Whether the font has rules for a script (its ISO 15924 name): how its letters join, combine and carry marks. */
+  shapes(script: string): boolean {
+    if (!this.layoutScripts) {
+      this.layoutScripts = new Set();
+      for (const name of ['GSUB', 'GPOS']) {
+        const record = this.tables.get(name);
+        if (!record || record.length < 10) continue;
+        const list = record.offset + this.view.getUint16(record.offset + 4);
+        const count = list + 2 <= this.bytes.length ? this.view.getUint16(list) : 0;
+        for (let index = 0; index < count && list + 8 + index * 6 <= this.bytes.length; index += 1) this.layoutScripts.add(tag(this.view, list + 2 + index * 6));
+      }
+    }
+    const old = OLD_SCRIPT_TAGS[script] ?? script.toLowerCase();
+    // The newer rules of Indic scripts have tags such as dev2 and dev3. DFLT is for scripts not listed.
+    const newer = NEW_SCRIPT_TAGS[script];
+    return this.layoutScripts.has(old) || (!!newer && (this.layoutScripts.has(`${newer}2`) || this.layoutScripts.has(`${newer}3`))) || (this.layoutScripts.size === 1 && this.layoutScripts.has('DFLT'));
   }
 
   private readName(id: number): string | undefined {

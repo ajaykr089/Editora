@@ -3,7 +3,8 @@
 import { inlineText, type Block, type Doc, type Inline, type Link } from './ast.js';
 import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type ImageOptions, type PdfImage } from './image.js';
 import { deflate } from './compress.js';
-import { FontSet, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
+import { firstDirection } from './bidi.js';
+import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
 import { drawLine, drawPlaced, layoutDocument, slug, type Heading } from './layout.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
@@ -11,7 +12,7 @@ import type { Report } from './report.js';
 import { name, PdfFile, Raw, type PdfDict, type Ref } from './serialize.js';
 import { StructElem } from './structure.js';
 import { writeStructure, xmpPacket, type TaggedAnnotation } from './tagged.js';
-import { breakLines, COLORS, pushText, type Item, type RunStyle } from './text.js';
+import { breakLines, COLORS, directItems, pushText, type Item, type RunStyle } from './text.js';
 import { StandardFace } from './fonts.js';
 
 export type PageSize = 'letter' | 'a4' | { width: number; height: number };
@@ -24,6 +25,11 @@ export interface PdfOptions extends ImageOptions {
   keywords?: string[];
   /** Document language, e.g. `en-US` (the default). Screen readers use it to pick a voice. */
   lang?: string;
+  /**
+   * Text direction. `auto` (the default) goes by the first letter of each paragraph, list and table: Arabic and Hebrew
+   * run from the right, with their lists, quotes and tables mirrored.
+   */
+  dir?: 'auto' | 'ltr' | 'rtl';
   /** `letter` (the default), `a4`, or a size in points (1/72 inch). */
   page?: PageSize;
   /** Page margins in points: one number for all sides, or each side. Default 72 (one inch). */
@@ -79,7 +85,7 @@ export interface UnreadableText {
   missing: string[];
   /** Scripts whose letters should join or combine, and do not. */
   unshaped: string[];
-  /** Right-to-left scripts, written left to right. */
+  /** Always empty: right-to-left text is written right to left. Kept for code that reads it. */
   reversed: string[];
 }
 
@@ -195,6 +201,7 @@ interface MarginText {
   fontSize: number;
   left: number;
   width: number;
+  dir: 'auto' | 'ltr' | 'rtl';
 }
 
 /** Header or footer text, centred on `baseline` in the margin, drawn as a pagination artifact. */
@@ -213,7 +220,8 @@ function drawMarginText(canvas: Canvas, corners: PageCorners, page: { number: nu
       const items: Item[] = [];
       pushText(items, text.replace(/\s+/g, ' '), style, env.fonts, false);
       // One line; text too long for the page is cut.
-      const [line] = breakLines(items.filter((item) => item.kind !== 'newline'), entries.length === 1 ? env.width : env.width / 3, env.fonts);
+      const rtl = env.dir === 'auto' ? firstDirection(text) === 'rtl' : env.dir === 'rtl';
+      const [line] = breakLines(directItems(items.filter((item) => item.kind !== 'newline'), env.fonts, rtl), entries.length === 1 ? env.width : env.width / 3, env.fonts, false, false, rtl);
       if (!line) continue;
       const lineWidth = line.fragments.reduce((total, fragment) => total + fragment.width, 0);
       const x = key === 'left' ? env.left : key === 'right' ? env.left + env.width - lineWidth : env.left + (env.width - lineWidth) / 2;
@@ -263,6 +271,9 @@ function writeOutline(file: PdfFile, headings: Heading[], anchors: Map<string, {
   return outlines;
 }
 
+/** Languages written from right to left. */
+const RTL_LANGUAGES = /^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|syr|ug|ur|yi)(?:-(?!latn)|$)/i;
+
 function firstHeading(blocks: Block[]): string | undefined {
   for (const block of blocks) {
     if (block.type === 'heading') return inlineText(block.children).replace(/\s+/g, ' ').trim() || undefined;
@@ -306,14 +317,16 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const fontSize = options.fontSize ?? 11;
   if (!(fontSize > 0)) throw new RangeError('fontSize must be a positive number');
 
-  const fonts = new FontSet(options.font ?? 'Helvetica', await withLoadedFonts(allText(doc, options), options.font, options.fonts));
+  const shaper = await loadShaper(allText(doc, options), options.fonts?.shaper, options.lang);
+  const fonts = new FontSet(options.font ?? 'Helvetica', await withLoadedFonts(allText(doc, options), options.font, options.fonts), shaper);
+  const dir = options.dir ?? 'auto';
   const root = new StructElem('Document', null);
   const { images, problems } = await loadImages(doc.children, options);
   const headings: Heading[] = [];
   const flow = layoutDocument(doc.children, left, contentWidth, root, {
     fonts,
     report,
-    settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight },
+    settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight, dir, rtl: dir === 'auto' ? RTL_LANGUAGES.test(options.lang ?? '') : dir === 'rtl' },
     resolveLink: resolveLinkWith(options.baseUrl, report),
     headings,
     image: (src) => images.get(src),
@@ -335,7 +348,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const footer = cornersOf(options.footer);
   if (options.pageNumbers && !footer.center) footer.center = 'Page {page} of {pages}';
   const header = cornersOf(options.header);
-  const marginText = { fonts, fontSize, left, width: contentWidth };
+  const marginText = { fonts, fontSize, left, width: contentWidth, dir };
 
   for (const [index, placed] of pages.entries()) {
     const canvas = new Canvas(index, page.height, fontResources);
@@ -458,10 +471,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     report.warn(`Text in ${Array.from(fonts.replaced).join(', ')} was written in ${options.fonts?.body ? 'the body font' : 'the closest standard font'}`);
   }
   if (fonts.needsShaping.size) {
-    report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping, which is not supported yet: letters may not join or combine correctly`);
+    report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping: its letters may not join or combine correctly. ${options.fonts?.shaper ? 'The font has no rules for them; pass one that does' : 'Pass the harfbuzzjs package as fonts.shaper'}`);
   }
-  if (fonts.rightToLeft.size) {
-    report.warn(`Right-to-left text (${Array.from(fonts.rightToLeft).join(', ')}) was written left to right`);
-  }
-  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: Array.from(fonts.rightToLeft) } };
+  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
 }

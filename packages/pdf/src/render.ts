@@ -53,6 +53,9 @@ export interface TextPiece {
   y: number;
   style: RunStyle;
   parts: MeasuredSegment[];
+  /** Right-to-left text of this width: the first part is at its right end. */
+  rtl?: boolean;
+  width?: number;
 }
 
 const color = (rgb: RGB, op: 'rg' | 'RG') => `${num(rgb[0])} ${num(rgb[1])} ${num(rgb[2])} ${op}`;
@@ -61,6 +64,11 @@ function hex(bytes: string): string {
   let out = '<';
   for (let index = 0; index < bytes.length; index += 1) out += bytes.charCodeAt(index).toString(16).padStart(2, '0');
   return `${out}>`;
+}
+
+function showing(bytes: string, says?: string): string {
+  if (!bytes) return '';
+  return says ? `/Span ${serialize({ ActualText: says })} BDC ${hex(bytes)} Tj EMC` : `${hex(bytes)} Tj`;
 }
 
 // Control point distance for drawing a quarter circle with one cubic Bezier.
@@ -131,18 +139,19 @@ export class Canvas {
     for (const piece of pieces) {
       const next = color(piece.style.color, 'rg');
       if (next !== fill) ops.push((fill = next));
-      let x = piece.x;
+      let x = piece.x + (piece.rtl ? piece.width ?? 0 : 0);
       for (const part of piece.parts) {
-        const bytes = part.face.encode(part.text);
-        if (bytes) {
+        if (piece.rtl) x -= part.width;
+        const shown = part.clusters ? part.face.show!(part.clusters, piece.style.size) : showing(part.face.encode(part.text), part.says);
+        if (shown) {
           const fake = part.face.synthetic;
           // Faked italic slants the text; faked bold also strokes the outlines in the text colour.
           const skew = fake?.italic ? 0.2 : 0;
           if (fake?.bold) ops.push(`${color(piece.style.color, 'RG')} ${num(piece.style.size * 0.035)} w 2 Tr`);
-          ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 ${num(skew)} 1 ${num(x)} ${num(this.y(piece.y))} Tm ${hex(bytes)} Tj`);
+          ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 ${num(skew)} 1 ${num(x)} ${num(this.y(piece.y))} Tm ${shown}`);
           if (fake?.bold) ops.push('0 Tr');
         }
-        x += part.width;
+        if (!piece.rtl) x += part.width;
       }
     }
     ops.push('ET');
