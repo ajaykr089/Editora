@@ -1,10 +1,15 @@
 // The few signs the components need, drawn with views: no icon font and no SVG package.
-import type { ReactNode } from 'react';
+import { createElement, isValidElement, type ComponentType, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 /** An icon, or a function that draws it in the color and size that fit. */
 export type Icon = ReactNode | ((look: { color: string; size: number }) => ReactNode);
-export const drawIcon = (icon: Icon, color: string, size: number): ReactNode => (typeof icon === 'function' ? icon({ color, size }) : icon);
+export function drawIcon(icon: Icon, color: string, size: number): ReactNode {
+  if (typeof icon === 'function') return icon({ color, size });
+  // Components made with `forwardRef` or `memo`, as in most icon sets, are objects.
+  if (icon && typeof icon === 'object' && '$$typeof' in icon && !isValidElement(icon)) return createElement(icon as unknown as ComponentType<{ color: string; size: number }>, { color, size });
+  return icon;
+}
 
 // React Native swaps left and right borders in right-to-left apps, so none of these is made of single borders.
 const Bar = ({ color, length, x = 0, y = 0, angle }: { color: string; length: number; x?: number; y?: number; angle: number }) => (

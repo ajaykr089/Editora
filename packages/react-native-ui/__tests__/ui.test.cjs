@@ -564,3 +564,15 @@ test('Latin text starts at the right in a right-to-left app on the iPhone', asyn
   assert.equal(await look(), 'left');
   assert.equal(await look({ textAlign: 'center' }), 'center');
 });
+
+test('an icon can be an element, a function, or a component of any kind', async () => {
+  const Plain = ({ color, size }) => h('i', { 'data-icon': `${size} ${color}` });
+  const looks = [];
+  for (const icon of [Plain, (look) => h(Plain, look), React.forwardRef((props, ref) => h(Plain, props)), React.memo(Plain), h(Plain, { color: 'red', size: 1 })]) {
+    await show(h(ui.UIProvider, null, h(ui.Button, { icon }, 'Save'), h(ui.IconButton, { icon, label: 'Add' }), h(ui.ListItem, { title: 'Note', leading: icon })));
+    looks.push([...document.querySelectorAll('[data-icon]')].map((mark) => mark.dataset.icon).join());
+  }
+  assert.equal(new Set(looks.slice(0, 4)).size, 1);
+  assert.match(looks[0], /^\d+ #\w+,\d+ #\w+,22 #\w+$/);
+  assert.equal(looks[4], '1 red,1 red,1 red');
+});

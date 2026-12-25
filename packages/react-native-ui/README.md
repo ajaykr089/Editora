@@ -110,10 +110,16 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 
 ### Icons
 
-`icon`, `trailingIcon` and `leading` take any component, or a function that gets the fitting color and size. With [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons) or any other set:
+`icon`, `trailingIcon` and `leading` take a component, which gets the fitting `color` and `size`. Icons of [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons) fit as they are:
 
 ```tsx
-<Button tone="danger" icon={(look) => <TrashIcon {...look} />} onPress={remove}>Delete</Button>
+<Button tone="danger" icon={TrashIcon} onPress={remove}>Delete</Button>
+```
+
+For a set with names, or to change something, pass a function:
+
+```tsx
+<Button icon={({ color, size }) => <Ionicons name="trash" color={color} size={size} />} onPress={remove}>Delete</Button>
 ```
 
 ### Dialogs, sheets and menus
