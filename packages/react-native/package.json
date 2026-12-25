@@ -21,6 +21,9 @@
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "homepage": "https://editorakit.dev",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/ajaykr089/Editora.git",
@@ -39,7 +42,8 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "THIRD-PARTY-LICENSES.txt"
   ],
   "scripts": {
     "build:page": "node scripts/build-page.mjs",
