@@ -155,6 +155,9 @@ export class Comments {
   private number = 0;
   /** What a comment is being written on. The selection itself goes when the native field has the focus. */
   private pending: Range | null = null;
+  private quote = '';
+  /** The native field is about to take the keyboard over. What is typed until then would take the place of the text. */
+  private opening: ReturnType<typeof setTimeout> | undefined;
   private active: string | null = null;
   private looks = document.createElement('style');
   /** Comments that end at the caret, and how long they were: what is typed there is not part of them. */
@@ -235,7 +238,13 @@ export class Comments {
   start(range: Range | null): void {
     const quote = range && !range.collapsed ? quoteOf(range) : '';
     this.keep(quote ? range!.cloneRange() : null);
-    if (quote) this.post({ type: 'commentStarted', quote });
+    this.quote = quote;
+    if (quote) {
+      // Where the app opens no field, typing goes on.
+      this.opening = setTimeout(this.opened, 1000);
+      this.content.addEventListener('blur', this.opened, { once: true });
+      this.post({ type: 'commentStarted', quote });
+    }
     else this.post({ type: 'commentPressed', id: this.at(range?.startContainer) });
   }
 
@@ -243,13 +252,29 @@ export class Comments {
     this.keep(null);
   }
 
+  private opened = (): void => {
+    clearTimeout(this.opening);
+    this.opening = undefined;
+  };
+
+  /** True from pressing the button to the field being there. */
+  get isOpening(): boolean {
+    return this.opening !== undefined;
+  }
+
+  /** Whether what the comment is being written on is still there as it was. A range moves to other text when its own goes. */
+  private checkPending(): void {
+    if (this.pending && (!this.content.contains(this.pending.commonAncestorContainer) || quoteOf(this.pending) !== this.quote)) this.keep(null);
+  }
+
   /** Puts the comment on the remembered text. Returns where the caret belongs, or null when that text is gone. */
   add(id: string, anchorId: string): Range | null {
+    this.checkPending();
     const range = this.pending;
     this.keep(null);
     const before = this.content.innerHTML;
     const parts =
-      range && this.content.contains(range.commonAncestorContainer) && !range.collapsed
+      range
         ? wrapText(range, (index) => {
             const anchor = document.createElement('span');
             // One of them has it, however many there are.
@@ -322,6 +347,7 @@ export class Comments {
   settle(): void {
     const { content } = this;
     this.replacing = false;
+    this.checkPending();
     if (!this.anchors.length) {
       this.ending.clear();
       return;
@@ -392,6 +418,7 @@ export class Comments {
   }
 
   private keep(range: Range | null): void {
+    this.opened();
     this.pending = range;
     // iOS before 17.2 has none of this: there the text is only quoted.
     const { highlights } = CSS as unknown as { highlights?: Map<string, unknown> };

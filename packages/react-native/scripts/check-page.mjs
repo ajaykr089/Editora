@@ -293,6 +293,43 @@ const checks = {
       }
     }
   },
+  async 'typing before the comment field is there does not replace the text'(b) {
+    const e = await open(b, TRACKED);
+    await tell(e, []);
+    await e.select(0, 5);
+    await e.send({ type: 'startComment' });
+    await e.page.keyboard.type('Wh');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    // The field has the focus now.
+    await e.page.evaluate(() => document.activeElement.blur());
+    await e.send({ type: 'addComment', id: 'c1', anchorId: 'c1-a' });
+    await e.page.waitForTimeout(60);
+    assert.equal(commented(await e.html()), '<p>{c1:Hello} world</p>');
+    await selectAll(e, ['world', 5], ['world', 5]);
+    await e.page.keyboard.type('you');
+    assert.match(await e.html(), /world.*you/);
+    return e;
+  },
+  async 'a comment does not move to other text when its own is gone before it is posted'(b) {
+    for (const config of [{}, TRACKED]) {
+      const e = await open(b, { ...config, html: '<p>One</p><p>two paint three</p>' });
+      await tell(e, []);
+      await selectAll(e, ['two', 4], ['two', 9]);
+      await e.send({ type: 'startComment' });
+      await e.page.evaluate(() => document.activeElement.blur());
+      await selectAll(e, ['two', 4], ['two', 9]);
+      await e.page.keyboard.type('x');
+      await e.page.waitForTimeout(60);
+      await e.send({ type: 'addComment', id: 'c1', anchorId: 'c1-a' });
+      await e.page.waitForTimeout(60);
+      // Struck out, the text is still there to comment on.
+      const texts = await e.page.evaluate(() => [...document.querySelectorAll('.rte-comment-anchor')].map((element) => element.textContent));
+      assert.deepEqual(texts, config === TRACKED ? ['paint'] : []);
+      assert.equal((await e.messages('commentAdded'))[0].placed, config === TRACKED);
+      if (config === TRACKED) return e;
+      await e.page.close();
+    }
+  },
   async 'Undo of a comment leaves the caret where it is'(b) {
     const e = await open(b, { html: `<p>First ${anchor('c1', 'one')} here</p><p>Second</p><p>Third</p>` });
     await tell(e, ['c1']);

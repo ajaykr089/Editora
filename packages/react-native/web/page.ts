@@ -279,6 +279,11 @@ function watch(content: HTMLElement, config: PageConfig): void {
   content.addEventListener(
     'beforeinput',
     (event) => {
+      if (comments!.isOpening && event.isTrusted && event.cancelable) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (composing && event.isTrusted && !event.isComposing) endComposition(content);
       formats.typingStarted();
       if (event.inputType.startsWith('insert')) comments!.typingStarts(composing);
