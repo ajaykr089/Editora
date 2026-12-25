@@ -869,7 +869,11 @@ function receive(message: ToPage): void {
   }
 }
 
-/** Losing the focus is what makes the browser finish the word. Taken back at once, the keyboard stays open. */
+/**
+ * Losing the focus is what makes the browser finish the word. Taken back at once, the keyboard stays open. Android connects
+ * it anew, and a key pressed in that moment, well under 0.1 s, can be lost. Without it none is, but the keyboard goes on
+ * with the old word and writes it a second time: seen with only the caret moved, and with the text node replaced.
+ */
 function refocus(): void {
   const content = contentOf();
   const selection = document.getSelection();
