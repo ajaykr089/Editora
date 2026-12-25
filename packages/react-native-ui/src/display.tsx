@@ -97,7 +97,7 @@ export function ListItem({ title, description, leading, trailing, onPress, tone 
         <Text tone={tone}>{title}</Text>
         {description ? <Text size="sm" tone="muted">{description}</Text> : null}
       </View>
-      {typeof trailing === 'string' || typeof trailing === 'number' ? <Text tone="muted">{trailing}</Text> : trailing}
+      {typeof trailing === 'string' || typeof trailing === 'number' ? <Text tone="muted">{trailing}</Text> : trailing ? <View>{trailing}</View> : null}
       {onPress && trailing === undefined ? <Chevron color={colors.mutedText} direction="forward" /> : null}
     </>
   );
