@@ -340,3 +340,10 @@ it('reads a long paragraph of marks that never close in a moment', () => {
   }
   expect(convert('*a **b* c** `d` [e](https://x.y) <b>f</b> *g', { from: 'markdown', to: 'html' }).output).toBe('<p><em>a *</em>b* c <code>d</code> <a href="https://x.y">e</a> <strong>f</strong> *g</p>');
 });
+
+it('writes text that looks like a list so that it reads back as text', () => {
+  const html = '<p>1. one</p><p>12) two</p><p>- dash</p><p># hash</p>';
+  const { output } = convert(html, { from: 'html', to: 'markdown' });
+  expect(output).toBe('1\\. one\n\n12\\) two\n\n\\- dash\n\n\\# hash\n');
+  expect(convert(output, { from: 'markdown', to: 'html' }).output).toBe(html);
+});

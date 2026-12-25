@@ -378,7 +378,7 @@ const MD_MARKS: Partial<Record<Mark, [string, string]>> = {
 
 function escapeMarkdown(value: string, atLineStart: boolean): string {
   let escaped = value.replace(/([\\`*_[\]<>~|])/g, '\\$1');
-  if (atLineStart) escaped = escaped.replace(/^(\s*)(#{1,6}\s|[-+]\s|\d+[.)]\s|>)/, (_match, space: string, marker: string) => `${space}\\${marker}`);
+  if (atLineStart) escaped = escaped.replace(/^(\s*)(\d+(?=[.)]\s))?(?=#{1,6}\s|[-+]\s|[.)]\s|>)/, (_match, space: string, number = '') => `${space}${number}\\`);
   return escaped;
 }
 
