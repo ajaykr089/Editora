@@ -38,7 +38,7 @@ const NEUTRAL = new Set('p div span ul ol li section article table thead tbody t
 const PLAIN: TextProps = { level: 0 };
 
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]|\ud83a|\ud802|\ud803/;
-const LETTER = /[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u02b8\u0370-\u0589\u0900-\u1fff\u2c00-\ud7ff\uf900-\ufb12]/;
+const LETTER = /[\u0900-\u1fffA-Za-z\u00aa\u00b5\u00ba\u00c0-\u02b8\u0370-\u0589\u2c00-\ud7ff\uf900-\ufb12]/;
 /** The direction of the first letter that has one, which is how a browser reads `dir="auto"`. */
 export function textDirection(text: string): Direction | undefined {
   for (const char of text) {

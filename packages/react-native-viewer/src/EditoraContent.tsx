@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ComponentType, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, type ComponentType, type ReactElement } from 'react';
 import { FlatList, Image, Linking, View, useColorScheme, useWindowDimensions, type FlatListProps, type ImageURISource, type StyleProp, type ViewStyle } from 'react-native';
 import { BlockList, BlockView, gapBetween } from './Blocks';
 import type { Block, Mention } from './model';
@@ -102,13 +102,12 @@ export interface EditoraContentListProps extends EditoraContentProps {
 export function EditoraContentList(props: EditoraContentListProps): ReactElement {
   const { blocks, shared, textSize } = useContent(props);
   const { theme } = shared;
-  const renderItem = useMemo(
-    () =>
-      ({ item, index }: { item: Block; index: number }) => (
-        <View style={{ marginTop: gapBetween(blocks[index - 1], item, theme) }}>
-          <BlockView block={item} />
-        </View>
-      ),
+  const renderItem = useCallback(
+    ({ item, index }: { item: Block; index: number }) => (
+      <View style={{ marginTop: gapBetween(blocks[index - 1], item, theme) }}>
+        <BlockView block={item} />
+      </View>
+    ),
     [blocks, theme]
   );
   return (
