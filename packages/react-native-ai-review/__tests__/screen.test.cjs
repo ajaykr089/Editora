@@ -16,6 +16,7 @@ const { act, createElement: h } = React;
 const alerts = [];
 const said = [];
 let back;
+let fills;
 const box = (tag) => ({ children, accessibilityLabel, accessibilityRole, accessibilityState, onPress, disabled }) =>
   h(tag, { 'aria-label': accessibilityLabel, role: accessibilityRole, 'aria-checked': accessibilityState?.checked, 'aria-disabled': disabled || undefined, onClick: onPress && !disabled ? onPress : undefined }, children);
 const native = {
@@ -26,8 +27,9 @@ const native = {
   Pressable: box('div'),
   ActivityIndicator: () => null,
   KeyboardAvoidingView: box('div'),
-  Modal: ({ visible, onRequestClose, children }) => {
+  Modal: ({ visible, onRequestClose, children, statusBarTranslucent, navigationBarTranslucent }) => {
     if (visible) back = onRequestClose;
+    fills = [statusBarTranslucent, navigationBarTranslucent];
     return visible ? children : null;
   },
   TextInput: ({ value, onChangeText, placeholder }) => h('input', { value, placeholder, onChange: (event) => onChangeText(event.target.value) }),
@@ -175,4 +177,11 @@ test('a paragraph that turns into something else says so, and formatting can be 
   await act(async () => root.unmount());
   await open({ html: '<p>Plan</p>', provider: provider('Plan'), formatting: false });
   assert.ok(find('Make shorter') && !find('Headings & lists'));
+});
+
+test('the screen fills the display only when it is told how much room the bars take', async () => {
+  await open({ html: HTML, provider: provider('') }, AIReviewModal);
+  assert.deepEqual(fills, [false, false]);
+  await open({ html: HTML, provider: provider(''), insets: { top: 24, bottom: 48 } }, AIReviewModal);
+  assert.deepEqual(fills, [true, true]);
 });
