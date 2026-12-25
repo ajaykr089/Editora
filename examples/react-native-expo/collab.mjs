@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createToken } from '@editora/collab-server';
-import { createCollabServer } from '@editora/collab-server/node';
+import { createCollabServer, memoryStorage } from '@editora/collab-server/node';
 
 const PORT = Number(process.env.PORT ?? 4200);
 const secret = randomBytes(32).toString('hex');
@@ -17,5 +17,6 @@ const server = createServer(async (request, response) => {
   const token = await createToken(secret, { sub: name.toLowerCase(), name, room, role }, { expiresIn: 600 });
   response.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' }).end(token);
 });
-createCollabServer({ secret, server, log: console.log });
+// Without one, a document is gone when the last person leaves it. Yours will want one that keeps it on a disk.
+createCollabServer({ secret, server, storage: memoryStorage(), log: console.log });
 server.listen(PORT, () => console.log(`Rooms and tokens on port ${PORT}`));
