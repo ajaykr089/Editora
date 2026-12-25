@@ -430,13 +430,22 @@ describe('history: how much it keeps', () => {
   });
 
   it('always keeps the latest step, however large the document is', () => {
-    const text = editor.querySelector('p')!.firstChild as Text;
-    text.data = 'y'.repeat(25_000_000);
-    const before = editor.innerHTML;
-    text.data = 'z'.repeat(25_000_000);
-    recordDomTransaction(editor, before, editor.innerHTML);
-    expect(undoDom(editor)).toBe(true);
-    expect(content()!.startsWith('yyyy')).toBe(true);
+    // jsdom needs gigabytes to parse this much, which is more than the test runner has: show only the start of it.
+    const { set } = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+    const draw = vi.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (this: Element, html: string) {
+      set!.call(this, html.slice(0, 100));
+    });
+    try {
+      const small = editor.innerHTML;
+      recordDomTransaction(editor, small, `<p>${'y'.repeat(25_000_000)}</p>`);
+      recordDomTransaction(editor, `<p>${'y'.repeat(25_000_000)}</p>`, `<p>${'z'.repeat(25_000_000)}</p>`);
+      expect(undoDom(editor)).toBe(true);
+      expect(content()!.startsWith('yyyy')).toBe(true);
+      // The one before it had to go.
+      expect(undoDom(editor)).toBe(false);
+    } finally {
+      draw.mockRestore();
+    }
   });
 
   it('drops the oldest steps first', () => {
