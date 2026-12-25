@@ -34,6 +34,44 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('history: text composed with an input method', () => {
+  const compose = (values: string[], selected = false) => {
+    const start = (editor.querySelector('p')!.firstChild as Text).data.length;
+    values.forEach((value, index) => {
+      const text = editor.querySelector('p')!.firstChild as Text;
+      const before = editor.innerHTML;
+      text.data = text.data.slice(0, selected ? 0 : start) + value;
+      recordDomTransaction(editor, before, editor.innerHTML, { inputType: 'insertCompositionText', data: value, selectionCollapsed: index === 0 && !selected });
+      pause(1500);
+    });
+  };
+
+  it('is taken back with one undo, however long the user took to choose', () => {
+    compose(['n', 'ni', 'ni h', 'ni hao', '你好']);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(content()).toBe('Start你好');
+    undoDom(editor);
+    expect(content()).toBe('Start');
+    redoDom(editor);
+    expect(content()).toBe('Start你好');
+  });
+
+  it('is a step of its own when it takes the place of selected text', () => {
+    typeChars('abc');
+    compose(['に', '日'], true);
+    expect(content()).toBe('日');
+    undoDom(editor);
+    expect(content()).toBe('Startabc');
+  });
+
+  it('typing after a pause is the next step', () => {
+    compose(['に', '日本']);
+    typeChars('x');
+    undoDom(editor);
+    expect(content()).toBe('Start日本');
+  });
+});
+
 describe('history: typing is grouped', () => {
   it('takes back a run of letters with one undo', () => {
     typeChars(' abc');

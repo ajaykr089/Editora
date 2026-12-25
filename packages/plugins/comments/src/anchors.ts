@@ -315,8 +315,8 @@ function settleComposition(content: HTMLElement): void {
   const before = content.innerHTML;
   // Track changes marks and records a composition itself, right after this.
   if (!settle(content) || isTracked(content) || before === content.innerHTML) return;
-  // As typing, so that it is one step with the letters around it.
-  window.execEditorCommand?.('recordDomTransaction', content, before, content.innerHTML, { inputType: 'insertText', selectionCollapsed: true });
+  // As the last step of the composition, so that Undo takes both back at once.
+  window.execEditorCommand?.('recordDomTransaction', content, before, content.innerHTML, { inputType: 'insertCompositionText', selectionCollapsed: false });
   const event = new InputEvent('input', { bubbles: true, inputType: 'insertText' });
   (event as InputEvent & { editoraRecorded?: boolean }).editoraRecorded = true;
   content.dispatchEvent(event);
