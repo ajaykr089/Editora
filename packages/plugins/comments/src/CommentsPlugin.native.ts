@@ -4,6 +4,7 @@ import { Plugin } from '@editora/core';
 import { focusPanel, keepPanelFocus, panelHasFocus } from '../../shared/dialogHelpers';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { findEditorPlugins } from '../../shared/editorPlugins';
+import { quoteOf, watchTyping, wrapText } from './anchors';
 import { formatFullDate, formatRelativeTime, getAvatarColor, getInitials } from './format';
 import { COMMENTS_CSS, COMMENTS_STYLE_ID } from './styles';
 import {
@@ -689,7 +690,7 @@ function updateEmphasis(state: CommentsEditorState): void {
     const hover = anchorOf(item, item.hoverId);
     const active = anchorOf(item, item.activeId);
     if (hover) rules.push(`${hover} { outline: 2px solid color-mix(in srgb, var(--rte-color-primary, #2563eb) 55%, transparent); outline-offset: 2px; }`);
-    if (active) rules.push(`${active} { outline: 2px solid var(--rte-color-primary, #2563eb); outline-offset: 2px; background: rgba(250, 204, 21, 0.55); }`);
+    if (active) rules.push(`${active} { outline: 2px solid var(--rte-color-primary, #2563eb); outline-offset: 2px; background: linear-gradient(rgba(250, 204, 21, 0.55), rgba(250, 204, 21, 0.55)); }`);
   });
 
   let style = document.getElementById(EMPHASIS_STYLE_ID);
@@ -1592,7 +1593,8 @@ function focusComposer(state: CommentsEditorState): void {
 }
 
 function openComposer(state: CommentsEditorState, range: Range | null): void {
-  const quote = range ? range.toString().replace(/\s+/g, ' ').trim() : '';
+  const content = getContentElement(state.root);
+  const quote = range && content ? quoteOf(range, content).replace(/\s+/g, ' ') : '';
   state.composer = { range: range && quote ? range.cloneRange() : null, quote, error: '' };
   if (state.filter === 'resolved') state.filter = 'open';
   renderPanel(state);
@@ -1827,6 +1829,11 @@ function ensureGlobalTracking(): void {
     if (root) activeEditorRoot = root;
   });
 
+  watchTyping((node) => {
+    const root = getEditorRootFromNode(node);
+    return root ? getContentElement(root) : null;
+  });
+
   // Anchors are plain spans in the document, so they are rebuilt by undo/redo and
   // by loading saved HTML; a handler bound per element would die with them. Delegate.
   document.addEventListener('click', (event) => {
@@ -2015,30 +2022,24 @@ function createComment(state: CommentsEditorState, author: CommentUser, text: st
 
   if (!isRangeInsideContent(range, state.root)) return '';
 
-  const selectedText = range.toString().trim();
+  const content = getContentElement(state.root)!;
+  const selectedText = quoteOf(range, content);
   if (!selectedText) return '';
 
   const commentId = nextId('comment');
   const anchorId = nextId('comment-anchor');
-  const anchor = document.createElement('span');
-  anchor.id = anchorId;
-  anchor.className = 'rte-comment-anchor';
-  anchor.setAttribute('data-comment-id', commentId);
-  anchor.setAttribute('title', 'Commented text');
-
-  const inserted = withDocumentEdit(state, () => {
-    try {
-      const editableRange = range.cloneRange();
-      const fragment = editableRange.extractContents();
-      if (!fragment.textContent?.trim()) return false;
-      anchor.appendChild(fragment);
-      editableRange.insertNode(anchor);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-  if (!inserted) return '';
+  // A paragraph stays whole: text that runs over several gets a highlight in each, for the one comment.
+  const parts = withDocumentEdit(state, () =>
+    wrapText(range.cloneRange(), content, (index) => {
+      const anchor = document.createElement('span');
+      if (index === 0) anchor.id = anchorId;
+      anchor.className = 'rte-comment-anchor';
+      anchor.setAttribute('data-comment-id', commentId);
+      anchor.setAttribute('title', 'Commented text');
+      return anchor;
+    }),
+  );
+  if (!parts.length) return '';
 
   state.comments.set(commentId, {
     id: commentId,
