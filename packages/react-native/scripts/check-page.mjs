@@ -1708,6 +1708,62 @@ const chromiumChecks = {
     }
     return open(b);
   },
+  async 'keeps what is struck out although the WebView deletes it'(b) {
+    const del = (words) => `<del>${words}</del>`;
+    for (const [html, from, to, result] of [
+      ['<p>Hi <strong>you</strong>. Yes</p>', ['. Yes', 0], ['. Yes', 1], `<p>Hi <strong>you</strong>!${del('.')} Yes</p>`],
+      ['<p>Hi <strong>you</strong> all</p>', ['you', 0], ['you', 3], `<p>Hi <strong>!${del('you')}</strong> all</p>`],
+      ['<p>Hi <strong>you</strong> all</p>', ['Hi ', 1], ['you', 2], `<p>H!${del('i ')}<strong>${del('yo')}u</strong> all</p>`],
+      ['<p>One</p><p>Two</p>', ['One', 1], ['Two', 2], `<p>O!${del('ne')}</p><p>${del('Tw')}o</p>`],
+      ['<ul><li>One</li><li>Two</li></ul><p>End</p>', ['One', 0], ['Two', 3], `<ul><li>!${del('One')}</li><li>${del('Two')}</li></ul><p>End</p>`],
+    ]) {
+      const e = await open(b, { html, ...TRACKED });
+      await e.cell(from[0], from[1]);
+      await e.page.evaluate(([[before, start], [after, end]]) => {
+        const content = document.querySelector('.editora-content');
+        const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        const nodes = {};
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) nodes[node.data] ??= node;
+        const [first, last] = [nodes[before], nodes[after]];
+        getSelection().setBaseAndExtent(first, start, last, end);
+        // The WebView knows both ends before it asks, and deletes between them what is still in the document.
+        window.addEventListener(
+          'beforeinput',
+          () => {
+            if (!first.isConnected && !last.isConnected) return;
+            getSelection().setBaseAndExtent(first.isConnected ? first : last, 0, last.isConnected ? last : first, (last.isConnected ? last : first).data.length);
+            document.execCommand('delete');
+          },
+          { once: true },
+        );
+      }, [from, to]);
+      await e.page.keyboard.press('Backspace');
+      await e.page.waitForTimeout(80);
+      const plain = async () => (await e.html()).replace(/<span[^>]*delete[^>]*>(.*?)<\/span>/g, '<del>$1</del>').replace(/<span[^>]*insert[^>]*>(.*?)<\/span>/g, '$1').replace(/<span[^>]*><\/span>/g, '').replace(/ data-[a-z-]+="[^"]*"/g, '');
+      assert.equal(await plain(), result.replace('!', ''));
+      // Its keyboard takes the text for gone, and is right about all there is before the caret.
+      const before = await e.page.evaluate(() => {
+        const range = getSelection().getRangeAt(0).cloneRange();
+        range.setStart(document.querySelector('.editora-content'), 0);
+        return range.toString();
+      });
+      assert.equal(before, result.split('!')[0].replace(/<[^>]*>/g, ''));
+      // It selects what is struck out for the next key: that goes on in front of it.
+      await e.page.evaluate(() => {
+        const struck = document.querySelector('[data-track-change="delete"]').firstChild;
+        getSelection().setBaseAndExtent(struck, 0, struck, 1);
+      });
+      const was = await plain();
+      if (before.trim()) {
+        await e.page.keyboard.press('Backspace');
+        assert.notEqual(await plain(), was);
+      }
+      await e.run('rejectAllChanges');
+      assert.equal(await e.html(), html);
+      await e.close();
+    }
+    return open(b);
+  },
   async 'formats what is typed after a tap on a button, whatever the keyboard does'(b) {
     const tags = { bold: 'b', italic: 'i', underline: 'u', strikethrough: 's, strike' };
     const interruptions = {

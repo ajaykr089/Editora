@@ -1,3 +1,5 @@
+const elementOf = (node: Node): Element => (node instanceof Element ? node : node.parentElement!);
+
 /** Where a key that deletes was pressed, or null when it is to delete what is selected. */
 export function caretOfDeletion(content: HTMLElement, event: InputEvent): Range | null {
   const selection = document.getSelection();
@@ -6,6 +8,7 @@ export function caretOfDeletion(content: HTMLElement, event: InputEvent): Range 
   return range.collapsed && content.contains(range.startContainer) ? range : null;
 }
 
+const STRUCK_OUT = '[data-track-change="delete"]';
 const LINE = 'p, h1, h2, h3, h4, h5, h6, pre';
 
 /**
@@ -13,15 +16,22 @@ const LINE = 'p, h1, h2, h3, h4, h5, h6, pre';
  * The elements within the line stay, as others may know them.
  */
 export function renewed(content: HTMLElement, place: Node): Node {
+  return renewedLine(content, place, [place])[0];
+}
+
+/** As renewed(). Returns what `known` are now. */
+function renewedLine(content: HTMLElement, place: Node, known: Node[]): Node[] {
   const element = place instanceof Element ? place : place.parentElement!;
   const line = element.closest(LINE);
   const around = line && content.contains(line) ? line : element;
-  let now = place;
+  const now = [...known];
   const renew = (node: ChildNode) => {
     const copy = node.cloneNode(false);
     while (node.firstChild) copy.appendChild(node.firstChild);
     node.replaceWith(copy);
-    if (node === place) now = copy;
+    known.forEach((other, i) => {
+      if (node === other) now[i] = copy;
+    });
   };
   const walker = document.createTreeWalker(around, NodeFilter.SHOW_ALL);
   const leaves: ChildNode[] = [];
@@ -55,6 +65,11 @@ export function pressAt(content: HTMLElement, node: Node, offset: number, inputT
   if (content.dispatchEvent(event)) document.execCommand(inputType.endsWith('Forward') ? 'forwardDelete' : 'delete');
 }
 
+/** What `known` are once the lines of the two ends are renewed. */
+function renewedEnds(content: HTMLElement, ends: Node[], known = ends): Node[] {
+  return ends.reduce((now, end) => (content.contains(end) ? renewedLine(content, end, now) : now), known);
+}
+
 /**
  * Makes one key press at a caret of what Google's keyboard does instead at the edge of a paragraph.
  *
@@ -78,7 +93,7 @@ export function pressDeletionAtCaret(content: HTMLElement): void {
       event.preventDefault();
       event.stopImmediatePropagation();
       const forward = event.inputType.endsWith('Forward');
-      const [first, last] = [renewed(content, start), renewed(content, end)];
+      const [first, last] = renewedEnds(content, [start, end]);
       const near = document.createRange();
       near.setStart(forward ? first : last, forward ? startOffset : endOffset);
       afterDeletion(() => {
@@ -87,4 +102,53 @@ export function pressDeletionAtCaret(content: HTMLElement): void {
     },
     true,
   );
+}
+
+/**
+ * Keeps what was selected when deleting it was cancelled, as track changes does to strike it out. Android's WebView deletes
+ * it all the same when Google's keyboard asked: see pressDeletionAtCaret().
+ *
+ * The keyboard goes on as if the text were gone. In front of what is struck out, that is true of all there is before the
+ * caret. Behind it, the next word was typed twice, and Backspace did nothing.
+ */
+export function keepCancelledDeletion(content: HTMLElement): void {
+  if (/Apple/.test(navigator.vendor)) return;
+  let ends: Node[] = [];
+  let from = 0;
+  const selected = () => {
+    const selection = document.getSelection();
+    return selection?.rangeCount ? selection.getRangeAt(0) : null;
+  };
+  window.addEventListener(
+    'beforeinput',
+    (event) => {
+      const range = selected();
+      const deletes = event.isTrusted && event.cancelable && event.inputType.startsWith('delete');
+      ends = deletes && range && !range.collapsed && content.contains(range.commonAncestorContainer) ? [range.startContainer, range.endContainer] : [];
+      if (range) from = range.startOffset;
+      // It selects the one character that Backspace is to delete, also when that is struck out already.
+      if (!ends.length || !ends.every((end) => elementOf(end).closest(STRUCK_OUT))) return;
+      range!.collapse(!event.inputType.endsWith('Forward'));
+      document.getSelection()!.collapse(range!.startContainer, range!.startOffset);
+    },
+    true,
+  );
+  // After everyone who may cancel it.
+  window.addEventListener('beforeinput', (event) => {
+    const range = selected();
+    if (!event.defaultPrevented || !ends.length || !range) return;
+    // Still selected: it was not struck out, but may not be changed.
+    const known: [Node, number][] = range.collapsed ? [[ends[0], from]] : [[range.startContainer, range.startOffset], [range.endContainer, range.endOffset]];
+    const places = renewedEnds(content, ends, known.map(([node]) => node));
+    const [start, startOffset, end, endOffset] = [places[0], known[0][1], places[places.length - 1], known[known.length - 1][1]];
+    ends = [];
+    const select = () => {
+      const now = selected();
+      if (!content.contains(start) || !content.contains(end)) return;
+      if (now?.startContainer === start && now.startOffset === startOffset && now.endContainer === end && now.endOffset === endOffset) return;
+      document.getSelection()!.setBaseAndExtent(start, startOffset, end, endOffset);
+    };
+    select();
+    afterDeletion(select);
+  });
 }

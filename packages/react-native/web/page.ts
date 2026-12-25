@@ -16,7 +16,7 @@ import { StrikethroughPlugin } from '../../plugins/strikethrough/src/Strikethrou
 import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
 import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
-import { pressDeletionAtCaret } from './deletion';
+import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { colorOf, setAlignment } from './styles';
@@ -263,6 +263,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   let shift = false;
   for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (event) => (shift = event.shiftKey), true);
   pressDeletionAtCaret(content);
+  keepCancelledDeletion(content);
   // Not in a word that was begun meanwhile: the keyboard would lose it.
   guardMentions(content, () => !composing && caretPlaced());
   content.addEventListener(
