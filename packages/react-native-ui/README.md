@@ -21,6 +21,8 @@ It needs React 18 or later and React Native 0.76 or later.
 ## Use
 
 ```tsx
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Button, TextField, UIProvider, useToast } from '@editora/react-native-ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context'; // Expo's template has it
 
@@ -188,6 +190,186 @@ import { ThemeProvider } from '@react-navigation/native';
 const theme = useTheme();
 <ThemeProvider value={toNavigationTheme(theme)}>
 ```
+
+## Examples
+
+### Root layout with Expo Router
+
+```tsx
+import { Stack } from 'expo-router';
+import { useCalendars } from 'expo-localization';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { UIProvider } from '@editora/react-native-ui';
+
+export default function RootLayout() {
+  const [phone] = useCalendars();
+  return (
+    <UIProvider theme={{ colors: { primary: '#7c3aed' } }} insets={useSafeAreaInsets()} calendar={phone.calendar} clock24={phone.uses24hourClock}>
+      <Stack />
+    </UIProvider>
+  );
+}
+```
+
+### Sign in
+
+The errors show after the first try, and the keyboard's button goes on to the next field:
+
+```tsx
+import { useRef, useState } from 'react';
+import { View, type TextInput } from 'react-native';
+import { Alert, Button, Heading, TextField } from '@editora/react-native-ui';
+
+export function SignIn({ signIn }: { signIn: (email: string, password: string) => Promise<void> }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const next = useRef<TextInput>(null);
+
+  const emailError = /^\S+@\S+\.\S+$/.test(email) ? undefined : 'Enter your email address';
+  const passwordError = password ? undefined : 'Enter your password';
+
+  const submit = async () => {
+    setTried(true);
+    if (emailError || passwordError) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await signIn(email, password);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ padding: 16, gap: 16 }}>
+      <Heading level={1}>Welcome back</Heading>
+      {failed ? <Alert tone="danger" title="Email or password is wrong" /> : null}
+      <TextField
+        label="Email" value={email} onChangeText={setEmail} error={tried ? emailError : undefined}
+        keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="username"
+        returnKeyType="next" onSubmitEditing={() => next.current?.focus()}
+      />
+      <TextField
+        ref={next} label="Password" value={password} onChangeText={setPassword} error={tried ? passwordError : undefined}
+        secureTextEntry autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={submit}
+      />
+      <Button loading={busy} onPress={submit}>Sign in</Button>
+    </View>
+  );
+}
+```
+
+### Settings with a dark mode switch
+
+```tsx
+import { useState } from 'react';
+import { ScrollView } from 'react-native';
+import { Card, SegmentedControl, Switch, UIProvider, useTheme } from '@editora/react-native-ui';
+
+type Mode = 'system' | 'light' | 'dark';
+const MODES = [{ value: 'system', label: 'Phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }] as const;
+
+function Settings({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => void }) {
+  const { colors } = useTheme();
+  const [push, setPush] = useState(true);
+  return (
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <SegmentedControl label="Look" options={MODES} value={mode} onChange={setMode} />
+      <Card>
+        <Switch label="Notifications" description="When someone answers you" checked={push} onChange={setPush} />
+      </Card>
+    </ScrollView>
+  );
+}
+
+export default function App() {
+  const [mode, setMode] = useState<Mode>('system'); // keep it in your storage
+  return <UIProvider mode={mode}><Settings mode={mode} setMode={setMode} /></UIProvider>;
+}
+```
+
+### Delete, with a way back
+
+```tsx
+import { useState } from 'react';
+import { View } from 'react-native';
+import { ListItem, useToast } from '@editora/react-native-ui';
+
+type Note = { id: string; title: string };
+
+export function Notes({ initial }: { initial: Note[] }) {
+  const [notes, setNotes] = useState(initial);
+  const toast = useToast();
+
+  const remove = (note: Note) => {
+    const before = notes;
+    setNotes(notes.filter(({ id }) => id !== note.id));
+    toast.show({ message: `“${note.title}” deleted`, action: { label: 'Undo', onPress: () => setNotes(before) } });
+  };
+
+  return <View>{notes.map((note) => <ListItem key={note.id} title={note.title} onPress={() => remove(note)} />)}</View>;
+}
+```
+
+### A booking form
+
+```tsx
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Button, DatePicker, Select, TimePicker } from '@editora/react-native-ui';
+
+const ROOMS = [
+  { value: 'small', label: 'Small room', description: 'Up to 4 people' },
+  { value: 'large', label: 'Large room', description: 'Up to 12 people' },
+];
+
+type Booking = { room: string; from: Date };
+
+export function BookingForm({ today, onBook }: { today: string; onBook: (booking: Booking) => void }) {
+  const [room, setRoom] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>('09:00');
+  return (
+    <View style={{ padding: 16, gap: 16 }}>
+      <Select label="Room" placeholder="Choose a room" options={ROOMS} value={room} onChange={setRoom} />
+      <DatePicker label="Day" value={day} onChange={setDay} min={today} isDisabled={(date) => new Date(`${date}T12:00`).getDay() === 0} />
+      <TimePicker label="Start" value={time} onChange={setTime} min="08:00" max="18:00" step={15} />
+      <Button disabled={!room || !day || !time} onPress={() => { if (room && day && time) onBook({ room, from: new Date(`${day}T${time}`) }); }}>Book</Button>
+    </View>
+  );
+}
+```
+
+### Your own component in the same colors
+
+```tsx
+import { View } from 'react-native';
+import { Text, useTheme, type Tone } from '@editora/react-native-ui';
+
+export function Stat({ label, value, tone = 'primary' }: { label: string; value: string; tone?: Tone }) {
+  const { tones, radius } = useTheme();
+  return (
+    <View style={{ backgroundColor: tones[tone].soft, borderRadius: radius, padding: 16 }}>
+      <Text size="sm" tone={tone}>{label}</Text>
+      <Text size="lg" weight="bold" tone={tone}>{value}</Text>
+    </View>
+  );
+}
+```
+
+## Goes well with
+
+- [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
+- [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer): shows what the editor saved, as native text
+- [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
+- [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one
+
+Each works by itself. None of them needs the others.
 
 ## License
 
