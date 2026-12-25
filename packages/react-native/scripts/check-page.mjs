@@ -1270,6 +1270,34 @@ const checks = {
     assert.ok((await e.html()).startsWith(`<p>Ask ${mention()}</p>`));
     return e;
   },
+  async 'goes on beside a mention that Undo brought back'(b) {
+    const inside = (e) => e.page.evaluate(() => Boolean(getSelection().anchorNode.parentElement.closest('.rte-mention')) && getSelection().anchorOffset);
+    for (const extra of [{}, TRACKED]) {
+      const e = await open(b, { html: '<p>Hello</p>', mentionTriggers: '@', ...extra });
+      await e.cell('Hello', 5);
+      await e.page.keyboard.type(' @pri');
+      await e.run('insertMention', PRIYA);
+      await e.page.keyboard.press('Backspace');
+      await e.page.waitForTimeout(1100);
+      await e.page.keyboard.press('Backspace');
+      await e.page.waitForTimeout(1100);
+      await e.page.keyboard.type('so');
+      await e.run('undo');
+      await e.run('undo');
+      await e.page.waitForTimeout(40);
+      const plain = async () => text(await e.html()).replace(/\u00A0/g, ' ').trimEnd();
+      assert.equal(await plain(), 'Hello @Priya Sharma');
+      assert.ok(!(await inside(e)), 'the caret is in the name');
+      await e.page.keyboard.type('!');
+      assert.equal(await plain(), 'Hello @Priya Sharma!');
+      await e.page.keyboard.press('Backspace');
+      await e.page.keyboard.press('Backspace');
+      if (extra.trackChanges) await e.run('acceptAllChanges');
+      assert.equal(await plain(), 'Hello');
+      await e.close();
+    }
+    return open(b);
+  },
   async 'makes a mention one suggestion with the words around it, and strikes one out whole'(b) {
     const e = await open(b, { html: '<p>Hello team</p>', mentionTriggers: '@', ...TRACKED });
     await e.cell('Hello', 5);

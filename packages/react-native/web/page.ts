@@ -21,7 +21,7 @@ import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
-import { enterBesideMention, guardMentions, insertMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
+import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
@@ -570,6 +570,7 @@ function handle(message: ToPage): void {
         const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
         if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);
         else run();
+        if (/^(undo|redo)$/.test(message.name)) leaveMention();
         if (/^(checklist|undo|redo|accept|reject)/.test(message.name)) caretPlaced();
       }
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;

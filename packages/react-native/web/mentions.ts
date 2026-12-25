@@ -277,7 +277,7 @@ export class WholeMentions {
     if (this.content.getAttribute('data-track-changes') !== 'true') asTyping(() => report(this.content, html));
   };
 
-  /** The caret has no place in the middle of a name: the keyboard's space bar can move it there. */
+  /** The caret has no place in a name: the keyboard's space bar can move it there, and Undo. An iPhone types nothing in it. */
   caretMoved(): void {
     const selection = document.getSelection();
     if (!selection?.isCollapsed || !selection.rangeCount) return;
@@ -285,7 +285,7 @@ export class WholeMentions {
     const mention = elementOf(caret.startContainer).closest<HTMLElement>(MENTION);
     if (!mention || !this.content.contains(mention)) return;
     const at = offsetIn(mention, caret);
-    if (at > 0 && at < mention.textContent!.length) leaveMention(false);
+    if ((at > 0 && at < mention.textContent!.length) || /Apple/.test(navigator.vendor)) leaveMention();
   }
 }
 
