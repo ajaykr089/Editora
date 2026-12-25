@@ -133,13 +133,19 @@ const editor = useEditora({
 
 Any picker will do: return `{ uri, base64, mimeType, width, height }` for each photo.
 
-Each photo is shown at once, with how far its upload is, while the user goes on writing. Tap it to cancel the upload, or to try a failed one again: the toolbar has buttons for both. Pictures pasted from the clipboard are uploaded the same way.
+Each photo is shown at once, with how far its upload is, while the user goes on writing. Tap it to cancel the upload, or to try a failed one again: the toolbar has buttons for both. Pictures pasted from the clipboard and cropped ones are uploaded the same way. Those are no files on the phone: their `uri` is a `data:` address, so send `base64` where your storage needs a file.
 
 **A photo is not in the HTML until it is stored.** Wait for `useEditorState(editor).uploading` to be 0 before you close the screen, or the photo is lost.
 
 Without `upload`, photos are kept in the document itself, made smaller than 1600 pixels and without the place they were taken at. That suits a few photos in a short note, no more.
 
-A tap on a picture selects it. Drag the handle to resize it; the toolbar offers the rest: replace, size, side, description, caption, up, down and delete. The description is for people who cannot see the picture.
+A tap on a picture selects it. Drag the handle to resize it; the toolbar offers the rest: crop and rotate, replace, size, side, description, caption, up, down and delete. The description is for people who cannot see the picture.
+
+**Crop and rotate** opens the picture over the text: drag the corners and sides, choose a shape such as 4:3, turn it or mirror it. The result goes through your `upload` as a new photo of at most 4096 pixels a side, and takes the place of the old one once it is stored. **Original picture** goes back to the one before, so keep that file: its address stays in the HTML as `data-original-src`, the web editor's name for it. A picture kept in the document itself has no address, and only Undo brings it back. GIFs cannot be cropped, as they would stop moving.
+
+A picture from another server is read by the app when that server does not let web pages read it. This only works for an address that needs no sign-in of its own.
+
+In a toolbar of your own, run `cropImage`, then `rotateCropLeft`, `rotateCropRight`, `flipCrop`, `flipCropVertical`, `setCropShape` with `{ shape: '4:3' }`, and `applyCrop` or `cancelCrop`. `useEditorState(editor).crop` tells how far it is.
 
 To add one you have the address of:
 

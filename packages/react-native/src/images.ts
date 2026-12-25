@@ -35,8 +35,8 @@ export interface ImageOptions {
 interface Upload {
   image: PickedImage;
   abort: AbortController;
-  /** For a photo that takes the place of another: the document is only changed once it is stored. */
-  replaces: boolean;
+  /** For what takes the place of a picture: the document is only changed once it is stored. */
+  replaces: 'another' | 'edited' | null;
 }
 
 /** Past this the preview costs more than it shows: a grey box stands in. */
@@ -49,14 +49,12 @@ const messageOf = (error: unknown): string => String((error as Error)?.message ?
 
 export class ImageUploads {
   options: ImageOptions | undefined;
-  /** How far the photo that replaces the selected one is, or null. */
-  replacing: number | null = null;
   private uploads = new Map<string, Upload>();
   private nextId = 1;
   private picking = false;
 
   constructor(
-    private hooks: { send: (message: ToPage) => void; error: (message: string) => void; changed: () => void },
+    private hooks: { send: (message: ToPage) => void; error: (message: string) => void },
   ) {}
 
   /** Lets the user pick photos and adds them at the caret. */
@@ -69,14 +67,41 @@ export class ImageUploads {
   async replace(): Promise<void> {
     const [image] = await this.pick(false);
     if (!image) return;
-    const id = this.register(image, true);
-    this.replacing = 0;
-    this.hooks.changed();
+    const id = this.register(image, 'another');
+    this.hooks.send({ type: 'holdImage', id });
     await this.store(id);
   }
 
+  /** The page cropped a picture, which holds its place under `id`. */
+  edited(id: string, image: PickedImage): void {
+    this.register(image, 'edited', id);
+    void this.store(id);
+  }
+
+  /** Reads a picture for the page, which may not when the server does not allow other sites to (CORS). */
+  async read(url: string): Promise<void> {
+    let data: string | null = null;
+    try {
+      if (!/^https?:\/\//i.test(url)) throw new Error('Not a web address.');
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+      const blob = await response.blob();
+      const read = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('The picture could not be read.'));
+        reader.readAsDataURL(blob);
+      });
+      // Servers do not always say what it is. The browser looks for itself, once it is called a picture.
+      data = /^data:image\//i.test(read) ? read : `data:image/jpeg;base64,${read.slice(read.indexOf(',') + 1)}`;
+    } catch (error) {
+      this.hooks.error(messageOf(error));
+    }
+    this.hooks.send({ type: 'picture', url, data });
+  }
+
   start(images: PickedImage[]): void {
-    const added = images.map((image) => ({ id: this.register(image, false), image }));
+    const added = images.map((image) => ({ id: this.register(image, null), image }));
     this.hooks.send({
       type: 'addImages',
       images: added.map(({ id, image }) => {
@@ -104,7 +129,6 @@ export class ImageUploads {
     if (this.uploads.size) this.hooks.error('The editor was closed before every photo was stored.');
     this.uploads.forEach(({ abort }) => abort.abort());
     this.uploads.clear();
-    this.replacing = null;
   }
 
   private async pick(multiple: boolean): Promise<PickedImage[]> {
@@ -122,8 +146,7 @@ export class ImageUploads {
     }
   }
 
-  private register(image: PickedImage, replaces: boolean): string {
-    const id = `image-${this.nextId++}`;
+  private register(image: PickedImage, replaces: Upload['replaces'], id = `image-${this.nextId++}`): string {
     this.uploads.set(id, { image, abort: new AbortController(), replaces });
     return id;
   }
@@ -145,10 +168,7 @@ export class ImageUploads {
             // Often enough to look smooth, not for every packet.
             if (!ours() || (now < 1 && Math.abs(now - shown) < 0.02)) return;
             shown = now;
-            if (replaces) {
-              this.replacing = now;
-              this.hooks.changed();
-            } else this.hooks.send({ type: 'imageProgress', id, progress: now });
+            this.hooks.send({ type: 'imageProgress', id, progress: now });
           },
         });
         url = typeof stored === 'string' ? stored : stored.url;
@@ -157,20 +177,12 @@ export class ImageUploads {
       }
       if (!ours()) return;
       this.uploads.delete(id);
-      if (replaces) {
-        this.replacing = null;
-        this.hooks.send({ type: 'replaceImage', url, data: url ? null : dataUrl(image), alt });
-        this.hooks.changed();
-      } else this.hooks.send({ type: 'imageDone', id, url, alt });
+      if (replaces) this.hooks.send({ type: 'replaceImage', id, url, data: url ? null : dataUrl(image), alt: replaces === 'edited' ? null : alt });
+      else this.hooks.send({ type: 'imageDone', id, url, alt });
     } catch (error) {
       if (!ours()) return;
       this.hooks.error(messageOf(error));
-      if (replaces) {
-        // The old photo is still there: nothing to try again from.
-        this.uploads.delete(id);
-        this.replacing = null;
-        this.hooks.changed();
-      } else this.hooks.send({ type: 'imageFailed', id });
+      this.hooks.send({ type: 'imageFailed', id });
     }
   }
 }

@@ -15,13 +15,14 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, ColorValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import type { AlignValue, ColorValue, CropShapeValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
 import { Comments, keepCaret } from './comments';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
+import { Crop } from './crop';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
@@ -60,6 +61,7 @@ const ownStyles = document.createElement('style');
 
 let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
+let crop: Crop | null = null;
 let checklists: Checklists | null = null;
 let mentions: WholeMentions | null = null;
 let comments: Comments | null = null;
@@ -110,7 +112,7 @@ function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
+  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, crop: crop?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
   comments!.tell();
   const json = JSON.stringify(state);
   if (json === lastState) return;
@@ -338,6 +340,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'click',
     (event) => {
       const target = event.target as Element | null;
+      if (crop?.contains(target)) return;
       if (checklists?.tap(event)) {
         event.preventDefault();
         event.stopPropagation();
@@ -450,6 +453,11 @@ async function init(config: PageConfig): Promise<void> {
         caret: () => savedRange,
       });
       images.tidy();
+      crop = new Crop(element, {
+        post,
+        changed: queueState,
+        done: (image) => post({ type: 'imageEdited', id: images!.hold(), image }),
+      });
       watch(content, config);
       post({ type: 'ready' });
       sendState();
@@ -485,7 +493,22 @@ function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   else if (name === 'removeImage') images!.remove();
   else if (name === 'moveImageUp') images!.move(-1);
   else if (name === 'moveImageDown') images!.move(1);
+  else if (name === 'cropImage') {
+    const { picture } = images!;
+    if (picture && images!.state()!.canCrop) crop!.open(picture.getAttribute('src')!, picture.getBoundingClientRect());
+  } else if (name === 'restoreImage') images!.restore();
+  else if (name === 'cancelImageChange') images!.cancelChange();
   else images!.select(null);
+}
+
+function runCropCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
+  if (name === 'setCropShape') crop!.setShape((value as CropShapeValue).shape);
+  else if (name === 'rotateCropLeft') crop!.turn(-1);
+  else if (name === 'rotateCropRight') crop!.turn(1);
+  else if (name === 'flipCrop') crop!.flip('h');
+  else if (name === 'flipCropVertical') crop!.flip('v');
+  else if (name === 'applyCrop') crop!.apply();
+  else crop!.close();
 }
 
 /** Checklists, colours and alignment. Returns whether it was one of those. */
@@ -564,10 +587,22 @@ function handle(message: ToPage): void {
       });
       break;
     }
+    case 'holdImage':
+      images!.hold(message.id);
+      break;
+    case 'picture':
+      crop!.provide(message.url, message.data);
+      break;
     case 'replaceImage':
-      void images!.replace(message.url, message.data, message.alt).catch((error: Error) => post({ type: 'error', message: error.message }));
+      void images!.replace(message.id, message.url, message.data, message.alt).catch((error: Error) => post({ type: 'error', message: error.message }));
       break;
     case 'command':
+      if (/Crop/.test(message.name)) {
+        runCropCommand(message);
+        break;
+      }
+      // Anything else done to the document ends it.
+      crop!.close();
       if (/Image/.test(message.name)) {
         runImageCommand(message);
         if (message.name === 'insertImage' || message.name === 'removeImage') caretPlaced();
@@ -626,6 +661,8 @@ function handle(message: ToPage): void {
       comments!.show(message.id);
       break;
     case 'setHTML':
+      crop!.close();
+      images!.forget();
       savedRange = null;
       tappedChange = null;
       formats.clear();
@@ -650,10 +687,12 @@ function handle(message: ToPage): void {
       post({ type: 'html', id: message.id, html: editor.value });
       break;
     case 'configure':
+      if (message.options.editable === false) crop!.close();
       configure(content, message.options);
       queueState();
       break;
     case 'focus': {
+      crop!.close();
       images!.select(null);
       // Focusing puts the caret at the start of the text.
       const hadFocus = document.activeElement === content;

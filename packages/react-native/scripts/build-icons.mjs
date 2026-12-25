@@ -16,12 +16,14 @@ const NAMES = {
   replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
   moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
   checklist: 'check-square', table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',
-  hideKeyboard: 'keyboard', mention: 'at-sign', comment: 'message-square', send: 'send', edit: 'pencil', add: 'plus', close: 'x', previous: 'chevron-left', next: 'chevron-right',
+  hideKeyboard: 'keyboard', crop: 'crop', flip: 'flip-horizontal', flipVertical: 'flip-vertical', mention: 'at-sign', comment: 'message-square', send: 'send', edit: 'pencil', add: 'plus', close: 'x', previous: 'chevron-left', next: 'chevron-right',
 };
 
 /** What the icon set has no icon for: changing a table. */
 const lines = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const OWN = {
+  rotateLeft: lines('<path d="M3 12a9 9 0 1 1 3 6.700"/><path d="M3 5v7h7"/>'),
+  rotateRight: lines('<path d="M21 12a9 9 0 1 0-3 6.700"/><path d="M21 5v7h-7"/>'),
   textColor: lines('<path d="M6.500 14L12 3l5.500 11M8.500 10h7"/><path d="M4 20h16" stroke-width="3"/>'),
   highlight: lines('<path d="M9 12.500l3.500 3.500M14.500 4.500l5 5-7 6.500H8.500L7 14.500v-4z"/><path d="M4 20.500h16" stroke-width="3"/>'),
   alignJustify: lines('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'),

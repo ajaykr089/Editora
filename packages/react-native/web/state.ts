@@ -94,7 +94,7 @@ export function readState(
   range: Range | null,
   tapped: HTMLElement | null,
   triggers = '',
-): Omit<EditorState, 'image' | 'uploading' | 'comment'> {
+): Omit<EditorState, 'image' | 'crop' | 'uploading' | 'comment'> {
   const start = range && content.contains(range.startContainer) ? firstElement(range) : null;
   const within = (selector: string) => {
     const found = start?.closest(selector);

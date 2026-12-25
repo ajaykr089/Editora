@@ -93,6 +93,73 @@ const figure = (width = 0, align = 'left') =>
 /** Without the looks that go with each element. */
 const plain = (html) => html.replace(/ (style|src|class|height|data-media-type)="[^"]*"/g, '');
 
+/** A picture with a corner each of red, green, blue and yellow, 400 by 200. */
+const flag = (page) =>
+  page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+    const context = canvas.getContext('2d');
+    ['red', 'lime', 'blue', 'yellow'].forEach((color, i) => {
+      context.fillStyle = color;
+      context.fillRect((i % 2) * 200, Math.floor(i / 2) * 100, 200, 100);
+    });
+    return canvas.toDataURL('image/png');
+  });
+async function inPage(browser, run) {
+  const page = await browser.newPage();
+  const result = await page.evaluate(run);
+  await page.close();
+  return result;
+}
+async function photo(browser) {
+  const page = await browser.newPage();
+  const url = await flag(page);
+  await page.close();
+  return figure().replace(PNG, url).replace('alt="cat"', 'alt="flag"');
+}
+/** Pictures of another site: open.test lets the page read them, closed.test does not. */
+async function served(e) {
+  const body = Buffer.from((await flag(e.page)).split(',')[1], 'base64');
+  await e.page.route('http://open.test/**', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body }));
+  await e.page.route('http://closed.test/**', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': 'http://someone-else.test' }, body }));
+}
+async function cropping(e) {
+  if (!(await e.state()).image) await e.page.tap('.editora-content img');
+  await e.run('cropImage');
+  await e.page.waitForSelector('.crop-picture canvas');
+}
+const frameOf = (e) => e.page.evaluate(() => {
+  const { left, top, right, bottom, width, height } = document.querySelector('.rte-ie-crop').getBoundingClientRect();
+  return { left, top, right, bottom, width, height };
+});
+async function drag(e, [x, y], [toX, toY]) {
+  await e.page.mouse.move(x, y);
+  await e.page.mouse.down();
+  await e.page.mouse.move((x + toX) / 2, (y + toY) / 2);
+  await e.page.mouse.move(toX, toY);
+  await e.page.mouse.up();
+  await e.page.waitForTimeout(60);
+}
+async function applied(e) {
+  const before = (await e.messages('imageEdited')).length;
+  await e.run('applyCrop');
+  await e.page.waitForFunction((count) => window.__messages.filter((m) => m.type === 'imageEdited').length > count, before);
+  await e.page.waitForTimeout(60);
+  return (await e.messages('imageEdited')).at(-1);
+}
+/** The colours near the four corners: upper left, upper right, lower left, lower right. */
+const corners = (e, url) =>
+  e.page.evaluate(async (src) => {
+    const image = new Image();
+    await new Promise((resolve) => Object.assign(image, { onload: resolve, src }));
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].map(([x, y]) => {
+      const [r, g, b] = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+      return `${r > 128 ? 'r' : ''}${g > 128 ? 'g' : ''}${b > 128 ? 'b' : ''}`.replace('rg', 'yellow').replace(/^r$/, 'red').replace(/^g$/, 'green').replace(/^b$/, 'blue');
+    }).join(' ');
+  }, url);
+
 const PRIYA = { id: 'u1', label: 'Priya Sharma' };
 /** A mention, as the web editor writes it. */
 const mention = (id = 'u1', name = '@Priya Sharma') =>
@@ -711,7 +778,7 @@ const checks = {
     const e = await open(b, { html: `<p>Above</p>${figure()}<p>Below</p>` });
     await e.page.tap('.editora-content img');
     let { image, focused } = await e.state();
-    assert.deepEqual({ ...image, focused }, { id: null, status: 'ready', progress: 1, url: null, alt: 'cat', caption: '', align: 'left', size: 'full', canMoveUp: true, canMoveDown: true, focused: false });
+    assert.deepEqual({ ...image, focused }, { id: null, status: 'ready', progress: 1, url: null, alt: 'cat', caption: '', align: 'left', size: 'full', canMoveUp: true, canMoveDown: true, replaces: false, canCrop: true, canRestore: false, focused: false });
     const start = plain(await e.html());
     await e.run('updateImage', { size: 'medium' });
     ({ image } = await e.state());
@@ -855,11 +922,263 @@ const checks = {
   async 'replaces a photo and keeps its size and side'(b) {
     const e = await open(b, { html: figure(120, 'right') });
     await e.page.tap('.editora-content img');
-    await e.send({ type: 'replaceImage', url: PNG2, data: null, alt: 'dog' });
+    await e.send({ type: 'holdImage', id: 'r' });
+    assert.deepEqual([(await e.state()).image.replaces, (await e.state()).uploading], [true, 1]);
+    // Something else is selected by the time it is stored.
+    await e.run('deselectImage');
+    await e.send({ type: 'replaceImage', id: 'r', url: PNG2, data: null, alt: 'dog' });
     await e.page.waitForTimeout(150);
+    assert.equal((await e.state()).uploading, 0);
     const html = await e.html();
     assert.ok(html.includes(PNG2));
     assert.match(plain(html), /<figure data-align="right"><img alt="dog" width="120"/);
+    return e;
+  },
+  async 'crops a picture by its corner, and stores it as another'(b) {
+    const e = await open(b, { html: await photo(b) });
+    const start = await e.html();
+    await cropping(e);
+    assert.deepEqual((await e.state()).crop, { status: 'ready', shape: 'free', width: 400, height: 200, changed: false });
+    const { right, bottom, width, height } = await frameOf(e);
+    await drag(e, [right - 2, bottom - 2], [right - 2 - width / 2, bottom - 2 - height / 2]);
+    const { crop } = await e.state();
+    assert.ok(Math.abs(crop.width - 200) < 4 && Math.abs(crop.height - 100) < 4 && crop.changed, JSON.stringify(crop));
+    const { image, id } = await applied(e);
+    assert.deepEqual([image.mimeType, image.fileName, image.uri.endsWith(image.base64)], ['image/png', 'image-edited.png', true]);
+    // The upper left quarter was red.
+    assert.equal(await corners(e, image.uri), 'red red red red');
+    const { image: selected, uploading, crop: closed } = await e.state();
+    assert.deepEqual([selected.id, selected.status, selected.replaces, selected.canCrop, uploading, closed], [id, 'uploading', true, false, 1, null]);
+    // Nothing changes until it is stored.
+    assert.equal(await e.html(), start);
+    await e.send({ type: 'imageProgress', id, progress: 0.5 });
+    assert.equal((await e.state()).image.progress, 0.5);
+    await e.send({ type: 'replaceImage', id, url: PNG2, data: null, alt: null });
+    await e.page.waitForTimeout(150);
+    const html = await e.html();
+    assert.ok(html.includes(PNG2) && html.includes('alt="flag"'));
+    assert.equal((await e.state()).image.canRestore, false);
+    await e.run('undo');
+    assert.equal(await e.html(), start);
+    return e;
+  },
+  async 'turns and mirrors a picture'(b) {
+    for (const [commands, expected, size] of [
+      [['rotateCropRight'], 'blue red yellow green', [200, 400]],
+      [['rotateCropLeft'], 'green yellow red blue', [200, 400]],
+      [['flipCrop'], 'green red yellow blue', [400, 200]],
+      [['flipCropVertical'], 'blue yellow red green', [400, 200]],
+      [['rotateCropRight', 'flipCrop'], 'red blue green yellow', [200, 400]],
+      [['rotateCropRight', 'rotateCropRight'], 'yellow blue green red', [400, 200]],
+    ]) {
+      const e = await open(b, { html: await photo(b) });
+      await cropping(e);
+      for (const name of commands) await e.run(name);
+      const { image } = await applied(e);
+      assert.equal(await corners(e, image.uri), expected, commands.join());
+      assert.deepEqual([image.width, image.height], size);
+      await e.close();
+    }
+    return open(b);
+  },
+  async 'keeps the shape that is chosen, also when the picture is turned'(b) {
+    const e = await open(b, { html: await photo(b) });
+    await cropping(e);
+    const shape = async () => {
+      const { crop } = await e.state();
+      return [crop.shape, Math.round((crop.width / crop.height) * 100) / 100];
+    };
+    await e.run('setCropShape', { shape: '1:1' });
+    assert.deepEqual(await shape(), ['1:1', 1]);
+    await e.run('setCropShape', { shape: '4:3' });
+    assert.deepEqual(await shape(), ['4:3', 1.34]);
+    const { left, top } = await frameOf(e);
+    await drag(e, [left + 2, top + 2], [left + 62, top + 20]);
+    assert.ok(Math.abs((await shape())[1] - 4 / 3) < 0.03);
+    await e.run('rotateCropLeft');
+    const [name, ratio] = await shape();
+    assert.equal(name, '3:4');
+    assert.ok(Math.abs(ratio - 3 / 4) < 0.03);
+    await e.run('setCropShape', { shape: 'original' });
+    assert.deepEqual(await shape(), ['original', 0.5]);
+    return e;
+  },
+  async 'does not let the frame get too small to hold, nor scrolls the text behind it'(b) {
+    const e = await open(b, { html: `${await photo(b)}${'<p>Line</p>'.repeat(60)}` });
+    await cropping(e);
+    const { right, bottom, left, top } = await frameOf(e);
+    await drag(e, [right - 2, bottom - 2], [left + 3, top + 3]);
+    const frame = await frameOf(e);
+    assert.ok(frame.width >= 54 && frame.height >= 54, JSON.stringify(frame));
+    assert.equal(await e.page.evaluate(() => scrollY), 0);
+    // A tap beside it is not one on the text.
+    await e.page.touchscreen.tap(20, 20);
+    assert.ok((await e.state()).crop);
+    assert.equal((await e.state()).focused, false);
+    const hidden = () => e.page.evaluate(() => !!document.querySelector('.editora-content').closest('[aria-hidden="true"]'));
+    assert.equal(await hidden(), true, 'a screen reader does not read the text behind it');
+    await e.run('cancelCrop');
+    assert.equal(await hidden(), false);
+    return e;
+  },
+  async 'leaves a picture alone when cropping is cancelled, or changes nothing'(b) {
+    const e = await open(b, { html: await photo(b) });
+    const start = await e.html();
+    await cropping(e);
+    await e.run('rotateCropLeft');
+    await e.run('cancelCrop');
+    assert.equal((await e.state()).crop, null);
+    assert.ok((await e.state()).image, 'still selected');
+    await e.run('cropImage');
+    await e.page.waitForTimeout(100);
+    for (let i = 0; i < 4; i += 1) await e.run('rotateCropLeft');
+    await e.run('applyCrop');
+    assert.equal((await e.state()).crop, null);
+    assert.equal((await e.messages('imageEdited')).length, 0);
+    assert.equal(await e.html(), start);
+    // Another document, or one that may not be changed, ends it.
+    await cropping(e);
+    await e.send({ type: 'setHTML', html: '<p>New</p>', document: 1 });
+    assert.equal((await e.state()).crop, null);
+    assert.equal(await e.page.locator('.crop-stage').count(), 0);
+    return e;
+  },
+  async 'remembers the picture from before it was cropped, as the web editor does'(b) {
+    const e = await open(b, { html: '<p>One</p>' });
+    await served(e);
+    await e.select(3, 3);
+    await e.run('insertImage', { url: 'http://open.test/a.png', alt: 'flag', width: 120 });
+    const start = await e.html();
+    const crop = async (url) => {
+      await cropping(e);
+      await e.run('rotateCropLeft');
+      const { id } = await applied(e);
+      await e.send({ type: 'replaceImage', id, url, data: null, alt: null });
+      await e.page.waitForTimeout(150);
+      await e.run('deselectImage');
+    };
+    await crop('http://open.test/b.png');
+    await crop('http://open.test/c.png');
+    const html = await e.html();
+    assert.match(html, /src="http:\/\/open\.test\/c\.png"/);
+    // The first one, not the one in between.
+    assert.match(html, /data-original-src="http:\/\/open\.test\/a\.png"/);
+    assert.match(html, /width="120"/);
+    await e.send({ type: 'setHTML', html, document: 1 });
+    await e.page.tap('.editora-content img');
+    assert.equal((await e.state()).image.canRestore, true);
+    await e.run('restoreImage');
+    assert.equal((await e.state()).image.canRestore, false);
+    assert.equal(await e.html(), start);
+    // Another photo has nothing to go back to.
+    await e.run('undo');
+    await e.page.tap('.editora-content img');
+    await e.send({ type: 'holdImage', id: 'r' });
+    await e.send({ type: 'replaceImage', id: 'r', url: PNG2, data: null, alt: 'dog' });
+    await e.page.waitForTimeout(150);
+    assert.doesNotMatch(await e.html(), /data-original-src/);
+    return e;
+  },
+  async 'asks the app for a picture it may show but not read'(b) {
+    const e = await open(b, { html: '<p>One</p><figure class="rte-media"><img src="http://closed.test/a.png" alt="x"></figure>' });
+    await served(e);
+    await e.page.tap('.editora-content img');
+    await e.run('cropImage');
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'pictureNeeded'));
+    assert.equal((await e.state()).crop.status, 'loading');
+    await e.send({ type: 'picture', url: 'http://closed.test/a.png', data: await flag(e.page) });
+    await e.page.waitForTimeout(100);
+    assert.equal((await e.state()).crop.status, 'ready');
+    await e.run('cancelCrop');
+    await e.run('cropImage');
+    await e.page.waitForTimeout(200);
+    await e.send({ type: 'picture', url: 'http://closed.test/a.png', data: null });
+    assert.equal((await e.state()).crop.status, 'failed');
+    await e.run('cancelCrop');
+    e.errors.length = 0;
+    return e;
+  },
+  async 'changes the picture that was cropped, whatever happens meanwhile'(b) {
+    const e = await open(b, { html: `${await photo(b)}<p>Text</p>${figure()}` });
+    await cropping(e);
+    await e.run('rotateCropLeft');
+    const { id } = await applied(e);
+    await e.run('deselectImage');
+    await e.cell('Text', 4);
+    await e.page.keyboard.type(' more');
+    await e.run('undo');
+    assert.equal((await e.state()).uploading, 1);
+    await e.page.tap('.editora-content figure:last-of-type img');
+    assert.equal((await e.state()).image.replaces, false);
+    await e.send({ type: 'replaceImage', id, url: PNG2, data: null, alt: null });
+    await e.page.waitForTimeout(150);
+    assert.deepEqual(await e.page.evaluate((url) => [...document.querySelectorAll('.editora-content img')].map((i) => i.getAttribute('src') === url), PNG2), [true, false]);
+    // Deleted while it is on its way: the app hears that it need not go on.
+    await cropping(e);
+    await e.run('rotateCropLeft');
+    const next = await applied(e);
+    await e.run('removeImage');
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, next.id);
+    assert.equal((await e.state()).uploading, 0);
+    // So does one the user calls off.
+    await cropping(e);
+    await e.run('rotateCropLeft');
+    const last = await applied(e);
+    await e.send({ type: 'imageFailed', id: last.id });
+    assert.deepEqual([(await e.state()).image.status, (await e.state()).uploading], ['failed', 0]);
+    await e.run('cancelImageChange');
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, last.id);
+    assert.equal((await e.state()).image.status, 'ready');
+    return e;
+  },
+  async 'tracks a cropped picture, and gives the old one back'(b) {
+    const e = await open(b, { ...TRACKED, html: `<p>Above</p>${await photo(b)}<p>Below</p>` });
+    const start = await e.html();
+    const crop = async () => {
+      await cropping(e);
+      await e.run('rotateCropLeft');
+      const { id } = await applied(e);
+      await e.send({ type: 'replaceImage', id, url: PNG2, data: null, alt: null });
+      await e.page.waitForTimeout(150);
+    };
+    await crop();
+    assert.ok((await e.state()).changeCount > 0);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), start);
+    await crop();
+    await e.run('acceptAllChanges');
+    const html = await e.html();
+    assert.ok(html.includes(PNG2));
+    assert.equal(html.match(/<img/g).length, 1);
+    return e;
+  },
+  async 'crops where the picture is when the editor is taller than the screen'(b) {
+    const e = await open(b, { autoHeight: true, html: `${'<p>Line</p>'.repeat(40)}${await photo(b)}${'<p>Line</p>'.repeat(40)}` });
+    await e.page.setViewportSize({ width: 390, height: 4000 });
+    await e.page.evaluate(() => Object.defineProperty(window.screen, 'height', { value: 800, configurable: true }));
+    const middle = await e.page.evaluate(() => {
+      const { top, bottom } = document.querySelector('.editora-content img').getBoundingClientRect();
+      return (top + bottom) / 2;
+    });
+    await cropping(e);
+    const stage = await e.page.locator('.crop-stage').boundingBox();
+    assert.equal(Math.round(stage.height), 480);
+    assert.ok(Math.abs(stage.y + stage.height / 2 - middle) < 2, `${stage.y} for ${middle}`);
+    return e;
+  },
+  async 'crops a very large photo within what a phone can hold'(b) {
+    const big = await inPage(b, () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 6000, height: 3000 });
+      canvas.getContext('2d').fillStyle = 'red';
+      canvas.getContext('2d').fillRect(0, 0, 6000, 3000);
+      return canvas.toDataURL('image/jpeg', 0.5);
+    });
+    const e = await open(b, { html: figure().replace(PNG, big) });
+    await cropping(e);
+    await e.run('rotateCropLeft');
+    const { image } = await applied(e);
+    assert.deepEqual([image.width, image.height, image.mimeType], [2048, 4096, 'image/jpeg']);
+    assert.equal(await corners(e, image.uri), 'red red red red');
     return e;
   },
   async 'gives a picture in a line of text a place of its own when it is aligned'(b) {

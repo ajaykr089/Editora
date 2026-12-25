@@ -6,6 +6,7 @@ import {
   scriptFor,
   type AlignValue,
   type ColorValue,
+  type CropShapeValue,
   type EditorCommand,
   type CommandValue,
   type EditorState,
@@ -63,7 +64,6 @@ export class EditorController {
   private images = new ImageUploads({
     send: (message) => this.send(message),
     error: (message) => this.callbacks.onError?.(message),
-    changed: () => this.notify(),
   });
   private mentions = new MentionSearch({
     changed: () => this.notify(),
@@ -115,6 +115,7 @@ export class EditorController {
   run(name: 'insertTable', value: TableValue): void;
   run(name: 'setTextColor' | 'setHighlight', value: ColorValue): void;
   run(name: 'align', value: AlignValue): void;
+  run(name: 'setCropShape', value: CropShapeValue): void;
   run(name: PlainCommand): void;
   run(name: EditorCommand, value?: CommandValue): void {
     this.send({ type: 'command', name, value });
@@ -148,8 +149,6 @@ export class EditorController {
   }
 
   hasImages = (): boolean => !!this.images.options;
-  /** How far the photo that replaces the selected one is, or null. */
-  getReplacing = (): number | null => this.images.replacing;
 
   /** @internal */
   setMentions(options: MentionOptions | undefined): void {
@@ -253,7 +252,7 @@ export class EditorController {
     this.images.stop();
     this.mentions.update(null);
     if (this.state.focused || this.state.image || this.state.uploading) {
-      this.state = { ...this.state, focused: false, image: null, mention: null, comment: null, uploading: 0 };
+      this.state = { ...this.state, focused: false, image: null, crop: null, mention: null, comment: null, uploading: 0 };
       this.notify();
     }
     this.replies.forEach(({ reject, timer }) => {
@@ -325,6 +324,12 @@ export class EditorController {
       case 'imagePasted':
         // Without `images`, the app has nowhere to keep one.
         if (this.hasImages()) this.images.start([message.image]);
+        break;
+      case 'imageEdited':
+        this.images.edited(message.id, message.image);
+        break;
+      case 'pictureNeeded':
+        void this.images.read(message.url);
         break;
       case 'link':
         this.callbacks.onLinkPress?.(message.url);

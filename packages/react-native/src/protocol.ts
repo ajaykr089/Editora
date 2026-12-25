@@ -37,6 +37,19 @@ export type EditorCommand =
   | 'moveImageUp'
   | 'moveImageDown'
   | 'deselectImage'
+  /** Opens the selected picture for cropping and turning: `state.crop`. The `Crop` commands are for the one that is open. */
+  | 'cropImage'
+  /** Back to the picture as it was before it was cropped: `state.image.canRestore`. */
+  | 'restoreImage'
+  /** Keeps the picture as it is while another, or a cropped one, is being stored in its place. */
+  | 'cancelImageChange'
+  | 'setCropShape'
+  | 'rotateCropLeft'
+  | 'rotateCropRight'
+  | 'flipCrop'
+  | 'flipCropVertical'
+  | 'applyCrop'
+  | 'cancelCrop'
   | 'insertTable'
   | 'addRowAbove'
   | 'addRowBelow'
@@ -67,7 +80,7 @@ export type EditorCommand =
   | 'rejectAllChanges';
 
 /** The commands that need nothing more said. */
-export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align'>;
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
 
 export interface LinkValue {
   url: string;
@@ -101,7 +114,7 @@ export interface ImageUpdate {
 
 /** The picture the user tapped. */
 export interface ImageState {
-  /** Of a photo that is not stored yet: for `editor.retryImage(id)`. */
+  /** Of a photo that is not stored yet, or whose replacement is not: for `editor.retryImage(id)`. */
   id: string | null;
   status: 'ready' | 'uploading' | 'failed';
   /** From 0 to 1. */
@@ -115,6 +128,29 @@ export interface ImageState {
   size: ImageSize | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  /** The picture is in the document, and what is being stored is to take its place. */
+  replaces: boolean;
+  /** Not a GIF: it would stop moving. */
+  canCrop: boolean;
+  /** It was cropped, and the picture it was before is still where it was stored. */
+  canRestore: boolean;
+}
+
+export type CropShape = 'free' | 'original' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
+
+export interface CropShapeValue {
+  shape: CropShape;
+}
+
+/** The picture that is open for cropping. */
+export interface CropState {
+  /** `failed` when the picture could not be opened. */
+  status: 'loading' | 'ready' | 'saving' | 'failed';
+  shape: CropShape;
+  /** What the picture will measure, in pixels. */
+  width: number;
+  height: number;
+  changed: boolean;
 }
 
 export interface ColorValue {
@@ -219,13 +255,15 @@ export interface EditorState {
   change: TrackedChange | null;
   /** The picture that is selected. */
   image: ImageState | null;
+  /** While the selected picture is being cropped. */
+  crop: CropState | null;
   /** The table the caret is in. */
   table: TableState | null;
   /** The mention being typed before the caret. */
   mention: MentionQuery | null;
   /** The id of the comment on the text the caret is in. */
   comment: string | null;
-  /** How many photos are being stored. Wait for 0 before you close the editor: they are not in the HTML yet. */
+  /** How many photos are being stored, cropped ones too. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
 
@@ -250,6 +288,7 @@ export const INITIAL_STATE: EditorState = {
   changeCount: 0,
   change: null,
   image: null,
+  crop: null,
   table: null,
   mention: null,
   comment: null,
@@ -288,7 +327,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue;
+export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }
@@ -299,7 +338,11 @@ export type ToPage =
   | { type: 'imageProgress'; id: string; progress: number }
   | { type: 'imageDone'; id: string; url: string | null; alt: string }
   | { type: 'imageFailed'; id: string }
-  | { type: 'replaceImage'; url: string | null; data: string | null; alt: string }
+  /** A photo is on its way to take the place of the selected one, whatever is selected by then. */
+  | { type: 'holdImage'; id: string }
+  /** `alt` is null for the same picture cropped: what it shows is still the same. */
+  | { type: 'replaceImage'; id: string; url: string | null; data: string | null; alt: string | null }
+  | { type: 'picture'; url: string; data: string | null }
   | { type: 'configure'; options: Partial<PageOptions> }
   /** Which comments the app has. The document has to follow it in those in `set`, as a step for Undo when `record` is set. */
   | {
@@ -335,6 +378,10 @@ export type FromPage =
   | { type: 'commentAdded'; id: string; placed: boolean }
   | { type: 'imageCancelled'; id: string }
   | { type: 'imagePasted'; image: PickedImage }
+  /** The cropped picture, to be stored. */
+  | { type: 'imageEdited'; id: string; image: PickedImage }
+  /** The page may show this one but not read it. */
+  | { type: 'pictureNeeded'; url: string }
   | { type: 'error'; message: string };
 
 export function parseFromPage(data: unknown): FromPage | null {

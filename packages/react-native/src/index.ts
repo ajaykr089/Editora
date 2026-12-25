@@ -9,6 +9,7 @@ export {
   type EditoraToolbarProps,
   type BarColors,
   type ColorChoice,
+  type CropLabels,
   type CustomToolbarItem,
   type ImageLabels,
   type MentionLabels,
@@ -25,4 +26,4 @@ export type { CommentOptions, CommentPanel, CommentReply, Comments, CommentsChan
 export { filterMentions } from './mentions';
 export type { MentionItem, MentionOptions, MentionSearchContext, MentionSuggestions } from './mentions';
 export type { EditorController, EditorCallbacks } from './controller';
-export type { AlignValue, BlockType, ColorValue, EditorCommand, EditorState, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange } from './protocol';
+export type { AlignValue, BlockType, ColorValue, CropShape, CropShapeValue, CropState, EditorCommand, EditorState, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange } from './protocol';

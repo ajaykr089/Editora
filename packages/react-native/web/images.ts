@@ -4,8 +4,11 @@ import {
 import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMedia';
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { caretOfDeletion } from './deletion';
+import { typeOf } from './crop';
 import type { FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, NewImage } from '../src/protocol';
 
+/** Where a cropped picture came from: the web editor's name for it, and it goes back to it in the same way. */
+const ORIGINAL = 'data-original-src';
 /** The editor leaves elements with it out of the HTML it reports. */
 const PENDING = 'data-rte-media-pending';
 const SHARE: Record<Exclude<ImageSize, 'full'>, number> = { small: 1 / 3, medium: 1 / 2, large: 3 / 4 };
@@ -23,6 +26,14 @@ interface Pending {
   /** The document without what is still uploading, before and after the paragraph was split for it. */
   before: string;
   after: string;
+}
+
+/** A picture of the document that another is to take the place of. */
+interface Held {
+  image: HTMLImageElement;
+  src: string;
+  progress: number;
+  failed: boolean;
 }
 
 export function checkImageUrl(url: string): void {
@@ -72,6 +83,8 @@ async function addressOf(source: string | null): Promise<string> {
 export class Images {
   private selected: HTMLElement | null = null;
   private pending = new Map<string, Pending>();
+  private held = new Map<string, Held>();
+  private nextEdit = 1;
   private stepping = false;
   private frame = document.createElement('div');
   private handle = document.createElement('div');
@@ -103,7 +116,7 @@ export class Images {
   }
 
   get uploading(): number {
-    return [...this.pending.values()].filter(({ failed }) => !failed).length;
+    return [...this.pending.values(), ...this.held.values()].filter(({ failed }) => !failed).length;
   }
 
   /** After the document was replaced, or rebuilt by Undo. */
@@ -126,8 +139,21 @@ export class Images {
       this.pending.delete(id);
       this.hooks.post({ type: 'imageCancelled', id });
     });
+    this.held.forEach((entry, id) => {
+      if (this.content.contains(entry.image)) return;
+      // Undo and Redo rebuild the document: the same picture is another element now.
+      const taken = [...this.held.values()].map(({ image }) => image);
+      const same = [...this.content.querySelectorAll('img')].find((image) => image.getAttribute('src') === entry.src && !taken.includes(image));
+      if (same) entry.image = same;
+      else if (!this.stepping) this.letGo(id);
+    });
     if (this.selected && !this.content.contains(this.selected)) this.selected = null;
     this.draw();
+  }
+
+  /** Another document: what was on its way was for the one before. */
+  forget(): void {
+    [...this.held.keys()].forEach((id) => this.letGo(id));
   }
 
   /** Undo and Redo go to a document from before or after an upload began. It goes on all the same. */
@@ -169,7 +195,8 @@ export class Images {
     if (!selected) return null;
     const id = selected.getAttribute(PENDING);
     const pending = id ? this.pending.get(id) : undefined;
-    const base = { canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1) };
+    const change = this.heldFor(selected);
+    const base = { canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), replaces: !!change, canCrop: false, canRestore: false };
     if (id && pending) {
       return { ...base, id, status: pending.failed ? 'failed' : 'uploading', progress: pending.progress, url: null, alt: '', caption: '', align: 'left', size: null };
     }
@@ -178,9 +205,11 @@ export class Images {
     const src = image.getAttribute('src') ?? '';
     return {
       ...base,
-      id: null,
-      status: 'ready',
-      progress: 1,
+      id: change?.[0] ?? null,
+      status: !change ? 'ready' : change[1].failed ? 'failed' : 'uploading',
+      progress: change?.[1].progress ?? 1,
+      canCrop: !change && typeOf(src) !== 'image/gif',
+      canRestore: !change && image.hasAttribute(ORIGINAL),
       // The state is sent often: not with a whole photo in it.
       url: src.startsWith('data:') ? null : src,
       alt: image.alt,
@@ -214,7 +243,7 @@ export class Images {
     if (url !== undefined) checkImageUrl(url);
     const before = this.content.innerHTML;
     if (align || caption) this.asBlock(image);
-    if (url !== undefined) image.src = url;
+    if (url !== undefined) this.setSource(image, url, null);
     if (alt !== undefined) image.alt = alt;
     if (align) setAlign(image, align);
     if (size) setWidth(image, size === 'full' ? null : this.content.clientWidth * SHARE[size]);
@@ -227,13 +256,82 @@ export class Images {
     this.hooks.changed();
   }
 
-  /** Another photo in place of the selected one, which keeps its size, its side and its caption. */
-  async replace(url: string | null, data: string | null, alt: string): Promise<void> {
-    const image = this.selected;
-    const src = await addressOf(url ?? data);
-    await loaded(src).catch(() => null);
-    if (!image || image !== this.selected) return;
-    this.update({ url: src, alt });
+  /** The selected picture, when it is one that can be changed. */
+  get picture(): HTMLImageElement | null {
+    return this.selected instanceof HTMLImageElement ? this.selected : null;
+  }
+
+  /** Something is on its way to take the place of the selected picture. It does, whatever is selected by then. */
+  hold(id = `edit-${this.nextEdit++}`): string {
+    const image = this.picture;
+    if (!image) {
+      this.hooks.post({ type: 'imageCancelled', id });
+      return id;
+    }
+    const before = this.heldFor(image);
+    if (before) this.letGo(before[0]);
+    this.held.set(id, { image, src: image.getAttribute('src') ?? '', progress: 0, failed: false });
+    this.hooks.changed();
+    return id;
+  }
+
+  /** The other photo is stored. It keeps the size, the side and the caption. `alt` is null when it is the same one, cropped. */
+  async replace(id: string, url: string | null, data: string | null, alt: string | null): Promise<void> {
+    if (!this.held.has(id)) return;
+    try {
+      const src = await addressOf(url ?? data);
+      await Promise.race([loaded(src).catch(() => null), new Promise((resolve) => setTimeout(resolve, 5000))]);
+      const entry = this.held.get(id);
+      if (!entry || !this.content.contains(entry.image)) return;
+      const { image } = entry;
+      const original = image.getAttribute(ORIGINAL) ?? image.getAttribute('src')!;
+      const before = this.content.innerHTML;
+      this.setSource(image, src, alt === null && !original.startsWith('data:') ? original : null);
+      if (alt !== null) image.alt = alt;
+      this.hooks.record(before);
+    } finally {
+      this.held.delete(id);
+      this.tidy();
+      this.hooks.changed();
+    }
+  }
+
+  /** The picture as it was before it was cropped. */
+  restore(): void {
+    const image = this.picture;
+    const original = image?.getAttribute(ORIGINAL);
+    if (!image || !original || this.heldFor(image)) return;
+    checkImageUrl(original);
+    const before = this.content.innerHTML;
+    this.setSource(image, original, null);
+    this.hooks.record(before);
+    this.tidy();
+    this.hooks.changed();
+  }
+
+  /** The selected picture stays as it is. */
+  cancelChange(): void {
+    const change = this.selected && this.heldFor(this.selected);
+    if (change) this.letGo(change[0]);
+  }
+
+  private heldFor(image: HTMLElement): [string, Held] | undefined {
+    return [...this.held].find(([, entry]) => entry.image === image);
+  }
+
+  private letGo(id: string): void {
+    this.held.delete(id);
+    this.hooks.post({ type: 'imageCancelled', id });
+    this.hooks.changed();
+  }
+
+  /** The width stays, and the height follows the shape of the new picture. */
+  private setSource(image: HTMLImageElement, src: string, original: string | null): void {
+    image.src = src;
+    image.removeAttribute('height');
+    image.style.height = 'auto';
+    if (original) image.setAttribute(ORIGINAL, original);
+    else image.removeAttribute(ORIGINAL);
   }
 
   remove(): void {
@@ -298,6 +396,11 @@ export class Images {
   }
 
   progress(id: string, progress: number): void {
+    const change = this.held.get(id);
+    if (change) {
+      Object.assign(change, { progress, failed: false });
+      this.hooks.changed();
+    }
     const entry = this.pending.get(id);
     if (!entry) return;
     Object.assign(entry, { progress, failed: false });
@@ -306,6 +409,11 @@ export class Images {
   }
 
   fail(id: string): void {
+    const change = this.held.get(id);
+    if (change) {
+      change.failed = true;
+      this.hooks.changed();
+    }
     const entry = this.pending.get(id);
     if (!entry) return;
     entry.failed = true;

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EditoraComments, type CommentLabels } from './commentPanel';
 import type { EditorController } from './controller';
 import type { ICONS } from './icons.generated';
 import type { MentionItem } from './mentions';
-import type { EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
-import { Avatar, Bar, Button, textStyle, useColors, type BarColors, type BarProps } from './ui';
+import type { CropShape, CropState, EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
+import { Avatar, Bar, Button, useColors, type BarColors, type BarProps } from './ui';
 import { useEditorState } from './useEditora';
 
 export type { BarColors } from './ui';
@@ -154,6 +154,12 @@ export interface ImageLabels {
   uploading: (percent: number) => string;
   failed: string;
   retry: string;
+  /** Opens cropping and turning. */
+  crop: string;
+  /** Back to the picture before it was cropped. */
+  restore: string;
+  /** Leaves the picture as it is, while another is being stored in its place. */
+  keepOld: string;
 }
 
 const IMAGE_LABELS: ImageLabels = {
@@ -176,14 +182,103 @@ const IMAGE_LABELS: ImageLabels = {
   uploading: (percent) => `Uploading ${percent}%`,
   failed: 'Not uploaded',
   retry: 'Try again',
+  crop: 'Crop and rotate',
+  restore: 'Original picture',
+  keepOld: 'Keep the old picture',
 };
+
+export interface CropLabels {
+  cancelCrop: string;
+  applyCrop: string;
+  rotateLeft: string;
+  rotateRight: string;
+  flip: string;
+  flipVertical: string;
+  /** Any shape. */
+  shapeFree: string;
+  /** The shape the picture has. */
+  shapeOriginal: string;
+  shapeSquare: string;
+  /** For a screen reader, of a shape such as 4:3. */
+  shape: (ratio: string) => string;
+  /** For a screen reader, after each change. */
+  cropSize: (width: number, height: number) => string;
+  openingPicture: string;
+  savingPicture: string;
+  pictureNotOpened: string;
+}
+
+const CROP_LABELS: CropLabels = {
+  cancelCrop: 'Cancel cropping',
+  applyCrop: 'Done',
+  rotateLeft: 'Rotate left',
+  rotateRight: 'Rotate right',
+  flip: 'Flip',
+  flipVertical: 'Flip upside down',
+  shapeFree: 'Free',
+  shapeOriginal: 'Original',
+  shapeSquare: 'Square',
+  shape: (ratio) => `Shape ${ratio}`,
+  cropSize: (width, height) => `${width} by ${height} pixels`,
+  openingPicture: 'Opening the picture…',
+  savingPicture: 'Saving…',
+  pictureNotOpened: 'The picture could not be opened.',
+};
+
+const SHAPES: CropShape[] = ['free', 'original', '1:1', '4:3', '3:4', '16:9', '9:16'];
+
+/** Stands in for the toolbar while a picture is being cropped, which happens over the text. */
+function CropBar({ editor, crop, colors, labels }: { editor: EditorController; crop: CropState; colors: BarColors; labels?: Partial<CropLabels> }) {
+  const text = { ...CROP_LABELS, ...labels };
+  const { status, shape, width, height } = crop;
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      editor.run('cancelCrop');
+      return true;
+    });
+    return () => back.remove();
+  }, [editor]);
+  const size = text.cropSize(width, height);
+  useEffect(() => {
+    if (status !== 'ready') return undefined;
+    // Not for every step of a drag.
+    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(size), 600);
+    return () => clearTimeout(timer);
+  }, [status, size]);
+  const names: Partial<Record<CropShape, string>> = { free: text.shapeFree, original: text.shapeOriginal, '1:1': text.shapeSquare };
+
+  return (
+    <Bar colors={colors}>
+      <Button label={text.cancelCrop} icon="close" colors={colors} onPress={() => editor.run('cancelCrop')} />
+      {status === 'ready' ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+          <Button label={text.rotateLeft} icon="rotateLeft" colors={colors} onPress={() => editor.run('rotateCropLeft')} />
+          <Button label={text.rotateRight} icon="rotateRight" colors={colors} onPress={() => editor.run('rotateCropRight')} />
+          <Button label={text.flip} icon="flip" colors={colors} onPress={() => editor.run('flipCrop')} />
+          <Button label={text.flipVertical} icon="flipVertical" colors={colors} onPress={() => editor.run('flipCropVertical')} />
+          {SHAPES.map((name) => (
+            <Button key={name} label={names[name] ?? text.shape(name)} colors={colors} active={shape === name} onPress={() => editor.run('setCropShape', { shape: name })}>
+              {names[name] ?? name}
+            </Button>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={styles.summary} accessible accessibilityLiveRegion="polite">
+          <Text style={{ color: colors.text }} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+            {status === 'loading' ? text.openingPicture : status === 'saving' ? text.savingPicture : text.pictureNotOpened}
+          </Text>
+        </View>
+      )}
+      {status === 'ready' ? <Button label={text.applyCrop} colors={colors} active onPress={() => editor.run('applyCrop')}>{text.applyCrop}</Button> : null}
+    </Bar>
+  );
+}
 
 const SIZES: Array<[ImageSize, string]> = [['small', 'S'], ['medium', 'M'], ['large', 'L'], ['full', 'Full']];
 
 /** Stands in for the toolbar while a picture is selected. */
 function ImageBar({ editor, image, colors, labels }: { editor: EditorController; image: ImageState; colors: BarColors; labels?: Partial<ImageLabels> }) {
   const text = { ...IMAGE_LABELS, ...labels };
-  const replacing = useSyncExternalStore(editor.subscribe, editor.getReplacing, editor.getReplacing);
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   const [writing, setWriting] = useState<'alt' | 'caption' | null>(null);
   const [value, setValue] = useState('');
@@ -199,7 +294,11 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
           </Text>
         </View>
         {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryImage(id)}>{text.retry}</Button> : null}
-        <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
+        {image.replaces ? (
+          <Button label={text.keepOld} icon="close" colors={colors} onPress={() => editor.run('cancelImageChange')} />
+        ) : (
+          <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
+        )}
         <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
       </Bar>
     );
@@ -235,11 +334,8 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
   return (
     <Bar colors={colors}>
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
-        {replacing !== null ? (
-          <Text style={[textStyle, { color: colors.mutedText, paddingHorizontal: 10 }]} maxFontSizeMultiplier={1.4}>{text.uploading(Math.round(replacing * 100))}</Text>
-        ) : canPick ? (
-          <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceImage()} />
-        ) : null}
+        {canPick && image.canCrop ? <Button label={text.crop} icon="crop" colors={colors} onPress={() => editor.run('cropImage')} /> : null}
+        {canPick ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceImage()} /> : null}
         {SIZES.map(([size, short]) => (
           <Button key={size} label={text[size]} colors={colors} active={image.size === size} onPress={() => editor.run('updateImage', { size })}>{short}</Button>
         ))}
@@ -250,6 +346,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
         <Button label={text.alignRight} icon="alignRight" colors={colors} active={image.align === 'right'} onPress={() => editor.run('updateImage', { align: 'right' })} />
         <Button label={text.moveUp} icon="moveUp" colors={colors} disabled={!image.canMoveUp} onPress={() => editor.run('moveImageUp')} />
         <Button label={text.moveDown} icon="moveDown" colors={colors} disabled={!image.canMoveDown} onPress={() => editor.run('moveImageDown')} />
+        {image.canRestore ? <Button label={text.restore} colors={colors} onPress={() => editor.run('restoreImage')}>{text.restore}</Button> : null}
       </ScrollView>
       <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
       <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
@@ -572,7 +669,7 @@ export interface EditoraToolbarProps extends BarProps {
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels & TableLabels & StyleLabels & MentionLabels & CommentLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & CropLabels & TableLabels & StyleLabels & MentionLabels & CommentLabels>;
   /** A row of your own in the list of who can be mentioned. */
   renderMention?: (item: MentionItem) => ReactNode;
   /** The colours to choose from, in place of the ones there are. */
@@ -624,6 +721,7 @@ function Tools({
   if (commenting) return null;
   if (panel === 'insertTable' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={close} />;
   if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
+  if (state.crop) return <CropBar editor={editor} crop={state.crop} colors={colors} labels={labels} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
 
   if (panel === 'textColor' || panel === 'highlight') {
@@ -776,13 +874,14 @@ export interface EditoraReviewBarProps extends BarProps {
 
 /** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none, while a mention is typed, or while comments are open. */
 export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ownColors }: EditoraReviewBarProps) {
-  const { changeCount, change } = useEditorState(editor);
+  const { changeCount, change, crop } = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...REVIEW_LABELS, ...labels };
   const mentioning = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   // While someone is chosen, the list needs the room: a phone with its keyboard open shows a few lines.
-  if (!changeCount || mentioning || commenting) return null;
+  // Accepting is not what finishes a crop.
+  if (!changeCount || mentioning || commenting || crop) return null;
   return (
     <Bar colors={colors}>
       <Button label={text.previous} icon="previous" colors={colors} onPress={() => editor.run('previousChange')} />

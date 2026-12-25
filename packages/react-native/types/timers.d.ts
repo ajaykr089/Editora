@@ -10,3 +10,13 @@ declare class AbortController {
   readonly signal: AbortSignal;
   abort(): void;
 }
+interface Blob {
+  readonly type: string;
+}
+declare class FileReader {
+  result: unknown;
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  readAsDataURL(blob: Blob): void;
+}
+declare function fetch(url: string): Promise<{ ok: boolean; status: number; blob(): Promise<Blob> }>;
