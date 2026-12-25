@@ -113,7 +113,8 @@ export function readState(
     empty: isStructurallyEmpty(content),
     // These also know what the next typed letter will be, which the document does not show yet.
     bold: hasFormat('bold') && !(((block && block.tagName !== 'PRE') || within('th')) && !within('strong, b')),
-    italic: hasFormat('italic'),
+    // A quote is drawn so.
+    italic: hasFormat('italic') && !(within('blockquote') && !within('em, i, [style*=\"italic\"]')),
     underline: hasFormat('underline'),
     strikethrough: hasFormat('strikethrough'),
     block: (block && BLOCKS[block.tagName]) || 'paragraph',

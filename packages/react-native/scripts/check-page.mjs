@@ -1447,6 +1447,46 @@ const checks = {
     assert.equal(sorted(await e.html()), sorted(file));
     return e;
   },
+  async 'keeps a recording out of bold text, and a quote does not light Italic'(b) {
+    for (const [html, expected] of [
+      ['<ol><li>Two words</li></ol>', '<ol><li>Two# words</li></ol>'],
+      ['<ol><li><b>Two words</b></li></ol>', '<ol><li><b>Two</b>#<b> words</b></li></ol>'],
+      ['<blockquote><p>Two <i>words</i></p></blockquote>', '<blockquote><p>Two</p>#<p>&nbsp;<i>words</i></p></blockquote>'],
+    ]) {
+      const e = await open(b);
+      await movies(e);
+      await e.send({ type: 'setHTML', html, document: 1 });
+      await e.cell('Two', 3);
+      await e.send({ type: 'addImages', images: [{ id: 'r', kind: 'audio', preview: null }] });
+      await e.send({ type: 'imageDone', id: 'r', url: 'http://movies.test/a.m4a', alt: '' });
+      await e.page.waitForTimeout(80);
+      assert.equal((await e.html()).replace(/<figure.*<\/figure>/, '#').replace('<p> ', '<p>&nbsp;'), expected);
+      const caret = () => e.page.evaluate(() => {
+        const { anchorNode, anchorOffset } = getSelection();
+        const range = document.createRange();
+        range.setStart(document.querySelector('.editora-content'), 0);
+        range.setEnd(anchorNode, anchorOffset);
+        return range.toString().trimStart();
+      });
+      assert.equal(await caret(), 'Two');
+      await e.page.tap('.editora-content figure', { position: { x: 4, y: 4 } });
+      await e.until(({ media }) => media);
+      await e.run('removeMedia');
+      assert.equal(await caret(), 'Two');
+      await e.run('undo');
+      await e.run('undo');
+      assert.equal(await e.html(), html);
+      if (html.includes('quote')) {
+        await e.cell('Two', 1);
+        assert.equal((await e.until(({ blockquote }) => blockquote)).italic, false);
+        await e.cell('words', 1);
+        await e.until(({ italic }) => italic);
+        return e;
+      }
+      assert.deepEqual(e.errors, []);
+      await e.close();
+    }
+  },
   async 'suggests another video or file as one change'(b) {
     const start = `<p>One</p><figure class="rte-media" data-align="left" style="display: table; max-width: 100%; margin: 1em auto 1em 0px;"><video src="${MOVIE}" controls="" width="160" height="90"></video></figure><p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p><p>Two</p>`;
     const e = await open(b, { trackChanges: { author: 'You', enabled: true } });

@@ -40,6 +40,13 @@ interface Held {
   failed: boolean;
 }
 
+/** What is next to an element: a block, or the text of the list item or cell that holds both. */
+function beside(element: Element, side: 'nextSibling' | 'previousSibling'): Node | null {
+  let node = element[side];
+  while (node && !(node instanceof Element) && !node.textContent) node = node[side];
+  return node;
+}
+
 export function checkImageUrl(url: string): void {
   // What the editor keeps when the document is loaded again.
   if (!/^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|avif);)/i.test(url)) throw new Error('A picture needs an https: address, or a data:image one.');
@@ -559,11 +566,13 @@ export class Images {
       const before = this.content.innerHTML;
       const whole = this.wholeOf(selected);
       const parent = whole.parentElement!;
-      const next = whole.nextElementSibling ?? whole.previousElementSibling;
+      const after = beside(whole, 'nextSibling');
+      const next = after ?? beside(whole, 'previousSibling');
       whole.remove();
       if (!this.content.firstElementChild) this.content.innerHTML = '<p><br></p>';
       else if (parent !== this.content && isEmptyParagraph(parent)) parent.innerHTML = '<br>';
-      this.caretIn(next && this.content.contains(next) ? next : this.content.firstElementChild!);
+      if (next && this.content.contains(next)) this.caretIn(next, !after);
+      else this.caretIn(parent === this.content ? this.content.firstElementChild! : parent);
       this.hooks.record(before);
     }
     this.draw();
@@ -761,13 +770,14 @@ export class Images {
     }
     this.selected = null;
     const next = insertBlocks(range, this.content, figures);
-    if (next) this.caretIn(next);
+    const after = next ?? beside(figures.at(-1)!, 'nextSibling');
+    if (after) this.caretIn(after);
   }
 
-  private caretIn(block: Element): void {
+  private caretIn(node: Node, atEnd = false): void {
     const range = document.createRange();
-    range.setStart(block, 0);
-    range.collapse(true);
+    range.selectNodeContents(node);
+    range.collapse(!atEnd);
     const selection = document.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
