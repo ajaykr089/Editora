@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)(process.argv[2] ? resolve(pr
 const NAMES = {
   undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline', strikethrough: 'strikethrough',
   heading1: 'heading-1', heading2: 'heading-2', heading3: 'heading-3', bulletList: 'list-unordered', orderedList: 'list-ordered',
-  indent: 'indent', outdent: 'outdent', blockquote: 'quote', link: 'link', image: 'image', video: 'video', file: 'paperclip', play: 'play', open: 'external-link', trackChanges: 'pencil',
+  indent: 'indent', outdent: 'outdent', blockquote: 'quote', link: 'link', image: 'image', video: 'video', audio: 'mic', pause: 'pause', file: 'paperclip', play: 'play', open: 'external-link', trackChanges: 'pencil',
   replace: 'refresh-cw', alignLeft: 'align-left', alignCenter: 'align-center', alignRight: 'align-right',
   moveUp: 'arrow-up', moveDown: 'arrow-down', remove: 'trash', done: 'check',
   checklist: 'check-square', table: 'table', nextCell: 'arrow-right', previousCell: 'arrow-left',

@@ -81,6 +81,7 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
 | `images` | `{ pick, upload }`: see Photos. |
 | `videos` | `{ pick, upload }`, or `{}` for YouTube and Vimeo only: see Videos and files. |
+| `audio` | `{ record, pick, upload }`: see Recordings. |
 | `files` | `{ pick, upload }`: see Videos and files. |
 | `mentions` | `{ items }` or `{ search }`: see Mentions. |
 | `comments` | `{ currentUser, initialThreads, onChange }`: see Comments. |
@@ -103,7 +104,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertFile`, `updateMedia`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertAudio`, `insertFile`, `updateMedia`, `cancelMediaChange`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -192,11 +193,11 @@ const editor = useEditora({
 
 `upload` is needed for both: they are too large for the document. Refuse in it what you do not want, such as a video over 100 MB, by throwing an error: the user sees that it was not uploaded, and `onError` gets the message. Your `upload` gets the file as the user picked it: a video can still hold the place it was filmed at, so take that out on your server if it should not be shared. An iPhone plays a video only from a server that answers range requests, as storage services do.
 
-**Videos** are shown in the text with a button on them; **Play** opens the selected one over the text. The rest is as for a picture: size, side, caption, description, up, down and delete.
+**Videos** are shown in the text with a button on them; **Play** opens the selected one over the text. The rest is as for a picture: replace, size, side, caption, description, up, down and delete. **Replace** takes another video from the phone or by its link; the old one stays until the new one is stored.
 
 The video button also takes a link to YouTube, to Vimeo or to a video file. YouTube and Vimeo become their player, as in the web editor. On the phone it is a dark card, because the editor's page loads no other page: a tap on **Open** hands its address to `onLinkPress`. With `videos: {}` there are only links.
 
-**Files** are links in a paragraph of their own, so every program that reads your HTML shows them: `<p><a class="rte-file" href="https://…/report.pdf" data-file-size="2400000" data-file-type="application/pdf">report.pdf</a></p>`. The user can open, rename, move and delete them. Deleting one takes it out of the document, not out of your storage.
+**Files** are links in a paragraph of their own, so every program that reads your HTML shows them: `<p><a class="rte-file" href="https://…/report.pdf" data-file-size="2400000" data-file-type="application/pdf">report.pdf</a></p>`. The user can open, replace, rename, move and delete them. Deleting one takes it out of the document, not out of your storage.
 
 ```ts
 editor.run('insertVideo', { url: 'https://youtu.be/dQw4w9WgXcQ' });
@@ -204,7 +205,53 @@ editor.run('insertVideo', { url: 'https://example.com/cat.mp4', width: 1920, hei
 editor.run('insertFile', { url: 'https://example.com/r.pdf', name: 'Report.pdf', size: 2400000, type: 'application/pdf' });
 ```
 
-`useEditorState(editor).media` is the one that is selected, and `editor.retryUpload(id)` tries one again.
+`useEditorState(editor).media` is the one that is selected, and `editor.retryUpload(id)` tries one again. `editor.replaceMedia()` opens your picker for another one, and `editor.run('updateMedia', { url })` puts the one of that address in its place.
+
+## Recordings
+
+The microphone is your app's: the editor does not choose a library for it. Begin the recording in `record` and return what ends it. The toolbar then shows how long it is, with buttons to pause, to throw it away and to add it to the text, and the user can go on writing meanwhile. With `expo-audio`:
+
+```tsx
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+
+const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+const end = async () => {
+  await recorder.stop();
+  await setAudioModeAsync({ allowsRecording: false }); // or an iPhone plays everything quietly
+};
+const editor = useEditora({
+  audio: {
+    record: async () => {
+      if (!(await requestRecordingPermissionsAsync()).granted) return null;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      return {
+        pause: () => recorder.pause(), // leave out both and there is no button for it
+        resume: () => recorder.record(),
+        cancel: end,
+        stop: async () => {
+          await end();
+          return { uri: recorder.uri!, mimeType: 'audio/mp4', fileName: 'recording.m4a' };
+        },
+      };
+    },
+    upload: async (audio, { onProgress, signal }) => {
+      const { url } = await sendToYourStorage(audio.uri, { onProgress, signal }); // yours
+      return url;
+    },
+  },
+});
+```
+
+Your app has to say why it needs the microphone: `NSMicrophoneUsageDescription` on an iPhone and `RECORD_AUDIO` on Android, which the plugin of `expo-audio` adds. An error you throw goes to `onError`. When the editor is closed, the recording is thrown away.
+
+With `pick`, the user can also choose a recording that is on the phone. A tap on a recording selects it, and **Play** plays it under the text. It has a caption and a description, for people who cannot hear it.
+
+```ts
+editor.recordAudio(); // then editor.recording.pause(), resume(), finish() or cancel()
+editor.run('insertAudio', { url: 'https://example.com/note.m4a' });
+```
 
 ## Tables
 
@@ -345,7 +392,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Comments on a picture, recording sound, and writing together live.
+Comments on a picture, and writing together live.
 
 ## Working on it
 

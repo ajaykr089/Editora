@@ -4,7 +4,7 @@ import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 type Props = Record<string, any> & { children?: ReactNode };
 const flat = (style: any): any => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
 
-export const View = ({ children, testID }: Props) => <div data-testid={testID}>{children}</div>;
+export const View = ({ children, testID, accessibilityLabel }: Props) => <div data-testid={testID} aria-label={accessibilityLabel}>{children}</div>;
 export const ScrollView = ({ children }: Props) => <div>{children}</div>;
 export const Text = ({ children }: Props) => <span>{children}</span>;
 export const Image = ({ source, style }: Props) => <img alt="" src={source.uri} data-tint={flat(style).tintColor} />;

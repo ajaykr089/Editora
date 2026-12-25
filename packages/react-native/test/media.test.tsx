@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from './react-native';
 import { EditoraReviewBar, EditoraToolbar } from '../src/bars';
 import { EditorController } from '../src/controller';
-import type { FileOptions, UploadContext, VideoOptions } from '../src/images';
+import type { AudioOptions, FileOptions, UploadContext, VideoOptions } from '../src/images';
 import { INITIAL_STATE, type EditorState, type MediaState, type ToPage } from '../src/protocol';
 
-function setup(videos?: VideoOptions, files?: FileOptions) {
+function setup(videos?: VideoOptions, files?: FileOptions, audio?: AudioOptions) {
   const editor = new EditorController();
   const sent: ToPage[] = [];
   const onError = vi.fn();
@@ -17,7 +17,7 @@ function setup(videos?: VideoOptions, files?: FileOptions) {
     injectJavaScript: (script) => new Function('window', script)({ __editora: { receive: (message: ToPage) => sent.push(message) } }),
   });
   editor.receive({ type: 'ready' });
-  editor.setMedia(videos, files);
+  editor.setMedia(videos, files, audio);
   const state = (change: Partial<EditorState>) => act(() => editor.receive({ type: 'state', state: { ...INITIAL_STATE, ...change } }));
   return { editor, sent, onError, onLinkPress, state };
 }
@@ -200,7 +200,104 @@ describe('the bars', () => {
     expect(screen.queryByText('2 changes')).toBeNull();
     act(() => void system.back!());
     expect(sent.at(-1)).toMatchObject({ name: 'stopMedia' });
-    press('Close the video');
+    press('Close the player');
     expect(sent.filter((message) => message.type === 'command' && message.name === 'stopMedia')).toHaveLength(2);
+  });
+});
+
+describe('recordings', () => {
+  const show = (editor: EditorController) => render(<EditoraToolbar editor={editor} />);
+  const AUDIO = { uri: 'file:///note.m4a', mimeType: 'audio/mp4', fileName: 'note.m4a', fileSize: 48_000 };
+  const recorder = () => ({ stop: vi.fn(async () => AUDIO), cancel: vi.fn(), pause: vi.fn(), resume: vi.fn() });
+
+  it('records, pauses, and adds what was recorded', async () => {
+    const own = recorder();
+    const { editor, sent } = setup(undefined, undefined, { record: async () => own, upload: async () => 'https://e.test/note.m4a' });
+    show(editor);
+    press('Recording');
+    expect(screen.getByText('Starting…')).toBeTruthy();
+    await settled();
+    expect(screen.getByLabelText('Recording, 0:00')).toBeTruthy();
+    press('Pause');
+    expect(own.pause).toHaveBeenCalled();
+    const paused = editor.recording.getDuration();
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))));
+    expect(editor.recording.getDuration()).toBe(paused);
+    press('Go on recording');
+    await settled();
+    expect(editor.recording.getState()).toMatchObject({ status: 'recording' });
+    press('Add');
+    await settled();
+    expect(sent).toEqual([
+      { type: 'addImages', images: [{ id: 'image-1', kind: 'audio', preview: null, name: 'note.m4a', size: 48_000 }] },
+      { type: 'imageDone', id: 'image-1', url: 'https://e.test/note.m4a', alt: '' },
+    ]);
+    expect(own.cancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy();
+  });
+
+  it('throws a recording away, also one that is still starting', async () => {
+    const own = recorder();
+    let ready: (value: typeof own) => void = () => undefined;
+    const { editor, sent } = setup(undefined, undefined, { record: () => new Promise((resolve) => (ready = resolve)), upload: async () => '' });
+    show(editor);
+    press('Recording');
+    press('Delete this recording');
+    expect(editor.recording.getState()).toBeNull();
+    ready(own);
+    await settled();
+    expect(own.cancel).toHaveBeenCalledTimes(1);
+    press('Recording');
+    ready(own);
+    await settled();
+    press('Delete this recording');
+    expect(own.cancel).toHaveBeenCalledTimes(2);
+    expect(sent).toEqual([]);
+  });
+
+  it('ends when the microphone is refused or fails', async () => {
+    const own = recorder();
+    own.stop.mockRejectedValue(new Error('No space left'));
+    const answers = [async () => null, async () => Promise.reject(new Error('No microphone')), async () => own];
+    const { editor, sent, onError } = setup(undefined, undefined, { record: () => answers.shift()!(), upload: async () => '' });
+    await editor.recordAudio();
+    expect([editor.recording.getState(), onError.mock.calls.length]).toEqual([null, 0]);
+    await editor.recordAudio();
+    expect(onError).toHaveBeenLastCalledWith('No microphone');
+    await editor.recordAudio();
+    await editor.recording.finish();
+    await settled();
+    expect(onError).toHaveBeenLastCalledWith('No space left');
+    expect([editor.recording.getState(), own.cancel.mock.calls.length, sent.length]).toEqual([null, 1, 0]);
+  });
+
+  it('goes on when the page starts again, and ends with the editor', async () => {
+    const own = recorder();
+    const { editor } = setup(undefined, undefined, { record: async () => own, upload: async () => '' });
+    await editor.recordAudio();
+    editor.attach(null);
+    editor.attach({ injectJavaScript: () => undefined });
+    await settled();
+    expect(editor.recording.getState()?.status).toBe('recording');
+    editor.attach(null);
+    await settled();
+    expect(own.cancel).toHaveBeenCalled();
+  });
+
+  it('lets the user choose between recording and picking, and offers what can be done with one', async () => {
+    const pick = vi.fn(async () => null);
+    const { editor, sent, state } = setup(undefined, undefined, { record: async () => null, pick, upload: async () => '' });
+    show(editor);
+    press('Recording');
+    await act(async () => press('Choose a recording'));
+    expect(pick).toHaveBeenCalledWith({ multiple: true });
+    state({ media: { ...MEDIA, kind: 'audio', size: null } });
+    expect(screen.queryByRole('button', { name: 'Medium' })).toBeNull();
+    press('Play');
+    expect(sent.at(-1)).toMatchObject({ name: 'playMedia' });
+    await act(async () => press('Replace'));
+    expect(pick).toHaveBeenLastCalledWith({ multiple: false });
+    press('Delete recording');
+    expect(sent.at(-1)).toMatchObject({ name: 'removeMedia' });
   });
 });

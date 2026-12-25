@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type CommentThread, type MentionItem, type PickedFile, type PickedImage, type PickedVideo, type UploadContext } from '@editora/react-native';
+import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type AudioRecorder, type CommentThread, type MentionItem, type PickedAudio, type PickedFile, type PickedImage, type PickedVideo, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
@@ -51,8 +52,8 @@ async function pick({ multiple }: { multiple: boolean }): Promise<PickedImage[] 
 /** Where `npm run storage` listens. Without it, the example has nowhere to store anything, and says so. */
 const STORAGE = process.env.EXPO_PUBLIC_UPLOAD_URL;
 const NOT_STORED = 'https://example.com/not-stored/';
-/** Without a storage, a video is kept in the note itself, which gets slow with a large one. */
-const LARGEST_VIDEO = 12_000_000;
+/** Without a storage, a video or a recording is kept in the note itself, which gets slow with a large one. */
+const LARGEST = 12_000_000;
 
 /** Sends a file to the storage. Yours will want a signed address or a token; the rest is the same. */
 function send(uri: string, name: string, type: string, { onProgress, signal }: UploadContext): Promise<string> {
@@ -95,13 +96,53 @@ async function uploadVideo(video: PickedVideo, context: UploadContext): Promise<
   // iPhones film in QuickTime files. Their type says so, and Android plays most of them as MP4.
   const type = video.mimeType ?? 'video/mp4';
   if (STORAGE) return send(video.uri, video.fileName ?? 'video.mp4', type, context);
-  const file = new File(video.uri);
-  if ((file.size ?? 0) > LARGEST_VIDEO) {
-    Alert.alert('This video is too large to try here', 'The example has no storage, so it keeps videos in the note itself, up to 12 MB. Your app would send it to your server.');
+  return keep(video.uri, type === 'video/quicktime' ? 'video/mp4' : type, context);
+}
+
+async function keep(uri: string, type: string, context: UploadContext): Promise<string> {
+  const file = new File(uri);
+  if ((file.size ?? 0) > LARGEST) {
+    Alert.alert('This is too large to try here', 'The example has no storage, so it keeps videos and recordings in the note itself, up to 12 MB. Your app would send it to your server.');
     throw new Error('Too large to keep in the note.');
   }
   await pretend(context);
-  return `data:${type === 'video/quicktime' ? 'video/mp4' : type};base64,${await file.base64()}`;
+  return `data:${type};base64,${await file.base64()}`;
+}
+
+/** Records with expo-audio, as an MPEG-4 file that every browser plays. */
+function useRecord(): () => Promise<AudioRecorder> {
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  return async () => {
+    if (!(await requestRecordingPermissionsAsync()).granted) throw new Error('The microphone is not allowed. You can change that in the settings.');
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+    // An iPhone plays everything quietly, as in a call, until this is off again.
+    const end = async () => {
+      if (recorder.isRecording || recorder.currentTime > 0) await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false });
+    };
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+    return {
+      pause: () => recorder.pause(),
+      resume: () => recorder.record(),
+      cancel: end,
+      stop: async () => {
+        await end();
+        if (!recorder.uri) throw new Error('Nothing was recorded.');
+        return { uri: recorder.uri, mimeType: 'audio/mp4', fileName: 'recording.m4a', fileSize: new File(recorder.uri).size };
+      },
+    };
+  };
+}
+
+async function pickAudio({ multiple }: { multiple: boolean }): Promise<PickedAudio[] | null> {
+  const result = await DocumentPicker.getDocumentAsync({ multiple, type: 'audio/*' });
+  return result.canceled ? null : result.assets.map(({ uri, name, mimeType, size }) => ({ uri, fileName: name, mimeType, fileSize: size }));
+}
+
+async function uploadAudio(audio: PickedAudio, context: UploadContext): Promise<string> {
+  const type = audio.mimeType ?? 'audio/mp4';
+  return STORAGE ? send(audio.uri, audio.fileName ?? 'recording.m4a', type, context) : keep(audio.uri, type, context);
 }
 
 async function pickFiles({ multiple }: { multiple: boolean }): Promise<PickedFile[] | null> {
@@ -151,6 +192,7 @@ function Note() {
   const [startup, setStartup] = useState<number | null>(null);
   const dark = useColorScheme() === 'dark';
   const colors = dark ? DARK : LIGHT;
+  const record = useRecord();
   const editor = useEditora({
     theme: 'auto',
     initialHTML: CONTENT,
@@ -158,6 +200,7 @@ function Note() {
     trackChanges: { author: 'You', enabled: true },
     images: { pick, upload },
     videos: { pick: pickVideo, upload: uploadVideo },
+    audio: { record, pick: pickAudio, upload: uploadAudio },
     files: { pick: pickFiles, upload: uploadFile },
     mentions: { search: findPeople, onPress: ({ text }) => Alert.alert(text) },
     comments: {

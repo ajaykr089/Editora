@@ -51,6 +51,13 @@ async function open(browser, config = {}) {
       }, [from, to, selector]);
       await page.waitForTimeout(60);
     },
+    /** Waits until the state is what `test` wants. */
+    until: async (test) => {
+      const end = Date.now() + 4000;
+      let state = await editor.state();
+      while (!test(state) && Date.now() < end) state = await editor.state();
+      return state;
+    },
     /** The caret in the text that begins with `text`. */
     cell: async (text, offset = 1) => {
       await page.evaluate(([t, o]) => {
@@ -1298,8 +1305,7 @@ const checks = {
     assert.equal(state.image, null);
     assert.deepEqual([state.media.kind, state.media.id, state.media.status, state.media.progress, state.media.name, state.media.bytes], ['video', 'v', 'uploading', 0.4, 'cat.mp4', 4200000]);
     await e.send({ type: 'imageDone', id: 'v', url: MOVIE, alt: '' });
-    await e.page.waitForTimeout(80);
-    state = await e.state();
+    state = await e.until(({ uploading }) => !uploading);
     assert.deepEqual([state.media.id, state.media.status, state.media.url, state.media.size, state.uploading], [null, 'ready', MOVIE, 'full', 0]);
     const html = await e.html();
     // What the web editor makes of a video.
@@ -1334,6 +1340,49 @@ const checks = {
     assert.match(await e.html(), /aria-label="A cat asleep"[^]*<figcaption[^>]*>Our cat</);
     for (let i = 0; i < 6; i += 1) await e.run('undo');
     assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'adds a recording, plays it under the text, and swaps it'(b) {
+    const SOUND = 'http://movies.test/note.m4a';
+    const e = await open(b, { trackChanges: { author: 'You', enabled: false } });
+    await movies(e);
+    await e.select(5, 5);
+    await e.send({ type: 'addImages', images: [{ id: 's', kind: 'audio', preview: null, name: 'note.m4a', size: 48000 }] });
+    await e.page.waitForTimeout(60);
+    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
+    assert.ok((await e.page.locator('[data-rte-media-pending]').boundingBox()).height < 80);
+    await e.send({ type: 'imageDone', id: 's', url: SOUND, alt: '' });
+    await e.page.waitForTimeout(80);
+    const html = await e.html();
+    assert.match(html, /^<p>Hello<\/p><figure class="rte-media" data-align="left"[^>]*><audio [^>]*><\/audio><\/figure><p> world<\/p>$/);
+    await e.send({ type: 'setHTML', html, document: 1 });
+    assert.equal(await e.html(), html);
+    await e.page.tap('.editora-content figure:has(audio)');
+    let state = await e.state();
+    assert.deepEqual([state.media.kind, state.media.url, state.media.size, state.focused], ['audio', SOUND, null, false]);
+    const { height } = await e.page.locator('.editora-content figure').boundingBox();
+    assert.ok(height >= 44, `${height}`);
+    await e.run('playMedia');
+    assert.equal((await e.state()).playing, true);
+    const player = await e.page.locator('.player-stage').boundingBox();
+    assert.ok(player.height < 120 && Math.round(player.y + player.height) === 600, JSON.stringify(player));
+    assert.equal(await e.page.locator('editora-editor').getAttribute('aria-hidden'), null);
+    await e.run('stopMedia');
+    await e.run('updateMedia', { caption: 'From the meeting', description: 'Priya on the launch' });
+    await e.send({ type: 'holdImage', id: 'x', kind: 'audio' });
+    await e.send({ type: 'replaceMedia', id: 'x', url: 'http://movies.test/b.m4a', item: { id: 'x', kind: 'audio', preview: null } });
+    state = await e.state();
+    assert.deepEqual([state.media.url, state.media.caption, state.media.description], ['http://movies.test/b.m4a', 'From the meeting', '']);
+    await e.run('undo');
+    assert.match(await e.html(), /note\.m4a/);
+    await e.send({ type: 'setHTML', html: '<p>One</p>', document: 2 });
+    await e.run('toggleTrackChanges');
+    await e.run('insertAudio', { url: SOUND });
+    await e.page.tap('.editora-content figure:has(audio)');
+    state = await e.state();
+    assert.deepEqual([state.changeCount, state.change?.kind, state.change?.object], [1, 'insert', 'audio']);
+    await e.run('insertAudio', { url: 'javascript:alert(1)' });
+    assert.equal((await e.messages('error')).length, 1);
     return e;
   },
   async 'swaps a video for another, with its size, side and caption'(b) {
@@ -1414,9 +1463,9 @@ const checks = {
       await e.page.waitForTimeout(80);
     };
     await swap('.editora-content figure:has(video)', 'video', 'http://movies.test/dog.mp4');
-    assert.equal((await e.state()).changeCount, 1);
+    assert.equal((await e.until(({ changeCount }) => changeCount)).changeCount, 1);
     await swap('.rte-file', 'file', 'https://files.test/new.pdf');
-    assert.equal((await e.state()).changeCount, 2, await e.html());
+    assert.equal((await e.until(({ changeCount }) => changeCount > 1)).changeCount, 2);
     const both = await e.html();
     await e.run('rejectAllChanges');
     assert.match(await e.html(), /cat\.mp4[^]*r\.pdf/);
@@ -1513,7 +1562,9 @@ const checks = {
     return e;
   },
   async 'shows the first picture of a video, and lets none in the document start by itself'(b) {
-    const e = await open(b, { html: '<figure class="rte-media"><video src="https://media.test/a.mp4" controls autoplay></video></figure><p>x</p>' });
+    const e = await open(b);
+    await movies(e);
+    await e.send({ type: 'setHTML', html: `<figure class="rte-media"><video src="${MOVIE}" controls autoplay></video></figure><p>x</p>`, document: 1 });
     const [paused, time, apple] = await e.page.evaluate(() => {
       const video = document.querySelector('.editora-content video');
       let stopped = 0;

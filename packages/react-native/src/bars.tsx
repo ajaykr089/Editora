@@ -5,6 +5,7 @@ import type { EditorController } from './controller';
 import type { ICONS } from './icons.generated';
 import type { MentionItem } from './mentions';
 import type { CropShape, CropState, EditorState, ImageSize, ImageState, MediaState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
+import type { RecordingState } from './recording';
 import { Avatar, Bar, Button, Field, useColors, type BarColors, type BarProps } from './ui';
 import { useEditorState } from './useEditora';
 
@@ -32,6 +33,7 @@ export type ToolbarItem =
   | 'mention'
   | 'image'
   | 'video'
+  | 'audio'
   | 'file'
   | 'table'
   | 'clearFormatting'
@@ -81,6 +83,7 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   mention: { icon: 'mention', active: (s) => s.mention !== null },
   image: { icon: 'image' },
   video: { icon: 'video' },
+  audio: { icon: 'audio' },
   file: { icon: 'file' },
   table: { icon: 'table', active: (s) => s.table !== null },
   clearFormatting: { command: 'clearFormatting' },
@@ -91,11 +94,11 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   hideKeyboard: { icon: 'hideKeyboard' },
 };
 
-/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `video` when it has `videos`, `file` when it has `files`, `mention` when it has `mentions`, `comment` when it has `comments`, `hideKeyboard` while the keyboard is open. */
+/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `video` when it has `videos`, `audio` when it has `audio`, `file` when it has `files`, `mention` when it has `mentions`, `comment` when it has `comments`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'comment', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
   'bulletList', 'orderedList', 'checklist', 'align',
-  'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'video', 'file', 'table', 'clearFormatting', 'hideKeyboard',
+  'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'video', 'audio', 'file', 'table', 'clearFormatting', 'hideKeyboard',
 ];
 
 export interface ToolbarLabels extends Record<ToolbarItem, string> {
@@ -127,6 +130,7 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   mention: 'Mention',
   image: 'Picture',
   video: 'Video',
+  audio: 'Recording',
   file: 'File',
   table: 'Table',
   clearFormatting: 'Clear formatting',
@@ -368,11 +372,15 @@ export interface MediaLabels {
   namePlaceholder: string;
   describeVideoPlaceholder: string;
   captionVideoPlaceholder: string;
+  describeAudioPlaceholder: string;
+  captionAudioPlaceholder: string;
   removeVideo: string;
   removeFile: string;
+  removeAudio: string;
   /** Leaves the video or file as it is, while another is being stored in its place. */
   keepOldVideo: string;
   keepOldFile: string;
+  keepOldAudio: string;
   closePlayer: string;
   playing: string;
   /** Opens your `videos.pick`. */
@@ -382,6 +390,19 @@ export interface MediaLabels {
   addVideo: string;
   /** Puts the video of the address in the place of the selected one. */
   useVideo: string;
+  /** Begins a recording. */
+  record: string;
+  /** Opens your `audio.pick`. */
+  chooseAudio: string;
+  startingRecording: string;
+  recording: string;
+  paused: string;
+  savingRecording: string;
+  pauseRecording: string;
+  resumeRecording: string;
+  cancelRecording: string;
+  /** Ends the recording and adds it to the text. */
+  addRecording: string;
   /** For a page that has no video of its own to show. */
   notAVideo: string;
   /** The size of a file. */
@@ -395,17 +416,31 @@ const MEDIA_LABELS: MediaLabels = {
   namePlaceholder: 'Name of the file',
   describeVideoPlaceholder: 'What the video shows',
   captionVideoPlaceholder: 'Shown under the video',
+  describeAudioPlaceholder: 'What can be heard',
+  captionAudioPlaceholder: 'Shown under the recording',
   removeVideo: 'Delete video',
   removeFile: 'Delete file',
+  removeAudio: 'Delete recording',
   keepOldVideo: 'Keep the old video',
   keepOldFile: 'Keep the old file',
-  closePlayer: 'Close the video',
+  keepOldAudio: 'Keep the old recording',
+  closePlayer: 'Close the player',
   playing: 'Playing',
   chooseVideo: 'Choose a video',
   videoAddress: 'Address of the video',
   videoAddressPlaceholder: 'YouTube or Vimeo link',
   addVideo: 'Add',
   useVideo: 'Use',
+  record: 'Record',
+  chooseAudio: 'Choose a recording',
+  startingRecording: 'Starting…',
+  recording: 'Recording',
+  paused: 'Paused',
+  savingRecording: 'Saving…',
+  pauseRecording: 'Pause',
+  resumeRecording: 'Go on recording',
+  cancelRecording: 'Delete this recording',
+  addRecording: 'Add',
   notAVideo: 'Not a link to a video',
   fileSize: (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`),
 };
@@ -416,14 +451,16 @@ type AllMediaLabels = Partial<MediaLabels & ImageLabels & Pick<ToolbarLabels, 'c
 function MediaBar({ editor, media, colors, labels }: { editor: EditorController; media: MediaState; colors: BarColors; labels?: AllMediaLabels }) {
   const text = { ...IMAGE_LABELS, ...MEDIA_LABELS, ...labels };
   const canPickFile = useSyncExternalStore(editor.subscribe, editor.hasFiles, editor.hasFiles);
+  const canPickAudio = useSyncExternalStore(editor.subscribe, editor.canPickAudio, editor.canPickAudio);
   const hasVideos = useSyncExternalStore(editor.subscribe, editor.hasVideos, editor.hasVideos);
   const [replacing, setReplacing] = useState(false);
   const [writing, setWriting] = useState<'name' | 'description' | 'caption' | null>(null);
   const [value, setValue] = useState('');
   const { id, kind, url } = media;
   const isFile = kind === 'file';
+  const isAudio = kind === 'audio';
   const about = [media.name, media.bytes ? text.fileSize(media.bytes) : ''].filter(Boolean).join(' · ');
-  const remove = <Button label={isFile ? text.removeFile : text.removeVideo} icon="remove" colors={colors} onPress={() => editor.run('removeMedia')} />;
+  const remove = <Button label={isFile ? text.removeFile : isAudio ? text.removeAudio : text.removeVideo} icon="remove" colors={colors} onPress={() => editor.run('removeMedia')} />;
   const done = <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectMedia')} />;
 
   if (id) {
@@ -435,7 +472,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
           {about ? <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{about}</Text> : null}
         </View>
         {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryUpload(id)}>{text.retry}</Button> : null}
-        {media.replaces ? <Button label={isFile ? text.keepOldFile : text.keepOldVideo} icon="close" colors={colors} onPress={() => editor.run('cancelMediaChange')} /> : remove}
+        {media.replaces ? <Button label={isFile ? text.keepOldFile : isAudio ? text.keepOldAudio : text.keepOldVideo} icon="close" colors={colors} onPress={() => editor.run('cancelMediaChange')} /> : remove}
         {done}
       </Bar>
     );
@@ -453,7 +490,11 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
           value={value}
           onChangeText={setValue}
           onSubmitEditing={save}
-          placeholder={writing === 'name' ? text.namePlaceholder : writing === 'caption' ? text.captionVideoPlaceholder : text.describeVideoPlaceholder}
+          placeholder={
+            writing === 'name' ? text.namePlaceholder
+            : writing === 'caption' ? (isAudio ? text.captionAudioPlaceholder : text.captionVideoPlaceholder)
+            : isAudio ? text.describeAudioPlaceholder : text.describeVideoPlaceholder
+          }
           placeholderTextColor={colors.mutedText}
           autoFocus
           returnKeyType="done"
@@ -474,9 +515,9 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
   return (
     <Bar colors={colors}>
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
-        {kind === 'video' || kind === 'audio' ? <Button label={text.play} icon="play" colors={colors} onPress={() => editor.run('playMedia')} /> : null}
+        {kind === 'video' || isAudio ? <Button label={text.play} icon="play" colors={colors} onPress={() => editor.run('playMedia')} /> : null}
         {opens ? <Button label={text.open} icon="open" colors={colors} onPress={() => editor.openLink(url)} /> : null}
-        {isFile && canPickFile ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceMedia()} /> : null}
+        {(isFile && canPickFile) || (isAudio && canPickAudio) ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => void editor.replaceMedia()} /> : null}
         {(kind === 'video' || kind === 'player') && hasVideos ? <Button label={text.replace} icon="replace" colors={colors} onPress={() => setReplacing(true)} /> : null}
         {isFile ? (
           <>
@@ -485,7 +526,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
           </>
         ) : (
           <>
-            {kind === 'audio' ? null : SIZES.map(([size, short]) => (
+            {isAudio ? null : SIZES.map(([size, short]) => (
               <Button key={size} label={text[size]} colors={colors} active={media.size === size} onPress={() => editor.run('updateMedia', { size })}>{short}</Button>
             ))}
             <Button label={text.caption} colors={colors} active={!!media.caption} onPress={() => write('caption')}>{text.caption}</Button>
@@ -504,7 +545,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
   );
 }
 
-/** Stands in for the toolbar while a video plays, which it does over the text. */
+/** Stands in for the toolbar while a video or a recording plays, which it does over the text. */
 function PlayerBar({ editor, colors, labels }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels }) {
   const text = { ...MEDIA_LABELS, ...labels };
   useEffect(() => {
@@ -520,6 +561,66 @@ function PlayerBar({ editor, colors, labels }: { editor: EditorController; color
       <View style={styles.summary}>
         <Text style={{ color: colors.text }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{text.playing}</Text>
       </View>
+    </Bar>
+  );
+}
+
+/** Made here, or taken from the phone. */
+function AudioBar({ editor, colors, labels, onClose }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels; onClose: () => void }) {
+  const text = { ...TOOLBAR_LABELS, ...MEDIA_LABELS, ...labels };
+  const then = (what: () => Promise<void>) => () => {
+    onClose();
+    void what();
+  };
+  return (
+    <Bar colors={colors}>
+      <Button label={text.record} icon="audio" colors={colors} active onPress={then(() => editor.recordAudio())} />
+      <Button label={text.chooseAudio} colors={colors} onPress={then(() => editor.addAudio())}>{text.chooseAudio}</Button>
+      <View style={styles.items} />
+      <Button label={text.cancel} icon="close" colors={colors} onPress={onClose} />
+    </Bar>
+  );
+}
+
+const clock = (milliseconds: number) => {
+  const seconds = Math.floor(milliseconds / 1000);
+  const two = (value: number) => String(value).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  return `${hours ? `${hours}:${two(Math.floor(seconds / 60) % 60)}` : Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+};
+
+/** Stands in for the toolbar while something is recorded. The user can go on writing. */
+function RecordingBar({ editor, recording, colors, labels }: { editor: EditorController; recording: RecordingState; colors: BarColors; labels?: AllMediaLabels }) {
+  const text = { ...MEDIA_LABELS, ...labels };
+  const { status, canPause } = recording;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (status !== 'recording') return undefined;
+    const timer = setInterval(() => tick((count) => count + 1), 250);
+    return () => clearInterval(timer);
+  }, [status]);
+  const said = { starting: text.startingRecording, recording: text.recording, paused: text.paused, saving: text.savingRecording }[status];
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(said);
+  }, [said]);
+  const running = status === 'recording' || status === 'paused';
+  const time = clock(editor.recording.getDuration());
+  return (
+    <Bar colors={colors}>
+      <Button label={text.cancelRecording} icon="remove" colors={colors} onPress={() => editor.recording.cancel()} />
+      <View style={[styles.summary, styles.recording]} accessible accessibilityLabel={running ? `${said}, ${time}` : said}>
+        <View style={[styles.dot, { backgroundColor: status === 'recording' ? '#dc2626' : colors.mutedText }]} />
+        <Text style={[styles.time, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>{running ? time : said}</Text>
+      </View>
+      {running && canPause ? (
+        <Button
+          label={status === 'paused' ? text.resumeRecording : text.pauseRecording}
+          icon={status === 'paused' ? 'audio' : 'pause'}
+          colors={colors}
+          onPress={() => void (status === 'paused' ? editor.recording.resume() : editor.recording.pause())}
+        />
+      ) : null}
+      {running ? <Button label={text.addRecording} colors={colors} active onPress={() => void editor.recording.finish()}>{text.addRecording}</Button> : null}
     </Bar>
   );
 }
@@ -932,12 +1033,15 @@ function Tools({
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
   const hasVideos = useSyncExternalStore(editor.subscribe, editor.hasVideos, editor.hasVideos);
   const hasFiles = useSyncExternalStore(editor.subscribe, editor.hasFiles, editor.hasFiles);
+  const canRecord = useSyncExternalStore(editor.subscribe, editor.canRecord, editor.canRecord);
+  const canPickAudio = useSyncExternalStore(editor.subscribe, editor.canPickAudio, editor.canPickAudio);
+  const recording = useSyncExternalStore(editor.subscribe, editor.recording.getState, editor.recording.getState);
   const canMention = useSyncExternalStore(editor.subscribe, editor.hasMentions, editor.hasMentions);
   const canComment = useSyncExternalStore(editor.subscribe, editor.comments.isOn, editor.comments.isOn);
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
-  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'video' | 'textColor' | 'highlight' | 'align' | null>(null);
+  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'video' | 'audio' | 'textColor' | 'highlight' | 'align' | null>(null);
   const close = () => setPanel(null);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
@@ -953,6 +1057,7 @@ function Tools({
   };
 
   if (commenting) return null;
+  if (recording) return <RecordingBar editor={editor} recording={recording} colors={colors} labels={labels} />;
   if (panel === 'insertTable' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={close} />;
   if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
   if (state.crop) return <CropBar editor={editor} crop={state.crop} colors={colors} labels={labels} />;
@@ -960,6 +1065,7 @@ function Tools({
   if (state.playing) return <PlayerBar editor={editor} colors={colors} labels={labels} />;
   if (state.media) return <MediaBar key={state.media.id ?? state.media.url} editor={editor} media={state.media} colors={colors} labels={labels} />;
   if (panel === 'video') return <VideoBar editor={editor} colors={colors} labels={labels} onClose={close} />;
+  if (panel === 'audio') return <AudioBar editor={editor} colors={colors} labels={labels} onClose={close} />;
 
   if (panel === 'textColor' || panel === 'highlight') {
     const isText = panel === 'textColor';
@@ -1017,6 +1123,10 @@ function Tools({
     else if (name === 'comment') editor.comments.start();
     else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
     else if (name === 'file') void editor.addFiles();
+    else if (name === 'audio') {
+      if (canRecord && canPickAudio) setPanel(name);
+      else void (canRecord ? editor.recordAudio() : editor.addAudio());
+    }
     else if (name === 'video') setPanel(name);
     else if (name === 'textColor' || name === 'highlight' || name === 'align') setPanel(name);
     else if (name === 'hideKeyboard') editor.blur();
@@ -1039,7 +1149,7 @@ function Tools({
     </Button>
   );
   const ordered = state.table && items.includes('table') ? ['table' as const, ...items.filter((item) => item !== 'table')] : items;
-  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'video' || hasVideos) && (item !== 'file' || hasFiles) && (item !== 'mention' || canMention) && (item !== 'comment' || canComment));
+  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'video' || hasVideos) && (item !== 'audio' || canRecord || canPickAudio) && (item !== 'file' || hasFiles) && (item !== 'mention' || canMention) && (item !== 'comment' || canComment));
 
   return (
     <Bar colors={colors}>
@@ -1075,6 +1185,7 @@ function Tools({
 export interface ReviewLabels extends Record<TrackedChange['kind'], string> {
   picture: string;
   video: string;
+  audio: string;
   file: string;
   table: string;
   row: string;
@@ -1097,6 +1208,7 @@ const REVIEW_LABELS: ReviewLabels = {
   'block-delete': 'Deleted block',
   picture: 'Picture',
   video: 'Video',
+  audio: 'Recording',
   file: 'File',
   table: 'Table',
   row: 'Row',
@@ -1157,6 +1269,10 @@ const styles = StyleSheet.create({
   sheet: { paddingHorizontal: 4, paddingVertical: 2, borderTopWidth: StyleSheet.hairlineWidth },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   count: { flexDirection: 'row', alignItems: 'center' },
+  recording: { flexDirection: 'row', alignItems: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
+  // Every digit as wide as the next: the time does not jump.
+  time: { fontSize: 17, fontVariant: ['tabular-nums'] },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 2 },
   // Android adds vertical padding of its own, which cuts the text off.
   input: { flex: 1, height: 40, marginHorizontal: 8, paddingHorizontal: 10, paddingVertical: 0, borderWidth: 1, borderRadius: 8, fontSize: 16 },

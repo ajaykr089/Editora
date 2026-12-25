@@ -1,7 +1,7 @@
 import { parseEmbedUrl } from '../../plugins/media-manager/src/embeds/providers';
 import { buildEmbedFigure } from '../../plugins/media-manager/src/model/embed';
 import { buildFigure } from '../../plugins/media-manager/src/model/figure';
-import type { FileValue, MediaKind, VideoValue } from '../src/protocol';
+import type { AudioValue, FileValue, MediaKind, VideoValue } from '../src/protocol';
 
 /**
  * A file is a link in a paragraph of its own: the web editor, a mail and a Word document all know what to do with it.
@@ -54,6 +54,16 @@ export function buildVideo({ url, width, height, align }: VideoValue): HTMLEleme
   }
   video.style.height = 'auto';
   return buildFigure(video, align ?? 'left');
+}
+
+export function buildAudio({ url, align }: AudioValue): HTMLElement {
+  if (!isWebAddress(url) && !/^data:audio\//i.test(url)) throw new Error('A recording needs an https: address.');
+  const audio = document.createElement('audio');
+  audio.src = url;
+  audio.controls = true;
+  audio.setAttribute('data-media-type', 'audio');
+  audio.style.cssText = 'width: 320px; max-width: 100%;';
+  return buildFigure(audio, align ?? 'left');
 }
 
 export function buildFile({ url, name, size, type }: FileValue): HTMLElement {

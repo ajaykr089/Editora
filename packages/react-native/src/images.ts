@@ -1,5 +1,6 @@
-/** Adding photos, videos and files: picking them, showing them at once, and storing them while the user goes on writing. */
+/** Adding photos, videos, recordings and files: picking them, showing them at once, and storing them while the user goes on writing. */
 import type { NewImage, ToPage } from './protocol';
+import type { AudioRecorder } from './recording';
 
 /** A photo the user picked. What `expo-image-picker` returns in `assets` can be used as it is. */
 export interface PickedImage {
@@ -25,6 +26,15 @@ export interface PickedVideo {
   /** How large it was filmed, for its shape. */
   width?: number;
   height?: number;
+}
+
+/** A recording the user made or picked. */
+export interface PickedAudio {
+  uri: string;
+  mimeType?: string | null;
+  fileName?: string | null;
+  /** In bytes. */
+  fileSize?: number | null;
 }
 
 /** A file the user picked. What `expo-document-picker` returns in `assets` can be used as it is. */
@@ -68,8 +78,21 @@ export interface FileOptions {
   upload: (file: PickedFile, context: UploadContext) => Promise<string | { url: string; name?: string }>;
 }
 
-type Kind = 'image' | 'video' | 'file';
-type Picked = ({ kind: 'image' } & PickedImage) | ({ kind: 'video' } & PickedVideo) | ({ kind: 'file' } & PickedFile);
+/** Recordings: made with the recorder of your app, or picked, or both. */
+export interface AudioOptions {
+  /**
+   * Begins to record, after asking for the microphone. The toolbar then shows how long it is, with buttons to pause, to
+   * throw it away and to add it to the text. Return null when the user does not allow it.
+   */
+  record?: () => Promise<AudioRecorder | null | undefined>;
+  /** Lets the user pick a recording. Return it, or null when they picked none. */
+  pick?: (options: { multiple: boolean }) => Promise<PickedAudio | PickedAudio[] | null | undefined>;
+  /** Stores a recording and returns its `https:` address. */
+  upload: (audio: PickedAudio, context: UploadContext) => Promise<string | { url: string }>;
+}
+
+type Kind = 'image' | 'video' | 'audio' | 'file';
+type Picked = ({ kind: 'image' } & PickedImage) | ({ kind: 'video' } & PickedVideo) | ({ kind: 'audio' } & PickedAudio) | ({ kind: 'file' } & PickedFile);
 
 interface Upload {
   image: Picked;
@@ -87,6 +110,7 @@ export const dataUrl = ({ base64, mimeType }: PickedImage): string | null =>
 /** What the page has to know of it. */
 function describe(id: string, item: Picked): NewImage {
   if (item.kind === 'file') return { id, kind: 'file', preview: null, name: item.name, size: item.size ?? undefined, type: item.mimeType ?? undefined };
+  if (item.kind === 'audio') return { id, kind: 'audio', preview: null, name: item.fileName ?? undefined, size: item.fileSize ?? undefined };
   const { width, height } = item;
   if (item.kind === 'video') return { id, kind: 'video', preview: null, name: item.fileName ?? undefined, size: item.fileSize ?? undefined, width, height };
   const preview = dataUrl(item);
@@ -98,6 +122,7 @@ const messageOf = (error: unknown): string => String((error as Error)?.message ?
 export class ImageUploads {
   options: ImageOptions | undefined;
   videos: VideoOptions | undefined;
+  audio: AudioOptions | undefined;
   files: FileOptions | undefined;
   private uploads = new Map<string, Upload>();
   private nextId = 1;
@@ -116,6 +141,10 @@ export class ImageUploads {
     this.start(videos.map((video) => ({ kind: 'video', ...video })));
   }
 
+  startAudio(recordings: PickedAudio[]): void {
+    this.start(recordings.map((audio) => ({ kind: 'audio', ...audio })));
+  }
+
   startFiles(files: PickedFile[]): void {
     this.start(files.map((file) => ({ kind: 'file', ...file })));
   }
@@ -131,6 +160,7 @@ export class ImageUploads {
 
   private canStore({ kind }: Picked): boolean {
     if (kind === 'video' && !this.videos?.upload) this.hooks.error('Videos need `videos.upload`: they are too large for the document.');
+    else if (kind === 'audio' && !this.audio) this.hooks.error('Recordings need `audio.upload`.');
     else if (kind === 'file' && !this.files) this.hooks.error('Files need `files.upload`.');
     else return true;
     return false;
@@ -195,7 +225,7 @@ export class ImageUploads {
   }
 
   private async pick(kind: Kind, multiple: boolean): Promise<Picked[]> {
-    const source = { image: this.options, video: this.videos, file: this.files }[kind];
+    const source = { image: this.options, video: this.videos, audio: this.audio, file: this.files }[kind];
     // A second tap while the picker is opening would open it twice.
     if (!source?.pick || this.picking) return [];
     this.picking = true;
@@ -238,6 +268,7 @@ export class ImageUploads {
       const uploading =
         kind === 'image' ? this.options?.upload?.(item as PickedImage, context)
         : kind === 'video' ? this.videos?.upload?.(item as PickedVideo, context)
+        : kind === 'audio' ? this.audio?.upload(item as PickedAudio, context)
         : this.files?.upload(item as PickedFile, context);
       if (uploading) {
         const stored: string | { url: string; alt?: string; name?: string } = await uploading;
@@ -245,7 +276,7 @@ export class ImageUploads {
         // The page takes the name of a file in the place of a description.
         const said = typeof stored === 'string' ? undefined : kind === 'file' ? stored.name : stored.alt;
         if (said !== undefined) alt = said;
-        const inDocument = kind === 'image' ? /^data:image\//i : kind === 'video' ? /^data:video\//i : null;
+        const inDocument = kind === 'image' ? /^data:image\//i : kind === 'video' ? /^data:video\//i : kind === 'audio' ? /^data:audio\//i : null;
         if (!/^https?:\/\//i.test(url) && !inDocument?.test(url)) throw new Error('The upload did not return an https: address.');
       } else if (kind !== 'image') throw new Error('There is no upload for it.');
       if (!ours()) return;

@@ -16,17 +16,18 @@ export class Player {
     return !!this.stage?.contains(target as Node | null);
   }
 
-  open(url: string): void {
+  open(url: string, kind: 'video' | 'audio' = 'video'): void {
     this.close();
-    const video = document.createElement('video');
+    const video = document.createElement(kind) as HTMLVideoElement;
     video.controls = true;
-    video.playsInline = true;
+    if (kind === 'video') video.playsInline = true;
     video.src = url;
     this.stage = document.createElement('div');
-    this.stage.className = 'player-stage';
+    // A recording has nothing to see: the text stays in sight behind it.
+    this.stage.className = kind === 'video' ? 'player-stage' : 'player-stage audio';
     this.stage.append(video);
     document.body.append(this.stage);
-    this.behind.setAttribute('aria-hidden', 'true');
+    if (kind === 'video') this.behind.setAttribute('aria-hidden', 'true');
     // Where the app does not let the page play by itself, the user presses play.
     void video.play()?.catch(() => undefined);
     this.changed();
@@ -34,7 +35,7 @@ export class Player {
 
   close(): void {
     if (!this.stage) return;
-    const video = this.stage.querySelector('video')!;
+    const video = this.stage.querySelector<HTMLMediaElement>('video, audio')!;
     video.pause();
     // Ends the download too.
     video.removeAttribute('src');

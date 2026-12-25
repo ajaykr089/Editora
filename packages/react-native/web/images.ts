@@ -5,8 +5,8 @@ import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMe
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { caretOfDeletion } from './deletion';
 import { typeOf } from './crop';
-import { buildFile, buildVideo, bytesOf, FILE, kindOf, mediaIn, paragraphOf, watchUrl } from './media';
-import type { FileValue, FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, MediaState, MediaUpdate, NewImage, VideoValue } from '../src/protocol';
+import { buildAudio, buildFile, buildVideo, bytesOf, FILE, kindOf, mediaIn, paragraphOf, watchUrl } from './media';
+import type { AudioValue, FileValue, FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, MediaState, MediaUpdate, NewImage, VideoValue } from '../src/protocol';
 
 /** Where a cropped picture came from: the web editor's name for it, and it goes back to it in the same way. */
 const ORIGINAL = 'data-original-src';
@@ -306,6 +306,10 @@ export class Images {
     this.insertBlock(buildVideo(value));
   }
 
+  insertAudio(value: AudioValue): void {
+    this.insertBlock(buildAudio(value));
+  }
+
   insertFile(value: FileValue): void {
     this.insertBlock(buildFile(value));
   }
@@ -361,8 +365,9 @@ export class Images {
       element.replaceWith(file);
       return file;
     }
-    const made = buildVideo({ ...value, align: getAlign(element as HTMLVideoElement) });
-    const wide = this.sizeOf(element) === 'full' ? null : element.getBoundingClientRect().width;
+    const isAudio = kindOf(element) === 'audio';
+    const made = (isAudio ? buildAudio : buildVideo)({ ...value, align: getAlign(element as HTMLVideoElement) });
+    const wide = isAudio || this.sizeOf(element) === 'full' ? null : element.getBoundingClientRect().width;
     const figure = this.asBlock(element);
     const media = mediaIn(made)!;
     element.replaceWith(media);
@@ -420,9 +425,9 @@ export class Images {
     }
   }
 
-  /** The address to play, of the selected video or recording. */
-  get playable(): string | null {
-    return this.selected?.matches('video, audio') ? this.selected.getAttribute('src') : null;
+  /** The selected video or recording, when there is something to play. */
+  get playable(): HTMLElement | null {
+    return this.selected?.matches('video[src], audio[src]') ? this.selected : null;
   }
 
   update({ url, alt, align, size, caption }: ImageUpdate): void {
@@ -590,7 +595,7 @@ export class Images {
       figure.dataset.kind = kind;
       // Drawn by page.css: text in the document would be part of it.
       if (name && kind !== 'image') figure.dataset.name = name;
-      if (kind !== 'file') figure.style.aspectRatio = width && height ? `${width} / ${height}` : '16 / 10';
+      if (kind === 'image' || kind === 'video') figure.style.aspectRatio = width && height ? `${width} / ${height}` : '16 / 10';
       if (preview) figure.style.backgroundImage = `url("${preview}")`;
       const entry: Pending = { item, figure, progress: 0, failed: false, before, after: before };
       this.pending.set(id, entry);
@@ -639,9 +644,9 @@ export class Images {
     const { kind = 'image', name = '', size, type, preview, width, height } = entry.item;
     if (kind !== 'image') {
       if (!url) throw new Error('There is no address for it.');
-      const block = kind === 'video' ? buildVideo({ url, width, height }) : buildFile({ url, name: alt || name, size, type });
-      const media = kind === 'video' ? block.querySelector('video') : block.querySelector<HTMLElement>(FILE);
-      if (alt && kind === 'video') media!.setAttribute('aria-label', alt);
+      const block = kind === 'video' ? buildVideo({ url, width, height }) : kind === 'audio' ? buildAudio({ url }) : buildFile({ url, name: alt || name, size, type });
+      const media = kind === 'file' ? block.querySelector<HTMLElement>(FILE) : mediaIn(block);
+      if (alt && kind !== 'file') media!.setAttribute('aria-label', alt);
       this.settle(id, entry, block, media!);
       return;
     }

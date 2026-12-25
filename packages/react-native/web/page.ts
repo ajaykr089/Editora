@@ -15,7 +15,7 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, TableValue, ToPage, VideoValue } from '../src/protocol';
+import type { AlignValue, AudioValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, TableValue, ToPage, VideoValue } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
@@ -516,6 +516,7 @@ function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
 
 function runMediaCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
   if (name === 'insertVideo') images!.insertVideo(value as VideoValue);
+  else if (name === 'insertAudio') images!.insertAudio(value as AudioValue);
   else if (name === 'insertFile') images!.insertFile(value as FileValue);
   else if (name === 'updateMedia') images!.updateMedia(value as MediaUpdate);
   else if (name === 'removeMedia') images!.remove();
@@ -523,7 +524,7 @@ function runMediaCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   else if (name === 'moveMediaDown') images!.move(1);
   else if (name === 'playMedia') {
     const { playable } = images!;
-    if (playable) player!.open(playable);
+    if (playable) player!.open(playable.getAttribute('src')!, playable.localName as 'video' | 'audio');
   } else if (name === 'cancelMediaChange') images!.cancelChange();
   else if (name === 'deselectMedia') images!.select(null);
 }
@@ -634,7 +635,7 @@ function handle(message: ToPage): void {
       // Anything else done to the document ends it.
       crop!.close();
       player!.close();
-      if (/Image|Media|insertVideo|insertFile/.test(message.name)) {
+      if (/Image|Media|insert(Video|Audio|File)/.test(message.name)) {
         if (/Image/.test(message.name)) runImageCommand(message);
         else runMediaCommand(message);
         if (/^(insert|remove)/.test(message.name)) caretPlaced();

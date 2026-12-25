@@ -20,3 +20,5 @@ declare class FileReader {
   readAsDataURL(blob: Blob): void;
 }
 declare function fetch(url: string): Promise<{ ok: boolean; status: number; blob(): Promise<Blob> }>;
+declare function setInterval(callback: () => void, delay?: number): number;
+declare function clearInterval(timer: number | undefined): void;

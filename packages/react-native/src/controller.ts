@@ -1,10 +1,12 @@
 import { Comments, type CommentOptions, type CommentThread } from './comments';
-import { ImageUploads, type FileOptions, type ImageOptions, type PickedFile, type PickedImage, type PickedVideo, type VideoOptions } from './images';
+import { ImageUploads, type AudioOptions, type FileOptions, type ImageOptions, type PickedAudio, type PickedFile, type PickedImage, type PickedVideo, type VideoOptions } from './images';
 import { MentionSearch, type MentionItem, type MentionOptions, type MentionSuggestions } from './mentions';
+import { Recording } from './recording';
 import {
   INITIAL_STATE,
   scriptFor,
   type AlignValue,
+  type AudioValue,
   type ColorValue,
   type CropShapeValue,
   type EditorCommand,
@@ -68,6 +70,12 @@ export class EditorController {
     send: (message) => this.send(message),
     error: (message) => this.callbacks.onError?.(message),
   });
+  /** The recording being made, when `useEditora` has `audio.record`. */
+  readonly recording = new Recording({
+    changed: () => this.notify(),
+    error: (message) => this.callbacks.onError?.(message),
+    done: (audio) => this.images.startAudio([audio]),
+  });
   private mentions = new MentionSearch({
     changed: () => this.notify(),
     error: (message) => this.callbacks.onError?.(message),
@@ -116,6 +124,7 @@ export class EditorController {
   run(name: 'insertImage', value: ImageValue): void;
   run(name: 'updateImage', value: ImageUpdate): void;
   run(name: 'insertVideo', value: VideoValue): void;
+  run(name: 'insertAudio', value: AudioValue): void;
   run(name: 'insertFile', value: FileValue): void;
   run(name: 'updateMedia', value: MediaUpdate): void;
   run(name: 'insertTable', value: TableValue): void;
@@ -152,6 +161,21 @@ export class EditorController {
     this.images.startVideos(videos);
   }
 
+  /** Begins a recording, with the `audio.record` you gave: `editor.recording` then ends it. */
+  recordAudio(): Promise<void> {
+    const { audio } = this.images;
+    return audio?.record ? this.recording.start(() => audio.record!()) : Promise.resolve();
+  }
+
+  /** Lets the user pick recordings, with the `audio.pick` you gave, and adds them at the caret. */
+  addAudio(): Promise<void> {
+    return this.images.add('audio');
+  }
+
+  addPickedAudio(recordings: PickedAudio[]): void {
+    this.images.startAudio(recordings);
+  }
+
   /** Lets the user pick files, with the `files.pick` you gave, and adds them at the caret. */
   addFiles(): Promise<void> {
     return this.images.add('file');
@@ -162,12 +186,12 @@ export class EditorController {
   }
 
   /**
-   * Lets the user pick another video or file to take the place of the selected one. It keeps the size, the side and the
+   * Lets the user pick another video, recording or file to take the place of the selected one. It keeps the size, the side and the
    * caption. For one by its address: `run('updateMedia', { url })`.
    */
   async replaceMedia(): Promise<void> {
     const { media } = this.state;
-    if (media && media.kind !== 'audio') await this.images.replace(media.kind === 'file' ? 'file' : 'video');
+    if (media) await this.images.replace(media.kind === 'player' ? 'video' : media.kind);
   }
 
   /** Hands an address to your `onLinkPress`. */
@@ -175,7 +199,7 @@ export class EditorController {
     this.callbacks.onLinkPress?.(url);
   }
 
-  /** Tries again to store a photo, a video or a file: `state.image.id`, `state.media.id`. */
+  /** Tries again to store a photo, a video, a recording or a file: `state.image.id`, `state.media.id`. */
   retryUpload(id: string): void {
     this.images.retry(id);
   }
@@ -190,16 +214,18 @@ export class EditorController {
   hasImages = (): boolean => !!this.images.options;
 
   /** @internal */
-  setMedia(videos: VideoOptions | undefined, files: FileOptions | undefined): void {
-    const had = [this.hasVideos(), this.canPickVideos(), this.hasFiles()].join();
-    this.images.videos = videos;
-    this.images.files = files;
-    if (had !== [this.hasVideos(), this.canPickVideos(), this.hasFiles()].join()) this.notify();
+  setMedia(videos: VideoOptions | undefined, files: FileOptions | undefined, audio?: AudioOptions): void {
+    const has = () => [this.hasVideos(), this.canPickVideos(), this.hasFiles(), this.canRecord(), this.canPickAudio()].join();
+    const had = has();
+    Object.assign(this.images, { videos, files, audio });
+    if (had !== has()) this.notify();
   }
 
   hasVideos = (): boolean => !!this.images.videos;
   canPickVideos = (): boolean => !!this.images.videos?.pick;
   hasFiles = (): boolean => !!this.images.files;
+  canRecord = (): boolean => !!this.images.audio?.record;
+  canPickAudio = (): boolean => !!this.images.audio?.pick;
 
   /** @internal */
   setMentions(options: MentionOptions | undefined): void {
@@ -291,8 +317,13 @@ export class EditorController {
   /** @internal */
   attach(page: PageHandle | null): void {
     this.page = page;
-    if (!page) this.stop();
-    else this.expectStart();
+    if (page) {
+      this.expectStart();
+      return;
+    }
+    this.stop();
+    // A page that starts again is there at once, and a recording goes on. Without one, nobody could end it.
+    setTimeout(() => !this.page && this.recording.cancel(), 0);
   }
 
   /** @internal The page is gone (the system ended its process, or the view closed). */

@@ -67,6 +67,7 @@ function objectOf(marker: HTMLElement): TrackedChange['object'] {
     if (marker.matches('tr, thead, tbody')) return 'row';
     if (marker.matches('td, th')) return 'column';
   }
+  if (marker.querySelector('audio')) return 'audio';
   if (marker.matches('figure') || marker.querySelector('img, video, iframe')) return marker.querySelector('video, iframe') ? 'video' : 'picture';
   return marker.matches('a.rte-file') || marker.querySelector('a.rte-file') ? 'file' : null;
 }

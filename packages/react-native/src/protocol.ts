@@ -52,6 +52,8 @@ export type EditorCommand =
   | 'cancelCrop'
   /** A video by its address, or one of YouTube or Vimeo, which becomes their player. */
   | 'insertVideo'
+  /** A recording by its address. */
+  | 'insertAudio'
   | 'insertFile'
   /** Of the selected video, player, recording or file: `state.media`. */
   | 'updateMedia'
@@ -61,7 +63,7 @@ export type EditorCommand =
   | 'deselectMedia'
   /** Keeps the video or file as it is while another is being stored in its place. */
   | 'cancelMediaChange'
-  /** Plays the selected video over the text: `state.playing`. */
+  /** Plays the selected video or recording over the text: `state.playing`. */
   | 'playMedia'
   | 'stopMedia'
   | 'insertTable'
@@ -94,7 +96,7 @@ export type EditorCommand =
   | 'rejectAllChanges';
 
 /** The commands that need nothing more said. */
-export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertVideo' | 'insertFile' | 'updateMedia' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertVideo' | 'insertAudio' | 'insertFile' | 'updateMedia' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
 
 export interface LinkValue {
   url: string;
@@ -159,6 +161,12 @@ export interface VideoValue {
   align?: ImageAlign;
 }
 
+export interface AudioValue {
+  /** An `https:` address, or a `data:audio/…` one, which makes the document as large as the recording. */
+  url: string;
+  align?: ImageAlign;
+}
+
 export interface FileValue {
   /** An `https:` address. */
   url: string;
@@ -172,7 +180,7 @@ export interface FileValue {
 /** `player` is YouTube's or Vimeo's. A `file` is a link with a name. */
 export type MediaKind = 'video' | 'player' | 'audio' | 'file';
 
-/** Changes to the selected video or file. An empty `caption` takes it away. */
+/** Changes to the selected video, recording or file. An empty `caption` takes it away. */
 export interface MediaUpdate {
   /**
    * The address of another one, to take its place: it keeps the size, the side and the caption. For a video, also that of
@@ -188,7 +196,7 @@ export interface MediaUpdate {
   name?: string;
 }
 
-/** The video or file the user tapped. */
+/** The video, recording or file the user tapped. */
 export interface MediaState {
   kind: MediaKind;
   /** While it is not stored: for `editor.retryUpload(id)`. */
@@ -198,7 +206,7 @@ export interface MediaState {
   progress: number;
   /** Where to watch or open it. null while it uploads. */
   url: string | null;
-  /** Of a file, and of a video while it uploads. */
+  /** Of a file, and of the others while they upload. */
   name: string;
   /** Of a file, in bytes. */
   bytes: number | null;
@@ -269,11 +277,11 @@ export interface CommentMark {
   resolved: boolean;
 }
 
-/** A photo, a video or a file that is on its way. */
+/** A photo, a video, a recording or a file that is on its way. */
 export interface NewImage {
   id: string;
   /** Defaults to `image`. */
-  kind?: 'image' | 'video' | 'file';
+  kind?: 'image' | 'video' | 'audio' | 'file';
   name?: string;
   /** In bytes. */
   size?: number;
@@ -309,7 +317,7 @@ export interface TrackedChange {
   /** The text it touches, cut to 200 characters. */
   text: string;
   /** What it is about, when that is more than text. */
-  object: 'picture' | 'video' | 'file' | 'table' | 'row' | 'column' | null;
+  object: 'picture' | 'video' | 'audio' | 'file' | 'table' | 'row' | 'column' | null;
 }
 
 export interface EditorState {
@@ -339,9 +347,9 @@ export interface EditorState {
   change: TrackedChange | null;
   /** The picture that is selected. */
   image: ImageState | null;
-  /** The video or file that is selected. */
+  /** The video, recording or file that is selected. */
   media: MediaState | null;
-  /** A video is open over the text. */
+  /** A video or a recording is open over the text. */
   playing: boolean;
   /** While the selected picture is being cropped. */
   crop: CropState | null;
@@ -351,7 +359,7 @@ export interface EditorState {
   mention: MentionQuery | null;
   /** The id of the comment on the text the caret is in. */
   comment: string | null;
-  /** How many photos, videos and files are being stored, cropped photos too. Wait for 0 before you close the editor: they are not in the HTML yet. */
+  /** How many photos, videos, recordings and files are being stored, cropped photos too. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
 
@@ -417,7 +425,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | VideoValue | FileValue | MediaUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
+export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | VideoValue | AudioValue | FileValue | MediaUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }

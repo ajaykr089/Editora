@@ -21,7 +21,14 @@
         {
           "photosPermission": "Photos you choose are added to your note.",
           "cameraPermission": "Photos you take are added to your note.",
-          "microphonePermission": false
+          "microphonePermission": "What you record is added to your note."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "What you record is added to your note.",
+          "enableBackgroundPlayback": false
         }
       ]
     ]

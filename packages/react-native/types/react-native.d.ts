@@ -6,7 +6,7 @@ declare module 'react-native' {
   export type StyleProp<T> = T | null | undefined | false | ReadonlyArray<StyleProp<T>>;
   export type ViewStyle = Record<string, unknown>;
   export type TextStyle = Record<string, unknown>;
-  export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessible?: boolean; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
+  export const View: ComponentType<{ children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; accessible?: boolean; accessibilityLabel?: string; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export const Image: ComponentType<{ source: { uri: string }; style?: StyleProp<TextStyle>; accessible?: boolean }>;
   export const Text: ComponentType<{ children?: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number; maxFontSizeMultiplier?: number; accessibilityLiveRegion?: 'none' | 'polite' | 'assertive' }>;
   export class ScrollView extends Component<{ children?: ReactNode; style?: StyleProp<ViewStyle>; contentContainerStyle?: StyleProp<ViewStyle>; horizontal?: boolean; keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'; showsHorizontalScrollIndicator?: boolean; contentOffset?: { x: number; y: number }; scrollEventThrottle?: number; onScroll?: (event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void; onContentSizeChange?: () => void }> {
