@@ -15,6 +15,7 @@ declare module 'expo-file-system' {
     readonly uri: string;
     readonly name: string;
     readonly type: string;
+    readonly size?: number;
     readonly exists: boolean;
     create(options?: { overwrite?: boolean }): void;
     write(content: string | Uint8Array): void;

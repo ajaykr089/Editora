@@ -1,6 +1,7 @@
 // What the Word and PDF code expects from its platform and Hermes, React Native's engine, does not have. The build puts
 // these in place of the names in the bundled code, so nothing global is added to or changed in the app.
 import { Deflate, Inflate, Zlib } from 'fflate';
+import { pauseIfLong } from './pause';
 
 const native = globalThis as unknown as { URL?: { createObjectURL?: (blob: unknown) => string; revokeObjectURL?: (url: string) => void } };
 
@@ -35,6 +36,7 @@ class OneShot {
     this.readable = {
       getReader: () => ({
         read: async () => {
+          if (!ready.length && !finished) await pauseIfLong();
           while (!ready.length && !finished) {
             const bytes = input!;
             const end = Math.min(bytes.length, at + step);

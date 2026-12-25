@@ -5,9 +5,11 @@ import { asBytes } from './bytes';
 import { parseHtml } from './html';
 import { exportMarkdown, importMarkdown } from './markdown';
 import { cleanDoc, toEditorHtml } from './output';
+import { pause } from './pause';
 import { exportPdf } from './pdf';
+import { forPeople } from './prepare';
 import { TextDecoder } from './shims';
-import { DocumentError, reading, type Bytes, type DocumentFile, type ExportOptions, type ImportedDocument, type ImportFormat, type ImportOptions, type PdfExportOptions, type PdfFile, type WordExportOptions } from './types';
+import { DocumentError, MAX_SIZE, reading, tooLarge, type Bytes, type DocumentFile, type ExportOptions, type ImportedDocument, type ImportFormat, type ImportOptions, type PdfExportOptions, type PdfFile, type WordExportOptions } from './types';
 import { exportWord, importWord } from './word';
 
 export type ExportFormat = 'word' | 'pdf' | 'markdown';
@@ -42,7 +44,20 @@ function decode(bytes: Uint8Array): string {
     return units.join('');
   }
   if (bytes.subarray(0, 4096).includes(0)) throw new DocumentError('This kind of file cannot be imported. Choose a Word, Markdown, HTML or text file.', 'unsupported');
-  return new TextDecoder().decode(bytes);
+  const text = new TextDecoder().decode(bytes);
+  // Not UTF-8 anywhere: text saved by an older Windows program.
+  return text.includes('\ufffd') && !/[^\u0000-\u007f\ufffd]/.test(text) ? fromWindows(bytes) : text;
+}
+
+/** What Windows-1252 has where Latin-1 has control characters. */
+const WINDOWS = '\u20ac\ufffd\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\ufffd\u017d\ufffd\ufffd\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\ufffd\u017e\u0178';
+
+function fromWindows(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  for (let start = 0; start < bytes.length; start += 4000) {
+    parts.push(Array.from(bytes.subarray(start, start + 4000), (byte) => (byte >= 0x80 && byte < 0xa0 ? WINDOWS[byte - 0x80] : String.fromCharCode(byte))).join(''));
+  }
+  return parts.join('');
 }
 
 function textFormat(text: string, name: string, mimeType: string): Exclude<ImportFormat, 'word'> {
@@ -63,7 +78,7 @@ function importText(text: string): ImportedDocument {
 function importHtml(text: string): ImportedDocument {
   const report = new Report();
   const html = reading(() => toEditorHtml(writeHtml(cleanDoc(normalize({ type: 'doc', children: readBlocks(parseHtml(text).children, report) })))));
-  return { format: 'html', html, warnings: report.warnings, comments: [] };
+  return { format: 'html', html, warnings: forPeople(report.warnings), comments: [] };
 }
 
 /** Reads a Word, Markdown, HTML or text file into HTML for the editor. Throws a `DocumentError` for any other. */
@@ -78,11 +93,12 @@ export async function importDocument(file: FileToImport, options: ImportOptions 
     // Old and password-protected Word files: the reader says which.
     if (format === 'word' || (!format && (zip || starts(bytes, 0xd0, 0xcf, 0x11, 0xe0)))) return importWord(bytes, word);
     if (!format && starts(bytes, 0x25, 0x50, 0x44, 0x46)) throw new DocumentError('PDF files cannot be imported. Choose a Word, Markdown, HTML or text file.', 'unsupported');
-    const limit = options.maxSize ?? 50 * 1024 * 1024;
-    if (bytes.length > limit) throw new DocumentError(`The file is larger than the ${Math.round(limit / 1024 / 1024)} MB allowed.`, 'too-large');
+    const limit = options.maxSize ?? MAX_SIZE;
+    if (bytes.length > limit) throw tooLarge(limit);
     text = decode(bytes);
   }
   if (format === 'word') throw new TypeError('A Word file is read from its bytes, not from text.');
+  await pause();
   const kind = format ?? textFormat(text, name, file.mimeType ?? '');
   return kind === 'markdown' ? importMarkdown(text) : kind === 'html' ? importHtml(text) : importText(text);
 }

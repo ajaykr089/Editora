@@ -199,6 +199,12 @@ export class DocumentError extends Error {
   }
 }
 
+/** @internal */
+export const MAX_SIZE = 50 * 1024 * 1024;
+
+/** @internal */
+export const tooLarge = (limit: number): DocumentError => new DocumentError(`The file is larger than the ${Math.round((limit / 1024 / 1024) * 10) / 10} MB allowed.`, 'too-large');
+
 /** @internal Runs a reader. Text nested thousands of levels deep, which nobody writes, overflows it: said in words, not as a RangeError. */
 export function reading<T>(read: () => T): T {
   try {

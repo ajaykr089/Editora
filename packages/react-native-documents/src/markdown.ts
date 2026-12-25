@@ -3,6 +3,7 @@ import { writeHtml } from '../../rich-text-convert/src/formats/html';
 import { readMarkdown, writeMarkdown } from '../../rich-text-convert/src/formats/markdown';
 import { Report } from '../../rich-text-convert/src/report';
 import { cleanDoc, toEditorHtml } from './output';
+import { pause } from './pause';
 import { fileName, forPeople, prepare } from './prepare';
 import { TextEncoder } from './shims';
 import { reading, type DocumentFile, type ExportOptions, type ImportedDocument } from './types';
@@ -39,6 +40,7 @@ export function toMarkdown(html: string): { markdown: string; title: string; war
 
 /** A Markdown (.md) file from the editor's HTML. */
 export async function exportMarkdown(html: string, options: ExportOptions = {}): Promise<DocumentFile> {
+  await pause();
   const { markdown, title, warnings } = toMarkdown(html);
   return { name: fileName(options.fileName, title, 'md'), mimeType: 'text/markdown', data: new TextEncoder().encode(markdown), warnings };
 }

@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { asBytes } from './bytes';
 import type { FileToImport } from './index';
-import type { Bytes, DocumentFile } from './types';
+import { MAX_SIZE, tooLarge, type Bytes, type DocumentFile } from './types';
 
 const FOLDER = 'editora-documents';
 
@@ -59,18 +59,33 @@ export async function saveDocument(file: DocumentFile): Promise<string | null> {
     throw error;
   }
   const target = createNew(folder, file);
-  target.write(file.data);
+  try {
+    target.write(file.data);
+  } catch (error) {
+    // The disk is full, say: an empty file would look like a saved one.
+    try {
+      target.delete();
+    } catch {
+      // The first error says more.
+    }
+    throw error;
+  }
   return target.uri;
 }
 
-/** Lets the person choose a file for `importDocument`. Returns null when they change their mind. */
-export async function pickDocument(): Promise<FileToImport | null> {
+/**
+ * Lets the person choose a file for `importDocument`. Returns null when they change their mind. A file larger than
+ * `maxSize` (50 MB by default) is not read: that throws a `DocumentError`.
+ */
+export async function pickDocument({ maxSize = MAX_SIZE }: { maxSize?: number } = {}): Promise<FileToImport | null> {
   // Some phones give a Markdown file no type of its own, hence the last one. An iPhone then offers every file; `importDocument` says which it cannot read.
   const { result, canceled } = await File.pickFileAsync({
     mimeTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/*', 'application/octet-stream'],
   });
   if (canceled || !result) return null;
-  return { data: await result.bytes(), name: result.name, mimeType: result.type };
+  if ((result.size ?? 0) > maxSize) throw tooLarge(maxSize);
+  // An iPhone gives the letters and accents of a name apart, which no longer equals the same name typed.
+  return { data: await result.bytes(), name: result.name.normalize('NFC'), mimeType: result.type };
 }
 
 /** For `loadImage`: reads pictures kept on the phone (`file:` and `content:` addresses). */

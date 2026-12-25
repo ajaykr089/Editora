@@ -280,6 +280,9 @@ test('Expo: a file is shared from a folder of its own, and a cancelled choice is
   const load = Module._load;
   const written = [];
   let taken;
+  let picked;
+  let full = false;
+  const deleted = [];
   class Directory {
     constructor(...parts) { this.uri = parts.map((part) => part.uri ?? part).join('/'); }
     static async pickDirectoryAsync() {
@@ -295,8 +298,12 @@ test('Expo: a file is shared from a folder of its own, and a cancelled choice is
     create() {}
   }
   class File extends Directory {
-    static async pickFileAsync() { return { result: null, canceled: true }; }
-    write(data) { written.push([this.uri, data.length]); }
+    static async pickFileAsync() { return picked ? { result: picked, canceled: false } : { result: null, canceled: true }; }
+    write(data) {
+      if (full) throw new Error('No space left');
+      written.push([this.uri, data.length]);
+    }
+    delete() { deleted.push(this.uri); }
   }
   const shared = [];
   const stubs = {
@@ -318,9 +325,56 @@ test('Expo: a file is shared from a folder of its own, and a cancelled choice is
     taken = new Set(['A.pdf', 'A (1).pdf']);
     assert.equal(await expo.saveDocument(file), 'file:///docs/A (2).pdf');
     await assert.rejects(expo.saveDocument({ ...file, name: 'Locked.pdf' }), /No permission/);
+    full = true;
+    await assert.rejects(expo.saveDocument({ ...file, name: 'B.pdf' }), /No space left/);
+    assert.deepEqual(deleted, ['file:///docs/B.pdf'], 'no empty file stays behind');
+
+    picked = { name: 'U\u0308bung.md', type: 'text/markdown', size: 3, bytes: async () => new Uint8Array(3) };
+    assert.equal((await expo.pickDocument()).name, '\u00dcbung.md');
+    let opened = false;
+    picked = { name: 'film.mov', type: 'video/quicktime', size: 3e9, bytes: async () => (opened = true) };
+    const { DocumentError } = require(join(dist, 'index.js'));
+    await assert.rejects(expo.pickDocument(), (error) => error instanceof DocumentError && error.code === 'too-large');
+    await assert.rejects(expo.pickDocument({ maxSize: 1024 * 512 }), /0\.5 MB/);
+    assert.equal(opened, false, 'a file that is too large is not read');
   } finally {
     Module._load = load;
   }
+});
+
+test('text from an older Windows program keeps its letters, and damaged UTF-8 stays UTF-8', async () => {
+  const read = async (...bytes) => (await phone((docs) => docs.importDocument({ data: Uint8Array.from(bytes), name: 'a.txt' }))).html;
+  assert.equal(await read(0x63, 0x61, 0x66, 0xe9, 0x20, 0x93, 0x80, 0x94), '<p>caf\u00e9 \u201c\u20ac\u201d</p>');
+  assert.equal(await read(0xc3, 0xa9, 0x20, 0xe9), '<p>\u00e9 \ufffd</p>');
+});
+
+test('the app can draw before and during the work', async () => {
+  const order = [];
+  const timer = setTimeout(() => order.push('app'), 0);
+  await require(join(dist, 'index.js')).exportPdf('<h1>x</h1>').then(() => order.push('file'));
+  clearTimeout(timer);
+  assert.deepEqual(order, ['app', 'file']);
+});
+
+test('pictures are read a few at a time, and one that fails does not hold up the rest', async () => {
+  let now = 0;
+  let most = 0;
+  let asked = 0;
+  const html = Array.from({ length: 30 }, (_, index) => `<p><img src="file:///${index}.jpg" alt="p"></p>`).join('');
+  await phone((docs) =>
+    docs.exportWord(html, {
+      loadImage: async () => {
+        asked += 1;
+        most = Math.max(most, (now += 1));
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        now -= 1;
+        if (asked % 3 === 0) throw new Error('gone');
+        return readFileSync(join(__dirname, 'photo.jpg'));
+      },
+    })
+  );
+  assert.equal(asked, 30);
+  assert.equal(most, 4);
 });
 
 test('broken and hostile text neither crashes nor hangs', async () => {
@@ -330,7 +384,7 @@ test('broken and hostile text neither crashes nor hangs', async () => {
     await phone((docs) => docs.importDocument({ data: text, name: 'a.html' }));
     await phone((docs) => docs.exportPdf(text));
   }
-  for (const text of [many('['), many('*a '), many('|a')]) await phone((docs) => docs.importMarkdown(text));
+  for (const text of [many('['), many('a** *b '), many('<b> '), many('*a '), many('|a')]) await phone((docs) => docs.importMarkdown(text));
   await assert.rejects(phone(async (docs) => docs.importMarkdown('> '.repeat(50000))), { name: 'DocumentError', code: 'damaged' });
   assert.ok(Date.now() - started < 20000, `${Date.now() - started} ms`);
 });

@@ -108,7 +108,7 @@ It tells Word, Markdown, HTML and text files apart by their content, type and na
 |---|---|
 | `shareDocument(file)` | Opens the share sheet |
 | `saveDocument(file)` | Asks for a folder and saves the file there, with a number behind the name when it is taken; `null` when cancelled |
-| `pickDocument()` | Asks for a file; `null` when cancelled |
+| `pickDocument({ maxSize })` | Asks for a file; `null` when cancelled. One over 50 MB is refused before it is read |
 | `writeTemporaryFile(file)` | Gives a file address, for uploading or previewing |
 | `clearTemporaryFiles()` | Deletes the files the functions above left. Call it when the app starts |
 
@@ -116,7 +116,9 @@ Without Expo, write `file.data` with the file library you have, and give `import
 
 ## Good to know
 
-- The work is done on the JavaScript thread. A few pages take a moment; a book takes seconds. Show a spinner, and start after it is on the screen.
+- The work is done on the JavaScript thread, about a tenth of a second for each page on an Android emulator: a few pages take a moment, and 70 pages take 6 to 8 seconds. Buttons do not answer during most of it. Show an `ActivityIndicator`: it is drawn before the work starts, and keeps turning.
+- Pictures are read four at a time, and a web picture that does not answer in 20 seconds is left out.
+- Tried with React Native 0.86 and Expo SDK 57, with the Hermes engine. Older versions may work, but have not been tried.
 - PDF files cannot be imported.
 - Nothing is added to your app's globals.
 

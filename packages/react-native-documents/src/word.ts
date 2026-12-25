@@ -4,6 +4,7 @@ import { DocxError, readDocx, writeDocx } from '../../docx/src/index';
 import { asBytes, toBase64 } from './bytes';
 import { imageLoader } from './images';
 import { cleanDoc, toEditorHtml } from './output';
+import { pause } from './pause';
 import { fileName, forPeople, prepare } from './prepare';
 import { DocumentError, type Bytes, type CommentThread, type DocumentErrorCode, type DocumentFile, type ImportedDocument, type WordExportOptions, type WordImportOptions } from './types';
 
@@ -13,7 +14,9 @@ const MB = 1024 * 1024;
 /** A .docx file from the editor's HTML. */
 export async function exportWord(html: string, options: WordExportOptions = {}): Promise<DocumentFile> {
   const { fileName: wanted, loadImage, convertImage, ...rest } = options;
+  await pause();
   const { doc, title, warnings } = prepare(html, 'word');
+  await pause();
   const written = await writeDocx(doc, {
     page: 'a4',
     ...rest,
@@ -29,6 +32,7 @@ const CODES: Record<DocxError['code'], DocumentErrorCode> = { 'not-docx': 'unsup
 /** The HTML, comments and page of a .docx file. */
 export async function importWord(data: Bytes, options: WordImportOptions = {}): Promise<ImportedDocument> {
   const { saveImage, takenCommentIds, ...rest } = options;
+  await pause();
   let read: Awaited<ReturnType<typeof readDocx>>;
   try {
     read = await readDocx(asBytes(data), {
@@ -42,6 +46,7 @@ export async function importWord(data: Bytes, options: WordImportOptions = {}): 
     if (error instanceof DocxError) throw new DocumentError(error.message.replace(/\s*\((?:maxSize|maxUncompressedSize)\)/, ''), CODES[error.code], error);
     throw error;
   }
+  await pause();
   const comments = renumber(read.doc, read.comments, new Set(takenCommentIds ?? []));
   return { format: 'word', html: toEditorHtml(writeHtml(cleanDoc(normalize(read.doc)))), warnings: forPeople(read.warnings), comments, layout: read.layout };
 }

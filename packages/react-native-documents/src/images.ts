@@ -4,6 +4,7 @@ import type { Bytes, ImageOptions } from './types';
 
 /** One picture that never answers must not keep the whole file waiting. */
 const PATIENCE = 20_000;
+const AT_ONCE = 4;
 
 async function download(address: string): Promise<Bytes | undefined> {
   const abort = typeof AbortController === 'undefined' ? undefined : new AbortController();
@@ -17,7 +18,10 @@ async function download(address: string): Promise<Bytes | undefined> {
 }
 
 export function imageLoader(own: ImageOptions['loadImage'], baseUrl: string | undefined): (src: string) => Promise<Bytes | undefined> {
-  return async (src) => {
+  // A few at a time: a hundred photos at once would fill a phone's memory and connections.
+  const waiting: Array<() => void> = [];
+  let busy = 0;
+  const load = async (src: string) => {
     const given = await own?.(src);
     if (given) return given;
     if (/^data:/i.test(src)) {
@@ -27,5 +31,16 @@ export function imageLoader(own: ImageOptions['loadImage'], baseUrl: string | un
     }
     const { protocol, href } = new URL(src, baseUrl);
     return /^(https?|blob):$/.test(protocol) ? download(href) : undefined;
+  };
+  return async (src) => {
+    if (busy >= AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+    else busy += 1;
+    try {
+      return await load(src);
+    } finally {
+      const next = waiting.shift();
+      if (next) next(); // It takes this one's place.
+      else busy -= 1;
+    }
   };
 }
