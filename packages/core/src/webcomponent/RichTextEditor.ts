@@ -887,10 +887,10 @@ export class RichTextEditorElement extends ElementBase {
     if (accessibility.enableARIA) {
       this.contentElement.setAttribute('role', 'textbox');
       this.contentElement.setAttribute('aria-multiline', 'true');
-      this.contentElement.setAttribute(
-        'aria-disabled',
-        this.config.readonly || this.isEditorDisabled() ? 'true' : 'false'
-      );
+      this.contentElement.setAttribute('aria-disabled', this.isEditorDisabled() ? 'true' : 'false');
+      // Its text can be read, selected and copied: a screen reader should not call it unavailable.
+      if (this.config.readonly) this.contentElement.setAttribute('aria-readonly', 'true');
+      else this.contentElement.removeAttribute('aria-readonly');
       // A textbox needs an accessible name. The host's own aria-label wins (it is meaningless on
       // a custom element with no role, so this is the natural place to set it), then the
       // placeholder, then a generic fallback so the surface is never announced as unnamed.
@@ -923,6 +923,7 @@ export class RichTextEditorElement extends ElementBase {
       this.contentElement.removeAttribute('aria-invalid');
       this.contentElement.removeAttribute('aria-multiline');
       this.contentElement.removeAttribute('aria-disabled');
+      this.contentElement.removeAttribute('aria-readonly');
       this.contentElement.removeAttribute('aria-label');
       this.contentElement.removeAttribute('aria-labelledby');
     }
@@ -1856,6 +1857,8 @@ export class RichTextEditorElement extends ElementBase {
   private handleAttributeChange(name: string, value: string): void {
     switch (name) {
       case 'readonly':
+        // Everything that is applied again later goes by this one.
+        this.config.readonly = this.isReadonlyAttribute(value);
         if (this.contentElement) {
           this.contentElement.contentEditable =
             this.isReadonlyAttribute(value) || this.isEditorDisabled() ? 'false' : 'true';

@@ -436,7 +436,9 @@ export const EditorContent: React.FC<EditorContentProps> = ({
     if (ariaEnabled) {
       el.setAttribute('role', 'textbox');
       el.setAttribute('aria-multiline', 'true');
-      el.setAttribute('aria-disabled', readonly ? 'true' : 'false');
+      // Its text can be read, selected and copied: a screen reader should not call it unavailable.
+      if (readonly) el.setAttribute('aria-readonly', 'true');
+      else el.removeAttribute('aria-readonly');
       // A textbox needs an accessible name: the placeholder when there is one, otherwise a
       // generic label so the surface is never announced as unnamed.
       if (ariaLabelledBy) {
@@ -458,7 +460,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       el.removeAttribute('aria-labelledby');
       el.removeAttribute('aria-describedby');
       el.removeAttribute('aria-invalid');
-      el.removeAttribute('aria-disabled');
+      el.removeAttribute('aria-readonly');
     }
   }, [accessibilityConfig?.enableARIA, placeholder, readonly, ariaLabel, ariaLabelledBy, ariaDescribedBy, ariaInvalid]);
 
