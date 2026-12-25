@@ -6,6 +6,7 @@
   "scripts": {
     "start": "expo start",
     "storage": "node server.mjs",
+    "collab": "node collab.mjs",
     "typecheck": "tsc --noEmit",
     "bundle": "expo export --platform ios --platform android --output-dir .expo/bundle"
   },
@@ -22,6 +23,7 @@
     "react-native-webview": "13.16.1"
   },
   "devDependencies": {
+    "@editora/collab-server": "^0.3.0",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   }

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type AudioRecorder, type CommentThread, type MentionItem, type PickedAudio, type PickedFile, type PickedImage, type PickedVideo, type UploadContext } from '@editora/react-native';
+import { EditoraPresence, EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type AudioRecorder, type CommentThread, type MentionItem, type PickedAudio, type PickedFile, type PickedImage, type PickedVideo, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
@@ -177,6 +177,18 @@ async function findPeople(query: string): Promise<MentionItem[]> {
   return filterMentions(PEOPLE, query);
 }
 
+/** Where `npm run collab` listens. With it, everyone who opens the example writes in the same note. */
+const COLLAB = process.env.EXPO_PUBLIC_COLLAB_URL;
+const ROOM = 'launch-notes';
+/** Stands in for signing in: a name for each kind of phone. */
+const ME = !COLLAB ? 'You' : Platform.OS === 'ios' ? 'Ines' : 'Arun';
+
+async function fetchToken(): Promise<string> {
+  const response = await fetch(`${COLLAB}/token?room=${ROOM}&name=${ME}`);
+  if (!response.ok) throw new Error(`No token: ${response.status}`);
+  return response.text();
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -197,14 +209,15 @@ function Note() {
     theme: 'auto',
     initialHTML: CONTENT,
     placeholder: 'Write something…',
-    trackChanges: { author: 'You', enabled: true },
+    trackChanges: { author: ME, enabled: true },
+    collaboration: COLLAB ? { url: COLLAB.replace(/^http/, 'ws'), room: ROOM, token: fetchToken } : undefined,
     images: { pick, upload },
     videos: { pick: pickVideo, upload: uploadVideo },
     audio: { record, pick: pickAudio, upload: uploadAudio },
     files: { pick: pickFiles, upload: uploadFile },
     mentions: { search: findPeople, onPress: ({ text }) => Alert.alert(text) },
     comments: {
-      currentUser: { id: 'you', name: 'You' },
+      currentUser: { id: ME.toLowerCase(), name: ME },
       initialThreads: COMMENTS,
       // Save them here, together with the HTML.
       onChange: (threads, { reason }) => console.log(`${reason}: ${threads.length} comments`),
@@ -237,6 +250,7 @@ function Note() {
             <Text selectable testID="html" style={{ color: colors.muted }}>{html}</Text>
           </ScrollView>
         )}
+        {COLLAB && <EditoraPresence editor={editor} />}
         <EditoraView editor={editor} />
         <EditoraReviewBar editor={editor} />
         <EditoraToolbar editor={editor} />

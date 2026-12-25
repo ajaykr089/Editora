@@ -52,7 +52,7 @@ export function Note({ html, save }: { html: string; save: (html: string) => voi
 
 Leave room under the toolbar for the system's own bar, or Android's navigation buttons cover it and take its taps. With `react-native-safe-area-context`, put `<View style={{ height: useSafeAreaInsets().bottom }} />` after the `KeyboardAvoidingView`. If there is a header above the editor, give its height to `keyboardVerticalOffset`.
 
-A complete app is in [`examples/react-native-expo`](https://github.com/ajaykr089/Editora/tree/main/examples/react-native-expo). Its `npm run storage` starts a small server on your computer to try uploads with: see `server.mjs`.
+A complete app is in [`examples/react-native-expo`](https://github.com/ajaykr089/Editora/tree/main/examples/react-native-expo). Its `npm run storage` starts a small server on your computer to try uploads with: see `server.mjs`. `npm run collab` starts one to write together with: see `collab.mjs`.
 
 ## Saving
 
