@@ -171,6 +171,28 @@ describe('putting a figure at a caret', () => {
     expect(host.querySelectorAll('li')).toHaveLength(1);
   });
 
+  it('does not put it inside bold text or a link, where there is no paragraph to divide', () => {
+    for (const [html, at, expected] of [
+      ['<ul><li><b>Alpha beta</b></li></ul>', 5, '<ul><li><b>Alpha</b>#<b> beta</b></li></ul>'],
+      ['<ul><li><b>Alpha beta</b></li></ul>', 0, '<ul><li>#<b>Alpha beta</b></li></ul>'],
+      ['<ul><li><b>Alpha beta</b></li></ul>', 10, '<ul><li><b>Alpha beta</b>#<p><br></p></li></ul>'],
+      ['<blockquote><a href="/x"><i>Alpha beta</i></a></blockquote>', 5, '<blockquote><a href="/x"><i>Alpha</i></a>#<a href="/x"><i> beta</i></a></blockquote>'],
+      ['<blockquote>One <i>Alpha beta</i> two</blockquote>', 5, '<blockquote>One <i>Alpha</i>#<i> beta</i> two</blockquote>'],
+      ['<ul><li><b>Alpha</b> beta</li></ul>', 5, '<ul><li><b>Alpha</b># beta</li></ul>'],
+    ] as const) {
+      setup(html);
+      insertBlocks(caretIn(host.querySelector('i, b')!, at), host, [figureNode()]);
+      host.querySelector('figure')!.replaceWith('#');
+      expect(host.innerHTML).toBe(expected);
+    }
+  });
+
+  it('leaves a line to type on after it at the end of a cell or an item', () => {
+    setup('<ul><li>Alpha</li></ul>');
+    const tail = insertBlocks(caretIn(host.querySelector('li')!, 5), host, [figureNode()]);
+    expect(host.querySelector('li > figure + p')).toBe(tail);
+  });
+
   it('adds a paragraph after media that ends the editor, when the caret was not in a paragraph', () => {
     setup('');
     const range = document.createRange();

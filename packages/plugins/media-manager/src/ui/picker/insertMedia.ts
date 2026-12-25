@@ -74,8 +74,27 @@ export const buildMediaNode = (spec: MediaSpec, options: { figure: boolean; alig
 };
 
 const TEXT_BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+/** Formatting of text. Nothing that is a block belongs inside. */
+const MARKS = new Set(['A', 'ABBR', 'B', 'CODE', 'DEL', 'EM', 'FONT', 'I', 'INS', 'KBD', 'MARK', 'S', 'SMALL', 'SPAN', 'STRIKE', 'STRONG', 'SUB', 'SUP', 'U']);
 const hasContent = (element: HTMLElement) =>
   Boolean(element.textContent?.trim()) || Boolean(element.querySelector('img, video, figure, iframe, table, hr'));
+
+/** Moves a caret out of bold, a link and the like, and divides what it was in the middle of. */
+const leaveMarks = (range: Range, host: HTMLElement): void => {
+  let mark: Node | null = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentNode;
+  while (mark instanceof HTMLElement && mark !== host && MARKS.has(mark.tagName)) {
+    const rest = document.createRange();
+    rest.setStart(range.startContainer, range.startOffset);
+    rest.setEndAfter(mark);
+    const after = rest.extractContents().firstChild as HTMLElement | null;
+    if (after && hasContent(after)) mark.after(after);
+    range.setStartAfter(mark);
+    range.collapse(true);
+    const parent: Node | null = mark.parentNode;
+    if (!hasContent(mark)) mark.remove();
+    mark = parent;
+  }
+};
 
 /**
  * Put block-level nodes (figures) at a caret. A figure may not sit inside a paragraph or a heading, and a browser
@@ -91,10 +110,13 @@ export const insertBlocks = (range: Range, host: HTMLElement, nodes: HTMLElement
   while (block && block !== host && !TEXT_BLOCKS.has(block.tagName)) block = block.parentElement;
 
   if (!block || block === host || !host.contains(block)) {
+    leaveMarks(range, host);
     const fragment = document.createDocumentFragment();
     nodes.forEach((node) => fragment.appendChild(node));
     const last = nodes[nodes.length - 1];
     range.insertNode(fragment);
+    // Dividing a text at its end leaves an empty one there.
+    if (last?.nextSibling instanceof Text && !last.nextSibling.data) last.nextSibling.remove();
     // Media at the very end of the editor leaves nowhere to type after it.
     if (last && !last.nextSibling && last.parentElement) {
       const tail = document.createElement('p');
