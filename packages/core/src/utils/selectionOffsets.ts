@@ -7,6 +7,11 @@ import { activeSelection } from '../ui/shadowSelection';
 export interface TextOffsets {
   start: number;
   end: number;
+  /**
+   * For a caret on an empty line: which of the line breaks (`<br>`) it is at, and how many there are. Characters cannot
+   * tell that line from the end of the text before it.
+   */
+  line?: { index: number; count: number };
 }
 
 function textOffset(root: HTMLElement, node: Node, offset: number): number {
@@ -29,6 +34,19 @@ function pointAt(root: HTMLElement, offset: number): { node: Node; offset: numbe
   return last ? { node: last, offset: last.data.length } : { node: root, offset: root.childNodes.length };
 }
 
+/** The placeholder `<br>` of the empty line a caret is on. */
+function emptyLineAt(root: HTMLElement, range: Range): Element | null {
+  if (!range.collapsed || range.startContainer.nodeType === Node.TEXT_NODE) return null;
+  const { startContainer, startOffset } = range;
+  // Before or after it, or in the block that holds it, however deep.
+  let node: Node | null = startContainer.childNodes[startOffset] ?? startContainer.lastChild;
+  if (node && startContainer === root && node.nodeName !== 'BR') return null;
+  while (node?.firstChild) node = node.firstChild;
+  if (node?.nodeName !== 'BR') return null;
+  const block = node.parentElement?.closest('p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th, div');
+  return block && !block.textContent?.replace(/[\u200B\uFEFF]/g, '') ? (node as Element) : null;
+}
+
 /** The selection inside `root` as character offsets of its text, or null when the selection is elsewhere. */
 export function saveSelectionOffsets(root: HTMLElement): TextOffsets | null {
   const selection = activeSelection();
@@ -36,10 +54,16 @@ export function saveSelectionOffsets(root: HTMLElement): TextOffsets | null {
   const range = selection.getRangeAt(0);
   if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
   try {
-    return {
+    const offsets: TextOffsets = {
       start: textOffset(root, range.startContainer, range.startOffset),
       end: textOffset(root, range.endContainer, range.endOffset),
     };
+    const line = emptyLineAt(root, range);
+    if (line) {
+      const breaks = Array.from(root.querySelectorAll('br'));
+      offsets.line = { index: breaks.indexOf(line as HTMLBRElement), count: breaks.length };
+    }
+    return offsets;
   } catch {
     return null;
   }
@@ -53,8 +77,14 @@ export function restoreSelectionOffsets(root: HTMLElement, offsets: TextOffsets 
     const start = pointAt(root, offsets.start);
     const end = offsets.end === offsets.start ? start : pointAt(root, offsets.end);
     const range = document.createRange();
-    range.setStart(start.node, start.offset);
-    range.setEnd(end.node, end.offset);
+    const breaks = offsets.line ? root.querySelectorAll('br') : null;
+    if (offsets.line && breaks?.length === offsets.line.count) {
+      range.setStartBefore(breaks[offsets.line.index]);
+      range.collapse(true);
+    } else {
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+    }
     selection.removeAllRanges();
     selection.addRange(range);
   } catch {

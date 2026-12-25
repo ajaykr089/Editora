@@ -538,8 +538,12 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       removeJoinStyles(contentRef.current, spansBeforeInputRef.current);
       spansBeforeInputRef.current = null;
 
+      // Not after a command: the heading it made, or in Safari the line it made bold, would be gone with it.
+      const inputType = (event as InputEvent | undefined)?.inputType ?? '';
+      const byCommand = inputType.startsWith('format') ||
+        (!/^(insert|delete)/.test(inputType) && !!contentRef.current.querySelector('h1, h2, h3, h4, h5, h6'));
       // Not while composing: Safari takes the composed text out just before it puts the final text in the same place.
-      if (!(event as InputEvent | undefined)?.isComposing && placeholder && isStructurallyEmpty(contentRef.current)) {
+      if (!byCommand && !(event as InputEvent | undefined)?.isComposing && placeholder && isStructurallyEmpty(contentRef.current)) {
         contentRef.current.innerHTML = '';
       }
 

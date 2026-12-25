@@ -50,6 +50,20 @@ describe('<editora-editor> empty state', () => {
     document.body.innerHTML = '';
   });
 
+  it('keeps the line a command has just made a heading, or Safari made bold', async () => {
+    const { content } = await mount({ placeholder: 'Write…' });
+    content.innerHTML = '<h2><br></h2>';
+    content.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect(content.innerHTML).toBe('<h2><br></h2>');
+    content.innerHTML = '<p><br></p>';
+    content.dispatchEvent(new InputEvent('input', { inputType: 'formatBold', bubbles: true }));
+    expect(content.innerHTML).toBe('<p><br></p>');
+    // Emptied by deleting, the placeholder still comes back.
+    beforeInput(content, 'deleteContentBackward');
+    content.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }));
+    expect(content.innerHTML).toBe('');
+  });
+
   it('starts a paragraph, with the caret in it, before the first character is typed', async () => {
     const { content } = await mount({ placeholder: 'Write…' });
     expect(content.innerHTML).toBe('');

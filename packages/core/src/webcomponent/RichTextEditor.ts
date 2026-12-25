@@ -1502,7 +1502,10 @@ export class RichTextEditorElement extends ElementBase {
       this.spansBeforeInput = null;
       // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back. Not while
       // composing: Safari takes the composed text out just before it puts the final text in the same place.
-      if (!(event as InputEvent).isComposing && this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
+      // Not either after a command: the heading it made, or in Safari the line it made bold, would be gone with it.
+      const byCommand = /^format/.test((event as InputEvent).inputType || '') ||
+        (!this.lastBeforeInputType && !!this.contentElement.querySelector('h1, h2, h3, h4, h5, h6'));
+      if (!byCommand && !(event as InputEvent).isComposing && this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
         this.contentElement.innerHTML = '';
       }
       let html = this.contentElement.innerHTML;
