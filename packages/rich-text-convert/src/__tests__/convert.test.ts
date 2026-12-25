@@ -331,3 +331,12 @@ it('collapses repeated warnings', () => {
   report.warn('y');
   expect(report.warnings).toEqual(['x (2 times)', 'y']);
 });
+
+it('reads a long paragraph of marks that never close in a moment', () => {
+  for (const part of ['*a b ', 'a** *b ', '[a ', '`a ', '<b> ', '_a ', '![']) {
+    const started = Date.now();
+    read(part.repeat(100000 / part.length), 'markdown');
+    expect(Date.now() - started, part).toBeLessThan(2000);
+  }
+  expect(convert('*a **b* c** `d` [e](https://x.y) <b>f</b> *g', { from: 'markdown', to: 'html' }).output).toBe('<p><em>a *</em>b* c <code>d</code> <a href="https://x.y">e</a> <strong>f</strong> *g</p>');
+});
