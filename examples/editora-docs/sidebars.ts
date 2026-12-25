@@ -107,6 +107,21 @@ const sidebars: SidebarsConfig = {
 
     {
       type: "category",
+      label: "React Native",
+      link: { type: "doc", id: "react-native/overview" },
+      items: [
+        "react-native/build-a-notes-app",
+        "react-native/editor",
+        "react-native/viewer",
+        "react-native/ai-review",
+        "react-native/documents",
+        "react-native/ui",
+        "react-native/icons",
+      ],
+    },
+
+    {
+      type: "category",
       label: "Customize",
       link: {
         type: "generated-index",

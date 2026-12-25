@@ -1,0 +1,77 @@
+---
+title: Editora for React Native
+sidebar_label: Overview
+sidebar_position: 1
+description: "Six free packages for React Native and Expo: write rich text, show it as native text, improve it with AI, make Word and PDF files, and build the screens."
+keywords: [react native, expo, rich text, html, pdf, docx, ui kit, icons, ai]
+---
+
+# Editora for React Native
+
+Six packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
+
+![Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box](/img/react-native/editor.gif)
+
+| Package | What it does | Also needs |
+| --- | --- | --- |
+| [`react-native`](./editor.md) | The editor: people write, format, comment and suggest changes | `react-native-webview` |
+| [`react-native-viewer`](./viewer.md) | Shows saved rich text as native text and views | Nothing |
+| [`react-native-ai-review`](./ai-review.md) | AI improves a text, and people accept or reject each change | A model, through your server |
+| [`react-native-documents`](./documents.md) | Makes Word, PDF and Markdown files on the phone, and opens Word, Markdown, HTML and text files | `expo-file-system` and `expo-sharing`, to share and pick files |
+| [`react-native-ui`](./ui.md) | Buttons, fields, sheets, date pickers, toasts and more, with one theme | Nothing |
+| [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
+
+Only the editor uses a WebView, and only for the text you type in. Its bars and everything in the other five are native.
+
+## Which one do I need?
+
+- **“People should write on the phone.”** The [editor](./editor.md).
+- **“Our website has an editor, and the app has to show the posts.”** The [viewer](./viewer.md).
+- **“People want the document as a PDF.”** [Documents](./documents.md): `exportPdf`, then `shareDocument`.
+- **“Customers send us Word files.”** [Documents](./documents.md): `pickDocument`, then `importDocument`.
+- **“Add an improve-my-text button.”** [AI review](./ai-review.md).
+- **“We are starting an app and need the basic components.”** The [UI kit](./ui.md) and [icons](./icons.md).
+
+All of them read and write HTML. That is what the Editora editor saves on the web, so a text can be
+started in the browser and finished on the phone, or the other way around.
+
+## Install
+
+For everything, in an Expo app:
+
+```bash
+npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing
+npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons
+```
+
+Take only the packages you need. They do not depend on each other.
+
+## The first screen
+
+```tsx
+import { ScrollView } from 'react-native';
+import { EditoraContent } from '@editora/react-native-viewer';
+
+const html = '<h1>Hello</h1><p>Written on the web, read on the <strong>phone</strong>.</p>';
+
+export default function App() {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 64 }}>
+      <EditoraContent html={html} />
+    </ScrollView>
+  );
+}
+```
+
+Next: [build a notes app](./build-a-notes-app.md) that uses them together.
+
+## What they need
+
+| | |
+| --- | --- |
+| React | 18 or later |
+| React Native | 0.76 or later |
+| Expo | Any SDK with that React Native. The file helpers of `react-native-documents` need SDK 56 |
+| Expo Go | Works: there is no native code of ours to build |
+
+They were tried on an Android emulator and an iPhone simulator, with React Native 0.86 and Expo SDK 57.

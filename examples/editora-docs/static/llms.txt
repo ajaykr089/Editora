@@ -59,6 +59,15 @@ Content tools (work with any editor; docs: https://docs.editorakit.dev/docs/cont
 - @editora/docx (import and export Word .docx files; drop-a-file UI; CLI)
 - @editora/pdf (export content as an accessible PDF with real, selectable text; PDF/UA-1 with an embedded font; CLI)
 
+React Native and Expo, iOS and Android (docs: https://docs.editorakit.dev/docs/react-native/overview; tutorial: https://docs.editorakit.dev/docs/react-native/build-a-notes-app):
+- @editora/react-native (rich text editor: useEditora, EditoraView, EditoraToolbar, EditoraReviewBar; needs react-native-webview)
+- @editora/react-native-viewer (<EditoraContent html={html} /> shows HTML as native text and views, no WebView; toPlainText)
+- @editora/react-native-ai-review (<AIReviewModal /> to accept or reject AI changes; createServerProvider)
+- @editora/react-native-documents (exportPdf, exportWord, exportMarkdown, importDocument; shareDocument and pickDocument from /expo)
+- @editora/react-native-ui (24 components in a <UIProvider>; date and time pickers, sheets, toasts)
+- @editora/react-native-icons (504 icons; import one by one: @editora/react-native-icons/icons/bell; needs react-native-svg)
+- Do not use @editora/react, @editora/ui-react or @editora/react-icons in React Native: they need a browser.
+
 Machine-readable registries:
 - https://docs.editorakit.dev/components.json
 - https://docs.editorakit.dev/components.schema.json

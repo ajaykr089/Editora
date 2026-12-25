@@ -7,6 +7,14 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 
 # What's new
 
+## React Native
+
+Editora is now in React Native and Expo, with six packages: an [editor](./react-native/editor.md), a
+[viewer](./react-native/viewer.md) that needs no WebView, [AI review](./react-native/ai-review.md),
+[PDF, Word and Markdown files](./react-native/documents.md), a [UI kit](./react-native/ui.md) and
+[504 icons](./react-native/icons.md). Start with the [overview](./react-native/overview.md), or
+[build a notes app](./react-native/build-a-notes-app.md).
+
 ## In the editor
 
 `@editora/plugins` **1.10**, with `@editora/core` **1.8**, `@editora/react` **1.5** and `@editora/themes` **1.2**, follows

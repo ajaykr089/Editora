@@ -19,6 +19,7 @@ Understand how Editora packages fit together in a scalable monorepo ecosystem.
 - **Code/source editing**: `@editora/light-code-editor`, `@editora/markdown-editor`
 - **Content tools** (any editor): `@editora/paste-cleaner`, `@editora/content-a11y`, `@editora/ai-review`,
   `@editora/email-html`, `@editora/rich-text-convert` ([overview](../content-tools/overview))
+- **iOS and Android apps**: `@editora/react-native` and five more packages ([overview](../react-native/overview.md))
 
 ## Recommended adoption order
 

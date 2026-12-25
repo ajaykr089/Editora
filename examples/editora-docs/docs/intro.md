@@ -45,6 +45,19 @@ Work with Editora or any other editor:
 
 See [Content tools](./content-tools/overview).
 
+### React Native
+
+For iOS and Android apps, with or without Expo:
+
+- `@editora/react-native`: the editor, with a native toolbar
+- `@editora/react-native-viewer`: shows saved rich text as native text
+- `@editora/react-native-ai-review`: accept or reject AI changes on the phone
+- `@editora/react-native-documents`: PDF, Word and Markdown files, made and opened on the phone
+- `@editora/react-native-ui`: 24 components with one theme
+- `@editora/react-native-icons`: 504 icons
+
+See [React Native](./react-native/overview.md).
+
 ## Documentation principles
 
 - Package-driven architecture
