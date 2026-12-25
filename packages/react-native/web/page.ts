@@ -25,7 +25,7 @@ import { Images } from './images';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
-import { firstElement, readState, TRACK_CHANGE_SELECTOR } from './state';
+import { readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
 
 const PLUGINS: Record<string, (config?: any) => any> = {
@@ -103,7 +103,7 @@ function settleFormats(): void {
 /** The comment the caret is in. */
 function commentAt(): string | null {
   const range = savedRange;
-  return range && !images?.block ? comments!.at(firstElement(range)) : null;
+  return range && !images?.block ? comments!.atRange(range) : null;
 }
 
 function sendState(): void {

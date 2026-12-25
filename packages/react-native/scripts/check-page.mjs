@@ -395,6 +395,14 @@ const checks = {
       assert.equal((await e.state()).comment, id);
     }
     assert.equal((await e.messages('change')).length, 0);
+    // Right beside a comment, where a tap on its text can leave the caret, but not a letter further.
+    await tell(e, []);
+    await e.send({ type: 'setHTML', html: `<p>with ${anchor('c1', 'paint')} soon</p><p>next</p>`, document: 2 });
+    await tell(e, ['c1']);
+    for (const [at, offset, id] of [['with', 5, 'c1'], ['with', 4, null], ['soon', -1, 'c1'], ['soon', 0, null], ['next', 0, null]]) {
+      await selectAll(e, [at, offset], [at, offset]);
+      assert.equal((await e.state()).comment, id, `${at} ${offset}`);
+    }
     return e;
   },
   async 'opens the comment at the caret, and brings its text into view'(b) {

@@ -1,6 +1,7 @@
 import type { CommentMark, FromPage, ToPage } from '../src/protocol';
 import { report } from './commands';
 import { MENTION } from './mentions';
+import { firstElement } from './state';
 import { asTyping } from './typing';
 
 /** The web editor's: text that is commented on. Text in several paragraphs has one in each, with the same comment id. */
@@ -196,6 +197,27 @@ export class Comments {
     return null;
   }
 
+  /** The comment a caret or selection is in. An iPhone puts the caret beside the word that is tapped: beside a comment counts too. */
+  atRange(range: Range | null | undefined): string | null {
+    if (!range) return null;
+    const inside = this.at(firstElement(range));
+    const { startContainer: node, startOffset: offset } = range;
+    const line = inside || !range.collapsed ? null : lineOf(node);
+    if (!line) return inside;
+    const touching = [...line.querySelectorAll(ANCHOR)].find((anchor) => {
+      if (!this.idOf(anchor)) return false;
+      const between = document.createRange();
+      between.selectNode(anchor);
+      const side = between.comparePoint(node, offset);
+      if (side < 0) between.setEnd(between.startContainer, between.startOffset);
+      else between.setStart(between.endContainer, between.endOffset);
+      if (side < 0) between.setStart(node, offset);
+      else between.setEnd(node, offset);
+      return !between.toString().replace(/[\u200B\uFEFF]/g, '');
+    });
+    return touching ? this.idOf(touching) : null;
+  }
+
   /** What the app has. Those in `set` it has changed: the document has to follow. */
   update({ seq, known, set, record }: Known): void {
     this.seq = seq;
@@ -245,7 +267,7 @@ export class Comments {
       this.content.addEventListener('blur', this.opened, { once: true });
       this.post({ type: 'commentStarted', quote });
     }
-    else this.post({ type: 'commentPressed', id: this.at(range?.startContainer) });
+    else this.post({ type: 'commentPressed', id: this.atRange(range) });
   }
 
   cancel(): void {
