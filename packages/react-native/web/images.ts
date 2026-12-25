@@ -5,7 +5,8 @@ import { insertBlocks } from '../../plugins/media-manager/src/ui/picker/insertMe
 import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { caretOfDeletion } from './deletion';
 import { typeOf } from './crop';
-import type { FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, NewImage } from '../src/protocol';
+import { buildFile, buildVideo, bytesOf, FILE, kindOf, mediaIn, paragraphOf, watchUrl } from './media';
+import type { FileValue, FromPage, ImageSize, ImageState, ImageUpdate, ImageValue, MediaState, MediaUpdate, NewImage, VideoValue } from '../src/protocol';
 
 /** Where a cropped picture came from: the web editor's name for it, and it goes back to it in the same way. */
 const ORIGINAL = 'data-original-src';
@@ -19,8 +20,9 @@ const EDGE = 64;
 const EMBEDDED_SIDE = 1600;
 
 interface Pending {
+  /** What was picked. */
+  item: NewImage;
   figure: HTMLElement;
-  preview: string | null;
   progress: number;
   failed: boolean;
   /** The document without what is still uploading, before and after the paragraph was split for it. */
@@ -79,7 +81,9 @@ async function addressOf(source: string | null): Promise<string> {
   return source.startsWith('data:') ? madeSmaller(source) : source;
 }
 
-/** The pictures of the document: adding, selecting and changing them, and those that are still being uploaded. */
+const isApple = () => document.documentElement.classList.contains('apple');
+
+/** The pictures, videos and files of the document: adding, selecting and changing them, and those that are still being uploaded. */
 export class Images {
   private selected: HTMLElement | null = null;
   private pending = new Map<string, Pending>();
@@ -95,6 +99,8 @@ export class Images {
       post: (message: FromPage) => void;
       changed: () => void;
       record: (before: string) => void;
+      /** Who writes, when changes are tracked. */
+      author?: string;
       caret: () => Range | null;
     },
   ) {
@@ -104,7 +110,7 @@ export class Images {
     this.frame.append(this.handle);
     document.body.append(this.frame);
     this.handle.addEventListener('pointerdown', this.resize);
-    // Pressing a picture selects it. Left to the browser, it would also open the keyboard.
+    // Pressing one selects it. Left to the browser, it would also open the keyboard.
     content.addEventListener('mousedown', (event) => this.imageAt(event.target) && event.preventDefault());
     content.addEventListener('beforeinput', this.beforeInput, true);
     content.addEventListener('input', () => this.tidy());
@@ -112,6 +118,28 @@ export class Images {
     content.addEventListener('paste', this.pasteFile, true);
     window.addEventListener('scroll', () => this.draw(), { passive: true });
     window.addEventListener('resize', () => this.draw());
+    // Android shows nothing of a video that stands at its very beginning.
+    content.addEventListener(
+      'loadedmetadata',
+      ({ target }) => {
+        const video = target as HTMLVideoElement;
+        if (video.localName === 'video' && video.paused && !video.currentTime && !isApple()) video.currentTime = 0.001;
+      },
+      true,
+    );
+    // The app lets the page play, as the button for it is outside the page. Nothing in the document starts by itself.
+    content.addEventListener(
+      'play',
+      ({ target }) => {
+        if (content.contentEditable === 'true' || !navigator.userActivation?.isActive) (target as HTMLMediaElement).pause();
+      },
+      true,
+    );
+    // An iPhone forgets the picture of a video while the app is in the background, and leaves its place empty.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !isApple()) return;
+      content.querySelectorAll('video').forEach((video) => video.load());
+    });
     adoptFigures(content);
   }
 
@@ -169,12 +197,17 @@ export class Images {
     this.tidy();
   }
 
-  /** The element of the selected picture that a change is marked on. */
+  /** The element of what is selected that a change is marked on. */
   get block(): HTMLElement | null {
-    return this.selected && (figureOf(this.selected) ?? this.selected);
+    return this.selected && this.wholeOf(this.selected);
   }
 
-  /** What a tap was on. Returns whether it was a picture. */
+  /** With its caption, or the paragraph that only holds it. */
+  private wholeOf(element: HTMLElement): HTMLElement {
+    return figureOf(element) ?? (element.matches(FILE) ? paragraphOf(element) : null) ?? element;
+  }
+
+  /** What a tap was on. Returns whether it was one of these. */
   tap(target: EventTarget | null): boolean {
     if (this.frame.contains(target as Node)) return true;
     const image = this.imageAt(target);
@@ -190,9 +223,36 @@ export class Images {
     this.hooks.changed();
   }
 
-  state(): ImageState | null {
+  /** The selected video, player, recording or file. */
+  media(): MediaState | null {
     const { selected } = this;
     if (!selected) return null;
+    const entry = this.pending.get(selected.getAttribute(PENDING) ?? '');
+    const kind = entry ? entry.item.kind ?? 'image' : kindOf(selected);
+    if (kind === 'image') return null;
+    const base = { kind, canMoveUp: !!this.neighbour(-1), canMoveDown: !!this.neighbour(1), bytes: null, description: '', caption: '', align: 'left' as const, size: null };
+    if (entry) {
+      const { id, name = '', size } = entry.item;
+      return { ...base, id, status: entry.failed ? 'failed' : 'uploading', progress: entry.progress, url: null, name, bytes: size ?? null };
+    }
+    const ready = { ...base, id: null, status: 'ready' as const, progress: 1 };
+    if (kind === 'file') return { ...ready, url: selected.getAttribute('href'), name: selected.textContent?.trim() ?? '', bytes: bytesOf(selected) };
+    const src = selected.getAttribute('src') ?? '';
+    const figure = figureOf(selected);
+    return {
+      ...ready,
+      url: src.startsWith('data:') ? null : kind === 'player' ? watchUrl(src) : src,
+      name: '',
+      description: selected.getAttribute(kind === 'player' ? 'title' : 'aria-label') ?? '',
+      caption: (figure && captionOf(figure)?.textContent) || '',
+      align: getAlign(selected as HTMLVideoElement),
+      size: kind === 'audio' ? null : this.sizeOf(selected),
+    };
+  }
+
+  state(): ImageState | null {
+    const { selected } = this;
+    if (!selected || this.media()) return null;
     const id = selected.getAttribute(PENDING);
     const pending = id ? this.pending.get(id) : undefined;
     const change = this.heldFor(selected);
@@ -231,17 +291,115 @@ export class Images {
     }
     const figure = buildFigure(image, align ?? 'left');
     if (caption) this.writeCaption(figure, caption);
+    this.insertBlock(figure);
+  }
+
+  insertVideo(value: VideoValue): void {
+    this.insertBlock(buildVideo(value));
+  }
+
+  insertFile(value: FileValue): void {
+    this.insertBlock(buildFile(value));
+  }
+
+  private insertBlock(block: HTMLElement): void {
     const before = this.content.innerHTML;
-    this.place([figure]);
+    this.place([block]);
     this.hooks.record(before);
     this.tidy();
+    block.scrollIntoView({ block: 'nearest' });
+  }
+
+  updateMedia({ align, size, caption, description, name }: MediaUpdate): void {
+    const { selected } = this;
+    if (!selected || selected.hasAttribute(PENDING)) return;
+    const kind = kindOf(selected);
+    const before = this.content.innerHTML;
+    const own = this.isOwnAddition(selected);
+    if (kind === 'file') {
+      if (name?.trim() && name.trim() !== selected.textContent) {
+        selected.textContent = name.trim();
+        // Track changes compares letter by letter, with their formatting. The names would be mixed, each piece of them
+        // a file of its own: with a title that differs, the link is replaced whole.
+        if (selected.title || !own) selected.title = name.trim();
+      }
+    } else if (kind !== 'image') {
+      const media = selected as HTMLVideoElement;
+      if (align || caption) this.asBlock(media);
+      if (align) setAlign(media, align);
+      if (size && kind !== 'audio') this.setSize(media, size);
+      if (caption !== undefined) {
+        const figure = figureOf(media);
+        if (figure) this.writeCaption(figure, caption);
+      }
+      if (description !== undefined) {
+        const label = kind === 'player' ? 'title' : 'aria-label';
+        if (description.trim()) media.setAttribute(label, description.trim());
+        else media.removeAttribute(label);
+      }
+    }
+    if (this.content.innerHTML !== before) this.record(before, own);
+    this.tidy();
+    this.hooks.changed();
+  }
+
+  /** Whether it is the writer's own suggestion, new in the document: it is not yet there to suggest a change of. */
+  private isOwnAddition(element: HTMLElement): boolean {
+    const mark = element.closest<HTMLElement>('.rte-track-insert, .rte-track-block[data-track-change="block"]');
+    if (!mark || !this.content.contains(mark) || mark.dataset.trackAuthor !== this.hooks.author) return false;
+    if (mark.matches('.rte-track-insert')) return true;
+    // A changed block is marked in the same way. The first one of the change holds what was there before.
+    const address = (of: Element) => of.getAttribute('src') ?? of.getAttribute('href');
+    const group = Array.from(this.content.querySelectorAll<HTMLElement>('[data-track-before]')).filter((one) => one.dataset.trackGroup === mark.dataset.trackGroup);
+    return !group.some((one) => {
+      const template = document.createElement('template');
+      template.innerHTML = one.dataset.trackBefore!;
+      return Array.from(template.content.querySelectorAll('[src], [href]')).some((was) => address(was) === address(element));
+    });
+  }
+
+  /** Records a change of something's text or looks: a plain one when it is the writer's `own` addition. */
+  private record(before: string, own: boolean): void {
+    const { content } = this;
+    const tracking = own ? content.getAttribute('data-track-changes') : null;
+    // Track changes marks nothing while this says it is off.
+    if (tracking) content.setAttribute('data-track-changes', 'false');
+    try {
+      this.hooks.record(before);
+    } finally {
+      if (tracking) content.setAttribute('data-track-changes', tracking);
+    }
+  }
+
+  private setSize(media: HTMLVideoElement, size: ImageSize): void {
+    if (size !== 'full') setWidth(media, this.content.clientWidth * SHARE[size]);
+    else if (media.tagName === 'IFRAME') setWidth(media, null);
+    else {
+      // Its shape stays known: without it, a video is a small box until it is loaded.
+      const { videoWidth, videoHeight } = media;
+      const box = media.getBoundingClientRect();
+      const shape = videoWidth && videoHeight ? videoHeight / videoWidth : box.height / box.width;
+      const width = videoWidth || Math.max(Number(media.getAttribute('width')) || 0, this.content.clientWidth);
+      setWidth(media, null);
+      if (!shape) return;
+      media.setAttribute('width', String(Math.round(width)));
+      media.setAttribute('height', String(Math.round(width * shape)));
+      media.style.height = 'auto';
+      media.style.maxWidth = '100%';
+    }
+  }
+
+  /** The address to play, of the selected video or recording. */
+  get playable(): string | null {
+    return this.selected?.matches('video, audio') ? this.selected.getAttribute('src') : null;
   }
 
   update({ url, alt, align, size, caption }: ImageUpdate): void {
     const image = this.selected as HTMLImageElement | null;
-    if (!image || image.hasAttribute(PENDING)) return;
+    if (!(image instanceof HTMLImageElement)) return;
     if (url !== undefined) checkImageUrl(url);
     const before = this.content.innerHTML;
+    const own = this.isOwnAddition(image);
     if (align || caption) this.asBlock(image);
     if (url !== undefined) this.setSource(image, url, null);
     if (alt !== undefined) image.alt = alt;
@@ -251,7 +409,7 @@ export class Images {
       const figure = figureOf(image);
       if (figure) this.writeCaption(figure, caption);
     }
-    if (this.content.innerHTML !== before) this.hooks.record(before);
+    if (this.content.innerHTML !== before) this.record(before, own);
     this.tidy();
     this.hooks.changed();
   }
@@ -342,7 +500,7 @@ export class Images {
     if (id) this.cancel(id);
     else {
       const before = this.content.innerHTML;
-      const whole = figureOf(selected) ?? selected;
+      const whole = this.wholeOf(selected);
       const parent = whole.parentElement!;
       const next = whole.nextElementSibling ?? whole.previousElementSibling;
       whole.remove();
@@ -374,14 +532,18 @@ export class Images {
   /** Puts a stand-in in the document for each photo that is on its way. */
   add(images: NewImage[]): void {
     const before = withoutPending(this.content.innerHTML);
-    const added = images.map(({ id, preview, width, height }) => {
+    const added = images.map((item) => {
+      const { id, kind = 'image', preview, width, height, name } = item;
       const figure = document.createElement('figure');
       figure.className = 'rte-media';
       figure.setAttribute(PENDING, id);
       figure.setAttribute('contenteditable', 'false');
-      figure.style.aspectRatio = width && height ? `${width} / ${height}` : '16 / 10';
+      figure.dataset.kind = kind;
+      // Drawn by page.css: text in the document would be part of it.
+      if (name && kind !== 'image') figure.dataset.name = name;
+      if (kind !== 'file') figure.style.aspectRatio = width && height ? `${width} / ${height}` : '16 / 10';
       if (preview) figure.style.backgroundImage = `url("${preview}")`;
-      const entry: Pending = { figure, preview, progress: 0, failed: false, before, after: before };
+      const entry: Pending = { item, figure, progress: 0, failed: false, before, after: before };
       this.pending.set(id, entry);
       return entry;
     });
@@ -421,11 +583,20 @@ export class Images {
     this.hooks.changed();
   }
 
-  /** The photo has an address. Without one, the photo itself goes into the document. */
+  /** It is stored, and has an address. Without one, a photo itself goes into the document. */
   async finish(id: string, url: string | null, alt: string): Promise<void> {
     const entry = this.pending.get(id);
     if (!entry) return;
-    const src = await addressOf(url ?? entry.preview);
+    const { kind = 'image', name = '', size, type, preview, width, height } = entry.item;
+    if (kind !== 'image') {
+      if (!url) throw new Error('There is no address for it.');
+      const block = kind === 'video' ? buildVideo({ url, width, height }) : buildFile({ url, name: alt || name, size, type });
+      const media = kind === 'video' ? block.querySelector('video') : block.querySelector<HTMLElement>(FILE);
+      if (alt && kind === 'video') media!.setAttribute('aria-label', alt);
+      this.settle(id, entry, block, media!);
+      return;
+    }
+    const src = await addressOf(url ?? preview);
     // Drawn as soon as it is there, not after an empty moment. An address that does not answer goes in all the same.
     await Promise.race([loaded(src).catch(() => null), new Promise((resolve) => setTimeout(resolve, 5000))]);
     if (this.pending.get(id) !== entry || !this.content.contains(entry.figure)) return;
@@ -433,15 +604,20 @@ export class Images {
     image.src = src;
     image.alt = alt;
     image.style.height = 'auto';
+    this.settle(id, entry, buildFigure(image), image);
+  }
+
+  /** What was picked takes the place of its stand-in. */
+  private settle(id: string, entry: Pending, block: HTMLElement, media: HTMLElement): void {
     const html = this.content.innerHTML;
     const before = withoutPending(html) === entry.after ? entry.before : withoutPending(html, id);
     const wasSelected = this.selected === entry.figure;
     this.pending.delete(id);
-    entry.figure.replaceWith(buildFigure(image));
+    entry.figure.replaceWith(block);
     // Undo takes the photo away and what was typed meanwhile stays; with nothing typed, the paragraph is whole again.
     // The report is of the document as it is, with the photos still on their way: track changes marks nothing otherwise.
     this.hooks.record(before);
-    if (wasSelected) this.selected = image;
+    if (wasSelected) this.selected = media;
     this.tidy();
     this.hooks.changed();
   }
@@ -462,14 +638,17 @@ export class Images {
     if (this.content.contentEditable !== 'true' || !(target instanceof Element) || !this.content.contains(target)) return null;
     const pending = target.closest<HTMLElement>(`[${PENDING}]`);
     if (pending) return pending;
-    if (target instanceof HTMLImageElement) return target;
+    if (target.matches('img, video, audio')) return target as HTMLElement;
+    const file = target.closest<HTMLElement>(FILE) ?? target.closest('p')?.querySelector<HTMLElement>(FILE);
+    // Beside a file, there is nothing else in its paragraph. In a line of text, only a tap on the file itself is one.
+    if (file && (file.contains(target) || paragraphOf(file))) return file;
     // The caption belongs to its picture.
-    return target.closest(FIGURE_SELECTOR)?.querySelector('img') ?? null;
+    return mediaIn(target.closest(FIGURE_SELECTOR));
   }
 
   /** The block a picture would trade places with. */
   private neighbour(step: -1 | 1): Element | null {
-    let block: Element | null = this.selected && (figureOf(this.selected) ?? this.selected);
+    let block: Element | null = this.block;
     while (block && block.parentElement !== this.content) block = block.parentElement;
     const next = step < 0 ? block?.previousElementSibling : block?.nextElementSibling;
     // The empty last line is there to write in, not to move past.
@@ -478,12 +657,18 @@ export class Images {
 
   /** The figure of a picture. One that is in a line of text (from elsewhere) gets a place of its own, as figures have. */
   private asBlock(element: HTMLElement): HTMLElement {
-    const existing = element.hasAttribute(PENDING) ? element : figureOf(element);
-    if (existing) return existing;
-    const image = element as HTMLImageElement;
+    const whole = this.wholeOf(element);
+    if (whole !== element || element.hasAttribute(PENDING)) return whole;
     const range = document.createRange();
-    range.selectNode(image);
+    range.selectNode(element);
     range.collapse(true);
+    if (element.matches(FILE)) {
+      const paragraph = document.createElement('p');
+      paragraph.append(element);
+      insertBlocks(range, this.content, [paragraph]);
+      return paragraph;
+    }
+    const image = element as HTMLImageElement;
     const align = getAlign(image);
     image.remove();
     const figure = buildFigure(image, align);
@@ -496,7 +681,7 @@ export class Images {
     const caret = this.hooks.caret();
     const range = document.createRange();
     if (selected && this.content.contains(selected)) {
-      range.setStartAfter(figureOf(selected) ?? selected);
+      range.setStartAfter(this.wholeOf(selected));
     } else if (caret && this.content.contains(caret.endContainer)) {
       // The selection stays: a picture is added after it.
       range.setStart(caret.endContainer, caret.endOffset);
@@ -540,8 +725,10 @@ export class Images {
     adoptFigure(figure);
   }
 
-  private sizeOf(image: HTMLImageElement): ImageSize | null {
-    if (!image.style.width && !image.hasAttribute('width')) return 'full';
+  private sizeOf(image: HTMLElement): ImageSize | null {
+    if (image.tagName === 'VIDEO' && !image.style.width) return 'full';
+    if (image.tagName === 'IFRAME' && ['', '720px'].includes(figureOf(image)?.style.maxWidth ?? '')) return 'full';
+    if (image.tagName === 'IMG' && !image.style.width && !image.hasAttribute('width')) return 'full';
     const share = image.getBoundingClientRect().width / (this.content.clientWidth || 1);
     const near = (Object.keys(SHARE) as Array<keyof typeof SHARE>).find((name) => Math.abs(SHARE[name] - share) < 0.01);
     return near ?? null;
@@ -561,7 +748,7 @@ export class Images {
     Object.assign(this.frame.style, {
       left: `${rect.left + window.scrollX}px`, top: `${rect.top + window.scrollY}px`, width: `${rect.width}px`, height: `${rect.height}px`,
     });
-    this.handle.hidden = target.hasAttribute(PENDING);
+    this.handle.hidden = target.hasAttribute(PENDING) || target.matches('a, audio');
     const inward = Math.max(0, rect.right - (document.documentElement.clientWidth - EDGE));
     this.handle.style.transform = `translateX(${-inward}px)`;
   }
@@ -592,7 +779,7 @@ export class Images {
     this.handle.addEventListener('pointercancel', end);
   };
 
-  /** Deleting beside a picture selects it first, so that a photo never goes by one key too many. */
+  /** Deleting beside a picture, a video or a file selects it first, so that one never goes by one key too many. */
   private beforeInput = (event: InputEvent): void => {
     const { inputType } = event;
     if (!inputType.startsWith('deleteContent')) {
@@ -606,15 +793,19 @@ export class Images {
     while (block && block.parentNode !== this.content) block = block.parentNode;
     if (!(block instanceof HTMLElement)) return;
     const beside = forward ? block.nextElementSibling : block.previousElementSibling;
-    if (!beside?.matches(`${FIGURE_SELECTOR}, [${PENDING}]`)) return;
+    const own = block.querySelector<HTMLElement>(FILE);
+    // In a file's own paragraph, it is the file that goes, not a letter of its name.
+    const file = own && paragraphOf(own) === block ? own : beside?.querySelector<HTMLElement>(FILE);
+    const media = !file && beside?.matches(`${FIGURE_SELECTOR}, [${PENDING}]`) ? (beside.hasAttribute(PENDING) ? (beside as HTMLElement) : mediaIn(beside)) : null;
+    if (!media && !(file && (file === own || paragraphOf(file) === beside))) return;
     const rest = range.cloneRange();
     if (forward) rest.setEnd(block, block.childNodes.length);
     else rest.setStart(block, 0);
-    if (rest.toString().replace(/\u200B/g, '')) return;
+    if (!(own && file === own) && rest.toString().replace(/\u200B/g, '')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     document.getSelection()?.collapse(range.startContainer, range.startOffset);
-    this.select(beside.hasAttribute(PENDING) ? (beside as HTMLElement) : beside.querySelector('img'));
+    this.select(media ?? file!);
     this.content.blur();
   };
 

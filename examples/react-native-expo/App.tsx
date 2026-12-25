@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type CommentThread, type MentionItem, type PickedImage, type UploadContext } from '@editora/react-native';
+import { EditoraReviewBar, EditoraToolbar, EditoraView, useEditora, useEditorState, filterMentions, type CommentThread, type MentionItem, type PickedFile, type PickedImage, type PickedVideo, type UploadContext } from '@editora/react-native';
 
 const TIME = '2026-12-20T09:30:00.000Z';
 const CONTENT = [
@@ -46,17 +48,76 @@ async function pick({ multiple }: { multiple: boolean }): Promise<PickedImage[] 
   return result.canceled ? null : result.assets;
 }
 
-/**
- * Stands in for your server: it takes a moment, and gives the photo itself back as its address. Send `image.uri` to
- * your storage here, and return the `https:` address it answers with.
- */
-async function upload(image: PickedImage, { onProgress, signal }: UploadContext): Promise<string> {
+/** Where `npm run storage` listens. Without it, the example has nowhere to store anything, and says so. */
+const STORAGE = process.env.EXPO_PUBLIC_UPLOAD_URL;
+const NOT_STORED = 'https://example.com/not-stored/';
+/** Without a storage, a video is kept in the note itself, which gets slow with a large one. */
+const LARGEST_VIDEO = 12_000_000;
+
+/** Sends a file to the storage. Yours will want a signed address or a token; the rest is the same. */
+function send(uri: string, name: string, type: string, { onProgress, signal }: UploadContext): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', `${STORAGE}/${encodeURIComponent(name)}`);
+    request.setRequestHeader('Content-Type', type);
+    request.upload.onprogress = ({ loaded, total }) => total > 0 && onProgress(loaded / total);
+    request.onload = () => (request.status === 201 ? resolve(JSON.parse(request.responseText).url) : reject(new Error(`The storage answered ${request.status}.`)));
+    request.onerror = () => reject(new Error('The storage could not be reached.'));
+    signal.addEventListener('abort', () => request.abort());
+    // A pasted or cropped photo is no file on the phone: its address is the photo itself.
+    if (uri.startsWith('data:')) request.send(Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), (letter) => letter.charCodeAt(0)).buffer);
+    else request.send({ uri, name, type } as unknown as Blob);
+  });
+}
+
+/** Stands in for sending something, where there is no storage. */
+async function pretend({ onProgress, signal }: UploadContext): Promise<void> {
   for (let step = 1; step <= 20; step += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     if (signal.aborted) throw new Error('Cancelled');
     onProgress(step / 20);
   }
-  return `data:${image.mimeType ?? 'image/jpeg'};base64,${image.base64}`;
+}
+
+async function upload(image: PickedImage, context: UploadContext): Promise<string> {
+  const type = image.mimeType ?? 'image/jpeg';
+  if (STORAGE) return send(image.uri, image.fileName ?? 'photo.jpg', type, context);
+  await pretend(context);
+  return `data:${type};base64,${image.base64}`;
+}
+
+async function pickVideo(): Promise<PickedVideo[] | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'videos', videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality });
+  return result.canceled ? null : result.assets;
+}
+
+async function uploadVideo(video: PickedVideo, context: UploadContext): Promise<string> {
+  // iPhones film in QuickTime files. Their type says so, and Android plays most of them as MP4.
+  const type = video.mimeType ?? 'video/mp4';
+  if (STORAGE) return send(video.uri, video.fileName ?? 'video.mp4', type, context);
+  const file = new File(video.uri);
+  if ((file.size ?? 0) > LARGEST_VIDEO) {
+    Alert.alert('This video is too large to try here', 'The example has no storage, so it keeps videos in the note itself, up to 12 MB. Your app would send it to your server.');
+    throw new Error('Too large to keep in the note.');
+  }
+  await pretend(context);
+  return `data:${type === 'video/quicktime' ? 'video/mp4' : type};base64,${await file.base64()}`;
+}
+
+async function pickFiles({ multiple }: { multiple: boolean }): Promise<PickedFile[] | null> {
+  const result = await DocumentPicker.getDocumentAsync({ multiple });
+  return result.canceled ? null : result.assets;
+}
+
+async function uploadFile(file: PickedFile, context: UploadContext): Promise<string> {
+  if (STORAGE) return send(file.uri, file.name, file.mimeType ?? 'application/octet-stream', context);
+  await pretend(context);
+  return NOT_STORED + encodeURIComponent(file.name);
+}
+
+function openLink(url: string): void {
+  if (url.startsWith(NOT_STORED)) Alert.alert('Not stored', 'The example has no storage, so there is no file to open. In your app, this opens the address your upload returned.');
+  else void Linking.openURL(url).catch(() => Alert.alert('This link could not be opened', url));
 }
 
 const PEOPLE: MentionItem[] = [
@@ -96,6 +157,8 @@ function Note() {
     placeholder: 'Write something…',
     trackChanges: { author: 'You', enabled: true },
     images: { pick, upload },
+    videos: { pick: pickVideo, upload: uploadVideo },
+    files: { pick: pickFiles, upload: uploadFile },
     mentions: { search: findPeople, onPress: ({ text }) => Alert.alert(text) },
     comments: {
       currentUser: { id: 'you', name: 'You' },
@@ -104,7 +167,7 @@ function Note() {
       onChange: (threads, { reason }) => console.log(`${reason}: ${threads.length} comments`),
     },
     onReady: () => setStartup(Date.now() - startedAt),
-    onLinkPress: (url) => Linking.openURL(url),
+    onLinkPress: openLink,
     onError: (message) => console.warn('Editora:', message),
   });
   const { trackChanges } = useEditorState(editor);

@@ -1,6 +1,6 @@
 /** What the bars and the comments are made of. */
-import type { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
 import { useEditorTheme } from './useEditora';
@@ -99,3 +99,29 @@ const styles = StyleSheet.create({
   icon: { width: 22, height: 22 },
   avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * A text field that keeps its own text: with React Native writing `value` back into it, letters typed quickly can be
+ * lost. `value` is what it starts with; later only emptying it reaches the field.
+ */
+export function Field({ value = '', onChangeText, ...props }: ComponentProps<typeof TextInput>) {
+  const [start] = useState(value);
+  const typed = useRef(value);
+  const input = useRef<TextInput>(null);
+  useEffect(() => {
+    if (value || !typed.current) return;
+    typed.current = '';
+    input.current?.clear();
+  }, [value]);
+  return (
+    <TextInput
+      {...props}
+      ref={input}
+      defaultValue={start}
+      onChangeText={(text) => {
+        typed.current = text;
+        onChangeText?.(text);
+      }}
+    />
+  );
+}

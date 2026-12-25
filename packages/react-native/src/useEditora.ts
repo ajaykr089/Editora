@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 import type { CommentOptions, CommentThread } from './comments';
 import { EditorController, type EditorCallbacks } from './controller';
-import type { ImageOptions } from './images';
+import type { FileOptions, ImageOptions, VideoOptions } from './images';
 import type { MentionOptions } from './mentions';
 import type { EditorState, TrackChangesOptions } from './protocol';
 
@@ -17,6 +17,10 @@ export interface EditoraOptions extends EditorCallbacks {
   contentCSS?: string;
   /** Photos: how the user picks them and where they are stored. The toolbar then has a button for them. */
   images?: ImageOptions;
+  /** Videos, picked by the user or from YouTube and Vimeo: `{}` for only the latter. The toolbar then has a button for them. */
+  videos?: VideoOptions;
+  /** Other files, shown as links with a name. The toolbar then has a button for them. */
+  files?: FileOptions;
   /** People, or anything else, to name with `@`. The toolbar then has a button for it, and shows who can be chosen. */
   mentions?: MentionOptions;
   /** Comments on the text. The toolbar then has a button for them, and shows them. */
@@ -37,6 +41,7 @@ export function useEditora(options: EditoraOptions = {}): EditorController {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
   }, [editor, onChange, onReady, onLinkPress, onError]);
   useEffect(() => editor.setImages(options.images));
+  useEffect(() => editor.setMedia(options.videos, options.files));
   useEffect(() => editor.setMentions(options.mentions));
   useEffect(() => editor.setComments(options.comments));
   useEffect(() => editor.configure({ editable, placeholder, theme, css }), [editor, editable, placeholder, theme, css]);

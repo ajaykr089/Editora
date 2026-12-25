@@ -23,7 +23,7 @@ npm install @editora/react-native
 
 Without Expo: `npm install @editora/react-native react-native-webview`, then `npx pod-install`.
 
-Tested with Expo 57 and React Native 0.86. It needs iOS 15.4, or an Android WebView from 2022 (version 99) or later. Expo for web is not supported: use [`@editora/react`](https://www.npmjs.com/package/@editora/react) there.
+Tested on Expo 57 with React Native 0.86; it also installs, type-checks and bundles in a new Expo 58 app with React Native 0.88. It needs iOS 15.4, or an Android WebView from 2022 (version 99) or later. Expo for web is not supported: use [`@editora/react`](https://www.npmjs.com/package/@editora/react) there.
 
 ## Use
 
@@ -52,7 +52,7 @@ export function Note({ html, save }: { html: string; save: (html: string) => voi
 
 Leave room under the toolbar for the system's own bar, or Android's navigation buttons cover it and take its taps. With `react-native-safe-area-context`, put `<View style={{ height: useSafeAreaInsets().bottom }} />` after the `KeyboardAvoidingView`. If there is a header above the editor, give its height to `keyboardVerticalOffset`.
 
-A complete app is in [`examples/react-native-expo`](https://github.com/ajaykr089/Editora/tree/main/examples/react-native-expo).
+A complete app is in [`examples/react-native-expo`](https://github.com/ajaykr089/Editora/tree/main/examples/react-native-expo). Its `npm run storage` starts a small server on your computer to try uploads with: see `server.mjs`.
 
 ## Saving
 
@@ -80,12 +80,14 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `theme` | `light` (default), `dark`, or `auto` to follow the phone. The bars follow it. |
 | `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
 | `images` | `{ pick, upload }`: see Photos. |
+| `videos` | `{ pick, upload }`, or `{}` for YouTube and Vimeo only: see Videos and files. |
+| `files` | `{ pick, upload }`: see Videos and files. |
 | `mentions` | `{ items }` or `{ search }`: see Mentions. |
 | `comments` | `{ currentUser, initialThreads, onChange }`: see Comments. |
 | `trackChanges` | `{ author, enabled, role }`. Read once, at the start. With `role: 'reviewer'` every change is a suggestion. |
 | `onChange(html)` | The document changed. |
 | `onReady()` | The editor can be used. Commands sent earlier are kept until then. |
-| `onLinkPress(url)` | A link was tapped in a read-only editor. |
+| `onLinkPress(url)` | A link, a file, or a YouTube or Vimeo video was tapped in a read-only editor, or the user pressed **Open** for one. |
 | `onError(message)` | The editor could not start, or a command was refused, such as a link without a valid address. |
 
 `<EditoraView>` fills the space it has. With `autoHeight` it grows with the text, between `minHeight` and `maxHeight`. `accessibilityLabel` is what a screen reader calls it.
@@ -101,7 +103,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertFile`, `updateMedia`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -154,6 +156,55 @@ editor.run('insertImage', { url: 'https://example.com/cat.jpg', alt: 'A cat asle
 ```
 
 The address has to start with `https://` or `http://`, or be a `data:image` one. A `file://` address is refused: it would mean nothing on another phone.
+
+## Videos and files
+
+They work as photos do: say how the user picks one and where you store it.
+
+```tsx
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+
+const editor = useEditora({
+  videos: {
+    pick: async () => {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'videos' });
+      return result.canceled ? null : result.assets;
+    },
+    upload: async (video, { onProgress, signal }) => {
+      const { url } = await sendToYourStorage(video.uri, { onProgress, signal }); // yours
+      return url;
+    },
+  },
+  files: {
+    pick: async ({ multiple }) => {
+      const result = await DocumentPicker.getDocumentAsync({ multiple });
+      return result.canceled ? null : result.assets;
+    },
+    upload: async (file, { onProgress, signal }) => {
+      const { url } = await sendToYourStorage(file.uri, { onProgress, signal });
+      return url;
+    },
+  },
+  onLinkPress: (url) => Linking.openURL(url),
+});
+```
+
+`upload` is needed for both: they are too large for the document. Refuse in it what you do not want, such as a video over 100 MB, by throwing an error: the user sees that it was not uploaded, and `onError` gets the message. Your `upload` gets the file as the user picked it: a video can still hold the place it was filmed at, so take that out on your server if it should not be shared. An iPhone plays a video only from a server that answers range requests, as storage services do.
+
+**Videos** are shown in the text with a button on them; **Play** opens the selected one over the text. The rest is as for a picture: size, side, caption, description, up, down and delete.
+
+The video button also takes a link to YouTube, to Vimeo or to a video file. YouTube and Vimeo become their player, as in the web editor. On the phone it is a dark card, because the editor's page loads no other page: a tap on **Open** hands its address to `onLinkPress`. With `videos: {}` there are only links.
+
+**Files** are links in a paragraph of their own, so every program that reads your HTML shows them: `<p><a class="rte-file" href="https://…/report.pdf" data-file-size="2400000" data-file-type="application/pdf">report.pdf</a></p>`. The user can open, rename, move and delete them. Deleting one takes it out of the document, not out of your storage.
+
+```ts
+editor.run('insertVideo', { url: 'https://youtu.be/dQw4w9WgXcQ' });
+editor.run('insertVideo', { url: 'https://example.com/cat.mp4', width: 1920, height: 1080 });
+editor.run('insertFile', { url: 'https://example.com/r.pdf', name: 'Report.pdf', size: 2400000, type: 'application/pdf' });
+```
+
+`useEditorState(editor).media` is the one that is selected, and `editor.retryUpload(id)` tries one again.
 
 ## Tables
 
@@ -294,7 +345,7 @@ Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboar
 
 ## Not there yet
 
-Video and files, comments on a picture, and writing together live.
+Comments on a picture, recording sound, and writing together live.
 
 ## Working on it
 

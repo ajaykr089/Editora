@@ -12,6 +12,7 @@ export {
   type CropLabels,
   type CustomToolbarItem,
   type ImageLabels,
+  type MediaLabels,
   type MentionLabels,
   type ReviewLabels,
   type StyleLabels,
@@ -21,9 +22,9 @@ export {
 } from './bars';
 export { EditoraComments, type CommentLabels, type EditoraCommentsProps } from './commentPanel';
 export { useComments, useEditora, useEditorState, useEditorTheme, type EditoraOptions } from './useEditora';
-export type { ImageOptions, PickedImage, UploadContext } from './images';
+export type { FileOptions, ImageOptions, PickedFile, PickedImage, PickedVideo, UploadContext, VideoOptions } from './images';
 export type { CommentOptions, CommentPanel, CommentReply, Comments, CommentsChange, CommentThread, CommentUser } from './comments';
 export { filterMentions } from './mentions';
 export type { MentionItem, MentionOptions, MentionSearchContext, MentionSuggestions } from './mentions';
 export type { EditorController, EditorCallbacks } from './controller';
-export type { AlignValue, BlockType, ColorValue, CropShape, CropShapeValue, CropState, EditorCommand, EditorState, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange } from './protocol';
+export type { AlignValue, BlockType, ColorValue, CropShape, CropShapeValue, CropState, EditorCommand, EditorState, FileValue, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MediaKind, MediaState, MediaUpdate, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange, VideoValue } from './protocol';

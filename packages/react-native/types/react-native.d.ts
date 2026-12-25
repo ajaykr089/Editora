@@ -2,7 +2,7 @@
 // the rest of the workspace. These are only the parts the package uses, for building it; an app type-checks against
 // the real packages (examples/react-native-expo does).
 declare module 'react-native' {
-  import type { Component, ComponentType, ReactNode } from 'react';
+  import type { Component, ComponentType, ForwardRefExoticComponent, ReactNode, RefAttributes } from 'react';
   export type StyleProp<T> = T | null | undefined | false | ReadonlyArray<StyleProp<T>>;
   export type ViewStyle = Record<string, unknown>;
   export type TextStyle = Record<string, unknown>;
@@ -23,9 +23,13 @@ declare module 'react-native' {
     accessibilityLabel?: string;
     accessibilityState?: { selected?: boolean; disabled?: boolean };
   }>;
-  export const TextInput: ComponentType<{
+  export interface TextInput {
+    clear(): void;
+  }
+  export const TextInput: ForwardRefExoticComponent<{
     style?: StyleProp<TextStyle>;
     value?: string;
+    defaultValue?: string;
     onChangeText?: (text: string) => void;
     onSubmitEditing?: () => void;
     multiline?: boolean;
@@ -39,7 +43,7 @@ declare module 'react-native' {
     returnKeyType?: 'done';
     accessibilityLabel?: string;
     testID?: string;
-  }>;
+  } & RefAttributes<TextInput>>;
   interface Subscription {
     remove(): void;
   }

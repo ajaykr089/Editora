@@ -15,7 +15,7 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, ColorValue, CropShapeValue, FromPage, ImageUpdate, ImageValue, MentionValue, PageConfig, PageOptions, TableValue, ToPage } from '../src/protocol';
+import type { AlignValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, TableValue, ToPage, VideoValue } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Checklists, convertChecklist, itemAt } from './checklists';
 import { report, runCommand } from './commands';
@@ -23,6 +23,8 @@ import { Comments, keepCaret } from './comments';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
 import { Crop } from './crop';
+import { mediaIn, watchUrl } from './media';
+import { Player } from './player';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
@@ -62,6 +64,7 @@ const ownStyles = document.createElement('style');
 let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
 let crop: Crop | null = null;
+let player: Player | null = null;
 let checklists: Checklists | null = null;
 let mentions: WholeMentions | null = null;
 let comments: Comments | null = null;
@@ -112,7 +115,7 @@ function sendState(): void {
   const content = contentOf();
   if (!editor || !content) return;
   if (tappedChange && !content.contains(tappedChange)) tappedChange = null;
-  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, crop: crop?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
+  const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, media: images?.media() ?? null, playing: !!player?.isOpen, crop: crop?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
   comments!.tell();
   const json = JSON.stringify(state);
   if (json === lastState) return;
@@ -302,7 +305,8 @@ function watch(content: HTMLElement, config: PageConfig): void {
       mentions!.restore();
       settleFormats();
     } else mentions!.composed();
-    tappedChange = null;
+    // What is selected stays selected when it changes.
+    tappedChange = images?.block?.closest<HTMLElement>(TRACK_CHANGE_SELECTOR) ?? null;
     showPlaceholder(content);
     queueFollow();
   });
@@ -340,7 +344,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
     'click',
     (event) => {
       const target = event.target as Element | null;
-      if (crop?.contains(target)) return;
+      if (crop?.contains(target) || player?.contains(target)) return;
       if (checklists?.tap(event)) {
         event.preventDefault();
         event.stopPropagation();
@@ -362,7 +366,9 @@ function watch(content: HTMLElement, config: PageConfig): void {
         event.preventDefault();
         if (content.contentEditable !== 'true') post({ type: 'link', url: link.getAttribute('href')! });
       }
-      const comment = content.contentEditable !== 'true' && !link && !mention ? comments!.at(target) : null;
+      const embedded = content.contentEditable !== 'true' && !link ? mediaIn(target?.closest?.('figure.rte-embed')) : null;
+      if (embedded) post({ type: 'link', url: watchUrl(embedded.getAttribute('src') ?? '') });
+      const comment = content.contentEditable !== 'true' && !embedded && !link && !mention ? comments!.at(target) : null;
       if (comment) post({ type: 'commentPressed', id: comment });
       const change = target?.closest?.(TRACK_CHANGE_SELECTOR) as HTMLElement | null;
       tappedChange = change && content.contains(change) ? change : null;
@@ -456,6 +462,7 @@ async function init(config: PageConfig): Promise<void> {
           if (!writing) content.blur();
         },
         caret: () => savedRange,
+        author: config.trackChanges?.author,
       });
       images.tidy();
       crop = new Crop(element, {
@@ -463,6 +470,7 @@ async function init(config: PageConfig): Promise<void> {
         changed: queueState,
         done: (image) => post({ type: 'imageEdited', id: images!.hold(), image }),
       });
+      player = new Player(element, queueState);
       watch(content, config);
       post({ type: 'ready' });
       sendState();
@@ -504,6 +512,19 @@ function runImageCommand({ name, value }: Extract<ToPage, { type: 'command' }>):
   } else if (name === 'restoreImage') images!.restore();
   else if (name === 'cancelImageChange') images!.cancelChange();
   else images!.select(null);
+}
+
+function runMediaCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
+  if (name === 'insertVideo') images!.insertVideo(value as VideoValue);
+  else if (name === 'insertFile') images!.insertFile(value as FileValue);
+  else if (name === 'updateMedia') images!.updateMedia(value as MediaUpdate);
+  else if (name === 'removeMedia') images!.remove();
+  else if (name === 'moveMediaUp') images!.move(-1);
+  else if (name === 'moveMediaDown') images!.move(1);
+  else if (name === 'playMedia') {
+    const { playable } = images!;
+    if (playable) player!.open(playable);
+  } else if (name === 'deselectMedia') images!.select(null);
 }
 
 function runCropCommand({ name, value }: Extract<ToPage, { type: 'command' }>): void {
@@ -608,9 +629,11 @@ function handle(message: ToPage): void {
       }
       // Anything else done to the document ends it.
       crop!.close();
-      if (/Image/.test(message.name)) {
-        runImageCommand(message);
-        if (message.name === 'insertImage' || message.name === 'removeImage') caretPlaced();
+      player!.close();
+      if (/Image|Media|insertVideo|insertFile/.test(message.name)) {
+        if (/Image/.test(message.name)) runImageCommand(message);
+        else runMediaCommand(message);
+        if (/^(insert|remove)/.test(message.name)) caretPlaced();
         showPlaceholder(content);
         queueFollow();
         break;
@@ -667,6 +690,7 @@ function handle(message: ToPage): void {
       break;
     case 'setHTML':
       crop!.close();
+      player!.close();
       images!.forget();
       savedRange = null;
       tappedChange = null;
@@ -692,12 +716,16 @@ function handle(message: ToPage): void {
       post({ type: 'html', id: message.id, html: editor.value });
       break;
     case 'configure':
-      if (message.options.editable === false) crop!.close();
+      if (message.options.editable === false) {
+        crop!.close();
+        player!.close();
+      }
       configure(content, message.options);
       queueState();
       break;
     case 'focus': {
       crop!.close();
+      player!.close();
       images!.select(null);
       // Focusing puts the caret at the start of the text.
       const hadFocus = document.activeElement === content;

@@ -1,5 +1,5 @@
 // Stands in for react-native, which this repo does not install: enough of it to press the bars' buttons.
-import type { ReactNode } from 'react';
+import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 
 type Props = Record<string, any> & { children?: ReactNode };
 const flat = (style: any): any => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
@@ -13,15 +13,20 @@ export const Pressable = ({ children, onPress, disabled, accessibilityLabel, acc
     {children}
   </button>
 );
-export const TextInput = ({ value, onChangeText, onSubmitEditing, accessibilityLabel, placeholder }: Props) => (
-  <input
-    value={value}
-    aria-label={accessibilityLabel}
-    placeholder={placeholder}
-    onChange={(event) => onChangeText(event.target.value)}
-    onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing?.()}
-  />
-);
+export const TextInput = forwardRef(({ defaultValue, onChangeText, onSubmitEditing, accessibilityLabel, placeholder }: Props, ref) => {
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({ clear: () => (input.current!.value = '') }));
+  return (
+    <input
+      ref={input}
+      defaultValue={defaultValue}
+      aria-label={accessibilityLabel}
+      placeholder={placeholder}
+      onChange={(event) => onChangeText(event.target.value)}
+      onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing?.()}
+    />
+  );
+});
 export const StyleSheet = { create: <T,>(styles: T) => styles, hairlineWidth: 1 };
 export const AccessibilityInfo = { announceForAccessibility: (text: string) => system.announced.push(text) };
 export const Platform = { OS: 'ios' };

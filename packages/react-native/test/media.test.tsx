@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { system } from './react-native';
+import { EditoraReviewBar, EditoraToolbar } from '../src/bars';
+import { EditorController } from '../src/controller';
+import type { FileOptions, UploadContext, VideoOptions } from '../src/images';
+import { INITIAL_STATE, type EditorState, type MediaState, type ToPage } from '../src/protocol';
+
+function setup(videos?: VideoOptions, files?: FileOptions) {
+  const editor = new EditorController();
+  const sent: ToPage[] = [];
+  const onError = vi.fn();
+  const onLinkPress = vi.fn();
+  editor.callbacks = { onError, onLinkPress };
+  editor.attach({
+    injectJavaScript: (script) => new Function('window', script)({ __editora: { receive: (message: ToPage) => sent.push(message) } }),
+  });
+  editor.receive({ type: 'ready' });
+  editor.setMedia(videos, files);
+  const state = (change: Partial<EditorState>) => act(() => editor.receive({ type: 'state', state: { ...INITIAL_STATE, ...change } }));
+  return { editor, sent, onError, onLinkPress, state };
+}
+const settled = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve))));
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const VIDEO = { uri: 'file:///a.mp4', mimeType: 'video/mp4', fileName: 'a.mp4', fileSize: 5_000_000, width: 1920, height: 1080 };
+const FILE = { uri: 'file:///r.pdf', name: 'r.pdf', mimeType: 'application/pdf', size: 2_400_000 };
+const MEDIA: MediaState = {
+  kind: 'video', id: null, status: 'ready', progress: 1, url: 'https://e.test/a.mp4', name: '', bytes: null, description: '', caption: '',
+  align: 'left', size: 'full', canMoveUp: false, canMoveDown: true,
+};
+
+afterEach(cleanup);
+
+describe('adding videos and files', () => {
+  it('stores a video and hands over its address', async () => {
+    const upload = vi.fn(async (_video: unknown, { onProgress }: UploadContext) => {
+      onProgress(0.5);
+      return 'https://e.test/a.mp4';
+    });
+    const { editor, sent } = setup({ pick: async () => [VIDEO], upload });
+    await editor.addVideos();
+    await settled();
+    expect(upload.mock.calls[0][0]).toEqual(VIDEO);
+    expect(sent).toEqual([
+      { type: 'addImages', images: [{ id: 'image-1', kind: 'video', preview: null, name: 'a.mp4', size: 5_000_000, width: 1920, height: 1080 }] },
+      { type: 'imageProgress', id: 'image-1', progress: 0.5 },
+      { type: 'imageDone', id: 'image-1', url: 'https://e.test/a.mp4', alt: '' },
+    ]);
+  });
+
+  it('stores a file, under the name it has now', async () => {
+    const { editor, sent } = setup(undefined, { pick: async () => FILE, upload: async () => ({ url: 'https://e.test/1', name: 'report.pdf' }) });
+    await editor.addFiles();
+    await settled();
+    expect(sent).toEqual([
+      { type: 'addImages', images: [{ id: 'image-1', kind: 'file', preview: null, name: 'r.pdf', size: 2_400_000, type: 'application/pdf' }] },
+      { type: 'imageDone', id: 'image-1', url: 'https://e.test/1', alt: 'report.pdf' },
+    ]);
+  });
+
+  it('can be tried again after it failed, and stopped', async () => {
+    const calls: UploadContext[] = [];
+    const upload = vi.fn(async (_file: unknown, context: UploadContext) => {
+      calls.push(context);
+      if (calls.length === 1) throw new Error('No connection');
+      return new Promise<string>(() => undefined);
+    });
+    const { editor, sent, onError } = setup(undefined, { pick: async () => FILE, upload });
+    await editor.addFiles();
+    await settled();
+    expect(sent.at(-1)).toEqual({ type: 'imageFailed', id: 'image-1' });
+    expect(onError).toHaveBeenCalledWith('No connection');
+    editor.retryUpload('image-1');
+    await settled();
+    expect(calls).toHaveLength(2);
+    editor.receive({ type: 'imageCancelled', id: 'image-1' });
+    expect(calls[1].signal.aborted).toBe(true);
+  });
+
+  it('refuses what an upload returns by mistake', async () => {
+    for (const url of ['file:///r.pdf', 'data:application/pdf;base64,AA']) {
+      const { editor, sent } = setup(undefined, { pick: async () => FILE, upload: async () => url });
+      await editor.addFiles();
+      await settled();
+      expect(sent.at(-1)).toMatchObject({ type: 'imageFailed' });
+    }
+  });
+
+  it('says so when there is nowhere to store them', () => {
+    const { editor, sent, onError } = setup({});
+    editor.addPickedVideos([VIDEO]);
+    editor.addPickedFiles([FILE]);
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('the bars', () => {
+  const show = (editor: EditorController) => render(<><EditoraReviewBar editor={editor} /><EditoraToolbar editor={editor} /></>);
+
+  it('has a button for each that the app can store', () => {
+    const { editor } = setup();
+    show(editor);
+    expect(screen.queryByRole('button', { name: 'Video' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'File' })).toBeNull();
+    act(() => editor.setMedia({}, { pick: async () => null, upload: async () => '' }));
+    expect(screen.getByRole('button', { name: 'Video' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'File' })).toBeTruthy();
+  });
+
+  it('adds a video by its address, and refuses that of any page', () => {
+    const { editor, sent } = setup({});
+    show(editor);
+    press('Video');
+    expect(screen.queryByRole('button', { name: 'Choose a video' })).toBeNull();
+    const type = (value: string) => fireEvent.change(screen.getByLabelText('Address of the video'), { target: { value } });
+    type('https://example.com/about');
+    press('Add');
+    expect(screen.getByText('Not a link to a video')).toBeTruthy();
+    expect(sent).toEqual([]);
+    type(' youtu.be/dQw4w9WgXcQ ');
+    expect(screen.queryByText('Not a link to a video')).toBeNull();
+    press('Add');
+    expect(sent.at(-1)).toMatchObject({ type: 'command', name: 'insertVideo', value: { url: 'youtu.be/dQw4w9WgXcQ' } });
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeTruthy();
+  });
+
+  it('offers what can be done with a video', () => {
+    const { editor, sent, state } = setup();
+    show(editor);
+    state({ media: MEDIA });
+    press('Play');
+    press('Medium');
+    press('Caption');
+    fireEvent.change(screen.getByLabelText('Caption'), { target: { value: ' Our cat ' } });
+    press('Done');
+    press('Delete video');
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(sent.map((message) => message.type === 'command' && [message.name, message.value])).toEqual([
+      ['playMedia', undefined], ['updateMedia', { size: 'medium' }], ['updateMedia', { caption: 'Our cat' }], ['removeMedia', undefined],
+    ]);
+  });
+
+  it('opens and renames a file', () => {
+    const { editor, sent, onLinkPress, state } = setup();
+    show(editor);
+    state({ media: { ...MEDIA, kind: 'file', url: 'https://e.test/r.pdf', name: 'r.pdf', bytes: 2_400_000, size: null } });
+    expect(screen.getByText('2.4 MB')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    press('Open');
+    expect(onLinkPress).toHaveBeenCalledWith('https://e.test/r.pdf');
+    press('Rename');
+    fireEvent.change(screen.getByLabelText('Rename'), { target: { value: 'Year report' } });
+    press('Done');
+    expect(sent.at(-1)).toMatchObject({ name: 'updateMedia', value: { name: 'Year report' } });
+  });
+
+  it('leaves the review of changes out while a video plays, and closes it with the Back button', () => {
+    const { editor, sent, state } = setup();
+    show(editor);
+    state({ media: MEDIA, playing: true, changeCount: 2 });
+    expect(screen.queryByText('2 changes')).toBeNull();
+    act(() => void system.back!());
+    expect(sent.at(-1)).toMatchObject({ name: 'stopMedia' });
+    press('Close the video');
+    expect(sent.filter((message) => message.type === 'command' && message.name === 'stopMedia')).toHaveLength(2);
+  });
+});

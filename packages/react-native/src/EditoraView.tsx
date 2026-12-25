@@ -19,8 +19,8 @@ export interface EditoraViewProps {
   testID?: string;
 }
 
-/** Enough to crop a picture in, where the text alone needs less. */
-const CROP_HEIGHT = 320;
+/** Enough to crop a picture or watch a video in, where the text alone needs less. */
+const COVER_HEIGHT = 320;
 const SOURCE = { html: EDITOR_PAGE };
 // Every address goes to onShouldStartLoadWithRequest below. One missing from this list would open in the browser instead.
 const ORIGINS = ['*'];
@@ -38,7 +38,8 @@ export function EditoraView({
   const [generation, setGeneration] = useState(0);
   const height = useSyncExternalStore(editor.subscribe, editor.getHeight, editor.getHeight);
 
-  const cropping = !!useEditorState(editor).crop;
+  const { crop, playing } = useEditorState(editor);
+  const covered = !!crop || playing;
 
   // Android's WebView follows the text size set on the phone by itself.
   const { fontScale: systemScale } = useWindowDimensions();
@@ -58,7 +59,7 @@ export function EditoraView({
   }, [editor]);
 
   return (
-    <View testID={testID} style={[autoHeight ? { height: Math.max(Math.min(Math.max(height, minHeight), maxHeight), cropping ? CROP_HEIGHT : 0) } : { flex: 1 }, style]}>
+    <View testID={testID} style={[autoHeight ? { height: Math.max(Math.min(Math.max(height, minHeight), maxHeight), covered ? COVER_HEIGHT : 0) } : { flex: 1 }, style]}>
       <WebView
         key={generation}
         ref={attach}
@@ -77,8 +78,12 @@ export function EditoraView({
         javaScriptEnabled
         domStorageEnabled={false}
         setSupportMultipleWindows={false}
+        // An iPhone would play every video on the whole screen.
+        allowsInlineMediaPlayback
         hideKeyboardAccessoryView
         keyboardDisplayRequiresUserAction={false}
+        // The button that plays a video is outside the page.
+        mediaPlaybackRequiresUserAction={false}
         automaticallyAdjustContentInsets={false}
         bounces={false}
         overScrollMode="never"

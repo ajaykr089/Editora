@@ -68,7 +68,7 @@ describe('adding photos', () => {
     await settled();
     expect(sent.at(-1)).toEqual({ type: 'imageFailed', id: 'image-1' });
     expect(onError).toHaveBeenCalledWith('No connection');
-    editor.retryImage('image-1');
+    editor.retryUpload('image-1');
     calls[1].done('https://e.test/1.jpg');
     await settled();
     expect(sent.at(-1)).toMatchObject({ type: 'imageDone', url: 'https://e.test/1.jpg' });
@@ -256,7 +256,7 @@ describe('cropping', () => {
     editor.receive({ type: 'imageEdited', id: 'edit-1', image: PHOTO });
     calls[0].fail(new Error('No connection'));
     await settled();
-    editor.retryImage('edit-1');
+    editor.retryUpload('edit-1');
     calls[1].done('https://e.test/cropped.jpg');
     await settled();
     expect(sent).toEqual([

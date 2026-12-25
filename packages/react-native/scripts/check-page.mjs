@@ -122,6 +122,11 @@ async function served(e) {
   await e.page.route('http://open.test/**', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body }));
   await e.page.route('http://closed.test/**', (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': 'http://someone-else.test' }, body }));
 }
+const MOVIE = 'http://movies.test/cat.mp4';
+/** A video that never starts: the page has to do without what is in it. */
+const movies = (e) => e.page.route('http://movies.test/**', (route) => route.fulfill({ contentType: 'video/mp4', body: '' }));
+/** The attributes of each element in one order: the browsers do not agree on it. */
+const sorted = (html) => html.replace(/<(\w+) ([^>]*)>/g, (_, tag, attributes) => `<${tag} ${(attributes.match(/[\w-]+="[^"]*"/g) ?? []).sort().join(' ')}>`);
 async function cropping(e) {
   if (!(await e.state()).image) await e.page.tap('.editora-content img');
   await e.run('cropImage');
@@ -1278,6 +1283,263 @@ const checks = {
     await e.run('removeImage');
     await e.run('acceptAllChanges');
     assert.equal(await e.html(), '<p>Hello world</p><p>End</p>');
+    return e;
+  },
+  async 'shows a video while it uploads, and keeps its shape'(b) {
+    const e = await open(b);
+    await movies(e);
+    await e.select(5, 5);
+    await e.send({ type: 'addImages', images: [{ id: 'v', kind: 'video', preview: null, name: 'cat.mp4', size: 4200000, width: 1080, height: 1920 }] });
+    await e.page.waitForTimeout(60);
+    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
+    await e.page.tap('[data-rte-media-pending]');
+    await e.send({ type: 'imageProgress', id: 'v', progress: 0.4 });
+    let state = await e.state();
+    assert.equal(state.image, null);
+    assert.deepEqual([state.media.kind, state.media.id, state.media.status, state.media.progress, state.media.name, state.media.bytes], ['video', 'v', 'uploading', 0.4, 'cat.mp4', 4200000]);
+    await e.send({ type: 'imageDone', id: 'v', url: MOVIE, alt: '' });
+    await e.page.waitForTimeout(80);
+    state = await e.state();
+    assert.deepEqual([state.media.id, state.media.status, state.media.url, state.media.size, state.uploading], [null, 'ready', MOVIE, 'full', 0]);
+    const html = await e.html();
+    // What the web editor makes of a video.
+    assert.match(html, /^<p>Hello<\/p><figure class="rte-media" data-align="left"[^>]*><video [^>]*><\/video><\/figure><p> world<\/p>$/);
+    assert.match(html, /controls/);
+    assert.doesNotMatch(html, /preload|playsinline|contenteditable/);
+    const { width, height } = await e.page.locator('.editora-content video').boundingBox();
+    assert.ok(width <= 358 && Math.abs(height / width - 16 / 9) < 0.05, `${width} by ${height}`);
+    await e.send({ type: 'setHTML', html, document: 1 });
+    assert.equal(await e.html(), html);
+    return e;
+  },
+  async 'changes a video, and undoes each change'(b) {
+    const e = await open(b);
+    await movies(e);
+    await e.run('insertVideo', { url: MOVIE, width: 1600, height: 900 });
+    await e.page.tap('.editora-content figure:has(video)');
+    assert.equal((await e.state()).focused, false);
+    await e.run('updateMedia', { size: 'medium' });
+    let box = await e.page.locator('.editora-content video').boundingBox();
+    assert.ok(Math.abs(box.width - 195) < 2 && Math.abs(box.height / box.width - 9 / 16) < 0.02, JSON.stringify(box));
+    assert.equal((await e.state()).media.size, 'medium');
+    await e.run('updateMedia', { size: 'full' });
+    box = await e.page.locator('.editora-content video').boundingBox();
+    assert.ok(box.width > 350 && Math.abs(box.height / box.width - 9 / 16) < 0.02, JSON.stringify(box));
+    assert.equal((await e.state()).media.size, 'full');
+    await e.run('updateMedia', { align: 'center' });
+    await e.run('updateMedia', { caption: 'Our cat' });
+    await e.run('updateMedia', { description: 'A cat asleep' });
+    const { media } = await e.state();
+    assert.deepEqual([media.align, media.caption, media.description], ['center', 'Our cat', 'A cat asleep']);
+    assert.match(await e.html(), /aria-label="A cat asleep"[^]*<figcaption[^>]*>Our cat</);
+    for (let i = 0; i < 6; i += 1) await e.run('undo');
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'plays a video over the text, and leaves the document as it was'(b) {
+    const e = await open(b);
+    await movies(e);
+    await e.run('insertVideo', { url: MOVIE, width: 1600, height: 900 });
+    const before = await e.html();
+    await e.page.tap('.editora-content figure:has(video)');
+    await e.run('playMedia');
+    assert.equal((await e.state()).playing, true);
+    assert.equal(await e.page.locator('.player-stage video').getAttribute('src'), MOVIE);
+    assert.equal(await e.page.locator('editora-editor').getAttribute('aria-hidden'), 'true');
+    await e.page.tap('.player-stage');
+    assert.equal((await e.state()).playing, true);
+    await e.run('stopMedia');
+    const state = await e.state();
+    assert.deepEqual([state.playing, state.media?.kind, await e.page.locator('.player-stage').count()], [false, 'video', 0]);
+    assert.equal(await e.html(), before);
+    await e.run('playMedia');
+    await e.send({ type: 'configure', options: { editable: false } });
+    assert.equal((await e.state()).playing, false);
+    return e;
+  },
+  async 'makes the player of a YouTube or Vimeo address, as the web editor does'(b) {
+    const e = await open(b);
+    await e.run('insertVideo', { url: 'https://youtu.be/dQw4w9WgXcQ?t=43' });
+    await e.page.tap('.editora-content figure');
+    const { media } = await e.state();
+    assert.deepEqual([media.kind, media.url, media.size, media.description], ['player', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43', 'full', 'YouTube video']);
+    const html = await e.html();
+    assert.match(html, /<figure class="rte-media rte-embed" data-provider="youtube"[^>]*><iframe [^>]*src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?start=43"/);
+    assert.match(html, /data-editora-embed="true"/);
+    await e.send({ type: 'setHTML', html, document: 1 });
+    assert.equal(await e.html(), html);
+    // Typing does not take it out.
+    await e.cell('Hello', 5);
+    await e.page.keyboard.type('!');
+    assert.match(await e.html(), /<iframe/);
+    await e.send({ type: 'configure', options: { editable: false } });
+    await e.page.tap('.editora-content figure');
+    assert.equal((await e.messages('link')).at(-1).url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43');
+    await e.send({ type: 'configure', options: { editable: true } });
+    await e.run('insertVideo', { url: 'https://vimeo.com/76979871/abcdef0123' });
+    await e.page.tap('[data-provider="vimeo"]');
+    assert.equal((await e.state()).media.url, 'https://vimeo.com/76979871/abcdef0123');
+    // The page loads no other page into itself, and says so.
+    e.errors.splice(0, e.errors.length, ...e.errors.filter((error) => !/fram|content security/i.test(error)));
+    return e;
+  },
+  async 'refuses the address of a video or a file that is not safe'(b) {
+    const e = await open(b);
+    for (const url of ['javascript:alert(1)', 'file:///a.mp4', 'data:text/html,x']) {
+      await e.run('insertVideo', { url });
+      await e.run('insertFile', { url, name: 'a' });
+    }
+    assert.equal((await e.messages('error')).length, 6);
+    assert.equal(await e.html(), '<p>Hello world</p>');
+    return e;
+  },
+  async 'adds a file as a link with a name, and renames it'(b) {
+    const e = await open(b);
+    await e.select(5, 5);
+    await e.send({ type: 'addImages', images: [{ id: 'f', kind: 'file', preview: null, name: 'Report <1>.pdf', size: 2400000, type: 'application/pdf' }] });
+    await e.page.waitForTimeout(60);
+    assert.equal(await e.html(), '<p>Hello</p><p> world</p>');
+    await e.page.tap('[data-rte-media-pending]');
+    assert.deepEqual([(await e.state()).media.kind, (await e.state()).media.name], ['file', 'Report <1>.pdf']);
+    await e.send({ type: 'imageFailed', id: 'f' });
+    assert.equal((await e.state()).media.status, 'failed');
+    await e.send({ type: 'imageDone', id: 'f', url: 'https://files.test/r.pdf', alt: '' });
+    await e.page.waitForTimeout(80);
+    const html = await e.html();
+    assert.equal(sorted(html), sorted('<p>Hello</p><p><a class="rte-file" href="https://files.test/r.pdf" data-file-size="2400000" data-file-type="application/pdf">Report &lt;1&gt;.pdf</a></p><p> world</p>'));
+    let { media } = await e.state();
+    assert.deepEqual([media.kind, media.url, media.name, media.bytes, media.status], ['file', 'https://files.test/r.pdf', 'Report <1>.pdf', 2400000, 'ready']);
+    await e.run('updateMedia', { name: 'Year report' });
+    ({ media } = await e.state());
+    assert.equal(media.name, 'Year report');
+    await e.run('updateMedia', { name: '  ' });
+    assert.match(await e.html(), />Year report</);
+    await e.send({ type: 'setHTML', html, document: 1 });
+    assert.equal(await e.html(), html);
+    await e.send({ type: 'configure', options: { editable: false } });
+    await e.page.tap('.rte-file');
+    assert.equal((await e.messages('link')).at(-1).url, 'https://files.test/r.pdf');
+    return e;
+  },
+  async 'shows the first picture of a video, and lets none in the document start by itself'(b) {
+    const e = await open(b, { html: '<figure class="rte-media"><video src="https://media.test/a.mp4" controls autoplay></video></figure><p>x</p>' });
+    const [paused, time, apple] = await e.page.evaluate(() => {
+      const video = document.querySelector('.editora-content video');
+      let stopped = 0;
+      video.pause = () => (stopped += 1);
+      video.dispatchEvent(new Event('play'));
+      let at = 0;
+      Object.defineProperties(video, { paused: { value: true }, currentTime: { get: () => at, set: (value) => (at = value) } });
+      video.dispatchEvent(new Event('loadedmetadata'));
+      return [stopped, at, document.documentElement.classList.contains('apple')];
+    });
+    assert.deepEqual([paused, time], [1, apple ? 0 : 0.001]);
+    return e;
+  },
+  async 'suggests the new name of a file as one change, and just renames one that is a suggestion itself'(b) {
+    const file = '<p>One</p><p><a class="rte-file" href="https://files.test/r.pdf">Editora report.pdf</a></p>';
+    const track = { author: 'Ana', enabled: true };
+    let e = await open(b, { html: file, trackChanges: track });
+    const names = () => e.page.evaluate(() => Array.from(document.querySelectorAll('.rte-file'), (a) => [a.textContent, a.closest('[data-track-change]')?.getAttribute('data-track-change') ?? null]));
+    await e.page.tap('.rte-file');
+    await e.run('updateMedia', { name: 'Year report.pdf' });
+    assert.deepEqual(await names(), [['Editora report.pdf', 'delete'], ['Year report.pdf', 'insert']]);
+    assert.equal((await e.state()).media.name, 'Year report.pdf');
+    // Its own suggestion by now.
+    await e.run('updateMedia', { name: 'Final report.pdf' });
+    assert.deepEqual(await names(), [['Editora report.pdf', 'delete'], ['Final report.pdf', 'insert']]);
+    await e.run('undo');
+    assert.deepEqual((await names())[1], ['Year report.pdf', 'insert']);
+    await e.run('acceptAllChanges');
+    assert.deepEqual(await names(), [['Year report.pdf', null]]);
+    await e.run('undo');
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), file);
+    await e.close();
+
+    for (const [author, count] of [['Bob', 2], ['Ana', 1]]) {
+      e = await open(b, { html: '<p>One</p><p>Two</p>', trackChanges: track });
+      await e.select(3, 3);
+      await e.run('insertFile', { url: 'https://files.test/r.pdf', name: 'Editora report.pdf' });
+      await e.send({ type: 'setHTML', html: (await e.html()).replaceAll('"Ana"', `"${author}"`), document: 1 });
+      await e.page.tap('.rte-file');
+      await e.run('updateMedia', { name: 'Year report.pdf' });
+      assert.equal((await names()).length, count, author);
+      assert.equal((await e.state()).media.name, 'Year report.pdf');
+      assert.equal((await e.state()).change.object, 'file');
+      if (author === 'Ana') {
+        await e.run('undo');
+        assert.deepEqual((await names()).map(([name]) => name), ['Editora report.pdf']);
+        await e.run('redo');
+        await e.run('rejectAllChanges');
+        assert.equal(await e.html(), '<p>One</p><p>Two</p>');
+        return e;
+      }
+    }
+    return e;
+  },
+  async 'moves and deletes a file, and selects it first when deleting beside it'(b) {
+    const file = '<p><a class="rte-file" href="https://files.test/r.pdf">r.pdf</a></p>';
+    const e = await open(b, { html: `<p>One</p>${file}<p>Two</p>` });
+    await e.page.tap('.rte-file');
+    const state = await e.state();
+    assert.deepEqual([state.focused, state.media.canMoveUp, state.media.canMoveDown], [false, true, true]);
+    await e.run('moveMediaDown');
+    assert.equal(sorted(await e.html()).replace('<p><br></p>', ''), sorted(`<p>One</p><p>Two</p>${file}`));
+    await e.run('undo');
+    await e.cell('Two', 0);
+    await e.page.keyboard.press('Backspace');
+    assert.equal((await e.state()).media?.kind, 'file');
+    assert.equal(sorted(await e.html()), sorted(`<p>One</p>${file}<p>Two</p>`));
+    await e.run('removeMedia');
+    assert.equal(await e.html(), '<p>One</p><p>Two</p>');
+    await e.run('undo');
+    // With the caret behind its name, no letter of the name goes.
+    await e.cell('r.pdf', 5);
+    await e.page.keyboard.press('Backspace');
+    assert.equal((await e.state()).media?.kind, 'file');
+    assert.match(await e.html(), />r\.pdf</);
+    // In a line of text, it is a word like others: the text beside it can be edited.
+    await e.send({ type: 'setHTML', html: '<p>See <a class="rte-file" href="https://files.test/r.pdf">r.pdf</a> today</p>', document: 1 });
+    await e.cell(' today', 6);
+    await e.page.keyboard.press('Backspace');
+    assert.match(await e.html(), /<\/a> toda<\/p>/);
+    return e;
+  },
+  async 'tracks a video and a file that are added'(b) {
+    const e = await open(b, TRACKED);
+    await movies(e);
+    const start = await e.html();
+    await e.select(11, 11);
+    await e.run('insertVideo', { url: MOVIE, width: 1600, height: 900 });
+    await e.page.tap('.editora-content figure:has(video)');
+    assert.deepEqual([(await e.state()).change?.kind, (await e.state()).change?.object], ['insert', 'video']);
+    await e.run('insertFile', { url: 'https://files.test/r.pdf', name: 'r.pdf' });
+    await e.page.tap('.rte-file');
+    assert.deepEqual([(await e.state()).media?.kind, (await e.state()).change?.kind], ['file', 'insert']);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), start);
+    await e.run('insertFile', { url: 'https://files.test/r.pdf', name: 'r.pdf' });
+    await e.run('acceptAllChanges');
+    assert.match(sorted(await e.html()), new RegExp(sorted('<a class="rte-file" href="https://files.test/r.pdf">')));
+    assert.doesNotMatch(await e.html(), /rte-track/);
+    return e;
+  },
+  async 'keeps a video and a file on their way through undo, and drops one that is cancelled'(b) {
+    const e = await open(b);
+    await movies(e);
+    await e.select(11, 11);
+    await e.page.keyboard.type('!');
+    await e.send({ type: 'addImages', images: [{ id: 'v', kind: 'video', preview: null, name: 'a.mp4' }, { id: 'f', kind: 'file', preview: null, name: 'b.pdf' }] });
+    await e.run('undo');
+    assert.equal((await e.state()).uploading, 2);
+    await e.page.tap('[data-kind="video"]');
+    await e.run('removeMedia');
+    assert.equal((await e.messages('imageCancelled')).at(-1).id, 'v');
+    await e.send({ type: 'imageDone', id: 'f', url: 'https://files.test/b.pdf', alt: '' });
+    await e.page.waitForTimeout(80);
+    assert.match(await e.html(), />b\.pdf</);
+    assert.doesNotMatch(await e.html(), /video|pending/);
     return e;
   },
   async 'indents and outdents a list item'(b) {

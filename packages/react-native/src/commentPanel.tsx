@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { CommentReply, CommentThread } from './comments';
 import type { EditorController } from './controller';
-import { Avatar, Button, useColors, type BarColors, type BarProps } from './ui';
+import { Avatar, Button, Field, useColors, type BarColors, type BarProps } from './ui';
 import { useComments, useEditorState } from './useEditora';
 
 export interface CommentLabels {
@@ -306,7 +306,7 @@ function Panel({ editor, threads, thread, quote, colors, text }: PanelProps) {
 
       {hasField ? (
         <View style={styles.composer}>
-          <TextInput
+          <Field
             // The field that opens for an edit is another one: it takes the focus.
             key={editing ? `edit ${editing.replyId ?? ''}` : 'write'}
             style={[styles.input, { color: colors.text, borderColor: colors.border }]}

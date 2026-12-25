@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EditoraComments, type CommentLabels } from './commentPanel';
 import type { EditorController } from './controller';
 import type { ICONS } from './icons.generated';
 import type { MentionItem } from './mentions';
-import type { CropShape, CropState, EditorState, ImageSize, ImageState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
-import { Avatar, Bar, Button, useColors, type BarColors, type BarProps } from './ui';
+import type { CropShape, CropState, EditorState, ImageSize, ImageState, MediaState, PlainCommand, TableState, TextAlign, TrackedChange } from './protocol';
+import { Avatar, Bar, Button, Field, useColors, type BarColors, type BarProps } from './ui';
 import { useEditorState } from './useEditora';
 
 export type { BarColors } from './ui';
@@ -31,6 +31,8 @@ export type ToolbarItem =
   | 'comment'
   | 'mention'
   | 'image'
+  | 'video'
+  | 'file'
   | 'table'
   | 'clearFormatting'
   | 'undo'
@@ -78,6 +80,8 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   link: { icon: 'link', active: (s) => s.link !== null },
   mention: { icon: 'mention', active: (s) => s.mention !== null },
   image: { icon: 'image' },
+  video: { icon: 'video' },
+  file: { icon: 'file' },
   table: { icon: 'table', active: (s) => s.table !== null },
   clearFormatting: { command: 'clearFormatting' },
   undo: { icon: 'undo', command: 'undo' },
@@ -87,11 +91,11 @@ const ITEMS: Record<ToolbarItem, ItemSpec> = {
   hideKeyboard: { icon: 'hideKeyboard' },
 };
 
-/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `mention` when it has `mentions`, `comment` when it has `comments`, `hideKeyboard` while the keyboard is open. */
+/** `image` shows when `useEditora` has `images`, or the toolbar an `onImagePress`, `video` when it has `videos`, `file` when it has `files`, `mention` when it has `mentions`, `comment` when it has `comments`, `hideKeyboard` while the keyboard is open. */
 export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'undo', 'redo', 'comment', 'bold', 'italic', 'underline', 'strikethrough', 'heading1', 'heading2', 'textColor', 'highlight',
   'bulletList', 'orderedList', 'checklist', 'align',
-  'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'table', 'clearFormatting', 'hideKeyboard',
+  'indent', 'outdent', 'blockquote', 'link', 'mention', 'image', 'video', 'file', 'table', 'clearFormatting', 'hideKeyboard',
 ];
 
 export interface ToolbarLabels extends Record<ToolbarItem, string> {
@@ -122,6 +126,8 @@ const TOOLBAR_LABELS: ToolbarLabels = {
   comment: 'Comment',
   mention: 'Mention',
   image: 'Picture',
+  video: 'Video',
+  file: 'File',
   table: 'Table',
   clearFormatting: 'Clear formatting',
   undo: 'Undo',
@@ -293,7 +299,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
             {failed ? text.failed : text.uploading(Math.round(image.progress * 100))}
           </Text>
         </View>
-        {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryImage(id)}>{text.retry}</Button> : null}
+        {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryUpload(id)}>{text.retry}</Button> : null}
         {image.replaces ? (
           <Button label={text.keepOld} icon="close" colors={colors} onPress={() => editor.run('cancelImageChange')} />
         ) : (
@@ -311,7 +317,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
     };
     return (
       <Bar colors={colors}>
-        <TextInput
+        <Field
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={value}
           onChangeText={setValue}
@@ -351,6 +357,216 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
       <Button label={text.remove} icon="remove" colors={colors} onPress={() => editor.run('removeImage')} />
       <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectImage')} />
     </Bar>
+  );
+}
+
+export interface MediaLabels {
+  play: string;
+  /** Hands the address to your `onLinkPress`. */
+  open: string;
+  rename: string;
+  namePlaceholder: string;
+  describeVideoPlaceholder: string;
+  captionVideoPlaceholder: string;
+  removeVideo: string;
+  removeFile: string;
+  closePlayer: string;
+  playing: string;
+  /** Opens your `videos.pick`. */
+  chooseVideo: string;
+  videoAddress: string;
+  videoAddressPlaceholder: string;
+  addVideo: string;
+  /** For a page that has no video of its own to show. */
+  notAVideo: string;
+  /** The size of a file. */
+  fileSize: (bytes: number) => string;
+}
+
+const MEDIA_LABELS: MediaLabels = {
+  play: 'Play',
+  open: 'Open',
+  rename: 'Rename',
+  namePlaceholder: 'Name of the file',
+  describeVideoPlaceholder: 'What the video shows',
+  captionVideoPlaceholder: 'Shown under the video',
+  removeVideo: 'Delete video',
+  removeFile: 'Delete file',
+  closePlayer: 'Close the video',
+  playing: 'Playing',
+  chooseVideo: 'Choose a video',
+  videoAddress: 'Address of the video',
+  videoAddressPlaceholder: 'YouTube or Vimeo link',
+  addVideo: 'Add',
+  notAVideo: 'Not a link to a video',
+  fileSize: (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`),
+};
+
+type AllMediaLabels = Partial<MediaLabels & ImageLabels & Pick<ToolbarLabels, 'cancel'>>;
+
+/** Stands in for the toolbar while a video or a file is selected. */
+function MediaBar({ editor, media, colors, labels }: { editor: EditorController; media: MediaState; colors: BarColors; labels?: AllMediaLabels }) {
+  const text = { ...IMAGE_LABELS, ...MEDIA_LABELS, ...labels };
+  const [writing, setWriting] = useState<'name' | 'description' | 'caption' | null>(null);
+  const [value, setValue] = useState('');
+  const { id, kind, url } = media;
+  const isFile = kind === 'file';
+  const about = [media.name, media.bytes ? text.fileSize(media.bytes) : ''].filter(Boolean).join(' · ');
+  const remove = <Button label={isFile ? text.removeFile : text.removeVideo} icon="remove" colors={colors} onPress={() => editor.run('removeMedia')} />;
+  const done = <Button label={text.done} icon="done" colors={colors} onPress={() => editor.run('deselectMedia')} />;
+
+  if (id) {
+    const failed = media.status === 'failed';
+    return (
+      <Bar colors={colors}>
+        <View style={styles.summary} accessible accessibilityLiveRegion="polite">
+          <Text style={{ color: colors.text }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{failed ? text.failed : text.uploading(Math.round(media.progress * 100))}</Text>
+          {about ? <Text style={{ color: colors.mutedText, fontSize: 12 }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{about}</Text> : null}
+        </View>
+        {failed ? <Button label={text.retry} colors={colors} active onPress={() => editor.retryUpload(id)}>{text.retry}</Button> : null}
+        {remove}
+        {done}
+      </Bar>
+    );
+  }
+
+  if (writing) {
+    const save = () => {
+      editor.run('updateMedia', { [writing]: value.trim() });
+      setWriting(null);
+    };
+    return (
+      <Bar colors={colors}>
+        <Field
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+          value={value}
+          onChangeText={setValue}
+          onSubmitEditing={save}
+          placeholder={writing === 'name' ? text.namePlaceholder : writing === 'caption' ? text.captionVideoPlaceholder : text.describeVideoPlaceholder}
+          placeholderTextColor={colors.mutedText}
+          autoFocus
+          returnKeyType="done"
+          accessibilityLabel={writing === 'name' ? text.rename : writing === 'caption' ? text.caption : text.describe}
+        />
+        <Button label={text.done} colors={colors} active onPress={save}>{text.done}</Button>
+      </Bar>
+    );
+  }
+
+  const write = (what: 'name' | 'description' | 'caption') => {
+    setValue(media[what]);
+    setWriting(what);
+  };
+  const opens = (isFile || kind === 'player') && url && editor.callbacks.onLinkPress;
+  return (
+    <Bar colors={colors}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+        {kind === 'video' || kind === 'audio' ? <Button label={text.play} icon="play" colors={colors} onPress={() => editor.run('playMedia')} /> : null}
+        {opens ? <Button label={text.open} icon="open" colors={colors} onPress={() => editor.openLink(url)} /> : null}
+        {isFile ? (
+          <>
+            <Button label={text.rename} icon="edit" colors={colors} onPress={() => write('name')} />
+            {media.bytes ? <Text style={{ color: colors.mutedText, paddingHorizontal: 8 }} maxFontSizeMultiplier={1.4}>{text.fileSize(media.bytes)}</Text> : null}
+          </>
+        ) : (
+          <>
+            {kind === 'audio' ? null : SIZES.map(([size, short]) => (
+              <Button key={size} label={text[size]} colors={colors} active={media.size === size} onPress={() => editor.run('updateMedia', { size })}>{short}</Button>
+            ))}
+            <Button label={text.caption} colors={colors} active={!!media.caption} onPress={() => write('caption')}>{text.caption}</Button>
+            <Button label={text.describe} colors={colors} active={!!media.description} onPress={() => write('description')}>{text.describe}</Button>
+            <Button label={text.alignLeft} icon="alignLeft" colors={colors} active={media.align === 'left'} onPress={() => editor.run('updateMedia', { align: 'left' })} />
+            <Button label={text.alignCenter} icon="alignCenter" colors={colors} active={media.align === 'center'} onPress={() => editor.run('updateMedia', { align: 'center' })} />
+            <Button label={text.alignRight} icon="alignRight" colors={colors} active={media.align === 'right'} onPress={() => editor.run('updateMedia', { align: 'right' })} />
+          </>
+        )}
+        <Button label={text.moveUp} icon="moveUp" colors={colors} disabled={!media.canMoveUp} onPress={() => editor.run('moveMediaUp')} />
+        <Button label={text.moveDown} icon="moveDown" colors={colors} disabled={!media.canMoveDown} onPress={() => editor.run('moveMediaDown')} />
+      </ScrollView>
+      {remove}
+      {done}
+    </Bar>
+  );
+}
+
+/** Stands in for the toolbar while a video plays, which it does over the text. */
+function PlayerBar({ editor, colors, labels }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels }) {
+  const text = { ...MEDIA_LABELS, ...labels };
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      editor.run('stopMedia');
+      return true;
+    });
+    return () => back.remove();
+  }, [editor]);
+  return (
+    <Bar colors={colors}>
+      <Button label={text.closePlayer} icon="close" colors={colors} onPress={() => editor.run('stopMedia')} />
+      <View style={styles.summary}>
+        <Text style={{ color: colors.text }} numberOfLines={1} maxFontSizeMultiplier={1.4}>{text.playing}</Text>
+      </View>
+    </Bar>
+  );
+}
+
+/** A page about a video would only show an empty box. `insertVideo` takes any address, for one that does not say what it is. */
+const isVideoAddress = (url: string) =>
+  /^(https?:\/\/)?([\w-]+\.)*(youtube(-nocookie)?\.com|youtu\.be|vimeo\.com)\/./i.test(url) || /^https?:\/\/[^\s?#]+\.(mp4|m4v|mov|webm|ogv)([?#]\S*)?$/i.test(url);
+
+/** One from the phone, or one from the web. */
+function VideoBar({ editor, colors, labels, onClose }: { editor: EditorController; colors: BarColors; labels?: AllMediaLabels; onClose: () => void }) {
+  const text = { ...TOOLBAR_LABELS, ...MEDIA_LABELS, ...labels };
+  const canPick = useSyncExternalStore(editor.subscribe, editor.canPickVideos, editor.canPickVideos);
+  const [url, setUrl] = useState('');
+  const [refused, setRefused] = useState(false);
+  const add = () => {
+    const address = url.trim();
+    if (!isVideoAddress(address)) {
+      setRefused(true);
+      return;
+    }
+    onClose();
+    editor.run('insertVideo', { url: address });
+  };
+  return (
+    <View style={[styles.sheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+      <View style={styles.row2}>
+        <Field
+          style={[styles.input, { color: colors.text, borderColor: colors.border }]}
+          value={url}
+          onChangeText={(next) => {
+            setUrl(next);
+            setRefused(false);
+          }}
+          onSubmitEditing={add}
+          placeholder={text.videoAddressPlaceholder}
+          placeholderTextColor={colors.mutedText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          returnKeyType="done"
+          accessibilityLabel={text.videoAddress}
+        />
+        <Button label={text.addVideo} colors={colors} active={!!url.trim()} disabled={!url.trim()} onPress={add}>{text.addVideo}</Button>
+      </View>
+      {refused ? <Text accessibilityLiveRegion="polite" style={{ color: colors.text, fontSize: 13, paddingHorizontal: 12 }} maxFontSizeMultiplier={1.4}>{text.notAVideo}</Text> : null}
+      <View style={styles.line}>
+        <Button label={text.cancel} colors={colors} onPress={onClose}>{text.cancel}</Button>
+        {canPick ? (
+          <Button
+            label={text.chooseVideo}
+            colors={colors}
+            active
+            onPress={() => {
+              onClose();
+              void editor.addVideos();
+            }}
+          >
+            {text.chooseVideo}
+          </Button>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -669,7 +885,7 @@ export interface EditoraToolbarProps extends BarProps {
   /** What the picture button does instead of `editor.addImages()`. */
   onImagePress?: () => void;
   /** Translations. Those left out are in English. */
-  labels?: Partial<ToolbarLabels & ImageLabels & CropLabels & TableLabels & StyleLabels & MentionLabels & CommentLabels>;
+  labels?: Partial<ToolbarLabels & ImageLabels & MediaLabels & CropLabels & TableLabels & StyleLabels & MentionLabels & CommentLabels>;
   /** A row of your own in the list of who can be mentioned. */
   renderMention?: (item: MentionItem) => ReactNode;
   /** The colours to choose from, in place of the ones there are. */
@@ -698,12 +914,14 @@ function Tools({
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...TOOLBAR_LABELS, ...STYLE_LABELS, ...labels };
   const canPick = useSyncExternalStore(editor.subscribe, editor.hasImages, editor.hasImages);
+  const hasVideos = useSyncExternalStore(editor.subscribe, editor.hasVideos, editor.hasVideos);
+  const hasFiles = useSyncExternalStore(editor.subscribe, editor.hasFiles, editor.hasFiles);
   const canMention = useSyncExternalStore(editor.subscribe, editor.hasMentions, editor.hasMentions);
   const canComment = useSyncExternalStore(editor.subscribe, editor.comments.isOn, editor.comments.isOn);
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
-  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'textColor' | 'highlight' | 'align' | null>(null);
+  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'video' | 'textColor' | 'highlight' | 'align' | null>(null);
   const close = () => setPanel(null);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
@@ -723,6 +941,9 @@ function Tools({
   if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
   if (state.crop) return <CropBar editor={editor} crop={state.crop} colors={colors} labels={labels} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
+  if (state.playing) return <PlayerBar editor={editor} colors={colors} labels={labels} />;
+  if (state.media) return <MediaBar key={state.media.id ?? state.media.url} editor={editor} media={state.media} colors={colors} labels={labels} />;
+  if (panel === 'video') return <VideoBar editor={editor} colors={colors} labels={labels} onClose={close} />;
 
   if (panel === 'textColor' || panel === 'highlight') {
     const isText = panel === 'textColor';
@@ -746,7 +967,7 @@ function Tools({
   if (linking) {
     return (
       <Bar colors={colors}>
-        <TextInput
+        <Field
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={setUrl}
@@ -779,6 +1000,8 @@ function Tools({
     }
     else if (name === 'comment') editor.comments.start();
     else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
+    else if (name === 'file') void editor.addFiles();
+    else if (name === 'video') setPanel(name);
     else if (name === 'textColor' || name === 'highlight' || name === 'align') setPanel(name);
     else if (name === 'hideKeyboard') editor.blur();
     else {
@@ -800,7 +1023,7 @@ function Tools({
     </Button>
   );
   const ordered = state.table && items.includes('table') ? ['table' as const, ...items.filter((item) => item !== 'table')] : items;
-  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'mention' || canMention) && (item !== 'comment' || canComment));
+  const shown = ordered.filter((item) => item !== 'hideKeyboard' && (item !== 'image' || onImagePress || canPick) && (item !== 'video' || hasVideos) && (item !== 'file' || hasFiles) && (item !== 'mention' || canMention) && (item !== 'comment' || canComment));
 
   return (
     <Bar colors={colors}>
@@ -835,6 +1058,8 @@ function Tools({
 
 export interface ReviewLabels extends Record<TrackedChange['kind'], string> {
   picture: string;
+  video: string;
+  file: string;
   table: string;
   row: string;
   column: string;
@@ -855,6 +1080,8 @@ const REVIEW_LABELS: ReviewLabels = {
   block: 'Changed block',
   'block-delete': 'Deleted block',
   picture: 'Picture',
+  video: 'Video',
+  file: 'File',
   table: 'Table',
   row: 'Row',
   column: 'Column',
@@ -874,14 +1101,14 @@ export interface EditoraReviewBarProps extends BarProps {
 
 /** Steps through the suggested changes and accepts or rejects them. Shows nothing while there are none, while a mention is typed, or while comments are open. */
 export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ownColors }: EditoraReviewBarProps) {
-  const { changeCount, change, crop } = useEditorState(editor);
+  const { changeCount, change, crop, playing } = useEditorState(editor);
   const colors = useColors({ editor, colors: ownColors });
   const text = { ...REVIEW_LABELS, ...labels };
   const mentioning = useSyncExternalStore(editor.subscribe, editor.getMentions, editor.getMentions);
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   // While someone is chosen, the list needs the room: a phone with its keyboard open shows a few lines.
   // Accepting is not what finishes a crop.
-  if (!changeCount || mentioning || commenting || crop) return null;
+  if (!changeCount || mentioning || commenting || crop || playing) return null;
   return (
     <Bar colors={colors}>
       <Button label={text.previous} icon="previous" colors={colors} onPress={() => editor.run('previousChange')} />
@@ -910,6 +1137,7 @@ export function EditoraReviewBar({ editor, canResolve = true, labels, colors: ow
 const styles = StyleSheet.create({
   items: { flex: 1 },
   row: { alignItems: 'center' },
+  row2: { flexDirection: 'row', alignItems: 'center' },
   sheet: { paddingHorizontal: 4, paddingVertical: 2, borderTopWidth: StyleSheet.hairlineWidth },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   count: { flexDirection: 'row', alignItems: 'center' },

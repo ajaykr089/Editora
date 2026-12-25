@@ -50,6 +50,18 @@ export type EditorCommand =
   | 'flipCropVertical'
   | 'applyCrop'
   | 'cancelCrop'
+  /** A video by its address, or one of YouTube or Vimeo, which becomes their player. */
+  | 'insertVideo'
+  | 'insertFile'
+  /** Of the selected video, player, recording or file: `state.media`. */
+  | 'updateMedia'
+  | 'removeMedia'
+  | 'moveMediaUp'
+  | 'moveMediaDown'
+  | 'deselectMedia'
+  /** Plays the selected video over the text: `state.playing`. */
+  | 'playMedia'
+  | 'stopMedia'
   | 'insertTable'
   | 'addRowAbove'
   | 'addRowBelow'
@@ -80,7 +92,7 @@ export type EditorCommand =
   | 'rejectAllChanges';
 
 /** The commands that need nothing more said. */
-export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertVideo' | 'insertFile' | 'updateMedia' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
 
 export interface LinkValue {
   url: string;
@@ -114,7 +126,7 @@ export interface ImageUpdate {
 
 /** The picture the user tapped. */
 export interface ImageState {
-  /** Of a photo that is not stored yet, or whose replacement is not: for `editor.retryImage(id)`. */
+  /** Of a photo that is not stored yet, or whose replacement is not: for `editor.retryUpload(id)`. */
   id: string | null;
   status: 'ready' | 'uploading' | 'failed';
   /** From 0 to 1. */
@@ -134,6 +146,62 @@ export interface ImageState {
   canCrop: boolean;
   /** It was cropped, and the picture it was before is still where it was stored. */
   canRestore: boolean;
+}
+
+export interface VideoValue {
+  /** An `https:` address of a video file, or the address of a YouTube or Vimeo page. */
+  url: string;
+  /** How large it was filmed, for its shape. */
+  width?: number;
+  height?: number;
+  align?: ImageAlign;
+}
+
+export interface FileValue {
+  /** An `https:` address. */
+  url: string;
+  name: string;
+  /** In bytes. */
+  size?: number;
+  /** For example `application/pdf`. */
+  type?: string;
+}
+
+/** `player` is YouTube's or Vimeo's. A `file` is a link with a name. */
+export type MediaKind = 'video' | 'player' | 'audio' | 'file';
+
+/** Changes to the selected video or file. An empty `caption` takes it away. */
+export interface MediaUpdate {
+  align?: ImageAlign;
+  size?: ImageSize;
+  caption?: string;
+  /** What it is, for people who cannot see it. Not for a file, which has its name. */
+  description?: string;
+  /** Of a file. */
+  name?: string;
+}
+
+/** The video or file the user tapped. */
+export interface MediaState {
+  kind: MediaKind;
+  /** While it is not stored: for `editor.retryUpload(id)`. */
+  id: string | null;
+  status: 'ready' | 'uploading' | 'failed';
+  /** From 0 to 1. */
+  progress: number;
+  /** Where to watch or open it. null while it uploads. */
+  url: string | null;
+  /** Of a file, and of a video while it uploads. */
+  name: string;
+  /** Of a file, in bytes. */
+  bytes: number | null;
+  description: string;
+  caption: string;
+  align: ImageAlign;
+  /** null for a width set by hand, and for what has none. */
+  size: ImageSize | null;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
 }
 
 export type CropShape = 'free' | 'original' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
@@ -192,8 +260,15 @@ export interface CommentMark {
   resolved: boolean;
 }
 
+/** A photo, a video or a file that is on its way. */
 export interface NewImage {
   id: string;
+  /** Defaults to `image`. */
+  kind?: 'image' | 'video' | 'file';
+  name?: string;
+  /** In bytes. */
+  size?: number;
+  type?: string;
   preview: string | null;
   width?: number;
   height?: number;
@@ -225,7 +300,7 @@ export interface TrackedChange {
   /** The text it touches, cut to 200 characters. */
   text: string;
   /** What it is about, when that is more than text. */
-  object: 'picture' | 'table' | 'row' | 'column' | null;
+  object: 'picture' | 'video' | 'file' | 'table' | 'row' | 'column' | null;
 }
 
 export interface EditorState {
@@ -255,6 +330,10 @@ export interface EditorState {
   change: TrackedChange | null;
   /** The picture that is selected. */
   image: ImageState | null;
+  /** The video or file that is selected. */
+  media: MediaState | null;
+  /** A video is open over the text. */
+  playing: boolean;
   /** While the selected picture is being cropped. */
   crop: CropState | null;
   /** The table the caret is in. */
@@ -263,7 +342,7 @@ export interface EditorState {
   mention: MentionQuery | null;
   /** The id of the comment on the text the caret is in. */
   comment: string | null;
-  /** How many photos are being stored, cropped ones too. Wait for 0 before you close the editor: they are not in the HTML yet. */
+  /** How many photos, videos and files are being stored, cropped photos too. Wait for 0 before you close the editor: they are not in the HTML yet. */
   uploading: number;
 }
 
@@ -288,6 +367,8 @@ export const INITIAL_STATE: EditorState = {
   changeCount: 0,
   change: null,
   image: null,
+  media: null,
+  playing: false,
   crop: null,
   table: null,
   mention: null,
@@ -327,7 +408,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
+export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | VideoValue | FileValue | MediaUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }

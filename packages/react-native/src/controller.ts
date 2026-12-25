@@ -1,5 +1,5 @@
 import { Comments, type CommentOptions, type CommentThread } from './comments';
-import { ImageUploads, type ImageOptions, type PickedImage } from './images';
+import { ImageUploads, type FileOptions, type ImageOptions, type PickedFile, type PickedImage, type PickedVideo, type VideoOptions } from './images';
 import { MentionSearch, type MentionItem, type MentionOptions, type MentionSuggestions } from './mentions';
 import {
   INITIAL_STATE,
@@ -10,16 +10,19 @@ import {
   type EditorCommand,
   type CommandValue,
   type EditorState,
+  type FileValue,
   type FromPage,
   type ImageUpdate,
   type ImageValue,
   type LinkValue,
+  type MediaUpdate,
   type MentionValue,
   type PageConfig,
   type PageOptions,
   type PlainCommand,
   type TableValue,
   type ToPage,
+  type VideoValue,
 } from './protocol';
 
 /** The part of a WebView the controller drives. */
@@ -31,7 +34,7 @@ export interface PageHandle {
 export interface EditorCallbacks {
   onChange?: (html: string) => void;
   onReady?: () => void;
-  /** A link was tapped while the editor is read-only. */
+  /** A link, a file or a YouTube or Vimeo video was tapped while the editor is read-only, or the user pressed Open for one. */
   onLinkPress?: (url: string) => void;
   onError?: (message: string) => void;
 }
@@ -112,6 +115,9 @@ export class EditorController {
   run(name: 'insertMention', value: MentionValue): void;
   run(name: 'insertImage', value: ImageValue): void;
   run(name: 'updateImage', value: ImageUpdate): void;
+  run(name: 'insertVideo', value: VideoValue): void;
+  run(name: 'insertFile', value: FileValue): void;
+  run(name: 'updateMedia', value: MediaUpdate): void;
   run(name: 'insertTable', value: TableValue): void;
   run(name: 'setTextColor' | 'setHighlight', value: ColorValue): void;
   run(name: 'align', value: AlignValue): void;
@@ -136,8 +142,32 @@ export class EditorController {
     return this.images.replace();
   }
 
-  /** Tries a photo again that could not be stored: `state.image.id`. */
-  retryImage(id: string): void {
+  /** Lets the user pick videos, with the `videos.pick` you gave, and adds them at the caret. */
+  addVideos(): Promise<void> {
+    return this.images.addVideos();
+  }
+
+  /** Adds videos you already have, for example from your own camera screen. They are uploaded like picked ones. */
+  addPickedVideos(videos: PickedVideo[]): void {
+    this.images.startVideos(videos);
+  }
+
+  /** Lets the user pick files, with the `files.pick` you gave, and adds them at the caret. */
+  addFiles(): Promise<void> {
+    return this.images.addFiles();
+  }
+
+  addPickedFiles(files: PickedFile[]): void {
+    this.images.startFiles(files);
+  }
+
+  /** Hands an address to your `onLinkPress`. */
+  openLink(url: string): void {
+    this.callbacks.onLinkPress?.(url);
+  }
+
+  /** Tries again to store a photo, a video or a file: `state.image.id`, `state.media.id`. */
+  retryUpload(id: string): void {
     this.images.retry(id);
   }
 
@@ -149,6 +179,18 @@ export class EditorController {
   }
 
   hasImages = (): boolean => !!this.images.options;
+
+  /** @internal */
+  setMedia(videos: VideoOptions | undefined, files: FileOptions | undefined): void {
+    const had = [this.hasVideos(), this.canPickVideos(), this.hasFiles()].join();
+    this.images.videos = videos;
+    this.images.files = files;
+    if (had !== [this.hasVideos(), this.canPickVideos(), this.hasFiles()].join()) this.notify();
+  }
+
+  hasVideos = (): boolean => !!this.images.videos;
+  canPickVideos = (): boolean => !!this.images.videos?.pick;
+  hasFiles = (): boolean => !!this.images.files;
 
   /** @internal */
   setMentions(options: MentionOptions | undefined): void {
@@ -251,8 +293,8 @@ export class EditorController {
     clearTimeout(this.startTimer);
     this.images.stop();
     this.mentions.update(null);
-    if (this.state.focused || this.state.image || this.state.uploading) {
-      this.state = { ...this.state, focused: false, image: null, crop: null, mention: null, comment: null, uploading: 0 };
+    if (this.state.focused || this.state.image || this.state.media || this.state.uploading) {
+      this.state = { ...this.state, focused: false, image: null, media: null, playing: false, crop: null, mention: null, comment: null, uploading: 0 };
       this.notify();
     }
     this.replies.forEach(({ reject, timer }) => {

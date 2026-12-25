@@ -67,7 +67,8 @@ function objectOf(marker: HTMLElement): TrackedChange['object'] {
     if (marker.matches('tr, thead, tbody')) return 'row';
     if (marker.matches('td, th')) return 'column';
   }
-  return marker.matches('figure') || marker.querySelector('img') ? 'picture' : null;
+  if (marker.matches('figure') || marker.querySelector('img, video, iframe')) return marker.querySelector('video, iframe') ? 'video' : 'picture';
+  return marker.matches('a.rte-file') || marker.querySelector('a.rte-file') ? 'file' : null;
 }
 
 /** The cells of a table one after another, not as one word. */
@@ -94,7 +95,7 @@ export function readState(
   range: Range | null,
   tapped: HTMLElement | null,
   triggers = '',
-): Omit<EditorState, 'image' | 'crop' | 'uploading' | 'comment'> {
+): Omit<EditorState, 'image' | 'media' | 'playing' | 'crop' | 'uploading' | 'comment'> {
   const start = range && content.contains(range.startContainer) ? firstElement(range) : null;
   const within = (selector: string) => {
     const found = start?.closest(selector);
