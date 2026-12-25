@@ -369,7 +369,11 @@ function selectWhole(selection: Selection): void {
 }
 
 /** Backspace beside a mention takes out the whole of it. Left to the browser, or to track changes, it would lose a letter. */
-export function guardMentions(content: HTMLElement): void {
+export function guardMentions(content: HTMLElement, caretPlaced: () => void): void {
+  const remove = (mention: HTMLElement, inputType: string) => {
+    removeMention(content, mention, inputType);
+    setTimeout(caretPlaced, 0);
+  };
   content.addEventListener(
     'beforeinput',
     (event) => {
@@ -382,7 +386,12 @@ export function guardMentions(content: HTMLElement): void {
       const within =
         deletion && !caret.collapsed && caret.toString().length === 1 ? elementOf(caret.commonAncestorContainer).closest<HTMLElement>(MENTION) : null;
       if (!caret.collapsed && !within) {
-        selectWhole(selection);
+        const partly = elementOf(caret.startContainer).closest(MENTION) ?? elementOf(caret.endContainer).closest(MENTION);
+        if (partly && event.inputType === 'insertReplacementText') {
+          // A suggestion of the keyboard, which takes a name and the letters beside it for one word.
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        } else selectWhole(selection);
         return;
       }
       if (!deletion) {
@@ -399,14 +408,14 @@ export function guardMentions(content: HTMLElement): void {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!within) {
-        removeMention(content, mention!, event.inputType);
+        remove(mention!, event.inputType);
         return;
       }
       // The WebView deletes a character all the same, in what is still in the document: see pressDeletionAtCaret().
       const place = renewed(content, caret.startContainer);
       const at = caret.startOffset;
       afterDeletion(() => {
-        if (mention?.isConnected) removeMention(content, mention, event.inputType);
+        if (mention?.isConnected) remove(mention, event.inputType);
         else if (place.isConnected) pressAt(content, place, at, event.inputType);
       });
     },

@@ -263,7 +263,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   let shift = false;
   for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (event) => (shift = event.shiftKey), true);
   pressDeletionAtCaret(content);
-  guardMentions(content);
+  guardMentions(content, caretPlaced);
   content.addEventListener(
     'beforeinput',
     (event) => {
@@ -570,7 +570,7 @@ function handle(message: ToPage): void {
         const run = () => runCommand(editor!, content, message.name, message.value, tappedChange);
         if (message.name === 'undo' || message.name === 'redo') images!.throughHistory(run);
         else run();
-        if (message.name === 'checklist') caretPlaced();
+        if (/^(checklist|undo|redo|accept|reject)/.test(message.name)) caretPlaced();
       }
       if (message.name === 'nextChange' || message.name === 'previousChange') tappedChange = null;
       showPlaceholder(content);

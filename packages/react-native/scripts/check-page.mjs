@@ -1247,6 +1247,29 @@ const checks = {
     assert.match(await e.html(), /<p>Bo(<br>)?<\/p>$/);
     return e;
   },
+  async 'does not take a name for bold text, and types on where one was deleted'(b) {
+    const e = await open(b, { html: `<p>Ask ${mention()}</p><p><strong>Ask ${mention()}</strong></p>`, mentionTriggers: '@' });
+    const beside = (index) =>
+      e.page.evaluate((index) => {
+        const name = document.querySelectorAll('.rte-mention')[index];
+        document.querySelector('.editora-content').focus();
+        getSelection().collapse(name.parentNode, [...name.parentNode.childNodes].indexOf(name) + 1);
+      }, index);
+    await beside(1);
+    await e.page.waitForTimeout(40);
+    assert.equal((await e.state()).bold, true);
+    await beside(0);
+    await e.page.waitForTimeout(40);
+    assert.equal((await e.state()).bold, false);
+    await e.page.keyboard.press('Backspace');
+    await e.page.waitForTimeout(40);
+    await e.page.keyboard.type('him');
+    assert.equal(text((await e.html()).split('</p>')[0]).replace(/\u00A0/g, ' '), 'Ask him');
+    await e.run('undo');
+    await e.run('undo');
+    assert.ok((await e.html()).startsWith(`<p>Ask ${mention()}</p>`));
+    return e;
+  },
   async 'makes a mention one suggestion with the words around it, and strikes one out whole'(b) {
     const e = await open(b, { html: '<p>Hello team</p>', mentionTriggers: '@', ...TRACKED });
     await e.cell('Hello', 5);

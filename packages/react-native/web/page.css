@@ -153,6 +153,10 @@ editora-editor.editora-editor,
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
   text-decoration: none !important;
 }
+/* Nor is a name bold text because it is drawn so. */
+.no-drawn-lines .editora-content .rte-mention {
+  font-weight: inherit !important;
+}
 /* A checklist item has its box there: the bar goes in front of the box. */
 /* So does the bar of a whole one. */
 .editora-content ul[data-type='checklist'].rte-track-block[data-track-change] {
