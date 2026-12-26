@@ -162,7 +162,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 <Composer onSend={send} drafts={{ storage: AsyncStorage, key: `chat-${chatId}` }} />
 ```
 
-The draft is saved while typing, when the app goes to the background and when the screen closes, and it is removed when the message is sent. A new `key` changes to another conversation. Text and mentions are kept, files are not. The draft is stored as plain text, so for private messages use a storage that encrypts.
+The draft is saved while typing, when the app goes to the background and when the screen closes, and it is removed when the message is sent. A new `key` changes to another conversation. Text and mentions are kept, files are not: a recording that is running is discarded, and a file that is still being picked is not added to the other conversation. The draft is stored as plain text, so for private messages use a storage that encrypts.
 
 ## Editing, replying, formatting
 

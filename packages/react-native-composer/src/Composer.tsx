@@ -120,6 +120,8 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   const [caret, setCaret] = useState<Selection>(selection.current);
   const wanted = useRef<Selection | undefined>(undefined);
   const alive = useRef(true);
+  /** Goes up when the box is closed or changes to another conversation. What was asked for before is not for that one. */
+  const chat = useRef(0);
   const [notice, setNotice] = useState('');
   const [choosing, setChoosing] = useState(false);
 
@@ -165,7 +167,12 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   useEffect(() => {
     alive.current = true;
     const own = latest.current.drafts;
-    if (!own) return () => void (alive.current = false);
+    if (!own) {
+      return () => {
+        alive.current = false;
+        chat.current += 1;
+      };
+    }
     let current = true;
     const save = () => {
       if (saved.current === now.current) return;
@@ -182,6 +189,7 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
     const listener = AppState.addEventListener('change', (state) => state !== 'active' && save());
     return () => {
       alive.current = false;
+      chat.current += 1;
       current = false;
       clearTimeout(dirty.current);
       listener.remove();
@@ -189,6 +197,8 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
       // The box now belongs to another conversation.
       now.current = saved.current = EMPTY;
       show(EMPTY);
+      setNotice('');
+      setChoosing(false);
       latest.current.onChange?.(EMPTY);
       clearFiles.current();
     };
@@ -208,11 +218,11 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   const { items } = files;
   clearFiles.current = files.clear;
   const addFiles = useCallback(
-    (picked: PickedFile[]) => {
+    (picked: PickedFile[], beyondLimit = false) => {
       const { maxFiles: most = 10, maxFileSize: largest } = latest.current;
       const large = picked.find(({ size }) => largest !== undefined && size !== undefined && size > largest);
       const fits = picked.filter(({ size }) => largest === undefined || size === undefined || size <= largest);
-      const room = Math.max(0, most - files.now.current.length);
+      const room = beyondLimit ? fits.length : Math.max(0, most - files.now.current.length);
       if (fits.length > room) say(fill(labels.tooMany, { count: most }));
       else say(large ? fill(labels.tooLarge, { name: large.name ?? labels.attach, size: sizeOf(largest!) }) : '');
       files.add(fits.slice(0, room));
@@ -221,11 +231,12 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   );
   const pick = async (choice: AttachChoice) => {
     setChoosing(false);
+    const here = chat.current;
     try {
       const picked = list(await choice.pick());
-      if (picked.length && alive.current) addFiles(picked);
+      if (picked.length && chat.current === here) addFiles(picked);
     } catch {
-      if (alive.current) say(labels.attachFailed);
+      if (chat.current === here) say(labels.attachFailed);
     }
   };
   const choices = list(attach);
@@ -241,15 +252,18 @@ export const Composer = forwardRef<ComposerRef, ComposerProps>(function Composer
   );
   const voice = useRecorder(
     recorder,
+    draftKey,
     async (file) => {
-      if (!transcribe) return addFiles([{ type: 'audio/mp4', name: labels.voiceNote, ...file }]);
+      // Also when the box is full by now: nobody can say the same again.
+      if (!transcribe) return addFiles([{ type: 'audio/mp4', name: labels.voiceNote, ...file }], true);
+      const here = chat.current;
       let text = '';
       try {
         text = (await transcribe(file)).trim();
       } catch {
-        if (alive.current) say(labels.noTranscript);
+        if (chat.current === here) say(labels.noTranscript);
       }
-      if (!text || !alive.current) return;
+      if (!text || chat.current !== here) return;
       const { start } = selection.current;
       insert(start > 0 && !/\s/.test(now.current.text[start - 1] ?? ' ') ? ` ${text}` : text);
     },

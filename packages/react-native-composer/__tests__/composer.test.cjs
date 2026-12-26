@@ -258,6 +258,91 @@ test('voice notes: attached, turned into text, discarded, refused', async () => 
   assert.match(page.textContent, /may use the microphone/);
 });
 
+test('a voice note is kept when the box is full of files by then', async () => {
+  const recorder = { start: async () => {}, stop: async () => ({ uri: 'file:///rec.m4a' }), cancel: async () => {} };
+  await show({ recorder, maxFiles: 1 });
+  await press('Record a voice note');
+  await act(async () => box$.current.addFiles({ uri: 'file:///a.txt' }));
+  await press('Finish the recording');
+  assert.ok(button('Remove a.txt') && button('Remove Voice note'));
+});
+
+test('what was recorded or picked for one conversation does not end up in another', async () => {
+  const calls = [];
+  let start = async () => {};
+  let stop = async () => ({ uri: 'file:///rec.m4a' });
+  let transcribe;
+  let photo;
+  const recorder = { start: () => start(), stop: () => stop(), cancel: async () => void calls.push('cancel') };
+  const attach = { label: 'Photo', pick: () => (photo = later()).promise };
+  const storage = { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} };
+  const open = (key) => show({ recorder, transcribe, attach, drafts: { storage, key } });
+  const empty = () => assert.ok(!button('Remove Voice note') && !button('Remove a.jpg') && field.text === '' && !button('Finish the recording') && button('Record a voice note') && !off('Record a voice note'));
+
+  // While it records.
+  await open('a');
+  await press('Record a voice note');
+  await open('b');
+  assert.deepEqual(calls, ['cancel']);
+  empty();
+
+  // While the phone asks for the microphone.
+  const asked = later();
+  start = () => asked.promise;
+  await press('Record a voice note');
+  await open('a');
+  await act(async () => asked.resolve());
+  await settle();
+  assert.deepEqual(calls, ['cancel', 'cancel']);
+  empty();
+  start = async () => {};
+
+  // While it is being stopped.
+  const stopped = later();
+  stop = () => stopped.promise;
+  await press('Record a voice note');
+  await press('Finish the recording');
+  await open('b');
+  await act(async () => stopped.resolve({ uri: 'file:///rec.m4a' }));
+  await settle();
+  empty();
+  stop = async () => ({ uri: 'file:///rec.m4a' });
+
+  // While it is turned into text. The other conversation can record meanwhile.
+  const words = later();
+  transcribe = () => words.promise;
+  await open('b');
+  await press('Record a voice note');
+  await press('Finish the recording');
+  await open('a');
+  empty();
+  await press('Record a voice note');
+  await act(async () => words.resolve('a secret'));
+  await settle();
+  assert.equal(field.text, '');
+  assert.ok(button('Finish the recording'));
+  await press('Discard the recording');
+
+  // While a picker is open, also one that fails.
+  await press('Add a file');
+  await open('b');
+  await act(async () => photo.resolve({ uri: 'file:///a.jpg' }));
+  await settle();
+  empty();
+  await press('Add a file');
+  await open('a');
+  await act(async () => photo.reject(new Error('no')));
+  await settle();
+  empty();
+  assert.equal(page.querySelector('[aria-live=polite]'), null);
+
+  // In the same conversation all of it still arrives.
+  await press('Add a file');
+  await act(async () => photo.resolve({ uri: 'file:///a.jpg' }));
+  await settle();
+  assert.ok(button('Remove a.jpg'));
+});
+
 test('drafts: kept for each conversation, gone when sent', async () => {
   const kept = new Map();
   const storage = { getItem: async (key) => kept.get(key) ?? null, setItem: async (key, value) => void kept.set(key, value), removeItem: async (key) => void kept.delete(key) };
