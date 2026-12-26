@@ -26,6 +26,7 @@ declare module 'react-native' {
   export namespace Animated { const View: Native }
   export const Easing: { out(easing: (at: number) => number): (at: number) => number; cubic(at: number): number };
   export const Platform: { OS: string };
+  export const PixelRatio: { get(): number };
   export const I18nManager: { isRTL: boolean };
   export const AppState: { addEventListener(event: string, handler: (state: string) => void): { remove(): void } };
   export const AccessibilityInfo: { announceForAccessibility(message: string): void; isReduceMotionEnabled(): Promise<boolean>; addEventListener(event: string, handler: (on: boolean) => void): { remove(): void } };

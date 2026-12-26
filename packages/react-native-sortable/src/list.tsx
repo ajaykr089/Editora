@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react';
-import { Animated, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { Animated, PixelRatio, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { Engine, ListModel, measureScroller, topOf, toStart, type GroupProps, type ListProps } from './engine';
 import { drawings, EngineContext, give, PageContext, Provide } from './group';
 import { hasRows, rowOf, type Shape } from './geometry';
@@ -505,7 +505,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
           // Also when it is not needed yet: a list that becomes a grid is as wide as before, and hears nothing of it.
           if (!horizontal) setWidth(layout.width);
         }}
-        style={horizontal ? { flexDirection: 'row' } : wraps ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
+        style={horizontal ? { flexDirection: 'row', left: aside() } : wraps ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap, left: aside() } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
       >
         {needsWidth && !width ? null : rows}
       </View>
@@ -516,6 +516,13 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   );
 }
 
+/**
+ * Android puts everything on whole pixels. A text that is as wide as it needs and begins right on one may be put a pixel
+ * short of its end, if the sum of what is beside it is off by a millionth, and then its last letter is gone. This is mostly
+ * seen from right to left. A 64th of a pixel aside, nothing is right on one: places are whole parts of a pixel no smaller
+ * than a 160th, and this is not one of them.
+ */
+const aside = (): number => (Platform.OS === 'android' ? 1 / 64 / PixelRatio.get() : 0);
 const WRAPPED: ViewStyle = { maxWidth: '100%' };
 const styles = new Map<string, ViewStyle>();
 /** The same object for the same look, so that rows need not be drawn again. */

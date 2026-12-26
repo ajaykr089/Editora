@@ -80,7 +80,7 @@ class ValueXY {
   stopAnimation() {}
 }
 const reactNative = {
-  View: native('div', false), Text: ({ children }) => h('b', null, children), TextInput: () => h('input'), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, Easing: { out: (easing) => easing, cubic: (at) => at },
+  View: native('div', false), Text: ({ children }) => h('b', null, children), TextInput: () => h('input'), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, PixelRatio: { get: () => 3.5 }, Easing: { out: (easing) => easing, cubic: (at) => at },
   Animated: { View: native('article', true), ValueXY, timing: (value, { toValue }) => ({ start(done) { value.setValue(toValue); if (done) setTimeout(() => act(() => done({ finished: true })), 0); } }) },
   AppState: { addEventListener: (_event, run) => { app = run; return { remove() {} }; } },
   AccessibilityInfo: { announceForAccessibility: (text) => said.push(text), isReduceMotionEnabled: async () => system.reduce, addEventListener: () => ({ remove() {} }) },
