@@ -125,7 +125,7 @@ function Grid({ cells, rowNames, columnNames, columnCount, mostWidth = Infinity,
   const selected = at < 0 ? null : known[at];
 
   // Cells grow until all numbers fit, also in large text: leaving out only the long ones would look like missing data.
-  const widest = useMemo(() => (showValues ? Math.max(0, ...known.map(({ value }) => size.width(toText(value)))) : 0), [showValues, known, toText, size.line]);
+  const widest = useMemo(() => (showValues ? Math.max(0, ...known.map(({ value }) => size.width(toText(value)))) : 0), [showValues, known, toText, size]);
   const leastWidth = Math.max(props.leastWidth, widest ? Math.ceil(widest) + 6 : 0);
   const rowHeight = Math.max(props.rowHeight, widest ? size.line + 4 : 0);
   const wide = Math.min(mostWidth, Math.max(leastWidth, columnCount ? Math.floor((room - GAP * (columnCount - 1)) / columnCount) : 0));

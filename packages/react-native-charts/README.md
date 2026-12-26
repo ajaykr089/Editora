@@ -2,6 +2,8 @@
 
 Charts for React Native and Expo, drawn with `react-native-svg`. They take the same `data` and `series` as the charts for the web in `@editora/ui-react`, and look at home on a phone: a finger picks a point, long charts scroll, and dark mode follows the phone.
 
+![A sales page on an iPhone, with an area chart and its tooltip, two gauges and bars that add up to 100%, and a dark page on an Android phone, with candlesticks, sparklines and a calendar of colored days](https://docs.editorakit.dev/img/react-native/charts.webp)
+
 - **Lines, areas, steps, bars, scatter, candlesticks, pies, donuts, radar**, and small **sparklines** for lists
 - **Gauges** and progress rings, **heat maps**, and a **calendar** with a color for each day
 - Bars side by side, on each other (`stacked`), as parts of 100% or lying down (`horizontal`), and bars with lines in one chart
