@@ -101,7 +101,26 @@ export const Budget = () => (
 );
 ```
 
-All series share one axis, on purpose: with two, where the lines cross only depends on how the axes were chosen. For two measures of different size, use two charts.
+All series share one axis unless you say otherwise. A series with `axis: 'end'` is measured on a second one, at the other side, with numbers of its own:
+
+```tsx
+import { Chart } from '@editora/react-native-charts';
+
+export const Returns = () => (
+  <Chart
+    title="Sales and returns"
+    valuePrefix="$"
+    axisTitles={{ y: 'Dollars' }}
+    endAxis={{ title: 'Sent back', valueSuffix: '%', domain: { min: 0 } }}
+    series={[
+      { name: 'Sales', type: 'bar', data: [12000, 18000, 9000, 31000] },
+      { name: 'Returns', type: 'line', axis: 'end', data: [2.1, 4, 3.2, 6] },
+    ]}
+  />
+);
+```
+
+Both axes share the lines of the grid, zero is at the same height if both have one and neither has a `domain`, and above the plot stands which series belongs to which side. Goal lines and ranges take `axis: 'end'` too. Use it with care: where the two cross depends only on how the axes were chosen. To compare the course of two measures, two charts below each other are often clearer.
 
 ## What the axes say
 
@@ -268,13 +287,14 @@ export const Sales = ({ values }: { values: number[] }) => (
 
 | Prop | |
 | --- | --- |
-| `data`, `series` | One series, or several: `{ name, data, type, tone, fill, dash, strokeWidth, opacity }`. `fill` of an area is `true`, `false` or `gradient`. A point: `{ label, value, x, tone }`, a number or `null` |
+| `data`, `series` | One series, or several: `{ name, data, type, tone, fill, dash, strokeWidth, opacity, axis }`. `fill` of an area is `true`, `false` or `gradient`. A point: `{ label, value, x, tone }`, a number or `null` |
 | `type` | See above |
 | `title`, `subtitle`, `variant` | `variant="minimal"` has no card |
 | `height` | Of the plot with its axis. Default 220, radar 260; horizontal bars take what they need |
 | `stacked`, `horizontal`, `curve` | `stacked` is `true` or `percent`, `curve` is `linear` or `smooth` |
 | `domain` | `{ min, max }` of the value axis. Default: round values around the data, from zero for bars and areas |
-| `referenceLines`, `referenceBands` | `{ value, label, tone }` and `{ from, to, label, tone }` |
+| `endAxis` | The second value axis, for series with `axis: 'end'`: `{ title, domain, valuePrefix, valueSuffix, formatValue }` |
+| `referenceLines`, `referenceBands` | `{ value, label, tone, axis }` and `{ from, to, label, tone, axis }` |
 | `axisTitles`, `formatLabel` | `{ x, y }`: `x` is written below the plot, `y` above it. `formatLabel(label, x)` changes the names on the axis |
 | `axis` | `both`, `x`, `y` or `none` |
 | `showValues` | The number at the end of bars and lines, where it fits |

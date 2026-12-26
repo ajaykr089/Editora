@@ -14,7 +14,7 @@ Drag-and-drop lists, grids, tags and boards for React Native and Expo.
 
 - **Lists** that scroll down or sideways, **grids**, **tags** of different widths, and **boards** with columns
 - Start with a **long press** on the item, or at once with a **handle**
-- Items of any size, also of different sizes; long lists draw only what is near the screen
+- Items of any size, also of different sizes; long lists, grids and tags draw only what is near the screen, also in a page that scrolls
 - Scrolls by itself when the item comes near an edge
 - Move the **columns** of a board, too
 - Move **several selected items** at once, also from different lists
@@ -271,7 +271,7 @@ export function Saved({ start, save }: { start: string[]; save: (order: string[]
 
 ## In a page that scrolls
 
-Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. Such a list draws all of its items, so keep long ones on a screen of their own.
+Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. A long list in it draws only what is near the screen, as one that scrolls by itself does. In a plain `ScrollView` it would draw all of its items.
 
 ```tsx
 import { Text } from 'react-native';
@@ -329,7 +329,7 @@ Takes all props of a `ScrollView`, and:
 | `onChange(items, move)` | The new items, and the `move`: `item`, `key` and `from` of the one under the finger, `to`, and `items` with all that were moved. `from` and `to` have a `list` and an `index` |
 | `activation` | `'longPress'` (default) or `'handle'` |
 | `delay` | How long to press, 250 ms |
-| `horizontal`, `numColumns`, `wrap`, `gap` | The layout. `wrap` draws all of its items, so it is not for thousands |
+| `horizontal`, `numColumns`, `wrap`, `gap` | The layout |
 | `canDrag(item)`, `canDrop(move)` | What is possible |
 | `isFixed(item)` | The item stays at its place |
 | `selected` | Keys of the selected items, which move together |
@@ -356,7 +356,8 @@ Takes all props of a `ScrollView`, and:
 - On Android a shadow under the held item needs a background: `heldStyle={{ backgroundColor: 'white', borderRadius: 10, elevation: 8 }}`.
 - The copy under the finger is a new instance of your item: state inside of the item, such as an open menu, is not in it. The item itself keeps its state.
 - A drag ends without a move when the phone is turned or the app goes to the background.
-- On Android, the first touch on a list that is still gliding may only stop it: Android's scrollers take that touch for themselves.
+- A touch on a list that still glides stops it, as everywhere on a phone; the next one lifts an item.
+- On Android these lists have `overScrollMode="never"`: while Android stretches a list at its end, no touch gets to the items. To have the stretch back, pass `overScrollMode="auto"`.
 - It is made for the new architecture, which React Native uses by default since 0.76.
 - For the web there is [`@editora/ui-sortable`](https://www.npmjs.com/package/@editora/ui-sortable).
 
