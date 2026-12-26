@@ -38,6 +38,7 @@ While the text is being written, say so. Give it the whole text so far each time
 | Prop | What it does |
 | --- | --- |
 | `text` | The whole Markdown text so far. |
+| `blocks` | Used instead of `text`: blocks from `parseMarkdown`, or changed ones. |
 | `streaming` | More text is coming. Half-written marks are finished or left out until the rest is there. |
 | `cursor` | Shown after the last word while `streaming`: `true` for `▍`, or characters of your own. Not inside code and tables. |
 | `onCopyCode(code, language)` | Puts a copy button on code. See below. |
