@@ -8,7 +8,7 @@ The Editora rich text editor for React Native and Expo, with a native toolbar, t
 
 - **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
-- **Tables:** rows, columns, headers, merged cells
+- **Tables:** rows, columns, headers, merged cells, resizing by finger
 - **Track changes:** suggestions as you type, with accept and reject, by touch
 - **Comments** on the text, with replies, resolve and reopen; the same as the web editor's
 - **Clean paste** from Word, Google Docs and web pages
@@ -109,7 +109,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertAudio`, `insertFile`, `updateMedia`, `cancelMediaChange`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertAudio`, `insertFile`, `updateMedia`, `cancelMediaChange`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `narrowColumn`, `widenColumn`, `setColumnWidth`, `fitTable`, `resetTableSize`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -260,14 +260,18 @@ editor.run('insertAudio', { url: 'https://example.com/note.m4a' });
 
 ## Tables
 
-The table button asks how many rows and columns, and inserts the table. While the caret is in a table the button comes first in the toolbar and opens its tools: go to the next cell, add and delete rows and columns, header row and column, merge, split, and delete the table. **Next cell** adds a row after the last one. A table wider than the screen scrolls by itself.
+The table button asks how many rows and columns, and inserts the table. While the caret is in a table, its tools open by themselves in two rows: **Row**, **Column**, **Cell** and **Table** above, with buttons for the cell before and the next one, and the tools of each below. **Aa** goes back to the buttons for the text, and the table button returns. **Next cell** adds a row after the last one.
+
+To resize, drag the handle on the edge of the column the caret is in, or the dot on the corner for the whole table. **Narrower**, **Wider** and **Fit screen** do the same by button, and **Reset size** lets every column go by its text again. The widths are saved in the HTML the way the web editor saves them. A table wider than the screen scrolls by itself.
 
 ```ts
 editor.run('insertTable', { rows: 3, columns: 2, headerRow: true });
 editor.run('addRowBelow');
+editor.run('setColumnWidth', { width: 160 }); // the column the caret is in
+editor.run('fitTable');
 ```
 
-`useEditorState(editor).table` tells which cell the caret is in, and what can be merged or split.
+`useEditorState(editor).table` tells which cell the caret is in, what can be merged or split, and the width its column was given.
 
 ## Colors, alignment and checklists
 
