@@ -24,6 +24,7 @@ import {
   type PageOptions,
   type PlainCommand,
   type TableValue,
+  type ColumnWidthValue,
   type ToPage,
   type VideoValue,
 } from './protocol';
@@ -142,6 +143,7 @@ export class EditorController {
   run(name: 'insertFile', value: FileValue): void;
   run(name: 'updateMedia', value: MediaUpdate): void;
   run(name: 'insertTable', value: TableValue): void;
+  run(name: 'setColumnWidth', value: ColumnWidthValue): void;
   run(name: 'setTextColor' | 'setHighlight', value: ColorValue): void;
   run(name: 'align', value: AlignValue): void;
   run(name: 'setCropShape', value: CropShapeValue): void;

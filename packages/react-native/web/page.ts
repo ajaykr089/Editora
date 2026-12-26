@@ -15,7 +15,7 @@ import { ListPlugin } from '../../plugins/list/src/ListPlugin.native';
 import { StrikethroughPlugin } from '../../plugins/strikethrough/src/StrikethroughPlugin.native';
 import { bindTypingOutside, forgetComposition, TrackChangesPlugin } from '../../plugins/track-changes/src/TrackChangesPlugin.native';
 import { UnderlinePlugin } from '../../plugins/underline/src/UnderlinePlugin.native';
-import type { AlignValue, AudioValue, ColorValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, SharedDocument, TableValue, ToPage, VideoValue } from '../src/protocol';
+import type { AlignValue, AudioValue, ColorValue, ColumnWidthValue, CropShapeValue, FileValue, FromPage, ImageUpdate, ImageValue, MediaUpdate, MentionValue, PageConfig, PageOptions, SharedDocument, TableValue, ToPage, VideoValue } from '../src/protocol';
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Collaboration, socketEvent } from './collaboration';
 import { Checklists, convertChecklist, itemAt } from './checklists';
@@ -29,6 +29,7 @@ import { Player } from './player';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
 import { cleanPastes } from './paste';
 import { cellAt, changeTable, goToCell, guardTables, insertTable, type TableCommand } from './tables';
+import { TableHandles } from './tableSize';
 import { readState, TRACK_CHANGE_SELECTOR } from './state';
 import { isInlineFormat, TypingFormats } from './typing';
 
@@ -66,6 +67,7 @@ let editor: RichTextEditorElement | null = null;
 let images: Images | null = null;
 let crop: Crop | null = null;
 let player: Player | null = null;
+let tableHandles: TableHandles | null = null;
 let checklists: Checklists | null = null;
 let mentions: WholeMentions | null = null;
 let comments: Comments | null = null;
@@ -130,6 +132,7 @@ function sendState(): void {
   const state = { ...formats.applyTo(readState(content, savedRange, tappedChange, triggers)), image: images?.state() ?? null, media: images?.media() ?? null, playing: !!player?.isOpen, crop: crop?.state() ?? null, uploading: images?.uploading ?? 0, comment: commentAt() };
   comments!.tell();
   collaboration?.draw();
+  tableHandles?.draw();
   const json = JSON.stringify(state);
   if (json === lastState) return;
   lastState = json;
@@ -545,6 +548,21 @@ async function init(config: PageConfig): Promise<void> {
         () => !!collaboration?.isApplying,
       );
       guardTables(content, (before) => report(content, before), caretPlaced);
+      tableHandles = new TableHandles(content, {
+        cell: () => {
+          const isWriting = document.activeElement === content && content.contentEditable === 'true';
+          return isWriting && !images?.block && !crop?.state() && !player?.isOpen ? cellAt(content, savedRange) : null;
+        },
+        begin: () => {
+          if (composing) refocus();
+          collaboration?.newStep();
+        },
+        changed: queueState,
+        record: (before) => {
+          report(content, before);
+          setTimeout(() => collaboration?.newStep(), 0);
+        },
+      });
       images = new Images(content, {
         post,
         changed: queueState,
@@ -668,7 +686,7 @@ function runStyleCommand(content: HTMLElement, { name, value }: Extract<ToPage, 
   return false;
 }
 
-const TABLE_COMMANDS = /^(add(Row|Column)|delete(Row|Column|Table)|toggleHeader|merge|splitCell|insertTable|(next|previous)Cell)/;
+const TABLE_COMMANDS = /^(add(Row|Column)|delete(Row|Column|Table)|toggleHeader|merge|splitCell|insertTable|(next|previous)Cell|(narrow|widen)Column|setColumnWidth|fitTable|resetTableSize)/;
 
 function runTableCommand(content: HTMLElement, { name, value }: Extract<ToPage, { type: 'command' }>): void {
   if (content.contentEditable !== 'true') return;
@@ -679,7 +697,7 @@ function runTableCommand(content: HTMLElement, { name, value }: Extract<ToPage, 
   if (name === 'insertTable') insertTable(content, range, value as TableValue);
   else if (!cell) return;
   else if (name === 'nextCell' || name === 'previousCell') goToCell(cell, name === 'nextCell' ? 1 : -1);
-  else changeTable(content, cell, name as TableCommand);
+  else changeTable(content, cell, name as TableCommand, (value as ColumnWidthValue | undefined)?.width);
   if (content.innerHTML !== before) report(content, before);
   caretPlaced();
 }

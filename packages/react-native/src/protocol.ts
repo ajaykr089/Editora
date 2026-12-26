@@ -80,6 +80,14 @@ export type EditorCommand =
   | 'mergeRight'
   | 'mergeDown'
   | 'splitCell'
+  /** The column the caret is in, a little at a time. */
+  | 'narrowColumn'
+  | 'widenColumn'
+  | 'setColumnWidth'
+  /** As wide as the screen, each column in proportion. */
+  | 'fitTable'
+  /** Every column as wide as its text needs again. */
+  | 'resetTableSize'
   | 'nextCell'
   | 'previousCell'
   | 'startMention'
@@ -97,7 +105,7 @@ export type EditorCommand =
   | 'rejectAllChanges';
 
 /** The commands that need nothing more said. */
-export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertVideo' | 'insertAudio' | 'insertFile' | 'updateMedia' | 'insertTable' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
+export type PlainCommand = Exclude<EditorCommand, 'setLink' | 'insertMention' | 'insertImage' | 'updateImage' | 'insertVideo' | 'insertAudio' | 'insertFile' | 'updateMedia' | 'insertTable' | 'setColumnWidth' | 'setTextColor' | 'setHighlight' | 'align' | 'setCropShape'>;
 
 export interface LinkValue {
   url: string;
@@ -260,6 +268,11 @@ export interface TableValue {
   headerRow?: boolean;
 }
 
+export interface ColumnWidthValue {
+  /** In pixels, at least 48. No column gets wider than the text is. */
+  width: number;
+}
+
 /** The table cell the caret is in. */
 export interface TableState {
   /** From 1. */
@@ -272,6 +285,10 @@ export interface TableState {
   canMergeRight: boolean;
   canMergeDown: boolean;
   canSplit: boolean;
+  /** The width the column was given, in pixels. null while it goes by its text. */
+  columnWidth: number | null;
+  /** Whether anything in the table was given a size. */
+  sized: boolean;
 }
 
 /** A comment, as far as the document knows it. */
@@ -448,7 +465,7 @@ export interface PageConfig extends PageOptions {
   trackChanges?: TrackChangesOptions;
 }
 
-export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | VideoValue | AudioValue | FileValue | MediaUpdate | TableValue | ColorValue | AlignValue | CropShapeValue;
+export type CommandValue = LinkValue | MentionValue | ImageValue | ImageUpdate | VideoValue | AudioValue | FileValue | MediaUpdate | TableValue | ColumnWidthValue | ColorValue | AlignValue | CropShapeValue;
 
 export type ToPage =
   | { type: 'init'; config: PageConfig }

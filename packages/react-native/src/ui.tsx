@@ -33,10 +33,12 @@ export function useColors({ editor, colors }: BarProps): BarColors {
 }
 
 export function Button({
-  children, icon, label, onPress, active, colors, disabled,
+  children, icon, caption, label, onPress, active, colors, disabled,
 }: {
   children?: ReactNode;
   icon?: keyof typeof ICONS;
+  /** Shown beside the icon. */
+  caption?: string;
   label: string;
   onPress: () => void;
   active?: boolean;
@@ -61,7 +63,10 @@ export function Button({
       ]}
     >
       {icon ? (
-        <Image source={IMAGES[icon]} style={[styles.icon, { tintColor: color }]} accessible={false} />
+        <>
+          <Image source={IMAGES[icon]} style={[styles.icon, { tintColor: color }]} accessible={false} />
+          {caption ? <Text style={[styles.caption, { color }]} maxFontSizeMultiplier={1.4}>{caption}</Text> : null}
+        </>
       ) : typeof children === 'string' ? (
         <Text style={[textStyle, { color }]} maxFontSizeMultiplier={1.4}>{children}</Text>
       ) : (
@@ -95,8 +100,9 @@ export const textStyle = { fontSize: 17 };
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth },
-  button: { minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  button: { flexDirection: 'row', minWidth: 44, height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   icon: { width: 22, height: 22 },
+  caption: { fontSize: 15, marginStart: 6 },
   avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
 

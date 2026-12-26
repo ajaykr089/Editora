@@ -3,6 +3,7 @@ import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { buildGrid, deleteColumn, deleteRow, insertColumn, insertRow, tableRows, type CellFactory } from '../../plugins/table/src/tableGrid';
 import type { TableState, TableValue } from '../src/protocol';
 import { caretOfDeletion } from './deletion';
+import { keepWidths, resizeTable, sizeState, type SizeCommand } from './tableSize';
 
 type Cell = HTMLTableCellElement;
 
@@ -70,6 +71,7 @@ export function tableState(content: HTMLElement, range: Range | null): TableStat
     canMergeRight: !!mergeable(table, cell, 'right'),
     canMergeDown: !!mergeable(table, cell, 'down'),
     canSplit: place.rowSpan > 1 || place.colSpan > 1,
+    ...sizeState(table, place.col + place.colSpan - 1),
   };
 }
 
@@ -159,6 +161,9 @@ function split(table: HTMLTableElement, cell: Cell): void {
   const place = places.get(cell);
   if (!place) return;
   const rows = tableRows(table);
+  // It was as wide as all of them.
+  if (place.colSpan > 1) cell.style.width = '';
+  if (!cell.getAttribute('style')) cell.removeAttribute('style');
   cell.removeAttribute('colspan');
   cell.removeAttribute('rowspan');
   for (let r = place.row; r < place.row + place.rowSpan; r += 1) {
@@ -212,11 +217,19 @@ function removeTable(content: HTMLElement, table: HTMLTableElement): void {
 
 export type TableCommand =
   | 'addRowAbove' | 'addRowBelow' | 'addColumnLeft' | 'addColumnRight' | 'deleteRow' | 'deleteColumn' | 'deleteTable'
-  | 'toggleHeaderRow' | 'toggleHeaderColumn' | 'mergeRight' | 'mergeDown' | 'splitCell';
+  | 'toggleHeaderRow' | 'toggleHeaderColumn' | 'mergeRight' | 'mergeDown' | 'splitCell' | SizeCommand;
 
 /** Changes the table the caret is in, and leaves the caret in it. */
-export function changeTable(content: HTMLElement, cell: Cell, command: TableCommand): void {
+export function changeTable(content: HTMLElement, cell: Cell, command: TableCommand, width?: number): void {
   const table = tableOf(cell);
+  if (/^(narrow|widen|set)Column|^(fit|reset)Table/.test(command)) {
+    const { col, colSpan } = buildGrid(table).places.get(cell)!;
+    // The caret stays where it is.
+    resizeTable(table, col + colSpan - 1, command as SizeCommand, width);
+  } else keepWidths(table, () => restructure(content, table, cell, command));
+}
+
+function restructure(content: HTMLElement, table: HTMLTableElement, cell: Cell, command: TableCommand): void {
   const place = buildGrid(table).places.get(cell)!;
   const cellIn = (row: number, col: number): Cell | undefined => {
     const { grid } = buildGrid(table);
@@ -285,7 +298,7 @@ export function goToCell(cell: Cell, step: -1 | 1): boolean {
     caretIn(next, true);
     return false;
   }
-  const row = insertRow(table, cell, 'below', cellLike);
+  const row = keepWidths(table, () => insertRow(table, cell, 'below', cellLike));
   caretIn(row?.cells[0]);
   return !!row;
 }
