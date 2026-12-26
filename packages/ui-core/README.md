@@ -864,6 +864,7 @@ a few stub components. Use `@editora/ui-core` directly, as above.
 | [`@editora/ui-sortable`](https://www.npmjs.com/package/@editora/ui-sortable) | Sortable lists and boards. |
 | [`@editora/icons`](https://www.npmjs.com/package/@editora/icons) | The icon set the components use. |
 | [`@editora/toast`](https://www.npmjs.com/package/@editora/toast) | Toast notifications. |
+| [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui) | A small UI kit for React Native and Expo. |
 
 ## License
 

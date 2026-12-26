@@ -387,6 +387,16 @@ per-icon exports leave out `tags` and `categories`, which only matter for search
 Nothing in the package touches the DOM, so it also runs in Node and on the server, and the `<svg>` strings are the same
 everywhere. `require('@editora/icons')` works from Node 14, and `import` from Node 16.
 
+## In React Native
+
+[`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons) has the same icons as components for React Native and Expo:
+
+```tsx
+import { BellIcon } from '@editora/react-native-icons/icons/bell';
+
+<BellIcon size={24} color="#2f5bea" />
+```
+
 ## License
 
 MIT © [Ajay Kumar](https://github.com/ajaykr089)

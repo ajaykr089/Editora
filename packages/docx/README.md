@@ -215,6 +215,20 @@ Images next to a Markdown or HTML file are read from disk. `--help` lists every 
 header, footer, fonts...). Formats other than `ast` need `@editora/rich-text-convert` installed next to it. Warnings go to stderr; `--strict`
 exits with code 1 when anything was lost.
 
+## In a React Native app
+
+[`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents) reads and writes Word files on the phone, without a server:
+
+```ts
+import { exportWord, importDocument } from '@editora/react-native-documents';
+import { pickDocument, shareDocument } from '@editora/react-native-documents/expo';
+
+await shareDocument(await exportWord(html, { title: 'Report' }));
+
+const picked = await pickDocument();
+if (picked) setHtml((await importDocument(picked)).html);
+```
+
 ## Tested
 
 - **Microsoft's own validator:** the Open XML SDK (Microsoft 365 rules) finds no error in the sample files, in 19 awkward

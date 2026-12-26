@@ -255,6 +255,26 @@ The preview and the rich pane are sanitised with `@editora/core`'s DOMPurify wra
 With no DOM (a server render) the preview renders nothing rather than unsanitised HTML, so render the component on
 the client.
 
+## In a React Native app
+
+This editor needs a browser. To show the text in a React Native app, turn the Markdown into HTML with
+[`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents) and draw it with
+[`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer):
+
+```tsx
+import { useEffect, useState } from 'react';
+import { importDocument } from '@editora/react-native-documents';
+import { EditoraContent } from '@editora/react-native-viewer';
+
+export function MarkdownNote({ markdown }: { markdown: string }) {
+  const [html, setHtml] = useState('');
+  useEffect(() => {
+    importDocument({ data: markdown, name: 'note.md' }).then((note) => setHtml(note.html));
+  }, [markdown]);
+  return <EditoraContent html={html} />;
+}
+```
+
 ## Requirements
 
 React 16.8 to 20. Depends on `@editora/light-code-editor`, `@editora/react`, `@editora/plugins` and `@editora/core`.

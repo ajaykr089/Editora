@@ -644,6 +644,7 @@ element on the client, in an effect, and clean it up when they unmount.
 | [`@editora/ui-sortable`](https://www.npmjs.com/package/@editora/ui-sortable) | Sortable lists and boards, with a React wrapper. |
 | [`@editora/toast`](https://www.npmjs.com/package/@editora/toast) | Toast notifications. |
 | [`@editora/react`](https://www.npmjs.com/package/@editora/react) | The Editora rich text editor for React. |
+| [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui) | A small UI kit for React Native and Expo. |
 
 ## License
 

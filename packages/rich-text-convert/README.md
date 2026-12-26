@@ -92,6 +92,11 @@ cat state.json | npx @editora/rich-text-convert - --from lexical --to html --str
 Warnings go to stderr. `--strict` exits with code 1 when anything was lost, for migration scripts and CI.
 `--lexical-images` and `--editorjs-strings` set the options above; `--help` lists everything.
 
+## In a React Native app
+
+For Word, PDF, Markdown and HTML on the phone, use [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents). To show
+the HTML there, use [`@editora/react-native-viewer`](https://www.npmjs.com/package/@editora/react-native-viewer).
+
 ## Tested against the real editors
 
 Besides round-trip tests for every format, the output was checked against the editors themselves (Tiptap 3.32,

@@ -314,6 +314,17 @@ Component, a file that starts with `'use client'`.
 If you use [`@editora/ui-react`](https://www.npmjs.com/package/@editora/ui-react), its `Icon` draws the same icons as the
 `<ui-icon>` web component instead.
 
+## In React Native
+
+These components draw with the browser's `<svg>`, which React Native does not have. [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons)
+has the same names and an `IconProvider` of its own:
+
+```tsx
+import { SearchIcon } from '@editora/react-native-icons/icons/search';
+
+<SearchIcon size={22} />
+```
+
 ## License
 
 MIT © [Ajay Kumar](https://github.com/ajaykr089)

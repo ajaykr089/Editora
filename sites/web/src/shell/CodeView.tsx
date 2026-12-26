@@ -5,21 +5,31 @@ import "./code-view.css";
 type Props = {
   /** Shown above the code, and names the scrollable region for screen readers. */
   filename: string;
-  /** Loads the source on demand. */
-  load: () => Promise<string>;
-};
+} & (
+  | {
+      /** The source itself. It is in the pre-rendered page then. */
+      code: string;
+      load?: undefined;
+    }
+  | {
+      code?: undefined;
+      /** Loads the source on demand. */
+      load: () => Promise<string>;
+    }
+);
 
 /**
  * Source code with a copy button. Loaded lazily (React.lazy) by the pages that show it, so neither this
  * component nor the source it loads is in a page's first download.
  */
-export default function CodeView({ filename, load }: Props) {
-  const [code, setCode] = React.useState<string | null>(null);
+export default function CodeView({ filename, code: given, load }: Props) {
+  const [code, setCode] = React.useState<string | null>(given ?? null);
   const [failed, setFailed] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const preRef = React.useRef<HTMLPreElement>(null);
 
   React.useEffect(() => {
+    if (!load) return;
     let off = false;
     load()
       .then((c) => !off && setCode(c))

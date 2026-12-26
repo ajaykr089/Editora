@@ -156,6 +156,19 @@ AIReviewPlugin({
 });
 ```
 
+## React Native
+
+[`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review) is the review as a screen for React Native and Expo. It works with the
+[server endpoint above](#your-server), so a website and an app can share one:
+
+```tsx
+import { AIReviewModal, createServerProvider } from '@editora/react-native-ai-review';
+
+const provider = createServerProvider({ url: 'https://api.example.com/ai-review' });
+
+<AIReviewModal visible={open} html={html} provider={provider} onApply={(next) => { setHtml(next); setOpen(false); }} onClose={() => setOpen(false)} />
+```
+
 ## Headless
 
 ```js
