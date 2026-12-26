@@ -17,6 +17,26 @@ Editora is now in React Native and Expo, with six packages: an [editor](./react-
 
 ## In the editor
 
+`@editora/plugins` **1.11**, with `@editora/core` **1.9** and `@editora/react` **1.5.1**, adds two plugins and fixes typing
+on phones and with input methods:
+
+- A [table of contents](./plugins/table-of-contents.md) that follows the headings.
+- A [link checker](./plugins/link-checker.md) that lists the links that do not work and helps you fix them.
+- Comments stay on the text they were put on, also across paragraphs, list items and table cells.
+- Text composed with an input method, such as Japanese, is undone in one step, and is no longer doubled in the React
+  editor.
+- Checklists, headings and lists started on an empty line, and content pasted before a heading, stay where they belong.
+
+`@editora/pdf` **0.4** writes [Arabic, Hebrew, Hindi, Thai and other scripts](./content-tools/pdf.md) as they should be read.
+
+`@editora/markdown-editor` **0.3** keeps footnotes and math in its rich-text view, and types faster in long documents.
+
+```bash
+npm install @editora/core@^1.9.0 @editora/plugins@^1.11.0 @editora/react@^1.5.1
+```
+
+### Before that
+
 `@editora/plugins` **1.10**, with `@editora/core` **1.8**, `@editora/react` **1.5** and `@editora/themes` **1.2**, follows
 a test of every package in Chromium, Firefox and WebKit:
 
