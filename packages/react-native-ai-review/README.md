@@ -3,7 +3,7 @@
 Lets people edit text with AI in a React Native or Expo app, and decide on every change themselves.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/ai-review.gif" width="300" alt="Fixing the spelling of a note with AI: three changes accepted, one rejected, then applied to the note">
+  <img src="https://docs.editorakit.dev/img/react-native/ai-review.gif" width="640" alt="Fixing the spelling of a note with AI on an iPhone and an Android phone: choosing what to do, accepting or rejecting each change, and the note afterwards">
 </p>
 
 - **A finished screen:** choose what to do, watch the model write, accept or reject each change, apply

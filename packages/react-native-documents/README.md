@@ -3,7 +3,7 @@
 Word, PDF and Markdown files for React Native and Expo, made on the phone from the HTML the Editora editor saves. It also reads Word, Markdown, HTML and text files into HTML for the editor.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/documents.gif" width="300" alt="Sharing a note as a PDF: choosing the format, then the share sheet of the phone with the finished file">
+  <img src="https://docs.editorakit.dev/img/react-native/documents.gif" width="640" alt="Sharing a note as a PDF on an iPhone and an Android phone: choosing the format, then the share sheet with the finished file">
 </p>
 
 - **No server.** Documents stay on the phone.

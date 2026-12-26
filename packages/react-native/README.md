@@ -3,7 +3,7 @@
 The Editora rich text editor for React Native and Expo, with a native toolbar, track changes and comments. HTML in, HTML out.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/editor.gif" width="300" alt="Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box">
+  <img src="https://docs.editorakit.dev/img/react-native/editor.gif" width="640" alt="The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own">
 </p>
 
 - **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
@@ -147,7 +147,15 @@ Each photo is shown at once, with how far its upload is, while the user goes on 
 
 Without `upload`, photos are kept in the document itself, made smaller than 1600 pixels and without the place they were taken at. That suits a few photos in a short note, no more.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-photo.webp" width="560" alt="A selected photo, with buttons to crop, replace, comment, resize, caption and delete it">
+</p>
+
 A tap on a picture selects it. Drag the handle to resize it; the toolbar offers the rest: crop and rotate, replace, size, side, description, caption, up, down and delete. The description is for people who cannot see the picture.
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-crop.webp" width="560" alt="Cropping a photo, with buttons to rotate, flip and choose a shape">
+</p>
 
 **Crop and rotate** opens the picture over the text: drag the corners and sides, choose a shape such as 4:3, turn it or mirror it. The result goes through your `upload` as a new photo of at most 4096 pixels a side, and takes the place of the old one once it is stored. **Original picture** goes back to the one before, so keep that file: its address stays in the HTML as `data-original-src`, the web editor's name for it. A picture kept in the document itself has no address, and only Undo brings it back. GIFs cannot be cropped, as they would stop moving.
 
@@ -260,6 +268,10 @@ editor.run('insertAudio', { url: 'https://example.com/note.m4a' });
 
 ## Tables
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-table.webp" width="560" alt="A table with its tools in the toolbar: next and previous cell, add and delete rows and columns">
+</p>
+
 The table button asks how many rows and columns, and inserts the table. While the caret is in a table the button comes first in the toolbar and opens its tools: go to the next cell, add and delete rows and columns, header row and column, merge, split, and delete the table. **Next cell** adds a row after the last one. A table wider than the screen scrolls by itself.
 
 ```ts
@@ -270,6 +282,10 @@ editor.run('addRowBelow');
 `useEditorState(editor).table` tells which cell the caret is in, and what can be merged or split.
 
 ## Colors, alignment and checklists
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-colors.webp" width="560" alt="A selected word and a row of highlight colors">
+</p>
 
 The toolbar opens a row of colors for text and highlight. They go on the selected words, or on what is typed next. Offer your own instead:
 
@@ -290,6 +306,10 @@ editor.run('toggleChecked'); // the item the caret is in
 ```
 
 ## Mentions
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-mention.webp" width="560" alt="Typing @ opens a list of people above the toolbar">
+</p>
 
 Tell the editor who can be mentioned. When the user types `@`, or presses the button the toolbar then has, the people who match are listed above the toolbar. A tap puts the name in the text as one piece: Backspace takes out all of it.
 
@@ -339,6 +359,10 @@ editor.run('insertMention', { id: 'u1', label: 'Priya Sharma' });
 ```
 
 ## Comments
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-comment.webp" width="560" alt="A comment with a reply, opened from the marked words">
+</p>
 
 Say who is writing, load the comments saved with the document, and save them when they change. The toolbar then has a button for them.
 
@@ -412,6 +436,10 @@ const editor = useEditora({
 
 ## The bars
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-custom.webp" width="560" alt="A toolbar with fewer buttons, an emoji button of the app, and purple as the color of active buttons">
+</p>
+
 ```tsx
 <EditoraToolbar
   editor={editor}
@@ -420,6 +448,14 @@ const editor = useEditora({
   colors={{ activeText: '#7c3aed', activeBackground: '#ede9fe' }}
 />
 ```
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-review.webp" width="560" alt="The review bar over the toolbar: who suggested the change, with Reject and Accept">
+</p>
+
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor-dark.webp" width="560" alt="The editor and its toolbar in the dark theme">
+</p>
 
 Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboard. The review bar takes `labels` and `colors` too, and `canResolve={false}` for people who may not decide.
 
