@@ -712,8 +712,10 @@ export const COMMENTS_CSS = `
 
   /* ---- The highlighted text in the document ---- */
 
+  /* Not a background color: Chrome and Safari give the color of deleted text to what is typed in its place, and would
+     write this one into the document. */
   .rte-comment-anchor {
-    background: rgba(250, 204, 21, 0.34);
+    background: linear-gradient(rgba(250, 204, 21, 0.34), rgba(250, 204, 21, 0.34));
     border-bottom: 2px solid rgba(217, 119, 6, 0.75);
     border-radius: 2px;
     cursor: pointer;
@@ -721,7 +723,7 @@ export const COMMENTS_CSS = `
   }
 
   .rte-comment-anchor.rte-comment-anchor-resolved {
-    background: rgba(148, 163, 184, 0.2);
+    background: linear-gradient(rgba(148, 163, 184, 0.2), rgba(148, 163, 184, 0.2));
     border-bottom-color: rgba(100, 116, 139, 0.6);
   }
 

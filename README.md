@@ -98,10 +98,10 @@ The editor is where Editora started, but it is one part of the project now. Ever
 
 | Group | Packages |
 |---|---|
-| **Editors** | [`core`](packages/core/README.md) (framework-agnostic editor and web component) · [`react`](packages/react/README.md) · [`plugins`](packages/plugins/README.md) · [`themes`](packages/themes/README.md) · [`markdown-editor`](packages/markdown-editor/README.md) · [`light-code-editor`](packages/light-code-editor/README.md) |
-| **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
-| **AI and authorship** | [`agent`](packages/agent/README.md) (models and MCP clients edit through suggestions) · [`ai-review`](packages/ai-review/README.md) (accept or reject AI rewrites) · [`authorship`](packages/authorship/README.md) (who or what wrote each passage) |
-| **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) |
+| **Editors** | [`core`](packages/core/README.md) (framework-agnostic editor and web component) · [`react`](packages/react/README.md) · [`plugins`](packages/plugins/README.md) · [`themes`](packages/themes/README.md) · [`markdown-editor`](packages/markdown-editor/README.md) · [`light-code-editor`](packages/light-code-editor/README.md) · [`react-native-viewer`](packages/react-native-viewer/README.md) (shows saved content in React Native) |
+| **Document tools** (work with any editor) | [`docx`](packages/docx/README.md) (read and write Word) · [`pdf`](packages/pdf/README.md) (tagged PDF) · [`react-native-documents`](packages/react-native-documents/README.md) (Word, PDF and Markdown on a phone) · [`email-html`](packages/email-html/README.md) · [`rich-text-convert`](packages/rich-text-convert/README.md) (Tiptap, Lexical, Slate, Portable Text, Markdown and more) · [`paste-cleaner`](packages/paste-cleaner/README.md) · [`content-a11y`](packages/content-a11y/README.md) |
+| **AI and authorship** | [`agent`](packages/agent/README.md) (models and MCP clients edit through suggestions) · [`ai-review`](packages/ai-review/README.md) (accept or reject AI rewrites) · [`react-native-ai-review`](packages/react-native-ai-review/README.md) (the same in React Native) · [`authorship`](packages/authorship/README.md) (who or what wrote each passage) |
+| **UI kit** | [`ui-core`](packages/ui-core/README.md) (web components) · [`ui-react`](packages/ui-react/README.md) · [`react-native-ui`](packages/react-native-ui/README.md) · [`ui-editor`](packages/ui-editor/README.md) · [`ui-sortable`](packages/ui-sortable/README.md) · [`toast`](packages/editora-toast/README.md) · [`workflow`](packages/workflow/README.md) (workflow builder) · [`icons`](packages/icons/README.md) · [`react-icons`](packages/react-icons/README.md) · [`react-native-icons`](packages/react-native-icons/README.md) |
 | **Tooling** | [`cli`](packages/cli/README.md) · [`ui-testing`](packages/ui-testing/README.md) · [`codemods`](packages/codemods/README.md) |
 
 ## 🚀 Why Editora? Free where other editors charge
@@ -130,7 +130,7 @@ All 36 TinyMCE premium plugins, with what Editora has and doesn't have: [TinyMCE
 - **Checks:** [accessibility](https://docs.editorakit.dev/docs/plugins/a11y-checker), [spelling](https://docs.editorakit.dev/docs/plugins/spell-check) (English built in), content rules, document structure, personal data that follows a pattern, translations
 - **Files:** [import Word, export Word and PDF](https://docs.editorakit.dev/docs/plugins/document-manager) in the browser
 
-All 58 plugins, with what each one does and where it stops: [plugin directory](https://docs.editorakit.dev/docs/plugins/plugin-directory).
+All 60 plugins, with what each one does and where it stops: [plugin directory](https://docs.editorakit.dev/docs/plugins/plugin-directory).
 
 ### What it does not do
 
@@ -147,7 +147,7 @@ All 58 plugins, with what each one does and where it stops: [plugin directory](h
 - **Server rendering:** the packages can be imported and rendered without a DOM, checked with Next.js
 - **Small bundles:** you pay for the plugins you import; see [sizes](packages/plugins/README.md#choose-an-entry-point)
 - **Themes:** light, dark and your own, with CSS variables
-- **Icons:** 504 in [`@editora/icons`](packages/icons/README.md) and [`@editora/react-icons`](packages/react-icons/README.md)
+- **Icons:** 504 in [`@editora/icons`](packages/icons/README.md), [`@editora/react-icons`](packages/react-icons/README.md) and [`@editora/react-native-icons`](packages/react-native-icons/README.md)
 
 ## 📸 What it looks like
 
@@ -341,7 +341,7 @@ The document is the HTML in a `contenteditable` element, and plugins add toolbar
 packages/
 ├── core/           the editor and the web component, no framework
 ├── react/          the React component
-├── plugins/        58 plugins, also published one by one
+├── plugins/        60 plugins, also published one by one
 ├── themes/         stylesheets and CSS variables
 ├── docx/ pdf/ …    document tools that work with any editor
 └── ui-core/ …      the UI kit

@@ -21,6 +21,8 @@ interface DomHistoryEntry {
   updatedAt?: number;
   /** A closed entry is never extended: a word boundary, a click, a caret key, undo or redo ended it. */
   closed?: boolean;
+  /** Its last report came from an input method that is composing text. */
+  composing?: boolean;
 }
 
 /** Details the host passes with a transaction so keystrokes can be grouped into one undo step. */
@@ -31,6 +33,8 @@ export interface DomTransactionOptions {
   data?: string | null;
   /** False when text was selected as the key was pressed: typing over it, or deleting it, is not a plain keystroke. */
   selectionCollapsed?: boolean;
+  /** True for a word an input method composed, reported whole once it is finished: the letters were reported before. */
+  composed?: boolean;
 }
 
 interface EditorHistoryState {
@@ -635,6 +639,16 @@ export const recordDomTransaction = (
   // both log the same change (browsers that fire beforeinput for execCommand).
   // Ignore the repeat so one action never needs two Undo clicks.
   const state = getEditorHistoryState(editor);
+  if (options?.composed) {
+    // The steps of its letters lead from where the word began: one step for the word takes their place.
+    const steps = state.undoStack;
+    for (let at = steps.length - 1; steps[at]?.group || steps[at]?.composing; at--) {
+      if (steps[at].beforeHTML === beforeHTML) {
+        steps.length = at;
+        break;
+      }
+    }
+  }
   const topEntry = state.undoStack[state.undoStack.length - 1];
   if (topEntry && topEntry.beforeHTML === beforeHTML && topEntry.afterHTML === finalAfter) {
     return false;
@@ -663,24 +677,33 @@ export const recordDomTransaction = (
   // Only a keystroke that really is one joins a run. Typing over a selection, or deleting a selection, is reported
   // as insertText or deleteContentBackward like any other keystroke, but it is an edit of its own: the host says
   // when a selection was involved (a host that says nothing is taken to be reporting plain keystrokes).
-  const group = options?.selectionCollapsed === false ? null : typingGroupOf(options?.inputType);
+  // An input method replaces what it has composed so far at each step, and reports that as the selection. Such a step
+  // always belongs to the one before it, also when the user took their time or used the arrow keys over the candidates.
+  const composing = /Composition/.test(options?.inputType ?? '');
+  const ownText = options?.selectionCollapsed === false || /^(deleteC|insertFromC)omposition/.test(options?.inputType ?? ''); // the second pair is Safari's
+  const continues = composing && ownText && !!topEntry?.composing && topEntry.afterHTML === beforeHTML;
+  const group = composing ? 'insert' : options?.selectionCollapsed === false ? null : typingGroupOf(options?.inputType);
   // The data of a space or a line end is where a word ends: it joins the word before it, and the next key starts a new step.
-  const endsWord = group === 'insert' && typeof options?.data === 'string' && /\s/.test(options.data);
+  const endsWord = group === 'insert' && !composing && typeof options?.data === 'string' && /\s/.test(options.data);
 
   // Keystrokes that continue the previous run (same kind, nothing else changed in between, no long pause)
   // extend its step, so one Undo takes back a word, not a letter.
   if (
-    group &&
-    topEntry &&
-    topEntry.group === group &&
-    !topEntry.closed &&
-    topEntry.afterHTML === beforeHTML &&
-    now - (topEntry.updatedAt ?? 0) <= TYPING_GROUP_PAUSE_MS &&
-    now - (topEntry.startedAt ?? 0) <= TYPING_GROUP_MAX_MS
+    continues || (
+      group &&
+      topEntry &&
+      topEntry.group === group &&
+      !topEntry.closed &&
+      !(composing && options?.selectionCollapsed === false) &&
+      topEntry.afterHTML === beforeHTML &&
+      now - (topEntry.updatedAt ?? 0) <= TYPING_GROUP_PAUSE_MS &&
+      now - (topEntry.startedAt ?? 0) <= TYPING_GROUP_MAX_MS
+    )
   ) {
     topEntry.afterHTML = finalAfter;
     topEntry.caret = caretPlace(editor);
     topEntry.updatedAt = now;
+    topEntry.composing = composing;
     if (endsWord) topEntry.closed = true;
     state.redoStack.length = 0;
     lastTouchedEditor = editor;
@@ -697,6 +720,7 @@ export const recordDomTransaction = (
     startedAt: now,
     updatedAt: now,
     closed: endsWord,
+    composing,
     undo: () => {
       if (!editor.isConnected) return;
       editor.innerHTML = entry.beforeHTML as string;
@@ -711,6 +735,11 @@ export const recordDomTransaction = (
   pushDomHistoryEntry(editor, entry);
 
   return true;
+};
+
+/** For a host that puts another document in the editor: Undo and Redo do not go back to the one before. */
+export const forgetDomHistory = (editor: HTMLElement): void => {
+  domHistoryByEditor.delete(editor);
 };
 
 export const undoDom = (targetEditor?: HTMLElement): boolean => {

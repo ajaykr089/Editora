@@ -8,7 +8,7 @@
  */
 
 import type { Block, TableNode } from './ast.js';
-import { baselineIn, drawPlaced, layoutBlocks, type Ctx, type FlowItem, type LayoutEnv, type LineBox } from './layout.js';
+import { baselineIn, drawPlaced, layoutBlocks, runsRtl, type Ctx, type FlowItem, type LayoutEnv, type LineBox } from './layout.js';
 import { StructElem } from './structure.js';
 import { COLORS, fitImage, inlineItems, rgb, type Item, type RGB } from './text.js';
 
@@ -263,7 +263,10 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const { fontSize, lineHeight, pageHeight } = env.settings;
   const sizes = columnSizes(columns, cells, env);
   const widths = givenWidths(node.widths, sizes, ctx.width) ?? columnWidths(sizes, ctx.width);
-  const lefts = widths.map((_, index) => ctx.x + widths.slice(0, index).reduce((total, width) => total + width, 0));
+  const across = (start: number, end: number) => widths.slice(start, end).reduce((total, width) => total + width, 0);
+  // In a right-to-left table the first column is on the right.
+  const rtl = runsRtl([node], ctx, env);
+  const leftOf = (cell: Cell) => (rtl ? ctx.x + ctx.width - across(0, cell.column + cell.colspan) : ctx.x + across(0, cell.column));
   const rows = node.rows.length;
 
   // Header rows: the leading rows made only of header cells, with no cell reaching below them.
@@ -284,9 +287,9 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       ...(cell.rowspan > 1 ? { rowspan: cell.rowspan } : {}),
       ...(cell.colspan > 1 ? { colspan: cell.colspan } : {}),
     });
-    const width = widths.slice(cell.column, cell.column + cell.colspan).reduce((total, value) => total + value, 0);
+    const width = across(cell.column, cell.column + cell.colspan);
     const inner: Ctx = {
-      x: lefts[cell.column] + PAD_X,
+      x: leftOf(cell) + PAD_X,
       width: Math.max(1, width - PAD_X * 2),
       parent: cell.elem,
       color: COLORS.text,
@@ -294,6 +297,7 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       paragraphGap: fontSize * 0.4,
       frames: [],
       listDepth: 0,
+      rtl,
     };
     Object.assign(cell, stack(layoutBlocks(cell.blocks, inner, env)));
   }
@@ -312,8 +316,8 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
 
   /** `edges` says which horizontal borders to draw: pieces of a split row have none where they were cut, as in CSS. */
   const drawCell = (canvas: Parameters<LineBox['draw']>[0], cell: Cell, top: number, height: number, placed: Placed[], edges = { top: true, bottom: true }) => {
-    const left = lefts[cell.column];
-    const width = widths.slice(cell.column, cell.column + cell.colspan).reduce((total, value) => total + value, 0);
+    const left = leftOf(cell);
+    const width = across(cell.column, cell.column + cell.colspan);
     canvas.artifact(() => {
       const fill = cell.background ?? (cell.header ? HEADER_BACKGROUND : undefined);
       if (fill) canvas.fillRect(left, top, width, height, fill);

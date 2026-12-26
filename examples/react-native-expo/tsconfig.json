@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@editora/react-native": ["../../packages/react-native/src"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native"],
+      "react-native-webview": ["./node_modules/react-native-webview"]
+    }
+  },
+  "include": ["App.tsx"]
+}

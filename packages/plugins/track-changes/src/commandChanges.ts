@@ -53,8 +53,9 @@ export function shallowSignature(element: Element): string {
   const parts: string[] = [];
   for (const attribute of Array.from(element.attributes)) {
     const name = attribute.name.toLowerCase();
-    if (IGNORED_ATTRIBUTE.test(name)) continue;
     let value = attribute.value;
+    // What makes a list a checklist counts; whether an item is ticked does not.
+    if (IGNORED_ATTRIBUTE.test(name) && !(name === 'data-type' && value.startsWith('checklist'))) continue;
     if (name === 'class') {
       value = value.split(/\s+/).filter((token) => token && !IGNORED_CLASS.test(token)).sort().join(' ');
     } else if (name === 'style') {
@@ -322,13 +323,30 @@ function markupOf(nodes: Node[]): string {
 
 function sameItem(before: Item, after: Item): boolean {
   if (before.kind !== after.kind) return false;
-  return markupOf(itemNodes(before)) === markupOf(itemNodes(after));
+  const b = markupOf(itemNodes(before));
+  const now = markupOf(itemNodes(after));
+  return b === now || withoutUpkeep(b) === withoutUpkeep(now);
+}
+
+/**
+ * Markup without what the table of contents plugin keeps up by itself: the ids it links headings by, and the entries
+ * of its list. A heading that got an id reads as before, and a list that followed a heading is no edit of its own.
+ */
+function withoutUpkeep(html: string): string {
+  if (/^<div [^>]*data-type="toc"/.test(html)) return html.slice(0, html.indexOf('>') + 1).replace(/ (aria-label|data-toc-empty)="[^"]*"/g, '');
+  return html.replace(/(<h[1-6]\b[^>]*?) id="[^"]*"/g, '$1');
 }
 
 function pairable(before: Item, after: Item): boolean {
   if (before.kind !== after.kind) return false;
   if (before.kind === 'run') return true;
   return shallowSignature(before.node) === shallowSignature((after as { node: Element }).node);
+}
+
+/** Whether a pending change covers `item` and more: replaced alone, it would leave the others with no earlier markup. */
+function isPartOfRegion(item: Item): boolean {
+  return item.kind === 'block' && item.node.matches('[data-track-change="block"]') &&
+    (!item.node.hasAttribute('data-track-before') || regionMembers(item.node).length > 1);
 }
 
 function diffContainer(before: Node, after: Node, ctx: Context): void {
@@ -342,7 +360,7 @@ function diffContainer(before: Node, after: Node, ctx: Context): void {
   const am = a.slice(start, a.length - tail);
   if (bm.length === 0 && am.length === 0) return;
 
-  if (bm.length === am.length) {
+  if (bm.length === am.length && !bm.some((item, index) => !pairable(item, am[index]) && isPartOfRegion(item))) {
     bm.forEach((item, index) => {
       const other = am[index];
       if (pairable(item, other)) diffPair(item, other, ctx);
@@ -683,20 +701,23 @@ export function isGroupLead(root: Element, marker: Element): boolean {
   return groupMembers(root, marker)[0] === marker;
 }
 
-/** A region: the member holding the earlier markup and the members right after it in the same change. */
+/**
+ * A region: the member holding the earlier markup and the members after it in the same change. What was suggested
+ * between them since (a second picture, another paragraph) is not part of it, but does not end it either: the members
+ * behind it would be left when the region is restored, and their text would be there twice.
+ */
 function regionMembers(head: Element): Element[] {
   const members = [head];
   const group = head.getAttribute('data-track-group');
-  let next = head.nextSibling;
-  while (next) {
-    if (next.nodeType === 3 && !(next as Text).data.trim()) {
-      next = next.nextSibling;
-      continue;
+  for (let next = head.nextSibling; next; next = next.nextSibling) {
+    if (next.nodeType === 3 && !(next as Text).data.trim()) continue;
+    if (!isElement(next)) break;
+    if (next.getAttribute('data-track-group') === group && next.getAttribute('data-track-change') === 'block') {
+      if (next.hasAttribute('data-track-before')) break;
+      members.push(next);
+    } else if (!next.matches(BLOCK_CHANGE_SELECTOR) && !Array.from(next.children).some((child) => child.matches(PARA_SELECTOR))) {
+      break; // Untouched.
     }
-    if (!isElement(next) || next.getAttribute('data-track-group') !== group || next.hasAttribute('data-track-before') ||
-      next.getAttribute('data-track-change') !== 'block') break;
-    members.push(next);
-    next = next.nextSibling;
   }
   return members;
 }
@@ -812,6 +833,13 @@ function restoreRegion(members: Element[], beforeMarkup: string): void {
   const parent = first?.parentNode;
   if (!parent) return;
   const startAfter = first.previousSibling;
+  // Suggestions made between the members are still to be decided: they go after what is restored.
+  const others: Node[] = [];
+  for (let node = first.nextSibling; node && node !== last; node = node.nextSibling) {
+    if (isElement(node) && !members.includes(node)) others.push(node);
+  }
+  const after = last.nextSibling;
+  if (first !== last) others.forEach((node) => parent.insertBefore(node, after));
   const endBefore = last.nextSibling;
   members.forEach((member) => {
     if (member.classList.contains(WRAP_CLASS)) unwrap(member);

@@ -147,6 +147,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `IndentPlugin` | Indent and outdent | `indent` `outdent` | `lite` | `indent` | `indent` |
 | `ItalicPlugin` | Italic | `italic` | `lite` | `italic` | `italic` |
 | `LineHeightPlugin` | Line spacing | `lineheight` | `lite` | `line-height` | `lineHeight` |
+| `LinkCheckerPlugin` | A panel that finds links that do not work, and fixes them | `linkchecker` | `lite` | `link-checker` | `linkChecker` |
 | `LinkPlugin` | Links | `link` | `lite` | `link` | `link` |
 | `ListPlugin` | Bulleted and numbered lists | `bullist` `numlist` | `lite` | `list` | `list` |
 | `MarkdownShortcutsPlugin` | Markdown typing shortcuts: `## ` heading, `- ` list, `**bold**` and more as you type |  | `lite` | `markdown-shortcuts` | `markdownShortcuts` |
@@ -167,6 +168,7 @@ what you write in the `plugins` attribute of `<editora-editor>`.
 | `TemplatePlugin` | Insert content templates | `template` | `enterprise` | `template` | `template` |
 | `TextAlignmentPlugin` | Text alignment | `textalignment` | `lite` | `text-alignment` | `textAlignment` |
 | `TextColorPlugin` | Text colour | `textcolor` | `lite` | `text-color` | `textColor` |
+| `TocPlugin` | Table of contents: links to the headings, kept up to date | `toc` | `lite` | `toc` | `toc` |
 | `TrackChangesPlugin` | Suggested edits, attributed to an author, that can be accepted or rejected | `trackchanges` | `enterprise` | `track-changes` | `trackChanges` |
 | `TranslationWorkflowPlugin` | Compare a translation with its source, and lock finished segments | `translationworkflow` | `enterprise` | `translation-workflow` | `translationWorkflow` |
 | `UnderlinePlugin` | Underline | `underline` | `lite` | `underline` | `underline` |

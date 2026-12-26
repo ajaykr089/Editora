@@ -192,7 +192,7 @@ describe('fallback fonts', () => {
   });
 });
 
-describe('scripts that need shaping or run right to left', () => {
+describe('scripts that need shaping', () => {
   const stub = (chars: string): FontFace => ({
     baseName: 'Stub', ascent: 800, descent: -200,
     has: (char) => chars.includes(char),
@@ -201,15 +201,17 @@ describe('scripts that need shaping or run right to left', () => {
     write: () => Promise.reject(new Error('not written')),
   });
 
-  it('records each script once', () => {
+  it('records each script once, and Hebrew only for its vowel points', () => {
     const fonts = new FontSet();
     (fonts as unknown as { fallbacks: Array<() => FontFace> }).fallbacks = [() => stub('नमस्तेمرحباשלום')];
-    fonts.segments('नमस्ते', {});
-    fonts.segments('मरहबा مرحبا', {});
-    fonts.segments('שלום', {});
+    fonts.shape('नमस्ते', {});
+    fonts.shape('मरहबा مرحبا', {});
+    fonts.shape('שלום', {}, true);
     expect(Array.from(fonts.needsShaping)).toEqual(['Devanagari', 'Arabic']);
-    expect(Array.from(fonts.rightToLeft)).toEqual(['Arabic', 'Hebrew']);
     expect(fonts.missing.size).toBe(4); // र ह ब ा: Devanagari letters the stub font lacks
+    (fonts as unknown as { fallbacks: Array<() => FontFace> }).fallbacks = [() => stub('ש\u05c1\u05b8')];
+    fonts.shape('ש\u05c1\u05b8', {}, true);
+    expect(Array.from(fonts.needsShaping)).toEqual(['Devanagari', 'Arabic', 'Hebrew']);
   });
 });
 
