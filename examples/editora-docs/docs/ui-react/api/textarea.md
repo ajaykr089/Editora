@@ -46,12 +46,13 @@ import { Textarea } from '@editora/ui-react';
 | `required` | `boolean` |   |
 | `resize` | `'none' \| 'both' \| 'horizontal' \| 'vertical'` |   |
 | `rows` | `number` |   |
+| `shape` | `'default' \| 'pill'` |   |
 | `showCount` | `boolean` |   |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` |   |
 | `tone` | `'brand' \| 'success' \| 'warning' \| 'danger'` |   |
 | `validation` | `'error' \| 'success' \| 'none'` |   |
 | `value` | `string` |   |
-| `variant` | `'classic' \| 'surface' \| 'soft' \| 'filled' \| 'ghost' \| 'contrast'` |   |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'ghost' \| 'contrast'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 
@@ -71,6 +72,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 Textarea renders the `ui-textarea` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `aria-describedby`, `aria-description`, `aria-label`, `autofocus`, `autosize`, `clearable`, `color`, `counter`, `data-error`, `debounce`, `density`, `description`, `disabled`, `headless`, `label`, `max-rows`, `maxlength`, `minlength`, `name`, `placeholder`, `radius`, `readonly`, `required`, `resize`, `rows`, `show-count`, `size`, `tone`, `validation`, `value`, `variant`
+**Attributes:** `aria-describedby`, `aria-description`, `aria-label`, `autofocus`, `autosize`, `clearable`, `color`, `counter`, `data-error`, `debounce`, `density`, `description`, `disabled`, `headless`, `label`, `max-rows`, `maxlength`, `minlength`, `name`, `placeholder`, `radius`, `readonly`, `required`, `resize`, `rows`, `shape`, `show-count`, `size`, `tone`, `validation`, `value`, `variant`
 
 **Events:** `change`, `clear`, `debounced-input`, `input`

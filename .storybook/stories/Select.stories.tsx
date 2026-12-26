@@ -32,7 +32,7 @@ const meta: Meta<typeof Select> = {
     placeholder: { control: 'text' },
     variant: {
       control: 'select',
-      options: ['classic', 'surface', 'soft', 'filled', 'outline', 'line', 'minimal', 'ghost', 'solid', 'glass', 'contrast'],
+      options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'underlined', 'outline', 'line', 'minimal', 'ghost', 'solid', 'glass', 'contrast'],
     },
     size: { control: 'select', options: ['sm', 'md', 'lg', '1', '2', '3'] },
     density: { control: 'select', options: ['default', 'compact', 'comfortable'] },

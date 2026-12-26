@@ -38,11 +38,11 @@ import { MultiSelect } from '@editora/ui-react';
 | `renderLimit` | `number` |   |
 | `required` | `boolean` |   |
 | `selectionIndicator` | `'checkbox' \| 'check' \| 'none'` |   |
-| `shape` | `'default' \| 'square' \| 'soft'` |   |
+| `shape` | `'default' \| 'square' \| 'soft' \| 'pill'` |   |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` |   |
 | `tone` | `'default' \| 'neutral' \| 'info' \| 'success' \| 'warning' \| 'danger'` |   |
 | `value` | `string[]` |   |
-| `variant` | `'default' \| 'surface' \| 'soft' \| 'solid' \| 'outline' \| 'flat' \| 'contrast' \| 'filled' \| 'minimal'` |   |
+| `variant` | `'default' \| 'surface' \| 'soft' \| 'solid' \| 'outlined' \| 'underlined' \| 'outline' \| 'flat' \| 'contrast' \| 'filled' \| 'minimal'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 

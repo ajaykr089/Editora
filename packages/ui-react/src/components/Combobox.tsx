@@ -37,7 +37,9 @@ export type ComboboxProps = BaseProps & {
   name?: string;
   required?: boolean;
   placeholder?: string;
-  variant?: 'classic' | 'surface' | 'soft';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'classic' | 'surface' | 'soft' | 'outlined' | 'filled' | 'underlined';
+  shape?: 'default' | 'pill';
   radius?: 'none' | 'large' | 'full' | string;
   label?: string;
   description?: string;
@@ -83,6 +85,7 @@ const ComboboxRoot = React.forwardRef<HTMLElement, ComboboxProps>(function Combo
     required,
     placeholder,
     variant,
+    shape,
     radius,
     label,
     description,
@@ -186,6 +189,7 @@ const ComboboxRoot = React.forwardRef<HTMLElement, ComboboxProps>(function Combo
     syncBooleanish('required', required);
     syncAttr('placeholder', placeholder || null);
     syncAttr('variant', variant || null);
+    syncAttr('shape', shape && shape !== 'default' ? shape : null);
     syncAttr('radius', radius ? String(radius) : null);
     syncAttr('label', label || null);
     syncAttr('description', description || null);
@@ -213,6 +217,7 @@ const ComboboxRoot = React.forwardRef<HTMLElement, ComboboxProps>(function Combo
     required,
     placeholder,
     variant,
+    shape,
     radius,
     label,
     description,

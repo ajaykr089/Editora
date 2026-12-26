@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { numberAttribute } from '../primitives/number-attribute';
 import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
@@ -28,7 +29,7 @@ const style = `
 
     color-scheme: light dark;
     display: inline-grid;
-    /* --ui-width, like Select and the date pickers, so a form can make every field the same width. */
+    ${/* --ui-width, like Select and the date pickers, so a form can make every field the same width. */ ''}
     inline-size: min(100%, var(--ui-width, 520px));
     min-inline-size: 0;
     font-family: var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
@@ -58,8 +59,8 @@ const style = `
     color: var(--ui-textarea-text);
   }
 
-  /* description-position="below": the hint goes under the field (DOM order, and so what a
-     screen reader reads, stays label, description, field). */
+  ${/* description-position="below": the hint goes under the field (DOM order, and so what a
+     screen reader reads, stays label, description, field). */ ''}
   :host([description-position="below"]) .meta:not([hidden]) {
     display: contents;
   }
@@ -230,15 +231,6 @@ const style = `
     --ui-textarea-bg: color-mix(in srgb, var(--ui-color-surface-alt, #f8fafc) 82%, var(--ui-color-surface, #ffffff));
   }
 
-  :host([variant="soft"]) {
-    --ui-textarea-bg: color-mix(in srgb, var(--ui-textarea-accent) 8%, var(--ui-color-surface, #ffffff));
-    --ui-textarea-border: color-mix(in srgb, var(--ui-textarea-accent) 32%, var(--ui-color-border, #cbd5e1));
-  }
-
-  :host([variant="filled"]) {
-    --ui-textarea-bg: color-mix(in srgb, var(--ui-textarea-text) 6%, var(--ui-color-surface, #ffffff));
-  }
-
   :host([variant="ghost"]) .field {
     box-shadow: none;
     background: transparent;
@@ -289,7 +281,19 @@ const style = `
     --ui-textarea-radius: 24px;
   }
 
-  /* Disabled fades like ui-input; the grey fill now marks read-only only. */
+  ${fieldVariantCss({
+    box: '.field',
+    line: (color) => `--ui-textarea-border: ${color};`,
+    text: 'var(--ui-textarea-text)',
+    accent: 'var(--ui-textarea-accent)',
+    danger: 'var(--ui-textarea-danger)',
+    focus: 'var(--ui-textarea-focus)',
+    invalidHost: ['[validation="error"]'],
+    padding: '--ui-textarea-padding-x',
+    pillRadius: '24px'
+  })}
+
+  ${/* Disabled fades like ui-input; the grey fill now marks read-only only. */ ''}
   :host([disabled]) .field {
     opacity: 0.64;
   }
@@ -404,6 +408,7 @@ export class UITextarea extends ElementBase {
       'variant',
       'color',
       'radius',
+      'shape',
       'label',
       'aria-label',
       'aria-description',
@@ -531,6 +536,7 @@ export class UITextarea extends ElementBase {
       'headless',
       'color',
       'radius',
+      'shape',
       'autofocus',
       'aria-label',
       'aria-description',

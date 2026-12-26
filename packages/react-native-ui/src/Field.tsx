@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, I18nManager, Platform, Pressable, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { useUI, type UILabels } from './context';
+import { fieldColors, Frame, type FieldLook } from './frame';
 import { Chevron, drawIcon, type Icon } from './marks';
 import { fontOf, Text } from './Text';
 
@@ -20,7 +21,7 @@ export const spoken = ({ label, description, error, required }: FieldProps, labe
   accessibilityHint: error || description,
 });
 
-export function Field({ label, description, error, required, disabled, style, children }: FieldProps & { children: ReactNode }) {
+export function Field({ label, description, error, required, disabled, style, floatingLabel, children }: FieldProps & Pick<FieldLook, 'floatingLabel'> & { children: ReactNode }) {
   const before = useRef(error);
   useEffect(() => {
     // Android reads the live region below by itself.
@@ -29,7 +30,7 @@ export function Field({ label, description, error, required, disabled, style, ch
   }, [error]);
   return (
     <View style={[{ gap: 6 }, disabled && { opacity: 0.5 }, style]}>
-      {label ? (
+      {label && !floatingLabel ? (
         // The control carries the label already.
         <Text size="sm" weight="medium" accessible={false} importantForAccessibility="no" accessibilityElementsHidden>
           {label}
@@ -43,7 +44,7 @@ export function Field({ label, description, error, required, disabled, style, ch
 }
 
 interface TriggerProps {
-  field: FieldProps;
+  field: FieldProps & FieldLook;
   /** What is chosen. */
   text?: string;
   placeholder: string;
@@ -54,7 +55,9 @@ interface TriggerProps {
 
 /** Looks like a field, and opens a list, a calendar or a clock. */
 export function Trigger({ field, text, placeholder, open, onPress, testID }: TriggerProps) {
-  const { theme: { colors, radius, tones }, labels } = useUI();
+  const { theme, labels } = useUI();
+  const { variant, shape, floatingLabel, label, required, error } = field;
+  const resting = floatingLabel && label && !text && !open;
   return (
     <Pressable
       testID={testID}
@@ -64,33 +67,43 @@ export function Trigger({ field, text, placeholder, open, onPress, testID }: Tri
       accessibilityRole="combobox"
       accessibilityValue={{ text: text || placeholder }}
       accessibilityState={{ expanded: open, disabled: !!field.disabled }}
-      style={({ pressed }: { pressed: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: field.error ? 11 : 12, paddingVertical: field.error ? 7 : 8, borderRadius: radius, borderWidth: field.error ? 2 : 1, borderColor: field.error ? tones.danger.text : colors.fieldBorder, backgroundColor: pressed ? colors.fill : colors.background })}
     >
-      <Text style={{ flex: 1, ...(text ? {} : { color: colors.placeholder }) }}>{text || placeholder}</Text>
-      <Chevron color={colors.mutedText} direction="down" />
+      {({ pressed }: { pressed: boolean }) => {
+        const tint = fieldColors(theme, variant, pressed);
+        return (
+          <Frame look={{ variant, shape, floatingLabel }} {...{ label, required, error, pressed }} active={!!floatingLabel && open} filled={!!text} padding={9} gap={12}>
+            <Text style={{ flex: 1, ...(text ? {} : { color: tint.placeholder }) }}>{text || (resting ? '' : placeholder)}</Text>
+            <Chevron color={tint.muted} direction="down" />
+          </Frame>
+        );
+      }}
     </Pressable>
   );
 }
 
-export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable'>, FieldProps {
+export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable'>, FieldProps, FieldLook {
   icon?: Icon;
   /** At the end of the field, such as a unit or a button. */
   trailing?: ReactNode;
 }
 
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField({ label, description, error, required, disabled, style, icon, trailing, multiline, secureTextEntry, onFocus, onBlur, ...input }, ref) {
+export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField({ label, description, error, required, disabled, style, variant, shape, floatingLabel, icon, trailing, multiline, secureTextEntry, onFocus, onBlur, onChangeText, placeholder, ...input }, ref) {
   const { theme, labels } = useUI();
-  const { colors, tones, radius } = theme;
+  const { colors, tones } = theme;
+  const tint = fieldColors(theme, variant);
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
-  const edge = error ? tones.danger.text : focused ? tones.primary.text : colors.fieldBorder;
+  const [typed, setTyped] = useState(!!input.defaultValue);
+  // An icon stands where the label would rest.
+  const filled = !!icon || (input.value === undefined ? typed : !!input.value);
   return (
-    <Field {...{ label, description, error, required, disabled, style }}>
-      <View style={{ flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', gap: 8, minHeight: 48, paddingHorizontal: 11, paddingVertical: 1, borderRadius: radius, borderWidth: 1, borderColor: edge, backgroundColor: colors.background, ...(focused || error ? { borderWidth: 2, paddingHorizontal: 10, paddingVertical: 0 } : {}) }}>
-        {drawIcon(icon, colors.mutedText, 20)}
+    <Field {...{ label, description, error, required, disabled, style, floatingLabel }}>
+      <Frame look={{ variant, shape, floatingLabel }} {...{ label, required, error, filled, multiline }} active={focused} padding={2} gap={8}>
+        {drawIcon(icon, tint.muted, 20)}
         <TextInput
           {...spoken({ label, description, error, required }, labels)}
-          placeholderTextColor={colors.placeholder}
+          placeholder={floatingLabel && label && !focused && !filled ? undefined : placeholder}
+          placeholderTextColor={tint.placeholder}
           selectionColor={tones.primary.text}
           cursorColor={tones.primary.text}
           keyboardAppearance={theme.mode}
@@ -101,6 +114,10 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           accessibilityState={{ disabled: !!disabled }}
           multiline={multiline}
           secureTextEntry={secureTextEntry && !shown}
+          onChangeText={(text: string) => {
+            setTyped(!!text);
+            onChangeText?.(text);
+          }}
           onFocus={(event: unknown) => {
             setFocused(true);
             onFocus?.(event as never);
@@ -117,7 +134,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           </Pressable>
         ) : null}
         {trailing}
-      </View>
+      </Frame>
     </Field>
   );
 });

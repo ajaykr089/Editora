@@ -24,6 +24,9 @@ type BaseDateFieldProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange'> & 
   required?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'outlined' | 'filled' | 'underlined' | 'soft';
+  shape?: 'default' | 'pill';
   onChange?: (detail: { value: string | null; previousValue: string | null; source: string }) => void;
   onValueChange?: (value: string | null) => void;
 };
@@ -44,7 +47,7 @@ function useFieldChangeBridge(
 }
 
 export const DateField = React.forwardRef<HTMLElement, BaseDateFieldProps>(function DateField(
-  { value, min, max, locale, label, description, error, name, required, disabled, readOnly, onChange, onValueChange, children, ...rest },
+  { value, min, max, locale, label, description, error, name, required, disabled, readOnly, variant, shape, onChange, onValueChange, children, ...rest },
   forwardedRef
 ) {
   const ref = useForwardedHostRef<HTMLElement>(forwardedRef);
@@ -63,14 +66,16 @@ export const DateField = React.forwardRef<HTMLElement, BaseDateFieldProps>(funct
     syncBooleanAttribute(el, 'required', required);
     syncBooleanAttribute(el, 'disabled', disabled);
     syncBooleanAttribute(el, 'readonly', readOnly);
-  }, [value, min, max, locale, label, description, error, name, required, disabled, readOnly]);
+    syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);
+    syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
+  }, [value, min, max, locale, label, description, error, name, required, disabled, readOnly, variant, shape]);
 
   return createUIElement('ui-date-field', { ref, ...rest }, children);
 });
 
 export const TimeField = React.forwardRef<HTMLElement, BaseDateFieldProps & { format?: '24h' | '12h'; seconds?: boolean }>(
   function TimeField(
-    { value, min, max, locale, label, description, error, name, required, disabled, readOnly, format, seconds, onChange, onValueChange, children, ...rest },
+    { value, min, max, locale, label, description, error, name, required, disabled, readOnly, variant, shape, format, seconds, onChange, onValueChange, children, ...rest },
     forwardedRef
   ) {
     const ref = useForwardedHostRef<HTMLElement>(forwardedRef);
@@ -91,7 +96,9 @@ export const TimeField = React.forwardRef<HTMLElement, BaseDateFieldProps & { fo
       syncBooleanAttribute(el, 'required', required);
       syncBooleanAttribute(el, 'disabled', disabled);
       syncBooleanAttribute(el, 'readonly', readOnly);
-    }, [value, min, max, locale, label, description, error, name, required, disabled, readOnly, format, seconds]);
+      syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);
+      syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
+    }, [value, min, max, locale, label, description, error, name, required, disabled, readOnly, variant, shape, format, seconds]);
 
     return createUIElement('ui-time-field', { ref, ...rest }, children);
   }
