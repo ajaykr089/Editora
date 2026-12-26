@@ -104,13 +104,13 @@ The component does not change the input's `name`, `type` (except the show/hide t
 | `autofocus` | `boolean` | `false` | Focuses the field on mount |
 | `disabled` | `boolean` | `false` | Disables the field |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` | `'md'` | Input size |
-| `variant` | `'classic'` | Visual style |
-| `tone` | `'default'` | Color tone |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'minimal' \| 'contrast' \| 'elevated'` | `'classic'` | Visual style. See [Field looks](../field-looks.mdx) |
+| `tone` | `'default' \| 'brand' \| 'success' \| 'warning' \| 'danger'` | `'default'` | Color tone |
 | `density` | `'default' \| 'compact' \| 'comfortable'` | `'default'` | Vertical spacing |
-| `shape` | `'default' \| 'square' \| 'soft'` | `'default'` | Border-radius preset |
+| `shape` | `'default' \| 'square' \| 'soft' \| 'pill'` | `'default'` | Border-radius preset |
 | `radius` | `'none' \| 'large' \| 'full' \| string` | — | Custom border-radius override |
 | `color` | `string` | — | Custom color token |
-| `floatingLabel` | `boolean` | `false` | Animates label above the field on focus/fill |
+| `floatingLabel` | `boolean` | `false` | The label rests in the field and moves [out of the way](../field-looks.mdx#floating-labels) on focus or with a value: into the border, to the top or above, depending on `variant` |
 | `headless` | `boolean` | `false` | Strips all default styles |
 
 ## Examples

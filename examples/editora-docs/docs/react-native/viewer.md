@@ -19,7 +19,7 @@ Shows what the [Editora](https://editorakit.dev/) editor saved in a React Native
 
 It reads HTML, so it also shows documents from other editors. It is not a browser: style sheets and page layouts are left out.
 
-![A note in the light and the dark theme](/img/react-native/viewer.webp)
+![A note in the light theme on an iPhone and in the dark theme on an Android phone](/img/react-native/viewer.webp)
 
 ## Install
 

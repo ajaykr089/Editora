@@ -95,6 +95,22 @@ const TRACKED = { trackChanges: { author: 'Ana', enabled: true } };
 
 const rows = (...lines) => `<table class="rte-table"><tbody>${lines.map((line) => `<tr>${[...line].map((text) => `<td><p>${text}</p></td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const TABLE = '<table class="rte-table"><thead><tr><th><p>a</p></th><th><p>b</p></th></tr></thead><tbody><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>';
+/** How wide each column is, by the first row that has them all. */
+const shown = (e) =>
+  e.page.evaluate(() => {
+    const lines = [...document.querySelectorAll('.editora-content tr')].sort((a, b) => b.cells.length - a.cells.length);
+    return [...lines[0].cells].map((cell) => Math.round(cell.getBoundingClientRect().width));
+  });
+/** The browsers draw with parts of a pixel, and a width is a whole one. */
+const near = (actual, expected) => assert.ok(actual.length === expected.length && actual.every((width, i) => Math.abs(width - expected[i]) <= 1), `${actual} for ${expected}`);
+const widths = (html) => [...html.matchAll(/<t[dh][^>]*?width: ([\d.]+)px/g)].map(([, width]) => Number(width));
+const handles = (e) => e.page.evaluate(() => [...document.querySelectorAll('.table-handle')].filter((handle) => !handle.hidden).length);
+/** Drags a handle of the table sideways. */
+async function pull(e, name, by) {
+  const { x, y, width, height } = await e.page.locator(`.table-handle-${name}`).boundingBox();
+  const from = [x + width / 2, y + (name === 'corner' ? 12 : 30)];
+  await drag(e, from, [from[0] + by, from[1]]);
+}
 /** A table at a glance: [H:a H:b][.:c .], H for a header, / between lines, *2x1 for a merged cell. */
 const grid = (html) =>
   [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) =>
@@ -1241,7 +1257,7 @@ const checks = {
       data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
       document.querySelector('.editora-content p').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     }, PNG);
-    await e.page.waitForTimeout(150);
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'imagePasted'));
     const [{ image }] = await e.messages('imagePasted');
     assert.deepEqual([image.mimeType, image.fileName, image.width, image.uri], ['image/png', 'shot.png', 1, PNG]);
     return e;
@@ -2023,6 +2039,205 @@ const checks = {
     await e.page.keyboard.type('new');
     await e.run('acceptAllChanges');
     assert.equal(grid(await e.html()), '[H:a H:b][.:c .:d][.:new .]');
+    return e;
+  },
+  async 'makes a column wider by its handle, one step to undo, and nothing else'(b) {
+    const e = await open(b, { html: `<p>One</p>${TABLE}<p>End</p>` });
+    const start = await e.html();
+    assert.equal(await handles(e), 0);
+    await e.cell('a');
+    assert.equal(await handles(e), 2);
+    const [first, second] = await shown(e);
+    await pull(e, 'column', 60);
+    near(await shown(e), [first + 60, second]);
+    near(widths(await e.html()), [first + 60, second, first + 60, second]);
+    let state = await e.state();
+    assert.deepEqual([state.focused, state.table.column, state.table.columnWidth, state.table.sized], [true, 1, state.table.columnWidth, true]);
+    await pull(e, 'column', -300);
+    near(await shown(e), [48, second]);
+    await e.run('undo');
+    near(await shown(e), [first + 60, second]);
+    await e.run('undo');
+    assert.equal(await e.html(), start);
+    // A tap on it changes nothing.
+    await e.cell('d');
+    await pull(e, 'column', 1);
+    assert.equal(await e.html(), start);
+    await e.cell('End');
+    assert.equal(await handles(e), 0);
+    await e.cell('d');
+    await e.send({ type: 'blur' });
+    await e.page.waitForTimeout(60);
+    assert.equal(await handles(e), 0);
+    return e;
+  },
+  async 'breaks no word of the other columns when one is sized'(b) {
+    const words = ['Saturday', 'Wednesday', 'Illinois', 'Mississippi', 'Lift', 'Kilimanjaro'];
+    for (let at = 0; at < words.length; at += 3) {
+      const [one, two, three] = words.slice(at);
+      const e = await open(b, { html: rows('abc').replace('>a<', `>${one}<`).replace('>b<', `>${two}<`).replace('>c<', `>${three}<`) });
+      const height = () => e.page.evaluate(() => document.querySelector('.editora-content tr').getBoundingClientRect().height);
+      const before = await height();
+      await e.cell(three);
+      await e.run('widenColumn');
+      assert.equal(await height(), before);
+      await e.close();
+    }
+    return open(b);
+  },
+  async 'follows the finger in a full table, which then scrolls'(b) {
+    const e = await open(b, { html: rows(...['abc', 'def']).replace('>b<', '>a long line of text that has to wrap in this column<') });
+    await e.cell('a');
+    const start = await shown(e);
+    await pull(e, 'column', 150);
+    near(await shown(e), [start[0] + 150, start[1], start[2]]);
+    const [page, room, inner] = await e.page.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('table').clientWidth, document.querySelector('table').scrollWidth]);
+    assert.ok(page <= 390 && inner > room + 50, `${page} ${room} ${inner}`);
+    // The handle goes with the column.
+    await e.cell('c');
+    await e.page.evaluate(() => (document.querySelector('table').scrollLeft = 0));
+    await e.page.waitForTimeout(80);
+    assert.equal(await e.page.evaluate(() => document.querySelector('.table-handle-column').hidden), true);
+    await e.run('fitTable');
+    const fitted = await e.page.evaluate(() => [document.querySelector('table').clientWidth, document.querySelector('table').scrollWidth]);
+    assert.ok(fitted[0] === fitted[1] && fitted[0] > 330, String(fitted));
+    return e;
+  },
+  async 'makes the whole table larger and smaller by its corner'(b) {
+    const e = await open(b, { html: TABLE });
+    await e.cell('a');
+    const [first, second] = await shown(e);
+    await pull(e, 'corner', 100);
+    const large = await shown(e);
+    assert.ok(Math.abs(large[0] + large[1] - first - second - 100) < 3 && Math.abs(large[0] - large[1]) < 4, String(large));
+    assert.match(await e.html(), /<table[^>]*style="width: \d+px/);
+    await pull(e, 'corner', -300);
+    near(await shown(e), [48, 48]);
+    await e.run('resetTableSize');
+    assert.equal(await e.html(), await e.loaded(TABLE));
+    assert.equal((await e.state()).table.sized, false);
+    return e;
+  },
+  async 'sizes a column and the table by command'(b) {
+    const e = await open(b, { html: TABLE });
+    await e.cell('d');
+    const [first, second] = await shown(e);
+    await e.run('widenColumn');
+    near(await shown(e), [first, second + 24]);
+    await e.run('narrowColumn');
+    await e.run('narrowColumn');
+    near(await shown(e), [first, Math.max(48, second - 24)]);
+    await e.run('setColumnWidth', { width: 120 });
+    assert.equal((await e.state()).table.columnWidth, 120);
+    await e.run('setColumnWidth', { width: 5000 });
+    assert.ok((await shown(e))[1] < 360);
+    await e.page.keyboard.type('!');
+    assert.match(grid(await e.html()), /d!|!d/);
+    await e.run('setColumnWidth', {});
+    assert.match((await e.messages('error'))[0].message, /setColumnWidth/);
+    return e;
+  },
+  async 'steps from the width a column has, also when that is wider than the screen'(b) {
+    const e = await open(b, { html: '<table><tbody><tr><td style="width: 700px;"><p>a</p></td><td style="width: 90px;"><p>b</p></td></tr></tbody></table>' });
+    await e.cell('a');
+    await e.run('narrowColumn');
+    near(await shown(e), [676, 90]);
+    await e.run('undo');
+    await e.run('widenColumn');
+    near(await shown(e), [700, 90]);
+    return e;
+  },
+  async 'has left and right where they are seen in a table from right to left'(b) {
+    const e = await open(b, { html: `<div dir="rtl">${rows('abc', 'def')}</div>` });
+    const seen = () => e.page.evaluate(() => [...document.querySelector('.editora-content tr').cells].sort((one, two) => one.getBoundingClientRect().left - two.getBoundingClientRect().left).map(({ textContent }) => textContent.trim() || '-').join(''));
+    assert.equal(await seen(), 'cba');
+    await e.cell('b');
+    await e.run('addColumnLeft');
+    assert.equal(await seen(), 'c-ba');
+    await e.run('undo');
+    await e.cell('b');
+    await e.run('addColumnRight');
+    assert.equal(await seen(), 'cb-a');
+    await e.run('undo');
+    await e.cell('a');
+    assert.equal((await e.state()).table.canMergeRight, false);
+    await e.cell('b');
+    assert.equal((await e.state()).table.canMergeRight, true);
+    await e.run('mergeRight');
+    assert.equal(await seen(), 'cab');
+    await e.cell('c');
+    const before = (await shown(e)).at(-1);
+    await pull(e, 'column', -40);
+    near([(await shown(e)).at(-1)], [before + 40]);
+    return e;
+  },
+  async 'leaves a tap beside a handle to the text there'(b) {
+    const e = await open(b, { html: `<p>${'word '.repeat(30)}</p>${TABLE}<p>${'below '.repeat(30)}</p>` });
+    const where = () => e.page.evaluate(() => document.getSelection().focusNode.data?.slice(0, 5));
+    for (const [handle, y, text] of [['column', 4, 'word '], ['corner', 40, 'below']]) {
+      await e.cell('a');
+      const box = await e.page.locator(`.table-handle-${handle}`).boundingBox();
+      await e.page.mouse.click(box.x + 22, box.y + (handle === 'column' ? 30 : 12));
+      await e.page.waitForTimeout(60);
+      assert.equal(await where(), 'a');
+      await e.page.mouse.click(box.x + 22, box.y + y);
+      await e.page.waitForTimeout(60);
+      assert.equal(await where(), text);
+    }
+    return e;
+  },
+  async 'keeps the widths when rows, columns and cells come and go'(b) {
+    const e = await open(b, { html: rows('abc', 'def') });
+    await e.cell('a');
+    await e.run('setColumnWidth', { width: 100 });
+    const [, second, third] = await shown(e);
+    await e.run('addRowBelow');
+    near(widths(await e.html()).slice(3, 6), [100, second, third]);
+    await e.cell('f');
+    await e.run('nextCell');
+    assert.equal(widths(await e.html()).length, 12);
+    await e.cell('a');
+    await e.run('addColumnRight');
+    near((await shown(e)).filter((_, i) => i !== 1), [100, second, third]);
+    assert.ok((await shown(e))[1] >= 48);
+    await e.run('undo');
+    await e.cell('a');
+    await e.run('mergeRight');
+    near(widths(await e.html()).slice(0, 1), [100 + second]);
+    // The edge of a merged cell is that of its last column.
+    await e.run('widenColumn');
+    near(widths(await e.html()).slice(0, 2), [100 + second + 24, third]);
+    await e.run('splitCell');
+    near(await shown(e), [100, second + 24, third]);
+    await e.run('deleteColumn');
+    near(await shown(e), [second + 24, third]);
+    return e;
+  },
+  async 'shows a table that was made larger in the web editor without a gap'(b) {
+    const e = await open(b, { html: `${TABLE.replace('<table', '<table style="width: 340px; height: 300px"')}<p>End</p>` });
+    const size = () => e.page.evaluate(() => {
+      const table = document.querySelector('table').getBoundingClientRect();
+      const last = [...document.querySelectorAll('td')].at(-1).getBoundingClientRect();
+      return [Math.round(table.width), Math.round(table.right - last.right), Math.round(table.bottom - last.bottom)];
+    });
+    const [width, right, bottom] = await size();
+    assert.ok(width > 330 && width <= 390 && right < 4 && bottom < 4, `${width} ${right} ${bottom}`);
+    assert.match(await e.html(), /height: 300px/);
+    // One that was too wide for the phone fills the screen.
+    await e.send({ type: 'setHTML', html: TABLE.replace('<table', '<table style="width: 900px"'), document: 2 });
+    await e.page.waitForTimeout(60);
+    const wide = await size();
+    assert.ok(wide[0] <= 390 && wide[0] > 330 && wide[1] < 4, String(wide));
+    return e;
+  },
+  async 'suggests a width, and takes it back'(b) {
+    const e = await open(b, { html: TABLE, ...TRACKED });
+    const start = await e.html();
+    await e.cell('a');
+    await pull(e, 'column', 60);
+    assert.ok((await e.state()).changeCount > 0);
+    await e.run('rejectAllChanges');
+    assert.equal(await e.html(), start);
     return e;
   },
   async 'scrolls a wide table by itself, and leaves the page as wide as the screen'(b) {

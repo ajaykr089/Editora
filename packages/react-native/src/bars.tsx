@@ -718,6 +718,36 @@ export interface TableLabels {
   mergeDown: string;
   splitCell: string;
   deleteTable: string;
+  narrowColumn: string;
+  widenColumn: string;
+  fitTable: string;
+  resetTableSize: string;
+  /** The groups the tools are in. The fourth is `table`. */
+  rowTools: string;
+  columnTools: string;
+  cellTools: string;
+  /** Back to the buttons for the text, from a table. */
+  textTools: string;
+  /** What is shown beside the icons. The labels above are what a screen reader says. */
+  addRowAboveShort: string;
+  addRowBelowShort: string;
+  headerRowShort: string;
+  deleteRowShort: string;
+  addColumnLeftShort: string;
+  addColumnRightShort: string;
+  narrowColumnShort: string;
+  widenColumnShort: string;
+  headerColumnShort: string;
+  deleteColumnShort: string;
+  /** These two are in the group of the cell where the screen is too narrow for them beside the groups. */
+  previousCellShort: string;
+  nextCellShort: string;
+  mergeRightShort: string;
+  mergeDownShort: string;
+  splitCellShort: string;
+  fitTableShort: string;
+  resetTableSizeShort: string;
+  deleteTableShort: string;
 }
 
 const TABLE_LABELS: TableLabels = {
@@ -740,12 +770,38 @@ const TABLE_LABELS: TableLabels = {
   mergeDown: 'Merge with the cell below',
   splitCell: 'Split cell',
   deleteTable: 'Delete table',
+  narrowColumn: 'Make column narrower',
+  widenColumn: 'Make column wider',
+  fitTable: 'Fit table to the screen',
+  resetTableSize: 'Reset table size',
+  rowTools: 'Row',
+  columnTools: 'Column',
+  cellTools: 'Cell',
+  textTools: 'Text formatting',
+  addRowAboveShort: 'Above',
+  addRowBelowShort: 'Below',
+  headerRowShort: 'Header',
+  deleteRowShort: 'Delete',
+  addColumnLeftShort: 'Left',
+  addColumnRightShort: 'Right',
+  narrowColumnShort: 'Narrower',
+  widenColumnShort: 'Wider',
+  headerColumnShort: 'Header',
+  deleteColumnShort: 'Delete',
+  previousCellShort: 'Previous',
+  nextCellShort: 'Next',
+  mergeRightShort: 'Merge right',
+  mergeDownShort: 'Merge down',
+  splitCellShort: 'Split',
+  fitTableShort: 'Fit screen',
+  resetTableSizeShort: 'Reset size',
+  deleteTableShort: 'Delete',
 };
 
 interface TableBarProps {
   editor: EditorController;
   colors: BarColors;
-  labels?: Partial<TableLabels & Pick<ToolbarLabels, 'cancel'> & Pick<ImageLabels, 'done'>>;
+  labels?: Partial<TableLabels & ToolbarLabels>;
   onClose: () => void;
 }
 
@@ -788,38 +844,82 @@ function InsertTableBar({ editor, colors, labels, onClose }: TableBarProps) {
   );
 }
 
-const TABLE_TOOLS = [
-  'previousCell', 'nextCell', 'addRowBelow', 'addColumnRight', 'addRowAbove', 'addColumnLeft', 'deleteRow', 'deleteColumn',
-  'headerRow', 'headerColumn', 'mergeRight', 'mergeDown', 'splitCell',
-] as const;
+const TABLE_GROUPS = {
+  row: ['addRowAbove', 'addRowBelow', 'headerRow', 'deleteRow'],
+  column: ['addColumnLeft', 'addColumnRight', 'narrowColumn', 'widenColumn', 'headerColumn', 'deleteColumn'],
+  cell: ['mergeRight', 'mergeDown', 'splitCell'],
+  table: ['fitTable', 'resetTableSize', 'deleteTable'],
+} as const;
+type TableGroup = keyof typeof TABLE_GROUPS;
+type TableTool = (typeof TABLE_GROUPS)[TableGroup][number] | 'previousCell' | 'nextCell';
+/** The buttons for the cell before and the next one, and the space at the sides of the bar. */
+const CELL_BUTTONS = 2 * 44 + 8;
+/** As it was last time, so that a bar that opens again does not change before one's eyes. */
+let wasNarrow = false;
+/** No column gets narrower, in the page. */
+const NARROWEST_COLUMN = 48;
 
-/** What can be done to the table the caret is in. */
-function TableBar({ editor, table, colors, labels, onClose }: TableBarProps & { table: TableState }) {
-  const text = { ...IMAGE_LABELS, ...TABLE_LABELS, ...labels };
-  const disabled = {
+/** What can be done to the table the caret is in: what it is about above, and the tools for that below. */
+function TableBar({ editor, table, colors, labels, group, onGroup, onText, onHideKeyboard }: Omit<TableBarProps, 'onClose'> & {
+  table: TableState;
+  group: TableGroup;
+  onGroup: (group: TableGroup) => void;
+  /** To the buttons for the text. */
+  onText: () => void;
+  onHideKeyboard?: () => void;
+}) {
+  const text = { ...TOOLBAR_LABELS, ...TABLE_LABELS, ...labels };
+  const groups: Record<TableGroup, string> = { row: text.rowTools, column: text.columnTools, cell: text.cellTools, table: text.table };
+  const [width, setWidth] = useState({ bar: 0, text: 0, groups: 0 });
+  const measure = (part: keyof typeof width) => (value: number) => setWidth((all) => (all[part] === value ? all : { ...all, [part]: value }));
+  // All groups are to be seen: the buttons beside them go into the group of the cell when there is no room.
+  if (width.bar && width.text && width.groups) wasNarrow = width.groups + width.text + CELL_BUTTONS > width.bar + 1;
+  const isNarrow = wasNarrow;
+  const disabled: Partial<Record<TableTool, boolean>> = {
     previousCell: table.row === 1 && table.column === 1,
     mergeRight: !table.canMergeRight,
     mergeDown: !table.canMergeDown,
     splitCell: !table.canSplit,
-  } as Partial<Record<(typeof TABLE_TOOLS)[number], boolean>>;
+    narrowColumn: table.columnWidth !== null && table.columnWidth <= NARROWEST_COLUMN,
+    resetTableSize: !table.sized,
+  };
+  const tools: readonly TableTool[] = isNarrow && group === 'cell' ? ['previousCell', 'nextCell', ...TABLE_GROUPS.cell] : TABLE_GROUPS[group];
   return (
-    <Bar colors={colors}>
-      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
-        {TABLE_TOOLS.map((name) => (
-          <Button
-            key={name}
-            label={text[name]}
-            icon={name}
-            colors={colors}
-            active={name === 'headerRow' ? table.headerRow : name === 'headerColumn' ? table.headerColumn : undefined}
-            disabled={disabled[name]}
-            onPress={() => editor.run(name === 'headerRow' ? 'toggleHeaderRow' : name === 'headerColumn' ? 'toggleHeaderColumn' : name)}
-          />
-        ))}
-      </ScrollView>
-      <Button label={text.deleteTable} icon="remove" colors={colors} onPress={() => editor.run('deleteTable')} />
-      <Button label={text.done} icon="done" colors={colors} onPress={onClose} />
-    </Bar>
+    <View>
+      <Bar colors={colors} onWidth={measure('bar')}>
+        <View onLayout={({ nativeEvent }) => measure('text')(nativeEvent.layout.width)}>
+          <Button label={text.textTools} colors={colors} onPress={onText}>Aa</Button>
+        </View>
+        <ScrollView onContentSizeChange={measure('groups')} horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+          {(Object.keys(TABLE_GROUPS) as TableGroup[]).map((name) => (
+            <Button key={name} label={groups[name]} colors={colors} active={name === group} onPress={() => onGroup(name)}>{groups[name]}</Button>
+          ))}
+        </ScrollView>
+        {isNarrow ? null : (
+          <>
+            <Button label={text.previousCell} icon="previousCell" colors={colors} disabled={disabled.previousCell} onPress={() => editor.run('previousCell')} />
+            <Button label={text.nextCell} icon="nextCell" colors={colors} onPress={() => editor.run('nextCell')} />
+          </>
+        )}
+      </Bar>
+      <Bar colors={colors}>
+        <ScrollView key={group} horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+          {tools.map((name) => (
+            <Button
+              key={name}
+              label={text[name]}
+              icon={name === 'deleteTable' ? 'remove' : name}
+              caption={text[`${name}Short`]}
+              colors={colors}
+              active={name === 'headerRow' ? table.headerRow : name === 'headerColumn' ? table.headerColumn : undefined}
+              disabled={disabled[name]}
+              onPress={() => editor.run(name === 'headerRow' ? 'toggleHeaderRow' : name === 'headerColumn' ? 'toggleHeaderColumn' : name)}
+            />
+          ))}
+        </ScrollView>
+        {onHideKeyboard ? <Button label={text.hideKeyboard} icon="hideKeyboard" colors={colors} onPress={onHideKeyboard} /> : null}
+      </Bar>
+    </View>
   );
 }
 
@@ -1052,8 +1152,15 @@ function Tools({
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
-  const [panel, setPanel] = useState<'insertTable' | 'tableTools' | 'video' | 'audio' | 'textColor' | 'highlight' | 'align' | null>(null);
+  const [panel, setPanel] = useState<'insertTable' | 'video' | 'audio' | 'textColor' | 'highlight' | 'align' | null>(null);
   const close = () => setPanel(null);
+  const [tableGroup, setTableGroup] = useState<TableGroup>('row');
+  /** In a table, the buttons for the text were asked for. */
+  const [formatting, setFormatting] = useState(false);
+  const inTable = state.table !== null;
+  useEffect(() => {
+    if (!inTable) setFormatting(false);
+  }, [inTable]);
   const [linking, setLinking] = useState(false);
   const [url, setUrl] = useState('');
   const failed = labels?.failed ?? IMAGE_LABELS.failed;
@@ -1072,7 +1179,6 @@ function Tools({
   if (commenting) return null;
   if (recording) return <RecordingBar editor={editor} recording={recording} colors={colors} labels={labels} />;
   if (panel === 'insertTable' && !state.table) return <InsertTableBar editor={editor} colors={colors} labels={labels} onClose={close} />;
-  if (panel === 'tableTools' && state.table) return <TableBar editor={editor} table={state.table} colors={colors} labels={labels} onClose={close} />;
   if (state.crop) return <CropBar editor={editor} crop={state.crop} colors={colors} labels={labels} />;
   if (state.image) return <ImageBar editor={editor} image={state.image} colors={colors} labels={labels} />;
   if (state.playing) return <PlayerBar editor={editor} colors={colors} labels={labels} />;
@@ -1122,6 +1228,22 @@ function Tools({
     );
   }
 
+  const hides = items.includes('hideKeyboard') && state.focused;
+  if (state.table && state.editable && !formatting && items.includes('table')) {
+    return (
+      <TableBar
+        editor={editor}
+        table={state.table}
+        colors={colors}
+        labels={labels}
+        group={tableGroup}
+        onGroup={setTableGroup}
+        onText={() => setFormatting(true)}
+        onHideKeyboard={hides ? () => editor.blur() : undefined}
+      />
+    );
+  }
+
   const press = (name: ToolbarItem) => {
     const { command } = ITEMS[name];
     if (command) editor.run(command);
@@ -1134,7 +1256,10 @@ function Tools({
       editor.run('startMention');
     }
     else if (name === 'comment') editor.comments.start();
-    else if (name === 'table') setPanel(state.table ? 'tableTools' : 'insertTable');
+    else if (name === 'table') {
+      if (state.table) setFormatting(false);
+      else setPanel('insertTable');
+    }
     else if (name === 'file') void editor.addFiles();
     else if (name === 'audio') {
       if (canRecord && canPickAudio) setPanel(name);
@@ -1190,7 +1315,7 @@ function Tools({
         )}
       </ScrollView>
       {/* Always in reach: an iPhone has no other way to close the keyboard. */}
-      {items.includes('hideKeyboard') && state.focused ? button('hideKeyboard') : null}
+      {hides ? button('hideKeyboard') : null}
     </Bar>
   );
 }

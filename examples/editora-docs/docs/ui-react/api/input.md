@@ -29,7 +29,7 @@ import { Input } from '@editora/ui-react';
 | `descriptionPosition` | `'above' \| 'below'` | Put the description under the field instead of under the label. |
 | `disabled` | `boolean` |   |
 | `error` | `string` | An error message to show under the field (marks it invalid). Leave it out to let a surrounding Form manage errors; going back to `undefined` (as with `error={errors.email}`) clears the message. |
-| `floatingLabel` | `boolean` |   |
+| `floatingLabel` | `boolean` | The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. |
 | `headless` | `boolean` |   |
 | `inputMode` | `string` | Hints at the type of data that might be entered by the user while editing the element or its contents |
 | `label` | `string` |   |
@@ -48,7 +48,7 @@ import { Input } from '@editora/ui-react';
 | `radius` | `'none' \| 'large' \| 'full' \| string` |   |
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
-| `shape` | `'default' \| 'square' \| 'soft'` |   |
+| `shape` | `'default' \| 'square' \| 'soft' \| 'pill'` |   |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` |   |
 | `spellCheck` | `boolean` |   |
 | `step` | `string \| number` |   |
@@ -56,7 +56,7 @@ import { Input } from '@editora/ui-react';
 | `type` | `string` |   |
 | `validation` | `'error' \| 'success' \| 'none'` |   |
 | `value` | `string` |   |
-| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'flushed' \| 'minimal' \| 'contrast' \| 'elevated'` |   |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'flushed' \| 'minimal' \| 'contrast' \| 'elevated'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 

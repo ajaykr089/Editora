@@ -3,7 +3,7 @@
 504 icons for React Native and Expo, drawn with [`react-native-svg`](https://github.com/software-mansion/react-native-svg). The same set as [`@editora/icons`](../icons/README.md) and [`@editora/react-icons`](../react-icons/README.md), so an app and its website can share icons and names.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/icons.gif" width="300" alt="Scrolling through the icons, making them solid and coloured, and searching for arrows">
+  <img src="https://docs.editorakit.dev/img/react-native/icons.gif" width="640" alt="The icons on an iPhone and an Android phone: in outline, in blue, solid, and in red">
 </p>
 
 - Import one icon at a time: three icons add about 7 KB to the bundle

@@ -12,7 +12,7 @@ The Editora rich text editor for React Native and Expo, with a native toolbar, t
 
 - **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
-- **Tables:** rows, columns, headers, merged cells
+- **Tables:** rows, columns, headers, merged cells, resizing by finger
 - **Track changes:** suggestions as you type, with accept and reject, by touch
 - **Comments** on the text, with replies, resolve and reopen; the same as the web editor's
 - **Clean paste** from Word, Google Docs and web pages
@@ -22,7 +22,7 @@ The Editora rich text editor for React Native and Expo, with a native toolbar, t
 
 The text itself is edited in a WebView; the bars are React Native views.
 
-![Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box](/img/react-native/editor.gif)
+![The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own](/img/react-native/editor.gif)
 
 ## Install
 
@@ -115,7 +115,7 @@ editor.focus();
 editor.blur();
 ```
 
-`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertAudio`, `insertFile`, `updateMedia`, `cancelMediaChange`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
+`bold`, `italic`, `underline`, `strikethrough`, `clearFormatting`, `paragraph`, `heading1` to `heading3`, `setTextColor`, `setHighlight`, `align`, `bulletList`, `orderedList`, `checklist`, `toggleChecked`, `indent`, `outdent`, `blockquote`, `setLink`, `removeLink`, `startMention`, `insertMention`, `insertImage`, `updateImage`, `removeImage`, `moveImageUp`, `moveImageDown`, `deselectImage`, `insertVideo`, `insertAudio`, `insertFile`, `updateMedia`, `cancelMediaChange`, `removeMedia`, `moveMediaUp`, `moveMediaDown`, `deselectMedia`, `playMedia`, `stopMedia`, `insertTable`, `addRowAbove`, `addRowBelow`, `addColumnLeft`, `addColumnRight`, `deleteRow`, `deleteColumn`, `deleteTable`, `toggleHeaderRow`, `toggleHeaderColumn`, `mergeRight`, `mergeDown`, `splitCell`, `narrowColumn`, `widenColumn`, `setColumnWidth`, `fitTable`, `resetTableSize`, `nextCell`, `previousCell`, `undo`, `redo`, `toggleTrackChanges`, `nextChange`, `previousChange`, `acceptChange`, `rejectChange`, `acceptAllChanges`, `rejectAllChanges`.
 
 `useEditorState(editor)` tells what the caret is in, for a toolbar of your own.
 
@@ -153,7 +153,11 @@ Each photo is shown at once, with how far its upload is, while the user goes on 
 
 Without `upload`, photos are kept in the document itself, made smaller than 1600 pixels and without the place they were taken at. That suits a few photos in a short note, no more.
 
+![A selected photo, with buttons to crop, replace, comment, resize, caption and delete it](/img/react-native/editor-photo.webp)
+
 A tap on a picture selects it. Drag the handle to resize it; the toolbar offers the rest: crop and rotate, replace, size, side, description, caption, up, down and delete. The description is for people who cannot see the picture.
+
+![Cropping a photo, with buttons to rotate, flip and choose a shape](/img/react-native/editor-crop.webp)
 
 **Crop and rotate** opens the picture over the text: drag the corners and sides, choose a shape such as 4:3, turn it or mirror it. The result goes through your `upload` as a new photo of at most 4096 pixels a side, and takes the place of the old one once it is stored. **Original picture** goes back to the one before, so keep that file: its address stays in the HTML as `data-original-src`, the web editor's name for it. A picture kept in the document itself has no address, and only Undo brings it back. GIFs cannot be cropped, as they would stop moving.
 
@@ -266,16 +270,24 @@ editor.run('insertAudio', { url: 'https://example.com/note.m4a' });
 
 ## Tables
 
-The table button asks how many rows and columns, and inserts the table. While the caret is in a table the button comes first in the toolbar and opens its tools: go to the next cell, add and delete rows and columns, header row and column, merge, split, and delete the table. **Next cell** adds a row after the last one. A table wider than the screen scrolls by itself.
+![A table with a handle on the edge of a column, and its tools in groups in the toolbar: Row, Column, Cell and Table](/img/react-native/editor-table.webp)
+
+The table button asks how many rows and columns, and inserts the table. While the caret is in a table, its tools open by themselves in two rows: **Row**, **Column**, **Cell** and **Table** above, with buttons for the cell before and the next one, and the tools of each below. On a narrow screen those two buttons are in **Cell**. **Aa** goes back to the buttons for the text, and the table button returns. **Next cell** adds a row after the last one.
+
+To resize, drag the handle on the edge of the column the caret is in, or the dot on the corner for the whole table. **Narrower**, **Wider** and **Fit screen** do the same by button, and **Reset size** lets every column go by its text again. The widths are saved in the HTML the way the web editor saves them. A table wider than the screen scrolls by itself.
 
 ```ts
 editor.run('insertTable', { rows: 3, columns: 2, headerRow: true });
 editor.run('addRowBelow');
+editor.run('setColumnWidth', { width: 160 }); // the column the caret is in
+editor.run('fitTable');
 ```
 
-`useEditorState(editor).table` tells which cell the caret is in, and what can be merged or split.
+`useEditorState(editor).table` tells which cell the caret is in, what can be merged or split, and the width its column was given.
 
 ## Colors, alignment and checklists
+
+![A selected word and a row of highlight colors](/img/react-native/editor-colors.webp)
 
 The toolbar opens a row of colors for text and highlight. They go on the selected words, or on what is typed next. Offer your own instead:
 
@@ -296,6 +308,8 @@ editor.run('toggleChecked'); // the item the caret is in
 ```
 
 ## Mentions
+
+![Typing @ opens a list of people above the toolbar](/img/react-native/editor-mention.webp)
 
 Tell the editor who can be mentioned. When the user types `@`, or presses the button the toolbar then has, the people who match are listed above the toolbar. A tap puts the name in the text as one piece: Backspace takes out all of it.
 
@@ -345,6 +359,8 @@ editor.run('insertMention', { id: 'u1', label: 'Priya Sharma' });
 ```
 
 ## Comments
+
+![A comment with a reply, opened from the marked words](/img/react-native/editor-comment.webp)
 
 Say who is writing, load the comments saved with the document, and save them when they change. The toolbar then has a button for them.
 
@@ -418,6 +434,8 @@ const editor = useEditora({
 
 ## The bars
 
+![A toolbar with fewer buttons, an emoji button of the app, and purple as the color of active buttons](/img/react-native/editor-custom.webp)
+
 ```tsx
 <EditoraToolbar
   editor={editor}
@@ -426,5 +444,9 @@ const editor = useEditora({
   colors={{ activeText: '#7c3aed', activeBackground: '#ede9fe' }}
 />
 ```
+
+![The review bar over the toolbar: who suggested the change, with Reject and Accept](/img/react-native/editor-review.webp)
+
+![The editor and its toolbar in the dark theme](/img/react-native/editor-dark.webp)
 
 Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboard. The review bar takes `labels` and `colors` too, and `canResolve={false}` for people who may not decide.

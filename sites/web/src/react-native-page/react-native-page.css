@@ -26,75 +26,53 @@
   color: var(--ink);
 }
 
-/* Two phones, the note in front of its review. */
-.rn-stage {
-  position: relative;
-  height: 560px;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--sunk);
-  border: 1px solid var(--line);
-}
-.rn-stage .rn-phone {
-  position: absolute;
-  width: 52%;
-}
-.rn-stage .rn-phone:first-child {
-  top: 96px;
-  right: 5%;
-}
-.rn-stage .rn-phone:last-child {
-  top: 40px;
-  left: 5%;
-  box-shadow: var(--shadow-float);
-}
-
-.rn-phone {
-  overflow: hidden;
-  border: 6px solid #22252e;
-  border-radius: 22px;
-  background: #22252e;
-}
-.rn-phone img {
+/* The phones have their outline and shadow in the picture. */
+.rn-phones,
+.rn-film {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 16px;
 }
-/* The picture that is not shown is never downloaded when it is lazy. */
-.rn-phone .rn-shot-dark {
-  display: none;
+.rn-film {
+  border-radius: var(--r-lg);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .rn-phone .rn-shot-dark {
-    display: block;
-  }
-  :root:not([data-theme="light"]) .rn-phone .rn-shot-light {
-    display: none;
-  }
-  :root:not([data-theme="light"]) .rn-phone {
-    border-color: #3a3f4c;
-    background: #3a3f4c;
-  }
+
+/* What the toolbar turns into. */
+.rn-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 24px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
 }
-:root[data-theme="dark"] .rn-phone .rn-shot-dark {
+.rn-tools img {
   display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-lg);
 }
-:root[data-theme="dark"] .rn-phone .rn-shot-light {
-  display: none;
+.rn-tools h3 {
+  margin: 14px 0 0;
+  font-size: var(--t-md);
+  font-weight: 700;
 }
-:root[data-theme="dark"] .rn-phone {
-  border-color: #3a3f4c;
-  background: #3a3f4c;
+.rn-tools p {
+  margin: 2px 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
 }
 
 .rn-pack {
-  display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-  align-items: start;
-  gap: 32px 72px;
   padding-block: 72px;
   border-top: 1px solid var(--line);
+}
+/* A box of its own: the picture stays in view next to the text, and stops above the tools. */
+.rn-main {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  align-items: start;
+  gap: 32px 56px;
 }
 .rn-art {
   position: sticky;
@@ -127,7 +105,14 @@
   color: var(--ink-3);
 }
 .rn-copy .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: start;
+}
+.rn-copy .text-link svg {
+  width: 16px;
+  height: 16px;
 }
 
 .rn-icons {
@@ -208,27 +193,30 @@
   .rn-stage {
     max-width: 520px;
   }
-  .rn-pack {
+  .rn-main {
     gap: 32px 40px;
-    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
   }
 }
 @media (max-width: 720px) {
-  .rn-stage {
-    height: 400px;
+  .rn-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
   }
   .rn-pack {
-    grid-template-columns: minmax(0, 1fr);
     padding-block: 48px;
   }
-  .rn-pack .rn-copy {
+  .rn-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rn-main .rn-copy {
     order: -1;
   }
   .rn-art {
     position: static;
   }
-  .rn-art .rn-phone {
-    max-width: 260px;
+  .rn-art img {
+    max-width: 420px;
     margin-inline: auto;
   }
   .rn-together {

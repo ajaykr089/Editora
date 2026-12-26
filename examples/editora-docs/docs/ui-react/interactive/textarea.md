@@ -59,7 +59,7 @@ function TextareaDemo() {
 | `clearable`        | `boolean`                                                                | `false`      |
 | `debounce`         | `number`                                                                 | —            |
 | `validation`       | `'error' \| 'success' \| 'none'`                                         | `'none'`     |
-| `variant`          | `'classic' \| 'surface' \| 'soft' \| 'filled' \| 'ghost' \| 'contrast'` | `'classic'`  |
+| `variant`          | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'ghost' \| 'contrast'` | `'classic'`  |
 | `onChange`         | `(value: string) => void`                                                | —            |
 | `onInput`          | `(value: string) => void`                                                | —            |
 | `onDebouncedInput` | `(value: string) => void`                                                | —            |

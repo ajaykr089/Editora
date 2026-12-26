@@ -3,6 +3,7 @@ import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { buildGrid, deleteColumn, deleteRow, insertColumn, insertRow, tableRows, type CellFactory } from '../../plugins/table/src/tableGrid';
 import type { TableState, TableValue } from '../src/protocol';
 import { caretOfDeletion } from './deletion';
+import { isRtl, keepWidths, resizeTable, sizeState, type SizeCommand } from './tableSize';
 
 type Cell = HTMLTableCellElement;
 
@@ -67,9 +68,10 @@ export function tableState(content: HTMLElement, range: Range | null): TableStat
     columns: width,
     headerRow: isHeaderRow(tableRows(table)[0]),
     headerColumn: column.length > 0 && column.every(({ tagName }) => tagName === 'TH'),
-    canMergeRight: !!mergeable(table, cell, 'right'),
+    canMergeRight: !!pairToRight(table, cell),
     canMergeDown: !!mergeable(table, cell, 'down'),
     canSplit: place.rowSpan > 1 || place.colSpan > 1,
+    ...sizeState(table, place.col + place.colSpan - 1),
   };
 }
 
@@ -127,24 +129,33 @@ export function insertTable(content: HTMLElement, range: Range | null, { rows, c
 }
 
 /** The cell that `cell` can take in on one side: only one that is as high, or as wide, as it is. */
-function mergeable(table: HTMLTableElement, cell: Cell, side: 'right' | 'down'): Cell | null {
+function mergeable(table: HTMLTableElement, cell: Cell, side: 'next' | 'down'): Cell | null {
   const { grid, places } = buildGrid(table);
   const place = places.get(cell);
   if (!place) return null;
-  const other = side === 'right' ? grid[place.row]?.[place.col + place.colSpan] : grid[place.row + place.rowSpan]?.[place.col];
+  const other = side === 'next' ? grid[place.row]?.[place.col + place.colSpan] : grid[place.row + place.rowSpan]?.[place.col];
   const next = other && places.get(other);
   if (!other || !next || other === cell) return null;
-  const fits = side === 'right' ? next.row === place.row && next.rowSpan === place.rowSpan : next.col === place.col && next.colSpan === place.colSpan;
+  const fits = side === 'next' ? next.row === place.row && next.rowSpan === place.rowSpan : next.col === place.col && next.colSpan === place.colSpan;
   // A header row is a section of its own, which no cell reaches out of.
-  return fits && (side === 'right' || other.closest('thead, tbody, tfoot') === cell.closest('thead, tbody, tfoot')) ? other : null;
+  return fits && (side === 'next' || other.closest('thead, tbody, tfoot') === cell.closest('thead, tbody, tfoot')) ? other : null;
 }
 
-function merge(table: HTMLTableElement, cell: Cell, side: 'right' | 'down'): void {
+/** The first of the two cells that become one when `cell` is merged with what is to its right: where text runs from the right, that comes before it. */
+function pairToRight(table: HTMLTableElement, cell: Cell): Cell | null {
+  if (!isRtl(table)) return mergeable(table, cell, 'next') && cell;
+  const { grid, places } = buildGrid(table);
+  const { row, col } = places.get(cell)!;
+  const before = grid[row]?.[col - 1];
+  return before && mergeable(table, before, 'next') === cell ? before : null;
+}
+
+function merge(table: HTMLTableElement, cell: Cell, side: 'next' | 'down'): void {
   const other = mergeable(table, cell, side);
   if (!other) return;
   const { places } = buildGrid(table);
-  const attribute = side === 'right' ? 'colspan' : 'rowspan';
-  const span = side === 'right' ? 'colSpan' : 'rowSpan';
+  const attribute = side === 'next' ? 'colspan' : 'rowspan';
+  const span = side === 'next' ? 'colSpan' : 'rowSpan';
   const total = places.get(cell)![span] + places.get(other)![span];
   if (!isBlank(other)) {
     if (isBlank(cell)) cell.replaceChildren(...other.childNodes);
@@ -159,6 +170,9 @@ function split(table: HTMLTableElement, cell: Cell): void {
   const place = places.get(cell);
   if (!place) return;
   const rows = tableRows(table);
+  // It was as wide as all of them.
+  if (place.colSpan > 1) cell.style.width = '';
+  if (!cell.getAttribute('style')) cell.removeAttribute('style');
   cell.removeAttribute('colspan');
   cell.removeAttribute('rowspan');
   for (let r = place.row; r < place.row + place.rowSpan; r += 1) {
@@ -212,11 +226,19 @@ function removeTable(content: HTMLElement, table: HTMLTableElement): void {
 
 export type TableCommand =
   | 'addRowAbove' | 'addRowBelow' | 'addColumnLeft' | 'addColumnRight' | 'deleteRow' | 'deleteColumn' | 'deleteTable'
-  | 'toggleHeaderRow' | 'toggleHeaderColumn' | 'mergeRight' | 'mergeDown' | 'splitCell';
+  | 'toggleHeaderRow' | 'toggleHeaderColumn' | 'mergeRight' | 'mergeDown' | 'splitCell' | SizeCommand;
 
 /** Changes the table the caret is in, and leaves the caret in it. */
-export function changeTable(content: HTMLElement, cell: Cell, command: TableCommand): void {
+export function changeTable(content: HTMLElement, cell: Cell, command: TableCommand, width?: number): void {
   const table = tableOf(cell);
+  if (/^(narrow|widen|set)Column|^(fit|reset)Table/.test(command)) {
+    const { col, colSpan } = buildGrid(table).places.get(cell)!;
+    // The caret stays where it is.
+    resizeTable(table, col + colSpan - 1, command as SizeCommand, width);
+  } else keepWidths(table, () => restructure(content, table, cell, command));
+}
+
+function restructure(content: HTMLElement, table: HTMLTableElement, cell: Cell, command: TableCommand): void {
   const place = buildGrid(table).places.get(cell)!;
   const cellIn = (row: number, col: number): Cell | undefined => {
     const { grid } = buildGrid(table);
@@ -231,13 +253,13 @@ export function changeTable(content: HTMLElement, cell: Cell, command: TableComm
       return;
     }
     case 'addColumnLeft':
-      insertColumn(table, cell, 'left', cellLike);
-      caretIn(cellIn(place.row, place.col));
+    case 'addColumnRight': {
+      // The side as it is seen: where text runs from the right, the next column is to the left.
+      const isBefore = (command === 'addColumnLeft') !== isRtl(table);
+      insertColumn(table, cell, isBefore ? 'left' : 'right', cellLike);
+      caretIn(cellIn(place.row, isBefore ? place.col : place.col + place.colSpan));
       return;
-    case 'addColumnRight':
-      insertColumn(table, cell, 'right', cellLike);
-      caretIn(cellIn(place.row, place.col + place.colSpan));
-      return;
+    }
     case 'deleteRow': {
       const head = cell.closest('thead');
       if (!deleteRow(table, cell)) removeTable(content, table);
@@ -263,9 +285,11 @@ export function changeTable(content: HTMLElement, cell: Cell, command: TableComm
       column.forEach((each) => retag(each, on ? 'td' : 'th'));
       break;
     }
-    case 'mergeRight':
-      merge(table, cell, 'right');
+    case 'mergeRight': {
+      const first = pairToRight(table, cell);
+      if (first) merge(table, first, 'next');
       break;
+    }
     case 'mergeDown':
       merge(table, cell, 'down');
       break;
@@ -285,7 +309,7 @@ export function goToCell(cell: Cell, step: -1 | 1): boolean {
     caretIn(next, true);
     return false;
   }
-  const row = insertRow(table, cell, 'below', cellLike);
+  const row = keepWidths(table, () => insertRow(table, cell, 'below', cellLike));
   caretIn(row?.cells[0]);
   return !!row;
 }
