@@ -1,0 +1,85 @@
+{
+  "name": "@editora/react-native-charts",
+  "version": "0.0.0",
+  "description": "Charts for React Native and Expo, drawn with react-native-svg: lines, areas, bars, scatter, pies, donuts, radar and sparklines, with touch, animation, dark mode, right-to-left layouts and screen reader support.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "chart",
+    "charts",
+    "graph",
+    "line-chart",
+    "bar-chart",
+    "area-chart",
+    "pie-chart",
+    "donut-chart",
+    "radar-chart",
+    "scatter-plot",
+    "sparkline",
+    "data-visualization",
+    "react-native-svg",
+    "accessibility",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-charts"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76",
+    "react-native-svg": ">=15"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0",
+    "jsdom": "^22.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
