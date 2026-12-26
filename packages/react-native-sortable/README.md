@@ -1,6 +1,8 @@
 # @editora/react-native-sortable
 
-Drag-and-drop lists, grids and boards for React Native and Expo.
+Drag-and-drop lists, grids, tags and boards for React Native and Expo.
+
+![A card held between two columns of a board on an iPhone, and a photo held over an album with an Add tile and tags on an Android phone](https://docs.editorakit.dev/img/react-native/sortable.webp)
 
 - **Lists** that scroll down or sideways, **grids**, **tags** of different widths, and **boards** with columns
 - Start with a **long press** on the item, or at once with a **handle**
