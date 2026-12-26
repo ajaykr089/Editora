@@ -1,8 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
+import { AccessibilityInfo, Animated, AppState, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { Engine, PageModel, type AreaModel, type GroupProps, type Held, type SortablePlace } from './engine';
 
 export const EngineContext = createContext<Engine | null>(null);
+/** For those who want to scroll by themselves. */
+export function give<T>(ref: Ref<T> | undefined, value: T | null): void {
+  if (typeof ref === 'function') ref(value);
+  else if (ref) (ref as { current: T | null }).current = value;
+}
 /** In what a board scrolls. */
 export const WithinContext = createContext(false);
 const PageContext = createContext<PageModel | null>(null);
@@ -67,9 +72,11 @@ export function Provide({ props, inLine = false, engine: given, children, style,
     };
     AccessibilityInfo.isReduceMotionEnabled().then(set, () => undefined);
     const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', set);
+    const app = AppState.addEventListener('change', (state: string) => state === 'background' && engine.cancel());
     return () => {
       on = false;
       listener?.remove();
+      app?.remove();
     };
   }, [engine]);
   return (
@@ -79,6 +86,7 @@ export function Provide({ props, inLine = false, engine: given, children, style,
           engine.root = view;
         }}
         collapsable={false}
+        onLayout={() => engine.moved()}
         // Buttons in an item let go of the finger once the item is held.
         onMoveShouldSetResponderCapture={() => engine.isBusy}
         onResponderTerminationRequest={() => !engine.isBusy}
@@ -96,7 +104,7 @@ export function Provide({ props, inLine = false, engine: given, children, style,
  * A `ScrollView` for a page with sortable lists among other things. It stays where it is while an item is held, and scrolls
  * when the item comes near its edge. The lists in it get `scrollEnabled={false}`, as it is the page that scrolls.
  */
-export function SortableScrollView({ children, scrollEnabled = true, onScroll, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & { children?: ReactNode }) {
+export function SortableScrollView({ children, scrollRef, scrollEnabled = true, onScroll, onLayout, onContentSizeChange, ...rest }: ScrollViewProps & { children?: ReactNode; scrollRef?: Ref<ScrollView> }) {
   const [page] = useState(() => new PageModel());
   const locked = useSyncExternalStore(page.subscribe, () => page.locked, () => false);
   return (
@@ -104,7 +112,13 @@ export function SortableScrollView({ children, scrollEnabled = true, onScroll, o
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
       {...rest}
-      ref={useCallback((view: ScrollView | null) => void (page.scrollView = view), [page])}
+      ref={useCallback(
+        (view: ScrollView | null) => {
+          page.scrollView = view;
+          give(scrollRef, view);
+        },
+        [page, scrollRef]
+      )}
       scrollEnabled={scrollEnabled && !locked}
       onLayout={(event: any) => {
         page.viewport = event.nativeEvent.layout.height;
@@ -131,7 +145,7 @@ export interface SortableDropAreaProps<T> extends Omit<ViewProps, 'children'> {
 }
 
 /** A place in a group to drop items on, such as a bin. */
-export function SortableDropArea<T = any>({ onDrop, accepts, children, ...rest }: SortableDropAreaProps<T>) {
+export function SortableDropArea<T = any>({ onDrop, accepts, children, onLayout, ...rest }: SortableDropAreaProps<T>) {
   const engine = useContext(EngineContext);
   if (!engine) throw new Error('A SortableDropArea belongs in a SortableGroup.');
   const within = useContext(WithinContext);
@@ -144,8 +158,7 @@ export function SortableDropArea<T = any>({ onDrop, accepts, children, ...rest }
   });
   useLayoutEffect(() => {
     const own = area.current!;
-    engine.areas.add(own);
-    return () => void engine.areas.delete(own);
+    return engine.addArea(own);
   }, [engine]);
   return (
     <View
@@ -154,6 +167,10 @@ export function SortableDropArea<T = any>({ onDrop, accepts, children, ...rest }
         area.current!.view = view;
       }}
       collapsable={false}
+      onLayout={(event: any) => {
+        engine.moved();
+        onLayout?.(event);
+      }}
     >
       {typeof children === 'function' ? children({ over, dragging }) : children}
     </View>

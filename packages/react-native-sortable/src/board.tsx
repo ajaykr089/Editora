@@ -1,8 +1,8 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import { ScrollView, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
-import { Engine, toStart, type Answer, type BoardModel, type GroupProps, type SortableMove } from './engine';
-import { Provide, WithinContext } from './group';
-import { SortableList, type SortableItemInfo } from './list';
+import { useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
+import { View, type ScrollView, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Engine, type Answer, type GroupProps, type SortableMove } from './engine';
+import { EngineContext, Provide, WithinContext } from './group';
+import { List, SortableList, type SortableItemInfo } from './list';
 
 export interface SortableColumn<T> {
   id: string;
@@ -17,6 +17,9 @@ export interface SortableBoardProps<T, C extends SortableColumn<T>> extends Omit
   renderItem: (info: SortableItemInfo<T> & { column: C }) => ReactElement | null;
   /** With new columns, of which only those that changed are new objects. */
   onChange: (columns: C[], move: SortableMove<T>) => Answer;
+  /** With the columns in another order. Without it they stay where they are. A `SortableHandle` in the header moves a column. */
+  onColumnMove?: (columns: C[], move: SortableMove<C>) => Answer;
+  canDragColumn?: (column: C) => boolean;
   renderColumnHeader?: (column: C) => ReactNode;
   renderColumnFooter?: (column: C) => ReactNode;
   /** In a column without items. */
@@ -33,23 +36,26 @@ export interface SortableBoardProps<T, C extends SortableColumn<T>> extends Omit
   /** Between items. Default 8. */
   gap?: number;
   columnStyle?: StyleProp<ViewStyle>;
+  /** After the last column, such as a button that adds one. */
+  footer?: ReactNode;
   /** Beside the columns, such as a drop area under them. */
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   heldStyle?: StyleProp<ViewStyle>;
   /** Of the scroller around the columns. */
   scrollProps?: Omit<ScrollViewProps, 'horizontal' | 'scrollEnabled'>;
+  /** The scroller around the columns, to scroll it yourself. */
+  scrollRef?: Ref<ScrollView>;
 }
+
+const idOf = (column: { id: string }): string => column.id;
+const titleOf = (column: { id: string; title?: string }): string => column.title ?? column.id;
 
 /** Columns side by side, whose items can be dragged within and between them. */
 export function SortableBoard<T, C extends SortableColumn<T> = SortableColumn<T>>(props: SortableBoardProps<T, C>) {
-  const { columns, onChange, style, heldStyle, columnWidth = 280, columnGap = 12, scrollProps = {}, children, onDragStart, onDragMove, onDragEnd, labels } = props;
-  const [engine] = useState(() => new Engine());
-  const board = useRef<BoardModel>({ scrollView: null, scroll: 0, viewport: 0, content: 0, start: 0, frame: null });
-  useLayoutEffect(() => {
-    engine.board = board.current;
-  }, [engine]);
-  const locked = useSyncExternalStore(engine.subscribe, () => engine.locked, () => false);
+  const { columns, onChange, onColumnMove, canDragColumn, footer, style, heldStyle, columnWidth = 280, columnGap = 12, scrollProps = {}, scrollRef, children, onDragStart, onDragMove, onDragEnd, labels } = props;
+  // Two engines: this one is for the items, and the list of the columns has its own.
+  const [cards] = useState(() => new Engine());
   const onMove = (move: SortableMove<T>) => {
     const next = columns.map((column) => {
       const { from, to } = move;
@@ -60,53 +66,69 @@ export function SortableBoard<T, C extends SortableColumn<T> = SortableColumn<T>
     });
     return onChange(next, move);
   };
+  const drawColumn = ({ item: column, held }: SortableItemInfo<C>) => {
+    const drawn = <Column column={column} props={props} width={columnWidth} from={held ? cards.lists.get(column.id)?.scroll : undefined} />;
+    return held ? (
+      // A picture of it, whose lists nothing can be dropped on.
+      <EngineContext.Provider value={null}>
+        <Provide props={{}} style={{ flex: 1 }}>
+          {drawn}
+        </Provide>
+      </EngineContext.Provider>
+    ) : (
+      <EngineContext.Provider value={cards}>
+        <WithinContext.Provider value>{drawn}</WithinContext.Provider>
+      </EngineContext.Provider>
+    );
+  };
   return (
-    <Provide engine={engine} props={{ onMove, onDragStart, onDragMove, onDragEnd, labels }} style={[{ flex: 1 }, style]} heldStyle={heldStyle}>
-      <ScrollView
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        {...scrollProps}
-        ref={useCallback((view: ScrollView | null) => void (board.current.scrollView = view), [])}
-        horizontal
-        scrollEnabled={!locked}
-        style={[{ flex: 1 }, scrollProps.style]}
-        contentContainerStyle={[{ minHeight: '100%' }, scrollProps.contentContainerStyle]}
-        onLayout={(event: any) => {
-          board.current.viewport = event.nativeEvent.layout.width;
-          scrollProps.onLayout?.(event);
-        }}
-        onContentSizeChange={(width: number, height: number) => {
-          if (!board.current.content && !scrollProps.contentOffset) toStart(board.current.scrollView, width);
-          board.current.content = width;
-          scrollProps.onContentSizeChange?.(width, height);
-        }}
-        onScroll={(event: any) => {
-          if (!engine.isBusy) board.current.scroll = event.nativeEvent.contentOffset.x;
-          scrollProps.onScroll?.(event);
-        }}
-      >
-        <WithinContext.Provider value>
-        {columns.map((column, index) => (
-          <Column key={column.id} column={column} props={props as SortableBoardProps<any, any>} style={{ width: columnWidth, marginEnd: index < columns.length - 1 ? columnGap : 0 }} />
-        ))}
-        </WithinContext.Provider>
-      </ScrollView>
+    <Provide engine={cards} props={{ onMove, onDragStart, onDragMove, onDragEnd, labels }} style={[{ flex: 1 }, style]} heldStyle={heldStyle}>
+      <Provide props={{ labels }} inLine style={{ flex: 1 }} heldStyle={heldStyle}>
+        <List<C>
+          showsHorizontalScrollIndicator={false}
+          {...scrollProps}
+          cards={cards}
+          scrollRef={scrollRef}
+          horizontal
+          activation="handle"
+          data={columns}
+          keyExtractor={idOf}
+          getLabel={titleOf}
+          renderItem={drawColumn}
+          canDrag={(column) => !!onColumnMove && canDragColumn?.(column) !== false}
+          onChange={(next, move) => onColumnMove?.(next, move)}
+          gap={columnGap}
+          footer={footer}
+          style={[{ flex: 1 }, scrollProps.style]}
+          contentContainerStyle={[{ minHeight: '100%' }, scrollProps.contentContainerStyle]}
+        />
+      </Provide>
       {children}
     </Provide>
   );
 }
 
-function Column<T, C extends SortableColumn<T>>({ column, props, style }: { column: C; props: SortableBoardProps<T, C>; style: ViewStyle }) {
+/** The same column as before, if only its items are others. */
+function useAbout<C extends SortableColumn<any>>(column: C): C {
+  const last = useRef(column);
+  const now = column as Record<string, unknown>;
+  const before = last.current as Record<string, unknown>;
+  const names = new Set([...Object.keys(now), ...Object.keys(before)]);
+  names.delete('items');
+  if (Array.from(names).some((name) => now[name] !== before[name])) last.current = column;
+  return last.current;
+}
+
+function Column<T, C extends SortableColumn<T>>({ column, props, width, from }: { column: C; props: SortableBoardProps<T, C>; width: number; from?: number }) {
   const { renderItem, renderColumnHeader, renderColumnFooter, renderEmpty, columnStyle, keyExtractor, canDrag, canDrop, getLabel, activation, delay, gap = 8 } = props;
   const area = useRef<View | null>(null);
   // Only a change of the column itself draws its items again.
   const latest = useRef(column);
   latest.current = column;
-  const { items: _items, ...rest } = column;
-  const about = JSON.stringify(rest);
+  const about = useAbout(column);
   const draw = useMemo(() => (info: SortableItemInfo<T>) => renderItem({ ...info, column: latest.current }), [renderItem, about]);
   return (
-    <View ref={area} collapsable={false} style={[style, columnStyle]}>
+    <View ref={area} collapsable={false} style={[{ flex: 1, width }, columnStyle]}>
       {renderColumnHeader?.(column)}
       <SortableList
         id={column.id}
@@ -122,6 +144,7 @@ function Column<T, C extends SortableColumn<T>>({ column, props, style }: { colu
         gap={gap}
         areaRef={area}
         nestedScrollEnabled
+        contentOffset={from ? { x: 0, y: from } : undefined}
         empty={renderEmpty?.(column)}
         style={{ flex: 1 }}
       />

@@ -30,8 +30,8 @@ export interface GroupProps {
   onDragStart?: (item: any, from: SortablePlace) => void;
   /** Each time it would land somewhere else: the moment for a light tap of the phone. `null` over a drop area. */
   onDragMove?: (to: SortablePlace | null) => void;
-  /** After it was let go, wherever it landed. */
-  onDragEnd?: () => void;
+  /** After it was let go: with the move, or `null` if it is where it was, was refused at once, or was dropped on an area. */
+  onDragEnd?: (move: SortableMove | null) => void;
   labels?: Partial<SortableLabels>;
 }
 
@@ -50,11 +50,27 @@ class Store {
   getVersion = (): number => this.version;
 }
 
+/** Remembers the last answer for as long as nothing it was made from has changed. */
+const once = <R>() => {
+  let from: readonly unknown[] = [];
+  let answer: R;
+  return (now: readonly unknown[], make: () => R): R => {
+    if (now.length !== from.length || now.some((one, index) => one !== from[index])) {
+      answer = make();
+      from = now;
+    }
+    return answer;
+  };
+};
+
 const ZERO: Point = { x: 0, y: 0 };
 interface Shift {
   value: Animated.ValueXY;
   to: Point;
 }
+
+/** Between two ends. One that is beyond them already, by an inset or a pull, is not brought back with a jump. */
+const within = (wanted: number, now: number, least: number, most: number): number => Math.min(Math.max(most, now), Math.max(Math.min(least, now), wanted));
 
 /** What the engine knows of one list. Its component keeps it up to date. */
 export class ListModel<T = any> extends Store {
@@ -75,8 +91,13 @@ export class ListModel<T = any> extends Store {
   frame: Frame | null = null;
   areaFrame: Frame | null = null;
   private sizes = new Map<string, Size>();
+  private revision = 0;
+  private placed = once<Point[]>();
+  private otherSizes = once<Size[]>();
   private sum: Size = { width: 0, height: 0 };
+  /** Differs from `drawnTurn` when rows have to be drawn where they belong, however often that came up since. */
   turn = 0;
+  drawnTurn = 0;
   private shifts = new Map<string, Shift>();
   private aims: Map<string, Point> | null = null;
   private pending: { base: readonly T[]; items: readonly T[] } | null = null;
@@ -88,7 +109,15 @@ export class ListModel<T = any> extends Store {
 
   /** The data, or what the user made of it until new data comes. */
   get items(): readonly T[] {
-    return this.pending && this.pending.base === this.props.data ? this.pending.items : this.props.data;
+    const { pending } = this;
+    const { data } = this.props;
+    if (!pending) return data;
+    // `data={all.filter(…)}` is another array each time, but not other data.
+    if (pending.base !== data && pending.base.length === data.length && pending.base.every((item, index) => item === data[index])) pending.base = data;
+    if (pending.base === data) return pending.items;
+    // For good: an undo may bring back the very data it was made from.
+    this.pending = null;
+    return data;
   }
   get keys(): string[] {
     const { items } = this;
@@ -105,10 +134,25 @@ export class ListModel<T = any> extends Store {
     };
   }
 
-  setSize(key: string, size: Size): void {
+  /** Gives whether it is another size than before. */
+  setSize(key: string, size: Size): boolean {
     const old = this.sizes.get(key);
+    if (old && Math.abs(old.width - size.width) < 0.1 && Math.abs(old.height - size.height) < 0.1) return false;
+    this.revision += 1;
     this.sum = { width: this.sum.width + size.width - (old?.width ?? 0), height: this.sum.height + size.height - (old?.height ?? 0) };
     this.sizes.set(key, size);
+    return true;
+  }
+  /** Forgets the sizes of what is long gone. */
+  prune(): void {
+    if (this.sizes.size < 2 * this.keys.length + 100) return;
+    const left = new Set(this.keys);
+    Array.from(this.sizes).forEach(([key, { width, height }]) => {
+      if (left.has(key)) return;
+      this.sizes.delete(key);
+      this.sum = { width: this.sum.width - width, height: this.sum.height - height };
+    });
+    this.revision += 1;
   }
   /** One that was not on the screen yet is taken to be like the others. */
   size(key: string): Size {
@@ -117,8 +161,17 @@ export class ListModel<T = any> extends Store {
     const count = this.sizes.size;
     return count ? { width: this.sum.width / count, height: this.sum.height / count } : { width: 100, height: 50 };
   }
-  places(keys: readonly string[] = this.keys): Point[] {
-    return place(keys.map((key) => this.size(key)), this.shape);
+  /** What sizes and places depend on, to work them out only once. */
+  private get state(): readonly unknown[] {
+    const { horizontal, columns, gap, cell } = this.shape;
+    return [this.keys, this.revision, horizontal, columns, gap, cell];
+  }
+  places(): Point[] {
+    return this.placed(this.state, () => place(this.keys.map((key) => this.size(key)), this.shape));
+  }
+  /** The sizes of all but one. */
+  others(without: string | null): Size[] {
+    return this.otherSizes([...this.state, without], () => this.keys.filter((key) => key !== without).map((key) => this.size(key)));
   }
 
   /** From the side where reading starts. */
@@ -131,7 +184,7 @@ export class ListModel<T = any> extends Store {
   scrollBy(distance: number): boolean {
     const { horizontal } = this.shape;
     const most = Math.max(0, horizontal ? this.content.width - this.viewport.width : this.content.height - this.viewport.height);
-    const next = Math.min(most, Math.max(0, this.scroll + (horizontal && this.isRTL ? -distance : distance)));
+    const next = within(this.scroll + (horizontal && this.isRTL ? -distance : distance), this.scroll, 0, most);
     if (Math.abs(next - this.scroll) < 0.5) return false;
     this.scroll = next;
     this.scrollView?.scrollTo(horizontal ? { x: next, animated: false } : { y: next, animated: false });
@@ -194,7 +247,7 @@ export class ListModel<T = any> extends Store {
   settle(): void {
     this.shifts.forEach(({ value }) => value.stopAnimation());
     this.shifts = new Map();
-    this.turn += 1;
+    this.turn = this.drawnTurn + 1;
     this.aims = null;
     this.extra = 0;
   }
@@ -210,12 +263,9 @@ export interface AreaModel {
   setOver: (over: boolean) => void;
 }
 
-/** The sideways scroller of a board. */
+/** What scrolls the lists of a board sideways: the list of its columns. */
 export interface BoardModel {
-  scrollView: ScrollView | null;
-  scroll: number;
-  viewport: number;
-  content: number;
+  list: ListModel;
   start: number;
   frame: Frame | null;
 }
@@ -304,17 +354,15 @@ export function toStart(scrollView: ScrollView | null, width: number): void {
   if (I18nManager.isRTL && isTurned()) scrollView?.scrollTo({ x: width, animated: false });
 }
 /**
- * From right to left a list starts at its other end, which no scroll event tells. `off` is how much too far to the right
- * everything in it is measured.
+ * How far something is scrolled, from where its content is: the last scroll event may be a while ago, and from right to left
+ * a list starts at its other end without one. `off` is how much too far to the right everything in it is measured.
  */
-export const offsetOf = async (scrollView: ScrollView | null, on: boolean): Promise<{ scroll: number; off: number } | null> => {
-  const inner = on ? scrollView?.getInnerViewRef?.() : null;
-  if (!inner) return null;
-  const [outside, content] = await Promise.all([measure(scrollView), measure(inner)]);
-  if (!outside || !content) return null;
-  const measured = outside.x - content.x;
-  const scroll = isTurned() ? Math.max(0, content.width - outside.width) - measured : measured;
-  return { scroll, off: scroll - measured };
+export const measureScroller = async (scrollView: ScrollView | null): Promise<{ frame: Frame | null; scroll: Point | null; off: number }> => {
+  const [frame, content] = await Promise.all([measure(scrollView), measure(scrollView?.getInnerViewRef?.() ?? null)]);
+  if (!frame || !content) return { frame, scroll: null, off: 0 };
+  const measured = frame.x - content.x;
+  const x = I18nManager.isRTL && isTurned() ? Math.max(0, content.width - frame.width) - measured : measured;
+  return { frame, scroll: { x, y: frame.y - content.y }, off: x - measured };
 };
 
 /** One drag at a time, among the lists of a group. */
@@ -335,6 +383,9 @@ export class Engine extends Store {
   inLine = false;
   private pending: Pending | null = null;
   private active: Active | null = null;
+  /** Sizes, or places on the screen, are not what they were when it was lifted. */
+  private resized = false;
+  private relaid = false;
   private frameId = 0;
   private lastTick = 0;
 
@@ -349,13 +400,40 @@ export class Engine extends Store {
     if (this.lists.has(model.id) && this.lists.get(model.id) !== model) throw new Error(`Two lists of a SortableGroup have the id "${model.id}".`);
     this.lists.set(model.id, model);
     if (this.lists.size > 1) this.roster.bump();
+    this.relaid = true;
     return () => {
       if (this.lists.get(model.id) === model) this.lists.delete(model.id);
       this.roster.bump();
       if (this.pending?.model === model) this.forgetPress();
       if (this.active?.model === model) this.abort();
-      else if (this.active && this.active.target && 'model' in this.active.target && this.active.target.model === model) this.active.target = null;
+      else if (this.active && this.active.target && 'model' in this.active.target && this.active.target.model === model) {
+        this.active.target = null;
+        this.relaid = true;
+      }
     };
+  }
+  addArea(area: AreaModel): Listener {
+    this.areas.add(area);
+    this.relaid = true;
+    return () => {
+      this.areas.delete(area);
+      const { active } = this;
+      if (active?.target && 'area' in active.target && active.target.area === area) active.target = null;
+      this.relaid = true;
+    };
+  }
+  /** Something has another size, or is somewhere else. */
+  sized(): void {
+    this.resized = true;
+  }
+  moved(): void {
+    this.relaid = true;
+  }
+  /** The app went away, or the screen is another one. */
+  cancel(): void {
+    const { active, pending } = this;
+    if (pending) this.release(pending.start.id, true);
+    if (active) this.release(active.start.id, true);
   }
 
   private lock(locked: boolean): void {
@@ -415,7 +493,8 @@ export class Engine extends Store {
     const active: Active = { model, key, item: model.items[index], index, start, now, size: model.size(key), origin: ZERO, root: { ...ZERO, width: 0, height: 0 }, position: new Animated.ValueXY(), target: null, ready: false, over: false };
     this.active = active;
     this.lock(true);
-    void this.measureAll().then((root) => {
+    this.resized = this.relaid = false;
+    void this.measureAll(true).then((root) => {
       if (this.active !== active) return;
       const at = model.keys.indexOf(key);
       if (!root || !model.frame || at < 0) return this.abort();
@@ -427,39 +506,56 @@ export class Engine extends Store {
       this.held = { model, key, item: active.item, index: at, size: active.size, origin: active.origin, position: active.position };
       this.bump();
       this.say('lifted', active, { model, index: at });
-      this.props.onDragStart?.(active.item, { list: model.id, index: at });
-      this.update();
       this.lastTick = 0;
       this.frameId = requestAnimationFrame(this.tick);
+      this.props.onDragStart?.(active.item, { list: model.id, index: at });
+      if (this.active === active && !active.over) this.update();
     });
   }
-  private async measureAll(): Promise<Frame | null> {
+  /** Where everything is, as it was when it was lifted. `fresh`: it is lifted now. */
+  private async measureAll(fresh: boolean): Promise<Frame | null> {
     const lists = Array.from(this.lists.values());
     const areas = Array.from(this.areas);
-    const { board: scroller } = this;
-    let off = 0;
-    await Promise.all([
-      ...lists.map(async (list) => {
-        list.scroll = (await offsetOf(list.scrollView, list.isRTL && list.shape.horizontal))?.scroll ?? list.scroll;
-      }),
-      scroller &&
-        offsetOf(scroller.scrollView, I18nManager.isRTL).then((offset) => {
-          scroller.scroll = offset?.scroll ?? scroller.scroll;
-          off = offset?.off ?? 0;
-        }),
+    const { board, page } = this;
+    const [root, around, sideways, ofLists, ofParts, ofAreas] = await Promise.all([
+      measure(this.root),
+      measureScroller(page?.scrollView ?? null),
+      measureScroller(board?.list.scrollView ?? null),
+      Promise.all(lists.map(({ scrollView }) => measureScroller(scrollView))),
+      Promise.all(lists.map(({ area }) => measure(area))),
+      Promise.all(areas.map(({ view }) => measure(view))),
     ]);
-    const { page } = this;
-    const [root, around, board, ...rest] = await Promise.all([measure(this.root), measure(page?.scrollView ?? null), measure(this.board?.scrollView ?? null), ...lists.map(({ scrollView }) => measure(scrollView)), ...lists.map(({ area }) => measure(area)), ...areas.map(({ view }) => measure(view))]);
     if (!root) return null;
-    const own = (frame: Frame | null, within = false) => frame && { ...frame, x: frame.x - root.x - (within ? off : 0), y: frame.y - root.y };
-    if (page) Object.assign(page, { frame: around, start: page.scroll });
-    if (this.board) Object.assign(this.board, { frame: own(board), start: this.board.scroll });
+    if (fresh) {
+      lists.forEach((list, index) => {
+        const { scroll } = ofLists[index];
+        if (scroll) list.scroll = list.shape.horizontal ? scroll.x : scroll.y;
+      });
+      if (page) page.start = page.scroll = around.scroll?.y ?? page.scroll;
+      if (board) board.start = board.list.scroll = sideways.scroll?.x ?? board.list.scroll;
+    }
+    // What was scrolled since is not part of it, as that is added elsewhere.
+    const along = board ? (sideways.scroll?.x ?? board.list.scroll) - board.start - sideways.off : 0;
+    const own = (frame: Frame | null, inBoard = false) => frame && { ...frame, x: frame.x - root.x + (inBoard ? along : 0), y: frame.y - root.y };
+    if (page) page.frame = around.frame;
+    if (board) board.frame = own(sideways.frame);
     lists.forEach((list, index) => {
-      list.frame = own(rest[index], true);
-      list.areaFrame = own(rest[lists.length + index], true) ?? list.frame;
+      list.frame = own(ofLists[index].frame, true);
+      list.areaFrame = own(ofParts[index], true) ?? list.frame;
     });
-    areas.forEach((area, index) => (area.frame = own(rest[2 * lists.length + index], area.within)));
-    return root;
+    areas.forEach((area, index) => (area.frame = own(ofAreas[index], area.within)));
+    return { ...root, y: root.y + (page ? (around.scroll?.y ?? page.scroll) - page.start : 0) };
+  }
+  /** Something in the group moved, such as a list below one that made room. */
+  private remeasure(active: Active): void {
+    void this.measureAll(false).then((root) => {
+      if (this.active !== active || active.over || !root) return;
+      const { x, y, width } = active.root;
+      // All of it moved, as when the phone is turned: what is held is not under the finger any more.
+      if (Math.abs(root.x - x) > 1 || Math.abs(root.y - y) > 1 || Math.abs(root.width - width) > 1) return this.drop(true);
+      active.root = root;
+      this.update(true);
+    });
   }
   /** How far the page was scrolled since: what is held stays with the finger, all else moves. */
   private get drift(): number {
@@ -470,12 +566,13 @@ export class Engine extends Store {
   }
   /** Lists move with the board they are in. */
   private at(frame: Frame): Frame {
-    return this.board ? { ...frame, x: frame.x - (this.board.scroll - this.board.start) } : frame;
+    return this.board ? { ...frame, x: frame.x - (this.board.list.scroll - this.board.start) } : frame;
   }
 
   // While it is held
 
-  private update(): void {
+  /** `again`: also if it stays where it is. */
+  private update(again = false): void {
     const active = this.active!;
     const { model, now, start, origin, size } = active;
     const { horizontal, columns } = model.shape;
@@ -486,23 +583,25 @@ export class Engine extends Store {
     const finger = this.finger(active);
 
     const area = Array.from(this.areas).find(({ frame, within, accepts }) => frame && inside(finger, within ? this.at(frame) : frame) && accepts?.(active.item, this.home(active)) !== false);
-    if (area) return this.aim({ area });
+    if (area) return this.aim({ area }, again);
     const before = active.target && 'model' in active.target ? active.target.model : model;
     const over = this.lists.size === 1 ? model : Array.from(this.lists.values()).find(({ areaFrame }) => areaFrame && inside(finger, this.at(areaFrame))) ?? before;
     for (const list of over === before ? [over] : [over, before]) {
       if (!list.frame) continue;
-      const others = list.keys.filter((key) => list !== model || key !== active.key);
-      const index = nearest(others.map((key) => list.size(key)), size, list.inward(corner, size, this.at(list.frame)), list.shape);
-      if (list === model && index === active.index ? true : list.props.canDrop?.(this.moveOf(active, { model: list, index })) !== false) return this.aim({ model: list, index, slot: ZERO });
+      const index = nearest(list.others(list === model ? active.key : null), size, list.inward(corner, size, this.at(list.frame)), list.shape);
+      if (list === model && index === active.index ? true : list.props.canDrop?.(this.moveOf(active, { model: list, index })) !== false) return this.aim({ model: list, index, slot: ZERO }, again);
     }
     // Refused here: it stays where it was allowed last, but not over an area it left.
-    if (active.target && 'area' in active.target) this.aim({ model, index: active.index, slot: ZERO });
+    const { target } = active;
+    if (!target || 'area' in target) this.aim({ model, index: active.index, slot: ZERO });
+    else if (again) this.aim({ ...target, index: target.model === model ? active.index : Math.min(target.index, target.model.keys.length) }, true);
   }
-  private aim(target: Target): void {
+  private aim(target: Target, again = false): void {
     const active = this.active!;
     const { target: old, model, key, size } = active;
-    if (old && ('area' in target ? 'area' in old && old.area === target.area : 'model' in old && old.model === target.model && old.index === target.index)) return;
+    if (!again && old && ('area' in target ? 'area' in old && old.area === target.area : 'model' in old && old.model === target.model && old.index === target.index)) return;
     active.target = target;
+    const same = !!old && ('area' in target ? 'area' in old && old.area === target.area : 'model' in old && old.model === target.model && old.index === target.index);
     if (old && 'area' in old) old.area.setOver(false);
     const goal = 'model' in target ? target.model : null;
     if (old && 'model' in old && old.model !== goal && old.model !== model) this.leave(old.model);
@@ -521,7 +620,7 @@ export class Engine extends Store {
       }
     } else target.area.setOver(true);
     if (goal !== model) model.arrange(model.keys.filter((other) => other !== key), null, duration);
-    this.props.onDragMove?.('model' in target ? { list: target.model.id, index: target.index } : null);
+    if (!same) this.props.onDragMove?.('model' in target ? { list: target.model.id, index: target.index } : null);
   }
   private leave(list: ListModel): void {
     list.arrange(null, null, this.reduceMotion ? 0 : SLIDE);
@@ -534,6 +633,14 @@ export class Engine extends Store {
     if (!active?.ready || active.over) return;
     const passed = this.lastTick ? Math.min(50, now - this.lastTick) / 1000 : 0;
     this.lastTick = now;
+    this.frameId = requestAnimationFrame(this.tick);
+    if (this.relaid) {
+      this.relaid = this.resized = false;
+      this.remeasure(active);
+    } else if (this.resized) {
+      this.resized = false;
+      this.update(true);
+    }
     const finger = this.finger(active);
     let scrolled = false;
     const { target } = active;
@@ -546,20 +653,16 @@ export class Engine extends Store {
     }
     const { board } = this;
     if (board?.frame) {
-      const next = Math.min(Math.max(0, board.content - board.viewport), Math.max(0, board.scroll + edge(finger.x, board.frame.x, board.frame.width) * SPEED * passed));
-      if (Math.abs(next - board.scroll) >= 0.5) {
-        board.scroll = next;
-        board.scrollView?.scrollTo({ x: next, animated: false });
-        scrolled = true;
-      }
+      const pull = edge(finger.x, board.frame.x, board.frame.width) * (board.list.isRTL ? -1 : 1);
+      if (pull && board.list.scrollBy(pull * SPEED * passed)) scrolled = true;
     }
     const { page } = this;
     if (page?.frame && !scrolled) {
       // Not further than to the start or the end of the group.
       const { root } = active;
-      const most = Math.max(page.scroll, Math.min(page.content - page.viewport, page.start + root.y + root.height - page.frame.y - page.frame.height));
-      const least = Math.min(page.scroll, Math.max(0, page.start + root.y - page.frame.y));
-      const next = Math.min(most, Math.max(least, page.scroll + edge(active.now.y, page.frame.y, page.frame.height) * SPEED * passed));
+      const most = Math.min(page.content - page.viewport, page.start + root.y + root.height - page.frame.y - page.frame.height);
+      const least = Math.max(0, page.start + root.y - page.frame.y);
+      const next = within(page.scroll + edge(active.now.y, page.frame.y, page.frame.height) * SPEED * passed, page.scroll, least, most);
       if (Math.abs(next - page.scroll) >= 0.5) {
         page.scroll = next;
         page.scrollView?.scrollTo({ y: next, animated: false });
@@ -567,7 +670,6 @@ export class Engine extends Store {
       }
     }
     if (scrolled) this.update();
-    this.frameId = requestAnimationFrame(this.tick);
   };
 
   // Letting go
@@ -577,7 +679,8 @@ export class Engine extends Store {
     const { model, size, origin, position, index } = active;
     active.over = true;
     cancelAnimationFrame(this.frameId);
-    if (cancelled) this.aim({ model, index, slot: ZERO });
+    // What it was over may be gone.
+    if (cancelled || !active.target || ('model' in active.target && !active.target.model.frame)) this.aim({ model, index, slot: ZERO });
     const target = active.target!;
     if ('area' in target) {
       const from = this.home(active);
@@ -585,6 +688,7 @@ export class Engine extends Store {
       model.arrange(null, null, this.reduceMotion ? 0 : SLIDE);
       this.finish();
       target.area.onDrop(active.item, from);
+      this.props.onDragEnd?.(null);
       return;
     }
     const frame = this.at(target.model.frame!);
@@ -595,7 +699,8 @@ export class Engine extends Store {
       const same = to.model === model && to.index === active.index;
       this.finish();
       if (same) this.say('back', active, to);
-      else this.commit(active, to);
+      const move = same ? null : this.commit(active, to);
+      this.props.onDragEnd?.(move);
     };
     active.land = done;
     if (this.reduceMotion) done();
@@ -607,12 +712,11 @@ export class Engine extends Store {
     const target = this.active?.target;
     if (target && 'area' in target) target.area.setOver(false);
     const was = this.active?.ready;
-    this.lists.forEach((list) => {
-      list.settle();
-      list.bump();
-    });
-    if (was) this.finish();
-    else {
+    if (was) {
+      this.finish();
+      this.props.onDragEnd?.(null);
+    } else {
+      // Nothing has moved yet.
       this.active = null;
       this.lock(false);
     }
@@ -628,7 +732,6 @@ export class Engine extends Store {
       list.bump();
     });
     this.bump();
-    this.props.onDragEnd?.();
   }
 
   private home({ model, index }: Active): SortablePlace {
@@ -638,20 +741,32 @@ export class Engine extends Store {
     return { item: what.item, key: what.key, from: { list: what.model.id, index: what.index }, to: { list: to.model.id, index: to.index } };
   }
 
-  private commit(what: { model: ListModel; key: string; item: any }, { model: goal, index }: { model: ListModel; index: number }): void {
+  private commit(what: { model: ListModel; key: string; item: any }, { model: goal, index }: { model: ListModel; index: number }): SortableMove | null {
     const { model, key } = what;
     // The data may have changed while it was held.
     const from = model.keys.indexOf(key);
-    if (from < 0) return;
+    if (from < 0) return null;
     const item = model.items[from];
     const move = this.moveOf({ model, key, item, index: from }, { model: goal, index: Math.min(index, goal.keys.length - (goal === model ? 1 : 0)) });
     const back: Listener[] = [];
     const answers: Answer[] = [];
+    const refuse = () => {
+      back.forEach((undo) => undo());
+      this.say('refused', { model, item }, { model, index: from });
+    };
+    const ask = (question: () => Answer) => {
+      try {
+        answers.push(question());
+      } catch (error) {
+        refuse();
+        throw error;
+      }
+    };
     if (goal === model) {
       const next = moved(model.items, from, move.to.index);
       back.push(model.expect(next));
       model.bump();
-      answers.push(model.props.onChange?.(next, move));
+      ask(() => model.props.onChange?.(next, move));
     } else {
       const rest = model.items.filter((_other, at) => at !== from);
       const next = goal.items.slice();
@@ -660,21 +775,23 @@ export class Engine extends Store {
       goal.setSize(key, goal.shape.columns > 1 || !goal.shape.horizontal !== !model.shape.horizontal ? goal.size(key) : model.size(key));
       model.bump();
       goal.bump();
-      answers.push(model.props.onChange?.(rest, move), goal.props.onChange?.(next, move));
+      ask(() => model.props.onChange?.(rest, move));
+      ask(() => goal.props.onChange?.(next, move));
     }
-    answers.push(this.props.onMove?.(move));
+    ask(() => this.props.onMove?.(move));
     this.say('moved', { model, item }, { model: goal, index: move.to.index });
-    const refuse = () => {
-      back.forEach((undo) => undo());
-      this.say('refused', { model, item }, { model, index: from });
-    };
-    if (answers.includes(false)) return refuse();
+    if (answers.includes(false)) {
+      refuse();
+      return null;
+    }
     const later = answers.filter((answer): answer is Promise<unknown> => typeof (answer as Promise<unknown>)?.then === 'function');
     if (later.length) void Promise.all(later).then((all) => all.includes(false) && refuse(), refuse);
+    return move;
   }
 
   /** The data of a list changed. */
   changed(model: ListModel): void {
+    model.prune();
     this.roster.bump();
     const { active } = this;
     if (!active?.ready || active.over) return;
@@ -683,8 +800,7 @@ export class Engine extends Store {
       if (at < 0) return this.abort();
       active.index = at;
     }
-    active.target = active.target && 'area' in active.target ? active.target : null;
-    this.update();
+    this.update(true);
   }
 
   // Without dragging

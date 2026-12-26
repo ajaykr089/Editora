@@ -6,6 +6,7 @@ Drag-and-drop lists, grids and boards for React Native and Expo.
 - Start with a **long press** on the item, or at once with a **handle**
 - Items of any size, also of different sizes; long lists draw only what is near the screen
 - Scrolls by itself when the item comes near an edge
+- Move the **columns** of a board, too
 - Move items **between lists**, or drop them on an area such as a bin
 - A move can be **refused**, at once or after your server says no
 - Works with a **screen reader**, from right to left, and with reduced motion
@@ -89,7 +90,7 @@ export function Playlist({ songs, onChange }: { songs: Song[]; onChange: (songs:
 ```tsx
 import { useState } from 'react';
 import { Text } from 'react-native';
-import { SortableBoard, SortableDropArea, type SortableColumn } from '@editora/react-native-sortable';
+import { SortableBoard, SortableDropArea, SortableHandle, type SortableColumn } from '@editora/react-native-sortable';
 
 type Card = { id: string; title: string };
 
@@ -102,23 +103,30 @@ export function Board({ start }: { start: SortableColumn<Card>[] }) {
       getLabel={(card: Card) => card.title}
       onChange={(next) => setColumns(next)}
       renderItem={({ item }) => <Text style={{ padding: 12, backgroundColor: 'white' }}>{item.title}</Text>}
-      renderColumnHeader={(column) => <Text>{column.title} ({column.items.length})</Text>}
+      onColumnMove={(next) => setColumns(next)}
+      renderColumnHeader={(column) => (
+        <SortableHandle>
+          <Text>≡ {column.title} ({column.items.length})</Text>
+        </SortableHandle>
+      )}
       renderEmpty={() => <Text>Nothing here yet</Text>}
       columnStyle={{ padding: 8, backgroundColor: '#f1f5f9', borderRadius: 12 }}
     >
       <SortableDropArea<Card>
         onDrop={(card) => setColumns((all) => all.map((one) => ({ ...one, items: one.items.filter(({ id }) => id !== card.id) })))}
       >
-        {({ over, dragging }) => <Text style={{ padding: 20, opacity: dragging ? 1 : 0, backgroundColor: over ? 'red' : 'pink' }}>Remove</Text>}
+        {({ over, dragging }) => dragging && <Text style={{ padding: 20, backgroundColor: over ? 'red' : 'pink' }}>Remove</Text>}
       </SortableDropArea>
     </SortableBoard>
   );
 }
 ```
 
-`onChange` gives new columns; those that did not change are the same objects as before. Any other fields you put on a column are kept. Columns themselves cannot be dragged.
+`onChange` gives new columns; those that did not change are the same objects as before. Any other fields you put on a column are kept.
 
-A drop area is measured when a drag starts, so it has to have its place by then: hide it with `opacity`, as here, rather than leaving it out.
+Columns can be moved once there is an `onColumnMove` and a `SortableHandle` in the header. Like `onChange`, it can refuse a move; `canDragColumn` keeps some columns where they are.
+
+A drop area may appear only while something is held, as here. Lists and areas may also grow, move or go away during a drag.
 
 ## Lists of your own that exchange items
 
@@ -145,7 +153,7 @@ Both lists get their `onChange`. To handle a move in one place, use `onMove` of 
 
 ## Refusing a move
 
-`canDrag` and `canDrop` say what is possible beforehand. To decide afterwards, return `false` from `onChange`, or a promise that gives `false` or rejects: the item goes back to where it was.
+`canDrag` and `canDrop` say what is possible beforehand. To decide afterwards, return `false` from `onChange`, or a promise that gives `false` or rejects: the item goes back to where it was. If your function throws, it goes back too, and the error reaches your error handling as usual.
 
 ```tsx
 import { useState } from 'react';
@@ -234,22 +242,28 @@ Takes all props of a `ScrollView`, and:
 | `id` | Of a list in a group |
 | `header`, `footer`, `empty` | Around the items, or in place of them |
 | `onEndReached` | Less than a screen is left |
+| `scrollRef` | The `ScrollView`, to scroll it yourself. `SortableBoard` and `SortableScrollView` have it as well |
 | `onDragStart`, `onDragMove`, `onDragEnd`, `labels`, `heldStyle` | For a list on its own. In a group they belong on the group |
 
 ### SortableBoard
 
-`columns`, `onChange(columns, move)`, `renderItem` (which also gets the `column`), `keyExtractor`, `renderColumnHeader`, `renderColumnFooter`, `renderEmpty`, `columnWidth` (280), `columnGap` (12), `gap` (8), `columnStyle`, `scrollProps` for the scroller around the columns, and `activation`, `delay`, `canDrag`, `canDrop`, `getLabel`, `onDragStart`, `onDragMove`, `onDragEnd`, `labels` and `heldStyle` as above.
+`columns`, `onChange(columns, move)`, `onColumnMove(columns, move)`, `canDragColumn(column)`, `renderItem` (which also gets the `column`), `keyExtractor`, `renderColumnHeader`, `renderColumnFooter`, `renderEmpty`, `columnWidth` (280), `columnGap` (12), `gap` (8), `columnStyle`, `scrollProps` for the scroller around the columns, and `activation`, `delay`, `canDrag`, `canDrop`, `getLabel`, `onDragStart`, `onDragMove`, `onDragEnd`, `labels` and `heldStyle` as above.
 
 ### SortableGroup, SortableDropArea and the rest
 
-- `SortableGroup`: `onMove(move)`, `onDragStart(item, from)`, `onDragMove(to)`, `onDragEnd()`, `labels`, `heldStyle`
+- `SortableGroup`: `onMove(move)`, `onDragStart(item, from)`, `onDragMove(to)`, `onDragEnd(move)`, `labels`, `heldStyle`
 - `SortableDropArea`: `onDrop(item, from)`, `accepts(item, from)`, and children that may be a function of `{ over, dragging }`
+- `onDragEnd` gets the move, or `null` if the item is where it was, was refused at once, or was dropped on an area
 - `useIsDragging()`: whether something is held in the group around a component
 
 ## Good to know
 
 - On Android a shadow under the held item needs a background: `heldStyle={{ backgroundColor: 'white', borderRadius: 10, elevation: 8 }}`.
 - The copy under the finger is a new instance of your item: state inside of the item, such as an open menu, is not in it. The item itself keeps its state.
+- A drag ends without a move when the phone is turned or the app goes to the background.
+- One item is dragged at a time.
+- On Android, the first touch on a list that is still gliding may only stop it. And as there is no native code, a very quick pull on a handle can scroll the list instead while JavaScript is busy.
+- It is made for the new architecture, which React Native uses by default since 0.76.
 - For the web there is [`@editora/ui-sortable`](https://www.npmjs.com/package/@editora/ui-sortable).
 
 ## License

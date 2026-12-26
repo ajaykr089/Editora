@@ -1,7 +1,7 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Animated, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { Engine, ListModel, offsetOf, toStart, type GroupProps, type ListProps } from './engine';
-import { drawings, EngineContext, Provide } from './group';
+import { Engine, ListModel, measureScroller, toStart, type GroupProps, type ListProps } from './engine';
+import { drawings, EngineContext, give, Provide } from './group';
 import { fill } from './labels';
 
 export interface SortableItemInfo<T> {
@@ -28,10 +28,14 @@ export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'on
   empty?: ReactNode;
   /** The end is less than one screen away. */
   onEndReached?: () => void;
+  /** The `ScrollView`, to scroll it yourself. */
+  scrollRef?: Ref<ScrollView>;
   style?: StyleProp<ViewStyle>;
   heldStyle?: StyleProp<ViewStyle>;
   /** @internal */
   areaRef?: { current: View | null };
+  /** @internal These are the columns of a board, whose items belong to this engine. */
+  cards?: Engine;
 }
 
 /** Longer lists draw only what is near the screen. */
@@ -183,7 +187,9 @@ const Row = memo(function Row({ engine, model, itemKey, item, index, count, shif
   return (
     <Animated.View
       collapsable={false}
-      onLayout={({ nativeEvent: { layout } }: any) => model.setSize(itemKey, { width: layout.width, height: layout.height })}
+      onLayout={({ nativeEvent: { layout } }: any) => {
+        if (model.setSize(itemKey, { width: layout.width, height: layout.height })) engine.sized();
+      }}
       style={[style, { opacity: held ? 0 : 1, transform: [{ translateX: shift.x }, { translateY: shift.y }, { rotate: turn % 2 ? '0rad' : '0deg' }] }]}
       {...(label !== undefined ? { accessible: true, accessibilityLabel: label, accessibilityHint: actions.length ? engine.labels.hint : undefined, accessibilityValue: { text: fill(engine.labels.position, { position: index + 1, count }) } } : {})}
       {...(whole ? { accessibilityActions: actions, onAccessibilityAction: onAction } : {})}
@@ -213,10 +219,15 @@ export function SortableList<T>(props: SortableListProps<T>) {
   return <List {...(rest as SortableListProps<T>)} style={style} />;
 }
 
-function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
+export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
   const engine = useContext(EngineContext)!;
   const [name] = useState(() => id ?? `list ${(made += 1)}`);
-  const model = useMemo(() => new ListModel<T>(id ?? name), [id, name]);
+  const model = useMemo(() => {
+    const own = new ListModel<T>(id ?? name);
+    own.scroll = (horizontal ? rest.contentOffset?.x : rest.contentOffset?.y) ?? 0;
+    return own;
+  }, [id, name]);
+  const isBusy = () => engine.isBusy || !!cards?.isBusy;
   const columns = horizontal ? 1 : Math.max(1, Math.floor(numColumns));
   const [width, setWidth] = useState(0);
   // A little less than it could be, or rounding puts the last one of a row on the next.
@@ -225,9 +236,20 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
   model.shape = { horizontal, columns, gap, cell };
   useSyncExternalStore(model.subscribe, model.getVersion, model.getVersion);
   const locked = useSyncExternalStore(engine.subscribe, () => engine.locked, () => false);
+  const frozen = useSyncExternalStore(cards?.subscribe ?? nothing, () => !!cards?.locked, () => false);
   const heldIndexKey = useSyncExternalStore(engine.subscribe, () => (engine.held?.model === model ? engine.held.key : null), () => null);
 
+  useLayoutEffect(() => {
+    model.drawnTurn = model.turn;
+  });
   useLayoutEffect(() => engine.add(model), [engine, model]);
+  useLayoutEffect(() => {
+    if (!cards) return undefined;
+    cards.board = { list: model as ListModel, start: 0, frame: null };
+    return () => {
+      cards.board = null;
+    };
+  }, [cards, model]);
   useLayoutEffect(() => {
     if (areaRef) model.area = areaRef.current;
   });
@@ -248,7 +270,7 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
 
   // Only what is near the screen
   const { items, keys } = model;
-  const windowed = items.length > SHORT && scrollEnabled;
+  const windowed = items.length > SHORT && scrollEnabled && !cards;
   const [near, setNear] = useState({ from: 0, to: 12 });
   const asked = useRef(-1);
   const look = useCallback(() => {
@@ -274,10 +296,11 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
       setNear((now) => (Math.abs(next.from - now.from) < 4 * shape.columns && Math.abs(next.to - now.to) < 4 * shape.columns && next.from !== 0 && next.to !== places.length ? now : now.from === next.from && now.to === next.to ? now : next));
     }
     const whole = shape.horizontal ? content.width : content.height;
-    if (whole && whole - model.offset - page < page && asked.current !== model.keys.length) {
+    const isNear = !!whole && whole - model.offset - page < page;
+    if (isNear && asked.current !== model.keys.length) {
       asked.current = model.keys.length;
       onEndRef.current?.();
-    }
+    } else if (!isNear) asked.current = -1;
   }, [model]);
   const onEndRef = useRef(onEndReached);
   useLayoutEffect(() => {
@@ -317,7 +340,7 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
     const key = keys[index];
     rows.push(
       <Row
-        key={key}
+        key={`:${key}`}
         engine={engine as Engine}
         model={model as ListModel}
         itemKey={key}
@@ -341,23 +364,33 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
       {...rest}
-      ref={useCallback((view: ScrollView | null) => void (model.scrollView = view), [model]) as Ref<ScrollView>}
+      ref={useCallback(
+        (view: ScrollView | null) => {
+          model.scrollView = view;
+          give(scrollRef, view);
+        },
+        [model, scrollRef]
+      )}
       horizontal={horizontal}
-      scrollEnabled={scrollEnabled && !locked}
+      scrollEnabled={scrollEnabled && !locked && !frozen}
       style={style}
       onLayout={(event: any) => {
         const { layout } = event.nativeEvent;
         model.viewport = { width: layout.width, height: layout.height };
+        engine.moved();
+        cards?.moved();
         look();
         onLayout?.(event);
       }}
       onContentSizeChange={(contentWidth: number, height: number) => {
         if (horizontal && !model.content.width && !rest.contentOffset) toStart(model.scrollView, contentWidth);
         model.content = { width: contentWidth, height };
-        if (horizontal && model.isRTL && !engine.isBusy) {
+        engine.moved();
+        cards?.moved();
+        if (horizontal && model.isRTL && !isBusy()) {
           model.scrollKnown = false;
-          void offsetOf(model.scrollView, true).then((offset) => {
-            if (!model.scrollKnown && offset) model.scroll = offset.scroll;
+          void measureScroller(model.scrollView).then(({ scroll }) => {
+            if (!model.scrollKnown && scroll) model.scroll = scroll.x;
             model.scrollKnown = true;
             look();
           });
@@ -367,7 +400,7 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
       onScroll={(event: any) => {
         const { contentOffset } = event.nativeEvent;
         // While something is held, the list goes where it is told, and this only says so later.
-        if (!engine.isBusy) {
+        if (!isBusy()) {
           model.scroll = horizontal ? contentOffset.x : contentOffset.y;
           model.scrollKnown = true;
         }
@@ -380,6 +413,7 @@ function List<T>({ id, data, keyExtractor, renderItem, onChange, canDrag, canDro
         collapsable={false}
         onLayout={({ nativeEvent: { layout } }: any) => {
           model.body = layout;
+          engine.moved();
           if (columns > 1) setWidth(layout.width);
         }}
         style={horizontal ? { flexDirection: 'row' } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
