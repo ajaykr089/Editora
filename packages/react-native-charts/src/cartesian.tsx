@@ -1,12 +1,13 @@
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { I18nManager, ScrollView, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Animated, I18nManager, Platform, ScrollView, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { dateAxis, stackValues, type Model, type SeriesModel } from './data';
 import { useMotion, type Frame } from './motion';
-import { Tooltip, Words } from './parts';
+import type { ChartLabels } from './labels';
+import { Tooltip, Words, ZoomButtons } from './parts';
 import { clamp, innerTicks, valueDomain, type Domain, type Format } from './scale';
 import { areaPath, barPath, linePath, thinOut, type Curve, type Point } from './shapes';
-import { readable, Surface } from './surface';
+import { readable, Surface, type Pinch } from './surface';
 import { toneColor, type ChartTheme, type TextSize } from './theme';
 import type { ReferenceLine } from './types';
 
@@ -45,8 +46,23 @@ export interface CartesianProps extends PlotProps {
   startAt: 'start' | 'end';
   tick: (value: number) => string;
   hasOwnTick: boolean;
+  isZoomable: boolean;
+  labels: ChartLabels;
 }
 
+interface Zoom {
+  by: number;
+  /** Until the fingers are up the scroller stays where it was and as wide as it was. `offset` is what is shown meanwhile. */
+  pinch: { offset: number; container: number } | null;
+  goTo?: { x: number; y: number };
+  isOdd?: boolean;
+}
+
+const isIOS = () => Platform.OS === 'ios';
+const NO_INSET = { left: 0, right: 0 };
+/** Zooms by nothing one can see. But a scroller that listens to two fingers keeps the page around it still. */
+const PINCH = { minimumZoomScale: 1, maximumZoomScale: 1.0001, bouncesZoom: false };
+type ScrollEvent = { nativeEvent: { contentOffset: { x: number } } };
 const EDGE = 10;
 const TILE = 480;
 const THICKEST = 24;
@@ -61,6 +77,47 @@ interface Bounds {
   isEnd: boolean;
 }
 
+interface Shift {
+  x: unknown;
+  onScroll: unknown;
+  heard: (x: number) => void;
+  /** From now on the drawing stays where it is while the scroller moves away from `at`. */
+  follow: (at: number) => void;
+  /** The scroller is at `at`, and takes the drawing along again. */
+  rest: (at: number) => void;
+  from: number;
+  /** What is left of it. The drawing itself is moved back as far. */
+  resting: number;
+  heldAt: number | null;
+  backTo: number | null;
+}
+function createShift(): Shift {
+  const [offset, from, on, rest] = [0, 0, 0, 0].map((value) => new Animated.Value(value));
+  let isOn = false;
+  const one: Shift = {
+    x: Animated.add(rest, Animated.multiply(on, Animated.subtract(offset, from))),
+    onScroll: Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], { useNativeDriver: true, listener: ({ nativeEvent }) => one.heard(nativeEvent.contentOffset.x) }),
+    heard: () => undefined,
+    follow: (at) => {
+      if (isOn) return;
+      isOn = true;
+      one.from = at;
+      offset.setValue(at);
+      from.setValue(at);
+      on.setValue(1);
+    },
+    rest: (at) => {
+      if (!isOn) return;
+      isOn = false;
+      one.resting += at - one.from;
+      on.setValue(0);
+      rest.setValue(one.resting);
+    },
+    from: 0, resting: 0, heldAt: null, backTo: null,
+  };
+  return one;
+}
+
 export function Cartesian(props: CartesianProps) {
   const { model, id, theme, size, format, isHorizontal, isStacked, curve, lines, axis, showValues, showPoints, pointWidth, startAt, selected, onSelect, onStep, isInteractive } = props;
   const { slots, series } = model;
@@ -68,6 +125,40 @@ export function Cartesian(props: CartesianProps) {
   const [room, setRoom] = useState(0);
   const [scroll, setScroll] = useState(0);
   const scroller = useRef<ScrollView>(null);
+  const scrolled = useRef(0);
+  const anchored = useRef('');
+  const contentWidth = useRef(0);
+  const arriving = useRef<number | null>(null);
+  const [isHeld, setHeld] = useState(false);
+  const own = useRef<Shift | null>(null);
+  if (!own.current) own.current = createShift();
+  const shift = own.current;
+  // On iOS a page around the chart stays still only while the scroller in it moves. So below a finger that selects, the
+  // scroller goes along, and the phone itself moves the drawing back as far: `rest + on * (offset - from)`.
+  const hold = (isOn: boolean) => {
+    setHeld(isOn);
+    if (!isIOS()) return;
+    if (isOn) shift.follow((shift.heldAt = scrolled.current));
+    else if (shift.heldAt !== null) {
+      scroller.current?.scrollTo({ x: shift.heldAt, animated: false });
+      scrolled.current = shift.backTo = shift.heldAt;
+      shift.heldAt = null;
+      setTimeout(() => shift.heldAt === null && shift.rest(shift.from), 120);
+    }
+  };
+  shift.heard = (x: number) => {
+    // Below a finger that selects, nothing moves for the eye.
+    if (shift.heldAt !== null) return;
+    // The scroller is still on its way back.
+    if (shift.backTo !== null && Math.abs(shift.backTo - x) > 1) return;
+    shift.backTo = null;
+    // The plot has another width now, and the scroller goes to its place in a moment.
+    if (arriving.current !== null) return;
+    scrolled.current = x;
+    setScroll((old) => (Math.abs(old - x) > 60 || selected ? x : old));
+  };
+  const [zoom, setZoom] = useState<Zoom>({ by: 1, pinch: null, goTo: undefined });
+  const isZoomable = props.isZoomable && !isHorizontal;
   const isRTL = I18nManager.isRTL;
 
   const isScatter = series.length > 0 && series.every(({ type }) => type === 'scatter');
@@ -126,16 +217,23 @@ export function Cartesian(props: CartesianProps) {
   }, [frame, slots, bars, others, areas, isStacked, count]);
 
   // The other axis.
-  const isWide = !isHorizontal && pointWidth > 0 && room > 0 && count * pointWidth > room;
-  const width = isWide ? count * pointWidth : room;
+  const plain = isHorizontal ? room : Math.max(room, count * pointWidth);
+  // From all points at once to four of them.
+  const widest = Math.max(plain, (count * room) / 4);
+  const width = isZoomable ? clamp(plain * zoom.by, room, widest) : plain;
+  const isWide = width > room + 0.5;
+  // Always, when it may become wide: the fingers of a pinch are on it.
+  const isScroller = isWide || isZoomable;
+  const screens = Math.max(1, Math.round(width / Math.max(1, room)));
   const numbers = useMemo(() => {
     if (isHorizontal || bars.length || !model.isScaled) return null;
     const [first, last] = [slots[0].x!, slots[count - 1].x!];
     const isOwn = slots.every(({ isAuto, isDate }) => isAuto && !isDate);
     const snapped = isScatter && isOwn ? valueDomain(first, last, { zero: false, count: 4 }) : null;
     const [min, max] = snapped ? [snapped.min, snapped.max] : [first, last];
-    return { min, max, ticks: snapped?.ticks ?? (isOwn ? innerTicks(min, max, 4) : null) };
-  }, [slots, count, isHorizontal, bars.length, model.isScaled, isScatter]);
+    // A few of them are in view, also when that is only a part of the plot.
+    return { min, max, ticks: snapped && screens === 1 ? snapped.ticks : isOwn ? innerTicks(min, max, screens === 1 ? 4 : 5 * screens) : null };
+  }, [slots, count, isHorizontal, bars.length, model.isScaled, isScatter, screens]);
   const { places, step } = useMemo(() => {
     const logical = (index: number) => {
       if (isHorizontal || bars.length) return ((index + 0.5) * (isHorizontal ? inner : width)) / Math.max(1, count);
@@ -203,10 +301,11 @@ export function Cartesian(props: CartesianProps) {
     onSelect(best, undefined, isTap);
   };
 
-  const showsDots = showPoints ?? (!isWide || pointWidth >= 28 ? step >= 28 : false);
+  const showsDots = showPoints ?? step >= 28;
+  const view = !isWide ? 0 : clamp(zoom.pinch?.offset ?? scroll, 0, width - room);
   const tiles: number[] = [];
   // A drawing as wide as a year of days would not fit into the memory of a phone, so only what is near is drawn.
-  if (isWide) for (let tile = Math.max(0, Math.floor((scroll - TILE) / TILE)); tile * TILE < Math.min(width, scroll + room + TILE); tile += 1) tiles.push(tile);
+  if (isWide) for (let tile = Math.max(0, Math.floor((view - TILE) / TILE)); tile * TILE < Math.min(width, view + room + TILE); tile += 1) tiles.push(tile);
   else tiles.push(0);
 
   const zeroAt = frame.min < 0 && frame.max > 0 ? at(0) : bars.length || areas.length ? at(clamp(0, frame.min, frame.max)) : null;
@@ -217,14 +316,15 @@ export function Cartesian(props: CartesianProps) {
       <Tile
         key={tile}
         {...{ from, wide, bounds, bars, others, places, theme, curve, isHorizontal, isStacked, thick, showsDots, zeroAt, step, at, lane, top, inner, begin, across }}
-        isPart={isWide} selected={selected && bars.length ? selected.index : null} height={height - under} ticks={domain.ticks} isClipped={fixedMin != null || fixedMax != null} lines={lines}
+        isPart={isWide} selected={selected && isInView && bars.length ? selected.index : null} height={height - under} ticks={domain.ticks} isClipped={fixedMin != null || fixedMax != null} lines={lines}
       />
     );
   };
 
   const tickTexts = props.hasOwnTick ? domain.ticks.map(props.tick) : format.ticks(domain.ticks);
-  const visible: [number, number] = isWide ? [scroll, scroll + room] : [0, room];
+  const visible: [number, number] = [view, view + room];
   const chosen = selected ? series.map((one) => (selected.series && selected.series !== one.key ? null : { one, point: pointAt(one, selected.index) })).filter((hit): hit is { one: Colored; point: Point } => !!hit?.point) : [];
+  const isInView = chosen.length > 0 && (isHorizontal || (chosen[0].point[0] >= visible[0] - 1 && chosen[0].point[0] <= visible[1] + 1));
   const names = useMemo(() => (isHorizontal || !showsNames ? [] : axisNames(slots, places, width, room, size, numbers, format, startAt === 'end')), [slots, places, width, room, size, numbers, format, startAt, isHorizontal, showsNames]);
 
   /** Whether the name of a line lies on fewer points at the left end of it. */
@@ -251,8 +351,68 @@ export function Cartesian(props: CartesianProps) {
     if (x < visible[0] + 20 || x > visible[1] - 20) scroller.current?.scrollTo({ x: clamp(x - room / 2, 0, width - room), animated: false });
   };
 
+  /** The plot `next` wide, with what is at `part` of it `from` the left of the screen. */
+  const zoomed = (next: number, part: number, from: number) => {
+    const wide = clamp(next, room, widest);
+    return { by: wide / plain, offset: clamp(part * wide - from, 0, wide - room) };
+  };
+  const place = (x: number, change: { by?: number }) => {
+    arriving.current = null;
+    scrolled.current = x;
+    setScroll(x);
+    // Always another value than the last one, or a scroller that has moved since would stay where it is.
+    setZoom((old) => ({ ...old, ...change, pinch: null, goTo: { x: x + (old.goTo?.x === x ? 0.01 : 0), y: 0 }, isOdd: !old.isOdd }));
+  };
+  /** The new width and the place of the scroller belong to one picture. Otherwise the drawing jumps for a moment. */
+  const settle = ({ by, offset }: { by: number; offset: number }) => {
+    const wide = clamp(plain * by, room, widest);
+    if (isIOS() || Math.abs(wide - contentWidth.current) <= 0.5) {
+      place(offset, { by });
+      return;
+    }
+    // Android can only go where there is something, so the drawing stays moved until the scroller is that wide.
+    arriving.current = offset;
+    setZoom((old) => ({ ...old, by, pinch: { offset, container: wide } }));
+  };
+  const arrive = () => {
+    const x = arriving.current;
+    if (x === null) return;
+    // Two updates that come to the screen as one move the scroller before it is wide enough. Meanwhile nothing looks wrong.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (arriving.current === x && scroller.current) place(x, {});
+    }));
+  };
+  const pinched = useRef({ width: 0, part: 0, from: 0, now: { by: 1, offset: 0 } });
+  const pinch: Pinch = {
+    onStart: (at) => {
+      // The last zoom has not come to its place yet, and the drawing is still moved instead.
+      if (arriving.current !== null) {
+        const now = zoom.pinch?.offset ?? arriving.current;
+        arriving.current = null;
+        pinched.current = { width, part: (at - scrolled.current + now) / width, from: at - scrolled.current, now: { by: width / plain, offset: now } };
+        return;
+      }
+      const from = at - (isWide ? scrolled.current : 0);
+      pinched.current = { width, part: at / width, from, now: { by: width / plain, offset: at - from } };
+      setZoom((old) => ({ ...old, by: width / plain, pinch: { offset: at - from, container: width } }));
+    },
+    onMove: (scale, shift) => {
+      const { width: first, part, from } = pinched.current;
+      pinched.current.now = zoomed(first * scale, part, from + shift);
+      const { by, offset } = pinched.current.now;
+      setZoom((old) => ({ ...old, by, pinch: { offset, container: first } }));
+    },
+    onEnd: () => settle(pinched.current.now),
+  };
+  const press = (by: number) => settle(zoomed(width * by, (view + room / 2) / width, room / 2));
+  // A scroller that did not take its place with the new width goes there now.
+  const { goTo } = zoom;
+  useEffect(() => {
+    if (goTo) scroller.current?.scrollTo({ x: goTo.x, animated: false });
+  }, [goTo]);
+
   const plot = (
-    <View style={{ width, height, direction: 'ltr' }}>
+    <View style={{ width, height, direction: 'ltr', transform: [{ translateX: (zoom.pinch ? scrolled.current - zoom.pinch.offset : 0) - shift.resting }] }}>
       {tiles.map(drawTile)}
       {selected && !isHorizontal && !bars.length && chosen.length ? <View pointerEvents="none" style={{ ...ABSOLUTE, left: chosen[0].point[0] - 0.5, top, width: 1, height: inner, backgroundColor: theme.axis }} /> : null}
       {chosen.map(({ one, point }) => (bars.includes(one) || point[1] < top - 1 || point[1] > top + inner + 1 ? null : <View key={one.key} pointerEvents="none" style={{ ...ABSOLUTE, left: point[0] - 7, top: point[1] - 7, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: theme.background, backgroundColor: toneColor(theme, one.tones[selected!.index]) ?? one.color }} />))}
@@ -275,14 +435,14 @@ export function Cartesian(props: CartesianProps) {
       }) : null}
       {showValues ? <Values {...{ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width: room, height, tick: props.tick }} series={target} /> : null}
       {lines.map((line, index) => (line.label ? <LineName key={index} {...{ line, theme, size, isHorizontal, visible, inner, top }} isStart={isStartFree(line.value)} at={at(line.value)} text={`${line.label} ${props.tick(line.value)}`} /> : null))}
-      {isInteractive ? <Surface width={width} height={height} scrub={!isWide && !isHorizontal} onTouch={pick} testID={props.testID} /> : null}
-      {selected && chosen.length && props.tooltip ? (
+      {isInteractive ? <Surface width={width} height={height} mode={isHorizontal ? 'tap' : isWide ? 'hold' : 'slide'} onTouch={pick} onHold={hold} pinch={isZoomable ? pinch : undefined} testID={props.testID} /> : null}
+      {selected && isInView && props.tooltip ? (
         <Tooltip x={Math.max(visible[0], Math.min(isHorizontal ? room / 2 : chosen[0].point[0], visible[1]))} y={isHorizontal ? tooltipRow(places[selected.index], step, inner) : Math.min(...chosen.map(({ point }) => point[1]))} from={visible[0]} to={visible[1]} height={height - under} theme={theme}>{props.tooltip}</Tooltip>
       ) : null}
     </View>
   );
 
-  return (
+  const body = (
     <View style={{ flexDirection: 'row' }}>
       {isHorizontal && showsNames ? (
         <View style={{ maxWidth: '35%', height: inner, marginEnd: 2 }} {...HIDDEN}>
@@ -297,26 +457,53 @@ export function Cartesian(props: CartesianProps) {
         </View>
       ) : null}
       <View {...readable(isInteractive, props.label, props.value, reveal)} style={{ flex: 1, height, direction: 'ltr' }} onLayout={({ nativeEvent }) => setRoom(Math.floor(nativeEvent.layout.width))}>
-        {room > 0 && isWide ? (
-          <ScrollView
+        {room > 0 && isScroller ? (
+          <Animated.ScrollView
             ref={scroller as RefObject<ScrollView>}
             horizontal
+            scrollEnabled={isWide && (isIOS() || !isHeld) && !zoom.pinch}
+            // There is no end to run into below a finger that selects.
+            contentInset={isHeld ? { left: room, right: room } : NO_INSET}
+            decelerationRate={isHeld ? 0 : 'normal'}
+            {...(isIOS() && isZoomable ? PINCH : null)}
+            {...(goTo ? { contentOffset: goTo } : null)}
+            // Android shows a new place one frame after the rest of an update, unless the scroller is drawn anew. This does it,
+            // and both values look the same.
+            style={{ direction: 'ltr', overflow: zoom.isOdd ? 'hidden' : 'scroll' }}
             showsHorizontalScrollIndicator={false}
-            style={{ direction: 'ltr' }}
             contentContainerStyle={{ direction: 'ltr' }}
-            scrollEventThrottle={32}
-            onScroll={({ nativeEvent }) => setScroll((old) => (Math.abs(old - nativeEvent.contentOffset.x) > 60 || selected ? nativeEvent.contentOffset.x : old))}
-            onContentSizeChange={(wide) => {
+            scrollEventThrottle={isIOS() ? 1 : 32}
+            onScroll={shift.onScroll}
+            onScrollBeginDrag={() => {
+              if (shift.heldAt !== null) return;
+              shift.backTo = null;
+              shift.rest(shift.from);
+            }}
+            onMomentumScrollEnd={({ nativeEvent }: ScrollEvent) => shift.heard(nativeEvent.contentOffset.x)}
+            onContentSizeChange={(wide: number) => {
+              contentWidth.current = wide;
+              arrive();
+              // Wider by zooming: that knows where to go.
+              if (anchored.current === `${plain}|${room}`) return;
+              anchored.current = `${plain}|${room}`;
               // Reading starts at the right in Arabic and Hebrew.
               const x = (startAt === 'end') !== isRTL ? wide - room : 0;
               scroller.current?.scrollTo({ x, animated: false });
+              scrolled.current = x;
               setScroll(x);
             }}
           >
-            {plot}
-          </ScrollView>
+            <Animated.View style={{ width: zoom.pinch?.container ?? width, height, transform: [{ translateX: shift.x }] }}>{plot}</Animated.View>
+          </Animated.ScrollView>
         ) : room > 0 ? plot : null}
       </View>
+    </View>
+  );
+  if (!isZoomable) return body;
+  return (
+    <View>
+      <ZoomButtons theme={theme} labels={props.labels} onZoom={{ in: width < widest - 0.5 ? () => press(2) : undefined, out: isWide ? () => press(0.5) : undefined }} />
+      {body}
     </View>
   );
 }

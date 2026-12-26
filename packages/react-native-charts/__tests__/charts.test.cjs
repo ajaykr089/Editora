@@ -36,11 +36,19 @@ const element = (tag) =>
 const scrolled = [];
 class ScrollView extends React.Component {
   scrollTo(options) {
+    // Not the invisible one that follows a finger on iOS.
+    if (!this.props.contentInset) return;
     scrolled.push(options);
+    queueMicrotask(() => this.props.onScroll({ nativeEvent: { contentOffset: { x: options.x, y: 0 } } }));
   }
   componentDidMount() {
     // The ref is there a moment later than this.
+    this.last = this.width();
     queueMicrotask(() => this.props.onContentSizeChange?.(this.width(), 200));
+  }
+  componentDidUpdate() {
+    const wide = this.width();
+    if (wide !== this.last) this.props.onContentSizeChange?.((this.last = wide), 200);
   }
   width() {
     const [child] = React.Children.toArray(this.props.children);
@@ -53,6 +61,24 @@ class ScrollView extends React.Component {
 element.scroll = element('scroll');
 const native = {
   View: element('view'), Text: element('text'), Pressable: element('press'), ActivityIndicator: element('busy'), ScrollView,
+  Animated: {
+    View: element('view'), ScrollView,
+    Value: class {
+      constructor(value) {
+        this.now = value;
+      }
+      setValue(value) {
+        this.now = value;
+      }
+    },
+    add: (a, b) => ({ get: () => a.now + b.get() }),
+    subtract: (a, b) => ({ get: () => a.now - b.now }),
+    multiply: (a, b) => ({ get: () => a.now * b.get() }),
+    event: ([map], { listener }) => (event) => {
+      map.nativeEvent.contentOffset.x.now = event.nativeEvent.contentOffset.x;
+      listener(event);
+    },
+  },
   Platform: { OS: 'android' }, I18nManager: { isRTL: false },
   AccessibilityInfo: { isReduceMotionEnabled: () => Promise.resolve(phone.reduced), addEventListener: () => ({ remove() {} }) },
   useColorScheme: () => phone.scheme,
@@ -287,6 +313,144 @@ test('a long chart scrolls and draws only what is near', async () => {
   assert.equal(scrolled.length, 1);
 });
 
+const run = async (time) => {
+  const now = frames;
+  frames = [];
+  await act(async () => now.forEach((frame) => frame?.(time)));
+};
+/** Lets what waits for the screen happen. */
+const paint = async () => {
+  for (let turn = 0; turn < 3; turn += 1) await run(turn);
+};
+const wait = (ms) => act(async () => new Promise((done) => setTimeout(done, ms)));
+test('on a chart that scrolls, a finger that waits selects, and one that slides scrolls', async () => {
+  const picked = [];
+  await chart({ data: Array.from({ length: 100 }, (_unused, index) => index), pointWidth: 40, onPointSelect: (one) => picked.push(one?.index) });
+  const scroller = () => document.querySelector('scroll').props;
+  await act(async () => surface().onTouchStart(touch(60)));
+  await act(async () => surface().onTouchMove(touch(60, 50, [20, 0])));
+  await wait(280);
+  await act(async () => surface().onTouchEnd(touch(80)));
+  assert.deepEqual([picked, scroller().scrollEnabled], [[], true]);
+  await act(async () => surface().onTouchStart(touch(60)));
+  await wait(280);
+  assert.equal(scroller().scrollEnabled, false);
+  assert.equal(surface().onMoveShouldSetResponder(touch(61)), true);
+  for (const x of [100, 140]) await act(async () => surface().onTouchMove(touch(x)));
+  await act(async () => surface().onTouchEnd(touch(140)));
+  assert.deepEqual([picked, scroller().scrollEnabled], [[1, 2, 3], true]);
+  // The finger that let go was not a tap: the last one stays selected.
+  assert.equal(spoken(), '4: 3');
+  // The scroller takes the finger while it waits.
+  await act(async () => surface().onTouchStart(touch(300)));
+  await act(async () => surface().onTouchCancel());
+  await wait(280);
+  assert.equal(picked.length, 3);
+});
+
+test('on iOS the scroller below a finger that selects is not heard, also not on its way back', async () => {
+  native.Platform.OS = 'ios';
+  await chart({ data: Array.from({ length: 200 }, (_unused, index) => index), pointWidth: 40 });
+  const scroller = () => document.querySelector('scroll').props;
+  const go = (x) => act(async () => scroller().onScroll({ nativeEvent: { contentOffset: { x, y: 0 } } }));
+  const first = () => texts()[5];
+  await go(4000);
+  const before = texts();
+  await act(async () => surface().onTouchStart(touch(4100)));
+  await wait(280);
+  assert.ok(scroller().scrollEnabled && scroller().contentInset.left === 340);
+  await go(3000);
+  scrolled.length = 0;
+  await act(async () => {
+    surface().onTouchEnd(touch(4100));
+    // One that was sent before the scroller was told to go back.
+    scroller().onScroll({ nativeEvent: { contentOffset: { x: 2900, y: 0 } } });
+  });
+  assert.deepEqual(scrolled, [{ x: 4000, animated: false }]);
+  assert.equal(first(), before[5]);
+  await go(4000);
+  assert.ok(texts().includes('102'), 'the tooltip');
+  await go(1000);
+  assert.notEqual(first(), before[5]);
+  // The selected point has left, and its tooltip with it.
+  assert.ok(spoken() && !texts().includes('102'));
+});
+
+test('a wider plot of numbers has more of them on its axis', async () => {
+  const names = () => texts().filter((text) => /^[\d.]+$/.test(text));
+  await chart({ type: 'scatter', axis: 'x', zoomable: true, data: Array.from({ length: 60 }, (_unused, index) => ({ x: (index * 53) % 97, value: index })) });
+  assert.deepEqual(names(), ['0', '25', '50', '75', '100']);
+  await act(async () => all('press').find((node) => node.props.accessibilityLabel === 'Zoom in').props.onPress());
+  await paint();
+  assert.deepEqual(names(), ['0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100']);
+});
+
+const two = (a, b) => ({ nativeEvent: { ...touch(b).nativeEvent, touches: [touch(a).nativeEvent, touch(b).nativeEvent] } });
+const plotWidth = () => flat(document.querySelector('scroll').firstChild.props.style).width;
+for (const OS of ['android', 'ios'])
+  test(`two fingers zoom around their middle on ${OS}`, async () => {
+    native.Platform.OS = OS;
+    const picked = [];
+    await chart({ data: Array.from({ length: 101 }, (_unused, index) => index), zoomable: true, onPointSelect: (one) => picked.push(one) });
+    assert.equal(plotWidth(), 340);
+    const on = () => (document.querySelector('[data-id="c"] scroll view') ?? document.querySelector('[data-id="c"]')).props;
+    const from = OS === 'ios' ? 340 : 0;
+    const fingers = (a, b) => ({ nativeEvent: { ...two(a, b).nativeEvent, locationX: b + from } });
+    scrolled.length = 0;
+    await act(async () => on().onTouchStart({ nativeEvent: { ...touch(120).nativeEvent, locationX: 120 + from } }));
+    // The phone asks who takes the fingers before it says that there is a second one.
+    assert.equal(surface().onStartShouldSetResponder(fingers(120, 220)), true);
+    await act(async () => surface().onResponderGrant(fingers(120, 220)));
+    await act(async () => on().onTouchStart(fingers(120, 220)));
+    await act(async () => on().onTouchMove(fingers(70, 270)));
+    await act(async () => on().onTouchMove(fingers(20, 320)));
+    // Until the fingers are up the scroller has its old size, and the drawing moves.
+    assert.equal(plotWidth(), 340);
+    assert.deepEqual(scrolled, []);
+    await act(async () => on().onTouchEnd({ nativeEvent: { ...touch(320).nativeEvent, touches: [touch(20).nativeEvent] } }));
+    await act(async () => on().onTouchEnd({ nativeEvent: { ...touch(20).nativeEvent, touches: [] } }));
+    await paint();
+    assert.equal(plotWidth(), 1020);
+    assert.deepEqual(scrolled.pop(), { x: 340, animated: false });
+    assert.deepEqual(picked, []);
+    assert.equal(document.querySelector('scroll').props.scrollEnabled, true);
+    // Now the scroller alone says what is shown.
+    const moved = (node) => flat(node.props.style).transform[0].translateX;
+    const drawing = document.querySelector('scroll').firstChild;
+    assert.equal(moved(drawing).get() + moved(drawing.firstChild), 0);
+    // The middle of the data is still in the middle.
+    await act(async () => surface().onTouchStart(touch(510)));
+    await act(async () => surface().onTouchEnd(touch(510)));
+    assert.equal(picked[0].index, 50);
+  });
+
+test('buttons zoom from everything to four points, and back', async () => {
+  await chart({ data: Array.from({ length: 80 }, (_unused, index) => index), zoomable: true });
+  const button = (name) => all('press').find((node) => node.props.accessibilityLabel === name).props;
+  assert.equal(button('Zoom out').disabled, true);
+  const widths = [];
+  while (!button('Zoom in').disabled) {
+    await act(async () => button('Zoom in').onPress());
+    await paint();
+    widths.push(plotWidth());
+  }
+  assert.deepEqual(widths, [680, 1360, 2720, 5440, 6800]);
+  while (!button('Zoom out').disabled) {
+    await act(async () => button('Zoom out').onPress());
+    await paint();
+  }
+  assert.equal(plotWidth(), 340);
+  assert.equal(document.querySelector('scroll').props.scrollEnabled, false);
+  // A chart that scrolls can also show everything.
+  await chart({ key: 2, data: Array.from({ length: 80 }, (_unused, index) => index), pointWidth: 20, zoomable: true });
+  for (let turn = 0; turn < 3; turn += 1) await act(async () => button('Zoom out').onPress?.());
+  assert.equal(plotWidth(), 340);
+  for (const other of [{ type: 'pie' }, { type: 'bar', horizontal: true }, { interactive: false }]) {
+    await chart({ key: JSON.stringify(other), data: MONTHS, zoomable: true, ...other });
+    assert.ok(!byLabel('Zoom in'));
+  }
+});
+
 test('from right to left the first point is on the right', async () => {
   native.I18nManager.isRTL = true;
   await chart({ data: MONTHS });
@@ -383,11 +547,6 @@ test('the selected point stays selected when others come in before it', async ()
   assert.equal(spoken(), undefined);
 });
 
-const run = async (time) => {
-  const now = frames;
-  frames = [];
-  await act(async () => now.forEach((frame) => frame?.(time)));
-};
 test('new numbers move, and the same numbers in a new array do not', async () => {
   // Whether the phone wants less motion is asked once for all charts, and this file answered yes.
   const file = Object.keys(require.cache).filter((name) => name.includes(join('react-native-charts', 'dist')));
@@ -453,7 +612,7 @@ test('any data with any settings gives a drawing without wrong numbers', async (
     const series = Array.from({ length: Math.floor(random() * 4) }, (_unused, index) => ({ name: one(['a', 'b', `s${index}`]), type: random() < 0.3 ? one(['line', 'area', 'bar', 'scatter', 'step']) : undefined, data: Array.from({ length: one([0, 1, 2, 5, 40]) }, (_no, at) => point(style)(at)) }));
     const props = {
       key: random() < 0.3 ? 'same' : turn, type, series, stacked: random() < 0.4, horizontal: random() < 0.2, curve: one(['linear', 'smooth']), showValues: random() < 0.5, showTable: random() < 0.2, showSummary: random() < 0.3, pointWidth: one([undefined, 30, 200]),
-      height: one([undefined, 60, 300]), domain: one([undefined, undefined, { min: 0 }, { max: 5 }, { min: 3, max: 3 }, { min: -10, max: 10 }]), referenceLines: random() < 0.2 ? [{ value: 12, label: 'Goal' }] : undefined, axis: one(['both', 'x', 'y', 'none']), selectedIndex: one([undefined, undefined, 0, 3]), startAt: one(['start', 'end']),
+      height: one([undefined, 60, 300]), domain: one([undefined, undefined, { min: 0 }, { max: 5 }, { min: 3, max: 3 }, { min: -10, max: 10 }]), referenceLines: random() < 0.2 ? [{ value: 12, label: 'Goal' }] : undefined, axis: one(['both', 'x', 'y', 'none']), selectedIndex: one([undefined, undefined, 0, 3]), startAt: one(['start', 'end']), zoomable: random() < 0.4,
     };
     const why = `turn ${turn} of seed ${process.env.SEED ?? 7}: ${JSON.stringify(props)}`;
     await chart(props);
@@ -475,6 +634,10 @@ test('any data with any settings gives a drawing without wrong numbers', async (
         inside.onTouchStart(at);
         inside.onTouchEnd(at);
       });
+      check();
+      const zoom = byLabel(one(['Zoom in', 'Zoom out']));
+      if (zoom && !zoom.props.disabled) await act(async () => zoom.props.onPress());
+      if (random() < 0.5) await paint();
       check();
     }
   }

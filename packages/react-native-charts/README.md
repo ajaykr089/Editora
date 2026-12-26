@@ -6,6 +6,7 @@ Charts for React Native and Expo, drawn with `react-native-svg`. They take the s
 - Bars side by side, on each other (`stacked`) or lying down (`horizontal`), and bars with lines in one chart
 - Touch: tap, or slide along the chart, for a tooltip with all series. The page around it still scrolls up and down
 - Long data: a chart with thousands of points can scroll sideways, and draws only what is near
+- Zoom: with two fingers, or with buttons for everyone who can't pinch
 - Round axis values, missing values, uneven dates, goal lines, short numbers (`$20K`)
 - New data moves into place; with less motion set on the phone, it does not
 - Screen readers hear a summary and go from point to point. There is a table for everyone else
@@ -91,13 +92,13 @@ All series share one axis. For two measures of different size, use two charts.
 
 ## Dates, and long data
 
-With `x`, points stand where they belong, also when days are missing. When there are more points than fit, `pointWidth` makes the chart scroll.
+With `x`, points stand where they belong, also when days are missing. When there are more points than fit, `pointWidth` makes the chart scroll. With `zoomable`, two fingers or the + and − buttons show less of the data in more detail.
 
 ```tsx
 import { Chart } from '@editora/react-native-charts';
 
 export function Weight({ entries }: { entries: { day: Date; kilos: number }[] }) {
-  return <Chart title="Weight" valueSuffix=" kg" pointWidth={16} startAt="end" data={entries.map(({ day, kilos }) => ({ x: day, value: kilos }))} />;
+  return <Chart title="Weight" valueSuffix=" kg" pointWidth={16} startAt="end" zoomable data={entries.map(({ day, kilos }) => ({ x: day, value: kilos }))} />;
 }
 ```
 
@@ -178,17 +179,18 @@ export const Sales = ({ values }: { values: number[] }) => (
 | `showLegend`, `showSummary`, `showTable` | Names; total, average, highest and change of the first series; all numbers as a table |
 | `maxSlices`, `renderCenter` | For pies and donuts |
 | `valuePrefix`, `valueSuffix`, `locale`, `formatValue` | How numbers are written |
+| `zoomable` | Zoom along the points, from all of them at once to about four. Not for horizontal bars, pies, donuts and radar |
 | `interactive`, `onPointSelect`, `selectedIndex` | `onPointSelect` gets `{ index, label, x, value, series, values, share }`, or `null` when nothing is selected. With `selectedIndex` the app keeps the selection |
 | `renderTooltip` | See above |
 | `animated` | Default `true` |
 | `loading`, `error`, `empty` | While loading, what is shown stays, but paler. `error` and `empty` are shown instead of the chart |
-| `mode`, `theme`, `labels` | `labels` translates `total`, `average`, `highest`, `change`, `other`, `loading`, `empty`, `noValue`, `point`, `chart`, `summary` and `range` |
+| `mode`, `theme`, `labels` | `labels` translates `total`, `average`, `highest`, `change`, `other`, `loading`, `empty`, `noValue`, `point`, `chart`, `summary`, `range`, `zoomIn` and `zoomOut` |
 | `accessibilityLabel`, `style`, `testID` | |
 
 ## Good to know
 
 - For a screen reader, the plot is one adjustable element: swiping up and down goes from point to point.
-- A chart that scrolls sideways selects by tap only, as sliding scrolls it. There is no zoom by pinching.
+- On a chart that scrolls sideways a slide scrolls it. To slide along its values, hold the finger still for a moment first.
 - Up to about 600 values move when they change; more change at once.
 - The web is not supported here: use `Chart` from `@editora/ui-react`.
 

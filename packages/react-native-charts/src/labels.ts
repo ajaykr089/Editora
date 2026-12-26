@@ -16,6 +16,9 @@ export interface ChartLabels {
   noValue: string;
   /** Head of the first column of the table. */
   point: string;
+  /** The buttons of a chart with `zoomable`. */
+  zoomIn: string;
+  zoomOut: string;
 }
 export const LABELS: ChartLabels = {
   summary: '{name}: {count} values from {low} to {high}',
@@ -30,5 +33,7 @@ export const LABELS: ChartLabels = {
   empty: 'No data',
   noValue: 'No value',
   point: 'Label',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
 };
 export const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, name) => String(values[name] ?? all));

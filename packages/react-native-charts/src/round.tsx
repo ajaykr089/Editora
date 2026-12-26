@@ -9,6 +9,7 @@ import { niceStep } from './scale';
 import { polygonPath, radarPoint, slicePath } from './shapes';
 import { readable, Surface } from './surface';
 
+const NOTHING = () => undefined;
 const FULL = Math.PI * 2;
 const COVER = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' } as const;
 
@@ -96,7 +97,7 @@ export function Pie({ slices, total, isDonut, center, id, height = 220, theme, i
         </Svg>
       </View>
       {isDonut ? <View pointerEvents="none" style={{ ...COVER, paddingHorizontal: left + middle - inner * 0.8 }}>{center}</View> : null}
-      {isInteractive ? <Surface width={room} height={height} scrub={false} onTouch={pick} testID={testID} /> : null}
+      {isInteractive ? <Surface width={room} height={height} mode="tap" onHold={NOTHING} onTouch={pick} testID={testID} /> : null}
       {chosen && tooltip ? <Tooltip x={left + middle + Math.sin(chosen.middle) * ((inner + outer) / 2)} y={top + middle - Math.cos(chosen.middle) * ((inner + outer) / 2)} from={0} to={room} height={height} theme={theme}>{tooltip}</Tooltip> : null}
     </>,
     height
@@ -158,7 +159,7 @@ export function Radar({ model, id, height = 260, theme, size, format, isAnimated
         );
       })}
       <View pointerEvents="none" style={{ position: 'absolute', left: cx + 3, top: cy - radius - size.line / 2 + 6 }}><Words theme={theme} size={size} muted accessible={false} style={{ fontSize: 9 }}>{format.ticks([0, end])[1]}</Words></View>
-      {isInteractive ? <Surface width={room} height={height} scrub={false} onTouch={pick} testID={testID} /> : null}
+      {isInteractive ? <Surface width={room} height={height} mode="tap" onHold={NOTHING} onTouch={pick} testID={testID} /> : null}
       {selected && corners.length && tooltip ? <Tooltip x={cx - middle + corners[0][0]} y={cy - middle + Math.min(...corners.map(([, y]) => y))} from={0} to={room} height={height} theme={theme}>{tooltip}</Tooltip> : null}
     </>,
     height

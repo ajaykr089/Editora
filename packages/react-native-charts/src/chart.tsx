@@ -37,6 +37,8 @@ export interface ChartProps {
   showPoints?: boolean;
   /** Least width of a point. When not all fit, the chart scrolls sideways. */
   pointWidth?: number;
+  /** Two fingers, or two buttons above the plot, show fewer points in more detail. Not for horizontal bars and round charts. */
+  zoomable?: boolean;
   /** Where a chart that scrolls begins. */
   startAt?: 'start' | 'end';
   /** Default: with more than one series, and for pies and donuts. */
@@ -206,7 +208,7 @@ export function Chart(props: ChartProps) {
   ) : (
     <Cartesian
       {...plotProps} isHorizontal={horizontal} isStacked={stacked} curve={curve} domain={props.domain} lines={referenceLines} axis={props.axis ?? 'both'} showValues={!!props.showValues} showPoints={props.showPoints}
-      pointWidth={props.pointWidth ?? 0} startAt={props.startAt ?? 'start'} tick={toText} hasOwnTick={!!formatValue}
+      pointWidth={props.pointWidth ?? 0} startAt={props.startAt ?? 'start'} tick={toText} hasOwnTick={!!formatValue} isZoomable={!!props.zoomable && interactive && !horizontal} labels={labels}
     />
   );
   const placeholder = (text: ReactNode, busy = false) => (

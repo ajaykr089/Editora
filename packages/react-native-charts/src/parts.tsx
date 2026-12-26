@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import type { ChartLabels } from './labels';
 import type { ChartTheme, TextSize } from './theme';
 
 export interface PartProps {
@@ -26,6 +27,20 @@ export function Mark({ kind, color }: { kind: Key; color: string }) {
   if (kind === 'line') return <View style={{ width: 12, height: 3, borderRadius: 2, backgroundColor: color }} />;
   if (kind === 'dashed') return <View style={{ width: 12, height: 3, flexDirection: 'row', justifyContent: 'space-between' }}>{[0, 1].map((one) => <View key={one} style={{ width: 5, borderRadius: 2, backgroundColor: color }} />)}</View>;
   return <View style={{ width: 10, height: 10, borderRadius: kind === 'dot' ? 5 : 3, backgroundColor: color }} />;
+}
+
+/** Zooming without two fingers. */
+export function ZoomButtons({ theme, labels, onZoom }: { theme: ChartTheme; labels: ChartLabels; onZoom: { in?: () => void; out?: () => void } }) {
+  const button = (label: string, onPress: (() => void) | undefined, isPlus: boolean) => (
+    <Pressable
+      onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }} hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      style={{ width: 36, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: theme.border, opacity: onPress ? 1 : 0.4 }}
+    >
+      <View style={{ width: 12, height: 2, borderRadius: 1, backgroundColor: theme.text }} />
+      {isPlus ? <View style={{ position: 'absolute', width: 2, height: 12, borderRadius: 1, backgroundColor: theme.text }} /> : null}
+    </Pressable>
+  );
+  return <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginBottom: 8 }}>{button(labels.zoomOut, onZoom.out, false)}{button(labels.zoomIn, onZoom.in, true)}</View>;
 }
 
 export interface LegendItem {
