@@ -36,7 +36,7 @@ export const NOTES: Note[] = [
     html: `<h1>Team trip to Lisbon</h1>
 <p>We was in Lisbon for <strong>three day</strong> and met the new team. Thanks to <span class="rte-mention" data-mention-id="4">@Ana Lee</span> for organise everything!</p>
 <h2>What we agreed</h2>
-<ul data-type="checklist"><li data-checked="true">Move the office to <a href="https://example.com">the river</a></li><li data-checked="false">Hire two designer until May</li></ul>
+<ul data-type="checklist"><li data-type="checklist-item" data-checked="true">Move the office to <a href="https://example.com">the river</a></li><li data-type="checklist-item" data-checked="false">Hire two designer until May</li></ul>
 <table><tbody><tr><th>Day</th><th>Plan</th></tr><tr><td>Monday</td><td>Workshop</td></tr><tr><td>Tuesday</td><td>Customer visits</td></tr></tbody></table>
 <blockquote><p>The best meeting was the one on the boat.</p></blockquote>`,
   },
