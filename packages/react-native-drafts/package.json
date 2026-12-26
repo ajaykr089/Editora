@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-drafts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Drafts and offline sending for React Native and Expo: saves while people write, restores after a crash, finds conflicts, and queues requests and uploads until there is a connection. No other dependencies.",
   "keywords": [
     "editora",

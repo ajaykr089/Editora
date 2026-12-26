@@ -1,5 +1,11 @@
 # @editora/react-native-viewer
 
+## 0.2.0
+
+### Minor Changes
+
+- 2b2336c: Blocks that did not change are not drawn again when the ones after them do. `blocksToText`, `textDirection`, `safeLink` and `safeSource` are exported, for readers of other formats.
+
 ## 0.1.2
 
 ### Patch Changes
