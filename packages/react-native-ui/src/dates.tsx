@@ -4,6 +4,7 @@ import { Button, IconButton } from './Button';
 import { useUI } from './context';
 import { dateOf, digits, firstWeekday, format, monthLength, monthStart, nextMonth, parseDay, parseTime, previousMonth, shift, today, toISO, toTime, yearsAround } from './date';
 import { Field, Trigger, type FieldProps } from './Field';
+import type { FieldLook } from './frame';
 import { Chevron } from './marks';
 import { Sheet } from './overlays';
 import { Text } from './Text';
@@ -158,7 +159,7 @@ export function Calendar({ value, onChange, min, max, isDisabled, style }: Calen
   );
 }
 
-interface PickerProps extends FieldProps, Range {
+interface PickerProps extends FieldProps, FieldLook, Range {
   /** Needed: it is also the title of the sheet. */
   label: string;
   value: string | null | undefined;

@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { submitImplicitly } from '../primitives/implicit-submit';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
@@ -54,7 +55,7 @@ const style = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    /* The text colour, like the select, textarea and date picker labels (it was the muted grey). */
+    ${/* The text colour, like the select, textarea and date picker labels (it was the muted grey). */ ''}
     color: var(--ui-number-field-color);
     font: 600 13px/1.35 var(--ui-font-family, "IBM Plex Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     letter-spacing: 0.01em;
@@ -154,8 +155,8 @@ const style = `
     min-block-size: calc(var(--ui-number-field-min-height) - 2px);
     margin: 0;
     outline: none;
-    /* Start-aligned like every other field, so a prefix ("$") and the number read together;
-       --ui-number-field-align: right lines numbers up in a column of fields. */
+    ${/* Start-aligned like every other field, so a prefix ("$") and the number read together;
+       --ui-number-field-align: right lines numbers up in a column of fields. */ ''}
     text-align: var(--ui-number-field-align, start);
   }
 
@@ -163,8 +164,8 @@ const style = `
     color: var(--ui-number-field-placeholder);
   }
 
-  /* Side by side, not stacked: stacked, each button was about 20px tall (under the 24px target size of
-     WCAG 2.5.8). Each one is now at least 24px wide and as tall as the field. */
+  ${/* Side by side, not stacked: stacked, each button was about 20px tall (under the 24px target size of
+     WCAG 2.5.8). Each one is now at least 24px wide and as tall as the field. */ ''}
   .steppers {
     flex: 0 0 auto;
     display: grid;
@@ -259,6 +260,16 @@ const style = `
     pointer-events: none;
   }
 
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-number-field-border-color: ${color};`,
+    text: 'var(--ui-number-field-color)',
+    accent: 'var(--ui-color-primary, #2563eb)',
+    danger: 'var(--ui-number-field-danger)',
+    focus: 'var(--ui-number-field-focus)',
+    invalidHost: ['[invalid]', '[data-internal-invalid]']
+  })}
+
   :host([invalid]),
   :host([data-internal-invalid]) {
     --ui-number-field-border-color: color-mix(in srgb, var(--ui-number-field-danger) 62%, transparent);
@@ -305,11 +316,6 @@ const style = `
 
   :host([variant="surface"]) {
     --ui-number-field-bg: var(--ui-color-surface-alt, var(--ui-surface-alt, #f8fafc));
-  }
-
-  :host([variant="soft"]) {
-    --ui-number-field-bg: color-mix(in srgb, var(--ui-color-primary, #2563eb) 8%, var(--ui-color-surface, #ffffff));
-    --ui-number-field-border-color: color-mix(in srgb, var(--ui-color-primary, #2563eb) 28%, var(--ui-color-border, #cbd5e1));
   }
 
   :host([variant="contrast"]) {
@@ -468,7 +474,8 @@ export class UINumberField extends ElementBase {
       'description',
       'data-error',
       'size',
-      'variant'
+      'variant',
+      'shape'
     ];
   }
 
@@ -575,6 +582,7 @@ export class UINumberField extends ElementBase {
       name === 'inputmode' ||
       name === 'size' ||
       name === 'variant' ||
+      name === 'shape' ||
       name === 'invalid' ||
       name === 'aria-label' ||
       name === 'aria-description' ||

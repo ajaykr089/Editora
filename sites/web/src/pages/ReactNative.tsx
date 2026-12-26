@@ -8,44 +8,51 @@ import { CopyCommand } from "../shell/CopyCommand";
 import { ArrowRight } from "../shell/icons";
 import "../react-native-page/react-native-page.css";
 
-/** A screenshot of a phone. The light one shows on the light site and the dark one on the dark site. */
-function Phone({ shot, alt, eager }: { shot: string; alt: string; eager?: boolean }) {
+/** An iPhone in front of an Android phone, both drawn with their outline on a see-through background. */
+function Phones({ shot, alt, eager }: { shot: string; alt: string; eager?: boolean }) {
   return (
-    <div className="rn-phone">
-      {(["light", "dark"] as const).map((mode) => (
-        <img
-          key={mode}
-          className={`rn-shot-${mode}`}
-          src={`/react-native/${shot}-${mode}.webp`}
-          alt={alt}
-          width={600}
-          height={1300}
-          loading={eager ? undefined : "lazy"}
-          decoding="async"
-        />
-      ))}
-    </div>
+    <img
+      className="rn-phones"
+      src={`/react-native/${shot}.webp`}
+      alt={alt}
+      width={1064}
+      height={1204}
+      loading={eager ? undefined : "lazy"}
+      decoding="async"
+    />
   );
 }
 
 /** The editor in use. People who asked their device for less motion get a still picture. */
-function EditorInUse({ eager }: { eager?: boolean }) {
+function EditorInUse() {
   return (
-    <div className="rn-phone">
-      <picture>
-        <source media="(prefers-reduced-motion: reduce)" srcSet="/react-native/editor.webp" />
-        <img
-          src="/react-native/editor.gif"
-          alt="Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box"
-          width={360}
-          height={780}
-          loading={eager ? undefined : "lazy"}
-          decoding="async"
-        />
-      </picture>
-    </div>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcSet="/react-native/editor.webp" />
+      <img
+        className="rn-film"
+        src="/react-native/editor.gif"
+        alt="The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own"
+        width={720}
+        height={800}
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
   );
 }
+
+/** What the toolbar turns into, one picture for each. */
+const tools: { shot: string; title: string; body: string }[] = [
+  { shot: "photo", title: "Photos", body: "Resize, replace, comment, caption, delete" },
+  { shot: "crop", title: "Crop and rotate", body: "Drag the corners, turn or mirror the picture" },
+  { shot: "table", title: "Tables", body: "Drag to resize, add and delete rows and columns" },
+  { shot: "colors", title: "Colors", body: "Text color and highlight, or your own set" },
+  { shot: "mention", title: "Mentions", body: "Type @ and choose a person" },
+  { shot: "comment", title: "Comments", body: "Reply, edit and resolve on the text" },
+  { shot: "review", title: "Suggested changes", body: "See who changed what, then accept or reject" },
+  { shot: "custom", title: "Your own toolbar", body: "Choose the buttons, add yours, set the colors" },
+  { shot: "dark", title: "Dark mode", body: "Follows the phone, or your setting" },
+];
 
 type Pack = {
   id: string;
@@ -57,6 +64,7 @@ type Pack = {
   code: string;
   docsLabel: string;
   art: React.ReactNode;
+  extra?: React.ReactNode;
 };
 
 const packs: Pack[] = [
@@ -88,7 +96,7 @@ const packs: Pack[] = [
     file: "Post.tsx",
     code: viewerCode,
     docsLabel: "Viewer docs",
-    art: <Phone shot="note" alt="A note with headings, a mention, a checklist, a table and a quote, drawn by the viewer" />,
+    art: <Phones shot="note" alt="A note with a checklist, a table and a quote: light on an iPhone, dark on an Android phone" />,
   },
   {
     id: "ai-review",
@@ -103,7 +111,7 @@ const packs: Pack[] = [
     file: "Improve.tsx",
     code: reviewCode,
     docsLabel: "AI review docs",
-    art: <Phone shot="review" alt="The review screen: four corrected words marked in the text, with buttons to accept or reject the current one" />,
+    art: <Phones shot="review" alt="The review screen: four corrected words marked in the text, with buttons to accept or reject the current one" />,
   },
   {
     id: "documents",
@@ -118,7 +126,7 @@ const packs: Pack[] = [
     file: "files.ts",
     code: documentsCode,
     docsLabel: "Documents docs",
-    art: <Phone shot="share" alt="A sheet with the choices PDF, Word and Markdown over a note" />,
+    art: <Phones shot="share" alt="A sheet with the choices PDF, Word and Markdown, and the share sheet of an iPhone with the finished PDF" />,
   },
   {
     id: "ui",
@@ -133,7 +141,7 @@ const packs: Pack[] = [
     file: "App.tsx",
     code: uiCode,
     docsLabel: "UI kit docs",
-    art: <Phone shot="form" alt="A form with a text field, a switch, date and time fields, a list of guests and buttons" />,
+    art: <Phones shot="form" alt="A form with a text field, a choice of rooms, a date, a checkbox, a switch and a button, and its calendar" />,
   },
   {
     id: "icons",
@@ -149,6 +157,9 @@ const packs: Pack[] = [
     code: iconsCode,
     docsLabel: "Icons docs",
     art: (
+      <Phones shot="icons" alt="The icons on two phones: solid in blue and in red" />
+    ),
+    extra: (
       <ul className="rn-icons" aria-label="Some of the icons">
         {iconArt.map(([name, svg]) => (
           <li key={name}>
@@ -192,28 +203,48 @@ export default function ReactNative() {
           </nav>
         </div>
         <div className="rn-stage">
-          <Phone eager shot="review" alt="The AI review screen with corrections marked in a note" />
-          <EditorInUse eager />
+          <Phones eager shot="hero" alt="A note with a photo and its toolbar on an iPhone, and a checklist with the keyboard open on an Android phone" />
         </div>
       </div>
 
       {packs.map((p) => (
         <section key={p.id} id={p.id} className="rn-pack" aria-labelledby={`${p.id}-title`}>
-          <div className="rn-art">{p.art}</div>
-          <div className="rn-copy">
-            <h2 id={`${p.id}-title`}>{p.title}</h2>
-            <p>{p.body}</p>
-            <ul className="rn-points">
-              {p.points.map((point) => (
-                <li key={point}>{point}</li>
+          <div className="rn-main">
+            <div className="rn-art">{p.art}</div>
+            <div className="rn-copy">
+              <h2 id={`${p.id}-title`}>{p.title}</h2>
+              <p>{p.body}</p>
+              <ul className="rn-points">
+                {p.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+              {p.extra}
+              <CopyCommand command={p.command} />
+              <CodeView filename={p.file} code={p.code} />
+              <a className="text-link" href={docs(`react-native/${p.id}`)}>
+                {p.docsLabel} <ArrowRight />
+              </a>
+            </div>
+          </div>
+          {p.id === "editor" ? (
+            <ul className="rn-tools" aria-label="The tools of the editor">
+              {tools.map((t) => (
+                <li key={t.shot}>
+                  <img
+                    src={`/react-native/editor-${t.shot}.webp`}
+                    alt={`${t.title} on an iPhone and an Android phone`}
+                    width={1000}
+                    height={960}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <h3>{t.title}</h3>
+                  <p>{t.body}</p>
+                </li>
               ))}
             </ul>
-            <CopyCommand command={p.command} />
-            <CodeView filename={p.file} code={p.code} />
-            <a className="text-link" href={docs(`react-native/${p.id}`)}>
-              {p.docsLabel} <ArrowRight />
-            </a>
-          </div>
+          ) : null}
         </section>
       ))}
 

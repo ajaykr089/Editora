@@ -3,7 +3,7 @@
 Shows what the [Editora](https://editorakit.dev/) editor saved in a React Native or Expo app, as native text and views. There is no WebView, and no editor in the bundle.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/viewer.gif" width="300" alt="Reading a note on the phone: scrolling past a checklist, a table and code, then switching to the dark theme">
+  <img src="https://docs.editorakit.dev/img/react-native/viewer.gif" width="640" alt="A note on an iPhone and an Android phone: headings, a checklist, a table, a quote and code, then the dark theme">
 </p>
 
 - Everything people write: headings, nested lists, checklists, quotes, tables with merged cells, pictures, galleries, code, formulas, mentions and footnotes
@@ -265,6 +265,7 @@ export function notificationFor(post: { title: string; html: string }) {
 
 ## Goes well with
 
+- [`@editora/react-native-markdown`](https://www.npmjs.com/package/@editora/react-native-markdown): Markdown in the same look, also while an AI is writing it
 - [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
 - [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
 - [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one

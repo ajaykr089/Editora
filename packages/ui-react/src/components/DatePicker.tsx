@@ -34,9 +34,10 @@ export type DatePickerProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange'
   translations?: Record<string, string> | string;
   weekStart?: 0 | 1 | 6;
   size?: 'sm' | 'md' | 'lg';
-  shape?: 'default' | 'square' | 'soft';
+  shape?: 'default' | 'square' | 'soft' | 'pill';
   bare?: boolean;
-  variant?: 'default' | 'contrast';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'outlined' | 'filled' | 'underlined' | 'soft' | 'contrast';
   state?: DatePickerState;
   placeholder?: string;
   label?: string;

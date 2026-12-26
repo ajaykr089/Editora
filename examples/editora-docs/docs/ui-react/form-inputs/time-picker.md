@@ -34,3 +34,7 @@ function TimePickerDemo() {
 
 - Use `seconds` and `stepSeconds` when the picker needs second-level precision.
 - `format="12h"` switches the visible time format while preserving a serialized value.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

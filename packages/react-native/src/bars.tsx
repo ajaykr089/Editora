@@ -739,6 +739,9 @@ export interface TableLabels {
   widenColumnShort: string;
   headerColumnShort: string;
   deleteColumnShort: string;
+  /** These two are in the group of the cell where the screen is too narrow for them beside the groups. */
+  previousCellShort: string;
+  nextCellShort: string;
   mergeRightShort: string;
   mergeDownShort: string;
   splitCellShort: string;
@@ -785,6 +788,8 @@ const TABLE_LABELS: TableLabels = {
   widenColumnShort: 'Wider',
   headerColumnShort: 'Header',
   deleteColumnShort: 'Delete',
+  previousCellShort: 'Previous',
+  nextCellShort: 'Next',
   mergeRightShort: 'Merge right',
   mergeDownShort: 'Merge down',
   splitCellShort: 'Split',
@@ -846,7 +851,11 @@ const TABLE_GROUPS = {
   table: ['fitTable', 'resetTableSize', 'deleteTable'],
 } as const;
 type TableGroup = keyof typeof TABLE_GROUPS;
-type TableTool = (typeof TABLE_GROUPS)[TableGroup][number];
+type TableTool = (typeof TABLE_GROUPS)[TableGroup][number] | 'previousCell' | 'nextCell';
+/** The buttons for the cell before and the next one, and the space at the sides of the bar. */
+const CELL_BUTTONS = 2 * 44 + 8;
+/** As it was last time, so that a bar that opens again does not change before one's eyes. */
+let wasNarrow = false;
 /** No column gets narrower, in the page. */
 const NARROWEST_COLUMN = 48;
 
@@ -861,25 +870,37 @@ function TableBar({ editor, table, colors, labels, group, onGroup, onText, onHid
 }) {
   const text = { ...TOOLBAR_LABELS, ...TABLE_LABELS, ...labels };
   const groups: Record<TableGroup, string> = { row: text.rowTools, column: text.columnTools, cell: text.cellTools, table: text.table };
+  const [width, setWidth] = useState({ bar: 0, text: 0, groups: 0 });
+  const measure = (part: keyof typeof width) => (value: number) => setWidth((all) => (all[part] === value ? all : { ...all, [part]: value }));
+  // All groups are to be seen: the buttons beside them go into the group of the cell when there is no room.
+  if (width.bar && width.text && width.groups) wasNarrow = width.groups + width.text + CELL_BUTTONS > width.bar + 1;
+  const isNarrow = wasNarrow;
   const disabled: Partial<Record<TableTool, boolean>> = {
+    previousCell: table.row === 1 && table.column === 1,
     mergeRight: !table.canMergeRight,
     mergeDown: !table.canMergeDown,
     splitCell: !table.canSplit,
     narrowColumn: table.columnWidth !== null && table.columnWidth <= NARROWEST_COLUMN,
     resetTableSize: !table.sized,
   };
-  const tools: readonly TableTool[] = TABLE_GROUPS[group];
+  const tools: readonly TableTool[] = isNarrow && group === 'cell' ? ['previousCell', 'nextCell', ...TABLE_GROUPS.cell] : TABLE_GROUPS[group];
   return (
     <View>
-      <Bar colors={colors}>
-        <Button label={text.textTools} colors={colors} onPress={onText}>Aa</Button>
-        <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
+      <Bar colors={colors} onWidth={measure('bar')}>
+        <View onLayout={({ nativeEvent }) => measure('text')(nativeEvent.layout.width)}>
+          <Button label={text.textTools} colors={colors} onPress={onText}>Aa</Button>
+        </View>
+        <ScrollView onContentSizeChange={measure('groups')} horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>
           {(Object.keys(TABLE_GROUPS) as TableGroup[]).map((name) => (
             <Button key={name} label={groups[name]} colors={colors} active={name === group} onPress={() => onGroup(name)}>{groups[name]}</Button>
           ))}
         </ScrollView>
-        <Button label={text.previousCell} icon="previousCell" colors={colors} disabled={table.row === 1 && table.column === 1} onPress={() => editor.run('previousCell')} />
-        <Button label={text.nextCell} icon="nextCell" colors={colors} onPress={() => editor.run('nextCell')} />
+        {isNarrow ? null : (
+          <>
+            <Button label={text.previousCell} icon="previousCell" colors={colors} disabled={disabled.previousCell} onPress={() => editor.run('previousCell')} />
+            <Button label={text.nextCell} icon="nextCell" colors={colors} onPress={() => editor.run('nextCell')} />
+          </>
+        )}
       </Bar>
       <Bar colors={colors}>
         <ScrollView key={group} horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={styles.items} contentContainerStyle={styles.row}>

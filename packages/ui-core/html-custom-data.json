@@ -3842,6 +3842,17 @@
           "valueSet": "v"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            }
+          ]
+        },
+        {
           "name": "size",
           "values": [
             {
@@ -3904,15 +3915,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "classic"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
             },
             {
               "name": "soft"
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -4496,7 +4517,39 @@
           "valueSet": "v"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            }
+          ]
+        },
+        {
           "name": "value"
+        },
+        {
+          "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
+            }
+          ]
         }
       ],
       "references": [
@@ -4650,6 +4703,9 @@
               "name": "default"
             },
             {
+              "name": "pill"
+            },
+            {
               "name": "soft"
             },
             {
@@ -4700,12 +4756,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
             },
             {
               "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
             }
           ]
         },
@@ -4834,6 +4903,9 @@
               "name": "default"
             },
             {
+              "name": "pill"
+            },
+            {
               "name": "soft"
             },
             {
@@ -4884,12 +4956,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
             },
             {
               "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
             }
           ]
         },
@@ -4992,7 +5077,21 @@
           "valueSet": "v"
         },
         {
-          "name": "shape"
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "square"
+            }
+          ]
         },
         {
           "name": "show-footer",
@@ -5026,12 +5125,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
             },
             {
               "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
             }
           ]
         },
@@ -5141,7 +5253,21 @@
           "valueSet": "v"
         },
         {
-          "name": "shape"
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "square"
+            }
+          ]
         },
         {
           "name": "show-footer",
@@ -5175,12 +5301,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
             },
             {
               "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
             }
           ]
         },
@@ -7693,6 +7832,7 @@
         },
         {
           "name": "floating-label",
+          "description": "The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise.",
           "valueSet": "v"
         },
         {
@@ -7744,6 +7884,9 @@
           "values": [
             {
               "name": "default"
+            },
+            {
+              "name": "pill"
             },
             {
               "name": "soft"
@@ -7824,6 +7967,7 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "classic"
@@ -7851,6 +7995,9 @@
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -9152,6 +9299,9 @@
               "name": "default"
             },
             {
+              "name": "pill"
+            },
+            {
               "name": "soft"
             },
             {
@@ -9210,6 +9360,7 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
@@ -9230,6 +9381,9 @@
               "name": "outline"
             },
             {
+              "name": "outlined"
+            },
+            {
               "name": "soft"
             },
             {
@@ -9237,6 +9391,9 @@
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -9483,11 +9640,33 @@
           "valueSet": "v"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            }
+          ]
+        },
+        {
           "name": "show-steppers",
           "valueSet": "v"
         },
         {
-          "name": "size"
+          "name": "size",
+          "values": [
+            {
+              "name": "lg"
+            },
+            {
+              "name": "md"
+            },
+            {
+              "name": "sm"
+            }
+          ]
         },
         {
           "name": "step"
@@ -9497,7 +9676,31 @@
           "description": "With onValueChange the field is controlled: a committed value the parent rejects is undone."
         },
         {
-          "name": "variant"
+          "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
+          "values": [
+            {
+              "name": "classic"
+            },
+            {
+              "name": "contrast"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "surface"
+            },
+            {
+              "name": "underlined"
+            }
+          ]
         }
       ],
       "references": [
@@ -10406,6 +10609,7 @@
         },
         {
           "name": "floating-label",
+          "description": "The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise.",
           "valueSet": "v"
         },
         {
@@ -10448,6 +10652,9 @@
           "values": [
             {
               "name": "default"
+            },
+            {
+              "name": "pill"
             },
             {
               "name": "soft"
@@ -10526,6 +10733,7 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "classic"
@@ -10553,6 +10761,9 @@
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -12397,6 +12608,7 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "classic"
@@ -12423,6 +12635,9 @@
               "name": "outline"
             },
             {
+              "name": "outlined"
+            },
+            {
               "name": "soft"
             },
             {
@@ -12430,6 +12645,9 @@
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -14441,6 +14659,17 @@
           "name": "rows"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            }
+          ]
+        },
+        {
           "name": "show-count",
           "valueSet": "v"
         },
@@ -14503,6 +14732,7 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "classic"
@@ -14517,10 +14747,16 @@
               "name": "ghost"
             },
             {
+              "name": "outlined"
+            },
+            {
               "name": "soft"
             },
             {
               "name": "surface"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }
@@ -14585,7 +14821,13 @@
           "name": "seconds"
         },
         {
+          "name": "shape"
+        },
+        {
           "name": "value"
+        },
+        {
+          "name": "variant"
         }
       ],
       "references": [
@@ -14677,6 +14919,17 @@
           "valueSet": "v"
         },
         {
+          "name": "shape",
+          "values": [
+            {
+              "name": "default"
+            },
+            {
+              "name": "pill"
+            }
+          ]
+        },
+        {
           "name": "step"
         },
         {
@@ -14690,12 +14943,25 @@
         },
         {
           "name": "variant",
+          "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them.",
           "values": [
             {
               "name": "contrast"
             },
             {
               "name": "default"
+            },
+            {
+              "name": "filled"
+            },
+            {
+              "name": "outlined"
+            },
+            {
+              "name": "soft"
+            },
+            {
+              "name": "underlined"
             }
           ]
         }

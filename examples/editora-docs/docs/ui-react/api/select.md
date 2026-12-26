@@ -41,7 +41,7 @@ import { Select } from '@editora/ui-react';
 | `tone` | `'default' \| 'brand' \| 'success' \| 'warning' \| 'danger'` |   |
 | `validation` | `'none' \| 'success' \| 'warning' \| 'error'` |   |
 | `value` | `string` |   |
-| `variant` | `\| 'classic' \| 'surface' \| 'soft' \| 'filled' \| 'outline' \| 'line' \| 'minimal' \| 'ghost' \| 'solid' \| 'glass' \| 'contrast'` |   |
+| `variant` | `\| 'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'outline' \| 'line' \| 'minimal' \| 'ghost' \| 'solid' \| 'glass' \| 'contrast'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 

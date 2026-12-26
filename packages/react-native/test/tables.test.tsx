@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditoraToolbar } from '../src/bars';
 import { EditorController } from '../src/controller';
+import { measured } from './react-native';
 import { INITIAL_STATE, type EditorState, type TableState, type ToPage } from '../src/protocol';
 
 const TABLE: TableState = {
@@ -46,6 +47,21 @@ describe('tables in the toolbar', () => {
     fireEvent.click(button('Fewer rows')!);
     expect(button('Fewer rows')!.disabled).toBe(true);
     expect(screen.getByText('Rows: 1')).toBeTruthy();
+  });
+
+  it('shows every group on a narrow screen, with the buttons for the other cells in one of them', () => {
+    Object.assign(measured, { screen: 360, content: 253 });
+    const { sent } = show({ ...TABLE, column: 2 });
+    expect(names().slice(0, 6)).toEqual(['Text formatting', 'Row', 'Column', 'Cell', 'Table', 'Add row above']);
+    fireEvent.click(button('Cell')!);
+    expect(names().slice(5, 7)).toEqual(['Previous cell', 'Next cell']);
+    fireEvent.click(button('Previous cell')!);
+    expect(sent).toEqual([{ type: 'command', name: 'previousCell' }]);
+    cleanup();
+    measured.screen = 411;
+    show(TABLE);
+    expect(names().slice(5, 8)).toEqual(['Previous cell', 'Next cell', 'Add row above']);
+    measured.screen = 0;
   });
 
   it('opens the tools by itself while the caret is in a table, in groups', () => {

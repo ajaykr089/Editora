@@ -10,7 +10,7 @@ keywords: [react native, expo, rich text, html, pdf, docx, ui kit, icons, ai]
 
 Six packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
 
-![Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box](/img/react-native/editor.gif)
+![The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own](/img/react-native/editor.gif)
 
 | Package | What it does | Also needs |
 | --- | --- | --- |

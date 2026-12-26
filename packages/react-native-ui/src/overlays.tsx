@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { Box, ChoiceRow, Dot, Words, type Option } from './choices';
 import { useKeyboardOpen, useReducedMotion, useUI } from './context';
 import { Field, TextField, Trigger, type FieldProps } from './Field';
+import type { FieldLook } from './frame';
 import { Cross, drawIcon, type Icon } from './marks';
 import { Heading, Text } from './Text';
 import type { Tone } from './theme';
@@ -178,7 +179,7 @@ export function Sheet({ title, children, scroll = true, dismissable = true, ...o
   );
 }
 
-interface SelectCommon<T extends string> extends FieldProps {
+interface SelectCommon<T extends string> extends FieldProps, FieldLook {
   /** Needed: it is also the title of the list. */
   label: string;
   options: ReadonlyArray<Option<T>>;
