@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-ai-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Edit text with AI in React Native and Expo, and accept or reject each change: a finished native screen, word-by-word comparison, streaming, and HTML in and out with the formatting kept.",
   "keywords": [
     "editora",

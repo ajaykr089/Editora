@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-viewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shows what the Editora editor saved as native text and views in React Native and Expo, with no WebView: headings, lists, checklists, tables, pictures, code, mentions, comments and suggestions, with dark mode, right-to-left text and screen reader support.",
   "keywords": [
     "editora",
