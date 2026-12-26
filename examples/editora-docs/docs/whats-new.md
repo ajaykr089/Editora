@@ -9,11 +9,20 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 
 ## React Native
 
-Editora is now in React Native and Expo, with six packages: an [editor](./react-native/editor.md), a
+Editora is now in React Native and Expo, with nine packages: an [editor](./react-native/editor.md), a
 [viewer](./react-native/viewer.md) that needs no WebView, [AI review](./react-native/ai-review.md),
 [PDF, Word and Markdown files](./react-native/documents.md), a [UI kit](./react-native/ui.md) and
 [504 icons](./react-native/icons.md). Start with the [overview](./react-native/overview.md), or
 [build a notes app](./react-native/build-a-notes-app.md).
+
+Three of them are new, and made for chats and for phones that lose their connection:
+
+- [`@editora/react-native-markdown`](./react-native/markdown.md) shows an AI answer as native text while it is being written.
+- [`@editora/react-native-composer`](./react-native/composer.md) is the message box: mentions, commands, files, voice notes
+  and a stop button.
+- [`@editora/react-native-drafts`](./react-native/drafts.md) keeps drafts, and sends messages and uploads when it can.
+
+In `@editora/react-native` **0.2**, tables can be resized by hand and have a toolbar of their own.
 
 ## Form fields
 

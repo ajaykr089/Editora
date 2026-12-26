@@ -2,13 +2,13 @@
 title: Editora for React Native
 sidebar_label: Overview
 sidebar_position: 1
-description: "Six free packages for React Native and Expo: write rich text, show it as native text, improve it with AI, make Word and PDF files, and build the screens."
-keywords: [react native, expo, rich text, html, pdf, docx, ui kit, icons, ai]
+description: "Nine free packages for React Native and Expo: write rich text, show it natively, build AI chats, work offline, and make Word and PDF files."
+keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, ui kit, icons, ai]
 ---
 
 # Editora for React Native
 
-Six packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
+Nine packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
 
 ![The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own](/img/react-native/editor.gif)
 
@@ -17,11 +17,14 @@ Six packages for apps with text in them. Each works by itself, in Expo and in pl
 | [`react-native`](./editor.md) | The editor: people write, format, comment and suggest changes | `react-native-webview` |
 | [`react-native-viewer`](./viewer.md) | Shows saved rich text as native text and views | Nothing |
 | [`react-native-ai-review`](./ai-review.md) | AI improves a text, and people accept or reject each change | A model, through your server |
+| [`react-native-markdown`](./markdown.md) | Shows Markdown as native text, also while an AI is still writing it | The viewer, which npm installs with it |
+| [`react-native-composer`](./composer.md) | The message box of a chat: mentions, files, voice notes, and a stop button for AI answers | Your own picker, recorder and upload |
+| [`react-native-drafts`](./drafts.md) | Keeps drafts, and sends requests and files when there is a connection | A storage, such as `expo-sqlite` |
 | [`react-native-documents`](./documents.md) | Makes Word, PDF and Markdown files on the phone, and opens Word, Markdown, HTML and text files | `expo-file-system` and `expo-sharing`, to share and pick files |
 | [`react-native-ui`](./ui.md) | Buttons, fields, sheets, date pickers, toasts and more, with one theme | Nothing |
 | [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
 
-Only the editor uses a WebView, and only for the text you type in. Its bars and everything in the other five are native.
+Only the editor uses a WebView, and only for the text you type in. Its bars and everything in the other eight are native.
 
 ## Which one do I need?
 
@@ -30,9 +33,11 @@ Only the editor uses a WebView, and only for the text you type in. Its bars and 
 - **“People want the document as a PDF.”** [Documents](./documents.md): `exportPdf`, then `shareDocument`.
 - **“Customers send us Word files.”** [Documents](./documents.md): `pickDocument`, then `importDocument`.
 - **“Add an improve-my-text button.”** [AI review](./ai-review.md).
+- **“We are building a chat, with people or with an AI.”** The [message box](./composer.md) to write in, and [Markdown](./markdown.md) for the answers.
+- **“People lose what they wrote when the connection is gone.”** [Drafts and offline](./drafts.md).
 - **“We are starting an app and need the basic components.”** The [UI kit](./ui.md) and [icons](./icons.md).
 
-All of them read and write HTML. That is what the Editora editor saves on the web, so a text can be
+The editor, viewer, AI review and documents packages read and write HTML. That is what the Editora editor saves on the web, so a text can be
 started in the browser and finished on the phone, or the other way around.
 
 ## Install
@@ -40,11 +45,11 @@ started in the browser and finished on the phone, or the other way around.
 For everything, in an Expo app:
 
 ```bash
-npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing
-npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons
+npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing expo-sqlite
+npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts
 ```
 
-Take only the packages you need. They do not depend on each other.
+Take only the packages you need. Only the Markdown package uses another one, the viewer.
 
 ## The first screen
 
