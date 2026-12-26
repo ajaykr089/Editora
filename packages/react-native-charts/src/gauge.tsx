@@ -91,6 +91,8 @@ export function Gauge({ value, min = 0, max = 100, shape = 'arc', label, size = 
   const [big, line, letters] = [size * 0.22, size < 140 ? 14 : 18, size < 140 ? 11 : 13];
   const lines = label ? (shape !== 'half' && text.width(label) * (letters / 11) > inner ? 2 : 1) : 0;
   const scale = Math.min(text.scale, (shape === 'half' ? hole * 0.86 + wide / 2 : hole * 1.6) / (big + line * (lines + (zone?.label ? 1 : 0))));
+  // A long number gets smaller letters. What the phone has for that makes them tiny on iOS.
+  const digits = Math.min(size * 0.17 * scale, (inner * 10 * text.scale) / Math.max(1, text.width(said)));
   const small = { fontSize: letters * scale, lineHeight: Math.ceil(line * scale), textAlign: 'center' } as const;
 
   return (
@@ -122,7 +124,7 @@ export function Gauge({ value, min = 0, max = 100, shape = 'arc', label, size = 
       >
         {renderCenter ? renderCenter(known) : (
           <>
-            <Words theme={theme} size={text} bold adjustsFontSizeToFit allowFontScaling={false} style={{ fontSize: size * 0.17 * scale, lineHeight: Math.ceil(big * scale), fontVariant: ['tabular-nums'] }}>{said}</Words>
+            <Words theme={theme} size={text} bold allowFontScaling={false} style={{ fontSize: digits, lineHeight: Math.ceil(big * scale), fontVariant: ['tabular-nums'] }}>{said}</Words>
             {label ? <Words theme={theme} size={text} muted lines={lines} allowFontScaling={false} style={small}>{label}</Words> : null}
             {zone?.label ? <Words theme={theme} size={text} bold allowFontScaling={false} style={small}>{zone.label}</Words> : null}
           </>
