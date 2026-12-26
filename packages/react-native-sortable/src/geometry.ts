@@ -59,6 +59,19 @@ export function place(sizes: readonly Size[], { horizontal, columns, gap, cell, 
   return all;
 }
 
+/** The row an item is in: its first one, and the one after its last. */
+export function rowOf(index: number, places: readonly Point[], { columns, wrap }: Shape): [number, number] {
+  if (!wrap) {
+    const first = Math.floor(index / columns) * columns;
+    return [first, Math.min(places.length, first + columns)];
+  }
+  let first = index;
+  let end = index + 1;
+  while (first > 0 && places[first].x > 0) first -= 1;
+  while (end < places.length && places[end].x > 0) end += 1;
+  return [first, end];
+}
+
 /** The same for things that wrap: `before` are those that go with it, right before it. Each place moves all that follow. */
 export function nearestWrapped(others: readonly Size[], held: Size, at: Point, { gap, cell }: Shape, before: readonly Size[] = []): number {
   let now = { x: 0, y: 0, row: 0 };

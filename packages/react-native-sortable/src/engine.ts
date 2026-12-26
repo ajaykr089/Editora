@@ -77,6 +77,8 @@ const once = <R>() => {
 type Keys = ReadonlySet<string>;
 const NONE: Keys = new Set();
 const ZERO: Point = { x: 0, y: 0 };
+/** So many sizes tell what the others are like. */
+const ENOUGH = 40;
 interface Shift {
   value: Animated.ValueXY;
   to: Point;
@@ -109,6 +111,10 @@ export class ListModel<T = any> extends Store {
   private otherSizes = once<Size[]>();
   private chosen = once<Keys>();
   private sum: Size = { width: 0, height: 0 };
+  /** What is taken for the size of one that was not on the screen yet. */
+  private guess: Size = { width: 100, height: 50 };
+  /** Told when sizes are others than before. */
+  onSizes: (() => void) | null = null;
   /** Differs from `drawnTurn` when rows have to be drawn where they belong, however often that came up since. */
   turn = 0;
   drawnTurn = 0;
@@ -155,6 +161,7 @@ export class ListModel<T = any> extends Store {
     this.revision += 1;
     this.sum = { width: this.sum.width + size.width - (old?.width ?? 0), height: this.sum.height + size.height - (old?.height ?? 0) };
     this.sizes.set(key, size);
+    this.onSizes?.();
     return true;
   }
   /** Forgets the sizes of what is long gone. */
@@ -170,11 +177,20 @@ export class ListModel<T = any> extends Store {
   }
   /** One that was not on the screen yet is taken to be like the others. */
   size(key: string): Size {
-    const known = this.sizes.get(key);
-    if (known) return known;
-    const count = this.sizes.size;
-    return count ? { width: this.sum.width / count, height: this.sum.height / count } : { width: 100, height: 50 };
+    return this.sizes.get(key) ?? this.guess;
   }
+  /**
+   * Only when the list is drawn, or places would not be those of what is on the screen. And not for ever, or what is above
+   * would grow and shrink while one scrolls.
+   */
+  learn(): void {
+    const count = this.sizes.size;
+    if (!count || this.learned >= ENOUGH || this.learned === count) return;
+    this.learned = count;
+    this.guess = { width: this.sum.width / count, height: this.sum.height / count };
+    this.revision += 1;
+  }
+  private learned = 0;
   /** What sizes and places depend on, to work them out only once. */
   private get state(): readonly unknown[] {
     const { horizontal, columns, gap, cell, wrap } = this.shape;
@@ -317,6 +333,8 @@ export class PageModel extends Store {
   start = 0;
   frame: Frame | null = null;
   locked = false;
+  /** Tells the lists in it what is seen now: it was scrolled, or something has another size. */
+  readonly seen = new Store();
   lock(locked: boolean): void {
     if (this.locked === locked) return;
     this.locked = locked;
@@ -424,6 +442,12 @@ export const measureScroller = async (scrollView: ScrollView | null): Promise<{ 
   const measured = frame.x - content.x;
   const x = I18nManager.isRTL && isTurned() ? Math.max(0, content.width - frame.width) - measured : measured;
   return { frame, scroll: { x, y: frame.y - content.y }, off: x - measured };
+};
+
+/** How far from the top of a page a list in it is, however far that is scrolled. */
+export const topOf = async (page: ScrollView | null, list: ScrollView | null): Promise<number | null> => {
+  const [content, frame] = await Promise.all([measure(page?.getInnerViewRef?.() ?? null), measure(list)]);
+  return content && frame && frame.y - content.y;
 };
 
 /** One drag at a time, among the lists of a group. */
@@ -794,6 +818,7 @@ export class Engine extends Store {
       if (Math.abs(next - page.scroll) >= 0.5) {
         page.scroll = next;
         page.scrollView?.scrollTo({ y: next, animated: false });
+        page.seen.bump();
         scrolled = true;
       }
     }
