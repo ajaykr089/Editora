@@ -11,15 +11,15 @@ export default function Home() {
     <div className="frame home">
       <section className="hero" aria-labelledby="home-title">
         <div className="hero-copy">
-          <a className="announce" href={docs("whats-new")}>
-            <b>New</b> PDF export with PDF/UA tagging <ArrowRight />
+          <a className="announce" href="/react-native/">
+            <b>New</b> Editor and UI kit for React Native <ArrowRight />
           </a>
           <h1 id="home-title">
             A rich text editor and UI kit you can{" "}
             <mark className="sweep">see working</mark> before you install it.
           </h1>
           <p className="lede">
-            A framework-agnostic editor with 58 plugins, including comments,
+            A framework-agnostic editor with 60 plugins, including comments,
             track changes and Word and PDF export that other editors charge for,
             and more than 150 React components built on the same tokens. MIT
             licensed: no license key, no editor-load limits.

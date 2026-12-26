@@ -55,7 +55,7 @@ const presets = [
   {
     name: "Lite",
     path: "@editora/plugins/lite",
-    count: "29 plugins",
+    count: "31 plugins",
     body: "Formatting, headings, lists, links, tables, colours, fonts, history, find and replace, markdown shortcuts.",
   },
   {
@@ -121,7 +121,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
       {
         name: "@editora/plugins",
-        body: "58 plugins with lite, enterprise and per-plugin entry points.",
+        body: "60 plugins with lite, enterprise and per-plugin entry points.",
         docs: docs("packages/plugins"),
       },
       {

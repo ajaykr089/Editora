@@ -25,7 +25,7 @@
 ## What you get
 
 - **A plugin per feature.** Bold, headings, lists, links and tables; fonts and colours; code blocks and math; comments,
-  track changes and approval workflows; Word and PDF export. [The full catalog](#plugin-catalog) lists all 58.
+  track changes and approval workflows; Word and PDF export. [The full catalog](#plugin-catalog) lists all 60.
 - **The toolbar follows your plugins.** Each plugin adds its own buttons, dialogs and shortcuts.
 - **Three ways to import**, from the whole catalog down to a single plugin, so you can keep your bundle small
   ([measured below](#choose-an-entry-point)).
@@ -92,8 +92,8 @@ Create the plugins once, outside the component or with `useMemo`, so the editor 
 
 | Import from | You get |
 | --- | --- |
-| `@editora/plugins` | All 58 plugins. |
-| `@editora/plugins/lite` | The 29 common plugins: formatting, lists, links, tables, colours, fonts, history. |
+| `@editora/plugins` | All 60 plugins. |
+| `@editora/plugins/lite` | The 31 common plugins: formatting, lists, links, tables, colours, fonts, history. |
 | `@editora/plugins/enterprise` | 22 plugins for review, content checks, structured content, import and export. |
 | `@editora/plugins/<subpath>` | One plugin, such as `@editora/plugins/bold`. |
 

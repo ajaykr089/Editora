@@ -68,7 +68,7 @@ export default function Home(): JSX.Element {
   return (
     <Layout
       title="Free open-source rich text editor for React and JS"
-      description="Editora is a free, MIT-licensed rich text (WYSIWYG) editor with a framework-agnostic web-component core, a React wrapper, 58 plugins, themes and a matching UI kit."
+      description="Editora is a free, MIT-licensed rich text (WYSIWYG) editor with a framework-agnostic web-component core, a React wrapper, 60 plugins, themes and a matching UI kit."
     >
       <Head>
         <meta
@@ -100,7 +100,7 @@ export default function Home(): JSX.Element {
               </Link>
             </div>
             <div className={styles.heroMeta}>
-              <span><strong>58</strong> plugins</span>
+              <span><strong>60</strong> plugins</span>
               <span className={styles.dot}>·</span>
               <span><strong>150+</strong> components</span>
               <span className={styles.dot}>·</span>

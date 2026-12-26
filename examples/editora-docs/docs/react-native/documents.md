@@ -15,6 +15,8 @@ Word, PDF and Markdown files for React Native and Expo, made on the phone from t
 - **Real documents.** Headings are headings, tables are tables, and the text of a PDF can be selected and searched.
 - **Nothing lost in silence.** Every result lists what the file could not hold.
 
+![Sharing a note as a PDF: choosing the format, then the share sheet of the phone with the finished file](/img/react-native/documents.gif)
+
 ## Install
 
 ```sh

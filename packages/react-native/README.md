@@ -2,6 +2,10 @@
 
 The Editora rich text editor for React Native and Expo, with a native toolbar, track changes and comments. HTML in, HTML out.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/editor.gif" width="300" alt="Writing a note on the phone: a heading, bold text, a checklist, a highlighted word and a ticked box">
+</p>
+
 - **Formatting:** bold, italic, underline, strikethrough, headings, text color, highlight, alignment, lists, checklists, quotes, links, undo and redo
 - **Photos:** from the gallery or the camera, with upload progress and retry; tap one to resize, align, describe, caption, replace or move it
 - **Tables:** rows, columns, headers, merged cells

@@ -89,7 +89,7 @@ const pages = {
 
 > ${page("/").description}
 
-Editora is a framework-agnostic rich text (WYSIWYG) editor with 58 plugins, and a UI kit of ${componentsData.count} React components (each also a web component) built on the same design tokens. Everything is MIT licensed.
+Editora is a framework-agnostic rich text (WYSIWYG) editor with 60 plugins, and a UI kit of ${componentsData.count} React components (each also a web component) built on the same design tokens. Everything is MIT licensed.
 
 ## Install
 
@@ -219,7 +219,7 @@ for (const [path, md] of Object.entries(pages)) {
 // --- llms.txt ---------------------------------------------------------------------------------------
 const llms = `# Editora
 
-> Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: a framework-agnostic editor with 58 plugins, and ${componentsData.count} React components that are also web components. Typed, tree-shakable and server-render safe.
+> Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: a framework-agnostic editor with 60 plugins, and ${componentsData.count} React components that are also web components. Typed, tree-shakable and server-render safe.
 
 Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora/plugins/lite\`) for its plugins, and \`@editora/ui-react\` for UI components. Import only what you use; every entry point tree-shakes. Plugins are functions: \`BoldPlugin()\`, not \`bold\`.
 
