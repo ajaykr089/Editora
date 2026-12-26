@@ -2,6 +2,10 @@
 
 A small UI kit for React Native and Expo: the parts most screens need, with one theme.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/ui.gif" width="300" alt="Booking a room: typing a name, choosing a room and a date, ticking a box, turning on a switch, and a message that it worked">
+</p>
+
 - 24 components and toasts, about 20 KB compressed, and nothing to install besides React Native
 - Light and dark, following the phone
 - Give it your brand color: text on it, tints and borders are worked out so that they can be read
