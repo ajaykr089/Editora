@@ -80,7 +80,7 @@ await exportPdf(html, {
 
 `readFont` stands for your own code that returns the bytes of the file.
 
-Arabic, Hebrew, and scripts whose letters join or combine, such as Devanagari, cannot be written correctly yet, with any font. Look at `file.unreadable` before you share a PDF: when one of its lists is not empty, offer Word instead, which has no such limit.
+Hebrew is written from right to left once you add a font that has its letters. Scripts whose letters join or combine, such as Arabic and Devanagari, cannot be written correctly yet, with any font. Look at `file.unreadable` before you share a PDF: when one of its lists is not empty, offer Word instead, which has no such limit.
 
 ## Import
 
