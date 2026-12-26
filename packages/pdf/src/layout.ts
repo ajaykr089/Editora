@@ -6,12 +6,13 @@
  */
 
 import { inlineText, type Align, type Block, type CodeNode, type ImageNode, type Inline, type ListNode } from './ast.js';
+import { firstDirection } from './bidi.js';
 import type { FontSet } from './fonts.js';
 import type { Canvas } from './render.js';
 import type { Report } from './report.js';
 import type { StructElem, StructType } from './structure.js';
 import { table } from './table.js';
-import { breakLines, COLORS, fitImage, inlineItems, pushText, type InlineEnv, type Line, type RGB, type RunStyle } from './text.js';
+import { breakLines, COLORS, directItems, fitImage, inlineItems, pushText, type Fragment, type InlineEnv, type Line, type RGB, type RunStyle } from './text.js';
 
 /** A decoration spanning several lines; drawn on each page from its first to its last line there. */
 export interface Frame {
@@ -47,6 +48,10 @@ export interface LayoutSettings {
   lineHeight: number;
   /** Height of the page's content area: the tallest an image or table row may be. */
   pageHeight: number;
+  /** Text direction; `auto` goes by the first letter of each paragraph, list and table. */
+  dir: 'auto' | 'ltr' | 'rtl';
+  /** The document's own direction, for text without letters. */
+  rtl: boolean;
 }
 
 export interface LayoutEnv extends InlineEnv {
@@ -55,6 +60,8 @@ export interface LayoutEnv extends InlineEnv {
   settings: LayoutSettings;
   /** Headings in document order, with the anchor id links and bookmarks use. */
   headings: Heading[];
+  /** Called between the blocks of the document. */
+  pause?: () => void | Promise<void>;
 }
 
 export interface Heading {
@@ -83,13 +90,41 @@ export interface Ctx {
   paragraphGap: number;
   frames: Frame[];
   listDepth: number;
+  /** What this is in runs right to left. */
+  rtl: boolean;
+}
+
+/** All text of some blocks, for telling their direction. */
+function blocksText(blocks: Block[]): string {
+  return blocks
+    .map((block): string => {
+      if (block.type === 'paragraph' || block.type === 'heading') return inlineText(block.children);
+      if (block.type === 'blockquote') return blocksText(block.children);
+      if (block.type === 'list') return block.items.map((item) => blocksText(item.children)).join(' ');
+      if (block.type === 'table') return block.rows.map((row) => row.cells.map((cell) => blocksText(cell.children)).join(' ')).join(' ');
+      return '';
+    })
+    .join(' ');
+}
+
+/** Whether text runs right to left. */
+export function runsRtl(content: string | Block[], ctx: Pick<Ctx, 'rtl'>, env: LayoutEnv): boolean {
+  if (env.settings.dir !== 'auto') return env.settings.dir === 'rtl';
+  const direction = firstDirection(typeof content === 'string' ? content : blocksText(content));
+  return direction ? direction === 'rtl' : ctx.rtl;
 }
 
 const HEADING_SCALE = [2, 1.6, 1.35, 1.15, 1, 0.9];
 
-export function layoutDocument(blocks: Block[], x: number, width: number, root: StructElem, env: LayoutEnv): FlowItem[] {
+export async function layoutDocument(blocks: Block[], x: number, width: number, root: StructElem, env: LayoutEnv): Promise<FlowItem[]> {
   const { fontSize } = env.settings;
-  return layoutBlocks(blocks, { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0 }, env);
+  const ctx: Ctx = { x, width, parent: root, color: COLORS.text, paragraphGap: fontSize * 0.75, frames: [], listDepth: 0, rtl: env.settings.rtl };
+  const flow: FlowItem[] = [];
+  for (const block of blocks) {
+    if (env.pause) await env.pause();
+    for (const item of layoutBlock(block, ctx, env)) flow.push(item);
+  }
+  return flow;
 }
 
 export function layoutBlocks(blocks: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
@@ -152,11 +187,13 @@ function textBlock(
   gapBefore: number,
   gapAfter: number,
   keepAll: boolean,
-  align: Align = 'left',
+  given?: Align,
 ): FlowItem[] {
+  const rtl = runsRtl(inlineText(inlines), ctx, env);
+  const align = given ?? (rtl ? 'right' : 'left');
   const limits = { width: ctx.width, height: env.settings.pageHeight * 0.9 };
-  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner }, env, limits);
-  const lines = breakLines(items, ctx.width, env.fonts, false, align === 'justify');
+  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner, rtl }, env, limits);
+  const lines = breakLines(items, ctx.width, env.fonts, false, align === 'justify', rtl);
   const boxes = lines.map((line, index): LineBox => {
     const size = Math.max(font.size, ...line.fragments.map((fragment) => fragment.style.lineSize));
     let height = size * env.settings.lineHeight;
@@ -168,7 +205,7 @@ function textBlock(
       baseline = image;
     }
     const keep = keepAll || keepLine(index, lines.length);
-    return textLine(line, ctx.x + indentFor(align, ctx.width - line.width), height, baseline, keep, ctx.frames);
+    return textLine(line, ctx.x + indentFor(align === 'justify' && rtl ? 'right' : align, ctx.width - line.width), height, baseline, keep, ctx.frames);
   });
   return [{ kind: 'gap', size: gapBefore }, ...boxes, { kind: 'gap', size: gapAfter }];
 }
@@ -240,7 +277,7 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
     while (end + 1 < fragments.length && fragments[end + 1].style.owner === owner && !fragments[end + 1].image) end += 1;
     const group = fragments.slice(index, end + 1);
     canvas.tag(owner, undefined, () => {
-      canvas.text(group.map((fragment) => ({ x: x + fragment.x, y: baseline - fragment.style.rise, style: fragment.style, parts: fragment.parts })));
+      canvas.text(group.map((fragment) => ({ x: x + fragment.x, y: baseline - fragment.style.rise, style: fragment.style, parts: fragment.parts, rtl: fragment.rtl, width: fragment.width })));
     });
     index = end + 1;
   }
@@ -252,9 +289,11 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
         const y = baseline - fragment.style.rise;
         const thickness = Math.max(0.5, size * 0.05);
         // Trailing spaces are not underlined.
-        const width = fragment.width - (fragment.joined ? 0 : trailingSpace(fragment));
-        if (fragment.style.underline) canvas.fillRect(x + fragment.x, y + size * 0.1, width, thickness, color);
-        if (fragment.style.strike) canvas.fillRect(x + fragment.x, y - size * 0.3, width, thickness, color);
+        const space = fragment.joined ? 0 : trailingSpace(fragment);
+        const width = fragment.width - space;
+        const left = x + fragment.x + (fragment.rtl ? space : 0);
+        if (fragment.style.underline) canvas.fillRect(left, y + size * 0.1, width, thickness, color);
+        if (fragment.style.strike) canvas.fillRect(left, y - size * 0.3, width, thickness, color);
       }
     });
   }
@@ -263,15 +302,22 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
     let end = start;
     while (end + 1 < fragments.length && fragments[end + 1].style.uri === uri) end += 1;
     if (uri) {
-      const left = x + fragments[start].x;
-      const right = x + fragments[end].x + fragments[end].width;
-      canvas.link(left, top, right - left, height, uri, fragments[start].style.owner);
+      // In mixed text the parts of one link can have other text between them.
+      const pieces = fragments.slice(start, end + 1).sort((a, b) => a.x - b.x);
+      let left = pieces[0].x;
+      pieces.forEach((piece, index) => {
+        const next = pieces[index + 1];
+        const right = piece.x + piece.width;
+        if (next && next.x - right < 0.5) return;
+        canvas.link(x + left, top, right - left, height, uri, piece.style.owner);
+        if (next) left = next.x;
+      });
     }
     start = end + 1;
   }
 }
 
-function trailingSpace(fragment: { parts: Array<{ text: string; width: number; face: { width(text: string): number } }>; style: RunStyle }): number {
+function trailingSpace(fragment: Fragment): number {
   const last = fragment.parts[fragment.parts.length - 1];
   if (!last) return 0;
   const spaces = last.text.length - last.text.trimEnd().length;
@@ -280,18 +326,20 @@ function trailingSpace(fragment: { parts: Array<{ text: string; width: number; f
 
 function blockquote(children: Block[], ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const { fontSize } = env.settings;
-  const left = ctx.x;
+  const rtl = runsRtl(children, ctx, env);
+  const left = rtl ? ctx.x + ctx.width - 2.5 : ctx.x;
   const bar: Frame = {
     draw(canvas, top, bottom) {
       canvas.artifact(() => canvas.fillRect(left, top, 2.5, bottom - top, COLORS.rule));
     },
   };
   const indent = fontSize * 1.3;
-  const inner: Ctx = { ...ctx, x: ctx.x + indent, width: ctx.width - indent, parent: ctx.parent.child('BlockQuote'), color: COLORS.muted, frames: [...ctx.frames, bar] };
+  const inner: Ctx = { ...ctx, rtl, x: rtl ? ctx.x : ctx.x + indent, width: ctx.width - indent, parent: ctx.parent.child('BlockQuote'), color: COLORS.muted, frames: [...ctx.frames, bar] };
   return [{ kind: 'gap', size: ctx.paragraphGap }, ...layoutBlocks(children, inner, env), { kind: 'gap', size: ctx.paragraphGap }];
 }
 
-type Marker = (canvas: Canvas, right: number, baseline: number) => void;
+/** Draws the bullet or number of a list item; `edge` is where the gutter meets the text. */
+type Marker = (canvas: Canvas, edge: number, baseline: number) => void;
 
 function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const { fontSize } = env.settings;
@@ -302,6 +350,9 @@ function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const gap = fontSize * 0.5;
   const gutter = Math.max(fontSize * 1.6, labelWidth + gap * 1.5);
   const task = node.items.some((item) => item.checked !== undefined);
+  const rtl = runsRtl([node], ctx, env);
+  // The gutter is on the side the text starts from.
+  const outward = rtl ? 1 : -1;
   const elem = ctx.parent.child('L', { listNumbering: node.ordered ? 'Decimal' : task ? 'None' : (['Disc', 'Circle', 'Square'] as const)[ctx.listDepth % 3] });
   const out: FlowItem[] = [{ kind: 'gap', size: ctx.paragraphGap }];
 
@@ -311,30 +362,32 @@ function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     const actualText = task ? (item.checked ? '\u2611' : '\u2610') : node.ordered ? undefined : '\u2022';
     const lbl = li.child('Lbl', actualText ? { actualText } : {});
     const body = li.child('LBody');
-    const inner: Ctx = { ...ctx, x: ctx.x + gutter, width: ctx.width - gutter, parent: body, paragraphGap: fontSize * 0.25, listDepth: ctx.listDepth + 1 };
+    const inner: Ctx = { ...ctx, rtl, x: rtl ? ctx.x : ctx.x + gutter, width: ctx.width - gutter, parent: body, paragraphGap: fontSize * 0.25, listDepth: ctx.listDepth + 1 };
     let flow = layoutBlocks(item.children, inner, env);
     if (!flow.some((entry) => entry.kind === 'line')) {
       const height = fontSize * env.settings.lineHeight;
       flow = [textLine({ fragments: [], width: 0 }, inner.x, height, baselineIn(height, fontSize, env), false, ctx.frames)];
     }
     const marker: Marker = task
-      ? (canvas, right, baseline) => drawCheckbox(canvas, right - fontSize * 0.75, baseline, fontSize, item.checked!)
+      ? (canvas, edge, baseline) => drawCheckbox(canvas, edge + outward * fontSize * 0.75, baseline, fontSize, item.checked!)
       : node.ordered
-        ? (canvas, right, baseline) => {
+        ? (canvas, edge, baseline) => {
             const label = labels[index];
             const style: RunStyle = { font: {}, size: fontSize, rise: 0, lineSize: fontSize, color: ctx.color, owner: lbl };
-            const parts = env.fonts.segments(label, {}).map((segment) => ({ ...segment, width: (segment.face.width(segment.text) * fontSize) / 1000 }));
-            const width = parts.reduce((total, part) => total + part.width, 0);
-            canvas.text([{ x: right - gap - width, y: baseline, style, parts }]);
+            const items: Parameters<typeof pushText>[0] = [];
+            pushText(items, label, style, env.fonts, false);
+            const [line] = breakLines(directItems(items, env.fonts, rtl), Infinity, env.fonts, false, false, rtl);
+            const x = rtl ? edge + gap : edge - gap - line.width;
+            canvas.text(line.fragments.map((fragment) => ({ ...fragment, x: x + fragment.x, y: baseline })));
           }
-        : (canvas, right, baseline) => drawBullet(canvas, right - fontSize * 0.75, baseline - fontSize * 0.3, fontSize, ctx.listDepth, ctx.color);
+        : (canvas, edge, baseline) => drawBullet(canvas, edge + outward * fontSize * 0.75, baseline - fontSize * 0.3, fontSize, ctx.listDepth, ctx.color);
     const first = flow.findIndex((entry) => entry.kind === 'line');
     const line = flow[first] as LineBox;
-    const right = ctx.x + gutter;
+    const edge = rtl ? ctx.x + ctx.width - gutter : ctx.x + gutter;
     flow[first] = {
       ...line,
       draw(canvas, top) {
-        canvas.tag(lbl, actualText ? { actualText } : undefined, () => marker(canvas, right, top + line.baseline));
+        canvas.tag(lbl, actualText ? { actualText } : undefined, () => marker(canvas, edge, top + line.baseline));
         line.draw(canvas, top);
       },
     };
@@ -386,7 +439,8 @@ function codeBlock(node: CodeNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const style: RunStyle = { font: { mono: true }, size, rise: 0, lineSize: size, color: COLORS.text, owner: elem };
   const items: Parameters<typeof pushText>[0] = [];
   pushText(items, expandTabs(node.text.replace(/\r\n?/g, '\n').replace(/\n$/, '')), style, env.fonts, true);
-  const lines = breakLines(items, ctx.width - pad * 2, env.fonts, true);
+  // Code runs left to right, whatever is in it.
+  const lines = breakLines(directItems(items, env.fonts, false), ctx.width - pad * 2, env.fonts, true);
   const left = ctx.x;
   const width = ctx.width;
   const background: Frame = {

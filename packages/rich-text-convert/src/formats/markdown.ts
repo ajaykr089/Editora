@@ -24,6 +24,9 @@ const PAIRS: Delim[] = [
 
 const INLINE_HTML: Record<string, Mark> = { u: 'underline', ins: 'underline', sub: 'subscript', sup: 'superscript', mark: 'highlight', s: 'strike', del: 'strike', b: 'bold', strong: 'bold', i: 'italic', em: 'italic', code: 'code' };
 
+/** Characters that can start something. The rest are text. */
+const SPECIAL = new Set('\\\n`![<*_~=&');
+
 /** Inline Markdown to inline nodes. Handles escapes, code, links, images, emphasis and inline HTML marks. */
 export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: Link, report?: Report): Inline[] {
   const out: Inline[] = [];
@@ -36,10 +39,22 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
     buffer = '';
   };
 
+  // Where the last of these is. Behind it nothing can close, and looking for it from every mark would take minutes in a long text.
+  const lastTick = source.lastIndexOf('`');
+  const lastAddress = source.lastIndexOf('](');
+  const lastTag = new Map<string, number>();
+  const hopeless = new Map<string, Set<number>>();
+  let lower: string | undefined;
+
   let index = 0;
   while (index < source.length) {
-    const rest = source.slice(index);
     const char = source[index];
+    if (!SPECIAL.has(char)) {
+      push(char);
+      index += 1;
+      continue;
+    }
+    const rest = source.slice(index);
 
     if (char === '\\' && /^\\[\\`*_{}[\]()#+\-.!|~<>=]/.test(rest)) {
       push(source[index + 1]);
@@ -62,7 +77,7 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
       index += 1;
       continue;
     }
-    const code = rest.match(/^(`+)([\s\S]*?[^`])\1(?!`)/);
+    const code = char === '`' && lastTick > index && rest.match(/^(`+)([\s\S]*?[^`])\1(?!`)/);
     if (code) {
       flush();
       const value = code[2].replace(/^ (.*) $/, '$1');
@@ -70,28 +85,28 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
       index += code[0].length;
       continue;
     }
-    const image = rest.match(/^!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"([^"]*)")?\s*\)/);
+    const image = char === '!' && lastAddress > index && rest.match(/^!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"([^"]*)")?\s*\)/);
     if (image) {
       flush();
       out.push({ type: 'image', src: image[2], ...(image[1] ? { alt: image[1] } : {}), ...(image[3] ? { title: image[3] } : {}) });
       index += image[0].length;
       continue;
     }
-    const anchor = !link && rest.match(/^\[((?:\\.|[^\]\\])*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"([^"]*)")?\s*\)/);
+    const anchor = char === '[' && !link && lastAddress > index && rest.match(/^\[((?:\\.|[^\]\\])*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"([^"]*)")?\s*\)/);
     if (anchor) {
       flush();
       out.push(...readMarkdownInlines(anchor[1], marks, { href: anchor[2], ...(anchor[3] ? { title: anchor[3] } : {}) }, report));
       index += anchor[0].length;
       continue;
     }
-    const autolink = !link && rest.match(/^<((?:https?|mailto):[^\s>]+)>/);
+    const autolink = char === '<' && !link && rest.match(/^<((?:https?|mailto):[^\s>]+)>/);
     if (autolink) {
       flush();
       out.push({ type: 'text', text: autolink[1], ...(marks.length ? { marks: [...marks] } : {}), link: { href: autolink[1] } });
       index += autolink[0].length;
       continue;
     }
-    const html = rest.match(/^<(\/?)([a-z]+)\s*\/?>/i);
+    const html = char === '<' && rest.match(/^<(\/?)([a-z]+)\s*\/?>/i);
     if (html && (INLINE_HTML[html[2].toLowerCase()] || html[2].toLowerCase() === 'br')) {
       const tag = html[2].toLowerCase();
       if (tag === 'br') {
@@ -101,7 +116,9 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
         continue;
       }
       if (!html[1]) {
-        const close = source.toLowerCase().indexOf(`</${tag}>`, index + html[0].length);
+        lower ??= source.toLowerCase();
+        if (!lastTag.has(tag)) lastTag.set(tag, lower.lastIndexOf(`</${tag}>`));
+        const close = lastTag.get(tag)! > index ? lower.indexOf(`</${tag}>`, index + html[0].length) : -1;
         if (close !== -1) {
           flush();
           const inner = source.slice(index + html[0].length, close);
@@ -118,7 +135,8 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
       if (!after || /\s/.test(after)) continue;
       // Underscores inside words (snake_case) are not emphasis.
       if (pair.open[0] === '_' && /\w/.test(source[index - 1] ?? '')) continue;
-      const close = findClose(source, index + pair.open.length, pair.close);
+      if (!hopeless.has(pair.close)) hopeless.set(pair.close, new Set());
+      const close = findClose(source, index + pair.open.length, pair.close, hopeless.get(pair.close)!);
       if (close === -1) continue;
       flush();
       out.push(...readMarkdownInlines(source.slice(index + pair.open.length, close), [...new Set([...marks, ...pair.marks])], link, report));
@@ -134,9 +152,12 @@ export function readMarkdownInlines(source: string, marks: Mark[] = [], link?: L
   return out;
 }
 
-function findClose(source: string, from: number, close: string): number {
+/** `hopeless` has the places from which nothing was found before: a search that comes to one of them ends there. */
+function findClose(source: string, from: number, close: string, hopeless: Set<number>): number {
+  const passed: number[] = [];
   let index = from;
-  while (index < source.length) {
+  while (index < source.length && !hopeless.has(index)) {
+    passed.push(index);
     if (source[index] === '\\') {
       index += 2;
       continue;
@@ -158,6 +179,7 @@ function findClose(source: string, from: number, close: string): number {
     }
     index += 1;
   }
+  passed.forEach((place) => hopeless.add(place));
   return -1;
 }
 
@@ -356,7 +378,7 @@ const MD_MARKS: Partial<Record<Mark, [string, string]>> = {
 
 function escapeMarkdown(value: string, atLineStart: boolean): string {
   let escaped = value.replace(/([\\`*_[\]<>~|])/g, '\\$1');
-  if (atLineStart) escaped = escaped.replace(/^(\s*)(#{1,6}\s|[-+]\s|\d+[.)]\s|>)/, (_match, space: string, marker: string) => `${space}\\${marker}`);
+  if (atLineStart) escaped = escaped.replace(/^(\s*)(\d+(?=[.)]\s))?(?=#{1,6}\s|[-+]\s|[.)]\s|>)/, (_match, space: string, number = '') => `${space}${number}\\`);
   return escaped;
 }
 

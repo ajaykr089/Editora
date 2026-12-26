@@ -10,7 +10,7 @@ Every Editora plugin, what it does and where it stops, with stacks to start from
 
 ## Plugin catalog
 
-All 58 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
+All 60 plugins are free and MIT licensed. "Good to know" says where a plugin stops, or what your app has to do.
 
 ### Review and working together
 
@@ -28,6 +28,7 @@ All 58 plugins are free and MIT licensed. "Good to know" says where a plugin sto
 | Plugin | What it does | Good to know |
 | --- | --- | --- |
 | [`A11yCheckerPlugin`](./a11y-checker.md) | 28 accessibility rules, each with the WCAG criterion where there is one, and fixes for many | Automatic checks find some problems, not all. A clean list is not WCAG conformance |
+| [`LinkCheckerPlugin`](./link-checker.md) | Finds links that do not work, and helps fix them | Finding pages that are gone needs an endpoint on your server |
 | [`SpellCheckPlugin`](./spell-check.md) | Underlines misspelled words, with suggestions and a personal dictionary | English is built in; you supply other dictionaries. No grammar |
 | [`ContentRulesPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/content-rules#readme) | Banned words, required headings, sentence length, readability, your own rules | The readability score is for English |
 | [`DocSchemaPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/doc-schema#readme) | Checks that a document has the sections it needs, in order, and adds missing headings | Looks at headings, not at what is written under them |
@@ -45,12 +46,13 @@ All 58 plugins are free and MIT licensed. "Good to know" says where a plugin sto
 | [`BlocksLibraryPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/blocks-library#readme) | A searchable list of your own reusable blocks | Empty until you give it blocks |
 | [`CitationsPlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/citations#readme) | Inline citations and a bibliography in APA, MLA or Chicago author-date style | One general entry form (authors, year, title, source, address); no DOI lookup or reference-manager import |
 | [`FootnotePlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/footnote#readme) | Footnotes, numbered for you |  |
+| [`TocPlugin`](./table-of-contents.md) | A table of contents: links to the headings, kept up to date | No page numbers |
 
 ### Files, pasting and output
 
 | Plugin | What it does | Good to know |
 | --- | --- | --- |
-| [`DocumentManagerPlugin`](./document-manager.md) | Opens Word files; saves Word and PDF with real text, in the browser | `.docx` only. For a PDF in other scripts, pass a font; Arabic, Hebrew, Thai and the Indic scripts are not supported yet |
+| [`DocumentManagerPlugin`](./document-manager.md) | Opens Word files; saves Word and PDF with real text, in the browser | `.docx` only. For a PDF in other scripts, pass a font, and for Arabic, Thai and the Indic scripts also `harfbuzzjs` |
 | [`SmartPastePlugin`](https://github.com/ajaykr089/Editora/tree/main/packages/plugins/smart-paste#readme) | Cleans pastes from Word, Google Docs and web pages, with three levels of cleaning |  |
 | [`PreviewPlugin`](./preview.md) | Shows the document as readers will see it |  |
 | [`PrintPlugin`](./print.md) | Prints the document without the editor around it |  |

@@ -1,6 +1,7 @@
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { restoreBoundaries, saveBoundaries, selectedListItems, unwrapSelectedListItems } from './listMarkup';
 import { activeSelection } from '../../shared/shadowSelection';
+import { shiftHeld } from '../../shared/shiftHeld';
 
 /**
  * The keys a word processor gives a list, which the browsers do not:
@@ -98,9 +99,10 @@ function edit(content: HTMLElement, range: Range, change: () => boolean | Node |
 }
 
 export function handleListKeyDown(event: KeyboardEvent): void {
+  const shift = shiftHeld(event);
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
   if (event.key !== 'Tab' && event.key !== 'Enter' && event.key !== 'Backspace') return;
-  if (event.key !== 'Tab' && event.shiftKey) return;
+  if (event.key !== 'Tab' && shift) return;
 
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return;

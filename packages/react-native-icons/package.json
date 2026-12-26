@@ -1,0 +1,99 @@
+{
+  "name": "@editora/react-native-icons",
+  "version": "0.0.0",
+  "description": "504 icons for React Native and Expo, drawn with react-native-svg: import one icon at a time, outline, solid and duotone, with typed names, a provider for defaults, right-to-left support and screen reader labels.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "icons",
+    "provider",
+    "define",
+    "react-native-icons",
+    "svg",
+    "react-native-svg",
+    "icon-library",
+    "outline-icons",
+    "duotone-icons",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-icons"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./icons/*": {
+      "types": "./icons/*.d.ts",
+      "react-native": "./icons/*.js",
+      "module": "./dist/esm/icons/*.js",
+      "default": "./icons/*.js"
+    },
+    "./provider": {
+      "types": "./dist/types/IconProvider.d.ts",
+      "react-native": "./dist/cjs/IconProvider.js",
+      "module": "./dist/esm/IconProvider.js",
+      "default": "./dist/cjs/IconProvider.js"
+    },
+    "./define": {
+      "types": "./dist/types/defineIcon.d.ts",
+      "react-native": "./dist/cjs/defineIcon.js",
+      "module": "./dist/esm/defineIcon.js",
+      "default": "./dist/cjs/defineIcon.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "icons",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist icons",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/icons.test.cjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76",
+    "react-native-svg": ">=15"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@editora/icons": "^0.3.4",
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

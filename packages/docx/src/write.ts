@@ -53,6 +53,11 @@ export interface WriteOptions {
    * Elsewhere there is no default.
    */
   rasterizeImage?: (data: Uint8Array, type: string) => Promise<RasterizedImage | undefined>;
+  /**
+   * Called again and again during the work, between blocks. Return a promise to let the page or app draw and answer in
+   * the meantime; throw to stop. Without it the document is written in one go.
+   */
+  pause?: () => void | Promise<void>;
 }
 
 interface Media {
@@ -547,9 +552,11 @@ function boldBlocks(blocks: Block[], { comments }: State): Block[] {
 
 // ---- blocks -------------------------------------------------------------------------------
 
-function writeBlocks(blocks: Block[], state: State, place: Place): string {
+const writeBlocks = (blocks: Block[], state: State, place: Place): string => Array.from(blockParts(blocks, state, place)).join('');
+
+/** The blocks as XML, one after the other, so that the caller can pause between them. */
+function* blockParts(blocks: Block[], state: State, place: Place): Generator<string> {
   const { quoted, indent } = place;
-  let out = '';
   let afterTable = false;
   for (const block of blocks) {
     let xml = '';
@@ -588,13 +595,12 @@ function writeBlocks(blocks: Block[], state: State, place: Place): string {
       case 'table':
         xml = writeTable(block, state, place);
         // Word joins two tables with nothing between them into one.
-        if (xml && afterTable) out += '<w:p/>';
+        if (xml && afterTable) yield '<w:p/>';
         break;
     }
     if (xml) afterTable = block.type === 'table';
-    out += xml;
+    yield xml;
   }
-  return out;
 }
 
 // ---- images -------------------------------------------------------------------------------
@@ -778,7 +784,11 @@ export async function writeDocxDoc(doc: Doc, report: Report, options: WriteOptio
   await loadMedia([...collectImages(doc.children, new Set())], state, options, mediaFiles);
 
   const textWidth = page.width - page.left - page.right;
-  let body = writeBlocks(doc.children, state, { width: textWidth, indent: 0 });
+  let body = '';
+  for (const part of blockParts(doc.children, state, { width: textWidth, indent: 0 })) {
+    body += part;
+    if (options.pause) await options.pause();
+  }
   if (comments.loose) body += `<w:p>${comments.loose}</w:p>`;
   // The last thing in a document is a paragraph; Word adds one after a table that ends it.
   if (!body.endsWith('</w:p>') && !body.endsWith('<w:p/>')) body += '<w:p/>';

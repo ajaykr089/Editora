@@ -47,16 +47,15 @@ content out itself, as text.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
-file (`missing`, `unshaped`, `reversed`), so you can ask before handing it over.
+file (`missing`, `unshaped`), so you can ask before handing it over.
 
 **Limits.**
 
-- **Chinese, Japanese, Korean, Russian and Greek need a font file from you.** Without one their letters print as `?`.
-- **Hindi and other Indic scripts, Arabic, Hebrew and Thai do not come out right yet, even with a font:** their letters are
-  written one by one, and right-to-left text left to right. Print those documents from the browser instead.
+- **Languages outside Western Europe need a font file from you.** Without one their letters print as `?`.
+- **Arabic, Hindi, Thai and other scripts whose letters join or combine also need the `harfbuzzjs` package.** Without it
+  their letters are written one by one.
 
-Both give a warning. [Languages](#languages-which-fonts-to-supply) says which font to get, how to supply it, and how to print
-the others. OpenType fonts with PostScript outlines
+Both give a warning. [Languages](#languages-which-fonts-to-supply) says which font to get and how to supply it. OpenType fonts with PostScript outlines
 (.otf) are embedded whole rather than cut down. Without font files, text in a named
 font is written in the closest of Helvetica, Times and Courier.
 
@@ -123,11 +122,11 @@ No font ships with the package: one for Chinese alone is several megabytes. What
 | English, French, German, Spanish and other Western European languages | Correct | Correct |
 | Chinese, Japanese, Korean | `?` | Correct |
 | Russian, Greek, Vietnamese, Polish, Turkish | `?` for the letters the built-in fonts lack | Correct |
-| **Hindi, Bengali, Tamil and other Indic scripts, Thai, Khmer** | `?` | **Not correct yet:** the letters are there, but do not combine. Print from the browser instead |
-| **Arabic, Persian, Urdu** | `?` | **Not correct yet:** the letters do not join, and run left to right. Print from the browser instead |
-| **Hebrew** | `?` | **Not correct yet:** the letters run left to right. Print from the browser instead |
+| Hebrew | `?` | Correct; vowel points need `harfbuzzjs` too |
+| Arabic, Persian, Urdu | `?` | Correct with `harfbuzzjs`, see [below](#arabic-hindi-thai-add-harfbuzz) |
+| Hindi, Bengali, Tamil and other Indic scripts, Thai, Khmer | `?` | Correct with `harfbuzzjs`, see [below](#arabic-hindi-thai-add-harfbuzz) |
 
-**Chinese, Japanese, Korean, Russian, Greek: supply a font.**
+**Every language outside Western Europe: supply a font.**
 
 1. Get a `.ttf` file. The [Noto fonts](https://fonts.google.com/noto) are free and cover nearly every language: open one
    (Noto Sans SC for simplified Chinese, TC for traditional, JP for Japanese, KR for Korean, plain Noto Sans for Russian,
@@ -146,6 +145,10 @@ const FONTS = {
   Cyrillic: '/fonts/NotoSans-Regular.ttf',
   Greek: '/fonts/NotoSans-Regular.ttf',
   Latin: '/fonts/NotoSans-Regular.ttf',
+  Arabic: '/fonts/NotoSansArabic-Regular.ttf',
+  Hebrew: '/fonts/NotoSansHebrew-Regular.ttf',
+  Devanagari: '/fonts/NotoSansDevanagari-Regular.ttf',
+  Thai: '/fonts/NotoSansThai-Regular.ttf',
 };
 
 await writePdf(doc, {
@@ -161,34 +164,38 @@ await writePdf(doc, {
 Fonts are tried in the order you return them. Chinese and Japanese share characters that are drawn a little differently, so
 this list puts the Japanese font first when a document has kana.
 
-**Hindi, Arabic, Hebrew, Thai: print from the browser.** Browsers join and order these letters correctly, and *Save as PDF*
-in the print dialog keeps the text selectable. `unreadable` lists what the file cannot show, so your app can switch by
-itself. With an Editora editor that has the `print` plugin:
+### Arabic, Hindi, Thai: add HarfBuzz
 
-```js
-const { data, unreadable } = await writePdf(doc, options);
-if ([unreadable.missing, unreadable.unshaped, unreadable.reversed].some((list) => list.length)) {
-  editor.execCommand('print');
-} else {
-  save(data); // your own download code
-}
+Arabic letters join, and the letters of Hindi, Thai and other scripts combine and move around each other. The rules are in
+the font; [HarfBuzz](https://harfbuzz.github.io/harfbuzzjs/), the engine Chrome and Firefox use, reads them. From version
+0.4, install it beside this package (MIT, about 200 kB to download) and pass it on. It is loaded only for documents with
+such text:
+
+```bash
+npm install harfbuzzjs
 ```
 
-On a server, a headless browser does the same without a dialog, for example with Playwright. The machine needs a font for the
-language (on Debian and Ubuntu, `apt-get install fonts-noto-core fonts-noto-cjk`), or the page can load a web font:
-
 ```js
-import { chromium } from 'playwright';
-
-const browser = await chromium.launch();
-const page = await browser.newPage();
-await page.setContent(`<!doctype html><html lang="hi"><meta charset="utf-8">${html}</html>`); // add dir="rtl" for Arabic
-await page.evaluate(() => document.fonts.ready);
-const pdf = await page.pdf({ format: 'A4', tagged: true });
-await browser.close();
+await writePdf(doc, {
+  lang: 'ar',
+  fonts: {
+    fallback: [await font('/fonts/NotoSansArabic-Regular.ttf')],
+    shaper: () => import('harfbuzzjs'),
+  },
+});
 ```
 
-Clean HTML that users wrote before opening it on a server, and block the requests it makes if they could reach your network.
+The command line uses `harfbuzzjs` when it is installed.
+
+- The font needs OpenType rules for the script, as the Noto fonts have. Some fonts have the letters and no rules (Arial
+  Unicode for Bengali and Thai, Apple's own Arabic fonts): the text is then written letter by letter, with a warning.
+- Right-to-left text needs no option: each paragraph, list and table goes by its first letter, and lists, quotes and tables
+  are mirrored. `dir: 'rtl'` or `'ltr'` sets one direction for the whole document.
+- Thai, Lao, Burmese and Khmer lines break between words, which takes `Intl.Segmenter` (Node, and all current browsers).
+- Text copies and searches as it was written. Some PDF tools turn a joined لا around when they extract Arabic, also from
+  PDFs that browsers make.
+- `unreadable` lists what could not be written well: `missing` characters, and `unshaped` scripts whose letters were not
+  joined. Check it before handing the file over.
 
 ## Images
 
@@ -241,6 +248,7 @@ too long.
 | --- | --- | --- |
 | `title`, `author`, `subject`, `keywords` | title: the first heading | Document information |
 | `lang` | `en-US` | Document language |
+| `dir` | `auto` | Text direction: `auto` goes by the first letter of each paragraph, list and table; or `ltr`, `rtl` |
 | `page` | `letter` | `letter`, `a4`, or `{ width, height }` in points |
 | `margin` | `72` | Points; one number or `{ top, right, bottom, left }` |
 | `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
@@ -251,6 +259,7 @@ too long.
 | `loadImage`, `rasterizeImage` | | See Images |
 | `header`, `footer`, `pageNumbers` | | See Headers and footers |
 | `bookmarks` | `true` | Bookmarks from the headings |
+| `pause` | none | Called between blocks and pages. Return a promise to let the page draw during a long document |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
 
 ## CLI

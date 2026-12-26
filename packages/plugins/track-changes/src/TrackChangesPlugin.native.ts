@@ -8,18 +8,22 @@ import type { Plugin } from '@editora/core';
 import { findEditorPlugins, soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { shiftHeld } from '../../shared/shiftHeld';
 import { UNKNOWN_AUTHOR } from './structure';
 import {
   type FlatContent,
+  type ReplacedSpan,
   isAtomic,
   isBlockElement,
   isPlaceholderBreak,
   flatIndexOf,
+  flatRange,
   flattenContent,
   insertedSpan,
   joinBlocks,
   nextTextBlock,
   previousTextBlock,
+  replacedSpan,
   textBlockOf,
   textBlocks,
 } from './structure';
@@ -60,6 +64,11 @@ export interface TrackChangesPluginOptions {
   enabledByDefault?: boolean;
   includeTimestamp?: boolean;
   role?: TrackChangesRole;
+  /**
+   * Leave inserted and deleted text editable in the document (default false: each is a `contenteditable="false"` span).
+   * For touch keyboards: they rewrite the word before the caret, and where they cannot, they add a copy of it instead.
+   */
+  editableSuggestions?: boolean;
 }
 
 /** `detail` of the `editora:track-change-resolved` event, fired on the content element for each decided change. */
@@ -81,6 +90,7 @@ interface EditorTrackState {
   author: string;
   includeTimestamp: boolean;
   role: TrackChangesRole;
+  editableSuggestions: boolean;
 }
 
 interface EditorTrackHandlers {
@@ -88,6 +98,7 @@ interface EditorTrackHandlers {
   keydown: (event: KeyboardEvent) => void;
   compositionStart: () => void;
   compositionEnd: () => void;
+  others: (event: Event) => void;
   cut: (event: ClipboardEvent) => void;
 }
 
@@ -201,8 +212,8 @@ function resolveEditorFromContext(context?: { editorElement?: unknown; contentEl
 }
 
 function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): EditorTrackState {
-  normalizeInsertMarkers(editor);
-  normalizeDeleteMarkers(editor);
+  normalizeInsertMarkers(editor, options.editableSuggestions === true);
+  normalizeDeleteMarkers(editor, options.editableSuggestions === true);
   let state = editorStates.get(editor);
   if (!state) {
     const role: TrackChangesRole = options.role === 'reviewer' ? 'reviewer' : 'editor';
@@ -212,6 +223,7 @@ function ensureState(editor: HTMLElement, options: TrackChangesPluginOptions): E
       author: options.author?.trim() || UNKNOWN_AUTHOR,
       includeTimestamp: options.includeTimestamp !== false,
       role,
+      editableSuggestions: options.editableSuggestions === true,
     };
     editorStates.set(editor, state);
 
@@ -282,9 +294,11 @@ function dispatchEditorInput(editor: HTMLElement, inputType = 'insertText'): voi
 
 /** What a keystroke was, so the history plugin can make a run of typing one Undo step, as it does untracked. */
 interface KeystrokeInfo {
-  inputType: string;
+  inputType?: string;
   data?: string | null;
-  selectionCollapsed: boolean;
+  selectionCollapsed?: boolean;
+  /** A word an input method composed, now that it is finished: Undo takes it as one step. */
+  composed?: boolean;
 }
 
 function recordDomHistoryTransaction(editor: HTMLElement, beforeHTML: string, keystroke?: KeystrokeInfo): void {
@@ -312,8 +326,30 @@ let ownRecording = 0;
 const TRANSACTION_FILTERS = Symbol.for('editora.domTransactionFilters');
 
 /** Turns what changed since `beforeHTML` that is not yet a suggestion into one. */
+/**
+ * True when all that happened is that a line the user has just added to the end of a list goes on below it, as Return
+ * and Backspace do on an empty item. It is the same suggestion still, and the list is as it was.
+ */
+function onlyLeftList(editor: HTMLElement, beforeHTML: string, state: EditorTrackState): boolean {
+  const earlier = document.createElement('div');
+  earlier.innerHTML = beforeHTML;
+  return Array.from(earlier.querySelectorAll('li:last-child:not(:first-child)')).some((item) => {
+    const list = item.parentElement!;
+    const mark = item.firstElementChild;
+    if (!mark?.matches('.rte-track-para[data-track-change="split"]') || !isOwnMarker(mark, state) || list.closest('li')) return false;
+    const line = document.createElement('p');
+    line.innerHTML = item.innerHTML;
+    item.remove();
+    list.after(line);
+    const same = earlier.innerHTML === editor.innerHTML;
+    line.remove();
+    list.append(item);
+    return same;
+  });
+}
+
 function trackCommandChanges(editor: HTMLElement, beforeHTML: string, state: EditorTrackState): boolean {
-  if (beforeHTML === editor.innerHTML) return false;
+  if (beforeHTML === editor.innerHTML || onlyLeftList(editor, beforeHTML, state)) return false;
   closeReviewCard();
   const changed = trackContentChanges(editor, beforeHTML, createChangeMeta(state), activeSelection());
   if (changed) {
@@ -371,13 +407,16 @@ function createChangeMeta(state: EditorTrackState): { author: string; timestamp:
 }
 
 function createInsertMarker(text: string, state: EditorTrackState): HTMLSpanElement {
-  return createTrackInsertMarker(document, text, createChangeMeta(state));
+  const marker = createTrackInsertMarker(document, text, createChangeMeta(state));
+  if (state.editableSuggestions) marker.removeAttribute('contenteditable');
+  return marker;
 }
 
-function normalizeInsertMarkers(editor: HTMLElement): void {
+function normalizeInsertMarkers(editor: HTMLElement, editable = editorStates.get(editor)?.editableSuggestions ?? false): void {
   const markers = Array.from(editor.querySelectorAll(TRACK_INSERT_SELECTOR)) as HTMLElement[];
   markers.forEach((marker) => {
-    marker.setAttribute('contenteditable', 'false');
+    if (editable) marker.removeAttribute('contenteditable');
+    else marker.setAttribute('contenteditable', 'false');
   });
 }
 
@@ -597,14 +636,7 @@ function createCollapsedRangeAtSelectionEnd(editor: HTMLElement): Range {
 }
 
 function hasRenderableElementContent(element: HTMLElement): boolean {
-  return Array.from(element.childNodes).some((node) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return (node.textContent || '').length > 0;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return false;
-    const child = node as HTMLElement;
-    return ['BR', 'IMG', 'TABLE', 'VIDEO', 'AUDIO', 'SVG', 'MATH'].includes(child.tagName);
-  });
+  return hasRenderableContentDeep(element) || Boolean(element.querySelector('table'));
 }
 
 function getAdjacentInsertMarkerForCollapsedDelete(
@@ -677,7 +709,10 @@ function trimInsertMarkerByDirection(editor: HTMLElement, marker: HTMLElement, d
   const targetTextNode = findEdgeTextNode(marker, direction === 'backward');
   if (!targetTextNode) return false;
 
-  if (direction === 'backward') {
+  const mention = targetTextNode.parentElement?.closest(MENTION_SELECTOR);
+  if (mention) {
+    mention.remove();
+  } else if (direction === 'backward') {
     targetTextNode.data = targetTextNode.data.slice(0, -1);
   } else {
     targetTextNode.data = targetTextNode.data.slice(1);
@@ -752,11 +787,33 @@ function collapseRangeOutsideDeleteMarker(editor: HTMLElement, range: Range): Ra
   return range;
 }
 
+/** Someone's name, which is one thing: with a letter gone it would name nobody. */
+const MENTION_SELECTOR = '.rte-mention[data-mention="true"]';
+
 // Elements with no text of their own that a deletion takes whole.
 const ATOMIC_DELETE_TAGS = new Set(['br', 'img', 'video', 'audio', 'svg', 'math', 'iframe', 'canvas', 'input']);
 
 function isAtomicForDeletion(node: Node): node is HTMLElement {
-  return node instanceof Element && ATOMIC_DELETE_TAGS.has(node.localName);
+  return node instanceof Element && (ATOMIC_DELETE_TAGS.has(node.localName) || node.matches(MENTION_SELECTOR));
+}
+
+/** `range` with all of a mention that it begins or ends inside, or none of one that it only touches. */
+export function withWholeMentions(range: Range): Range {
+  const whole = range.cloneRange();
+  const mentionAt = (node: Node) => getElementFromNode(node)?.closest(MENTION_SELECTOR);
+  const [first, last] = [mentionAt(range.startContainer), mentionAt(range.endContainer)];
+  // Up to the end of the one mention, or from its beginning: without text, the range is only at that edge.
+  const part = range.cloneRange();
+  if (first) {
+    part.setEndAfter(first);
+    whole[part.toString() ? 'setStartBefore' : 'setStartAfter'](first);
+  }
+  if (last) {
+    part.setEnd(range.endContainer, range.endOffset);
+    part.setStartBefore(last);
+    whole[part.toString() ? 'setEndAfter' : 'setEndBefore'](last);
+  }
+  return whole;
 }
 
 function rangeCoversNode(range: Range, node: Node): boolean {
@@ -860,7 +917,7 @@ function hasRenderableContentDeep(element: HTMLElement): boolean {
 function trackDeleteRange(editor: HTMLElement, range: Range, state: EditorTrackState): Range | null {
   if (range.collapsed) return null;
 
-  const units = collectDeletionUnits(editor, range, state);
+  const units = collectDeletionUnits(editor, withWholeMentions(range), state);
   // Paragraphs that start inside the range lose the break before them.
   const startBlock = textBlockOf(editor, range.startContainer);
   const joined = textBlocks(editor).filter((block) => {
@@ -882,7 +939,12 @@ function trackDeleteRange(editor: HTMLElement, range: Range, state: EditorTrackS
       after = document.createRange();
       after.setStart(node, start);
       if (node.data.length === 0) {
-        after.setStartBefore(marker);
+        // In front of the insertion, unless it begins with something else: a picture, a line, a word in bold.
+        const lead = document.createRange();
+        lead.selectNodeContents(marker);
+        lead.setEndBefore(node);
+        const kept = lead.cloneContents();
+        after.setStartBefore(kept.textContent || Array.from(kept.querySelectorAll('*')).some(isAtomicForDeletion) ? node : marker);
         node.remove();
       }
       if (!hasRenderableContentDeep(marker)) {
@@ -967,6 +1029,19 @@ function hasRenderableContentDeepWithout(marker: HTMLElement, removed: Node): bo
   return hasRenderableContentDeep(clone);
 }
 
+/** Where the character beside `offset` begins or ends. As in browsers, Backspace takes an accent off its letter, but an emoji whole. */
+function characterEdge(text: string, offset: number, direction: 'backward' | 'forward'): number {
+  const forward = direction === 'forward';
+  const rest = forward ? text.slice(offset) : text.slice(0, offset);
+  const Segmenter = (Intl as any).Segmenter;
+  // An emoji is a few of these at most; the whole of a long paragraph would be slow.
+  const near = forward ? rest.slice(0, 64) : rest.slice(-64);
+  const characters: string[] = Segmenter ? Array.from(new Segmenter().segment(near), (part: any) => part.segment) : Array.from(near);
+  let character = forward ? characters[0] : characters[characters.length - 1];
+  if (!forward && !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(character)) character = Array.from(character).pop()!;
+  return forward ? offset + character.length : offset - character.length;
+}
+
 /**
  * The one character (or atomic element) a collapsed Backspace / Delete removes, skipping content that is already
  * deleted. Inline formatting is entered, so one key press never takes a whole bold word.
@@ -979,11 +1054,11 @@ function edgeDeletableRange(node: Node, direction: 'backward' | 'forward'): Rang
     if (text.length === 0) return null;
     const range = document.createRange();
     if (direction === 'backward') {
-      range.setStart(text, text.length - 1);
+      range.setStart(text, characterEdge(text.data, text.length, direction));
       range.setEnd(text, text.length);
     } else {
       range.setStart(text, 0);
-      range.setEnd(text, 1);
+      range.setEnd(text, characterEdge(text.data, 0, direction));
     }
     return range;
   }
@@ -1014,13 +1089,13 @@ function expandCollapsedDeletionRange(editor: HTMLElement, range: Range, directi
     const textNode = container as Text;
     if (direction === 'backward' && offset > 0) {
       const expanded = range.cloneRange();
-      expanded.setStart(textNode, offset - 1);
+      expanded.setStart(textNode, characterEdge(textNode.data, offset, direction));
       return expanded;
     }
 
     if (direction === 'forward' && offset < textNode.length) {
       const expanded = range.cloneRange();
-      expanded.setEnd(textNode, offset + 1);
+      expanded.setEnd(textNode, characterEdge(textNode.data, offset, direction));
       return expanded;
     }
 
@@ -1050,6 +1125,8 @@ function expandCollapsedDeletionRange(editor: HTMLElement, range: Range, directi
   return null;
 }
 
+const isParaMarker = (node: Node | null | undefined): node is Element => node instanceof Element && node.matches(TRACK_PARA_SELECTOR);
+
 function handleInsertText(editor: HTMLElement, state: EditorTrackState, text: string, typed = false): boolean {
   let range = getSelectionRangeInEditor(editor);
   if (!range) return false;
@@ -1072,6 +1149,18 @@ function handleInsertText(editor: HTMLElement, state: EditorTrackState, text: st
   if (!range.collapsed) {
     const point = trackDeleteRange(editor, range.cloneRange(), state);
     range = point || createCollapsedRangeAtSelectionEnd(editor);
+  }
+
+  // The start of a paragraph is behind its ¶, which stays the first thing in it.
+  if (range.startContainer.nodeType === Node.ELEMENT_NODE) {
+    const { startContainer } = range;
+    let { startOffset } = range;
+    while (isParaMarker(startContainer.childNodes[startOffset])) startOffset += 1;
+    if (startOffset !== range.startOffset) {
+      range = document.createRange();
+      range.setStart(startContainer, startOffset);
+      range.collapse(true);
+    }
   }
 
   const startElement = getElementFromNode(range.startContainer);
@@ -1163,10 +1252,11 @@ function unwrapElement(element: HTMLElement): void {
   parent.removeChild(element);
 }
 
-function normalizeDeleteMarkers(editor: HTMLElement): void {
+function normalizeDeleteMarkers(editor: HTMLElement, editable = editorStates.get(editor)?.editableSuggestions ?? false): void {
   const markers = Array.from(editor.querySelectorAll(TRACK_DELETE_SELECTOR)) as HTMLElement[];
   markers.forEach((marker) => {
-    marker.setAttribute('contenteditable', 'false');
+    if (editable) marker.removeAttribute('contenteditable');
+    else marker.setAttribute('contenteditable', 'false');
     const nestedMarkers = Array.from(marker.querySelectorAll(TRACK_DELETE_SELECTOR)) as HTMLElement[];
     nestedMarkers.forEach((nested) => {
       if (nested !== marker) {
@@ -1314,8 +1404,13 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
         if (placeholder?.localName === 'br' && isPlaceholderBreak(placeholder)) placeholder.remove();
         block.prepend(...Array.from(previous.childNodes));
         previous.remove();
-      } else {
-        joinWithPrevious(editor, block);
+      } else if (!joinWithPrevious(editor, block) && kind === 'split') {
+        // Added in front of everything: it can only join what comes after it.
+        const next = nextTextBlock(editor, block);
+        if (next && !hasTextOfItsOwn(block)) {
+          next.prepend(...Array.from(block.childNodes).filter((node) => node.nodeName !== 'BR'));
+          removeBlock(block);
+        }
       }
     }
     editor.dispatchEvent(new CustomEvent('editora:track-change-resolved', { bubbles: true, detail }));
@@ -1331,9 +1426,12 @@ function resolveMarker(editor: HTMLElement, marker: HTMLElement, mode: 'accept' 
         // The paragraph break before or after it is a change of its own, still to be decided: the empty line stays
         // until then. Without it, undoing the break after it would join the next paragraph to the one before.
         if (!block.querySelector('br')) block.appendChild(document.createElement('br'));
-      } else if (editor.children.length > 1) {
-        // A paragraph whose whole content was this change goes with it, rather than staying behind empty.
-        block.remove();
+      } else if (kind === 'insert') {
+        // A paragraph that was added has a mark for its break. One without was there, and empty, before the text.
+        if (!block.querySelector('br')) block.appendChild(document.createElement('br'));
+      } else if (textBlocks(editor).length > 1) {
+        // A paragraph whose whole content was removed goes with it, rather than staying behind empty.
+        removeBlock(block);
       }
     } else if (block && block.isConnected) {
       tidyTrailingBreak(block);
@@ -1353,14 +1451,18 @@ function applyTrackChangeResolution(
   scope: 'all' | 'selection',
   state: EditorTrackState,
 ): boolean {
-  const markers = (scope === 'all' ? getAllTrackMarkers(editor) : getSelectionTrackMarkers(editor)).filter((marker) =>
-    mayResolve(state, marker, mode),
-  );
+  const pending = () =>
+    (scope === 'all' ? getAllTrackMarkers(editor) : getSelectionTrackMarkers(editor)).filter((marker) => mayResolve(state, marker, mode));
+  let markers = pending();
   if (markers.length === 0) return false;
 
   const beforeHTML = editor.innerHTML;
   closeReviewCard();
-  markers.forEach((marker) => resolveMarker(editor, marker, mode, state));
+  // Taking back a change brings back what was there before it, which can hold an earlier suggestion.
+  for (let round = 0; markers.length > 0 && round < 20; round += 1) {
+    markers.forEach((marker) => resolveMarker(editor, marker, mode, state));
+    markers = scope === 'all' ? pending() : [];
+  }
 
   editor.normalize();
   normalizeDeleteMarkers(editor);
@@ -1750,6 +1852,17 @@ function breakAfterIsPending(editor: HTMLElement, block: HTMLElement): boolean {
   return Boolean(next && (leadingParaMarker(next, 'split') || leadingParaMarker(next, 'join')));
 }
 
+/** Takes a text block out, with the list, item or quote that held nothing else. */
+function removeBlock(block: HTMLElement): void {
+  let parent = block.parentElement;
+  block.remove();
+  while (parent && parent.childElementCount === 0 && !parent.textContent?.trim() && /^(UL|OL|LI|BLOCKQUOTE)$/.test(parent.tagName)) {
+    const next = parent.parentElement;
+    parent.remove();
+    parent = next;
+  }
+}
+
 /** Joins `block` to the text block before it (accepting a removed break, rejecting an added one). */
 function joinWithPrevious(editor: HTMLElement, block: HTMLElement): boolean {
   const previous = previousTextBlock(editor, block);
@@ -1850,11 +1963,27 @@ function runNativeEdit<T>(fn: () => T): T {
   }
 }
 
+/** Whether the caret is in the middle of words the user has just written, with some on both sides. */
+function isInsideOwnInsertion(editor: HTMLElement, state: EditorTrackState): boolean {
+  const range = getSelectionRangeInEditor(editor);
+  const marker = range?.collapsed ? (getElementFromNode(range.startContainer)?.closest(TRACK_INSERT_SELECTOR) as HTMLElement | null) : null;
+  if (!range || !marker || !isOwnMarker(marker, state)) return false;
+  const head = document.createRange();
+  head.selectNodeContents(marker);
+  head.setEnd(range.startContainer, range.startOffset);
+  const tail = document.createRange();
+  tail.selectNodeContents(marker);
+  tail.setStart(range.startContainer, range.startOffset);
+  return hasContent(head.cloneContents()) && hasContent(tail.cloneContents());
+}
+
 /** Enter with tracking on: the browser splits the paragraph, then the new break is marked. */
 function executeParagraphInsertion(editor: HTMLElement, inputType: string, state: EditorTrackState): boolean {
   const beforeHTML = editor.innerHTML;
   normalizeInsertMarkers(editor);
-  moveCaretOutsideActiveInsertMarker(editor);
+  // In the middle of the user's own words these are divided, as any others.
+  const divides = isInsideOwnInsertion(editor, state);
+  if (!divides) moveCaretOutsideActiveInsertMarker(editor);
   editor.focus({ preventScroll: true });
 
   const range = getSelectionRangeInEditor(editor);
@@ -1876,6 +2005,11 @@ function executeParagraphInsertion(editor: HTMLElement, inputType: string, state
       placeCaretAfterParaMarkers(next);
       handled = true;
     }
+  } else if (divides) {
+    const lineBreak = document.createElement('br');
+    range.insertNode(lineBreak);
+    placeCaretAfter(lineBreak);
+    handled = true;
   } else if (block && block !== editor) {
     // A line break inside a paragraph is content: a <br> marked inserted.
     const marker = createInsertMarker('', state);
@@ -1914,6 +2048,8 @@ function splitTextBlock(block: HTMLElement, range: Range): HTMLElement {
   const startsParagraph = /^h[1-6]$/.test(block.localName) && !hasContent(rest);
   const next = startsParagraph ? document.createElement('p') : (block.cloneNode(false) as HTMLElement);
   next.removeAttribute('id');
+  // A changed block keeps what it was before in its first half: rejecting would put it back once for each half.
+  next.removeAttribute('data-track-before');
   next.appendChild(rest);
 
   // ¶ markers before the caret's position at the start of the paragraph belong to it, not to the new one.
@@ -1925,6 +2061,9 @@ function splitTextBlock(block: HTMLElement, range: Range): HTMLElement {
 
   removeEmptyInlines(block);
   removeEmptyInlines(next);
+  // The wrappers that were split, such as the highlight of a comment, are in both halves now; the id stays with the first.
+  const ids = new Set(Array.from(block.querySelectorAll('[id]'), (element) => element.id));
+  next.querySelectorAll('[id]').forEach((element) => ids.has(element.id) && element.removeAttribute('id'));
   if (!hasContent(block) && !block.querySelector('br')) block.appendChild(document.createElement('br'));
   if (!hasContent(next) && !next.querySelector('br') && !next.querySelector('ul, ol')) {
     const firstList = next.querySelector(':scope > ul, :scope > ol');
@@ -1978,6 +2117,11 @@ function markInsertedSpan(editor: HTMLElement, flat: FlatContent, start: number,
   pieces.reverse().forEach((piece) => {
     if ('block' in piece) {
       addParaMarker(piece.block, 'split', state);
+      // Enter in a suggestion: the browser splits it too, and the new half holds only the <br> that keeps the line open.
+      piece.block.querySelectorAll(TRACK_INSERT_SELECTOR).forEach((marker) => {
+        const only = marker.childNodes.length === 1 ? marker.firstChild : null;
+        if (only instanceof Element && only.localName === 'br' && isPlaceholderBreak(only)) marker.replaceWith(only);
+      });
       return;
     }
     let target: Node;
@@ -2076,6 +2220,18 @@ function markNativeInsertion(editor: HTMLElement, before: string, state: EditorT
     caret.collapse(true);
     selection.removeAllRanges();
     selection.addRange(caret);
+    // The browser put the caret at the start of a new paragraph, which now begins with its ¶: the next word goes after it.
+    const block = caret.startContainer;
+    if (block instanceof HTMLElement && isParaMarker(block.childNodes[caret.startOffset])) {
+      if (isParaMarker(block.firstChild)) placeCaretAfterParaMarkers(block);
+      else {
+        // A phone keyboard put the word in front of the ¶, which belongs at the start of its paragraph.
+        const typed = block.childNodes[caret.startOffset - 1];
+        block.prepend(...Array.from(block.children).filter(isParaMarker));
+        if (typed instanceof HTMLElement) dropPlaceholderBreakAfter(typed);
+        placeCaretAfter(typed);
+      }
+    }
   }
   return true;
 }
@@ -2130,6 +2286,26 @@ function copyTransfer(source: DataTransfer | null): DataTransfer | null {
 }
 
 /**
+ * Tells, once the paste is in, whether it is more than text and paragraphs: a table, a picture on its own, or a list or
+ * heading in the place of the empty line the caret was on. Marks on the text cannot take those back: they are tracked as
+ * blocks, with what was there before.
+ */
+function watchForNewKinds(editor: HTMLElement): () => boolean {
+  const count = () => editor.querySelectorAll('table, figure, hr').length;
+  const had = count();
+  const caret = getSelectionRangeInEditor(editor);
+  const line = caret && textBlockOf(editor, caret.startContainer);
+  const blank = line && !hasTextOfItsOwn(line) && !line.querySelector(TRACK_CHANGE_SELECTOR) ? line : null;
+  const nothing = !editor.firstElementChild && !editor.textContent?.trim();
+  const { parentElement: parent, previousSibling: previous } = blank ?? { parentElement: null, previousSibling: null };
+  return () => {
+    if (count() > had) return true;
+    const now = previous ? previous.nextSibling : (parent ?? (nothing ? editor : null))?.firstChild;
+    return (!!blank || nothing) && now instanceof HTMLElement && now.localName !== (blank?.localName ?? 'p');
+  };
+}
+
+/**
  * Pastes `data` at the selection through the editor's own paste handling (paste cleaning, sanitizing), then marks
  * what it added as inserted. A selection is marked deleted first. One Undo takes the whole paste back.
  */
@@ -2148,6 +2324,7 @@ function trackedPaste(editor: HTMLElement, state: EditorTrackState, data: DataTr
     moveCaretOutsideActiveInsertMarker(editor);
     const before = flattenContent(editor, skipUi).text;
     const htmlBeforePaste = editor.innerHTML;
+    const newKind = watchForNewKinds(editor);
 
     let event: Event;
     try {
@@ -2171,12 +2348,88 @@ function trackedPaste(editor: HTMLElement, state: EditorTrackState, data: DataTr
       if (text) handleInsertText(editor, state, text);
       return;
     }
-    markNativeInsertion(editor, before, state);
+    if (!newKind() || !trackCommandChanges(editor, htmlBeforePaste, state)) markNativeInsertion(editor, before, state);
   });
   finalizeTrackedMutation(editor, beforeHTML);
 }
 
 let pasteCaptureBound = false;
+
+/**
+ * With suggesting off, what is written in or right behind a suggestion is no part of it: the browser puts it in there,
+ * and in the lines after it, so that accepting a deletion would take the new words along.
+ */
+function keepTypedTextOut(editor: HTMLElement, typed: string, before: { node: Node; data: string } | null): void {
+  const caret = getSelectionRangeInEditor(editor);
+  const text = caret?.collapsed ? caret.startContainer : null;
+  const marker = text?.parentElement?.closest<HTMLElement>(`${TRACK_INSERT_SELECTOR}, ${TRACK_DELETE_SELECTOR}`);
+  if (!caret || !(text instanceof Text) || !marker || !editor.contains(marker)) return;
+
+  const end = caret.startOffset;
+  let start = end - typed.length;
+  let old = '';
+  if (before && before.node === text) {
+    // A phone keyboard takes up the word before the caret and writes it again.
+    const kept = before.data.length - (text.length - end);
+    const same = [...before.data].findIndex((letter, i) => i >= end || letter !== text.data[i]);
+    start = same < 0 ? before.data.length : same;
+    old = before.data.slice(start, Math.max(start, kept));
+  }
+  if (start < 0 || start >= end) return;
+
+  const words = document.createTextNode(text.data.slice(start, end));
+  text.replaceData(start, end - start, old);
+  const rest = document.createRange();
+  rest.setStart(text, start + old.length);
+  rest.setEnd(marker, marker.childNodes.length);
+  if (rest.toString()) {
+    const second = marker.cloneNode(false) as HTMLElement;
+    second.appendChild(rest.extractContents());
+    marker.after(second);
+  }
+  marker.after(words);
+  if (!marker.textContent && !marker.querySelector('img, br')) marker.remove();
+  setCaretAtOffset(editor, words, words.length);
+}
+
+let typingOutsideBound = false;
+
+export function bindTypingOutside(): void {
+  if (typingOutsideBound || typeof window === 'undefined') return;
+  typingOutsideBound = true;
+  let before: { node: Node; data: string } | null = null;
+  const untracked = (event: Event) => {
+    const editor = nativeEditDepth ? null : resolveEditorForEventTarget(event.target);
+    return editor && editor.getAttribute('data-track-changes') !== 'true' ? editor : null;
+  };
+  window.addEventListener(
+    'compositionstart',
+    (event) => {
+      const editor = untracked(event);
+      const node = editor && getSelectionRangeInEditor(editor)?.startContainer;
+      before = node instanceof Text ? { node, data: node.data } : null;
+    },
+    true,
+  );
+  window.addEventListener(
+    'compositionend',
+    (event) => {
+      const editor = untracked(event);
+      if (editor) keepTypedTextOut(editor, event.data || '', before);
+      before = null;
+    },
+    true,
+  );
+  window.addEventListener(
+    'input',
+    (event) => {
+      const { inputType, data, isComposing } = event as InputEvent;
+      const editor = inputType === 'insertText' && data && !isComposing ? untracked(event) : null;
+      if (editor) keepTypedTextOut(editor, data!, null);
+    },
+    true,
+  );
+}
 
 /** Takes a paste into a tracked editor before anything else sees it, and runs it again as a tracked paste. */
 function bindPasteCapture(): void {
@@ -2220,26 +2473,61 @@ function selectTargetRange(editor: HTMLElement, event: InputEvent): boolean {
   return true;
 }
 
-// IME composition (Chinese, Japanese, Korean, dictation, some Android keyboards) cannot be cancelled: the browser
-// writes the composed text itself. The plugin marks a selection deleted when composition starts, lets it run, and
-// marks what it added when it ends.
-const compositions = new WeakMap<HTMLElement, { before: string; beforeHTML: string }>();
+// IME composition (Chinese, Japanese, Korean, dictation, every word typed on an Android keyboard) cannot be cancelled:
+// the browser writes the composed text itself. The plugin lets it run, and marks what it changed when it ends. Until then
+// it leaves the document alone: a phone keyboard starts a composition on the word the caret touches, with that word
+// selected, whether or not the user goes on to change it, and drops letters when the text moves under it.
+interface Composition {
+  before: string;
+  beforeHTML: string;
+  /** The line it is in, and what was in that. */
+  line: Element | null;
+  lineHTML: string;
+}
+const compositions = new WeakMap<HTMLElement, Composition>();
+const COMPOSED_LINE = 'p, h1, h2, h3, h4, h5, h6, pre, li, td, th, dt, dd, figcaption, blockquote, div';
+
+function lineOfCaret(editor: HTMLElement): Element | null {
+  const range = getSelectionRangeInEditor(editor);
+  const line = range && getElementFromNode(range.startContainer)?.closest(COMPOSED_LINE);
+  return line && line !== editor && editor.contains(line) ? line : null;
+}
+
+/** What someone else changes while a word is composed belongs to the text before it, or it would count as this user's. */
+function takeInOthers(editor: HTMLElement): void {
+  const pending = compositions.get(editor);
+  if (!pending) return;
+  const { line, lineHTML } = pending;
+  const before = editor.cloneNode(true) as HTMLElement;
+  if (line && editor.contains(line)) {
+    const path: number[] = [];
+    for (let node: Element = line; node !== editor; node = node.parentElement!) path.unshift([...node.parentElement!.children].indexOf(node));
+    path.reduce<Element>((element, index) => element.children[index], before).innerHTML = lineHTML;
+  }
+  pending.before = flattenContent(before, skipUi).text;
+  pending.beforeHTML = before.innerHTML;
+}
+
+/** The collaboration plugin says before it writes what others did, and sends an `input` event after. */
+function expectOthers(editor: HTMLElement, event: Event): void {
+  if ((event as CustomEvent<{ kind?: string } | null>).detail?.kind !== 'collaborator' || !compositions.has(editor)) return;
+  editor.addEventListener('input', () => takeInOthers(editor), { once: true });
+}
+
+/** Back to before the word. The rest of the document is left alone where it can be: others may be writing in it. */
+function restoreComposed(editor: HTMLElement, { beforeHTML, line, lineHTML }: Composition): void {
+  if (line && editor.contains(line)) line.innerHTML = lineHTML;
+  if (editor.innerHTML !== beforeHTML) editor.innerHTML = beforeHTML;
+}
 
 function handleCompositionStart(editor: HTMLElement, state: EditorTrackState): void {
-  const beforeHTML = editor.innerHTML;
+  // The user's own insertion takes the new text as it is.
   const range = getSelectionRangeInEditor(editor);
-  if (range && !range.collapsed) {
-    withHistorySuppressed(() => {
-      const point = trackDeleteRange(editor, range.cloneRange(), state);
-      if (point) {
-        const selection = activeSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(point);
-      }
-    });
-  }
-  moveCaretOutsideActiveInsertMarker(editor);
-  compositions.set(editor, { before: flattenContent(editor, skipUi).text, beforeHTML });
+  if (!range || !ownInsertionAt(range.startContainer, state)) moveCaretOutsideActiveInsertMarker(editor);
+  // The next word can begin before the last one was dealt with: the two are tracked together.
+  const pending = compositions.get(editor);
+  const line = pending ? null : lineOfCaret(editor);
+  compositions.set(editor, pending ? { ...pending } : { before: flattenContent(editor, skipUi).text, beforeHTML: editor.innerHTML, line, lineHTML: line?.innerHTML ?? '' });
 }
 
 function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): void {
@@ -2250,9 +2538,109 @@ function handleCompositionEnd(editor: HTMLElement, state: EditorTrackState): voi
     if (compositions.get(editor) !== pending) return;
     compositions.delete(editor);
     if (!editor.isConnected) return;
-    markNativeInsertion(editor, pending.before, state);
-    finalizeTrackedMutation(editor, pending.beforeHTML);
+    const flat = flattenContent(editor, skipUi);
+    if (flat.text === pending.before) return;
+    const change = replacedSpan(pending.before, flat.text, caretFlatIndex(editor, flat));
+    if (isWithinOwnInsertion(flat, change, pending.beforeHTML, state)) {
+      finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
+    } else if (change.end > change.start || isInDeletion(flat, change.start)) {
+      trackReplacement(editor, pending, change, state);
+    } else {
+      markNativeInsertion(editor, pending.before, state);
+      finalizeTrackedMutation(editor, pending.beforeHTML, { composed: true });
+    }
   }, 0);
+}
+
+/** Leaves out the word that is being composed, for an editor that is about to show another document. */
+export function forgetComposition(editor: HTMLElement): void {
+  compositions.delete(editor);
+}
+
+function ownInsertionAt(node: Node, state: EditorTrackState): Element | null {
+  const marker = getElementFromNode(node)?.closest(INLINE_CHANGE_SELECTOR);
+  return marker?.matches(TRACK_INSERT_SELECTOR) && isOwnMarker(marker, state) ? marker : null;
+}
+
+/** True when a composition only changed text the user had already added: that is still the same insertion. */
+function isWithinOwnInsertion(after: FlatContent, change: ReplacedSpan, beforeHTML: string, state: EditorTrackState): boolean {
+  const own = ({ positions }: FlatContent, start: number, end: number) =>
+    positions.slice(start, end).every((position) => position.kind === 'text' && ownInsertionAt(position.node, state));
+  if (!own(after, change.start, change.start + change.text.length)) return false;
+  if (change.end === change.start) return true;
+  const earlier = document.createElement('div');
+  earlier.innerHTML = beforeHTML;
+  return own(flattenContent(earlier, skipUi), change.start, change.end);
+}
+
+/** The deletion the character at `index` is in: text composed there was added to text that is going away. */
+function isInDeletion(flat: FlatContent, index: number): boolean {
+  const position = flat.positions[index];
+  return position?.kind === 'text' && Boolean(getElementFromNode(position.node)?.closest(TRACK_DELETE_SELECTOR));
+}
+
+/** Return, for all that go by the key: a checklist makes its own item. */
+function pressEnter(editor: HTMLElement): void {
+  const init = { bubbles: true, cancelable: true };
+  if (!editor.dispatchEvent(new KeyboardEvent('keydown', { ...init, key: 'Enter' }))) return;
+  if (editor.dispatchEvent(new InputEvent('beforeinput', { ...init, inputType: 'insertParagraph' }))) document.execCommand('insertParagraph');
+}
+
+/** Puts the text a composition replaced back, and makes the same change again as a deletion and an insertion. */
+function trackReplacement(editor: HTMLElement, composition: Composition, change: ReplacedSpan, state: EditorTrackState): void {
+  // A phone keyboard sends the word and the Return after it as one text.
+  const [text, ...lines] = change.text.split('\n');
+  const { beforeHTML } = composition;
+  withHistorySuppressed(() => {
+    restoreComposed(editor, composition);
+    const flat = flattenContent(editor, skipUi);
+    // Nothing taken out: right after the character before it.
+    const replaced = change.end > change.start ? flatRange(flat, change.start, change.end) : flatRange(flat, change.start - 1, change.start);
+    if (change.end === change.start) replaced.collapse(false);
+    const select = (range: Range) => {
+      const selection = activeSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+    select(replaced);
+    if (text) {
+      handleInsertText(editor, state, text);
+      return;
+    }
+    const point = trackDeleteRange(editor, replaced.cloneRange(), state);
+    if (lines.length) {
+      const last = flattenContent(editor, skipUi).positions[change.end - 1];
+      const deleted = last?.kind === 'text' ? getElementFromNode(last.node)?.closest(TRACK_DELETE_SELECTOR) : null;
+      if (deleted) {
+        const caret = document.createRange();
+        caret.setStartAfter(deleted);
+        select(caret);
+      }
+      return;
+    }
+    // In front of the deleted text, so the next Backspace takes what is before it.
+    const after = flattenContent(editor, skipUi);
+    const first = after.positions[change.start];
+    const marker = first?.kind === 'text' && first.offset === 0 ? getElementFromNode(first.node)?.closest(TRACK_DELETE_SELECTOR) : null;
+    if (marker && marker.textContent?.startsWith((first as { node: Text }).node.data)) {
+      const caret = document.createRange();
+      caret.setStartBefore(marker);
+      select(caret);
+    } else if (first?.kind === 'text') {
+      const caret = document.createRange();
+      caret.setStart(first.node, first.offset);
+      select(caret);
+    } else if (point) {
+      select(point);
+    }
+  });
+  normalizeInsertMarkers(editor);
+  normalizeDeleteMarkers(editor);
+  finalizeTrackedMutation(editor, beforeHTML, { composed: true });
+  lines.forEach((line) => {
+    pressEnter(editor);
+    if (line) handleInsertText(editor, state, line);
+  });
 }
 
 function resolveEditorForEventTarget(target: EventTarget | null): HTMLElement | null {
@@ -2364,13 +2752,14 @@ const shiftEnterPressed = new WeakSet<HTMLElement>();
 
 function handleKeydownFactory(editor: HTMLElement, state: EditorTrackState) {
   return (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && event.shiftKey && !event.isComposing) shiftEnterPressed.add(editor);
+    const shift = shiftHeld(event);
+    if (event.key === 'Enter' && shift && !event.isComposing) shiftEnterPressed.add(editor);
     else shiftEnterPressed.delete(editor);
     if (!state.enabled || editor.getAttribute('data-track-changes') !== 'true') return;
     if (event.key !== 'Enter') return;
     if (supportsBeforeInputEvent) return;
 
-    const inputType = event.shiftKey ? 'insertLineBreak' : 'insertParagraph';
+    const inputType = shift ? 'insertLineBreak' : 'insertParagraph';
     if (shouldAllowNativeListExit(editor, inputType)) return;
 
     lastActiveEditor = editor;
@@ -2408,6 +2797,7 @@ function attachEditorTracking(editor: HTMLElement, state: EditorTrackState): voi
     compositionStart: () => {
       if (state.enabled) handleCompositionStart(editor, state);
     },
+    others: (event) => expectOthers(editor, event),
     compositionEnd: () => {
       if (state.enabled) handleCompositionEnd(editor, state);
     },
@@ -2418,6 +2808,7 @@ function attachEditorTracking(editor: HTMLElement, state: EditorTrackState): voi
   editor.addEventListener('keydown', handlers.keydown as EventListener);
   editor.addEventListener('compositionstart', handlers.compositionStart);
   editor.addEventListener('compositionend', handlers.compositionEnd);
+  editor.addEventListener('provenance:expect', handlers.others);
   editor.addEventListener('cut', handlers.cut as EventListener);
 
   editorHandlers.set(editor, handlers);
@@ -2432,6 +2823,7 @@ function detachEditorTracking(editor: HTMLElement): void {
   editor.removeEventListener('keydown', handlers.keydown as EventListener);
   editor.removeEventListener('compositionstart', handlers.compositionStart);
   editor.removeEventListener('compositionend', handlers.compositionEnd);
+  editor.removeEventListener('provenance:expect', handlers.others);
   editor.removeEventListener('cut', handlers.cut as EventListener);
   compositions.delete(editor);
 
@@ -2604,6 +2996,7 @@ export const TrackChangesPlugin = (options: TrackChangesPluginOptions = {}): Plu
   bindAutoEnableHandlers();
   bindReviewClicks();
   bindPasteCapture();
+  bindTypingOutside();
   bindTransactionFilter();
   const startsTracking = (value?: TrackChangesPluginOptions | null) =>
     Boolean(value?.enabledByDefault) || value?.role === 'reviewer';

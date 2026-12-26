@@ -1,0 +1,6 @@
+{
+  "main": "../dist/cjs/defineIcon.js",
+  "module": "../dist/esm/defineIcon.js",
+  "types": "../dist/types/defineIcon.d.ts",
+  "sideEffects": false
+}

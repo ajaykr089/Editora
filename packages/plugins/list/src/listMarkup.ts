@@ -214,6 +214,46 @@ export function restoreCaretOffsetInBlock(root: HTMLElement, offset: number): vo
   }
 }
 
+/**
+ * Makes the line the caret is in a list item, in the list right above or below it when that is of the same kind.
+ * False, leaving everything as it is, for anything but a caret in a line of its own.
+ */
+export function listFromLine(root: HTMLElement, tag: 'UL' | 'OL'): boolean {
+  const selection = root.ownerDocument.defaultView?.getSelection();
+  if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) return false;
+  const range = selection.getRangeAt(0);
+  const block = caretBlockOf(root, range.startContainer);
+  if (!block || !/^(P|H[1-6])$/.test(block.tagName) || block.closest('li')) return false;
+
+  const saved = saveBoundaries(root, range);
+  const item = root.ownerDocument.createElement('li');
+  const joins = (list: Element | null): list is Element => !!list && list.tagName === tag && list.getAttribute('data-type') !== 'checklist';
+  const [above, below] = [block.previousElementSibling, block.nextElementSibling];
+  if (joins(above)) {
+    above.append(item);
+    // The line was all that kept them apart.
+    if (joins(below)) {
+      above.append(...Array.from(below.childNodes));
+      below.remove();
+    }
+  } else if (joins(below)) below.prepend(item);
+  else {
+    const list = root.ownerDocument.createElement(tag.toLowerCase());
+    list.append(item);
+    block.before(list);
+  }
+  // A heading keeps its look inside the item.
+  if (block.tagName === 'P') {
+    if (block.dir) item.dir = block.dir;
+    if (block.style.textAlign) item.style.textAlign = block.style.textAlign;
+    item.append(...Array.from(block.childNodes));
+    block.remove();
+  } else item.append(block);
+  if (!item.firstChild) item.append(root.ownerDocument.createElement('br'));
+  restoreBoundaries(root, saved, item);
+  return true;
+}
+
 const INLINE_LIST_BLOCKS = /^(P|DIV|UL|OL|BLOCKQUOTE|H[1-6]|PRE|TABLE|FIGURE|HR)$/;
 
 /** The list items the selection is in: the nearest item of every piece of selected text (and of the caret). */
@@ -276,7 +316,12 @@ export interface SavedBoundaries {
   endContainer: Node;
   endOffset: number;
   offsets: { start: number; end: number };
+  /** What was right before each end, when it was between two nodes: their parent may be gone afterwards. */
+  after: { start: Node | null; end: Node | null };
 }
+
+const nodeBefore = (container: Node, offset: number): Node | null =>
+  container.nodeType === Node.ELEMENT_NODE && offset > 0 ? container.childNodes[offset - 1] ?? null : null;
 
 /** The selection as its nodes (plain values: a live Range moves with nodes that are about to move) and as offsets. */
 export function saveBoundaries(root: HTMLElement, range: Range): SavedBoundaries {
@@ -286,6 +331,7 @@ export function saveBoundaries(root: HTMLElement, range: Range): SavedBoundaries
     endContainer: range.endContainer,
     endOffset: range.endOffset,
     offsets: caretOffsets(root, range),
+    after: { start: nodeBefore(range.startContainer, range.startOffset), end: nodeBefore(range.endContainer, range.endOffset) },
   };
 }
 
@@ -304,6 +350,9 @@ export function restoreBoundaries(root: HTMLElement, saved: SavedBoundaries, fal
   if (inside(saved.startContainer) && inside(saved.endContainer) && fits(saved.startContainer, saved.startOffset) && fits(saved.endContainer, saved.endOffset)) {
     range.setStart(saved.startContainer, saved.startOffset);
     range.setEnd(saved.endContainer, saved.endOffset);
+  } else if (saved.after.start && saved.after.end && inside(saved.after.start) && inside(saved.after.end)) {
+    range.setStartAfter(saved.after.start);
+    range.setEndAfter(saved.after.end);
   } else if (fallback && inside(fallback)) {
     range.setStart(fallback, 0);
     range.collapse(true);

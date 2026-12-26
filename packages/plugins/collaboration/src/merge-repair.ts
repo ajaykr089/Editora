@@ -40,6 +40,11 @@ export interface MoveRecord {
    */
   p?: 1;
   /**
+   * 1 when the mover had deleted the text in an earlier change: cut and then pasted, or undone and then done again. That
+   * the source is gone then says nothing about what anyone else wanted.
+   */
+  e?: 1;
+  /**
    * On a repair that drops the repairer's copy: characters of the copy that stays that the repairer had
    * deleted in its own copy. Whoever carries that text on later deletes them again: the copy may sit in
    * a removed block, where the deletion could not be made.
@@ -370,6 +375,7 @@ export function detectMoves(tr: Y.Transaction, recent: RecentDeletion[], now: nu
           };
           const left = best.source.earlier ? null : charBefore(store, best.source.run.ids[from], (item) => !item.deleted || (deletedNow.has(item) && !isNew(item, tr)));
           if (left) record.b = left;
+          if (best.source.earlier) record.e = 1;
           records.push(record);
         }
       }
@@ -671,6 +677,8 @@ export function planMoveRepairs(
   const sources: IdPair[] = [];
   /** Sources a repair moved: its author's own text, which may never have been live here. */
   const repaired = new Set<string>();
+  /** Sources their mover had deleted before. */
+  const cut = new Set<string>();
   // Characters a collaborator deleted in a copy of theirs that gave way: deleted again once carried.
   if (!own) for (const record of records) if (record.x) (plan.afterMoves ??= []).push(...expand(record.x));
   let seenOfMe = Infinity;
@@ -690,6 +698,7 @@ export function planMoveRepairs(
       targetOf.set(idKey(...id), to[i]);
       sources.push(id);
       if (record.p === 1) repaired.add(idKey(...id));
+      if (record.e === 1) cut.add(idKey(...id));
     });
     seenOfMe = Math.min(seenOfMe, knownMap(record.k).get(me) ?? 0);
   }
@@ -744,7 +753,9 @@ export function planMoveRepairs(
     // copies settle that.
     const target = targetOf.get(idKey(client, clock))!;
     const movedToo = moves ? moves.copies(client, clock).all.some((id) => id[0] !== target[0] || id[1] !== target[1]) : false;
+    const wasCut = cut.has(idKey(client, clock));
     if (!item) {
+      if (wasCut) continue;
       const intermediate = repaired.has(idKey(client, clock)) || !!moves?.isCopy(client, clock);
       const hereBefore = clock < (tr.beforeState.get(client) ?? 0);
       // Deleted on purpose here before it was cleared away with its block: that still counts.
@@ -753,7 +764,7 @@ export function planMoveRepairs(
       continue;
     }
     if (item.parent instanceof Y.XmlText) texts.add(item.parent);
-    if (!own && item.deleted && !deletedNow(item) && !movedToo) plan.deletions.push(target);
+    if (!own && !wasCut && item.deleted && !deletedNow(item) && !movedToo) plan.deletions.push(target);
   }
 
   // A paragraph the move removed, though every character in it stays in another copy: what this

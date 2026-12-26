@@ -171,7 +171,6 @@ export function showPdfReport(content: ReportContent, options: { labels?: Partia
 // Warnings that say how text was written, not that content is missing.
 const TEXT_NOTES: Array<[RegExp, string]> = [
   [/^Text in (.+) needs shaping/, 'letters of $1 not joined'],
-  [/^Right-to-left text \((.+)\) was written left to right/, '$1 left to right'],
 ];
 
 /** Group warnings for people: real losses as a list, the limits of text shaping as one line. */

@@ -6,6 +6,8 @@ export interface CompletionRequest {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Called at the end when the service said that the answer is complete. Not every service can tell. */
+  onComplete?: () => void;
 }
 
 /**
@@ -29,6 +31,10 @@ export class AIProviderError extends Error {
     this.status = status;
   }
 }
+
+/** The answer stopped without the sign that it was complete, so what is missing was not left out on purpose. */
+export const brokenOff = (provider: string) => new AIProviderError(provider, 'The connection was lost before the answer was complete.');
+export const cutShort = (provider: string) => new AIProviderError(provider, 'The answer reached the length limit before it was complete.');
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 

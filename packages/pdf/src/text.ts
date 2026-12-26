@@ -5,8 +5,10 @@
  */
 
 import type { ImageNode, Inline, Link, Mark, TextStyle } from './ast.js';
+import { firstDirection, hasRtl, levels, visualOrder } from './bidi.js';
 import type { FontSet, FontStyle, Segment } from './fonts.js';
 import type { PdfImage } from './image.js';
+import type { Cluster } from './shape.js';
 import type { StructElem } from './structure.js';
 
 export type RGB = [number, number, number];
@@ -30,6 +32,10 @@ export interface RunStyle {
 
 export interface MeasuredSegment extends Segment {
   width: number;
+  /** The glyphs of shaped text, from left to right. */
+  clusters?: Cluster[];
+  /** What the text says, where it is drawn with other characters. */
+  says?: string;
 }
 
 /** An image inside text, sitting on the baseline. */
@@ -48,10 +54,13 @@ interface Box {
   parts: MeasuredSegment[];
   width: number;
   image?: InlineImage;
+  /** Embedding level (UAX #9), when the paragraph has right-to-left text: odd ones run right to left. */
+  level?: number;
 }
 
 interface Glue {
   kind: 'glue';
+  level?: number;
   style: RunStyle;
   parts: MeasuredSegment[];
   width: number;
@@ -75,12 +84,15 @@ export interface Fragment {
   width: number;
   style: RunStyle;
   parts: MeasuredSegment[];
+  /** The parts are placed from the right edge leftwards. */
+  rtl?: boolean;
   image?: InlineImage;
   /** Ends in a space widened to justify the line, and the text goes on in the same style after it. */
   joined?: boolean;
 }
 
 export interface Line {
+  /** In reading order, which in right-to-left text is not the order from left to right. */
   fragments: Fragment[];
   width: number;
 }
@@ -133,10 +145,61 @@ export interface BaseStyle {
   bold?: boolean;
   italic?: boolean;
   owner: StructElem;
+  /** The paragraph runs right to left. Left out: as its first letter does. */
+  rtl?: boolean;
 }
 
-function measure(fonts: FontSet, text: string, style: RunStyle): MeasuredSegment[] {
-  return fonts.segments(text, style.font).map((segment) => ({ ...segment, width: (segment.face.width(segment.text) * style.size) / 1000 }));
+function measure(fonts: FontSet, text: string, style: RunStyle, rtl = false, before = '', after = ''): MeasuredSegment[] {
+  return fonts.shape(text, style.font, rtl, before, after).map(({ units, ...segment }) => ({ ...segment, width: (units * style.size) / 1000 }));
+}
+
+/**
+ * Items of a paragraph with right-to-left text get the level their text runs at, and are cut where it changes; letters
+ * that join across a change of style, such as one bold letter in an Arabic word, are shaped together.
+ */
+export function directItems(items: Item[], fonts: FontSet, rtl?: boolean): Item[] {
+  const joins = (item: Item | undefined): item is Box => item?.kind === 'box' && !item.image && item.parts.some((part) => part.script);
+  const text = items.map((item) => (item.kind === 'box' ? item.text : '')).join('');
+  if (!rtl && !hasRtl(text)) return joinStyles(items, joins, fonts);
+  const base = rtl ?? firstDirection(text) === 'rtl';
+  const out: Item[] = [];
+  for (let start = 0; start < items.length; start += 1) {
+    let end = start;
+    while (end < items.length && items[end].kind !== 'newline') end += 1;
+    const line = items.slice(start, end);
+    // An image takes part as one neutral character.
+    const chars = line.map((item) => (item.kind === 'box' ? (item.image ? ['\ufffc'] : Array.from(item.text)) : item.kind === 'glue' ? [' '] : []));
+    const all = levels(chars.flat(), base);
+    let at = 0;
+    line.forEach((item, index) => {
+      const own = all.slice(at, (at += chars[index].length));
+      if (item.kind === 'glue' || (item.kind === 'box' && item.image)) out.push({ ...item, level: own[0] });
+      else if (item.kind !== 'box') out.push(item);
+      else {
+        for (let from = 0, to = 0; from < own.length; from = to) {
+          while (to < own.length && own[to] === own[from]) to += 1;
+          out.push(makeBox(chars[index].slice(from, to).join(''), item.style, fonts, own[from]));
+        }
+      }
+    });
+    if (end < items.length) out.push(items[end]);
+    start = end;
+  }
+  return joinStyles(out, joins, fonts);
+}
+
+function joinStyles(items: Item[], joins: (item: Item | undefined) => item is Box, fonts: FontSet): Item[] {
+  return items.map((item, index) => {
+    if (!joins(item)) return item;
+    const [before, after] = [items[index - 1], items[index + 1]];
+    const near = (other: Item | undefined): other is Box => joins(other) && other.level === item.level;
+    return near(before) || near(after) ? makeBox(item.text, item.style, fonts, item.level, near(before) ? before.text : '', near(after) ? after.text : '') : item;
+  });
+}
+
+function makeBox(text: string, style: RunStyle, fonts: FontSet, level?: number, before = '', after = ''): Box {
+  const parts = measure(fonts, text, style, !!level && level % 2 === 1, before, after);
+  return { kind: 'box', text, style, parts, width: sum(parts), ...(level === undefined ? {} : { level }) };
 }
 
 const sum = (parts: MeasuredSegment[]) => parts.reduce((total, part) => total + part.width, 0);
@@ -146,6 +209,42 @@ const WORD_CHAR = /[\p{L}\p{N}]/u;
 /** Characters a line may not start with (closing punctuation, small kana), and ones it may not end with (opening brackets). */
 const NO_LINE_START = /[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u3009\u300b\u3015\u3017\u3019\u301b\uff5d\uff3d\u301f\u30fc\u30fb\u309d\u309e\u30fd\u30fe\u3005\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6.,!?:;)\]}%\u00bb\u201d\u2019]/;
 const NO_LINE_END = /[\uff08\u300c\u300e\u3010\u3008\u300a\u3014\u3016\u3018\u301a\uff5b\uff3b\u301d([{\u00ab\u201c\u2018]/;
+
+/** Scripts written without spaces between words. */
+const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/;
+/** Tibetan ends syllables, where a line may break, with a mark. */
+const TIBETAN = /[\u0f0b\u0f0d]+(?=[^\u0f0b\u0f0d])/g;
+
+interface Segmenter {
+  segment(text: string): Iterable<{ segment: string }>;
+}
+type SegmenterClass = new (locale: undefined, options: { granularity: 'word' | 'grapheme' }) => Segmenter;
+const segmenters = new Map<string, Segmenter | undefined>();
+
+/** Text in words or in letters with their marks, as the browser or Node tells them apart. */
+function cut(text: string, granularity: 'word' | 'grapheme'): string[] {
+  if (!segmenters.has(granularity)) {
+    const { Segmenter: Native } = Intl as unknown as { Segmenter?: SegmenterClass };
+    segmenters.set(granularity, Native && new Native(undefined, { granularity }));
+  }
+  const segmenter = segmenters.get(granularity);
+  if (segmenter) return Array.from(segmenter.segment(text), (part) => part.segment);
+  return granularity === 'word' ? [text] : (text.match(/\P{M}\p{M}*|\p{M}+/gu) ?? []);
+}
+
+/** The pieces of a word a line may break between: Thai, Lao, Burmese, Khmer and Tibetan put no spaces between words. */
+function wordPieces(word: string): string[] {
+  if (/[\u0f00-\u0fff]/.test(word)) return word.replace(TIBETAN, '$&\n').split('\n');
+  if (!UNSPACED.test(word)) return [word];
+  const out: string[] = [];
+  for (const piece of cut(word, 'word')) {
+    const last = out[out.length - 1];
+    // Not before closing punctuation or the Thai and Khmer repeat marks, and not after an opening bracket.
+    if (last !== undefined && (NO_LINE_START.test(piece[0]) || /[\u0e46\u0eaf\u17d7]/.test(piece[0]) || /^[^\p{L}\p{N}]/u.test(piece) || NO_LINE_END.test(last.slice(-1)))) out[out.length - 1] += piece;
+    else out.push(piece);
+  }
+  return out;
+}
 
 /** `#rrggbb` as PDF colour values. */
 export function rgb(hex: string | undefined): RGB | undefined {
@@ -221,7 +320,7 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
     } else code = undefined;
     pushText(items, node.text, styleFor(node.marks, base, owner, link?.uri, !!link, node.style, env.fonts), env.fonts, false);
   }
-  return items;
+  return directItems(items, env.fonts, base.rtl);
 }
 
 /**
@@ -233,8 +332,10 @@ export function pushText(items: Item[], text: string, style: RunStyle, fonts: Fo
   let word = '';
   const flush = () => {
     if (!word) return;
-    const parts = measure(fonts, word, style);
-    items.push({ kind: 'box', text: word, style, parts, width: sum(parts) });
+    wordPieces(word).forEach((piece, index) => {
+      if (index) items.push({ kind: 'penalty' });
+      items.push(makeBox(piece, style, fonts));
+    });
     word = '';
   };
   const chars = Array.from(source);
@@ -286,6 +387,20 @@ export function pushText(items: Item[], text: string, style: RunStyle, fonts: Fo
 
 /** Split a box so that its start fits `room`; at least one character goes first. */
 function splitBox(box: Box, room: number, fonts: FontSet): [Box, Box | undefined] {
+  // Letters that join or combine are measured together, and never cut from their marks.
+  if (box.parts.some((part) => part.script)) {
+    const letters = cut(box.text, 'grapheme');
+    const start = (count: number) => makeBox(letters.slice(0, count).join(''), box.style, fonts, box.level, '', letters.slice(count).join(''));
+    let low = 1;
+    let high = Math.min(letters.length, 400);
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (start(middle).width <= room) low = middle;
+      else high = middle - 1;
+    }
+    if (low >= letters.length) return [box, undefined];
+    return [start(low), makeBox(letters.slice(low).join(''), box.style, fonts, box.level, letters.slice(0, low).join(''))];
+  }
   const chars = Array.from(box.text);
   let width = 0;
   let count = 0;
@@ -296,10 +411,7 @@ function splitBox(box: Box, room: number, fonts: FontSet): [Box, Box | undefined
     count += 1;
   }
   if (count >= chars.length) return [box, undefined];
-  const make = (text: string): Box => {
-    const parts = measure(fonts, text, box.style);
-    return { kind: 'box', text, style: box.style, parts, width: sum(parts) };
-  };
+  const make = (text: string) => makeBox(text, box.style, fonts, box.level);
   return [make(chars.slice(0, count).join('')), make(chars.slice(count).join(''))];
 }
 
@@ -309,8 +421,9 @@ const EPSILON = 0.01;
  * Break items into lines of at most `maxWidth`. In `preserve` mode spaces at
  * the start of a line are kept (code indentation), except after a wrap.
  * `justify` widens the spaces of every line that was wrapped until it is full.
+ * `rtl` says that the paragraph runs right to left.
  */
-export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false): Line[] {
+export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false, rtl = false): Line[] {
   const items = source.slice();
   const lines: Line[] = [];
   let line: Array<{ item: Item; index: number }> = [];
@@ -322,12 +435,12 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     const kept = entries.map((entry) => entry.item).filter((item): item is Box | Glue => item.kind === 'box' || item.kind === 'glue');
     while (kept.length && kept[kept.length - 1].kind === 'glue') kept.pop();
     if (hyphen) {
-      const parts = measure(fonts, '-', hyphen);
-      kept.push({ kind: 'box', text: '-', style: hyphen, parts, width: sum(parts) });
+      kept.push(makeBox('-', hyphen, fonts, rtl ? 1 : undefined));
     }
     const spaces = justify && wrapped ? kept.filter((item) => item.kind === 'glue').length : 0;
     const spare = maxWidth - kept.reduce((total, item) => total + item.width, 0);
-    lines.push(toLine(kept, spaces && spare > 0 ? spare / spaces : 0));
+    const stretch = spaces && spare > 0 ? spare / spaces : 0;
+    lines.push(rtl || kept.some((item) => item.level) ? toMixedLine(kept, stretch) : toLine(kept, stretch));
   };
 
   let index = 0;
@@ -434,11 +547,41 @@ function toLine(items: Array<Box | Glue>, stretch = 0): Line {
   return { fragments, width: x };
 }
 
+/** A line with right-to-left text: placed in the order it is seen in, and kept in the order it is read in. */
+function toMixedLine(items: Array<Box | Glue>, stretch: number): Line {
+  const widths = items.map((item) => item.width + (item.kind === 'glue' ? stretch : 0));
+  const lefts: number[] = [];
+  let x = 0;
+  for (const index of visualOrder(items.map((item) => item.level ?? 0))) {
+    lefts[index] = x;
+    x += widths[index];
+  }
+  const fragments: Fragment[] = [];
+  let widened = false;
+  items.forEach((item, index) => {
+    const rtl = (item.level ?? 0) % 2 === 1;
+    const image = item.kind === 'box' ? item.image : undefined;
+    const last = fragments[fragments.length - 1];
+    const left = lefts[index];
+    const width = widths[index];
+    const adjacent = !!last && Math.abs(rtl ? left + width - last.x : last.x + last.width - left) < EPSILON;
+    const goesOn = !!last && !image && !last.image && sameStyle(last.style, item.style) && !!last.rtl === rtl && adjacent;
+    if (goesOn && widened) last.joined = true;
+    if (goesOn && !widened) {
+      last.parts = rtl ? [...last.parts, ...item.parts] : mergeParts(last.parts, item.parts);
+      last.width += width;
+      if (rtl) last.x = left;
+    } else fragments.push({ x: left, width, style: item.style, parts: image ? [] : item.parts.slice(), ...(image ? { image } : {}), ...(rtl ? { rtl } : {}) });
+    widened = stretch > 0 && item.kind === 'glue';
+  });
+  return { fragments, width: x };
+}
+
 function mergeParts(a: MeasuredSegment[], b: MeasuredSegment[]): MeasuredSegment[] {
   const out = a.slice();
   for (const part of b) {
     const last = out[out.length - 1];
-    if (last && last.face === part.face) out[out.length - 1] = { face: last.face, text: last.text + part.text, width: last.width + part.width };
+    if (last && last.face === part.face && !last.clusters && !part.clusters) out[out.length - 1] = { face: last.face, text: last.text + part.text, width: last.width + part.width };
     else out.push(part);
   }
   return out;

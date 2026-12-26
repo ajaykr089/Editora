@@ -3,6 +3,7 @@ import { recordDomHistory } from '../../shared/historyHelpers';
 import {
   getCaretOffsetInBlock,
   liftListsOutOfParagraphs,
+  listFromLine,
   removeEmptyParagraphsAroundLists,
   restoreCaretOffsetInBlock,
   retagSelectedLists,
@@ -146,7 +147,8 @@ function applyListCommand(command: 'insertUnorderedList' | 'insertOrderedList'):
     return true;
   }
 
-  const executed = document.execCommand(command, false);
+  // Chromium splits a line that has a mark of a suggestion in it, and does nothing at all below a suggested deletion.
+  const executed = listFromLine(content, tag) || document.execCommand(command, false);
 
   normalizeListMarkup(content);
   // Chromium either puts the list inside the paragraph (which re-parses as empty paragraphs around it) or

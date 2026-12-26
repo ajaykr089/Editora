@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, type InlineStyles } from '@editora/core';
+import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, insertHTMLAtCaret, type InlineStyles } from '@editora/core';
 import { useAutosave } from '../hooks/useAutosave';
 
 const isStructurallyEmpty = (el: HTMLElement): boolean => {
@@ -312,9 +312,13 @@ export const EditorContent: React.FC<EditorContentProps> = ({
   // An editor that is gone reports nothing: a page that swaps editors by `key` usually gives them the same
   // onChange, which would write the old document's text into the new one.
   useEffect(() => dropPendingChange, []);
+  useEffect(() => () => clearTimeout(compositionEndTimerRef.current), []);
   const pendingHistorySnapshotRef = useRef<{ beforeHTML: string; inputType: string | null; data: string | null; selectionCollapsed: boolean } | null>(null);
   /** True while a paste is being inserted, so the browser's report of it does not replace the paste's snapshot. */
   const pasteInProgressRef = useRef(false);
+  /** True while text is being composed with an input method: the browser holds on to the nodes it writes in. */
+  const composingRef = useRef(false);
+  const compositionEndTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Style spans already in the blocks the current edit can change (see joinStyles in core). */
   const spansBeforeInputRef = useRef<InlineStyles | null>(null);
   /** The paragraph made for the keystroke now being handled (see gatherTypedText). */
@@ -436,7 +440,9 @@ export const EditorContent: React.FC<EditorContentProps> = ({
     if (ariaEnabled) {
       el.setAttribute('role', 'textbox');
       el.setAttribute('aria-multiline', 'true');
-      el.setAttribute('aria-disabled', readonly ? 'true' : 'false');
+      // Its text can be read, selected and copied: a screen reader should not call it unavailable.
+      if (readonly) el.setAttribute('aria-readonly', 'true');
+      else el.removeAttribute('aria-readonly');
       // A textbox needs an accessible name: the placeholder when there is one, otherwise a
       // generic label so the surface is never announced as unnamed.
       if (ariaLabelledBy) {
@@ -458,7 +464,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       el.removeAttribute('aria-labelledby');
       el.removeAttribute('aria-describedby');
       el.removeAttribute('aria-invalid');
-      el.removeAttribute('aria-disabled');
+      el.removeAttribute('aria-readonly');
     }
   }, [accessibilityConfig?.enableARIA, placeholder, readonly, ariaLabel, ariaLabelledBy, ariaDescribedBy, ariaInvalid]);
 
@@ -520,12 +526,24 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
     // Composed text needs its paragraph before the composition begins (see ensureParagraphForTyping).
     const handleCompositionStart = () => {
+      clearTimeout(compositionEndTimerRef.current);
+      composingRef.current = true;
       if (contentRef.current && !readonly) ensureParagraphForTyping(contentRef.current);
     };
     // Cancelled in an empty editor: handleInput empties it again, now that nothing is being composed.
     const handleCompositionEnd = () => {
       const el = contentRef.current;
       if (placeholder && !readonly && el?.firstChild && isStructurallyEmpty(el)) el.dispatchEvent(new Event('input', { bubbles: true }));
+      // Sanitize what was left alone meanwhile. A moment later, as Safari may still put the final text in.
+      clearTimeout(compositionEndTimerRef.current);
+      compositionEndTimerRef.current = setTimeout(() => {
+        composingRef.current = false;
+        const content = contentRef.current;
+        if (!content || readonly || securityConfig?.sanitizeOnInput === false || contentConfig?.sanitize === false) return;
+        if (sanitizeInputHTML(content.innerHTML, contentConfig, securityConfig) !== content.innerHTML) {
+          content.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }, 0);
     };
 
     const handleInput = (event?: Event) => {
@@ -538,12 +556,18 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       removeJoinStyles(contentRef.current, spansBeforeInputRef.current);
       spansBeforeInputRef.current = null;
 
+      // Not after a command: the heading it made, or in Safari the line it made bold, would be gone with it.
+      const inputType = (event as InputEvent | undefined)?.inputType ?? '';
+      const byCommand = inputType.startsWith('format') ||
+        (!/^(insert|delete)/.test(inputType) && !!contentRef.current.querySelector('h1, h2, h3, h4, h5, h6'));
       // Not while composing: Safari takes the composed text out just before it puts the final text in the same place.
-      if (!(event as InputEvent | undefined)?.isComposing && placeholder && isStructurallyEmpty(contentRef.current)) {
+      if (!byCommand && !(event as InputEvent | undefined)?.isComposing && placeholder && isStructurallyEmpty(contentRef.current)) {
         contentRef.current.innerHTML = '';
       }
 
       let html = contentRef.current.innerHTML;
+      // What the history records: the content as it is, which during a composition is not yet sanitized.
+      let liveHtml = html;
 
       // A plugin that just made its own trusted, explicit insertion (e.g.
       // embed-iframe's dialog) can mark the 'input' event it dispatches with
@@ -558,8 +582,11 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       if (securityConfig?.sanitizeOnInput !== false && contentConfig?.sanitize !== false) {
         const sanitizedHtml = sanitizeInputHTML(html, contentConfig, securityConfig, trustedAllowedTags);
 
-        // Update content if sanitization changed it
-        if (sanitizedHtml !== contentRef.current.innerHTML) {
+        // Update content if sanitization changed it. Not while text is being composed: with its nodes replaced, the
+        // browser writes the next step beside the last one ("ににほ"). It is done when the composition ends.
+        if (composingRef.current) {
+          html = sanitizedHtml;
+        } else if (sanitizedHtml !== contentRef.current.innerHTML) {
           // Keep caret/selection stable when sanitization rewrites DOM.
           const snapshot = insertSelectionMarkers(contentRef.current);
           const htmlWithMarkers = contentRef.current.innerHTML;
@@ -574,6 +601,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
 
           removeSelectionMarkers(contentRef.current);
           html = contentRef.current.innerHTML;
+          liveHtml = html;
         } else {
           html = sanitizedHtml;
         }
@@ -586,7 +614,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       const pluginReported =
         !pasteInProgressRef.current && (event as (Event & { editoraRecorded?: boolean }) | undefined)?.editoraRecorded === true;
       if (pluginReported) pendingHistorySnapshotRef.current = null;
-      else recordNativeInputHistory(contentRef.current, html);
+      else recordNativeInputHistory(contentRef.current, liveHtml);
 
       if (!onChange) return;
 
@@ -644,24 +672,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
             pastedHTML = sanitizePastedHTML(pastedHTML, contentConfig, securityConfig);
           }
 
-          // Insert sanitized HTML
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = pastedHTML;
-
-            const fragment = document.createDocumentFragment();
-            while (tempDiv.firstChild) {
-              fragment.appendChild(tempDiv.firstChild);
-            }
-
-            range.insertNode(fragment);
-            range.collapse(false);
-            selection.removeAllRanges();
-            selection.addRange(range);
+          if (insertHTMLAtCaret(el, pastedHTML)) {
             // Inserted by hand, so no input event would say the content changed.
             el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
           }

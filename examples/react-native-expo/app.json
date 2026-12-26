@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Editora prototype",
+    "slug": "editora-prototype",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.editorakit.prototype"
+    },
+    "android": {
+      "package": "dev.editorakit.prototype"
+    },
+    "experiments": {
+      "tsconfigPaths": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Photos you choose are added to your note.",
+          "cameraPermission": "Photos you take are added to your note.",
+          "microphonePermission": "What you record is added to your note."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "What you record is added to your note.",
+          "enableBackgroundPlayback": false
+        }
+      ]
+    ]
+  }
+}

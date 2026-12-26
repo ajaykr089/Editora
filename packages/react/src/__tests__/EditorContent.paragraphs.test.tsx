@@ -40,6 +40,18 @@ async function mountEmpty() {
 }
 
 describe('typing into an empty editor', () => {
+  it('keeps the line a command has just made a heading, or Safari made bold', async () => {
+    const content = await mountEmpty();
+    content.innerHTML = '<h2><br></h2>';
+    content.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(content.innerHTML).toBe('<h2><br></h2>');
+    content.innerHTML = '<p><br></p>';
+    content.dispatchEvent(new InputEvent('input', { inputType: 'formatBold', bubbles: true }));
+    expect(content.innerHTML).toBe('<p><br></p>');
+    content.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }));
+    expect(content.innerHTML).toBe('');
+  });
+
   it('starts a paragraph first, so text does not land at the root', async () => {
     const { container } = render(<EditoraEditor value="" onChange={() => {}} placeholder="Write…" plugins={[]} />);
     await new Promise((resolve) => setTimeout(resolve, 0));
