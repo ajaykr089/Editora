@@ -14,6 +14,8 @@ export async function open(browser, config = {}) {
   const page = await context.newPage();
   const errors = [];
   page.setDefaultTimeout(4000);
+  // Opening it is not what is checked, and takes long on a busy machine.
+  const opening = { timeout: 30_000 };
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await page.addInitScript(() => {
@@ -21,11 +23,16 @@ export async function open(browser, config = {}) {
     window.ReactNativeWebView = { postMessage: (data) => window.__messages.push(JSON.parse(data)) };
   });
   await page.route('http://page.test/**', (route) => route.fulfill({ contentType: 'text/html', body: html }));
-  await page.goto('http://page.test/');
+  try {
+    await page.goto('http://page.test/', opening);
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
   const send = (message) => page.evaluate((m) => window.__editora.receive(m), message);
   const messages = (type) => page.evaluate((t) => window.__messages.filter((m) => m.type === t), type);
   await send({ type: 'init', config: { ...base, ...config } });
-  await page.waitForFunction(() => window.__messages.some((m) => m.type === 'ready'));
+  await page.waitForFunction(() => window.__messages.some((m) => m.type === 'ready'), undefined, opening);
   let id = 0;
   const editor = {
     page, errors, send, messages,

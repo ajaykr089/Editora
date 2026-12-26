@@ -1257,7 +1257,7 @@ const checks = {
       data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
       document.querySelector('.editora-content p').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     }, PNG);
-    await e.page.waitForTimeout(150);
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'imagePasted'));
     const [{ image }] = await e.messages('imagePasted');
     assert.deepEqual([image.mimeType, image.fileName, image.width, image.uri], ['image/png', 'shot.png', 1, PNG]);
     return e;
