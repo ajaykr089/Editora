@@ -239,7 +239,7 @@ export function Chart(props: ChartProps) {
     <Cartesian
       {...plotProps} model={parts?.model ?? shown} isHorizontal={horizontal} isStacked={!!stacked} curve={curve} domain={props.domain ?? (parts?.isWhole ? WHOLE : undefined)} lines={referenceLines} bands={referenceBands} formatLabel={props.formatLabel}
       // Every sum would be 100%.
-      axis={props.axis ?? 'both'} showValues={!!props.showValues && !isPercent} showPoints={props.showPoints}
+      axis={props.axis ?? 'both'} showValues={!!props.showValues && !isPercent} showPoints={props.showPoints ?? (isPercent ? false : undefined)}
       pointWidth={props.pointWidth ?? 0} startAt={props.startAt ?? 'start'} tick={isPercent ? percent : toText} hasOwnTick={!!formatValue || isPercent} isZoomable={!!props.zoomable && interactive && !horizontal} labels={labels}
     />
   );

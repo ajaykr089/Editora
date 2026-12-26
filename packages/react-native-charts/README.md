@@ -2,12 +2,13 @@
 
 Charts for React Native and Expo, drawn with `react-native-svg`. They take the same `data` and `series` as the charts for the web in `@editora/ui-react`, and look at home on a phone: a finger picks a point, long charts scroll, and dark mode follows the phone.
 
-- **Lines, areas, steps, bars, scatter, pies, donuts, radar**, and small **sparklines** for lists
-- Bars side by side, on each other (`stacked`) or lying down (`horizontal`), and bars with lines in one chart
+- **Lines, areas, steps, bars, scatter, candlesticks, pies, donuts, radar**, and small **sparklines** for lists
+- **Gauges** and progress rings, **heat maps**, and a **calendar** with a color for each day
+- Bars side by side, on each other (`stacked`), as parts of 100% or lying down (`horizontal`), and bars with lines in one chart
 - Touch: tap, or slide along the chart, for a tooltip with all series. The page around it still scrolls up and down
 - Long data: a chart with thousands of points can scroll sideways, and draws only what is near
 - Zoom: with two fingers, or with buttons for everyone who can't pinch
-- Round axis values, missing values, uneven dates, goal lines, short numbers (`$20K`)
+- Round axis values, missing values, uneven dates, goal lines, colored ranges, short numbers (`$20K`)
 - New data moves into place; with less motion set on the phone, it does not
 - Screen readers hear a summary and go from point to point. There is a table for everyone else
 - Right-to-left layouts, large text, dark mode, your own colors
@@ -43,7 +44,7 @@ export function Revenue() {
 }
 ```
 
-`type` is `line` (the default), `area`, `step`, `bar`, `scatter`, `pie`, `donut` or `radar`. `data` also takes plain numbers: `data={[3, 5, null, 8]}`, where `null` leaves a gap.
+`type` is `line` (the default), `area`, `step`, `bar`, `scatter`, `candlestick`, `pie`, `donut` or `radar`. `data` also takes plain numbers: `data={[3, 5, null, 8]}`, where `null` leaves a gap.
 
 ## Several series
 
@@ -69,6 +70,8 @@ export function Regions() {
 }
 ```
 
+`stacked="percent"` makes each place add up to 100%, to compare parts instead of sums. The tooltip has both.
+
 Points with the same label belong together. The names below the chart hide and show a series; its color stays its own.
 
 A series may have a `type` of its own, for bars with a line, and there may be lines for goals:
@@ -88,7 +91,49 @@ export const Budget = () => (
 );
 ```
 
-All series share one axis. For two measures of different size, use two charts.
+All series share one axis, on purpose: with two, where the lines cross only depends on how the axes were chosen. For two measures of different size, use two charts.
+
+## What the axes say
+
+```tsx
+import { Chart } from '@editora/react-native-charts';
+
+const week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+export const Pressure = ({ values }: { values: number[] }) => (
+  <Chart
+    title="Blood pressure"
+    axisTitles={{ x: 'Day', y: 'mmHg' }}
+    referenceBands={[{ from: 90, to: 120, label: 'Normal', tone: 'success' }]}
+    formatLabel={(label) => label.slice(0, 2)}
+    series={[{ name: 'Morning', type: 'area', fill: 'gradient', data: values.map((value, index) => ({ label: week[index], value })) }]}
+  />
+);
+```
+
+`formatLabel` also gets the `x` of the point, if it has one. A band without `from` or `to` goes on to the end of the axis.
+
+## Candlesticks
+
+```tsx
+import { Chart, type CandlePoint } from '@editora/react-native-charts';
+
+export const Price = ({ days, average }: { days: CandlePoint[]; average: (number | null)[] }) => (
+  <Chart
+    title="Price"
+    valuePrefix="$"
+    pointWidth={12}
+    startAt="end"
+    zoomable
+    series={[
+      { name: 'Price', type: 'candlestick', data: days },
+      { name: 'Average', type: 'line', data: average.map((value, index) => ({ label: days[index].label, value })) },
+    ]}
+  />
+);
+```
+
+A point is `{ label, open, high, low, close }`. Candles that rise are hollow and those that fall are filled, so nobody needs to tell green from red. They stand at equal steps, without a gap for days on which nothing was traded. Numbers from 100 up are written without decimals; `formatValue` keeps the cents.
 
 ## Dates, and long data
 
@@ -115,6 +160,54 @@ export const Devices = () => (
 ```
 
 More than eight slices cannot be told apart, so the smallest go together as "Other" (`maxSlices`). Values that are not above zero have no slice. To compare many values, horizontal bars are easier to read.
+
+## Gauges
+
+```tsx
+import { View } from 'react-native';
+import { Gauge } from '@editora/react-native-charts';
+
+export const Numbers = ({ goal, disk }: { goal: number; disk: number }) => (
+  <View style={{ flexDirection: 'row', gap: 24 }}>
+    <Gauge value={goal} valueSuffix="%" label="Of the goal" target={90} />
+    <Gauge
+      value={disk}
+      valueSuffix="%"
+      label="Storage"
+      zones={[
+        { to: 60, tone: 'success', label: 'Good' },
+        { to: 85, tone: 'warning', label: 'Busy' },
+        { to: 100, tone: 'danger', label: 'Full' },
+      ]}
+    />
+  </View>
+);
+```
+
+`shape` is `arc`, `half` or `ring`. Also `min`, `max`, `size`, `thickness`, `tone`, `renderCenter`, `formatValue`, and `value={null}` while it is not known. A zone has a `label` because its color alone does not say what it means.
+
+## Heat maps
+
+```tsx
+import { CalendarHeatmap, Heatmap, type HeatmapPoint } from '@editora/react-native-charts';
+
+export const Visits = ({ visits }: { visits: HeatmapPoint[] }) => (
+  <Heatmap title="Visits" data={visits} rows={['Mon', 'Tue', 'Wed', 'Thu', 'Fri']} showValues onCellSelect={(cell) => console.log(cell)} />
+);
+
+export const Training = ({ days }: { days: { date: Date; value: number }[] }) => <CalendarHeatmap title="Training" data={days} tone="success" valueSuffix=" min" />;
+```
+
+A point of a `Heatmap` is `{ row, column, value }`. `CalendarHeatmap` has a column for each week of the last year, or of `from` to `to`; `weekStartsOn={0}` starts weeks on Sunday. Both scroll sideways when they are wider than the screen. More is a stronger color; values below zero have a color of their own (`negativeTone`), and `max` says where the color is at its strongest. A day without a value and one with zero look the same, but only the second can be selected.
+
+| Prop of both | |
+| --- | --- |
+| `title`, `subtitle`, `variant`, `loading`, `empty`, `mode`, `theme`, `labels`, `accessibilityLabel`, `style`, `testID` | As for `Chart` |
+| `tone`, `negativeTone`, `max`, `showLegend` | The colors, and their scale below |
+| `valuePrefix`, `valueSuffix`, `locale`, `formatValue` | How numbers are written |
+| `interactive`, `onCellSelect`, `renderTooltip` | `onCellSelect` gets `{ row, column, value }`, with a `date` in a calendar, or `null` |
+
+`Heatmap` also has `rows`, `columns`, `columnWidth`, `rowHeight` and `showValues`; `CalendarHeatmap` has `from`, `to`, `weekStartsOn` and `cellSize`.
 
 ## Sparklines
 
@@ -165,13 +258,14 @@ export const Sales = ({ values }: { values: number[] }) => (
 
 | Prop | |
 | --- | --- |
-| `data`, `series` | One series, or several: `{ name, data, type, tone, fill, dash, strokeWidth, opacity }`. A point: `{ label, value, x, tone }`, a number or `null` |
+| `data`, `series` | One series, or several: `{ name, data, type, tone, fill, dash, strokeWidth, opacity }`. `fill` of an area is `true`, `false` or `gradient`. A point: `{ label, value, x, tone }`, a number or `null` |
 | `type` | See above |
 | `title`, `subtitle`, `variant` | `variant="minimal"` has no card |
 | `height` | Of the plot with its axis. Default 220, radar 260; horizontal bars take what they need |
-| `stacked`, `horizontal`, `curve` | `curve` is `linear` or `smooth` |
+| `stacked`, `horizontal`, `curve` | `stacked` is `true` or `percent`, `curve` is `linear` or `smooth` |
 | `domain` | `{ min, max }` of the value axis. Default: round values around the data, from zero for bars and areas |
-| `referenceLines` | `{ value, label, tone }` |
+| `referenceLines`, `referenceBands` | `{ value, label, tone }` and `{ from, to, label, tone }` |
+| `axisTitles`, `formatLabel` | `{ x, y }`: `x` is written below the plot, `y` above it. `formatLabel(label, x)` changes the names on the axis |
 | `axis` | `both`, `x`, `y` or `none` |
 | `showValues` | The number at the end of bars and lines, where it fits |
 | `showPoints` | Dots on lines. Default: when there is room |
@@ -184,7 +278,7 @@ export const Sales = ({ values }: { values: number[] }) => (
 | `renderTooltip` | See above |
 | `animated` | Default `true` |
 | `loading`, `error`, `empty` | While loading, what is shown stays, but paler. `error` and `empty` are shown instead of the chart |
-| `mode`, `theme`, `labels` | `labels` translates `total`, `average`, `highest`, `change`, `other`, `loading`, `empty`, `noValue`, `point`, `chart`, `summary`, `range`, `zoomIn` and `zoomOut` |
+| `mode`, `theme`, `labels` | `labels` translates `total`, `average`, `highest`, `change`, `other`, `loading`, `empty`, `noValue`, `point`, `chart`, `summary`, `range`, `zoomIn`, `zoomOut`, `open`, `high`, `low` and `close` |
 | `accessibilityLabel`, `style`, `testID` | |
 
 ## Good to know
@@ -192,6 +286,7 @@ export const Sales = ({ values }: { values: number[] }) => (
 - For a screen reader, the plot is one adjustable element: swiping up and down goes from point to point.
 - On a chart that scrolls sideways a slide scrolls it. To slide along its values, hold the finger still for a moment first.
 - Up to about 600 values move when they change; more change at once.
+- To save or share a chart as a picture, take one of the view around it, for example with `react-native-view-shot`.
 - The web is not supported here: use `Chart` from `@editora/ui-react`.
 
 ## License

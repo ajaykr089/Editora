@@ -334,19 +334,22 @@ export function Cartesian(props: CartesianProps) {
   const isInView = chosen.length > 0 && (isHorizontal || (chosen[0].point[0] >= visible[0] - 1 && chosen[0].point[0] <= visible[1] + 1));
   const names = useMemo(() => (isHorizontal || !showsNames ? [] : axisNames(slots, places, width, room, size, numbers, format, startAt === 'end', formatLabel)), [slots, places, width, room, size, numbers, format, startAt, isHorizontal, showsNames, formatLabel]);
 
-  /** Whether the name of a line lies on fewer points at the left end of it. */
-  const isStartFree = (value: number) => {
-    const y = at(value);
+  /** How far a name in the middle of `y` is from all points, at the left and at the right end of the plot. */
+  const freeAt = (y: number): [number, number] => {
     let [start, end] = [Infinity, Infinity];
     for (const one of series) for (let index = 0; index < count; index += 1) {
       const x = places[index] - visible[0];
       const bound = bounds.get(one.key)?.[index];
       if (!bound || (x > 90 && x < room - 90)) continue;
-      // The name is above its line. A bar covers everything up to its end.
-      const far = bars.includes(one) && at(bound.high) < y ? 0 : Math.abs(at(bound.high) - (y - size.line / 2));
+      // A bar covers everything up to its end.
+      const far = bars.includes(one) && at(bound.high) < y + size.line / 2 ? 0 : Math.abs(at(bound.high) - y);
       if (x <= 90) start = Math.min(start, far);
       else end = Math.min(end, far);
     }
+    return [start, end];
+  };
+  const isStartFree = (y: number) => {
+    const [start, end] = freeAt(y);
     return start > end;
   };
 
@@ -443,11 +446,15 @@ export function Cartesian(props: CartesianProps) {
       {showValues ? <Values {...{ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width: room, height, tick: props.tick }} series={target} /> : null}
       {bands.map(({ label, from, to }, index) => {
         if (!label) return null;
-        // In the corner of its band, where the axis ends or it does.
-        const end = clamp(isHorizontal ? from ?? -Infinity : to ?? Infinity, frame.min, frame.max);
-        return <View key={index} pointerEvents="none" style={{ ...ABSOLUTE, ...(isHorizontal ? { left: at(end) + 4, top: inner - size.line - 2 } : { left: visible[0] + 4, top: at(end) + 2 }) }}><Words theme={theme} size={size} muted accessible={false}>{label}</Words></View>;
+        // Inside of the band, below its upper side.
+        const end = at(clamp(isHorizontal ? from ?? -Infinity : to ?? Infinity, frame.min, frame.max));
+        if (isHorizontal) return <Tag key={index} {...{ theme, size }} style={{ left: end + 2, top: inner - size.line - 1 }}>{label}</Tag>;
+        // In the corner with the most room, of those that are high enough.
+        const low = at(clamp(from ?? -Infinity, frame.min, frame.max)) - size.line - 2;
+        const [best] = [end + 2, ...(low > end + 2 ? [low] : [])].flatMap((y) => freeAt(y + size.line / 2).map((far, side) => ({ y, side, far }))).sort((a, b) => b.far - a.far);
+        return <Tag key={index} {...{ theme, size }} style={{ left: visible[0], width: room, alignItems: best.side ? 'flex-end' : 'flex-start', top: best.y }}>{label}</Tag>;
       })}
-      {lines.map((line, index) => (line.label ? <LineName key={index} {...{ line, theme, size, isHorizontal, visible, inner, top }} isStart={isStartFree(line.value)} at={at(line.value)} text={`${line.label} ${props.tick(line.value)}`} /> : null))}
+      {lines.map((line, index) => (line.label ? <LineName key={index} {...{ line, theme, size, isHorizontal, visible, inner, top }} isStart={isStartFree(at(line.value) - size.line / 2)} at={at(line.value)} text={`${line.label} ${props.tick(line.value)}`} /> : null))}
       {isInteractive ? <Surface width={width} height={height} mode={isHorizontal ? 'tap' : isWide ? 'hold' : 'slide'} onTouch={pick} onHold={hold} pinch={isZoomable ? pinch : undefined} testID={props.testID} /> : null}
       {selected && isInView && props.tooltip ? (
         <Tooltip x={Math.max(visible[0], Math.min(isHorizontal ? room / 2 : chosen[0].point[0], visible[1]))} y={isHorizontal ? tooltipRow(places[selected.index], step, inner) : Math.min(...chosen.map(({ point }) => point[1]))} from={visible[0]} to={visible[1]} height={height - under} theme={theme}>{props.tooltip}</Tooltip>
@@ -575,7 +582,11 @@ function LineName({ isStart, at, text, theme, size, isHorizontal, visible, inner
   const place = isHorizontal
     ? at > (visible[1] - visible[0]) / 2 ? { right: visible[1] - visible[0] - at + 4, top: 0 } : { left: at + 4, top: 0 }
     : { left: visible[0], width: visible[1] - visible[0], alignItems: isStart ? ('flex-start' as const) : ('flex-end' as const), top: at - size.line - 3 < top - size.line ? at + 3 : Math.min(at - size.line - 3, top + inner) };
-  return <View pointerEvents="none" style={{ ...ABSOLUTE, ...place }}><View style={{ backgroundColor: theme.background, borderRadius: 4, paddingHorizontal: 3 }}><Words theme={theme} size={size} bold accessible={false}>{text}</Words></View></View>;
+  return <Tag theme={theme} size={size} bold style={place}>{text}</Tag>;
+}
+/** A name on the plot, which can be read whatever is below it. */
+function Tag({ theme, size, bold, style, children }: { theme: ChartTheme; size: TextSize; bold?: boolean; style: object; children: string }) {
+  return <View pointerEvents="none" style={{ ...ABSOLUTE, ...style }}><View style={{ backgroundColor: theme.background, borderRadius: 4, paddingHorizontal: 3 }}><Words theme={theme} size={size} bold={bold} accessible={false}>{children}</Words></View></View>;
 }
 
 interface ValuesProps {
