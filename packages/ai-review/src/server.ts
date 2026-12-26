@@ -5,7 +5,7 @@
  * Hono, Deno, Bun, Cloudflare Workers, or in Express via `toNodeHandler`.
  */
 import { createOllamaProvider, OLLAMA_CLOUD_URL } from './providers/ollama.js';
-import { CLIENT_KEY_HEADER } from './providers/proxy.js';
+import { CLIENT_KEY_HEADER, END_HEADER, END_MARK } from './providers/proxy.js';
 import { AIProviderError, type AIProvider } from './providers/types.js';
 
 export interface ProviderFactoryInput {
@@ -109,15 +109,20 @@ export function createAIReviewHandler(options: AIReviewHandlerOptions): (request
     }
 
     const encoder = new TextEncoder();
+    const marksEnd = body.endMark === true;
+    const close = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+      if (marksEnd) controller.enqueue(encoder.encode(END_MARK));
+      controller.close();
+    };
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        if (first.done) controller.close();
+        if (first.done) close(controller);
         else controller.enqueue(encoder.encode(first.value));
       },
       async pull(controller) {
         try {
           const next = await iterator.next();
-          if (next.done) controller.close();
+          if (next.done) close(controller);
           else controller.enqueue(encoder.encode(next.value));
         } catch (error) {
           controller.error(error);
@@ -133,6 +138,7 @@ export function createAIReviewHandler(options: AIReviewHandlerOptions): (request
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Accel-Buffering': 'no',
+        ...(marksEnd ? { [END_HEADER]: '1' } : {}),
       },
     });
   };

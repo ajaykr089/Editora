@@ -43,6 +43,7 @@ const plugins = [
 | `enabledByDefault` | `false` | Start with tracking on. |
 | `includeTimestamp` | `true` | Record the time of each change. |
 | `role` | `'editor'` | `'editor'` or `'reviewer'`, see [Roles](#roles). |
+| `editableSuggestions` | `false` | Leave inserted and deleted text editable in the document. Turn it on where people type with a touch keyboard: it rewrites the word before the caret, and needs to reach it. |
 
 ## Web Component Configuration
 

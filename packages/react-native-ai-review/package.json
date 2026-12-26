@@ -1,0 +1,85 @@
+{
+  "name": "@editora/react-native-ai-review",
+  "version": "0.0.0",
+  "description": "Edit text with AI in React Native and Expo, and accept or reject each change: a finished native screen, word-by-word comparison, streaming, and HTML in and out with the formatting kept.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "ai",
+    "llm",
+    "ai-writing",
+    "suggestions",
+    "track-changes",
+    "accept-reject",
+    "diff",
+    "rich-text",
+    "openai",
+    "ollama",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-ai-review"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./core": {
+      "types": "./dist/types/core.d.ts",
+      "react-native": "./dist/cjs/core.js",
+      "module": "./dist/esm/core.js",
+      "default": "./dist/cjs/core.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "core",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0",
+    "esbuild": "^0.18.20",
+    "jsdom": "^22.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

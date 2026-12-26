@@ -152,12 +152,17 @@ export function flattenContent(root: HTMLElement, skip?: (element: Element) => b
   return { text, positions };
 }
 
+/** The browser turns the no-break space it keeps at the end of a line into a plain one as the next word is typed. */
+const plainSpaces = (text: string) => text.replace(/\u00A0/g, ' ');
+
 /**
- * Where `after` differs from `before` by an insertion: [start, end) in `after`. `caret` (an index in `after`, the
+ * Where `later` differs from `earlier` by an insertion: [start, end) in `later`. `caret` (an index in `later`, the
  * end of what was inserted when the browser leaves the caret there) settles ambiguous cases such as typing "a"
  * next to an "a". Returns null when nothing new is there.
  */
-export function insertedSpan(before: string, after: string, caret?: number | null): [number, number] | null {
+export function insertedSpan(earlier: string, later: string, caret?: number | null): [number, number] | null {
+  const before = plainSpaces(earlier);
+  const after = plainSpaces(later);
   const delta = after.length - before.length;
   if (delta > 0 && typeof caret === 'number' && caret >= delta && caret <= after.length) {
     const start = caret - delta;
@@ -177,6 +182,52 @@ export function insertedSpan(before: string, after: string, caret?: number | nul
   }
   // Not a pure insertion (something was also removed): still report what is new, so it is not left unmarked.
   return after.length - suffix > prefix ? [prefix, after.length - suffix] : null;
+}
+
+export interface ReplacedSpan {
+  /** What was taken out: [start, end) in the earlier text. */
+  start: number;
+  end: number;
+  /** What was put in its place. */
+  text: string;
+}
+
+/**
+ * The smallest replacement that turns `earlier` into `later`. `caret` (an index in `later`, where the new text ends)
+ * settles ambiguous cases, as in `insertedSpan`.
+ */
+export function replacedSpan(earlier: string, later: string, caret?: number | null): ReplacedSpan {
+  const before = plainSpaces(earlier);
+  const after = plainSpaces(later);
+  const shorter = Math.min(before.length, after.length);
+  let suffix = 0;
+  const limit = typeof caret === 'number' ? Math.min(shorter, after.length - caret) : shorter;
+  while (suffix < limit && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix += 1;
+  let prefix = 0;
+  while (prefix < shorter - suffix && before[prefix] === after[prefix]) prefix += 1;
+  // Half of an emoji is not a character.
+  if (prefix > 0 && /[\uD800-\uDBFF]/.test(before[prefix - 1])) prefix -= 1;
+  return { start: prefix, end: before.length - suffix, text: later.slice(prefix, later.length - suffix) };
+}
+
+/** The DOM range of [start, end) in the flattened content; `end` is past `start`. */
+export function flatRange(flat: FlatContent, start: number, end: number): Range {
+  const range = document.createRange();
+  const first = flat.positions[start];
+  const last = flat.positions[end - 1];
+  if (last.kind === 'text') range.setEnd(last.node, last.offset + 1);
+  else if (last.kind === 'atomic') range.setEndAfter(last.node);
+  else range.setEnd(last.block, 0);
+  if (first.kind === 'text') range.setStart(first.node, first.offset);
+  else if (first.kind === 'atomic') range.setStartBefore(first.node);
+  else {
+    // A paragraph break: it begins where the text before it ends.
+    const earlier = flat.positions[start - 1];
+    if (earlier?.kind === 'text') range.setStart(earlier.node, earlier.offset + 1);
+    else if (earlier?.kind === 'atomic') range.setStartAfter(earlier.node);
+    else range.setStart(first.block, 0);
+  }
+  return range;
 }
 
 /** The index in the flattened content of a DOM point (a caret), or null when it is not in `root`. */

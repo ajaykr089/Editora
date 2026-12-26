@@ -11,6 +11,14 @@
  * because the editor's own content (checklists, figures, custom blocks) must keep syncing.
  */
 
+/**
+ * On an element that only its own client shows: the stand-in of a photo that is still uploading there. It is never put in
+ * the shared document, where the others would see something that never loads.
+ */
+export const LOCAL_ONLY_ATTRIBUTE = 'data-rte-media-pending';
+
+export const isLocalOnly = (node: Node): boolean => node.nodeType === Node.ELEMENT_NODE && (node as Element).hasAttribute(LOCAL_ONLY_ATTRIBUTE);
+
 /** Marks the inert stand-in rendered where a blocked remote element would be. */
 export const BLOCKED_PLACEHOLDER_ATTRIBUTE = 'data-collab-blocked';
 
@@ -89,6 +97,8 @@ function isTrustedEmbed(attributes: Record<string, string>): boolean {
 export function isBlockedElement(nodeName: string, attributes: Record<string, string>): boolean {
   const tag = nodeName.toLowerCase();
   if (!VALID_TAG.test(tag)) return true;
+  // From an older client: that one takes it out again.
+  if (LOCAL_ONLY_ATTRIBUTE in attributes) return true;
   if (tag === 'iframe') return !isTrustedEmbed(attributes);
   return BLOCKED_TAGS.has(tag);
 }

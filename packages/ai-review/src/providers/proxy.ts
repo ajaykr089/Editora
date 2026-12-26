@@ -1,5 +1,5 @@
 import { readText } from './streams.js';
-import { errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
+import { brokenOff, errorFromResponse, resolveFetch, AIProviderError, type AIProvider, type CompletionRequest, type FetchLike } from './types.js';
 
 export interface ProxyProviderOptions {
   /** Your endpoint built with `createAIReviewHandler` from `@editora/ai-review/server`. */
@@ -15,6 +15,9 @@ export interface ProxyProviderOptions {
 }
 
 export const CLIENT_KEY_HEADER = 'x-ai-review-key';
+/** Set by a server that ends a complete answer with `END_MARK`: without the mark, the connection was lost. */
+export const END_HEADER = 'x-ai-review-end';
+export const END_MARK = '\u0004';
 
 /** Streams completions through your own server, which holds the provider keys. */
 export function createProxyProvider(options: ProxyProviderOptions): AIProvider {
@@ -41,6 +44,7 @@ export function createProxyProvider(options: ProxyProviderOptions): AIProvider {
             prompt: request.prompt,
             temperature: request.temperature,
             maxTokens: request.maxTokens,
+            endMark: true,
           }),
         });
       } catch (error) {
@@ -50,7 +54,15 @@ export function createProxyProvider(options: ProxyProviderOptions): AIProvider {
 
       // The handler's messages are written for users ("An Ollama API key is required...").
       if (!response.ok || !response.body) throw await errorFromResponse('proxy', response, true);
-      yield* readText(response.body, request.signal);
+      let ended = false;
+      for await (const text of readText(response.body, request.signal)) {
+        ended = text.endsWith(END_MARK);
+        const words = ended ? text.slice(0, -1) : text;
+        if (words) yield words;
+      }
+      if (ended) request.onComplete?.();
+      // An older server sends no mark, and then nobody can tell.
+      if (!ended && !request.signal?.aborted && response.headers?.get(END_HEADER)) throw brokenOff('proxy');
     },
   };
 }

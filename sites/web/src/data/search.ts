@@ -171,7 +171,7 @@ export const searchIndex: SearchEntry[] = [
     label: "@editora/plugins",
     href: docs("packages/plugins"),
     group: "Packages",
-    hint: "58 editor plugins",
+    hint: "60 editor plugins",
     keywords: "plugins",
   },
   {

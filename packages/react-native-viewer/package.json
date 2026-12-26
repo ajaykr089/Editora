@@ -1,0 +1,79 @@
+{
+  "name": "@editora/react-native-viewer",
+  "version": "0.0.0",
+  "description": "Shows what the Editora editor saved as native text and views in React Native and Expo, with no WebView: headings, lists, checklists, tables, pictures, code, mentions, comments and suggestions, with dark mode, right-to-left text and screen reader support.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "rich-text",
+    "rich-text-viewer",
+    "html-renderer",
+    "react-native-html",
+    "render-html",
+    "text",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-viewer"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./text": {
+      "types": "./dist/types/text.d.ts",
+      "react-native": "./dist/cjs/text.js",
+      "module": "./dist/esm/text.js",
+      "default": "./dist/cjs/text.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "text",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

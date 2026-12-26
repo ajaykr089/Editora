@@ -6,7 +6,7 @@ import { CollaborationAwareness, readUser } from './awareness';
 import type { CollaborationPluginOptions, CollaborationRole, CollaborationUser, EditorCollaborationState } from './types';
 import { createStyleElement } from '../../shared/injectedStyles';
 
-const FRAGMENT_NAME = 'editora-content';
+export const FRAGMENT_NAME = 'editora-content';
 // Opt-in only (`allowPublicDemoServer`): a public server shared by everyone, never a default.
 const PUBLIC_DEMO_WEBSOCKET_URL = 'wss://demos.yjs.dev';
 const PUBLIC_DEMO_HOSTNAME = 'demos.yjs.dev';
@@ -237,7 +237,7 @@ function createPresenceIndicator(): HTMLElement {
  * sent those to everyone. In a room of 50 that is 50 copies of each cursor move. Only the user's own go out (a
  * provider the app passes in is left as it is).
  */
-function forwardOwnPresenceOnly(provider: WebsocketProvider): void {
+export function forwardOwnPresenceOnly(provider: WebsocketProvider): void {
   type Handler = (changes: unknown, origin: unknown) => void;
   const internals = provider as unknown as { _awarenessUpdateHandler?: Handler };
   const forward = internals._awarenessUpdateHandler;
@@ -275,11 +275,11 @@ function updatePresenceIndicator(bar: HTMLElement, status: string, awareness: We
 }
 
 /** Close codes of `@editora/collab-server` (see its README). */
-const CLOSE_UNAUTHORIZED = 4401;
-const CLOSE_FORBIDDEN_ROOM = 4403;
-const CLOSE_REFUSED = 4409;
-const CLOSE_TOO_LARGE = 4413;
-const CLOSE_ROOM_FULL = 4429;
+export const CLOSE_UNAUTHORIZED = 4401;
+export const CLOSE_FORBIDDEN_ROOM = 4403;
+export const CLOSE_REFUSED = 4409;
+export const CLOSE_TOO_LARGE = 4413;
+export const CLOSE_ROOM_FULL = 4429;
 
 /** The subprotocol a server that reads the token from the handshake answers with. */
 export const TOKEN_PROTOCOL = 'editora-collab';

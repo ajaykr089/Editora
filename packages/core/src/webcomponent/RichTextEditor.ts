@@ -11,6 +11,7 @@ import { getContentText, getCursorPosition, calculateTextStats, getSelectionInfo
 import { KeyboardShortcutManager } from '../KeyboardShortcuts';
 import { sanitizeInputHTML, sanitizePastedHTML } from '../utils/sanitizeHTML';
 import { getCleanEditorHTML, stripEditorUiArtifacts } from '../utils/editorOutput';
+import { insertHTMLAtCaret } from '../utils/insertHTML';
 import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { restoreSelectionOffsets, saveSelectionOffsets } from '../utils/selectionOffsets';
 import { TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, isStructurallyEmpty } from '../utils/emptyContent';
@@ -886,10 +887,10 @@ export class RichTextEditorElement extends ElementBase {
     if (accessibility.enableARIA) {
       this.contentElement.setAttribute('role', 'textbox');
       this.contentElement.setAttribute('aria-multiline', 'true');
-      this.contentElement.setAttribute(
-        'aria-disabled',
-        this.config.readonly || this.isEditorDisabled() ? 'true' : 'false'
-      );
+      this.contentElement.setAttribute('aria-disabled', this.isEditorDisabled() ? 'true' : 'false');
+      // Its text can be read, selected and copied: a screen reader should not call it unavailable.
+      if (this.config.readonly) this.contentElement.setAttribute('aria-readonly', 'true');
+      else this.contentElement.removeAttribute('aria-readonly');
       // A textbox needs an accessible name. The host's own aria-label wins (it is meaningless on
       // a custom element with no role, so this is the natural place to set it), then the
       // placeholder, then a generic fallback so the surface is never announced as unnamed.
@@ -922,6 +923,7 @@ export class RichTextEditorElement extends ElementBase {
       this.contentElement.removeAttribute('aria-invalid');
       this.contentElement.removeAttribute('aria-multiline');
       this.contentElement.removeAttribute('aria-disabled');
+      this.contentElement.removeAttribute('aria-readonly');
       this.contentElement.removeAttribute('aria-label');
       this.contentElement.removeAttribute('aria-labelledby');
     }
@@ -1200,114 +1202,9 @@ export class RichTextEditorElement extends ElementBase {
   }
 
   private insertHTMLAtSelection(html: string): void {
-    if (!this.contentElement) return;
-
-    const selection = activeSelection();
-    if (selection && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      range.deleteContents();
-
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = html;
-
-      const fragment = document.createDocumentFragment();
-      while (tempDiv.firstChild) {
-        fragment.appendChild(tempDiv.firstChild);
-      }
-
-      // Paragraphs pasted into a paragraph went inside it (<p>start <p>one</p><p>two</p>end</p>): the browser then
-      // left the rest of the line ("end") outside any paragraph, with an empty one after it. Split the paragraph
-      // at the caret and put the pasted blocks between the halves, the first and last joining the text around them.
-      // One pasted paragraph is a run of text: it goes inline, so the line stays one line.
-      const meaningful = Array.from(fragment.childNodes).filter(
-        (node) => !(node.nodeType === Node.TEXT_NODE && !(node.textContent || '').trim()),
-      );
-      if (meaningful.length === 1 && meaningful[0] instanceof Element && meaningful[0].tagName === 'P') {
-        const only = meaningful[0];
-        while (fragment.firstChild) fragment.removeChild(fragment.firstChild);
-        while (only.firstChild) fragment.appendChild(only.firstChild);
-      }
-
-      const content = this.contentElement;
-      const blockSelector = 'p,h1,h2,h3,h4,h5,h6,div,blockquote,li,td,th,pre';
-      const hasBlocks = Array.from(fragment.children).some((child) => child.matches(`${blockSelector},ul,ol,table,hr,figure`));
-      const startElement =
-        range.startContainer.nodeType === Node.ELEMENT_NODE
-          ? (range.startContainer as Element)
-          : range.startContainer.parentElement;
-      const block = startElement?.closest(blockSelector);
-      const insideBlock = block && block !== content && content.contains(block) ? (block as HTMLElement) : null;
-
-      if (!hasBlocks || !insideBlock) {
-        const last = fragment.lastChild;
-        range.insertNode(fragment);
-        if (last && last.isConnected) {
-          range.setStartAfter(last);
-          range.collapse(true);
-        } else {
-          range.collapse(false);
-        }
-      } else if (insideBlock.matches('li,td,th,pre')) {
-        // Blocks cannot go inside these: keep the text, a line per pasted block.
-        const inline = document.createDocumentFragment();
-        Array.from(fragment.childNodes).forEach((node, index) => {
-          if (index > 0) inline.appendChild(document.createElement('br'));
-          inline.appendChild(document.createTextNode(node.textContent || ''));
-        });
-        const last = inline.lastChild;
-        range.insertNode(inline);
-        if (last) range.setStartAfter(last);
-        range.collapse(true);
-      } else {
-        const hasContent = (element: Element) =>
-          (element.textContent || '').replace(/\u200B/g, '').trim() !== '' ||
-          element.querySelector('img,video,audio,iframe,svg,canvas,input,hr,table') !== null;
-        const tailRange = document.createRange();
-        tailRange.setStart(range.endContainer, range.endOffset);
-        tailRange.setEnd(insideBlock, insideBlock.childNodes.length);
-        const tail = insideBlock.cloneNode(false) as HTMLElement;
-        tail.removeAttribute('id');
-        tail.appendChild(tailRange.extractContents());
-        insideBlock.after(tail);
-
-        const pasted = Array.from(fragment.childNodes);
-        insideBlock.after(fragment);
-        let caretNode: Node | null = pasted[pasted.length - 1] || null;
-        let caretAtEndOf: Element | null = null;
-
-        const first = pasted[0];
-        if (first instanceof Element && first.tagName === 'P' && hasContent(insideBlock)) {
-          while (first.firstChild) insideBlock.appendChild(first.firstChild);
-          if (caretNode === first) caretAtEndOf = insideBlock;
-          first.remove();
-        }
-        const final = pasted[pasted.length - 1];
-        if (final instanceof Element && final.isConnected && final.tagName === 'P' && hasContent(tail)) {
-          caretNode = final.lastChild;
-          while (tail.firstChild) final.appendChild(tail.firstChild);
-          tail.remove();
-        }
-        if (!hasContent(insideBlock) && insideBlock.isConnected && !caretAtEndOf) insideBlock.remove();
-        if (tail.isConnected && !hasContent(tail)) tail.remove();
-
-        if (caretAtEndOf && !caretNode?.isConnected) {
-          range.selectNodeContents(caretAtEndOf);
-          range.collapse(false);
-        } else if (caretNode && caretNode.isConnected) {
-          if (caretNode.nodeType === Node.TEXT_NODE) range.setStart(caretNode, (caretNode as Text).length);
-          else if (caretNode instanceof Element && caretNode.matches(blockSelector)) {
-            range.selectNodeContents(caretNode);
-            range.collapse(false);
-          } else range.setStartAfter(caretNode);
-          range.collapse(true);
-        }
-      }
-      selection.removeAllRanges();
-      selection.addRange(range);
-    } else {
-      this.contentElement.focus();
-      document.execCommand('insertHTML', false, html);
-    }
+    if (!this.contentElement || insertHTMLAtCaret(this.contentElement, html)) return;
+    this.contentElement.focus();
+    document.execCommand('insertHTML', false, html);
   }
 
   /**
@@ -1406,7 +1303,8 @@ export class RichTextEditorElement extends ElementBase {
       const hasBlockElements = Array.from(tempDiv.childNodes).some(node => {
         if (node.nodeType === Node.ELEMENT_NODE) {
           const tagName = (node as Element).tagName;
-          return ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'PRE'].includes(tagName);
+          // Not in a paragraph either: the browser ends it in front of these, and an empty one is left on each side.
+          return ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'DL', 'BLOCKQUOTE', 'PRE', 'TABLE', 'FIGURE', 'HR', 'SECTION', 'ARTICLE', 'DETAILS'].includes(tagName);
         }
         return false;
       });
@@ -1605,7 +1503,10 @@ export class RichTextEditorElement extends ElementBase {
       this.spansBeforeInput = null;
       // Deleting everything leaves <p><br></p>: make it truly empty again so the placeholder comes back. Not while
       // composing: Safari takes the composed text out just before it puts the final text in the same place.
-      if (!(event as InputEvent).isComposing && this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
+      // Not either after a command: the heading it made, or in Safari the line it made bold, would be gone with it.
+      const byCommand = /^format/.test((event as InputEvent).inputType || '') ||
+        (!this.lastBeforeInputType && !!this.contentElement.querySelector('h1, h2, h3, h4, h5, h6'));
+      if (!byCommand && !(event as InputEvent).isComposing && this.config.placeholder && this.contentElement.innerHTML !== '' && isStructurallyEmpty(this.contentElement)) {
         this.contentElement.innerHTML = '';
       }
       let html = this.contentElement.innerHTML;
@@ -1956,6 +1857,8 @@ export class RichTextEditorElement extends ElementBase {
   private handleAttributeChange(name: string, value: string): void {
     switch (name) {
       case 'readonly':
+        // Everything that is applied again later goes by this one.
+        this.config.readonly = this.isReadonlyAttribute(value);
         if (this.contentElement) {
           this.contentElement.contentEditable =
             this.isReadonlyAttribute(value) || this.isEditorDisabled() ? 'false' : 'true';

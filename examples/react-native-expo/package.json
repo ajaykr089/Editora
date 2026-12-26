@@ -1,0 +1,31 @@
+{
+  "name": "editora-react-native-expo-example",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "storage": "node server.mjs",
+    "collab": "node collab.mjs",
+    "typecheck": "tsc --noEmit",
+    "bundle": "expo export --platform ios --platform android --output-dir .expo/bundle"
+  },
+  "dependencies": {
+    "expo": "~57.0.34",
+    "expo-asset": "~57.0.22",
+    "expo-audio": "~57.0.5",
+    "expo-document-picker": "~57.0.3",
+    "expo-file-system": "~57.0.7",
+    "expo-image-picker": "~57.0.22",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-webview": "13.16.1"
+  },
+  "devDependencies": {
+    "@editora/collab-server": "^0.3.0",
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
+  }
+}

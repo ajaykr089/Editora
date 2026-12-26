@@ -136,3 +136,35 @@ describe('Backspace at the start of an item', () => {
     expect(press('Backspace').defaultPrevented).toBe(false);
   });
 });
+
+describe('the on-screen keyboard of an iPhone', () => {
+  // On an empty line it turns capitals on by itself, and reports Shift for the Return pressed there.
+  const device = (vendor: string, touchPoints: number) => {
+    Object.defineProperty(navigator, 'vendor', { configurable: true, value: vendor });
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: touchPoints });
+  };
+  const own = ['vendor', 'maxTouchPoints'].map((name) => [name, Object.getOwnPropertyDescriptor(navigator, name)] as const);
+  afterEach(() => {
+    own.forEach(([name, was]) => (was ? Object.defineProperty(navigator, name, was) : delete (navigator as any)[name]));
+  });
+  const LIST = '<ul><li>One</li><li><br></li></ul>';
+  const enterInTheEmptyItem = (...before: [string, KeyboardEventInit?]) => {
+    setUp(LIST);
+    caretIn(null, 0, 1);
+    press(...before);
+    return press('Enter', { shiftKey: true }).defaultPrevented;
+  };
+
+  it('ends the list with Return in an empty item', () => {
+    device('Apple Computer, Inc.', 5);
+    expect(enterInTheEmptyItem('a')).toBe(true);
+    expect(root.querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('leaves Shift+Return alone when the Shift key was pressed, and on a Mac', () => {
+    device('Apple Computer, Inc.', 5);
+    expect(enterInTheEmptyItem('Shift', { shiftKey: true })).toBe(false);
+    device('Apple Computer, Inc.', 0);
+    expect(enterInTheEmptyItem('a')).toBe(false);
+  });
+});

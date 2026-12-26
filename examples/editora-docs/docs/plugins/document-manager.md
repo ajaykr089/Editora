@@ -102,8 +102,8 @@ DocumentManagerPlugin({
 ## Limits
 
 - **PDF and other scripts.** The fonts every PDF reader has hold Western letters only. For Cyrillic, Greek, Chinese,
-  Japanese and Korean, pass a font that has them in `pdf.fonts`. Arabic, Hebrew, Thai and the Indic scripts are not written
-  correctly even with a font. When a PDF would have text that cannot be read, nothing is saved: the person is told which
+  Japanese, Korean and Hebrew, pass a font that has them in `pdf.fonts`. Arabic, Thai and the Indic scripts also need
+  `pdf.fonts.shaper: () => import('harfbuzzjs')`, and `@editora/pdf` 0.4 or later. When a PDF would have text that cannot be read, nothing is saved: the person is told which
   script it is, and can use the browser's own print dialog ("Save as PDF") instead, or download the file anyway.
 - **PDF fonts.** Text in another font is written in the closest standard one, unless you pass font files.
 - **Suggestions** (tracked changes) are written as if they were accepted. **Formulas** are written as text, and **videos and

@@ -1,0 +1,470 @@
+/* The page is the editor: no frame, no toolbar, and the page itself scrolls. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+editora-editor.editora-editor,
+.editora-editor.editora-editor:focus-within {
+  display: block;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.editora-editor .editora-content.editora-content {
+  min-height: 100vh;
+  padding: 12px 16px;
+  overflow: visible;
+  background: transparent;
+  /* Every size in the document is relative to this one. Below 16px iOS zooms in on focus. */
+  font-size: calc(16px * var(--editora-text-scale, 1));
+  overflow-wrap: anywhere;
+}
+.auto-height .editora-editor .editora-content.editora-content {
+  min-height: 0;
+}
+/* Each paragraph runs the way its own text does: Arabic and Hebrew from the right. */
+.editora-content :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, td, th) {
+  unicode-bidi: plaintext;
+}
+.editora-content img {
+  max-width: 100%;
+  height: auto;
+}
+.editora-content figure.rte-media {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A photo on its way: itself, paler, with how far it is. None of it is in the document's HTML. */
+.editora-content [data-rte-media-pending] {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 60vh;
+  margin: 1em 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.2) center / contain no-repeat;
+}
+.editora-content [data-rte-media-pending]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+.editora-content [data-rte-media-pending]::after {
+  content: '';
+  position: absolute;
+  inset: auto 16px 16px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(#fff, #fff) left / var(--progress, 0%) 100% no-repeat rgba(255, 255, 255, 0.35);
+}
+.editora-content [data-rte-media-pending].failed::before {
+  background: rgba(127, 29, 29, 0.6);
+}
+.editora-content [data-rte-media-pending].failed::after {
+  content: '!';
+  inset: 50% auto auto 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #b91c1c;
+  font: 700 26px / 44px system-ui;
+  text-align: center;
+}
+/* A file or a recording on its way is a line, not a picture. */
+.editora-content [data-rte-media-pending]:is([data-kind='file'], [data-kind='audio']) {
+  height: 60px;
+}
+.editora-content [data-rte-media-pending]:is([data-kind='file'], [data-kind='audio'], [data-kind='video'])::before {
+  content: attr(data-name);
+  box-sizing: border-box;
+  padding: 10px 16px;
+  overflow: hidden;
+  background-color: #3f3f46;
+  color: #fff;
+  font: 500 15px / 1.4 system-ui;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editora-content [data-rte-media-pending]:is([data-kind='file'], [data-kind='audio'], [data-kind='video']).failed::before {
+  background-color: #7f1d1d;
+}
+.editora-content [data-rte-media-pending]:is([data-kind='file'], [data-kind='audio']).failed::before {
+  padding-right: 60px;
+}
+.editora-content [data-rte-media-pending]:is([data-kind='file'], [data-kind='audio']).failed::after {
+  inset: 50% 8px auto auto;
+  margin: -22px 0 0;
+}
+/* A file: a link that looks like what it is. The name goes on in the next line, as a phone is narrow. */
+.editora-content a.rte-file {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 14px 10px 40px;
+  border: 1px solid rgba(127, 127, 127, 0.45);
+  border-radius: 10px;
+  background: rgba(127, 127, 127, 0.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.500 11.500l-8.300 8.300a5 5 0 0 1-7.100-7.100l8.700-8.600a3.300 3.300 0 0 1 4.700 4.700l-8.700 8.600a1.700 1.700 0 0 1-2.300-2.400l7.900-7.900'/%3E%3C/svg%3E") 12px 11px no-repeat;
+  color: inherit;
+  text-decoration: none;
+}
+/* The line of a deletion does not reach into a box. */
+.editora-content .rte-track-delete a.rte-file {
+  text-decoration: line-through;
+}
+/* A video is dark until it shows something, and a tap on it selects it: see Player for playing it. */
+.editora-content video {
+  max-width: 100%;
+  height: auto;
+  background: #000;
+}
+.editora-content[contenteditable='true'] :is(video, audio),
+.editora-content figure.rte-embed iframe {
+  pointer-events: none;
+}
+/* The page may not load another page into itself: the card stands for YouTube's or Vimeo's player. */
+.editora-content figure.rte-embed {
+  position: relative;
+}
+.editora-content figure.rte-embed iframe {
+  background: #18181b;
+  /* Whatever the browser says about a page it did not load. */
+  filter: brightness(0);
+}
+.editora-content figure.rte-embed::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  color: #fff;
+  font: 600 14px / 1.4 system-ui;
+  z-index: 1;
+}
+.editora-content figure.rte-embed[data-provider='youtube']::before {
+  content: 'YouTube';
+}
+.editora-content figure.rte-embed[data-provider='vimeo']::before {
+  content: 'Vimeo';
+}
+/* An iPhone draws a play button of its own on a video. */
+.editora-content figure.rte-embed::after,
+html:not(.apple) .editora-content[contenteditable='true'] figure.rte-media:has(video)::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 26px) auto auto calc(50% - 26px);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(24, 24, 27, 0.7) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M9 6.500v11l9-5.500z'/%3E%3C/svg%3E") center / 34px no-repeat;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.editora-content[contenteditable='true'] figure.rte-media:has(video) {
+  position: relative;
+}
+/* Android's row of controls: they do nothing while the text is edited. */
+.editora-content[contenteditable='true'] video::-webkit-media-controls {
+  display: none;
+}
+.player-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+.player-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.player-stage.audio {
+  top: auto;
+  padding: 12px 16px;
+  background: #18181b;
+}
+.player-stage audio {
+  width: 100%;
+}
+/* The row of controls is shorter than a finger needs, and WebKit lets nothing change that. */
+.editora-content figure.rte-media:has(audio) {
+  padding-block: 7px;
+}
+/* While others write, collaboration.ts keeps the text in its place itself. */
+html.shared {
+  overflow-anchor: none;
+}
+
+/* The others see this attribute too: the caption is written from the app's side all the same. */
+html.shared .editora-content figcaption {
+  -webkit-user-modify: read-only;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A comment on what is in the figure is as large as that. */
+.editora-content figure .rte-comment-anchor:not(figcaption *) {
+  display: block;
+}
+.image-frame {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  border: 2px solid #2563eb;
+  border-radius: 2px;
+  pointer-events: none;
+}
+/* Larger than it looks: a finger needs 44 pixels. */
+.image-handle {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  pointer-events: auto;
+}
+.image-handle::after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.image-frame[hidden],
+.image-handle[hidden] {
+  display: none;
+}
+/* A wide table scrolls by itself, not the whole page. */
+.editora-content table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+/* Wide enough to tap, and no wider than can be read. */
+.editora-content :is(td, th) {
+  min-width: 72px;
+  max-width: 60vw;
+}
+.editora-content :is(td, th) > p {
+  margin: 0;
+}
+/* The first and last blocks' own margins are space the padding already gives. */
+.editora-content > :first-child {
+  margin-top: 0;
+}
+.editora-content > :last-child {
+  margin-bottom: 0;
+}
+/* No height of its own, so the caret and the text start in the same place. */
+.editora-content[data-blank][data-placeholder]::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #71717a;
+  pointer-events: none;
+}
+.editora-theme-dark .editora-content[data-blank][data-placeholder]::before {
+  color: #a1a1aa;
+}
+/* While the browser is asked for the text's own formatting (typing.ts). */
+.no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
+  text-decoration: none !important;
+}
+/* Nor is a name bold text because it is drawn so. */
+.no-drawn-lines .editora-content .rte-mention {
+  font-weight: inherit !important;
+}
+/* A checklist item has its box there: the bar goes in front of the box. */
+/* So does the bar of a whole one. */
+.editora-content ul[data-type='checklist'].rte-track-block[data-track-change] {
+  margin-left: -10px;
+  padding-left: 7px;
+  border-left: 3px solid var(--rte-track-bar);
+  box-shadow: none;
+}
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change] {
+  margin-left: -10px;
+  padding-left: calc(2em + 7px);
+  border-left: 3px solid var(--rte-track-bar);
+  box-shadow: none;
+}
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::before,
+.editora-content li[data-type='checklist-item'].rte-track-block[data-track-change]::after {
+  left: 7px;
+}
+/* Beside the table: inside, the background of the header row covers it. */
+.editora-content table.rte-track-block[data-track-change] {
+  box-shadow: none;
+  border-inline-start: 3px solid var(--rte-track-bar);
+}
+/* The box of a checklist item. A finger leaves :hover behind, and a white box is glaring on a dark page. */
+.editora-content li[data-type='checklist-item'] > p {
+  margin: 0;
+}
+.editora-content li[data-type='checklist-item']:not([data-checked='true'])::before,
+.editora-content li[data-type='checklist-item']:not([data-checked='true']):hover::before {
+  border-color: #71717a;
+  background: transparent;
+  transition: none;
+}
+.editora-theme-dark .editora-content li[data-type='checklist-item'][data-checked='true'] > p {
+  color: #a1a1aa;
+}
+/* Highlights are pale: the light text of a dark page cannot be read on them. */
+.editora-theme-dark .editora-content :is(mark, [style*='background-color']):is(span, mark, font):not([style^='color:'], [style*=' color:']),
+.editora-theme-dark .editora-content :is(span, font)[style*='background-color'] :is(strong, b, em, i, u, s, a, span):not([style*='color:']) {
+  color: #18181b;
+}
+/* The caption is part of its picture, which has the bar. */
+.editora-content figcaption.rte-track-block[data-track-change] {
+  box-shadow: none;
+}
+/* The bar of a changed list item goes beside its bullet: at the item's edge it covers the first letter. */
+.editora-content li.rte-track-block[data-track-change]:not([data-type='checklist-item']) {
+  position: relative;
+  box-shadow: none;
+}
+.editora-content li.rte-track-block[data-track-change]:not([data-type='checklist-item'])::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -28px;
+  width: 3px;
+  background: var(--rte-track-bar);
+}
+/* The web editor's looks for a mention. A long name goes on in the next line, as a phone is narrow. */
+.editora-content .rte-mention {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e8f0ff;
+  color: #1d4ed8;
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.editora-theme-dark .editora-content .rte-mention {
+  background: #1e3a8a;
+  color: #dbeafe;
+}
+/* See WholeMentions in mentions.ts. Not on an iPhone, where WebKit keeps the keyboard open by itself. */
+html:not(.apple, .closed-mentions) .editora-content .rte-mention {
+  -webkit-user-modify: read-write-plaintext-only;
+}
+/* What a comment is being written on, while the native field has the focus. */
+::highlight(editora-comment-pending) {
+  background-color: rgba(250, 204, 21, 0.5);
+}
+/* The native review bar stands in for the card a desktop page opens beside a change. */
+.rte-track-card {
+  display: none !important;
+}
+/* Cropping a picture: over the text, dark in either theme, as the edges of a pale photo are hard to see on white. */
+.crop-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Room for a finger on a corner. Nearer to the side, Android takes a drag for its Back gesture. */
+  padding: 24px 44px;
+  overflow: hidden;
+  background: #111113;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.apple .crop-stage {
+  padding: 24px 28px;
+}
+.crop-picture {
+  position: relative;
+  flex: none;
+}
+.rte-ie-crop-layer {
+  position: absolute;
+  inset: 0;
+}
+.rte-ie-crop {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  outline: none;
+  box-shadow: 0 0 0 9999px rgba(17, 17, 19, 0.65);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45)), linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45)),
+    linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45)), linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45));
+  background-size: 100% 1px, 100% 1px, 1px 100%, 1px 100%;
+  background-position: 0 33.33%, 0 66.66%, 33.33% 0, 66.66% 0;
+  background-repeat: no-repeat;
+  touch-action: none;
+}
+/* Larger than they look. The corners are above the sides, where a small frame has them close together. */
+.rte-ie-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  touch-action: none;
+}
+.rte-ie-handle::after {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+}
+.rte-ie-handle-n,
+.rte-ie-handle-s {
+  left: 50%;
+}
+.rte-ie-handle-e,
+.rte-ie-handle-w {
+  top: 50%;
+}
+.rte-ie-handle:is(.rte-ie-handle-n, .rte-ie-handle-s)::after {
+  inset: 18px 10px;
+  border-radius: 4px;
+}
+.rte-ie-handle:is(.rte-ie-handle-e, .rte-ie-handle-w)::after {
+  inset: 10px 18px;
+  border-radius: 4px;
+}
+.rte-ie-handle:is(.rte-ie-handle-nw, .rte-ie-handle-ne, .rte-ie-handle-se, .rte-ie-handle-sw) {
+  z-index: 1;
+}
+.rte-ie-handle:is(.rte-ie-handle-nw, .rte-ie-handle-w, .rte-ie-handle-sw) {
+  left: 0;
+}
+.rte-ie-handle:is(.rte-ie-handle-ne, .rte-ie-handle-e, .rte-ie-handle-se) {
+  left: 100%;
+}
+.rte-ie-handle:is(.rte-ie-handle-nw, .rte-ie-handle-n, .rte-ie-handle-ne) {
+  top: 0;
+}
+.rte-ie-handle:is(.rte-ie-handle-sw, .rte-ie-handle-s, .rte-ie-handle-se) {
+  top: 100%;
+}

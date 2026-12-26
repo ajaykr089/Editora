@@ -340,6 +340,85 @@ describe('blocks', () => {
     expect(content.innerHTML).toBe(table);
   });
 
+  it('takes back a change of several blocks when a later one replaces the first of them', () => {
+    const before = '<ul><li>one</li><li>two</li></ul><p>end</p>';
+    const { content, run, command } = editor(before);
+    command(() => {
+      content.querySelectorAll('li')[1].remove();
+      content.querySelector('ul')!.insertAdjacentHTML('afterend', '<p>two</p>');
+    });
+    command(() => {
+      content.querySelector('ul')!.outerHTML = '<ol><li>one</li></ol>';
+    });
+    expect(content.textContent).toBe('onetwoend');
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe(before);
+  });
+
+  it('takes back a list that was made a checklist, and leaves ticks alone', () => {
+    const before = '<ul><li>one</li><li>two</li></ul>';
+    const setup = () => {
+      const all = editor(before);
+      all.command(() => {
+        all.content.querySelector('ul')!.setAttribute('data-type', 'checklist');
+        all.content.querySelectorAll('li').forEach((item) => {
+          item.setAttribute('data-type', 'checklist-item');
+          item.setAttribute('data-checked', 'false');
+          item.innerHTML = `<p>${item.innerHTML}</p>`;
+        });
+      });
+      return all;
+    };
+    const rejected = setup();
+    rejected.run('rejectAllTrackChanges');
+    expect(rejected.content.innerHTML).toBe(before);
+
+    const { content, run, command } = setup();
+    run('acceptAllTrackChanges');
+    expect(content.querySelectorAll('ul[data-type="checklist"] > li > p')).toHaveLength(2);
+    const accepted = content.innerHTML;
+    command(() => content.querySelector('li')!.setAttribute('data-checked', 'true'));
+    expect(content.innerHTML).toBe(accepted.replace('data-checked="false"', 'data-checked="true"'));
+  });
+
+  it('rejects a change that was made over an earlier one, and that one too', () => {
+    const { content, run, command } = editor('<ul><li>one</li></ul>');
+    command(() => content.querySelector('ul')!.insertAdjacentHTML('beforeend', '<li><br></li>'));
+    command(() => {
+      content.querySelector('li:last-child')!.remove();
+      content.insertAdjacentHTML('beforeend', '<p>below</p>');
+    });
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<ul><li>one</li></ul>');
+  });
+
+  it('rejects a split paragraph whole, with what was added between its halves since', () => {
+    const picture = '<figure><img src="https://e.test/a.png"></figure>';
+    const setup = () => {
+      const all = editor('<p>One two</p><p>after</p>');
+      all.command(() => {
+        all.content.querySelector('p')!.outerHTML = `<p>One</p>${picture}<p> two</p>`;
+      });
+      all.command(() => all.content.querySelector('figure')!.insertAdjacentHTML('afterend', picture));
+      return all;
+    };
+    const all = setup();
+    all.run('rejectAllTrackChanges');
+    expect(all.content.innerHTML).toBe('<p>One two</p><p>after</p>');
+
+    // The split alone: the second picture is a suggestion of its own, still to be decided.
+    const { content, run } = setup();
+    run('rejectTrackChange', content.querySelector('p'));
+    expect(content.textContent).toBe('One twoafter');
+    expect(content.querySelectorAll('figure')).toHaveLength(1);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe('<p>One two</p><p>after</p>');
+
+    const accepted = setup();
+    accepted.run('acceptAllTrackChanges');
+    expect(accepted.content.innerHTML).toBe(`<p>One</p>${picture}${picture}<p> two</p><p>after</p>`);
+  });
+
   it('a column added to every row is one change', () => {
     const { content, run, command } = editor('<table><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>');
     command(() => content.querySelectorAll('tr').forEach((row) => row.insertAdjacentHTML('beforeend', '<td></td>')));
@@ -521,5 +600,18 @@ describe('more commands', () => {
     });
     run('acceptAllTrackChanges');
     expect(content.innerHTML).toBe('<p>Said</p><pre>x = 1</pre>');
+  });
+
+  it('puts a list back once after Return in what it was changed into', () => {
+    const list = '<ul><li>one</li><li>two</li></ul>';
+    const { content, run, command } = editor(`${list}<p>end</p>`);
+    command(() => { content.innerHTML = '<p>one</p><p>two</p><p>end</p>'; });
+    for (const [word, at] of [['one', 3], ['two', 1]] as const) {
+      select(text(content, word), at, at);
+      content.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true }));
+    }
+    expect(content.querySelectorAll('p')).toHaveLength(5);
+    run('rejectAllTrackChanges');
+    expect(content.innerHTML).toBe(`${list}<p>end</p>`);
   });
 });

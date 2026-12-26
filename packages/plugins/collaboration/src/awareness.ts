@@ -3,6 +3,7 @@ import type { CollaborationUser, CursorState } from './types';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
+import { isLocalOnly } from './sanitize';
 import { offsetInTextBlock, positionInTextBlock, textBlockOf } from './reconcile';
 
 const STYLE_ID = 'editora-collaboration-cursor-styles';
@@ -90,11 +91,14 @@ function readCursor(value: unknown): RemoteCursor | null {
   };
 }
 
+/** Counted without what only this client shows: the others do not have it. */
+const childrenOf = (node: Node): ChildNode[] => Array.from(node.childNodes).filter((child) => !isLocalOnly(child));
+
 /** Path -> DOM node resolution mirroring YjsDomBinding's path capture format. */
 function resolvePath(root: HTMLElement, path: number[]): Node | null {
   let node: Node = root;
   for (const index of path) {
-    const child: ChildNode | undefined = node.childNodes[index];
+    const child: ChildNode | undefined = childrenOf(node)[index];
     if (!child) return null;
     node = child;
   }
@@ -134,11 +138,41 @@ function pathTo(root: HTMLElement, node: Node, offset: number): { path: number[]
   let current: Node | null = node;
   while (current && current !== root) {
     const parent: Node | null = current.parentNode;
-    if (!parent) return null;
-    path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    if (!parent || isLocalOnly(current)) return null;
+    path.unshift(childrenOf(parent).indexOf(current as ChildNode));
     current = parent;
   }
   return { path, offset };
+}
+
+/** Where a caret is on the screen. On an empty line, or beside a picture, a range has no place of its own: it says 0, 0. */
+function caretRect(node: Node, offset: number): { top: number; left: number; height: number } {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  const own = range.getBoundingClientRect();
+  if (own.height || own.top || own.left) return own;
+
+  const element = node instanceof Element ? node : node.parentElement!;
+  const rtl = getComputedStyle(element).direction === 'rtl';
+  const shown = (child: Node | undefined) => {
+    const rect = child instanceof Element ? child.getBoundingClientRect() : null;
+    return rect?.height ? { rect, isBlock: !/^inline/.test(getComputedStyle(child as Element).display) } : null;
+  };
+  const before = node === element ? shown(node.childNodes[offset - 1]) : null;
+  const after = node === element ? shown(node.childNodes[offset]) : null;
+  if (before && !before.isBlock) return { top: before.rect.top, left: rtl ? before.rect.left : before.rect.right, height: before.rect.height };
+  if (after) return { top: after.rect.top, left: rtl ? after.rect.right : after.rect.left, height: after.isBlock ? 16 : after.rect.height };
+  if (before) return { top: before.rect.bottom - 16, left: rtl ? before.rect.left : before.rect.right, height: 16 };
+
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const size = (value: string) => parseFloat(value) || 0;
+  return {
+    top: box.top + size(style.borderTopWidth) + size(style.paddingTop),
+    left: rtl ? box.right - size(style.borderRightWidth) - size(style.paddingRight) : box.left + size(style.borderLeftWidth) + size(style.paddingLeft),
+    height: Math.min(size(style.lineHeight) || 16, box.height || 16),
+  };
 }
 
 export class CollaborationAwareness {
@@ -254,10 +288,7 @@ export class CollaborationAwareness {
     entry.selectionBox.style.backgroundColor = user.color;
 
     try {
-      const range = document.createRange();
-      range.setStart(anchor.node, anchor.offset);
-      range.setEnd(anchor.node, anchor.offset);
-      const rect = range.getBoundingClientRect();
+      const rect = caretRect(anchor.node, anchor.offset);
       entry.caret.style.top = `${rect.top}px`;
       entry.caret.style.left = `${rect.left}px`;
       entry.caret.style.height = `${rect.height || 16}px`;
@@ -281,6 +312,11 @@ export class CollaborationAwareness {
     } catch {
       this.removeCursor(clientId);
     }
+  }
+
+  /** Draws the cursors again, after the text they are in has moved. */
+  refresh(): void {
+    this.renderRemoteCursors();
   }
 
   private warnOutdatedPeer(name: string): void {

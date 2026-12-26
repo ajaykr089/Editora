@@ -1,0 +1,116 @@
+{
+  "name": "@editora/react-native-documents",
+  "version": "0.0.0",
+  "description": "Turns what the Editora editor saved into Word, PDF and Markdown files on the phone, and reads Word, Markdown, HTML and text files back, with comments. For React Native and Expo: no server, no WebView, no native code of its own.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "rich-text",
+    "docx",
+    "word",
+    "pdf",
+    "markdown",
+    "export",
+    "import",
+    "html-to-pdf",
+    "html-to-docx",
+    "docx-to-html",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-documents"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./word": {
+      "types": "./dist/types/word.d.ts",
+      "react-native": "./dist/cjs/word.js",
+      "module": "./dist/esm/word.js",
+      "default": "./dist/cjs/word.js"
+    },
+    "./pdf": {
+      "types": "./dist/types/pdf.d.ts",
+      "react-native": "./dist/cjs/pdf.js",
+      "module": "./dist/esm/pdf.js",
+      "default": "./dist/cjs/pdf.js"
+    },
+    "./markdown": {
+      "types": "./dist/types/markdown.d.ts",
+      "react-native": "./dist/cjs/markdown.js",
+      "module": "./dist/esm/markdown.js",
+      "default": "./dist/cjs/markdown.js"
+    },
+    "./expo": {
+      "types": "./dist/types/expo.d.ts",
+      "react-native": "./dist/cjs/expo.js",
+      "module": "./dist/esm/expo.js",
+      "default": "./dist/cjs/expo.js"
+    },
+    "./expo-images": {
+      "types": "./dist/types/expo-images.d.ts",
+      "react-native": "./dist/cjs/expo-images.js",
+      "module": "./dist/esm/expo-images.js",
+      "default": "./dist/cjs/expo-images.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "word",
+    "pdf",
+    "markdown",
+    "expo",
+    "expo-images",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE-fflate"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "expo-file-system": ">=56",
+    "expo-image-manipulator": ">=56",
+    "expo-sharing": ">=56"
+  },
+  "peerDependenciesMeta": {
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-image-manipulator": {
+      "optional": true
+    },
+    "expo-sharing": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.18.20",
+    "fflate": "^0.8.2",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

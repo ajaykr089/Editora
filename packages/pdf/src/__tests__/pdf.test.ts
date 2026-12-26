@@ -399,3 +399,13 @@ describe('serialization', () => {
     expect(hex('a'.repeat(1000))).toBe('cabe45dcc9ae5b66ba86600cca6b8ba8');
   });
 });
+
+it('pauses between blocks, writes the same file, and stops when told to', async () => {
+  const doc: Doc = { type: 'doc', children: Array.from({ length: 40 }, (_, index) => ({ type: 'paragraph', children: [{ type: 'text', text: `Line ${index}` }] })) };
+  const date = new Date(0);
+  let calls = 0;
+  const paused = await writePdf(doc, { date, pause: async () => void (calls += 1) });
+  expect(calls).toBeGreaterThanOrEqual(40);
+  expect(paused.data).toEqual((await writePdf(doc, { date })).data);
+  await expect(writePdf(doc, { pause: () => { throw new Error('stopped'); } })).rejects.toThrow('stopped');
+});

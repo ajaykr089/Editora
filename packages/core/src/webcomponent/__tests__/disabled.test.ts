@@ -89,6 +89,25 @@ describe('<editora-editor disabled>', () => {
     expect(el.classList.contains('editora-disabled')).toBe(true);
   });
 
+  it('says that a read-only text is read-only, not disabled, and follows the attribute', async () => {
+    const { el, content } = await mount({ readonly: 'true' });
+    const said = () => [content.contentEditable, content.getAttribute('aria-readonly'), content.getAttribute('aria-disabled')];
+    expect(said()).toEqual(['false', 'true', 'false']);
+
+    el.removeAttribute('readonly');
+    expect(said()).toEqual(['true', null, 'false']);
+
+    // What was read-only at the start does not come back.
+    el.setAttribute('disabled', '');
+    el.removeAttribute('disabled');
+    expect(said()).toEqual(['true', null, 'false']);
+
+    el.setAttribute('readonly', '');
+    el.setAttribute('disabled', '');
+    el.removeAttribute('disabled');
+    expect(said()).toEqual(['false', 'true', 'false']);
+  });
+
   it('follows the attribute when it is added and removed', async () => {
     const { el, content, buttons } = await mount();
 

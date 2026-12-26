@@ -3,6 +3,7 @@ import { keepSelection } from '../../shared/keepSelection';
 import type { Plugin } from '@editora/core';
 import { soleEditor } from '../../shared/editorPlugins';
 import { activeSelection } from '../../shared/shadowSelection';
+import { shiftHeld } from '../../shared/shiftHeld';
 
 /**
  * ChecklistPlugin - Native implementation for interactive todo lists
@@ -143,6 +144,13 @@ const placeCaretAtEnd = (element: HTMLElement, editor: HTMLElement): void => {
   const range = document.createRange();
   range.selectNodeContents(element);
   range.collapse(false);
+  // The last line break of a block is not a line: behind it, what is typed goes to the line below.
+  let last = element.lastChild;
+  while (last?.lastChild && last.nodeName !== 'BR') last = last.lastChild;
+  if (last?.nodeName === 'BR') {
+    range.setStartBefore(last);
+    range.collapse(true);
+  }
   selection.removeAllRanges();
   try {
     selection.addRange(range);
@@ -215,11 +223,27 @@ const placeCaretAtStart = (element: HTMLElement, editor: HTMLElement): void => {
   editor.focus({ preventScroll: true });
 };
 
+/** What goes on in the next line. Links, comments and suggestions end with the text they are on. */
+const FORMATS = 'strong, b, em, i, u, s, del, strike, code, sub, sup, span[style]:not([data-track-change], [data-comment-id])';
+
+/**
+ * Splitting behind formatted text leaves an empty copy of its elements. A caret in one of those is drawn, and types, at
+ * the end of the line before.
+ */
+const giveEmptyLineItsPlace = (paragraph: HTMLElement): void => {
+  if (!isNodeVisuallyEmpty(paragraph) || paragraph.querySelector('br')) return;
+  let place = paragraph;
+  for (let next = paragraph.firstElementChild; next; next = next.firstElementChild) {
+    if (!next.matches(FORMATS)) continue;
+    place.replaceChildren(next);
+    place = next as HTMLElement;
+  }
+  place.replaceChildren(document.createElement('br'));
+};
+
 const appendFragmentOrPlaceholder = (paragraph: HTMLParagraphElement, fragment: DocumentFragment): void => {
   paragraph.appendChild(fragment);
-  if (!paragraph.innerHTML.trim()) {
-    paragraph.innerHTML = '<br>';
-  }
+  giveEmptyLineItsPlace(paragraph);
 };
 
 const exitChecklistFromEmptyItem = (
@@ -259,9 +283,7 @@ const splitChecklistItemAtRange = (
     // If the range is temporarily invalid, fall back to an empty next item.
   }
 
-  if (!paragraph.innerHTML.trim()) {
-    paragraph.innerHTML = '<br>';
-  }
+  giveEmptyLineItsPlace(paragraph);
 
   const nextItem = document.createElement('li');
   nextItem.setAttribute('data-type', 'checklist-item');
@@ -270,6 +292,12 @@ const splitChecklistItemAtRange = (
   const nextParagraph = document.createElement('p');
   appendFragmentOrPlaceholder(nextParagraph, tailFragment);
   nextItem.appendChild(nextParagraph);
+
+  if (isNodeVisuallyEmpty(paragraph) && !isNodeVisuallyEmpty(nextParagraph)) {
+    // A line was made above: the tick stays with the text it was for.
+    nextItem.setAttribute('data-checked', item.getAttribute('data-checked') === 'true' ? 'true' : 'false');
+    item.setAttribute('data-checked', 'false');
+  }
 
   item.parentNode?.insertBefore(nextItem, item.nextSibling);
   placeCaretAtStart(nextParagraph, editor);
@@ -554,7 +582,8 @@ export const ChecklistPlugin = (): Plugin => {
         window.__checklistPluginKeydownInitialized = true;
 
         const handleChecklistKeyDown = (event: KeyboardEvent) => {
-          if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          const shift = shiftHeld(event);
+          if (event.key !== 'Enter' || shift || event.altKey || event.ctrlKey || event.metaKey) return;
           if (event.defaultPrevented) return;
 
           const selection = activeSelection();
@@ -682,6 +711,11 @@ export const ChecklistPlugin = (): Plugin => {
               if (!targetParagraph && index === 0 && extractedParagraphs[0]) {
                 targetParagraph = extractedParagraphs[0];
               }
+
+              // A list inside the item stays a list, below the item's text.
+              Array.from(item.children).forEach((child) => {
+                if (child.matches('ul, ol')) fragment.appendChild(child);
+              });
             });
 
             checklistList.replaceWith(fragment);

@@ -31,16 +31,14 @@ describe('summarizeWarnings', () => {
     expect(
       summarizeWarnings([
         'Images that could not be loaded were written as their alt text (2 times)',
-        'Text in Devanagari, Arabic needs shaping, which is not supported yet: letters may not join or combine correctly',
-        'Right-to-left text (Arabic) was written left to right',
+        'Text in Devanagari, Arabic needs shaping: its letters may not join or combine correctly. Pass the harfbuzzjs package as fonts.shaper',
       ]),
     ).toEqual({
       kind: 'warning',
       message: '1 thing could not be kept:',
       items: ['Images that could not be loaded were written as their alt text (2 times)'],
-      notes: ['Text written as is: letters of Devanagari, Arabic not joined, Arabic left to right.'],
+      notes: ['Text written as is: letters of Devanagari, Arabic not joined.'],
     });
-    expect(summarizeWarnings(['Right-to-left text (Hebrew) was written left to right'])).toEqual({ kind: 'success', message: 'All content came through.', notes: ['Text written as is: Hebrew left to right.'] });
     expect(summarizeWarnings(['Text in Georgia was written in the closest standard font'])).toMatchObject({ kind: 'success', notes: ['Text in Georgia uses the closest standard font.'] });
     expect(summarizeWarnings([])).toEqual({ kind: 'success', message: 'Everything came through.', notes: [] });
   });

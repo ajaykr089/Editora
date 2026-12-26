@@ -224,3 +224,13 @@ describe('errors and limits', () => {
     expect((await readDocx(withJunk, { maxUncompressedSize: 5 * 1024 * 1024 })).doc).toEqual(sample);
   });
 });
+
+it('pauses between blocks, writes the same file, and stops when told to', async () => {
+  const doc: Doc = { type: 'doc', children: Array.from({ length: 40 }, (_, index) => ({ type: 'paragraph', children: [{ type: 'text', text: `Line ${index}` }] })) };
+  const date = new Date(0);
+  let calls = 0;
+  const paused = await writeDocx(doc, { date, pause: async () => void (calls += 1) });
+  expect(calls).toBeGreaterThanOrEqual(40);
+  expect(paused.data).toEqual((await writeDocx(doc, { date })).data);
+  await expect(writeDocx(doc, { pause: () => { throw new Error('stopped'); } })).rejects.toThrow('stopped');
+});

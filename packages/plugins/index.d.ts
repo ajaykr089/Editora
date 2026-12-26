@@ -93,6 +93,8 @@ export interface TrackChangesPluginOptions {
   includeTimestamp?: boolean;
   /** `reviewer`: every edit is a suggestion, and only an editor can accept it. Default `editor`. */
   role?: "editor" | "reviewer";
+  /** Leave inserted and deleted text editable in the document, for touch keyboards. Default false. */
+  editableSuggestions?: boolean;
 }
 
 export type VersionDiffMode = "word" | "line";
@@ -1005,6 +1007,152 @@ export interface FindResult {
   error?: string;
 }
 
+export interface TocLabels {
+  /** The toolbar button, and the name of a list without a title for screen readers. */
+  name: string;
+  /** The title a new list starts with. */
+  title: string;
+  empty: string;
+  titleField: string;
+  levelsField: string;
+  /** "Heading 1 to 3". */
+  levels: (depth: number) => string;
+  numbered: string;
+  remove: string;
+  cancel: string;
+  save: string;
+}
+
+export interface TocOptions {
+  /** The line above the list; '' for none. */
+  title?: string;
+  /** The deepest heading level to list, 1 to 6. Default 3. */
+  depth?: number;
+  /** Number the entries. Default false. */
+  numbered?: boolean;
+}
+
+export interface TocPluginOptions extends TocOptions {
+  /** Put before the ids given to headings, for a page where "features" may already be the id of something else. */
+  idPrefix?: string;
+  /** Text for other languages. */
+  labels?: Partial<TocLabels>;
+}
+
+export interface TocEntry {
+  /** The heading's id: what a link to it needs. */
+  id: string;
+  /** The heading as text, on one line. */
+  text: string;
+  level: number;
+  element: HTMLElement;
+}
+
+export interface TocEntriesOptions {
+  /** The deepest heading level to list, 1 to 6. Default 3. */
+  depth?: number;
+  /** Put before the ids given to headings. */
+  idPrefix?: string;
+}
+
+/** What checking an address on the web found. `moved` still works, at a new address. `unknown` says nothing either way. */
+export type LinkStatus = 'ok' | 'broken' | 'moved' | 'unknown';
+
+export type LinkReason =
+  /** The site answers, and has no such page (404, 410). */
+  | 'not-found'
+  /** There is no site with this name. */
+  | 'no-site'
+  /** The site's server turns connections away. */
+  | 'refused'
+  /** The site's certificate is not valid: browsers show a warning in place of the page. */
+  | 'certificate'
+  | 'timeout'
+  /** The site does not let programs look (401, 403, 429). */
+  | 'denied'
+  /** The site has a problem of its own just now (500 and up). */
+  | 'site-error'
+  /** An address inside a private network, or on an unusual port, which the server does not visit. */
+  | 'private'
+  | 'failed';
+
+export interface LinkCheckResult {
+  url: string;
+  status: LinkStatus;
+  reason?: LinkReason;
+  /** The HTTP status, when there was an answer. */
+  code?: number;
+  /** Where a `moved` page is now. */
+  location?: string;
+}
+
+export type LinkIssueKind =
+  /** No address at all, or only "#". */
+  | 'empty'
+  /** Not an address a browser can open: "htp://", "www.example.com", "https://example". */
+  | 'address'
+  /** Runs code instead of opening a page. */
+  | 'unsafe'
+  /** "#name", and nothing in the document has that name. */
+  | 'anchor'
+  /** Only works on the writer's own computer or network. */
+  | 'local'
+  /** Not an email address, or not a phone number. */
+  | 'contact';
+
+export interface AddressIssue {
+  kind: LinkIssueKind;
+  /** What the writer most likely meant. */
+  suggestion?: string;
+}
+
+export interface LinkIssue extends AddressIssue {
+  link: HTMLAnchorElement;
+  /** The address as it is written in the document. */
+  href: string;
+}
+
+export interface LinkCheckerLabels {
+  name: string;
+  issues: Record<LinkIssueKind | 'broken' | 'moved' | 'unknown', string>;
+  /** Added to `broken` and `unknown`. */
+  reasons: Record<LinkReason, string>;
+  /** The link's own words. */
+  text: (text: string, count: number) => string;
+  noText: string;
+  address: string;
+  change: string;
+  /** Puts the suggested address in place of the wrong one. */
+  use: (address: string) => string;
+  removeLink: string;
+  open: string;
+  checkAgain: string;
+  checking: (done: number, total: number) => string;
+  summary: (problems: number, links: number) => string;
+  none: string;
+  noneHelp: string;
+  noLinks: string;
+  /** When no `check` is set. */
+  notVisited: string;
+  checkFailed: string;
+  fixed: string;
+}
+
+export type LinkCheck = (urls: string[], options: { signal: AbortSignal }) => Promise<LinkCheckResult[]>;
+
+export interface LinkCheckerPluginOptions {
+  /**
+   * Finds out whether addresses on the web work, which a web page is not allowed to do itself. Either the address of
+   * an endpoint on your server that takes `{ urls }` and answers `{ results }` (`@editora/link-checker/server` has
+   * one), or a function. Without it the panel finds the problems that show in the document alone.
+   */
+  check?: string | LinkCheck;
+  /** Where the document will be published. With it, addresses such as /pricing are checked too. */
+  baseUrl?: string;
+  /** Text for other languages. */
+  labels?: Partial<LinkCheckerLabels>;
+}
+
 export interface FindReplaceLabels {
   panel: string;
   find: string;
@@ -1097,6 +1245,14 @@ export function FontSizePlugin(): Plugin;
 export function FontFamilyPlugin(): Plugin;
 export function FormatPainterPlugin(options?: FormatPainterPluginOptions): Plugin;
 export function MarkdownShortcutsPlugin(options?: MarkdownShortcutsPluginOptions): Plugin;
+/** A list of links to the headings, which follows them as they are edited. Commands: insertToc, updateToc, removeToc. */
+export function TocPlugin(options?: TocPluginOptions): Plugin;
+/** The headings of a document in order, for a list of your own. Headings without an id get one. */
+export function tableOfContents(root: Element, options?: TocEntriesOptions): TocEntry[];
+/** A panel that lists links that do not work, and changes or removes them. Command: toggleLinkChecker. */
+export function LinkCheckerPlugin(options?: LinkCheckerPluginOptions): Plugin;
+/** The links in `root` whose address cannot be right, without visiting any of them. */
+export function findLinkIssues(root: Element): LinkIssue[];
 export function FindReplacePlugin(options?: FindReplacePluginOptions): Plugin;
 export function TextAlignmentPlugin(): Plugin;
 export function TextColorPlugin(): Plugin;

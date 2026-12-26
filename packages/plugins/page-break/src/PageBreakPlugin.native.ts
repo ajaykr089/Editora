@@ -201,6 +201,9 @@ const setCaretAtEnd = (target: Node): void => {
   } else {
     range.selectNodeContents(target);
     range.collapse(false);
+    // The line break of an empty line is not a line: behind it, what is typed goes to the line below.
+    if (target.lastChild?.nodeName === 'BR') range.setStartBefore(target.lastChild);
+    range.collapse(true);
   }
   selection.removeAllRanges();
   selection.addRange(range);

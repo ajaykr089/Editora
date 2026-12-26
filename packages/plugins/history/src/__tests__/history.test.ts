@@ -6,11 +6,11 @@ let editor: HTMLElement;
 const pause = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 /** What the host does for one keystroke: change the DOM, then report the change with its input type and data. */
-const keystroke = (inputType: string, apply: (text: Text) => void, data: string | null = null) => {
+const keystroke = (inputType: string, apply: (text: Text) => void, data: string | null = null, selectionCollapsed?: boolean) => {
   const text = editor.querySelector('p')!.firstChild as Text;
   const before = editor.innerHTML;
   apply(text);
-  recordDomTransaction(editor, before, editor.innerHTML, { inputType, data });
+  recordDomTransaction(editor, before, editor.innerHTML, { inputType, data, selectionCollapsed });
 };
 const typeChars = (chars: string) => {
   for (const ch of chars) keystroke('insertText', (text) => { text.data += ch; }, ch);
@@ -32,6 +32,100 @@ afterEach(() => {
   while (undoDom(editor)) { /* empty the stack */ }
   vi.useRealTimers();
   document.body.innerHTML = '';
+});
+
+describe('history: a composed word reported again when it is finished', () => {
+  const letters = (word: string, wait: number) => {
+    for (let end = 1; end <= word.length; end++) {
+      keystroke('insertCompositionText', (text) => { text.data = text.data.slice(0, text.data.length - (end - 1)) + word.slice(0, end); }, word.slice(0, end), end === 1);
+      pause(wait);
+    }
+  };
+  // Track changes: the word becomes a suggestion, and is one change from before its first letter.
+  const finish = (before: string, word: string) => {
+    editor.innerHTML = before.replace('</p>', `<span>${word}</span></p>`);
+    recordDomTransaction(editor, before, editor.innerHTML, { composed: true });
+  };
+
+  it.each([50, 1500])('is one step, with %i ms between its letters', (wait) => {
+    typeChars('! ');
+    const before = editor.innerHTML;
+    letters('milk', wait);
+    finish(before, 'milk');
+    expect(content()).toBe('Start! milk');
+    undoDom(editor);
+    expect(editor.innerHTML).toBe(before);
+    undoDom(editor);
+    expect(content()).toBe('Start');
+    redoDom(editor);
+    redoDom(editor);
+    expect(editor.innerHTML).toBe(before.replace('</p>', '<span>milk</span></p>'));
+  });
+
+  it('is one step without track changes too, and so is a word composed over a selection', () => {
+    const before = editor.innerHTML;
+    letters('one', 50);
+    expect(content()).toBe('Startone');
+    undoDom(editor);
+    expect(editor.innerHTML).toBe(before);
+    keystroke('insertCompositionText', (text) => { text.data = 'n'; }, 'n', false);
+    keystroke('insertCompositionText', (text) => { text.data = 'ne'; }, 'ne', false);
+    keystroke('insertCompositionText', (text) => { text.data = 'new'; }, 'new', false);
+    undoDom(editor);
+    expect(editor.innerHTML).toBe(before);
+  });
+
+  it('takes away no step that is not from typing, and none without a match', () => {
+    const start = editor.innerHTML;
+    recordDomTransaction(editor, start, (editor.innerHTML = '<p>Bold</p>'));
+    finish(start, 'x');
+    undoDom(editor);
+    undoDom(editor);
+    expect(editor.innerHTML).toBe(start);
+    typeChars('ab');
+    recordDomTransaction(editor, '<p>other</p>', (editor.innerHTML = '<p>otherx</p>'), { composed: true });
+    undoDom(editor);
+    undoDom(editor);
+    expect(editor.innerHTML).toBe(start);
+  });
+});
+
+describe('history: text composed with an input method', () => {
+  const compose = (values: string[], selected = false) => {
+    const start = (editor.querySelector('p')!.firstChild as Text).data.length;
+    values.forEach((value, index) => {
+      const text = editor.querySelector('p')!.firstChild as Text;
+      const before = editor.innerHTML;
+      text.data = text.data.slice(0, selected ? 0 : start) + value;
+      recordDomTransaction(editor, before, editor.innerHTML, { inputType: 'insertCompositionText', data: value, selectionCollapsed: index === 0 && !selected });
+      pause(1500);
+    });
+  };
+
+  it('is taken back with one undo, however long the user took to choose', () => {
+    compose(['n', 'ni', 'ni h', 'ni hao', '你好']);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(content()).toBe('Start你好');
+    undoDom(editor);
+    expect(content()).toBe('Start');
+    redoDom(editor);
+    expect(content()).toBe('Start你好');
+  });
+
+  it('is a step of its own when it takes the place of selected text', () => {
+    typeChars('abc');
+    compose(['に', '日'], true);
+    expect(content()).toBe('日');
+    undoDom(editor);
+    expect(content()).toBe('Startabc');
+  });
+
+  it('typing after a pause is the next step', () => {
+    compose(['に', '日本']);
+    typeChars('x');
+    undoDom(editor);
+    expect(content()).toBe('Start日本');
+  });
 });
 
 describe('history: typing is grouped', () => {

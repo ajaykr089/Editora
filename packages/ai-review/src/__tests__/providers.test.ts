@@ -194,3 +194,32 @@ describe('server handler + proxy provider', () => {
     expect(response.status).toBe(413);
   });
 });
+
+describe('an answer that is not complete', () => {
+  const answering = (parts: string[], headers?: Record<string, string>) => ({ model: 'm', fetch: async () => new Response(streamOf(parts), { headers }) });
+
+  it('is an error when the service never said that it was done', async () => {
+    const piece = 'data: {"choices":[{"delta":{"content":"Hi."}}]}\n\n';
+    await expect(collect(createOpenAICompatibleProvider(answering([piece])))).rejects.toThrow(/connection was lost/);
+    await expect(collect(createOllamaProvider(answering(['{"message":{"content":"Hi."},"done":false}\n'])))).rejects.toThrow(/connection was lost/);
+    // Some services leave out [DONE].
+    expect(await collect(createOpenAICompatibleProvider(answering([piece, 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'])))).toBe('Hi.');
+  });
+
+  it('is an error when the length limit cut it', async () => {
+    await expect(collect(createOpenAICompatibleProvider(answering(['data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n'])))).rejects.toThrow(/length limit/);
+    await expect(collect(createOllamaProvider(answering(['{"message":{"content":"Hi"},"done":true,"done_reason":"length"}\n'])))).rejects.toThrow(/length limit/);
+  });
+
+  it('is told apart by the server, for clients that ask', async () => {
+    const proxy = (parts: string[], headers?: Record<string, string>) => collect(createProxyProvider({ url: '/ai', ...answering(parts, headers) }));
+    await expect(proxy(['Hi.'], { 'x-ai-review-end': '1' })).rejects.toThrow(/connection was lost/);
+    expect(await proxy(['Hi.', '\u0004'], { 'x-ai-review-end': '1' })).toBe('Hi.');
+    expect(await proxy(['Hi.'])).toBe('Hi.'); // An older server.
+
+    const handler = createAIReviewHandler({ providers: { echo: () => ({ id: 'echo', async *stream() { yield 'Hello'; } }) } });
+    const ask = async (body: object) => (await handler(new Request('http://test/ai', { method: 'POST', body: JSON.stringify({ prompt: 'p', ...body }) }))).text();
+    expect(await ask({})).toBe('Hello'); // An older client.
+    expect(await ask({ endMark: true })).toBe('Hello\u0004');
+  });
+});

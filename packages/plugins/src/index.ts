@@ -198,6 +198,28 @@ export {
   type FindResult,
   type TextMatch,
 } from '../find-replace/src/index';
+export {
+  TocPlugin,
+  tableOfContents,
+  type TocEntriesOptions,
+  type TocEntry,
+  type TocLabels,
+  type TocOptions,
+  type TocPluginOptions,
+} from '../toc/src/index';
+export {
+  LinkCheckerPlugin,
+  findLinkIssues,
+  type AddressIssue,
+  type LinkCheck,
+  type LinkCheckerLabels,
+  type LinkCheckerPluginOptions,
+  type LinkCheckResult,
+  type LinkIssue,
+  type LinkIssueKind,
+  type LinkReason,
+  type LinkStatus,
+} from '../link-checker/src/index';
 export { CodeSamplePlugin } from '../code-sample/src/index';
 export {
   MergeTagPlugin,

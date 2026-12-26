@@ -346,6 +346,13 @@
       "require": "./dist/link.cjs.js",
       "default": "./dist/link.esm.js"
     },
+    "./link-checker": {
+      "types": "./index.d.ts",
+      "module": "./dist/link-checker.esm.js",
+      "import": "./dist/link-checker.esm.mjs",
+      "require": "./dist/link-checker.cjs.js",
+      "default": "./dist/link-checker.esm.js"
+    },
     "./list": {
       "types": "./index.d.ts",
       "module": "./dist/list.esm.js",
@@ -443,6 +450,13 @@
       "import": "./dist/table.esm.mjs",
       "require": "./dist/table.cjs.js",
       "default": "./dist/table.esm.js"
+    },
+    "./toc": {
+      "types": "./index.d.ts",
+      "module": "./dist/toc.esm.js",
+      "import": "./dist/toc.esm.mjs",
+      "require": "./dist/toc.cjs.js",
+      "default": "./dist/toc.esm.js"
     },
     "./track-changes": {
       "types": "./index.d.ts",
