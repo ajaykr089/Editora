@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { hideCloneSource } from '../primitives/clone-source';
 import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
@@ -185,10 +186,11 @@ const style = `
     background: transparent;
     color: var(--ui-select-text);
     font: 500 var(--ui-select-font-size)/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-    padding: 0 calc(var(--ui-select-padding-x) + 24px) 0 var(--ui-select-padding-x);
+    padding-block: 0;
+    padding-inline: var(--ui-select-padding-x) calc(var(--ui-select-padding-x) + 24px);
     margin: 0;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
@@ -338,7 +340,7 @@ const style = `
     background: transparent;
     color: inherit;
     padding: 9px 10px;
-    text-align: left;
+    text-align: start;
     font: 500 13px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     cursor: pointer;
     transition:
@@ -527,7 +529,6 @@ const style = `
     --ui-select-radius: 10px;
   }
 
-  :host([shape="pill"]),
   :host([radius="full"]) {
     --ui-select-radius: 999px;
   }
@@ -550,30 +551,13 @@ const style = `
   }
 
   :host([variant="soft"]) {
-    --ui-select-bg: color-mix(in srgb, var(--ui-select-accent) 8%, var(--ui-color-surface, #ffffff));
-    --ui-select-border-color: color-mix(in srgb, var(--ui-select-accent) 30%, var(--ui-color-border, #cbd5e1));
     --ui-select-menu-bg: color-mix(in srgb, var(--ui-select-accent) 5%, var(--ui-color-surface, #ffffff));
-  }
-
-  :host([variant="filled"]) {
-    --ui-select-bg: color-mix(in srgb, var(--ui-select-text) 5%, var(--ui-color-surface, #ffffff));
-    --ui-select-border: 1px solid transparent;
-    --ui-select-elevation: none;
   }
 
   :host([variant="outline"]) {
     --ui-select-bg: transparent;
     --ui-select-border-color: color-mix(in srgb, var(--ui-select-accent) 42%, var(--ui-color-border, #cbd5e1));
     --ui-select-elevation: none;
-  }
-
-  :host([variant="line"]) .control {
-    border-top: 0;
-    border-left: 0;
-    border-right: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
   }
 
   :host([variant="minimal"]) .control,
@@ -585,8 +569,8 @@ const style = `
 
   :host([variant="solid"]) {
     --ui-select-bg: var(--ui-select-accent);
-    /* Only the trigger is filled: the label and description stay on the page's
-       surface, so they keep the page text colours (white there was invisible). */
+    ${/* Only the trigger is filled: the label and description stay on the page's
+       surface, so they keep the page text colours (white there was invisible). */ ''}
     --ui-select-text: var(--ui-color-primary-foreground, var(--ui-color-foreground-on-primary, #ffffff));
     --ui-select-border-color: color-mix(in srgb, var(--ui-select-accent) 76%, #0f172a 24%);
     --ui-select-focus: color-mix(in srgb, #ffffff 72%, var(--ui-select-accent));
@@ -634,6 +618,19 @@ const style = `
     --ui-select-accent: var(--ui-color-danger, #dc2626);
   }
 
+  ${fieldVariantCss({
+    box: '.control',
+    line: (color) => `--ui-select-border: 1px solid ${color};`,
+    text: 'var(--ui-select-text)',
+    accent: 'var(--ui-select-accent)',
+    danger: 'var(--ui-select-error)',
+    focus: 'var(--ui-select-focus)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidHost: ['[validation="error"]', '[invalid]', '[data-invalid="true"]'],
+    padding: '--ui-select-padding-x',
+    underlinedAliases: ['line']
+  })}
+
   :host([validation="success"]),
   :host([data-valid="true"]) {
     --ui-select-border-color: color-mix(in srgb, var(--ui-select-success) 64%, transparent);
@@ -650,8 +647,8 @@ const style = `
     --ui-select-label: var(--ui-select-error);
   }
 
-  /* .control's border is the --ui-select-border shorthand, so these set the colour on it directly.
-     The ring was "0 0 0 1px red, none" with the default elevation: invalid, so no error border showed. */
+  ${/* .control's border is the --ui-select-border shorthand, so these set the colour on it directly.
+     The ring was "0 0 0 1px red, none" with the default elevation: invalid, so no error border showed. */ ''}
   :host([validation="success"]) .control {
     border-color: var(--ui-select-success);
   }

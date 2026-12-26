@@ -18,10 +18,10 @@ export default {
     required: { control: 'boolean' },
     floatingLabel: { control: 'boolean' },
     counter: { control: 'boolean' },
-    variant: { control: 'select', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'flushed', 'minimal', 'contrast', 'elevated'] },
+    variant: { control: 'select', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'underlined', 'flushed', 'minimal', 'contrast', 'elevated'] },
     tone: { control: 'select', options: ['default', 'brand', 'success', 'warning', 'danger'] },
     density: { control: 'select', options: ['default', 'compact', 'comfortable'] },
-    shape: { control: 'select', options: ['default', 'square', 'soft'] },
+    shape: { control: 'select', options: ['default', 'square', 'soft', 'pill'] },
     radius: { control: { type: 'radio', options: ['none', 'default', 'large', 'full'] } },
     label: { control: 'text' },
     description: { control: 'text' }

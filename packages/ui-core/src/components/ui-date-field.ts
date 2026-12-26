@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 import { parseISO } from './ui-calendar';
 import { clampDateIso, normalizeDateIso, normalizeLocale } from './date-time-utils';
@@ -129,6 +130,18 @@ const style = `
     display: none;
   }
 
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-date-field-border-color: ${color};`,
+    text: 'var(--ui-date-field-text)',
+    accent: 'var(--ui-color-primary, #2563eb)',
+    danger: 'var(--ui-date-field-danger)',
+    focus: 'var(--ui-date-field-focus)',
+    active: ['[data-focused="true"]'],
+    invalidBox: '[data-invalid="true"]',
+    pillRadius: 'calc(var(--ui-control-height-2, 32px) / 2)'
+  })}
+
   :host([disabled]) .shell {
     opacity: 0.68;
   }
@@ -214,7 +227,7 @@ export class UIDateField extends ElementBase {
   static formAssociated = true;
 
   static get observedAttributes() {
-    return ['aria-label', 'aria-description', 'aria-describedby', 'value', 'min', 'max', 'locale', 'label', 'description', 'data-error', 'required', 'disabled', 'readonly', 'name'];
+    return ['aria-label', 'aria-description', 'aria-describedby', 'value', 'min', 'max', 'locale', 'label', 'description', 'data-error', 'required', 'disabled', 'readonly', 'name', 'variant', 'shape'];
   }
 
   private _value: string | null = null;

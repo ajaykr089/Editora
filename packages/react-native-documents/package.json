@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-documents",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turns what the Editora editor saved into Word, PDF and Markdown files on the phone, and reads Word, Markdown, HTML and text files back, with comments. For React Native and Expo: no server, no WebView, no native code of its own.",
   "keywords": [
     "editora",

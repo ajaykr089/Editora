@@ -45,13 +45,13 @@ import { DateRangePicker } from '@editora/ui-react';
 | `rangeVariant` | `'two-fields' \| 'single-field'` |   |
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
-| `shape` | `'default' \| 'square' \| 'soft'` |   |
+| `shape` | `'default' \| 'square' \| 'soft' \| 'pill'` |   |
 | `showFooter` | `boolean` |   |
 | `size` | `'sm' \| 'md' \| 'lg'` |   |
 | `state` | `DateRangePickerState` |   |
 | `translations` | `Record<string, string> \| string` |   |
 | `value` | `string` |   |
-| `variant` | `'default' \| 'contrast'` |   |
+| `variant` | `'default' \| 'outlined' \| 'filled' \| 'underlined' \| 'soft' \| 'contrast'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 | `weekStart` | `0 \| 1 \| 6` |   |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).

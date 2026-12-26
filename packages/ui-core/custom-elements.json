@@ -6865,6 +6865,12 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "'default' | 'pill'"
+              }
+            },
+            {
               "name": "size",
               "type": {
                 "text": "'1' | '2' | '3' | 'lg' | 'md' | 'sm'"
@@ -6898,8 +6904,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'classic' | 'soft' | 'surface'"
-              }
+                "text": "'classic' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -8404,10 +8411,23 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "'default' | 'pill'"
+              }
+            },
+            {
               "name": "value",
               "type": {
                 "text": "string"
               }
+            },
+            {
+              "name": "variant",
+              "type": {
+                "text": "'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -8661,7 +8681,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "'default' | 'soft' | 'square'"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -8697,8 +8717,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             },
             {
               "name": "week-start",
@@ -9039,7 +9060,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "'default' | 'soft' | 'square'"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -9075,8 +9096,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             },
             {
               "name": "week-start",
@@ -9369,7 +9391,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "string"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -9411,8 +9433,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             },
             {
               "name": "week-start",
@@ -9708,7 +9731,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "string"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -9750,8 +9773,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             },
             {
               "name": "week-start",
@@ -14767,7 +14791,8 @@
               "name": "floating-label",
               "type": {
                 "text": "boolean"
-              }
+              },
+              "description": "The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise."
             },
             {
               "name": "form",
@@ -14856,7 +14881,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "'default' | 'soft' | 'square'"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -14904,8 +14929,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface'"
-              }
+                "text": "'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -14975,9 +15001,6 @@
             },
             {
               "name": "error"
-            },
-            {
-              "name": "floating-label"
             },
             {
               "name": "footer"
@@ -17608,7 +17631,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "'default' | 'soft' | 'square'"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -17632,8 +17655,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -18243,6 +18267,12 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "'default' | 'pill'"
+              }
+            },
+            {
               "name": "show-steppers",
               "type": {
                 "text": "boolean"
@@ -18251,7 +18281,7 @@
             {
               "name": "size",
               "type": {
-                "text": "string"
+                "text": "'lg' | 'md' | 'sm'"
               }
             },
             {
@@ -18270,8 +18300,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "string"
-              }
+                "text": "'classic' | 'contrast' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -19807,7 +19838,8 @@
               "name": "floating-label",
               "type": {
                 "text": "boolean"
-              }
+              },
+              "description": "The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise."
             },
             {
               "name": "form",
@@ -19878,7 +19910,7 @@
             {
               "name": "shape",
               "type": {
-                "text": "'default' | 'soft' | 'square'"
+                "text": "'default' | 'pill' | 'soft' | 'square'"
               }
             },
             {
@@ -19920,8 +19952,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface'"
-              }
+                "text": "'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -20006,9 +20039,6 @@
             },
             {
               "name": "error"
-            },
-            {
-              "name": "floating-label"
             },
             {
               "name": "footer"
@@ -23350,8 +23380,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface'"
-              }
+                "text": "'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -27426,6 +27457,12 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "'default' | 'pill'"
+              }
+            },
+            {
               "name": "show-count",
               "type": {
                 "text": "boolean"
@@ -27458,8 +27495,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'classic' | 'contrast' | 'filled' | 'ghost' | 'soft' | 'surface'"
-              }
+                "text": "'classic' | 'contrast' | 'filled' | 'ghost' | 'outlined' | 'soft' | 'surface' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [
@@ -27709,7 +27747,19 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
               "name": "value",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "variant",
               "type": {
                 "text": "string"
               }
@@ -27904,6 +27954,12 @@
               }
             },
             {
+              "name": "shape",
+              "type": {
+                "text": "'default' | 'pill'"
+              }
+            },
+            {
               "name": "step",
               "type": {
                 "text": "number"
@@ -27930,8 +27986,9 @@
             {
               "name": "variant",
               "type": {
-                "text": "'contrast' | 'default'"
-              }
+                "text": "'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined'"
+              },
+              "description": "`outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them."
             }
           ],
           "events": [

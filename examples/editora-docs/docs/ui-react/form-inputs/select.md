@@ -79,7 +79,7 @@ function SelectDemo() {
 | `invalid` | `boolean` | `false` | Forces invalid styling and `aria-invalid` |
 | `validation` | `'none' \| 'success' \| 'warning' \| 'error'` | `'none'` | Semantic validation state |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` | `'md'` | Trigger and menu row scale |
-| `variant` | `'classic' \| 'surface' \| 'soft' \| 'filled' \| 'outline' \| 'line' \| 'minimal' \| 'ghost' \| 'solid' \| 'glass' \| 'contrast'` | `'classic'` | Surface treatment |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'outline' \| 'line' \| 'minimal' \| 'ghost' \| 'solid' \| 'glass' \| 'contrast'` | `'classic'` | Surface treatment. `outlined`, `filled`, `underlined` and `soft` match the [other fields](../field-looks.mdx) |
 | `tone` | `'default' \| 'brand' \| 'success' \| 'warning' \| 'danger'` | `'default'` | Semantic accent override |
 | `density` | `'default' \| 'compact' \| 'comfortable'` | `'default'` | Label and field spacing |
 | `shape` | `'rounded' \| 'square' \| 'pill'` | `'rounded'` | Corner geometry preset |

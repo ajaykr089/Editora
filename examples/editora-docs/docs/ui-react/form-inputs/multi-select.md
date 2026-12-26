@@ -38,3 +38,7 @@ function MultiSelectDemo() {
 - The component is controlled through `value`; there is no separate search callback prop in the wrapper.
 - `size` supports `sm|md|lg` and numeric aliases `1|2|3`.
 - `radius` accepts semantic values like `full` or numbers like `12`.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

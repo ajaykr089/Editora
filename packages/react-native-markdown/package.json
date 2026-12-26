@@ -1,0 +1,83 @@
+{
+  "name": "@editora/react-native-markdown",
+  "version": "0.0.0",
+  "description": "Shows Markdown as native text and views in React Native and Expo, also while an AI is still writing it: no WebView, no flicker from half-written marks, with code colors, tables, checklists, formulas and dark mode.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "markdown",
+    "react-native-markdown",
+    "streaming",
+    "ai",
+    "chat",
+    "llm",
+    "gfm",
+    "syntax-highlighting",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-markdown"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./parser": {
+      "types": "./dist/types/parser.d.ts",
+      "react-native": "./dist/cjs/parser.js",
+      "module": "./dist/esm/parser.js",
+      "default": "./dist/cjs/parser.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "parser",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "dependencies": {
+    "@editora/react-native-viewer": "^0.1.1"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

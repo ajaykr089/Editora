@@ -51,3 +51,7 @@ The component does not change the input's `name`, `type` (except the show/hide t
 
 - `strengthEvaluator` lets product code replace the default scoring logic.
 - The wrapper uses `minlength` and `maxlength`, matching the underlying custom element attributes.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

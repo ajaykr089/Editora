@@ -15,6 +15,12 @@ Editora is now in React Native and Expo, with six packages: an [editor](./react-
 [504 icons](./react-native/icons.md). Start with the [overview](./react-native/overview.md), or
 [build a notes app](./react-native/build-a-notes-app.md).
 
+## Form fields
+
+Every field of `@editora/ui-core` **0.15**, `@editora/ui-react` **0.14** and `@editora/react-native-ui` **0.2** takes the same
+[looks](./ui-react/field-looks.mdx): `outlined`, `filled`, `underlined`, `soft` and a `pill` shape. `floatingLabel` puts the label
+into the border or to the top of the field, as in Material.
+
 ## In the editor
 
 `@editora/plugins` **1.11**, with `@editora/core` **1.9** and `@editora/react` **1.5.1**, adds two plugins and fixes typing

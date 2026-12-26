@@ -28,7 +28,9 @@ import { DateField } from '@editora/ui-react';
 | `onValueChange` | `(value: string \| null) => void` |   |
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
+| `shape` | `'default' \| 'pill'` |   |
 | `value` | `string` |   |
+| `variant` | `'default' \| 'outlined' \| 'filled' \| 'underlined' \| 'soft'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 
@@ -36,6 +38,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 DateField renders the `ui-date-field` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `aria-describedby`, `aria-description`, `aria-label`, `data-error`, `description`, `disabled`, `label`, `locale`, `max`, `min`, `name`, `readonly`, `required`, `value`
+**Attributes:** `aria-describedby`, `aria-description`, `aria-label`, `data-error`, `description`, `disabled`, `label`, `locale`, `max`, `min`, `name`, `readonly`, `required`, `shape`, `value`, `variant`
 
 **Events:** `change`

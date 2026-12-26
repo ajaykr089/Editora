@@ -673,7 +673,7 @@ declare module 'svelte/elements' {
       'on:ui-open'?: (event: CustomEvent) => void;
       'onui-open'?: (event: CustomEvent) => void;
     };
-    'ui-combobox': Omit<HTMLAttributes<HTMLElement>, 'allow-custom' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'clearable' | 'debounce' | 'description' | 'disabled' | 'empty-text' | 'headless' | 'label' | 'maxlength' | 'name' | 'no-filter' | 'open' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'size' | 'state' | 'state-text' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'onselect' | 'on:select'> & {
+    'ui-combobox': Omit<HTMLAttributes<HTMLElement>, 'allow-custom' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'clearable' | 'debounce' | 'description' | 'disabled' | 'empty-text' | 'headless' | 'label' | 'maxlength' | 'name' | 'no-filter' | 'open' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'shape' | 'size' | 'state' | 'state-text' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'onselect' | 'on:select'> & {
       'allow-custom'?: boolean | '' | 'true' | 'false' | null;
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
@@ -694,13 +694,15 @@ declare module 'svelte/elements' {
       radius?: string | true | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
+      shape?: 'default' | 'pill' | null;
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
       state?: 'error' | 'idle' | 'loading' | 'success' | null;
       'state-text'?: string | true | null;
       validation?: 'error' | 'none' | 'success' | null;
       /** The selected value. With onChange/onSelect it is controlled: a pick the parent rejects is undone. */
       value?: string | true | null;
-      variant?: 'classic' | 'soft' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:clear'?: (event: CustomEvent) => void;
@@ -840,7 +842,7 @@ declare module 'svelte/elements' {
       'on:virtual-range-change'?: (event: CustomEvent) => void;
       'onvirtual-range-change'?: (event: CustomEvent) => void;
     };
-    'ui-date-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'value' | 'onchange' | 'on:change'> & {
+    'ui-date-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'shape' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -855,7 +857,10 @@ declare module 'svelte/elements' {
       name?: string | true | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
+      shape?: 'default' | 'pill' | null;
       value?: string | true | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
     };
@@ -888,13 +893,14 @@ declare module 'svelte/elements' {
       placeholder?: string | true | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
-      shape?: 'default' | 'soft' | 'square' | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       'show-footer'?: boolean | '' | 'true' | 'false' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       state?: 'error' | 'idle' | 'loading' | 'success' | null;
       translations?: string | true | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'week-start'?: 0 | '0' | 1 | '1' | 6 | '6' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
@@ -930,13 +936,14 @@ declare module 'svelte/elements' {
       'range-variant'?: 'single-field' | 'two-fields' | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
-      shape?: 'default' | 'soft' | 'square' | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       'show-footer'?: boolean | '' | 'true' | 'false' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       state?: 'error' | 'idle' | 'loading' | 'success' | null;
       translations?: string | true | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'week-start'?: 0 | '0' | 1 | '1' | 6 | '6' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
@@ -968,14 +975,15 @@ declare module 'svelte/elements' {
       open?: boolean | '' | 'true' | 'false' | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
-      shape?: string | true | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       'show-footer'?: boolean | '' | 'true' | 'false' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       state?: string | true | null;
       step?: number | `${number}` | null;
       translations?: string | true | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'week-start'?: 0 | '0' | 1 | '1' | 6 | '6' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
@@ -1007,14 +1015,15 @@ declare module 'svelte/elements' {
       open?: boolean | '' | 'true' | 'false' | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
-      shape?: string | true | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       'show-footer'?: boolean | '' | 'true' | 'false' | null;
       size?: 'lg' | 'md' | 'sm' | null;
       state?: string | true | null;
       step?: number | `${number}` | null;
       translations?: string | true | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'week-start'?: 0 | '0' | 1 | '1' | 6 | '6' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
@@ -1571,6 +1580,7 @@ declare module 'svelte/elements' {
       density?: 'comfortable' | 'compact' | 'default' | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      /** The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. */
       'floating-label'?: boolean | '' | 'true' | 'false' | null;
       form?: string | true | null;
       headless?: boolean | '' | 'true' | 'false' | null;
@@ -1586,7 +1596,7 @@ declare module 'svelte/elements' {
       radius?: string | true | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
-      shape?: 'default' | 'soft' | 'square' | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
       spellcheck?: string | true | null;
       step?: number | `${number}` | string | true | null;
@@ -1594,7 +1604,8 @@ declare module 'svelte/elements' {
       type?: string | true | null;
       validation?: 'error' | 'none' | 'success' | null;
       value?: string | true | null;
-      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:clear'?: (event: CustomEvent) => void;
@@ -1832,11 +1843,12 @@ declare module 'svelte/elements' {
       'render-limit'?: number | `${number}` | null;
       required?: boolean | '' | 'true' | 'false' | null;
       'selection-indicator'?: 'check' | 'checkbox' | 'none' | null;
-      shape?: 'default' | 'soft' | 'square' | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
       tone?: 'danger' | 'default' | 'info' | 'neutral' | 'success' | 'warning' | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
     };
@@ -1860,7 +1872,7 @@ declare module 'svelte/elements' {
       'on:select'?: (event: CustomEvent) => void;
       onselect?: (event: CustomEvent) => void;
     };
-    'ui-number-field': Omit<HTMLAttributes<HTMLElement>, 'allow-wheel' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'clamp-on-blur' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'inputmode' | 'invalid' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'placeholder' | 'precision' | 'readonly' | 'required' | 'show-steppers' | 'size' | 'step' | 'value' | 'variant' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
+    'ui-number-field': Omit<HTMLAttributes<HTMLElement>, 'allow-wheel' | 'aria-describedby' | 'aria-description' | 'aria-label' | 'autocomplete' | 'clamp-on-blur' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'inputmode' | 'invalid' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'placeholder' | 'precision' | 'readonly' | 'required' | 'shape' | 'show-steppers' | 'size' | 'step' | 'value' | 'variant' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
       'allow-wheel'?: boolean | '' | 'true' | 'false' | null;
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
@@ -1883,12 +1895,14 @@ declare module 'svelte/elements' {
       precision?: number | `${number}` | null;
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
+      shape?: 'default' | 'pill' | null;
       'show-steppers'?: boolean | '' | 'true' | 'false' | null;
-      size?: string | true | null;
+      size?: 'lg' | 'md' | 'sm' | null;
       step?: number | `${number}` | string | true | null;
       /** With onValueChange the field is controlled: a committed value the parent rejects is undone. */
       value?: number | `${number}` | string | true | null;
-      variant?: string | true | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined' | null;
       'on:before-value-change'?: (event: CustomEvent) => void;
       'onbefore-value-change'?: (event: CustomEvent) => void;
       'on:input'?: (event: CustomEvent) => void;
@@ -2043,6 +2057,7 @@ declare module 'svelte/elements' {
       density?: 'comfortable' | 'compact' | 'default' | null;
       description?: string | true | null;
       disabled?: boolean | '' | 'true' | 'false' | null;
+      /** The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. */
       'floating-label'?: boolean | '' | 'true' | 'false' | null;
       form?: string | true | null;
       label?: string | true | null;
@@ -2055,14 +2070,15 @@ declare module 'svelte/elements' {
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
       revealable?: boolean | '' | 'true' | 'false' | null;
-      shape?: 'default' | 'soft' | 'square' | null;
+      shape?: 'default' | 'pill' | 'soft' | 'square' | null;
       'show-strength'?: boolean | '' | 'true' | 'false' | null;
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
       spellcheck?: string | true | null;
       tone?: 'brand' | 'danger' | 'default' | 'success' | 'warning' | null;
       validation?: 'error' | 'none' | 'success' | null;
       value?: string | true | null;
-      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:clear'?: (event: CustomEvent) => void;
@@ -2437,7 +2453,8 @@ declare module 'svelte/elements' {
       tone?: 'brand' | 'danger' | 'default' | 'success' | 'warning' | null;
       validation?: 'error' | 'none' | 'success' | 'warning' | null;
       value?: string | true | null;
-      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:input'?: (event: CustomEvent) => void;
@@ -2803,7 +2820,7 @@ declare module 'svelte/elements' {
       /** Clamp to this many lines. */
       lines?: number | `${number}` | null;
     };
-    'ui-textarea': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'autosize' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'form' | 'headless' | 'label' | 'max-rows' | 'maxlength' | 'minlength' | 'name' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'resize' | 'rows' | 'show-count' | 'size' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
+    'ui-textarea': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'autofocus' | 'autosize' | 'clearable' | 'color' | 'counter' | 'data-error' | 'debounce' | 'density' | 'description' | 'disabled' | 'form' | 'headless' | 'label' | 'max-rows' | 'maxlength' | 'minlength' | 'name' | 'placeholder' | 'radius' | 'readonly' | 'required' | 'resize' | 'rows' | 'shape' | 'show-count' | 'size' | 'tone' | 'validation' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2831,12 +2848,14 @@ declare module 'svelte/elements' {
       required?: boolean | '' | 'true' | 'false' | null;
       resize?: 'both' | 'horizontal' | 'none' | 'vertical' | null;
       rows?: number | `${number}` | null;
+      shape?: 'default' | 'pill' | null;
       'show-count'?: boolean | '' | 'true' | 'false' | null;
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm' | null;
       tone?: 'brand' | 'danger' | 'success' | 'warning' | null;
       validation?: 'error' | 'none' | 'success' | null;
       value?: string | true | null;
-      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'soft' | 'surface' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'outlined' | 'soft' | 'surface' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:clear'?: (event: CustomEvent) => void;
@@ -2846,7 +2865,7 @@ declare module 'svelte/elements' {
       'on:input'?: (event: CustomEvent) => void;
       oninput?: (event: CustomEvent) => void;
     };
-    'ui-time-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'seconds' | 'value' | 'onchange' | 'on:change'> & {
+    'ui-time-field': Omit<HTMLAttributes<HTMLElement>, 'aria-describedby' | 'aria-description' | 'aria-label' | 'data-error' | 'description' | 'disabled' | 'form' | 'format' | 'label' | 'locale' | 'max' | 'min' | 'name' | 'readonly' | 'required' | 'seconds' | 'shape' | 'value' | 'variant' | 'onchange' | 'on:change'> & {
       'aria-describedby'?: string | true | null;
       'aria-description'?: string | true | null;
       'aria-label'?: string | true | null;
@@ -2863,11 +2882,13 @@ declare module 'svelte/elements' {
       readonly?: string | true | null;
       required?: string | true | null;
       seconds?: string | true | null;
+      shape?: string | true | null;
       value?: string | true | null;
+      variant?: string | true | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
     };
-    'ui-time-picker': Omit<HTMLAttributes<HTMLElement>, 'allow-input' | 'clearable' | 'default-open' | 'default-value' | 'disabled' | 'error' | 'format' | 'hint' | 'label' | 'locale' | 'max' | 'min' | 'mode' | 'name' | 'open' | 'readonly' | 'required' | 'seconds' | 'step' | 'step-seconds' | 'translations' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
+    'ui-time-picker': Omit<HTMLAttributes<HTMLElement>, 'allow-input' | 'clearable' | 'default-open' | 'default-value' | 'disabled' | 'error' | 'format' | 'hint' | 'label' | 'locale' | 'max' | 'min' | 'mode' | 'name' | 'open' | 'readonly' | 'required' | 'seconds' | 'shape' | 'step' | 'step-seconds' | 'translations' | 'value' | 'variant' | 'onchange' | 'on:change' | 'oninput' | 'on:input' | 'oninvalid' | 'on:invalid'> & {
       'allow-input'?: boolean | '' | 'true' | 'false' | null;
       clearable?: boolean | '' | 'true' | 'false' | null;
       'default-open'?: boolean | '' | 'true' | 'false' | null;
@@ -2886,11 +2907,13 @@ declare module 'svelte/elements' {
       readonly?: string | true | null;
       required?: boolean | '' | 'true' | 'false' | null;
       seconds?: boolean | '' | 'true' | 'false' | null;
+      shape?: 'default' | 'pill' | null;
       step?: number | `${number}` | null;
       'step-seconds'?: number | `${number}` | null;
       translations?: string | true | null;
       value?: string | true | null;
-      variant?: 'contrast' | 'default' | null;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined' | null;
       'on:change'?: (event: CustomEvent) => void;
       onchange?: (event: CustomEvent) => void;
       'on:input'?: (event: CustomEvent) => void;

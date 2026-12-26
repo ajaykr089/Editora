@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
 import { createPickerLayer, type PickerLayer } from '../primitives/picker-layer';
@@ -148,7 +149,7 @@ const style = `
     border-radius: var(--ui-drtp-radius);
     background: var(--ui-drtp-surface);
     padding: 0 10px;
-    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    ${/* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */ ''}
     box-shadow: none;
     transition: border-color var(--ui-drtp-duration) var(--ui-drtp-ease), box-shadow var(--ui-drtp-duration) var(--ui-drtp-ease), transform var(--ui-drtp-duration) var(--ui-drtp-ease);
   }
@@ -198,7 +199,7 @@ const style = `
   }
   .btn {
     border: 1px solid transparent;
-    background: color-mix(in srgb, var(--ui-drtp-bg) 84%, transparent);
+    background: transparent;
     inline-size: var(--ui-drtp-action-size, 24px);
     block-size: var(--ui-drtp-action-size, 24px);
     margin-block: var(--ui-drtp-action-bleed, 0px);
@@ -209,8 +210,8 @@ const style = `
     place-items: center;
     transition: background-color var(--ui-drtp-duration) var(--ui-drtp-ease), color var(--ui-drtp-duration) var(--ui-drtp-ease), border-color var(--ui-drtp-duration) var(--ui-drtp-ease), transform var(--ui-drtp-duration) var(--ui-drtp-ease);
   }
-  /* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
-     colour that turns over while the panel is open, not a grey button inside the field. */
+  ${/* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
+     colour that turns over while the panel is open, not a grey button inside the field. */ ''}
   .btn[data-action="toggle"] {
     color: color-mix(in srgb, var(--ui-dp-text) 58%, transparent);
   }
@@ -312,6 +313,17 @@ const style = `
     font: 650 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
+
+  ${fieldVariantCss({
+    box: '.field',
+    line: (color) => `--ui-drtp-field-border: ${color};`,
+    text: 'var(--ui-dp-text)',
+    accent: 'var(--ui-drtp-accent)',
+    danger: 'var(--ui-drtp-error)',
+    focus: 'var(--ui-drtp-accent)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidBox: '[data-invalid="true"]'
+  })}
 
   :host([disabled]) .field {
     opacity: 0.62;

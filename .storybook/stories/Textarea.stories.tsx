@@ -16,7 +16,7 @@ const meta: Meta<typeof Textarea> = {
     rows: { control: { type: 'number', min: 2, max: 12, step: 1 } },
     maxlength: { control: 'number' },
     resize: { control: { type: 'radio', options: ['none', 'vertical', 'horizontal', 'both'] } },
-    variant: { control: { type: 'radio', options: ['classic', 'surface', 'soft', 'filled', 'ghost', 'contrast'] } },
+    variant: { control: { type: 'radio', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'underlined', 'ghost', 'contrast'] } },
     disabled: { control: 'boolean' },
     readOnly: { control: 'boolean' }
   }

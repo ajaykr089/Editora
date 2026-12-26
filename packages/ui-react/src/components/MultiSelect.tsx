@@ -41,10 +41,11 @@ type MultiSelectProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange'> & {
   renderLimit?: number;
   selectionIndicator?: 'checkbox' | 'check' | 'none';
   optionBorder?: boolean;
-  variant?: 'default' | 'surface' | 'soft' | 'solid' | 'outline' | 'flat' | 'contrast' | 'filled' | 'minimal';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'surface' | 'soft' | 'solid' | 'outlined' | 'underlined' | 'outline' | 'flat' | 'contrast' | 'filled' | 'minimal';
   tone?: 'default' | 'neutral' | 'info' | 'success' | 'warning' | 'danger';
   density?: 'default' | 'compact' | 'comfortable';
-  shape?: 'default' | 'square' | 'soft';
+  shape?: 'default' | 'square' | 'soft' | 'pill';
   radius?: number | string;
   optionRadius?: number | string;
   elevation?: 'none' | 'low' | 'high';

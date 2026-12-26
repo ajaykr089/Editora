@@ -52,8 +52,10 @@ export type TextareaProps = BaseProps & {
   required?: boolean;
   placeholder?: string;
   resize?: 'none' | 'both' | 'horizontal' | 'vertical';
-  variant?: 'classic' | 'surface' | 'soft' | 'filled' | 'ghost' | 'contrast';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'classic' | 'surface' | 'soft' | 'outlined' | 'filled' | 'underlined' | 'ghost' | 'contrast';
   color?: string;
+  shape?: 'default' | 'pill';
   radius?: 'none' | 'large' | 'full' | string;
   label?: string;
   /**
@@ -100,6 +102,7 @@ const TextareaRoot = React.forwardRef<HTMLElement, TextareaProps>(function Texta
     resize,
     variant,
     color,
+    shape,
     radius,
     label,
     description,
@@ -174,6 +177,7 @@ const TextareaRoot = React.forwardRef<HTMLElement, TextareaProps>(function Texta
     syncStringAttribute(el, 'resize', resize || null);
     syncStringAttribute(el, 'variant', variant && variant !== 'classic' ? variant : null);
     syncStringAttribute(el, 'color', color || null);
+    syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
     syncStringAttribute(el, 'radius', radius ? String(radius) : null);
     syncStringAttribute(el, 'label', label || null);
     syncStringAttribute(el, 'description', description || null);
@@ -200,6 +204,7 @@ const TextareaRoot = React.forwardRef<HTMLElement, TextareaProps>(function Texta
     resize,
     variant,
     color,
+    shape,
     radius,
     label,
     description,

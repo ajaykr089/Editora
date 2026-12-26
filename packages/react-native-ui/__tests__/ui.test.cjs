@@ -577,3 +577,74 @@ test('an icon can be an element, a function, or a component of any kind', async 
   assert.match(looks[0], /^\d+ #\w+,\d+ #\w+,22 #\w+$/);
   assert.equal(looks[4], '1 red,1 red,1 red');
 });
+
+/** The frame of the field with this name: the closest box around it with a background of its own. */
+const frameOf = (node) => {
+  for (let at = node; at; at = at.parentElement) if (at.dataset?.look && lookOf(at).minHeight) return lookOf(at);
+  throw new Error('no frame');
+};
+const LOOKS = ['outlined', 'filled', 'underlined', 'soft'];
+
+test('every field has the same four looks and the pill', async () => {
+  const days = { value: '2026-05-04', onChange() {} };
+  const fields = (look) => h(ui.UIProvider, null,
+    h(ui.TextField, { label: 'Text', ...look }),
+    h(ui.Select, { label: 'Select', options: [{ value: 'a', label: 'A' }], value: 'a', onChange() {}, ...look }),
+    h(ui.DatePicker, { label: 'Date', ...days, ...look }),
+    h(ui.TimePicker, { label: 'Time', value: '10:30', onChange() {}, ...look }));
+  const frames = async (look) => {
+    await show(fields(look));
+    return [...all('input'), ...all('[role=combobox] > div')].map(frameOf);
+  };
+  const { colors, tones } = ui.createTheme('light');
+  const seen = {};
+  for (const variant of LOOKS) {
+    const drawn = await frames({ variant });
+    assert.equal(drawn.length, 4);
+    assert.equal(new Set(drawn.map((look) => [look.backgroundColor, look.borderColor, look.borderWidth, look.borderBottomWidth, look.borderBottomColor].join())).size, 1, `${variant} differs between fields`);
+    seen[variant] = drawn[0];
+  }
+  assert.equal(seen.outlined.borderColor, colors.fieldBorder);
+  assert.equal(seen.filled.backgroundColor, colors.fill);
+  assert.equal(seen.filled.borderColor, 'transparent');
+  assert.equal(seen.underlined.borderWidth, undefined);
+  assert.equal(seen.underlined.borderBottomColor, colors.fieldBorder);
+  assert.equal(seen.soft.backgroundColor, tones.primary.soft);
+  assert.deepEqual((await frames({})).map((look) => look.borderColor), Array(4).fill(colors.fieldBorder), 'outlined is the default');
+  assert.deepEqual((await frames({ shape: 'pill', variant: 'filled' })).map((look) => look.borderRadius), Array(4).fill(24));
+  assert.deepEqual((await frames({ variant: 'underlined', error: 'No' })).map((look) => [look.borderBottomWidth, look.borderBottomColor]), Array(4).fill([2, tones.danger.text]));
+});
+
+test('the words in a field can be read on every look, in both modes, with any brand color', () => {
+  const { fieldColors } = require(join(__dirname, '../dist/cjs/frame.js'));
+  for (const mode of ['light', 'dark']) for (const primary of ['#1d4ed8', '#ffc53d', '#ffff00', '#000000', '#ffffff', '#777777']) for (const variant of LOOKS) for (const pressed of [false, true]) {
+    const theme = ui.createTheme(mode, { colors: { primary, danger: primary } });
+    const { fill, ...words } = fieldColors(theme, variant, pressed);
+    const behind = fill === 'transparent' ? theme.colors.background : fill;
+    for (const [name, color] of Object.entries({ ...words, text: theme.colors.text })) assert.ok(contrast(color, behind) >= 4.5, `${name} on ${variant}, ${mode}, ${primary}`);
+  }
+});
+
+test('a floating label rests in the field and makes room for the text', async () => {
+  const label = () => all('[data-type=View]').find((node) => 'transform' in lookOf(node));
+  const look = (variant) => h(ui.UIProvider, null, h(Kept, { of: ui.TextField, change: 'onChangeText', first: '', label: 'Name', required: true, floatingLabel: true, variant }));
+  for (const variant of LOOKS) {
+    await show(look(variant));
+    assert.equal(label().textContent, 'Name *');
+    assert.equal(all('input')[0].getAttribute('aria-label'), 'Name, required', 'the control still has its name');
+    assert.equal(page.textContent.split('Name').length - 1, 1, 'the label is drawn once');
+    assert.equal(lookOf(label()).maxWidth, '75%');
+    await type(all('input')[0], 'Ada');
+    await settle();
+    assert.equal(lookOf(label()).maxWidth, '100%', `${variant} moves the label up`);
+    // The outlined field measures its gap with a second, invisible copy.
+    assert.equal(page.textContent.split('Name').length - 1, variant === 'outlined' ? 2 : 1);
+    await act(async () => root.unmount());
+    root = undefined;
+  }
+});
+
+test('a field without a value prop moves its floating label too', async () => {
+  await show(h(ui.UIProvider, null, h(ui.TextField, { label: 'Name', floatingLabel: true, defaultValue: 'Ada' })));
+  assert.equal(all('[data-type=View]').map(lookOf).find((look) => 'transform' in look).maxWidth, '100%');
+});

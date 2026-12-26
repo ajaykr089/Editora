@@ -1,4 +1,6 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
+import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
 import { addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
@@ -25,7 +27,7 @@ const style = `
     --ui-input-width: 100%;
     --ui-input-bg: var(--base-input-bg, var(--ui-color-surface, var(--ui-surface, #ffffff)));
     --ui-input-color: var(--ui-color-text, var(--ui-text, #0f172a));
-    /* The text colour, like the select, textarea and date picker labels (it was the muted grey). */
+    ${/* The text colour, like the select, textarea and date picker labels (it was the muted grey). */ ''}
     --ui-label-color: var(--ui-color-text, var(--ui-text, #0f172a));
     --ui-description-color: var(--ui-color-muted, var(--ui-muted, #526175));
     --ui-input-focus-ring: var(--ui-color-focus-ring, var(--ui-focus-ring, #2563eb));
@@ -67,7 +69,7 @@ const style = `
     align-items: center;
     gap: var(--ui-default-gap, 8px);
     color: var(--ui-label-color);
-    /* 13px/1.35 like every other field label (it followed the 14px base size, so Input labels looked bigger). */
+    ${/* 13px/1.35 like every other field label (it followed the 14px base size, so Input labels looked bigger). */ ''}
     font: 600 13px/1.35 var(--ui-font-family, var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
     letter-spacing: var(--ui-default-letter-spacing, var(--letter-spacing-2, 0em));
   }
@@ -79,8 +81,8 @@ const style = `
     transform: translateY(-0.5px);
   }
 
-  /* description-position="below": the hint goes under the field (DOM order, and so what a
-     screen reader reads, stays label, description, field). */
+  ${/* description-position="below": the hint goes under the field (DOM order, and so what a
+     screen reader reads, stays label, description, field). */ ''}
   :host([description-position="below"]) .meta:not([hidden]) {
     display: contents;
   }
@@ -191,26 +193,6 @@ const style = `
     align-items: center;
   }
 
-  .floating-label {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: color-mix(in srgb, var(--ui-input-color) 44%, transparent);
-    font-size: 13px;
-    transition: transform 150ms ease, font-size 150ms ease, color 150ms ease, top 150ms ease;
-    white-space: nowrap;
-  }
-
-  .shell[data-has-value="true"] .floating-label,
-  .shell:focus-within .floating-label {
-    top: -1px;
-    transform: translateY(calc(-100% - 4px));
-    font-size: 11px;
-    color: var(--ui-label-color);
-  }
-
   input {
     inline-size: 100%;
     min-inline-size: 0;
@@ -229,7 +211,7 @@ const style = `
     color: var(--ui-input-placeholder);
   }
 
-  /* <input slot="input">: the author's own input (password managers, autofill), styled the same. */
+  ${/* <input slot="input">: the author's own input (password managers, autofill), styled the same. */ ''}
   ::slotted(input[slot="input"]) {
     inline-size: 100%;
     min-inline-size: 0;
@@ -349,40 +331,13 @@ const style = `
     --ui-input-shell-gap: 10px;
   }
 
-  :host([variant="classic"]),
-  :host([variant="outlined"]) {
+  :host([variant="classic"]) {
     --ui-input-bg: var(--ui-color-surface, var(--ui-surface, #ffffff));
   }
 
   :host([variant="surface"]) {
     --ui-input-bg: var(--ui-color-surface-alt, var(--ui-surface-alt, #f8fafc));
     --ui-input-border-color: color-mix(in srgb, var(--ui-color-border, #cbd5e1) 56%, transparent);
-  }
-
-  :host([variant="soft"]) {
-    --ui-input-bg: color-mix(in srgb, var(--ui-input-accent) 8%, var(--ui-color-surface, #ffffff));
-    --ui-input-border-color: color-mix(in srgb, var(--ui-input-accent) 28%, var(--ui-color-border, #cbd5e1));
-  }
-
-  :host([variant="filled"]) {
-    --ui-input-bg: color-mix(in srgb, var(--ui-input-color) 6%, var(--ui-color-surface, #ffffff));
-    --ui-input-border-color: transparent;
-    --ui-input-border: 1px solid transparent;
-  }
-
-  :host([variant="flushed"]) {
-    --ui-input-bg: transparent;
-    --ui-input-border: 0;
-    --ui-input-shadow: none;
-  }
-
-  :host([variant="flushed"]) .shell {
-    border-left: none;
-    border-right: none;
-    border-top: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--ui-input-border-color) 92%, transparent);
-    border-radius: 0;
-    padding-inline: 0;
   }
 
   :host([variant="minimal"]) {
@@ -421,6 +376,19 @@ const style = `
       0 1px 4px rgba(2, 6, 23, 0.08),
       0 12px 24px rgba(2, 6, 23, 0.12);
   }
+
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-input-border-color: ${color};`,
+    text: 'var(--ui-input-color)',
+    accent: 'var(--ui-input-accent)',
+    danger: 'var(--ui-input-error)',
+    focus: 'var(--ui-input-focus-ring)',
+    invalidHost: ['[validation="error"]'],
+    underlinedAliases: ['flushed']
+  })}
+
+  ${FLOATING_LABEL_CSS}
 
   :host([tone="brand"]) {
     --ui-input-accent: var(--ui-color-primary, var(--ui-primary, #2563eb));
@@ -1047,6 +1015,7 @@ export class UIInput extends ElementBase {
     if (shell) {
       shell.setAttribute('data-has-value', value ? 'true' : 'false');
     }
+    this._syncFloatingLabel();
   }
 
   // The label sits in the shadow root and cannot point at the control with `for`, so clicking it
@@ -1064,6 +1033,12 @@ export class UIInput extends ElementBase {
       this._syncInputValue(this.value);
     }
     this._syncDerivedState();
+  }
+
+  private _syncFloatingLabel(): void {
+    const prefix = this.root.querySelector('slot[name="prefix"]') as HTMLSlotElement | null;
+    const filled = !!this.value || !!this._slottedInput || hasMeaningfulNodes(prefix);
+    syncFloatingLabel(this, this.root, filled, this.getAttribute('name') || 'Input');
   }
 
   private _syncDerivedState(): void {
@@ -1092,46 +1067,24 @@ export class UIInput extends ElementBase {
     const errorEl = this.root.querySelector('.error') as HTMLElement | null;
     const counterEl = this.root.querySelector('.counter') as HTMLElement | null;
 
-    if (labelEl) {
-      if (hasLabel) labelEl.removeAttribute('hidden');
-      else labelEl.setAttribute('hidden', '');
-    }
+    labelEl?.toggleAttribute('hidden', !hasLabel);
 
-    if (descEl) {
-      if (hasDescription) descEl.removeAttribute('hidden');
-      else descEl.setAttribute('hidden', '');
-    }
+    descEl?.toggleAttribute('hidden', !hasDescription);
 
-    if (prefixEl) {
-      if (hasPrefix) prefixEl.removeAttribute('hidden');
-      else prefixEl.setAttribute('hidden', '');
-    }
+    prefixEl?.toggleAttribute('hidden', !hasPrefix);
 
-    if (suffixEl) {
-      if (hasSuffix) suffixEl.removeAttribute('hidden');
-      else suffixEl.setAttribute('hidden', '');
-    }
+    suffixEl?.toggleAttribute('hidden', !hasSuffix);
 
-    if (metaEl) {
-      if (hasLabel || hasDescription) metaEl.removeAttribute('hidden');
-      else metaEl.setAttribute('hidden', '');
-    }
+    metaEl?.toggleAttribute('hidden', !hasLabel && !hasDescription);
 
     const showCounter = this.hasAttribute('counter');
-    if (counterEl) {
-      if (showCounter) counterEl.removeAttribute('hidden');
-      else counterEl.setAttribute('hidden', '');
-    }
+    counterEl?.toggleAttribute('hidden', !showCounter);
 
-    if (errorEl) {
-      if (hasError) errorEl.removeAttribute('hidden');
-      else errorEl.setAttribute('hidden', '');
-    }
+    errorEl?.toggleAttribute('hidden', !hasError);
 
-    if (footerEl) {
-      if (hasError || showCounter) footerEl.removeAttribute('hidden');
-      else footerEl.setAttribute('hidden', '');
-    }
+    footerEl?.toggleAttribute('hidden', !hasError && !showCounter);
+
+    this._syncFloatingLabel();
 
     if (this._slottedInput) {
       const labelText = (this.getAttribute('label') || labelSlot?.assignedNodes({ flatten: true }).map((node) => node.textContent || '').join(' ') || this.getAttribute('aria-label') || '').trim();
@@ -1141,7 +1094,7 @@ export class UIInput extends ElementBase {
       if (invalid) this._slottedInput.setAttribute('aria-invalid', 'true');
       else this._slottedInput.removeAttribute('aria-invalid');
     } else if (this._input) {
-      syncControlName(this._input, this, hasLabel ? `${this._uid}-label` : null);
+      syncControlName(this._input, this, hasLabel ? `${this._uid}-${this.hasAttribute('floating-label') ? 'floating' : 'label'}` : null);
 
       const describedBy: string[] = [];
       if (hasDescription) describedBy.push(`${this._uid}-description`);
@@ -1234,6 +1187,7 @@ export class UIInput extends ElementBase {
     const validation = this.getAttribute('validation') || '';
 
     const floatingLabel = this.hasAttribute('floating-label');
+    const floatingText = labelAttr || placeholder || name || 'Input';
     const requiredMarker = required ? '<span class="required" aria-hidden="true">*</span>' : '';
 
     this._syncHostTokens();
@@ -1275,12 +1229,13 @@ export class UIInput extends ElementBase {
               ${disabled ? 'disabled' : ''}
               ${readOnly ? 'readonly' : ''}
             />
-            ${floatingLabel ? `<span class="floating-label" part="floating-label">${escapeHtml(labelAttr || placeholder || name || 'Input')}</span>` : ''}
+            ${floatingLabel ? floatingLabelMarkup(escapeHtml(floatingText), `${this._uid}-floating`) : ''}
           </div>
 
           <button class="clear-btn" part="clear" aria-label="Clear" ${clearable && value && !disabled && !readOnly ? '' : 'hidden'}>${CLEAR_ICON}</button>
 
           <span class="suffix" part="suffix"><slot name="suffix"></slot></span>
+          ${floatingLabel ? floatingNotchMarkup(escapeHtml(floatingText)) : ''}
         </div>
 
         <div class="footer" part="footer">
@@ -1326,8 +1281,6 @@ export class UIInput extends ElementBase {
     const label = this.getAttribute('label') || '';
     labelSlot.textContent = label;
     descriptionSlot.textContent = this.getAttribute('description') || '';
-    const floating = this.root.querySelector('.floating-label');
-    if (floating) floating.textContent = label || this.getAttribute('placeholder') || this.getAttribute('name') || 'Input';
 
     // data-error wins over slotted error content, as in render().
     const error = this.getAttribute('data-error') || '';

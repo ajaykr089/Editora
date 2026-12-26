@@ -1,5 +1,11 @@
 # @editora/react-native-ai-review
 
+## 0.1.2
+
+### Patch Changes
+
+- 7f23843: New pictures in the README: every package on an iPhone and an Android phone, and the photo, table, color, mention, comment and review tools of the editor
+
 ## 0.1.1
 
 ### Patch Changes

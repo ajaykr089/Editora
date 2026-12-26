@@ -1,0 +1,6 @@
+{
+  "main": "../dist/cjs/parser.js",
+  "module": "../dist/esm/parser.js",
+  "types": "../dist/types/parser.d.ts",
+  "sideEffects": false
+}

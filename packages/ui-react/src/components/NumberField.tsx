@@ -48,6 +48,10 @@ type NumberFieldProps = Omit<React.HTMLAttributes<HTMLElement>, 'onInput'> & {
   autoComplete?: string;
   inputMode?: string;
   invalid?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'classic' | 'surface' | 'soft' | 'outlined' | 'filled' | 'underlined' | 'contrast';
+  shape?: 'default' | 'pill';
   prefix?: React.ReactNode;
   suffix?: React.ReactNode;
   incrementTrigger?: React.ReactNode;
@@ -82,6 +86,9 @@ export const NumberField = React.forwardRef<HTMLElement, NumberFieldProps>(funct
     autoComplete,
     inputMode,
     invalid,
+    size,
+    variant,
+    shape,
     prefix,
     suffix,
     incrementTrigger,
@@ -164,6 +171,9 @@ export const NumberField = React.forwardRef<HTMLElement, NumberFieldProps>(funct
     syncBooleanAttribute(el, 'show-steppers', showSteppers);
     syncBooleanAttribute(el, 'clamp-on-blur', clampOnBlur);
     syncSharedBooleanAttribute(el, 'invalid', invalid);
+    syncStringAttribute(el, 'size', size && size !== 'md' ? size : null);
+    syncStringAttribute(el, 'variant', variant && variant !== 'classic' ? variant : null);
+    syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
   }, [
     autoComplete,
     allowWheel,
@@ -183,9 +193,12 @@ export const NumberField = React.forwardRef<HTMLElement, NumberFieldProps>(funct
     precision,
     readOnly,
     required,
+    shape,
     showSteppers,
+    size,
     step,
-    value
+    value,
+    variant
   ]);
 
   return createUIElement(

@@ -26,10 +26,10 @@ export default {
     showStrength: { control: 'boolean' },
     revealable: { control: 'boolean' },
     validation: { control: 'radio', options: ['none', 'error', 'success'] },
-    variant: { control: 'select', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'flushed', 'minimal', 'contrast', 'elevated'] },
+    variant: { control: 'select', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'underlined', 'flushed', 'minimal', 'contrast', 'elevated'] },
     tone: { control: 'select', options: ['default', 'brand', 'success', 'warning', 'danger'] },
     density: { control: 'select', options: ['default', 'compact', 'comfortable'] },
-    shape: { control: 'select', options: ['default', 'square', 'soft'] },
+    shape: { control: 'select', options: ['default', 'square', 'soft', 'pill'] },
     size: { control: 'select', options: ['sm', 'md', 'lg'] }
   }
 };

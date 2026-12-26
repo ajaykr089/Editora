@@ -97,13 +97,13 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 | `Heading` | `level` 1 to 4 |
 | `Button` | `variant` (`solid`, `soft`, `outline`, `ghost`), `tone`, `size`, `icon`, `trailingIcon`, `loading`, `disabled` |
 | `IconButton` | `icon`, `label` (for screen readers), and those of `Button` |
-| `TextField` | `label`, `description`, `error`, `required`, `disabled`, `icon`, `trailing`, and all props of `TextInput`. `secureTextEntry` adds a button to show the password |
+| `TextField` | `label`, `description`, `error`, `required`, `disabled`, `icon`, `trailing`, and all props of `TextInput`. `secureTextEntry` adds a button to show the password. `variant`, `shape` and `floatingLabel`: see [Field looks](#field-looks) |
 | `Checkbox`, `Switch` | `label`, `description`, `checked`, `onChange`; `indeterminate` for a checkbox |
 | `RadioGroup` | `label`, `options`, `value`, `onChange`, `error` |
 | `SegmentedControl` | `options`, `value`, `onChange`, `label` |
-| `Select` | `label`, `options`, `value`, `onChange`, `multiple`, `placeholder`, `searchable`, `error` |
-| `DatePicker` | `label`, `value`, `onChange`, `min`, `max`, `isDisabled`, `clearable`, `format`, `placeholder`, `error` |
-| `TimePicker` | `label`, `value`, `onChange`, `min`, `max`, `step`, `clearable`, `placeholder`, `error` |
+| `Select` | `label`, `options`, `value`, `onChange`, `multiple`, `placeholder`, `searchable`, `error`, and the [field looks](#field-looks) |
+| `DatePicker` | `label`, `value`, `onChange`, `min`, `max`, `isDisabled`, `clearable`, `format`, `placeholder`, `error`, and the [field looks](#field-looks) |
+| `TimePicker` | `label`, `value`, `onChange`, `min`, `max`, `step`, `clearable`, `placeholder`, `error`, and the [field looks](#field-looks) |
 | `Calendar` | `value`, `onChange`, `min`, `max`, `isDisabled`: the month by itself, for your own screen |
 | `Badge` | `tone`, `variant` |
 | `Avatar` | `name`, `src`, `size`. Shows initials without a picture |
@@ -117,6 +117,23 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 | `Sheet` | `visible`, `onClose`, `title`, `scroll`, `dismissable` |
 | `Menu` | `visible`, `onClose`, `title`, `items` |
 | `useToast()` | `show({ message, title, tone, duration, action })`, `dismiss(id)` |
+
+### Field looks
+
+`TextField`, `Select`, `DatePicker` and `TimePicker` share their looks, under the names the web kit uses:
+
+```tsx
+<TextField label="Name" variant="filled" />
+<Select label="Role" variant="filled" options={roles} value={role} onChange={setRole} />
+<TextField label="Search" shape="pill" />
+<TextField label="Name" variant="outlined" floatingLabel />
+```
+
+| Prop | |
+|---|---|
+| `variant` | `outlined` (the default), `filled`, `underlined` or `soft` |
+| `shape` | `pill` for round ends |
+| `floatingLabel` | The label rests in the field and moves out of the way on focus or with a value: into the border of `outlined`, to the top of the others. `filled` then gets a line along the bottom |
 
 ### Icons
 

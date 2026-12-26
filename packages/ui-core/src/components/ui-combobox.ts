@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { hideCloneSource } from '../primitives/clone-source';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
 import { externalDescriptionMarkup } from '../primitives/control-name';
@@ -100,7 +101,7 @@ const style = `
   .root {
     position: relative;
     width: var(--ui-combobox-width);
-    /* The host already clamps its minimum to its container; the control inside has to as well. */
+    ${/* The host already clamps its minimum to its container; the control inside has to as well. */ ''}
     min-width: min(100%, var(--ui-combobox-min-width));
     max-width: 100%;
   }
@@ -173,7 +174,7 @@ const style = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* No UA button padding: it left 12px of a 24px button for the icon, so both icons shrank. */
+    ${/* No UA button padding: it left 12px of a 24px button for the icon, so both icons shrank. */ ''}
     padding: 0;
     cursor: pointer;
     margin-inline-end: 2px;
@@ -209,7 +210,7 @@ const style = `
     cursor: not-allowed;
   }
 
-  /* Same chevron as ui-select and the pickers: 16px, the field's muted colour, no hover box. */
+  ${/* Same chevron as ui-select and the pickers: 16px, the field's muted colour, no hover box. */ ''}
   .toggle-btn {
     color: color-mix(in srgb, var(--ui-combobox-text) 58%, transparent);
     transition: transform 160ms ease, color 160ms ease;
@@ -384,12 +385,12 @@ const style = `
 
   :host([state="error"]) .control {
     border-color: var(--ui-combobox-error);
-    box-shadow: 0 0 0 1px var(--ui-combobox-error), var(--ui-combobox-shadow);
+    box-shadow: 0 0 0 1px var(--ui-combobox-error);
   }
 
   :host([state="success"]) .control {
     border-color: color-mix(in srgb, var(--ui-combobox-success) 72%, var(--ui-combobox-border-color));
-    box-shadow: 0 0 0 1px var(--ui-combobox-success), var(--ui-combobox-shadow);
+    box-shadow: 0 0 0 1px var(--ui-combobox-success);
   }
 
   :host([disabled]) .control {
@@ -428,11 +429,6 @@ const style = `
     background: var(--ui-color-surface-alt, #f8fafc);
   }
 
-  :host([variant="soft"]) .control {
-    background: color-mix(in srgb, var(--ui-combobox-text) 4%, transparent);
-    border-color: color-mix(in srgb, var(--ui-combobox-border-color) 70%, transparent);
-  }
-
   :host([variant="classic"]) .control {
     border-radius: 10px;
   }
@@ -451,12 +447,24 @@ const style = `
 
   :host([validation="error"]) .control {
     border-color: var(--ui-combobox-error);
-    box-shadow: 0 0 0 1px var(--ui-combobox-error), var(--ui-combobox-shadow);
+    box-shadow: 0 0 0 1px var(--ui-combobox-error);
   }
 
   :host([validation="success"]) .control {
     border-color: var(--ui-combobox-success);
   }
+
+  ${fieldVariantCss({
+    box: '.control',
+    line: (color) => `--ui-combobox-border-color: ${color};`,
+    text: 'var(--ui-combobox-text)',
+    accent: 'var(--ui-color-primary, #2563eb)',
+    danger: 'var(--ui-combobox-error)',
+    focus: 'var(--ui-combobox-focus)',
+    active: ['[data-focused="true"]'],
+    invalidHost: ['[validation="error"]', '[state="error"]'],
+    padding: '--ui-combobox-padding-x'
+  })}
 
   :host([headless]) .control,
   :host([headless]) .panel,
@@ -560,6 +568,7 @@ export class UICombobox extends ElementBase {
       'size',
       'variant',
       'radius',
+      'shape',
       'label',
       'description',
       'open',

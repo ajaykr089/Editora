@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { releaseFormField, syncFormField } from '../primitives/ui-form-field';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
 import { createPickerLayer, type PickerLayer } from '../primitives/picker-layer';
@@ -85,6 +86,11 @@ const style = `
     box-shadow: none;
   }
 
+  .field[data-invalid="true"] {
+    border-color: color-mix(in srgb, var(--ui-dp-field-error) 68%, transparent);
+    box-shadow: 0 0 0 1px var(--ui-dp-field-error);
+  }
+
   .input {
     border: 0;
     outline: none;
@@ -94,6 +100,10 @@ const style = `
     min-inline-size: 0;
     padding: 0;
     font: 500 14px/1.35 var(--ui-font-family, "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  }
+
+  .input::placeholder {
+    color: var(--ui-color-placeholder, color-mix(in srgb, var(--ui-dp-text) 62%, transparent));
   }
 
   .icon {
@@ -122,8 +132,8 @@ const style = `
     place-items: center;
     transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
   }
-  /* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
-     colour that turns over while the panel is open, not a grey button inside the field. */
+  ${/* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
+     colour that turns over while the panel is open, not a grey button inside the field. */ ''}
   .btn[data-action="toggle"] {
     color: color-mix(in srgb, var(--ui-dp-text) 58%, transparent);
   }
@@ -166,6 +176,17 @@ const style = `
   .hint { color: var(--ui-dp-muted); font-size: 12px; line-height: 1.4; }
   .error { color: var(--ui-dp-field-error); font-size: 12px; line-height: 1.4; }
   .hint[hidden], .error[hidden] { display: none; }
+
+  ${fieldVariantCss({
+    box: '.field',
+    line: (color) => `--ui-dp-field-border: ${color};`,
+    text: 'var(--ui-dp-text)',
+    accent: 'var(--ui-dp-accent)',
+    danger: 'var(--ui-dp-field-error)',
+    focus: 'var(--ui-dp-accent)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidBox: '[data-invalid="true"]'
+  })}
 
   :host([disabled]) .field {
     opacity: 0.64;
@@ -360,7 +381,8 @@ export class UITimePicker extends ElementBase {
       'error',
       'translations',
       'locale',
-      'variant'
+      'variant',
+      'shape'
     ];
   }
 
@@ -435,7 +457,6 @@ export class UITimePicker extends ElementBase {
     this.root.removeEventListener('focusout', this._onRootBlurBound);
     this.root.removeEventListener('keydown', this._onRootKeyDownBound);
     this._destroyOverlay();
-    this._fieldEl = null;
     this._labelEl = null;
     this._labelTextEl = null;
     this._requiredEl = null;
@@ -444,6 +465,7 @@ export class UITimePicker extends ElementBase {
     this._toggleBtn = null;
     this._hintEl = null;
     this._errorEl = null;
+    this._fieldEl = null;
     this._hiddenInputEl = null;
     super.disconnectedCallback();
   }
@@ -1053,12 +1075,12 @@ export class UITimePicker extends ElementBase {
     this._labelEl = this.root.querySelector('.label') as HTMLElement | null;
     this._labelTextEl = this.root.querySelector('.label-text') as HTMLElement | null;
     this._requiredEl = this.root.querySelector('.required') as HTMLElement | null;
-    this._fieldEl = this.root.querySelector('.field') as HTMLElement | null;
     this._inputEl = this.root.querySelector('.input') as HTMLInputElement | null;
     this._clearBtn = this.root.querySelector('.btn[data-action="clear"]') as HTMLButtonElement | null;
     this._toggleBtn = this.root.querySelector('.btn[data-action="toggle"]') as HTMLButtonElement | null;
     this._hintEl = this.root.querySelector('.hint') as HTMLElement | null;
     this._errorEl = this.root.querySelector('.error') as HTMLElement | null;
+    this._fieldEl = this.root.querySelector('.field') as HTMLElement | null;
     this._hiddenInputEl = this.root.querySelector('.hidden-input') as HTMLInputElement | null;
   }
 
@@ -1106,6 +1128,7 @@ export class UITimePicker extends ElementBase {
       this._hintEl.hidden = !hint;
       this._hintEl.textContent = hint;
     }
+    if (this._fieldEl) this._fieldEl.dataset.invalid = error ? 'true' : 'false';
     if (this._errorEl) {
       this._errorEl.hidden = !error;
       this._errorEl.textContent = error;

@@ -41,10 +41,13 @@ import { NumberField } from '@editora/ui-react';
 | `prefix` | `React.ReactNode` |   |
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
+| `shape` | `'default' \| 'pill'` |   |
 | `showSteppers` | `boolean` |   |
+| `size` | `'sm' \| 'md' \| 'lg'` |   |
 | `step` | `string \| number` |   |
 | `suffix` | `React.ReactNode` |   |
 | `value` | `string \| number` | With onValueChange the field is controlled: a committed value the parent rejects is undone. |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'contrast'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 
@@ -52,6 +55,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 NumberField renders the `ui-number-field` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `allow-wheel`, `aria-describedby`, `aria-description`, `aria-label`, `autocomplete`, `clamp-on-blur`, `data-error`, `description`, `disabled`, `format`, `inputmode`, `invalid`, `label`, `locale`, `max`, `min`, `name`, `placeholder`, `precision`, `readonly`, `required`, `show-steppers`, `size`, `step`, `value`, `variant`
+**Attributes:** `allow-wheel`, `aria-describedby`, `aria-description`, `aria-label`, `autocomplete`, `clamp-on-blur`, `data-error`, `description`, `disabled`, `format`, `inputmode`, `invalid`, `label`, `locale`, `max`, `min`, `name`, `placeholder`, `precision`, `readonly`, `required`, `shape`, `show-steppers`, `size`, `step`, `value`, `variant`
 
 **Events:** `input`, `invalid`

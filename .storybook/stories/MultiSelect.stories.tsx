@@ -46,7 +46,7 @@ export default {
   argTypes: {
     selectionIndicator: { control: 'radio', options: ['checkbox', 'check', 'none'] },
     optionBorder: { control: 'boolean' },
-    variant: { control: 'select', options: ['default', 'surface', 'soft', 'solid', 'outline', 'flat', 'contrast'] },
+    variant: { control: 'select', options: ['default', 'surface', 'soft', 'solid', 'outline', 'outlined', 'filled', 'underlined', 'flat', 'contrast'] },
     tone: { control: 'select', options: ['default', 'neutral', 'info', 'success', 'warning', 'danger'] },
     density: { control: 'select', options: ['default', 'compact', 'comfortable'] },
     radius: { control: 'text' },

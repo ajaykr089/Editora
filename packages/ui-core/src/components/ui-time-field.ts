@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 import { clampTime, formatTime, parseTimeInput } from './date-time-utils';
 
@@ -128,6 +129,18 @@ const style = `
     display: none;
   }
 
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-time-field-border-color: ${color};`,
+    text: 'var(--ui-time-field-text)',
+    accent: 'var(--ui-color-primary, #2563eb)',
+    danger: 'var(--ui-time-field-danger)',
+    focus: 'var(--ui-time-field-focus)',
+    active: ['[data-focused="true"]'],
+    invalidBox: '[data-invalid="true"]',
+    pillRadius: 'calc(var(--ui-control-height-2, 32px) / 2)'
+  })}
+
   :host([disabled]) .shell {
     opacity: 0.68;
   }
@@ -161,7 +174,7 @@ export class UITimeField extends ElementBase {
   static formAssociated = true;
 
   static get observedAttributes() {
-    return ['aria-label', 'aria-description', 'aria-describedby', 'value', 'min', 'max', 'format', 'seconds', 'label', 'description', 'data-error', 'required', 'disabled', 'readonly', 'name', 'locale'];
+    return ['aria-label', 'aria-description', 'aria-describedby', 'value', 'min', 'max', 'format', 'seconds', 'label', 'description', 'data-error', 'required', 'disabled', 'readonly', 'name', 'locale', 'variant', 'shape'];
   }
 
   private _value: string | null = null;

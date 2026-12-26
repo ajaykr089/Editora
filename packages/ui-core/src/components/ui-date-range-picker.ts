@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { releaseFormField, syncFormField } from '../primitives/ui-form-field';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
@@ -118,7 +119,7 @@ const style = `
     border-radius: var(--ui-dp-radius);
     padding: 0 10px 0 11px;
     background: var(--ui-dp-surface);
-    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    ${/* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */ ''}
     box-shadow: none;
     transition: border-color var(--ui-dp-duration) var(--ui-dp-ease), box-shadow var(--ui-dp-duration) var(--ui-dp-ease);
   }
@@ -205,8 +206,8 @@ const style = `
     transition: background-color var(--ui-dp-duration) var(--ui-dp-ease), color var(--ui-dp-duration) var(--ui-dp-ease), transform var(--ui-dp-duration) var(--ui-dp-ease);
   }
 
-  /* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
-     colour that turns over while the panel is open, not a grey button inside the field. */
+  ${/* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
+     colour that turns over while the panel is open, not a grey button inside the field. */ ''}
   .btn[data-action="toggle"] {
     color: color-mix(in srgb, var(--ui-dp-text) 58%, transparent);
   }
@@ -338,6 +339,17 @@ const style = `
     cursor: not-allowed;
     opacity: 0.55;
   }
+
+  ${fieldVariantCss({
+    box: '.fields',
+    line: (color) => `--ui-dp-field-border: ${color};`,
+    text: 'var(--ui-dp-text)',
+    accent: 'var(--ui-dp-accent)',
+    danger: 'var(--ui-dp-field-error)',
+    focus: 'var(--ui-dp-accent)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidBox: '[data-invalid="true"]'
+  })}
 
   :host([disabled]) .fields { opacity: 0.62; pointer-events: none; }
   :host([readonly]) .fields { background: color-mix(in srgb, var(--ui-dp-bg) 92%, var(--ui-color-surface-alt, #f8fafc)); }

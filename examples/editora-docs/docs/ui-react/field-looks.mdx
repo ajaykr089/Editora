@@ -1,0 +1,84 @@
+---
+title: Field looks
+description: "Outlined, filled, underlined, soft and pill: the looks every form field of @editora/ui-react and @editora/ui-core shares, and Material-style floating labels."
+sidebar_label: Field looks
+---
+
+import ThemedImage from '@theme/ThemedImage';
+
+# Field looks
+
+Every field takes the same four looks and a pill shape, so a form can mix an input, a select and a date picker and they
+still match.
+
+```tsx
+<Input label="Name" variant="filled" />
+<Select label="Role" variant="filled">…</Select>
+<DatePicker label="Day" variant="filled" />
+
+<Input label="Search" shape="pill" />
+<Input label="Search" variant="soft" shape="pill" />
+```
+
+The web components take the same names as attributes: `<ui-input variant="filled" shape="pill">`.
+
+## Every look on every field
+
+<ThemedImage
+  alt="A table with a row for each of the 14 fields, from Input to TimeField, and a column for each look: default, outlined, filled, underlined, soft and pill. In each column the fields have the same border, background and corners."
+  sources={{ light: '/img/ui/field-looks-light.webp', dark: '/img/ui/field-looks-dark.webp' }}
+/>
+
+| Look | What it draws |
+|---|---|
+| `variant="outlined"` | A border all round, on the surface color |
+| `variant="filled"` | A light grey background and no border |
+| `variant="underlined"` | One line along the bottom. The text starts at the edge of the field |
+| `variant="soft"` | A light tint of your main color, with a border in the same tint |
+| `shape="pill"` | Round ends. It goes with every look but `underlined`, which has no corners. A textarea and a field that can wrap to more rows get large corners |
+
+Focus and errors follow the look: a ring round a box, a thicker line under an underlined field.
+
+## Older names
+
+Everything that worked before still does. These are other names for the same thing:
+
+| Field | Name | Same as |
+|---|---|---|
+| `Input`, `PasswordField` | `variant="flushed"` | `variant="underlined"` |
+| `Select` | `variant="line"` | `variant="underlined"` |
+| Fields with `radius` | `radius="full"` | `shape="pill"` |
+
+Fields also keep looks of their own, such as `ghost` on a textarea and `glass` on a select. Their pages list them.
+
+## Floating labels
+
+With `floatingLabel`, the label of an `Input` or a `PasswordField` rests where the text goes, and moves out of the way when
+the field has focus or a value. Where to depends on the look:
+
+<ThemedImage
+  alt="Floating labels, empty, with a value and with an error. Outlined: the label sits in a gap in the border. Filled, underlined and soft: small, at the top inside the field. Default: small, above the field."
+  sources={{ light: '/img/ui/floating-labels-light.webp', dark: '/img/ui/floating-labels-dark.webp' }}
+/>
+
+```tsx
+<Input floatingLabel label="Full name" variant="outlined" />  {/* into the border, as in Material */}
+<Input floatingLabel label="Full name" variant="filled" />    {/* to the top, over a line, as in Material */}
+<Input floatingLabel label="Full name" />                     {/* above the field */}
+```
+
+- The field is a little taller where the label goes inside: 48 pixels instead of 32, or 40 with the label in the border.
+- A placeholder shows once the label has moved.
+- The label starts out of the way if there is always something in the field: a prefix, your own `<input slot="input">`, or a
+  type such as `date`.
+- Screen readers hear one label, as usual.
+- The label does not slide if the reader asked for less motion.
+
+## Contrast
+
+Text, labels and placeholders have a contrast of at least 4.5:1 in every look, in the light and the dark theme. The
+border of `outlined` and the line of `underlined` have at least 3:1. The edges of `filled` and `soft` are fainter than that
+by design, unless the reader asks for more contrast: then they get a line in the text color. Choose `outlined` or
+`underlined`, or `filled` with `floatingLabel`, if the edge of a field has to stand out.
+
+The fields of [React Native](../react-native/ui.md#field-looks) have the same looks, under the same names.

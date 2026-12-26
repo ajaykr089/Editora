@@ -34,7 +34,9 @@ export type DateRangeTimePickerProps = Omit<React.HTMLAttributes<HTMLElement>, '
   weekStart?: 0 | 1 | 6;
   size?: 'sm' | 'md' | 'lg';
   bare?: boolean;
-  variant?: 'default' | 'contrast';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'outlined' | 'filled' | 'underlined' | 'soft' | 'contrast';
+  shape?: 'default' | 'square' | 'soft' | 'pill';
   step?: number;
   autoNormalize?: boolean;
   allowPartial?: boolean;
@@ -73,6 +75,7 @@ export const DateRangeTimePicker = React.forwardRef<HTMLElement, DateRangeTimePi
       weekStart,
       size,
       bare,
+      shape,
       variant,
       step,
       autoNormalize,
@@ -148,6 +151,7 @@ export const DateRangeTimePicker = React.forwardRef<HTMLElement, DateRangeTimePi
       syncStringAttribute(el, 'size', size && size !== 'md' ? size : null);
       syncBooleanAttribute(el, 'bare', bare);
       syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);
+      syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
       syncNumberAttribute(el, 'step', step);
       syncDefaultOnAttribute(el, 'auto-normalize', autoNormalize);
       syncDefaultOnAttribute(el, 'allow-partial', allowPartial);
@@ -174,6 +178,7 @@ export const DateRangeTimePicker = React.forwardRef<HTMLElement, DateRangeTimePi
       weekStart,
       size,
       bare,
+      shape,
       variant,
       step,
       autoNormalize,

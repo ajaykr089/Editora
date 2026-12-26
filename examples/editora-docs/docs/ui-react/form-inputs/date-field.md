@@ -31,3 +31,7 @@ function DateFieldDemo() {
 
 - Use `DateField` for segmented keyboard input.
 - Use `TimeField` from the same wrapper module when you need time-only segmented entry.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

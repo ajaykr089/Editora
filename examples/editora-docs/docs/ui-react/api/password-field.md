@@ -26,7 +26,7 @@ import { PasswordField } from '@editora/ui-react';
 | `description` | `string` |   |
 | `disabled` | `boolean` |   |
 | `error` | `string` |   |
-| `floatingLabel` | `boolean` |   |
+| `floatingLabel` | `boolean` | The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. |
 | `label` | `string` |   |
 | `maxlength` | `number` |   |
 | `minlength` | `number` |   |
@@ -43,7 +43,7 @@ import { PasswordField } from '@editora/ui-react';
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
 | `revealable` | `boolean` |   |
-| `shape` | `'default' \| 'square' \| 'soft'` |   |
+| `shape` | `'default' \| 'square' \| 'soft' \| 'pill'` |   |
 | `showStrength` | `boolean` |   |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` |   |
 | `spellCheck` | `boolean` |   |
@@ -51,7 +51,7 @@ import { PasswordField } from '@editora/ui-react';
 | `tone` | `'default' \| 'brand' \| 'success' \| 'warning' \| 'danger'` |   |
 | `validation` | `'error' \| 'success' \| 'none'` |   |
 | `value` | `string` |   |
-| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'flushed' \| 'minimal' \| 'contrast' \| 'elevated'` |   |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'flushed' \| 'minimal' \| 'contrast' \| 'elevated'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 

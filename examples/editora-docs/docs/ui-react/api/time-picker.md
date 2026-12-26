@@ -41,11 +41,12 @@ import { TimePicker } from '@editora/ui-react';
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
 | `seconds` | `boolean` |   |
+| `shape` | `'default' \| 'pill'` |   |
 | `step` | `number` |   |
 | `stepSeconds` | `number` |   |
 | `translations` | `Record<string, string> \| string` |   |
 | `value` | `string` |   |
-| `variant` | `'default' \| 'contrast'` |   |
+| `variant` | `'default' \| 'outlined' \| 'filled' \| 'underlined' \| 'soft' \| 'contrast'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 
@@ -53,6 +54,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 TimePicker renders the `ui-time-picker` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `allow-input`, `clearable`, `default-open`, `default-value`, `disabled`, `error`, `format`, `hint`, `label`, `locale`, `max`, `min`, `mode`, `name`, `open`, `readonly`, `required`, `seconds`, `step`, `step-seconds`, `translations`, `value`, `variant`
+**Attributes:** `allow-input`, `clearable`, `default-open`, `default-value`, `disabled`, `error`, `format`, `hint`, `label`, `locale`, `max`, `min`, `mode`, `name`, `open`, `readonly`, `required`, `seconds`, `shape`, `step`, `step-seconds`, `translations`, `value`, `variant`
 
 **Events:** `change`, `input`, `invalid`

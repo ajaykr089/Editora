@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { FormControl, isRequired, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { OVERLAY_MOTION_CSS, setPanelOpen } from '../primitives/overlay-motion';
 import { syncControlDescription } from '../primitives/control-name';
@@ -466,18 +467,12 @@ const style = `
     --ui-multi-select-bg: var(--ui-color-surface-alt, #f8fafc);
   }
 
-  :host([variant="soft"]) {
-    --ui-multi-select-bg: color-mix(in srgb, var(--ui-multi-select-accent) 8%, var(--color-panel-solid, var(--ui-color-surface, #ffffff)));
-    --ui-multi-select-border-color: color-mix(in srgb, var(--ui-multi-select-accent) 26%, var(--ui-color-border, #cbd5e1));
-  }
-
   :host([variant="outline"]) {
     --ui-multi-select-bg: var(--base-multi-select-bg, var(--color-panel-solid, var(--ui-color-surface, #ffffff)));
     --base-multi-select-shadow: none;
   }
 
-  :host([variant="solid"]),
-  :host([variant="filled"]) {
+  :host([variant="solid"]) {
     --ui-multi-select-bg: color-mix(in srgb, var(--ui-multi-select-accent) 9%, var(--color-panel-solid, var(--ui-color-surface, #ffffff)));
     --ui-multi-select-border-color: color-mix(in srgb, var(--ui-multi-select-accent) 24%, transparent);
   }
@@ -555,6 +550,19 @@ const style = `
     --ui-multi-select-chip-bg: color-mix(in srgb, var(--ui-color-danger, #dc2626) 12%, transparent);
     --ui-multi-select-chip-text: var(--ui-color-danger-text, color-mix(in srgb, var(--ui-color-danger, #dc2626) 82%, #0f172a 18%));
   }
+
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-multi-select-border-color: ${color};`,
+    text: 'var(--ui-multi-select-text)',
+    accent: 'var(--ui-multi-select-accent)',
+    danger: 'var(--ui-multi-select-danger)',
+    focus: 'var(--ui-multi-select-focus)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidBox: '[data-invalid="true"]',
+    pillRadius: 'calc(var(--ui-multi-select-height) / 2)',
+    pillHosts: ['[radius="full"]']
+  })}
 `;
 
 function parseOptions(raw: string | null): MultiSelectOption[] {
@@ -825,7 +833,9 @@ export class UIMultiSelect extends ElementBase {
   }
 
   private _syncVisualState(): void {
-    const normalizedRadius = normalizeRadius(this.getAttribute('radius') || this.getAttribute('shape'));
+    // "full" is a CSS rule on the shell: as a token it also rounded the panel, and a field with several rows of chips.
+    const radius = this.getAttribute('radius') || this.getAttribute('shape');
+    const normalizedRadius = radius === 'full' ? null : normalizeRadius(radius);
     if (normalizedRadius) {
       this.style.setProperty('--ui-multi-select-radius', normalizedRadius);
     } else {

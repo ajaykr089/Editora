@@ -36,3 +36,7 @@ function NumberFieldDemo() {
 - `onValueChange` receives a detail object with both the new and previous values. It fires when a value is committed (blur, Enter, the steppers); `onInput` fires on every keystroke with `{ rawValue, value }` (`value` is `null` while the text is not a number yet, such as `1.`).
 - `value` with `onValueChange` is controlled: a committed value you do not store is undone. Use `defaultValue` for an uncontrolled field.
 - Use `prefix`, `suffix`, or the trigger slots when you need custom adornments.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

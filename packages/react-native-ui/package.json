@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-ui",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A small UI kit for React Native and Expo with no other dependencies: buttons, fields, choices, dialogs, sheets, menus, toasts and more, with one theme, dark mode, readable colors for any brand, right-to-left layout and screen reader support.",
   "keywords": [
     "editora",

@@ -43,12 +43,13 @@ import { Combobox } from '@editora/ui-react';
 | `radius` | `'none' \| 'large' \| 'full' \| string` |   |
 | `readOnly` | `boolean` |   |
 | `required` | `boolean` |   |
+| `shape` | `'default' \| 'pill'` |   |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` |   |
 | `state` | `'idle' \| 'loading' \| 'error' \| 'success'` |   |
 | `stateText` | `string` |   |
 | `validation` | `'error' \| 'success' \| 'none'` |   |
 | `value` | `string` | The selected value. With onChange/onSelect it is controlled: a pick the parent rejects is undone. |
-| `variant` | `'classic' \| 'surface' \| 'soft'` |   |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined'` | `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. |
 
 Also accepts the standard HTML and React props of the element it renders (`className`, `style`, `id`, `aria-*`, `data-*`, event handlers).
 
@@ -65,6 +66,6 @@ Also accepts the standard HTML and React props of the element it renders (`class
 
 Combobox renders the `ui-combobox` custom element from `@editora/ui-core`, which can also be used without React.
 
-**Attributes:** `allow-custom`, `aria-describedby`, `aria-description`, `aria-label`, `autofocus`, `clearable`, `debounce`, `description`, `disabled`, `empty-text`, `headless`, `label`, `maxlength`, `name`, `no-filter`, `open`, `placeholder`, `radius`, `readonly`, `required`, `size`, `state`, `state-text`, `validation`, `value`, `variant`
+**Attributes:** `allow-custom`, `aria-describedby`, `aria-description`, `aria-label`, `autofocus`, `clearable`, `debounce`, `description`, `disabled`, `empty-text`, `headless`, `label`, `maxlength`, `name`, `no-filter`, `open`, `placeholder`, `radius`, `readonly`, `required`, `shape`, `size`, `state`, `state-text`, `validation`, `value`, `variant`
 
 **Events:** `change`, `clear`, `debounced-input`, `input`, `select`

@@ -39,11 +39,14 @@ export type SelectProps = BaseProps & {
   description?: string;
   error?: string;
   size?: 'sm' | 'md' | 'lg' | '1' | '2' | '3';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
   variant?:
     | 'classic'
     | 'surface'
     | 'soft'
+    | 'outlined'
     | 'filled'
+    | 'underlined'
     | 'outline'
     | 'line'
     | 'minimal'

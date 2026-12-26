@@ -1,4 +1,5 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
 import { releaseFormField, syncFormField } from '../primitives/ui-form-field';
 import { syncControlName, syncControlDescription } from '../primitives/control-name';
 import { createDismissableLayer, type DismissableLayerHandle } from '../primitives/dismissable-layer';
@@ -168,7 +169,7 @@ ${TIME_GRID_CSS}
     border-radius: var(--ui-dtp-radius);
     background: var(--ui-dtp-surface);
     padding: 0 10px;
-    /* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */
+    ${/* No shadow, like ui-input and ui-select: a white inset highlight here drew a bright top edge in dark mode. */ ''}
     box-shadow: none;
     transition: border-color var(--ui-dtp-duration) var(--ui-dtp-ease), box-shadow var(--ui-dtp-duration) var(--ui-dtp-ease), transform var(--ui-dtp-duration) var(--ui-dtp-ease);
   }
@@ -222,7 +223,7 @@ ${TIME_GRID_CSS}
 
   .btn {
     border: 1px solid transparent;
-    background: color-mix(in srgb, var(--ui-dtp-bg) 84%, transparent);
+    background: transparent;
     inline-size: var(--ui-dtp-action-size, 24px);
     block-size: var(--ui-dtp-action-size, 24px);
     margin-block: var(--ui-dtp-action-bleed, 0px);
@@ -234,8 +235,8 @@ ${TIME_GRID_CSS}
     transition: background-color var(--ui-dtp-duration) var(--ui-dtp-ease), color var(--ui-dtp-duration) var(--ui-dtp-ease), border-color var(--ui-dtp-duration) var(--ui-dtp-ease), transform var(--ui-dtp-duration) var(--ui-dtp-ease);
   }
 
-  /* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
-     colour that turns over while the panel is open, not a grey button inside the field. */
+  ${/* The open/close toggle reads like Select's indicator: a thin chevron in the field's muted
+     colour that turns over while the panel is open, not a grey button inside the field. */ ''}
   .btn[data-action="toggle"] {
     color: color-mix(in srgb, var(--ui-dp-text) 58%, transparent);
   }
@@ -332,6 +333,17 @@ ${TIME_GRID_CSS}
     font: 650 13px/1.35 var(--ui-font-family, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--ui-dp-text);
   }
+
+  ${fieldVariantCss({
+    box: '.field',
+    line: (color) => `--ui-dtp-field-border: ${color};`,
+    text: 'var(--ui-dp-text)',
+    accent: 'var(--ui-dtp-accent)',
+    danger: 'var(--ui-dtp-error)',
+    focus: 'var(--ui-dtp-accent)',
+    active: [':focus-within', '[data-open="true"]'],
+    invalidBox: '[data-invalid="true"]'
+  })}
 
   :host([disabled]) .field {
     opacity: 0.62;

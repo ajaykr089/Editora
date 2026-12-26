@@ -1,4 +1,6 @@
 import { ElementBase } from '../ElementBase';
+import { fieldVariantCss } from '../primitives/field-variants';
+import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
 import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
@@ -182,26 +184,6 @@ const style = `
     align-items: center;
   }
 
-  .floating-label {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: color-mix(in srgb, var(--ui-input-color) 44%, transparent);
-    font-size: 13px;
-    transition: transform 150ms ease, font-size 150ms ease, color 150ms ease, top 150ms ease;
-    white-space: nowrap;
-  }
-
-  .shell[data-has-value="true"] .floating-label,
-  .shell:focus-within .floating-label {
-    top: -1px;
-    transform: translateY(calc(-100% - 4px));
-    font-size: 11px;
-    color: var(--ui-label-color);
-  }
-
   input {
     inline-size: 100%;
     min-inline-size: 0;
@@ -220,7 +202,6 @@ const style = `
     color: var(--ui-input-placeholder);
   }
 
-  /* <input slot="input">: the author's own input, so password managers can fill it. */
   ::slotted(input[slot="input"]) {
     inline-size: 100%;
     min-inline-size: 0;
@@ -289,9 +270,6 @@ const style = `
   .toggle-btn:active {
     background: var(--ui-password-field-toggle-active-bg);
     transform: translateY(0);
-  }
-
-  .toggle-btn:hover {
   }
 
   .clear-btn:focus-visible,
@@ -426,40 +404,13 @@ const style = `
     --ui-input-shell-gap: 10px;
   }
 
-  :host([variant="classic"]),
-  :host([variant="outlined"]) {
+  :host([variant="classic"]) {
     --ui-input-bg: var(--ui-color-surface, var(--ui-surface, #ffffff));
   }
 
   :host([variant="surface"]) {
     --ui-input-bg: var(--ui-color-surface-alt, var(--ui-surface-alt, #f8fafc));
     --ui-input-border-color: color-mix(in srgb, var(--ui-color-border, #cbd5e1) 56%, transparent);
-  }
-
-  :host([variant="soft"]) {
-    --ui-input-bg: color-mix(in srgb, var(--ui-input-accent) 8%, var(--ui-color-surface, #ffffff));
-    --ui-input-border-color: color-mix(in srgb, var(--ui-input-accent) 28%, var(--ui-color-border, #cbd5e1));
-  }
-
-  :host([variant="filled"]) {
-    --ui-input-bg: color-mix(in srgb, var(--ui-input-color) 6%, var(--ui-color-surface, #ffffff));
-    --ui-input-border-color: transparent;
-    --ui-input-border: 1px solid transparent;
-  }
-
-  :host([variant="flushed"]) {
-    --ui-input-bg: transparent;
-    --ui-input-border: 0;
-    --ui-input-shadow: none;
-  }
-
-  :host([variant="flushed"]) .shell {
-    border-left: none;
-    border-right: none;
-    border-top: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--ui-input-border-color) 92%, transparent);
-    border-radius: 0;
-    padding-inline: 0;
   }
 
   :host([variant="minimal"]) {
@@ -500,6 +451,19 @@ const style = `
       0 1px 4px rgba(2, 6, 23, 0.08),
       0 12px 24px rgba(2, 6, 23, 0.12);
   }
+
+  ${fieldVariantCss({
+    box: '.shell',
+    line: (color) => `--ui-input-border-color: ${color};`,
+    text: 'var(--ui-input-color)',
+    accent: 'var(--ui-input-accent)',
+    danger: 'var(--ui-input-error)',
+    focus: 'var(--ui-input-focus-ring)',
+    invalidHost: ['[validation="error"]'],
+    underlinedAliases: ['flushed']
+  })}
+
+  ${FLOATING_LABEL_CSS}
 
   :host([tone="brand"]) {
     --ui-input-accent: var(--ui-color-primary, var(--ui-primary, #2563eb));
@@ -931,7 +895,7 @@ export class UIPasswordField extends ElementBase {
     const dataError = this.getAttribute('data-error') || '';
     const placeholder = this.getAttribute('placeholder') || '';
     const requiredMarker = this.hasAttribute('required') ? '<span class="required" aria-hidden="true">*</span>' : '';
-    const floatingLabel = this.hasAttribute('floating-label');
+    const floatingText = labelAttr || placeholder || 'Password';
 
     this.setContent(`
       <style>${style}</style>
@@ -957,7 +921,7 @@ export class UIPasswordField extends ElementBase {
               value="${escapeHtml(value)}"
               placeholder="${escapeHtml(placeholder)}"
             />
-            ${floatingLabel ? `<span class="floating-label" part="floating-label">${escapeHtml(labelAttr || placeholder || 'Password')}</span>` : ''}
+            ${floatingLabelMarkup(escapeHtml(floatingText), `${this._uid}-floating`)}
           </div>
 
           <div class="actions" part="actions">
@@ -965,6 +929,7 @@ export class UIPasswordField extends ElementBase {
             <span class="suffix-slot" part="suffix"><slot name="suffix"></slot></span>
             <button class="toggle-btn" part="toggle" type="button" aria-label="Show password">${EYE_ICON}</button>
           </div>
+          ${floatingNotchMarkup(escapeHtml(floatingText))}
         </div>
 
         <div class="footer" part="footer">
@@ -1092,6 +1057,7 @@ export class UIPasswordField extends ElementBase {
 
     const shell = this.root.querySelector('.shell') as HTMLElement | null;
     if (shell) shell.setAttribute('data-has-value', value ? 'true' : 'false');
+    this._syncFloatingLabel();
 
     if (this._clearBtn) {
       const canClear =
@@ -1170,6 +1136,12 @@ export class UIPasswordField extends ElementBase {
     }
   }
 
+  private _syncFloatingLabel(): void {
+    const prefix = this.root.querySelector('slot[name="prefix"]') as HTMLSlotElement | null;
+    const filled = !!this.value || !!this._slottedInput || hasMeaningfulNodes(prefix);
+    syncFloatingLabel(this, this.root, filled, 'Password');
+  }
+
   private _syncDerivedState(): void {
     const labelSlot = this.root.querySelector('slot[name="label"]') as HTMLSlotElement | null;
     const descriptionSlot = this.root.querySelector('slot[name="description"]') as HTMLSlotElement | null;
@@ -1214,6 +1186,8 @@ export class UIPasswordField extends ElementBase {
     if (errorEl) errorEl.toggleAttribute('hidden', !hasError);
     if (footerEl) footerEl.toggleAttribute('hidden', !hasError && !showCounter);
 
+    this._syncFloatingLabel();
+
     if (!this._input) return;
 
     if (this._slottedInput) {
@@ -1224,7 +1198,7 @@ export class UIPasswordField extends ElementBase {
       return;
     }
 
-    syncControlName(this._input, this, hasLabel ? `${this._uid}-label` : null);
+    syncControlName(this._input, this, hasLabel ? `${this._uid}-${this.hasAttribute('floating-label') ? 'floating' : 'label'}` : null);
 
     const describedBy: string[] = [];
     if (hasDescription) describedBy.push(`${this._uid}-description`);

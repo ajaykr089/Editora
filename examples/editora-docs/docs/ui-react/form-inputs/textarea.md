@@ -114,11 +114,12 @@ const [debounced, setDebounced] = useState('');
 | `maxRows`          | `number`                                                                  | —            | Maximum rows when `autosize` is enabled                  |
 | `debounce`         | `number`                                                                  | —            | Debounce delay in ms for `onDebouncedInput`              |
 | `validation`       | `'error' \| 'success' \| 'none'`                                          | `'none'`     | Visual validation state                                  |
-| `variant`          | `'classic' \| 'surface' \| 'soft' \| 'filled' \| 'ghost' \| 'contrast'`  | `'classic'`  | Visual style                                             |
+| `variant`          | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined' \| 'ghost' \| 'contrast'`  | `'classic'`  | Visual style                                             |
 | `size`             | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'`                              | `'md'`       | Field size                                               |
 | `density`          | `'compact' \| 'default' \| 'comfortable'`                                 | `'default'`  | Vertical padding density                                 |
 | `tone`             | `'brand' \| 'success' \| 'warning' \| 'danger'`                           | `'brand'`    | Accent color                                             |
 | `resize`           | `'none' \| 'both' \| 'horizontal' \| 'vertical'`                          | `'vertical'` | CSS resize handle                                        |
+| `shape` | `'default' \| 'pill'` | `'default'` | Large round corners. See [Field looks](../field-looks.mdx) |
 | `radius`           | `'none' \| 'large' \| 'full' \| string`                                   | —            | Border radius override                                   |
 | `disabled`         | `boolean`                                                                 | `false`      | Disables the field                                       |
 | `readOnly`         | `boolean`                                                                 | `false`      | Makes the field read-only                                |
