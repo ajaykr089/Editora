@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react';
-import { Animated, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { Animated, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { Engine, ListModel, measureScroller, toStart, type GroupProps, type ListProps } from './engine';
 import { drawings, EngineContext, give, Provide } from './group';
 import { fill } from './labels';
@@ -9,6 +9,9 @@ export interface SortableItemInfo<T> {
   index: number;
   /** This is the copy under the finger. */
   held: boolean;
+  /** How many are moved, in the copy under the finger. Otherwise 1. */
+  count: number;
+  selected: boolean;
 }
 
 export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'onMove'>, Omit<ScrollViewProps, 'children' | 'horizontal' | 'data' | 'onChange' | 'style'> {
@@ -32,6 +35,8 @@ export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'on
   scrollRef?: Ref<ScrollView>;
   style?: StyleProp<ViewStyle>;
   heldStyle?: StyleProp<ViewStyle>;
+  /** Drawn over what is held if several are moved, in place of a badge with their number. */
+  renderCount?: (count: number) => ReactNode;
   /** @internal */
   areaRef?: { current: View | null };
   /** @internal These are the columns of a board, whose items belong to this engine. */
@@ -122,6 +127,27 @@ export function useSortableActions(): SortableActions {
   return { accessibilityActions: actions, onAccessibilityAction: onAction };
 }
 
+/**
+ * On Android a scroller takes the finger as soon as it moves, unless it was told not to, and JavaScript may be too busy to do
+ * that in time. A text field that can scroll tells it at the first touch, without JavaScript. This one is never seen.
+ */
+const LINES = '\n'.repeat(100);
+const Grip = memo(function Grip() {
+  return (
+    <TextInput
+      editable={false}
+      multiline
+      value={LINES}
+      caretHidden
+      contextMenuHidden
+      importantForAutofill="no"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, padding: 0, opacity: 0 }}
+    />
+  );
+});
+
 /** The part of an item to drag it by. In an item, wherever it is drawn. */
 export function SortableHandle({ children, ...rest }: ViewProps & { children?: ReactNode }) {
   const place = useContext(RowContext);
@@ -150,11 +176,12 @@ function Handle({ place, rest, children }: { place: RowPlace; rest: ViewProps; c
       accessibilityActions={[...actions, { name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={onAction}
       // The list must not take the finger first.
-      onStartShouldSetResponder={() => may}
+      onStartShouldSetResponderCapture={() => may}
       onResponderTerminationRequest={() => false}
       {...touches}
     >
       {children}
+      {may && Platform.OS === 'android' ? <Grip /> : null}
     </View>
   );
 }
@@ -170,17 +197,19 @@ interface RowProps<T> {
   turn: number;
   renderItem: SortableListProps<T>['renderItem'];
   whole: boolean;
+  /** `undefined` in a list where nothing can be selected. */
+  selected: boolean | undefined;
   delay: number;
   style: ViewStyle | undefined;
 }
 
-const Content = memo(function Content({ item, index, renderItem }: { item: any; index: number; renderItem: (info: SortableItemInfo<any>) => ReactElement | null }) {
-  return renderItem({ item, index, held: false });
+const Content = memo(function Content({ item, index, selected, renderItem }: { item: any; index: number; selected: boolean; renderItem: (info: SortableItemInfo<any>) => ReactElement | null }) {
+  return renderItem({ item, index, held: false, count: 1, selected });
 });
 
-const Row = memo(function Row({ engine, model, itemKey, item, index, count, shift, turn, renderItem, whole, delay, style }: RowProps<any>) {
+const Row = memo(function Row({ engine, model, itemKey, item, index, count, shift, turn, renderItem, whole, selected, delay, style }: RowProps<any>) {
   const place = useMemo(() => ({ engine, model, itemKey }), [engine, model, itemKey]);
-  const held = useSyncExternalStore(engine.subscribe, () => engine.held?.key === itemKey && engine.held.model === model, () => false);
+  const held = useSyncExternalStore(engine.subscribe, () => !!engine.held?.taken.get(model)?.has(itemKey), () => false);
   const touches = useTouches(place, whole, false, delay);
   const { actions, onAction } = useActions(place);
   const label = whole ? model.props.getLabel?.(item) : undefined;
@@ -191,12 +220,12 @@ const Row = memo(function Row({ engine, model, itemKey, item, index, count, shif
         if (model.setSize(itemKey, { width: layout.width, height: layout.height })) engine.sized();
       }}
       style={[style, { opacity: held ? 0 : 1, transform: [{ translateX: shift.x }, { translateY: shift.y }, { rotate: turn % 2 ? '0rad' : '0deg' }] }]}
-      {...(label !== undefined ? { accessible: true, accessibilityLabel: label, accessibilityHint: actions.length ? engine.labels.hint : undefined, accessibilityValue: { text: fill(engine.labels.position, { position: index + 1, count }) } } : {})}
+      {...(label !== undefined ? { accessible: true, accessibilityLabel: label, accessibilityHint: actions.length ? engine.labels.hint : undefined, accessibilityValue: { text: fill(engine.labels.position, { position: index + 1, count }) }, ...(selected === undefined ? {} : { accessibilityState: { selected } }) } : {})}
       {...(whole ? { accessibilityActions: actions, onAccessibilityAction: onAction } : {})}
       {...touches}
     >
       <RowContext.Provider value={place}>
-        <Content item={item} index={index} renderItem={renderItem} />
+        <Content item={item} index={index} selected={!!selected} renderItem={renderItem} />
       </RowContext.Provider>
     </Animated.View>
   );
@@ -207,11 +236,11 @@ let made = 0;
 /** A list whose items can be dragged to another place, in it or in another list of the same `SortableGroup`. */
 export function SortableList<T>(props: SortableListProps<T>) {
   const group = useContext(EngineContext);
-  const { style, heldStyle, onDragStart, onDragMove, onDragEnd, labels, ...rest } = props;
+  const { style, heldStyle, renderCount, onDragStart, onDragMove, onDragEnd, labels, ...rest } = props;
   // A group of its own.
   if (!group) {
     return (
-      <Provide props={{ onDragStart, onDragMove, onDragEnd, labels }} inLine style={[{ flexShrink: 1 }, style]} heldStyle={heldStyle}>
+      <Provide props={{ onDragStart, onDragMove, onDragEnd, labels }} inLine style={[{ flexShrink: 1 }, style]} heldStyle={heldStyle} renderCount={renderCount}>
         <List {...(rest as SortableListProps<T>)} style={{ flexGrow: 0, flexShrink: 1 }} />
       </Provide>
     );
@@ -219,7 +248,7 @@ export function SortableList<T>(props: SortableListProps<T>) {
   return <List {...(rest as SortableListProps<T>)} style={style} />;
 }
 
-export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
+export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, selected, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
   const engine = useContext(EngineContext)!;
   const [name] = useState(() => id ?? `list ${(made += 1)}`);
   const model = useMemo(() => {
@@ -232,7 +261,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   const [width, setWidth] = useState(0);
   // A little less than it could be, or rounding puts the last one of a row on the next.
   const cell = columns > 1 ? Math.floor(((width - gap * (columns - 1)) / columns) * 10) / 10 : 0;
-  model.props = { data, keyExtractor, onChange, canDrag, canDrop, getLabel, title };
+  model.props = { data, keyExtractor, onChange, canDrag, canDrop, getLabel, title, selected };
   model.shape = { horizontal, columns, gap, cell };
   useSyncExternalStore(model.subscribe, model.getVersion, model.getVersion);
   const locked = useSyncExternalStore(engine.subscribe, () => engine.locked, () => false);
@@ -258,15 +287,15 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
     draw.current = renderItem;
   });
   useLayoutEffect(() => {
-    drawings.set(model, ({ item, index }) => (
-      <RowContext.Provider value={null}>{draw.current({ item, index, held: true })}</RowContext.Provider>
+    drawings.set(model, ({ item, index, key, count }) => (
+      <RowContext.Provider value={null}>{draw.current({ item, index, held: true, count, selected: model.isSelected(key) })}</RowContext.Provider>
     ));
   }, [model]);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) first.current = false;
     else engine.changed(model);
-  }, [data, engine, model]);
+  }, [data, selected, engine, model]);
 
   // Only what is near the screen
   const { items, keys } = model;
@@ -351,6 +380,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
         turn={model.turn}
         renderItem={renderItem as any}
         whole={activation === 'longPress'}
+        selected={selected && model.isSelected(key)}
         delay={delay}
         style={styleOf(horizontal, columns, cell, gap, index % columns === columns - 1, horizontal || columns === 1 ? index === items.length - 1 : index >= Math.floor((items.length - 1) / columns) * columns)}
       />

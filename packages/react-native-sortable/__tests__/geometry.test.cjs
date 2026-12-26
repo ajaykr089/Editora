@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { edge, moved, nearest, place } = require(join(__dirname, '../dist/cjs/geometry.js'));
+const { edge, nearest, place } = require(join(__dirname, '../dist/cjs/geometry.js'));
 const tall = (...heights) => heights.map((height) => ({ width: 100, height }));
 const list = { horizontal: false, columns: 1, gap: 10, cell: 0 };
 
@@ -27,5 +27,4 @@ test('scrolls faster the nearer the edge, and not in the middle', () => {
   assert.equal(edge(-50, 0, 600), -1);
   assert.equal(edge(555, 0, 600), 0.5);
   assert.equal(edge(700, 0, 600), 1);
-  assert.deepEqual(moved(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
 });

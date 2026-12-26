@@ -1,5 +1,5 @@
 import { AccessibilityInfo, Animated, Easing, I18nManager, Platform, type ScrollView, type View } from 'react-native';
-import { edge, inside, moved, nearest, place, type Frame, type Point, type Shape, type Size } from './geometry';
+import { edge, inside, nearest, place, type Frame, type Point, type Shape, type Size } from './geometry';
 import { fill, LABELS, type SortableLabels } from './labels';
 
 export interface SortablePlace {
@@ -7,11 +7,17 @@ export interface SortablePlace {
   list: string;
   index: number;
 }
-export interface SortableMove<T = any> {
+export interface SortablePiece<T = any> {
   item: T;
   key: string;
   from: SortablePlace;
+}
+/** `item`, `key` and `from` are of the one under the finger. */
+export interface SortableMove<T = any> extends SortablePiece<T> {
+  /** Where it goes, or the first of several. */
   to: SortablePlace;
+  /** All that is moved, in its order: several if a selected one was dragged. */
+  items: SortablePiece<T>[];
 }
 /** `false`, or a promise that gives it or rejects, puts everything back. */
 export type Answer = void | boolean | Promise<unknown>;
@@ -24,6 +30,8 @@ export interface ListProps<T> {
   canDrop?: (move: SortableMove<any>) => boolean;
   getLabel?: (item: T) => string;
   title?: string;
+  /** Keys of the items that are selected. Dragging one of them brings the others, also those in other lists of the group. */
+  selected?: readonly string[] | ReadonlySet<string>;
 }
 export interface GroupProps {
   onMove?: (move: SortableMove) => Answer;
@@ -63,6 +71,8 @@ const once = <R>() => {
   };
 };
 
+type Keys = ReadonlySet<string>;
+const NONE: Keys = new Set();
 const ZERO: Point = { x: 0, y: 0 };
 interface Shift {
   value: Animated.ValueXY;
@@ -94,6 +104,7 @@ export class ListModel<T = any> extends Store {
   private revision = 0;
   private placed = once<Point[]>();
   private otherSizes = once<Size[]>();
+  private chosen = once<Keys>();
   private sum: Size = { width: 0, height: 0 };
   /** Differs from `drawnTurn` when rows have to be drawn where they belong, however often that came up since. */
   turn = 0;
@@ -169,9 +180,14 @@ export class ListModel<T = any> extends Store {
   places(): Point[] {
     return this.placed(this.state, () => place(this.keys.map((key) => this.size(key)), this.shape));
   }
-  /** The sizes of all but one. */
-  others(without: string | null): Size[] {
-    return this.otherSizes([...this.state, without], () => this.keys.filter((key) => key !== without).map((key) => this.size(key)));
+  /** The sizes of all but some. */
+  others(without: Keys): Size[] {
+    return this.otherSizes([...this.state, without], () => this.keys.filter((key) => !without.has(key)).map((key) => this.size(key)));
+  }
+  isSelected(key: string): boolean {
+    const { selected } = this.props;
+    if (!selected) return false;
+    return 'has' in selected ? selected.has(key) : this.chosen([selected], () => new Set(selected)).has(key);
   }
 
   /** From the side where reading starts. */
@@ -214,17 +230,17 @@ export class ListModel<T = any> extends Store {
     }
     return shift.value;
   }
-  /** Moves everything to where it would be in this order. `null` moves it back. */
-  arrange(order: readonly string[] | null, held: { key: string; size: Size } | null, duration: number): Point {
+  /** Moves everything to where it would be in this order. `null` moves it back. Gives where `held` would be. */
+  arrange(order: readonly string[] | null, duration: number, held?: string, sizes?: ReadonlyMap<string, Size>): Point {
     const { keys } = this;
     const aims = new Map<string, Point>();
     let slot = ZERO;
     if (order) {
       const before = new Map<string, Point>();
       this.places().forEach((point, index) => before.set(keys[index], point));
-      place(order.map((key) => (key === held?.key ? held.size : this.size(key))), this.shape).forEach((point, index) => {
+      place(order.map((key) => sizes?.get(key) ?? this.size(key)), this.shape).forEach((point, index) => {
         const key = order[index];
-        if (key === held?.key) slot = point;
+        if (key === held) slot = point;
         const from = before.get(key);
         if (from) aims.set(key, { x: (point.x - from.x) * (this.isRTL ? -1 : 1), y: point.y - from.y });
       });
@@ -258,7 +274,7 @@ export interface AreaModel {
   within: boolean;
   view: View | null;
   frame: Frame | null;
-  onDrop: (item: any, from: SortablePlace) => void;
+  onDrop: (item: any, from: SortablePlace, items: SortablePiece[]) => void;
   accepts?: (item: any, from: SortablePlace) => boolean;
   setOver: (over: boolean) => void;
 }
@@ -308,14 +324,32 @@ interface Active {
   origin: Point;
   root: Frame;
   position: Animated.ValueXY;
+  load: Load;
   target: Target | null;
   ready: boolean;
+  /** Let go before it was ready: it still goes where it was dragged. */
+  released?: boolean;
   over: boolean;
   /** Let go, and on its way to its place: lands it at once. */
   land?: () => void;
 }
 
+/** One of those that are moved together. */
+interface Piece {
+  model: ListModel;
+  key: string;
+  item: any;
+}
+/** What is moved, and what that takes out of each list. */
+interface Load {
+  pieces: Piece[];
+  taken: ReadonlyMap<ListModel, Keys>;
+}
+
 export interface Held {
+  /** How many are moved. */
+  count: number;
+  taken: ReadonlyMap<ListModel, Keys>;
   model: ListModel;
   key: string;
   item: any;
@@ -324,6 +358,9 @@ export interface Held {
   origin: Point;
   position: Animated.ValueXY;
 }
+
+/** How large something is in a list. */
+const sizeIn = (list: ListModel, { model, key }: Piece): Size => (list.shape.columns > 1 || list.shape.horizontal !== model.shape.horizontal ? list.size(key) : model.size(key));
 
 const SLIDE = 180;
 /** How far a finger may move during a long press, and must with a handle. */
@@ -481,8 +518,38 @@ export class Engine extends Store {
       if (!active) this.lock(false);
     }
     if (!active || active.start.id !== id || active.over) return;
-    if (!active.ready) this.abort();
-    else this.drop(cancelled);
+    if (active.ready) this.drop(cancelled);
+    else if (cancelled) this.abort();
+    else active.released = true;
+  }
+
+  /** An item, with all that are selected if it is one of those. */
+  private loadOf(model: ListModel, key: string): Load {
+    const pieces: Piece[] = [];
+    const taken = new Map<ListModel, Keys>();
+    const several = model.isSelected(key);
+    for (const list of several ? Array.from(this.lists.values()) : [model]) {
+      const { items, keys } = list;
+      const mine = new Set<string>();
+      keys.forEach((one, index) => {
+        const isHeld = list === model && one === key;
+        if (!isHeld && !(several && list.isSelected(one) && list.props.canDrag?.(items[index]) !== false)) return;
+        mine.add(one);
+        pieces.push({ model: list, key: one, item: items[index] });
+      });
+      if (mine.size) taken.set(list, mine);
+    }
+    return { pieces, taken };
+  }
+  /** Where it would go back to, among those that are not moved. */
+  private homeOf(model: ListModel, key: string, { taken }: Load): number {
+    const mine = taken.get(model) ?? NONE;
+    let index = 0;
+    for (const one of model.keys) {
+      if (one === key) return index;
+      if (!mine.has(one)) index += 1;
+    }
+    return index;
   }
 
   private begin(now: Point): void {
@@ -490,7 +557,7 @@ export class Engine extends Store {
     this.forgetPress();
     const index = model.keys.indexOf(key);
     if (index < 0) return this.lock(false);
-    const active: Active = { model, key, item: model.items[index], index, start, now, size: model.size(key), origin: ZERO, root: { ...ZERO, width: 0, height: 0 }, position: new Animated.ValueXY(), target: null, ready: false, over: false };
+    const active: Active = { model, key, item: model.items[index], index, start, now, size: model.size(key), origin: ZERO, root: { ...ZERO, width: 0, height: 0 }, position: new Animated.ValueXY(), load: { pieces: [], taken: new Map() }, target: null, ready: false, over: false };
     this.active = active;
     this.lock(true);
     this.resized = this.relaid = false;
@@ -498,18 +565,22 @@ export class Engine extends Store {
       if (this.active !== active) return;
       const at = model.keys.indexOf(key);
       if (!root || !model.frame || at < 0) return this.abort();
-      active.index = at;
+      active.load = this.loadOf(model, key);
+      active.index = this.homeOf(model, key, active.load);
       active.root = root;
       active.origin = model.outward(model.places()[at], active.size, model.frame);
       active.ready = true;
-      active.target = { model, index: at, slot: model.places()[at] };
-      this.held = { model, key, item: active.item, index: at, size: active.size, origin: active.origin, position: active.position };
+      active.target = { model, index: active.index, slot: model.places()[at] };
+      const { pieces, taken } = active.load;
+      this.held = { count: pieces.length, taken, model, key, item: active.item, index: at, size: active.size, origin: active.origin, position: active.position };
       this.bump();
-      this.say('lifted', active, { model, index: at });
+      this.say('lifted', active, active.load, { model, index: at });
       this.lastTick = 0;
       this.frameId = requestAnimationFrame(this.tick);
       this.props.onDragStart?.(active.item, { list: model.id, index: at });
-      if (this.active === active && !active.over) this.update();
+      if (this.active !== active || active.over) return;
+      this.update(pieces.length > 1);
+      if (active.released) this.drop(false);
     });
   }
   /** Where everything is, as it was when it was lifted. `fresh`: it is lifted now. */
@@ -582,48 +653,67 @@ export class Engine extends Store {
     const corner = { x: origin.x + by.x, y: origin.y + by.y };
     const finger = this.finger(active);
 
-    const area = Array.from(this.areas).find(({ frame, within, accepts }) => frame && inside(finger, within ? this.at(frame) : frame) && accepts?.(active.item, this.home(active)) !== false);
+    const area = Array.from(this.areas).find(({ frame, within, accepts }) => frame && inside(finger, within ? this.at(frame) : frame) && (!accepts || active.load.pieces.every((piece) => accepts(piece.item, this.placeOf(piece)))));
     if (area) return this.aim({ area }, again);
     const before = active.target && 'model' in active.target ? active.target.model : model;
     const over = this.lists.size === 1 ? model : Array.from(this.lists.values()).find(({ areaFrame }) => areaFrame && inside(finger, this.at(areaFrame))) ?? before;
     for (const list of over === before ? [over] : [over, before]) {
       if (!list.frame) continue;
-      const index = nearest(list.others(list === model ? active.key : null), size, list.inward(corner, size, this.at(list.frame)), list.shape);
-      if (list === model && index === active.index ? true : list.props.canDrop?.(this.moveOf(active, { model: list, index })) !== false) return this.aim({ model: list, index, slot: ZERO }, again);
+      const index = this.indexIn(list, active, list.inward(corner, size, this.at(list.frame)));
+      if (list === model && index === active.index ? true : list.props.canDrop?.(this.moveOf(active, active.load, { model: list, index })) !== false) return this.aim({ model: list, index, slot: ZERO }, again);
     }
     // Refused here: it stays where it was allowed last, but not over an area it left.
     const { target } = active;
     if (!target || 'area' in target) this.aim({ model, index: active.index, slot: ZERO });
-    else if (again) this.aim({ ...target, index: target.model === model ? active.index : Math.min(target.index, target.model.keys.length) }, true);
+    else if (again) this.aim({ ...target, index: target.model === model ? active.index : Math.min(target.index, target.model.others(active.load.taken.get(target.model) ?? NONE).length) }, true);
+  }
+  /** Among those that stay, for all that are moved: so that the one under the finger is the nearest to it, not the first. */
+  private indexIn(list: ListModel, { key, size, load: { pieces, taken } }: Active, at: Point): number {
+    const others = list.others(taken.get(list) ?? NONE);
+    const before = pieces.slice(0, pieces.findIndex((piece) => piece.key === key)).map((piece) => sizeIn(list, piece));
+    const { horizontal, columns, gap } = list.shape;
+    if (columns > 1) return Math.max(0, nearest(before.length ? [...others, ...before] : others, size, at, list.shape) - before.length);
+    const length = before.reduce((sum, { width, height }) => sum + (horizontal ? width : height) + gap, 0);
+    return nearest(others, size, horizontal ? { x: at.x - length, y: at.y } : { x: at.x, y: at.y - length }, list.shape);
   }
   private aim(target: Target, again = false): void {
     const active = this.active!;
-    const { target: old, model, key, size } = active;
+    const { target: old, key, size, load: { pieces, taken } } = active;
     if (!again && old && ('area' in target ? 'area' in old && old.area === target.area : 'model' in old && old.model === target.model && old.index === target.index)) return;
     active.target = target;
     const same = !!old && ('area' in target ? 'area' in old && old.area === target.area : 'model' in old && old.model === target.model && old.index === target.index);
     if (old && 'area' in old) old.area.setOver(false);
     const goal = 'model' in target ? target.model : null;
-    if (old && 'model' in old && old.model !== goal && old.model !== model) this.leave(old.model);
+    if (old && 'model' in old && old.model !== goal && !taken.has(old.model)) this.leave(old.model);
     const duration = this.reduceMotion ? 0 : SLIDE;
     if ('model' in target) {
       const { model: list, index } = target;
-      const order = list.keys.filter((other) => list !== model || other !== key);
-      order.splice(index, 0, key);
-      target.slot = list.arrange(order, { key, size }, duration);
-      if (list !== model) {
-        const extra = (list.shape.horizontal ? size.width : size.height) + list.shape.gap;
-        if (list.extra !== extra) {
-          list.extra = extra;
-          list.bump();
-        }
+      const mine = taken.get(list) ?? NONE;
+      const order = list.keys.filter((other) => !mine.has(other));
+      order.splice(index, 0, ...pieces.map((piece) => piece.key));
+      // As large as they are where they come from, or as the others here if these are laid out in another way.
+      const sizes = new Map(pieces.map((piece) => [piece.key, piece.key === key ? size : sizeIn(list, piece)]));
+      target.slot = list.arrange(order, duration, key, sizes);
+      const { horizontal, columns, gap } = list.shape;
+      const more = pieces.filter((piece) => piece.model !== list).map((piece) => (horizontal ? sizes.get(piece.key)!.width : sizes.get(piece.key)!.height) + gap);
+      const extra = columns > 1 ? Math.ceil(more.length / columns) * Math.max(0, ...more) : more.reduce((sum, one) => sum + one, 0);
+      if (list.extra !== extra) {
+        list.extra = extra;
+        list.bump();
       }
     } else target.area.setOver(true);
-    if (goal !== model) model.arrange(model.keys.filter((other) => other !== key), null, duration);
+    taken.forEach((mine, list) => {
+      if (list === goal) return;
+      list.arrange(list.keys.filter((other) => !mine.has(other)), duration);
+      if (!list.extra) return;
+      list.extra = 0;
+      list.bump();
+    });
     if (!same) this.props.onDragMove?.('model' in target ? { list: target.model.id, index: target.index } : null);
   }
   private leave(list: ListModel): void {
-    list.arrange(null, null, this.reduceMotion ? 0 : SLIDE);
+    list.arrange(null, this.reduceMotion ? 0 : SLIDE);
+    if (!list.extra) return;
     list.extra = 0;
     list.bump();
   }
@@ -676,18 +766,28 @@ export class Engine extends Store {
 
   private drop(cancelled: boolean): void {
     const active = this.active!;
-    const { model, size, origin, position, index } = active;
+    const { model, key, size, origin, position, index, load } = active;
     active.over = true;
     cancelAnimationFrame(this.frameId);
-    // What it was over may be gone.
-    if (cancelled || !active.target || ('model' in active.target && !active.target.model.frame)) this.aim({ model, index, slot: ZERO });
+    const home = { model, index };
+    // What it was over may be gone, or refuse it now. Several are together at once, also where they were: a move by itself.
+    const isBack =
+      cancelled ||
+      !active.target ||
+      ('model' in active.target && (!active.target.model.frame ||
+          ((load.pieces.length > 1 || active.target.model !== model || active.target.index !== index) && active.target.model.props.canDrop?.(this.moveOf(active, load, active.target)) === false)));
+    if (isBack) {
+      if (active.target && 'area' in active.target) active.target.area.setOver(false);
+      this.lists.forEach((list) => this.leave(list));
+      active.target = { ...home, slot: model.places()[model.keys.indexOf(key)] };
+    }
     const target = active.target!;
     if ('area' in target) {
-      const from = this.home(active);
+      const from = this.placeOf(active);
+      const pieces = this.piecesOf(load);
       target.area.setOver(false);
-      model.arrange(null, null, this.reduceMotion ? 0 : SLIDE);
       this.finish();
-      target.area.onDrop(active.item, from);
+      target.area.onDrop(active.item, from, pieces);
       this.props.onDragEnd?.(null);
       return;
     }
@@ -696,10 +796,10 @@ export class Engine extends Store {
     const done = () => {
       if (this.active !== active) return;
       const to = { model: target.model, index: target.index };
-      const same = to.model === model && to.index === active.index;
+      const same = isBack || this.isSame(load, to);
       this.finish();
-      if (same) this.say('back', active, to);
-      const move = same ? null : this.commit(active, to);
+      if (same) this.say('back', active, load, to);
+      const move = same ? null : this.commit(active, load, to);
       this.props.onDragEnd?.(move);
     };
     active.land = done;
@@ -734,25 +834,46 @@ export class Engine extends Store {
     this.bump();
   }
 
-  private home({ model, index }: Active): SortablePlace {
-    return { list: model.id, index };
+  private placeOf({ model, key }: { model: ListModel; key: string }): SortablePlace {
+    return { list: model.id, index: model.keys.indexOf(key) };
   }
-  private moveOf(what: { model: ListModel; key: string; item: any; index: number }, to: { model: ListModel; index: number }): SortableMove {
-    return { item: what.item, key: what.key, from: { list: what.model.id, index: what.index }, to: { list: to.model.id, index: to.index } };
+  private piecesOf({ pieces }: Load): SortablePiece[] {
+    return pieces.map((piece) => ({ item: piece.item, key: piece.key, from: this.placeOf(piece) }));
+  }
+  private moveOf(held: Piece, load: Load, to: { model: ListModel; index: number }): SortableMove {
+    return { item: held.item, key: held.key, from: this.placeOf(held), to: { list: to.model.id, index: to.index }, items: this.piecesOf(load) };
+  }
+  /** Whether all is where it was. */
+  private isSame({ pieces, taken }: Load, { model, index }: { model: ListModel; index: number }): boolean {
+    if (taken.size > 1 || !taken.has(model)) return false;
+    // They are side by side already, and stay there.
+    return pieces.every(({ key }, at) => model.keys[index + at] === key);
   }
 
-  private commit(what: { model: ListModel; key: string; item: any }, { model: goal, index }: { model: ListModel; index: number }): SortableMove | null {
-    const { model, key } = what;
+  private commit({ model, key }: { model: ListModel; key: string }, load: Load, { model: goal, index }: { model: ListModel; index: number }): SortableMove | null {
     // The data may have changed while it was held.
-    const from = model.keys.indexOf(key);
-    if (from < 0) return null;
-    const item = model.items[from];
-    const move = this.moveOf({ model, key, item, index: from }, { model: goal, index: Math.min(index, goal.keys.length - (goal === model ? 1 : 0)) });
-    const back: Listener[] = [];
+    const pieces = load.pieces.flatMap((piece) => {
+      const at = piece.model.keys.indexOf(piece.key);
+      return at < 0 ? [] : [{ ...piece, item: piece.model.items[at] }];
+    });
+    const held = pieces.find((piece) => piece.model === model && piece.key === key);
+    if (!held) return null;
+    const { taken } = load;
+    const rest = (list: ListModel) => list.items.filter((_other, at) => !taken.get(list)?.has(list.keys[at]));
+    const next = rest(goal);
+    const move = this.moveOf(held, { pieces, taken }, { model: goal, index: Math.min(index, next.length) });
+    next.splice(move.to.index, 0, ...pieces.map(({ item }) => item));
+    const changes = Array.from(taken.keys()).filter((list) => list !== goal).map((list): [ListModel, any[]] => [list, rest(list)]);
+    changes.push([goal, next]);
+    const now = { pieces, taken };
+    pieces.forEach((piece) => piece.model !== goal && goal.setSize(piece.key, sizeIn(goal, piece)));
+
+    const back = changes.map(([list, items]) => list.expect(items));
+    changes.forEach(([list]) => list.bump());
     const answers: Answer[] = [];
     const refuse = () => {
       back.forEach((undo) => undo());
-      this.say('refused', { model, item }, { model, index: from });
+      this.say('refused', held, now, { model, index: move.from.index });
     };
     const ask = (question: () => Answer) => {
       try {
@@ -762,24 +883,9 @@ export class Engine extends Store {
         throw error;
       }
     };
-    if (goal === model) {
-      const next = moved(model.items, from, move.to.index);
-      back.push(model.expect(next));
-      model.bump();
-      ask(() => model.props.onChange?.(next, move));
-    } else {
-      const rest = model.items.filter((_other, at) => at !== from);
-      const next = goal.items.slice();
-      next.splice(move.to.index, 0, item);
-      back.push(model.expect(rest), goal.expect(next));
-      goal.setSize(key, goal.shape.columns > 1 || !goal.shape.horizontal !== !model.shape.horizontal ? goal.size(key) : model.size(key));
-      model.bump();
-      goal.bump();
-      ask(() => model.props.onChange?.(rest, move));
-      ask(() => goal.props.onChange?.(next, move));
-    }
+    changes.forEach(([list, items]) => ask(() => list.props.onChange?.(items, move)));
     ask(() => this.props.onMove?.(move));
-    this.say('moved', { model, item }, { model: goal, index: move.to.index });
+    this.say('moved', held, now, { model: goal, index: move.to.index });
     if (answers.includes(false)) {
       refuse();
       return null;
@@ -789,18 +895,29 @@ export class Engine extends Store {
     return move;
   }
 
+  /** What is moved with it may be another selection now, or gone. */
+  private reload(active: Active): void {
+    const { model, key } = active;
+    if (!model.keys.includes(key)) return this.abort();
+    const load = this.loadOf(model, key);
+    active.index = this.homeOf(model, key, load);
+    if (load.pieces.length === active.load.pieces.length && load.pieces.every((piece, at) => piece.key === active.load.pieces[at].key && piece.model === active.load.pieces[at].model)) return;
+    // Where it is may not take these.
+    if (active.target && 'model' in active.target && active.target.model !== model) this.leave(active.target.model);
+    if (active.target && 'model' in active.target) active.target = null;
+    active.load.taken.forEach((_mine, list) => load.taken.has(list) || this.leave(list));
+    active.load = load;
+    this.held = { ...this.held!, count: load.pieces.length, taken: load.taken };
+    this.bump();
+  }
   /** The data of a list changed. */
   changed(model: ListModel): void {
     model.prune();
     this.roster.bump();
     const { active } = this;
     if (!active?.ready || active.over) return;
-    if (active.model === model) {
-      const at = model.keys.indexOf(active.key);
-      if (at < 0) return this.abort();
-      active.index = at;
-    }
-    this.update(true);
+    this.reload(active);
+    if (this.active === active) this.update(true);
   }
 
   // Without dragging
@@ -809,21 +926,26 @@ export class Engine extends Store {
   options(model: ListModel, key: string): { lists: ListModel[]; back: boolean; on: boolean } {
     const index = model.keys.indexOf(key);
     if (index < 0 || model.props.canDrag?.(model.items[index]) === false) return { lists: [], back: false, on: false };
-    const may = (list: ListModel, to: number) => list.props.canDrop?.(this.moveOf({ model, key, item: model.items[index], index }, { model: list, index: to })) !== false;
-    return { back: index > 0 && may(model, index - 1), on: index < model.keys.length - 1 && may(model, index + 1), lists: Array.from(this.lists.values()).filter((list) => list !== model && may(list, list.keys.length)) };
+    const load = this.loadOf(model, key);
+    const home = this.homeOf(model, key, load);
+    const others = (list: ListModel) => list.keys.length - (load.taken.get(list)?.size ?? 0);
+    const may = (list: ListModel, to: number) => list.props.canDrop?.(this.moveOf({ model, key, item: model.items[index] }, load, { model: list, index: to })) !== false;
+    return { back: home > 0 && may(model, home - 1), on: home < others(model) && may(model, home + 1), lists: Array.from(this.lists.values()).filter((list) => list !== model && may(list, others(list))) };
   }
   shift(model: ListModel, key: string, by: -1 | 1): void {
     const { back, on } = this.options(model, key);
     if (this.active || !(by < 0 ? back : on)) return;
-    this.commit({ model, key, item: null }, { model, index: model.keys.indexOf(key) + by });
+    const load = this.loadOf(model, key);
+    this.commit({ model, key }, load, { model, index: this.homeOf(model, key, load) + by });
   }
   send(model: ListModel, key: string, goal: ListModel): void {
-    if (!this.active && this.options(model, key).lists.includes(goal)) this.commit({ model, key, item: null }, { model: goal, index: goal.keys.length });
+    if (!this.active && this.options(model, key).lists.includes(goal)) this.commit({ model, key }, this.loadOf(model, key), { model: goal, index: goal.keys.length });
   }
 
-  private say(what: 'lifted' | 'moved' | 'back' | 'refused', { model, item }: { model: ListModel; item: any }, to: { model: ListModel; index: number }): void {
+  private say(what: 'lifted' | 'moved' | 'back' | 'refused', { model, item }: { model: ListModel; item: any }, { pieces }: Load, to: { model: ListModel; index: number }): void {
     const { labels } = this;
+    const name = pieces.length > 1 ? fill(labels.several, { count: pieces.length }) : model.props.getLabel?.(item) ?? labels.item;
     const text = what === 'moved' && to.model !== model && to.model.props.title ? labels.movedTo : labels[what];
-    if (text) AccessibilityInfo.announceForAccessibility(fill(text, { item: model.props.getLabel?.(item) ?? labels.item, position: to.index + 1, count: to.model.keys.length, list: to.model.props.title ?? '' }));
+    if (text) AccessibilityInfo.announceForAccessibility(fill(text, { item: name, position: to.index + 1, count: to.model.keys.length, list: to.model.props.title ?? '' }));
   }
 }

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { AccessibilityInfo, Animated, AppState, ScrollView, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { Engine, PageModel, type AreaModel, type GroupProps, type Held, type SortablePlace } from './engine';
+import { AccessibilityInfo, Animated, AppState, ScrollView, Text, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { Engine, PageModel, type AreaModel, type GroupProps, type Held, type SortablePiece, type SortablePlace } from './engine';
 
 export const EngineContext = createContext<Engine | null>(null);
 /** For those who want to scroll by themselves. */
@@ -19,14 +19,24 @@ export interface SortableGroupProps extends GroupProps {
   style?: StyleProp<ViewStyle>;
   /** Of what is held, such as another shadow. */
   heldStyle?: StyleProp<ViewStyle>;
+  /** Drawn over what is held if several are moved, in place of a badge with their number. */
+  renderCount?: (count: number) => ReactNode;
 }
+
+const Badge = ({ count }: { count: number }) => (
+  <View style={{ position: 'absolute', top: -10, end: -6, minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1d4ed8' }}>
+    <Text allowFontScaling={false} style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>
+      {count}
+    </Text>
+  </View>
+);
 
 const LIFTED: ViewStyle = { shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } };
 
-function Overlay({ engine, style }: { engine: Engine; style?: StyleProp<ViewStyle> }) {
+function Overlay({ engine, style, renderCount }: { engine: Engine; style?: StyleProp<ViewStyle>; renderCount?: (count: number) => ReactNode }) {
   const held = useSyncExternalStore(engine.subscribe, () => engine.held, () => null);
   if (!held) return null;
-  const { model, origin, size, position } = held;
+  const { model, origin, size, position, count } = held;
   return (
     // Places in it are from the left, also in a right-to-left layout.
     <View
@@ -41,21 +51,22 @@ function Overlay({ engine, style }: { engine: Engine; style?: StyleProp<ViewStyl
         style={[{ position: 'absolute', left: 0, top: 0, width: size.width, height: size.height }, LIFTED, style, { direction: model.isRTL ? 'rtl' : 'ltr', transform: [{ translateX: origin.x }, { translateY: origin.y }, { translateX: position.x }, { translateY: position.y }, { scale: 1.03 }] }]}
       >
         {drawings.get(model)?.(held)}
+        {count > 1 ? (renderCount ? renderCount(count) : <Badge count={count} />) : null}
       </Animated.View>
     </View>
   );
 }
 
 /** Lists in it exchange their items. What is held is drawn over all of it, so give it the room there is. */
-export function SortableGroup({ children, style, heldStyle, ...props }: SortableGroupProps) {
+export function SortableGroup({ children, style, heldStyle, renderCount, ...props }: SortableGroupProps) {
   return (
-    <Provide props={props} style={style} heldStyle={heldStyle}>
+    <Provide props={props} style={style} heldStyle={heldStyle} renderCount={renderCount}>
       {children}
     </Provide>
   );
 }
 
-export function Provide({ props, inLine = false, engine: given, children, style, heldStyle }: { props: GroupProps; inLine?: boolean; engine?: Engine; children: ReactNode; style?: StyleProp<ViewStyle>; heldStyle?: StyleProp<ViewStyle> }) {
+export function Provide({ props, inLine = false, engine: given, children, style, heldStyle, renderCount }: { props: GroupProps; inLine?: boolean; engine?: Engine; children: ReactNode; style?: StyleProp<ViewStyle>; heldStyle?: StyleProp<ViewStyle>; renderCount?: (count: number) => ReactNode }) {
   const [own] = useState(() => given ?? new Engine());
   const engine = given ?? own;
   const page = useContext(PageContext);
@@ -94,7 +105,7 @@ export function Provide({ props, inLine = false, engine: given, children, style,
         style={[style, dragging && { zIndex: 1000 }]}
       >
         {children}
-        <Overlay engine={engine} style={heldStyle} />
+        <Overlay engine={engine} style={heldStyle} renderCount={renderCount} />
       </View>
     </EngineContext.Provider>
   );
@@ -139,7 +150,9 @@ export function SortableScrollView({ children, scrollRef, scrollEnabled = true, 
 }
 
 export interface SortableDropAreaProps<T> extends Omit<ViewProps, 'children'> {
-  onDrop: (item: T, from: SortablePlace) => void;
+  /** `items` are all that were dropped, if several are moved together. */
+  onDrop: (item: T, from: SortablePlace, items: SortablePiece<T>[]) => void;
+  /** Asked for each of them. */
   accepts?: (item: T, from: SortablePlace) => boolean;
   children?: ReactNode | ((state: { over: boolean; dragging: boolean }) => ReactNode);
 }

@@ -79,7 +79,7 @@ class ValueXY {
   stopAnimation() {}
 }
 const reactNative = {
-  View: native('div', false), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, Easing: { out: (easing) => easing, cubic: (at) => at },
+  View: native('div', false), Text: ({ children }) => h('b', null, children), TextInput: () => h('input'), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, Easing: { out: (easing) => easing, cubic: (at) => at },
   Animated: { View: native('article', true), ValueXY, timing: (value, { toValue }) => ({ start(done) { value.setValue(toValue); if (done) setTimeout(() => act(() => done({ finished: true })), 0); } }) },
   AppState: { addEventListener: (_event, run) => { app = run; return { remove() {} }; } },
   AccessibilityInfo: { announceForAccessibility: (text) => said.push(text), isReduceMotionEnabled: async () => system.reduce, addEventListener: () => ({ remove() {} }) },
@@ -162,7 +162,7 @@ test('a long press lifts an item, the others make room, and it lands', async () 
   assert.equal(held(), undefined);
   assert.equal(scrollers.get('list').scrollEnabled, true);
   assert.equal(changes[0][0], 'bacd');
-  assert.deepEqual({ ...changes[0][1], from: changes[0][1].from.index, to: changes[0][1].to.index }, { item: 'a', key: 'a', from: 0, to: 1 });
+  assert.deepEqual({ ...changes[0][1], from: changes[0][1].from.index, to: changes[0][1].to.index }, { item: 'a', key: 'a', from: 0, to: 1, items: [{ item: 'a', key: 'a', from: changes[0][1].from }] });
   assert.deepEqual(events, [['start', 'a', 0], ['move', 2], ['move', 1], ['end', 1]]);
   assert.deepEqual(said, ['A lifted, 1 of 4', 'A moved, 2 of 4']);
 });
@@ -361,7 +361,7 @@ test('boards: from column to column, into an empty one, and by the actions of a 
   await act_('x', 'on');
   assert.deepEqual(texts().slice(0, 2), ['y', 'x']);
   await act_('x', 'to done');
-  assert.deepEqual(changes.at(-1), { item: 'x', key: 'x', from: { list: 'todo', index: 1 }, to: { list: 'done', index: 0 } });
+  assert.deepEqual(changes.at(-1), { item: 'x', key: 'x', from: { list: 'todo', index: 1 }, to: { list: 'done', index: 0 }, items: [{ item: 'x', key: 'x', from: { list: 'todo', index: 1 } }] });
   assert.equal(said.at(-1), 'x moved to Done, 1 of 1');
   assert.deepEqual(rows.get('y').accessibilityActions.map(({ label }) => label), ['Move to Done']);
   await show(h(Board, { key: 2, start, refuse: true }));
@@ -597,6 +597,158 @@ test('the held item is taken from the other list it came from', async () => {
   assert.deepEqual(['1', '2', '4'].map(shift), [[0, 0], [0, 0], [0, 0]]);
 });
 
+test('several selected items move together', async () => {
+  const changes = [];
+  const infos = [];
+  const renderItem = (info) => { infos.push(info); return info.item; };
+  await show(h(List, { start: ['a', 'b', 'c', 'd', 'e'], changes, selected: ['a', 'c'], renderItem }));
+  assert.deepEqual(infos.filter(({ held: copy }) => !copy).slice(-5).map(({ selected }) => selected), [true, false, true, false, false]);
+  // One that is not selected goes alone.
+  let finger = await lift('b', 20, 170);
+  await finger.let_go();
+  // c brings a: they close up around it at once.
+  finger = press('c', 20, 220);
+  await finger.start();
+  await until(() => held() === 'c2');
+  assert.deepEqual({ count: infos.at(-1).count, held: infos.at(-1).held }, { count: 2, held: true });
+  assert.deepEqual(['a', 'c'].map((one) => rows.get(one).look.opacity), [0, 0]);
+  assert.deepEqual(['b', 'd', 'e'].map(shift), [[0, -50], [0, 0], [0, 0]]);
+  await finger.to(20, 320);
+  assert.deepEqual(['b', 'd', 'e'].map(shift), [[0, -50], [0, -100], [0, -100]]);
+  jumps = [];
+  await finger.let_go();
+  assert.deepEqual(texts(), ['b', 'd', 'e', 'a', 'c']);
+  assert.deepEqual(jumps, []);
+  const [next, move] = changes.at(-1);
+  assert.equal(next, 'bdeac');
+  assert.deepEqual([move.key, move.from.index, move.to.index, move.items.map(({ key, from }) => [key, from.index])], ['c', 2, 3, [['a', 0], ['c', 2]]]);
+  assert.equal(said.at(-1), '2 items moved, 4 of 5');
+  // Side by side already: letting go where they are is no move.
+  finger = press('c', 20, 320);
+  await finger.start();
+  await until(() => held() === 'c2');
+  await finger.let_go();
+  assert.equal(changes.length, 1);
+  // A screen reader moves them together as well.
+  await act(async () => rows.get('a').onAccessibilityAction({ nativeEvent: { actionName: 'back' } }));
+  assert.deepEqual(texts(), ['b', 'd', 'a', 'c', 'e']);
+});
+
+test('a cancelled drag of several puts all back', async () => {
+  const changes = [];
+  await show(h(List, { changes, selected: new Set(['a', 'c']) }));
+  const finger = press('c', 20, 220);
+  await finger.start();
+  await until(() => held() === 'c2');
+  await finger.to(20, 300);
+  await finger.let_go('cancel');
+  assert.deepEqual(changes, []);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((one) => [shift(one), rows.get(one).look.opacity]), Array(4).fill([[0, 0], 1]));
+});
+
+test('several from different lists, to a list, to a drop area, and refused', async () => {
+  const dropped = [];
+  const moves = [];
+  let allowed = true;
+  function Two({ selected }) {
+    const [a, setA] = React.useState(['1', '2', '3']);
+    const [b, setB] = React.useState(['4', '5']);
+    const list = (id, data, setData) => h(SortableList, { id, testID: id, title: id, data, ...KEY, selected, renderItem: plain, onChange: setData, canDrop: ({ to, items }) => allowed || to.list !== 'a' || items.length < 2 });
+    return h(SortableGroup, { onMove: (move) => void moves.push(move), renderCount: (count) => `x${count}` }, list('a', a, setA), list('b', b, setB), h(SortableDropArea, { testID: 'bin', accepts: (item) => item !== '1', onDrop: (item, from, items) => dropped.push([item, from.list, items.map(({ key }) => key).join('')]) }));
+  }
+  const of = (id) => texts(page.querySelector(`[data-id=${id}]`)).join('');
+  await show(h(Two, { selected: ['1', '3', '5'] }));
+  let finger = press('5', 320, 220);
+  await finger.start();
+  await until(() => held() === '5x3');
+  await finger.to(20, 180);
+  // The room for two more, and both that are here already close up.
+  assert.deepEqual(shift('2'), [0, 100]);
+  await finger.let_go();
+  assert.deepEqual([of('a'), of('b')], ['1352', '4']);
+  assert.deepEqual(moves.at(-1).items.map(({ key, from }) => key + from.list + from.index), ['1a0', '3a2', '5b1']);
+
+  allowed = false;
+  finger = press('5', 20, 270);
+  await finger.start();
+  await until(() => held() === '5x3');
+  await finger.to(20, 160);
+  await finger.let_go();
+  assert.deepEqual([of('a'), of('b')], ['1352', '4']);
+
+  // The area does not take 1.
+  finger = press('5', 20, 270);
+  await finger.start();
+  await until(() => held());
+  await finger.to(650, 650);
+  await finger.let_go();
+  assert.deepEqual(dropped, []);
+  await show(h(Two, { selected: ['3', '5'] }));
+  finger = press('5', 20, 270);
+  await finger.start();
+  await until(() => held() === '5x2');
+  await finger.to(650, 650);
+  await finger.let_go();
+  assert.deepEqual(dropped, [['5', 'a', '35']]);
+});
+
+test('a selection that changes while it is held is not dropped where it is refused', async () => {
+  const lists = {};
+  function Two({ selected }) {
+    const [data, setData] = React.useState({ a: ['1', '2'], b: ['3'] });
+    Object.assign(lists, data);
+    const list = (id) => h(SortableList, { id, testID: id, data: data[id], ...KEY, selected, renderItem: plain, onChange: (next) => setData((all) => ({ ...all, [id]: next })), canDrop: ({ to, items }) => to.list !== 'b' || !items.some(({ key }) => key === '2') });
+    return h(SortableGroup, null, list('a'), list('b'));
+  }
+  await show(h(Two, { selected: [] }));
+  const finger = await lift('1', 20, 170);
+  await finger.to(320, 170);
+  assert.deepEqual(shift('3'), [0, 50]);
+  await show(h(Two, { selected: ['1', '2'] }));
+  assert.equal(held(), '12');
+  assert.deepEqual(shift('3'), [0, 0]);
+  await finger.let_go();
+  assert.deepEqual(lists, { a: ['1', '2'], b: ['3'] });
+});
+
+test('cards of several columns are moved together', async () => {
+  const changes = [];
+  function Board() {
+    const [columns, setColumns] = React.useState([{ id: 'a', items: ['x', 'y'] }, { id: 'b', items: ['z', 'w'] }, { id: 'c', items: [] }]);
+    return h(SortableBoard, { columns, ...KEY, renderItem: plain, selected: ['x', 'w'], renderColumnHeader: () => '#', onChange: (next) => { changes.push(next); setColumns(next); } });
+  }
+  await show(h(Board));
+  await act(async () => rows.get('w').onAccessibilityAction({ nativeEvent: { actionName: 'to c' } }));
+  assert.deepEqual(changes.at(-1).map(({ items }) => items.join('')), ['y', 'z', 'xw']);
+});
+
+test('a flick that is over before the places are known still lands', async () => {
+  const changes = [];
+  await show(h(List, { changes, activation: 'handle', renderItem: ({ item }) => h(SortableHandle, null, item) }));
+  const node = page.querySelector('[aria-label="Move Item"]');
+  // All in one go, as from a phone that was busy.
+  await act(async () => {
+    for (const [type, y] of [['start', 120], ['move', 130], ['move', 230], ['end', 230]]) {
+      const event = new window.Event(`touch${type}`, { bubbles: true });
+      node.dispatchEvent(Object.assign(event, { changedTouches: [{ identifier: 1, pageX: 20, pageY: y }], touches: type === 'end' ? [] : [{}] }));
+    }
+  });
+  await until(() => changes.length);
+  await until(() => !held());
+  assert.equal(changes[0][0], 'bcad');
+  // On Android the grip keeps the scrollers off the finger. iPhones do not need it.
+  assert.equal(page.querySelectorAll('input').length, 4);
+  reactNative.Platform.OS = 'ios';
+  try {
+    await show(h(List, { key: 2, activation: 'handle', canDrag: (item) => item !== 'a', renderItem: ({ item }) => h(SortableHandle, null, item) }));
+    assert.equal(page.querySelectorAll('input').length, 0);
+  } finally {
+    reactNative.Platform.OS = 'android';
+  }
+  await show(h(List, { key: 3, activation: 'handle', canDrag: (item) => item !== 'a', renderItem: ({ item }) => h(SortableHandle, null, item) }));
+  assert.equal(page.querySelectorAll('input').length, 3);
+});
+
 test('undo shows the old order again', async () => {
   const start = ['a', 'b', 'c'];
   await show(h(List, { start }));
@@ -680,11 +832,13 @@ test('anything at any time: nothing is lost, doubled, or left where it was moved
   let seed = Number(process.env.SEED ?? 1);
   const random = (most) => { seed = (seed * 48271) % 2147483647; return seed % most; };
   let state;
+  const all = new Set(['1', '2', '3', '4', '5', '6']); // What there should be.
   function Two() {
     const [lists, setLists] = React.useState({ a: ['1', '2', '3', '4'], b: ['5', '6'] });
-    state = { lists, setLists };
-    const list = (id) => h(SortableList, { id, testID: id, data: lists[id], ...KEY, delay: 0, renderItem: plain, canDrop: ({ to, item }) => !(item === '2' && to.list === 'b'), onChange: (next) => { if (Two.refuse) return false; setLists((all) => ({ ...all, [id]: next })); } });
-    return h(SortableGroup, { onDragEnd: () => (Two.ends += 1), onDragStart: () => (Two.starts += 1) }, list('a'), list('b'), h(SortableDropArea, { testID: 'bin', onDrop: (item) => setLists(({ a, b }) => ({ a: a.filter((one) => one !== item), b: b.filter((one) => one !== item) })) }));
+    const [selected, setSelected] = React.useState([]);
+    state = { lists, setLists, setSelected };
+    const list = (id) => h(SortableList, { id, testID: id, data: lists[id], ...KEY, delay: 0, selected, renderItem: plain, canDrop: ({ to, items }) => !(items.some(({ item }) => item === '2') && to.list === 'b'), onChange: (next) => { if (Two.refuse) return false; setLists((all) => ({ ...all, [id]: next })); } });
+    return h(SortableGroup, { renderCount: () => null, onDragEnd: () => (Two.ends += 1), onDragStart: () => (Two.starts += 1) }, list('a'), list('b'), h(SortableDropArea, { testID: 'bin', onDrop: (_item, _from, items) => { const gone = items.map(({ key }) => key); gone.forEach((one) => all.delete(one)); setLists(({ a, b }) => ({ a: a.filter((one) => !gone.includes(one)), b: b.filter((one) => !gone.includes(one)) })); } }));
   }
   Two.ends = Two.starts = 0;
   await show(h(Two));
@@ -692,17 +846,26 @@ test('anything at any time: nothing is lost, doubled, or left where it was moved
   const end = Date.now() + Number(process.env.FUZZ ?? 3000);
   let turn = 0;
   for (; Date.now() < end; turn += 1) {
-    const all = [...state.lists.a, ...state.lists.b];
-    if (!all.length) await act(async () => state.setLists({ a: [`${(count += 1)}`, `${(count += 1)}`], b: [] }));
+    while (all.size < 5) {
+      const one = `${(count += 1)}`;
+      all.add(one);
+      await act(async () => state.setLists(({ a, b }) => ({ a: [...a, one], b })));
+    }
+    if (!random(4)) await act(async () => state.setSelected([...all].filter(() => random(3) === 0)));
     const text = [...state.lists.a, ...state.lists.b][random(state.lists.a.length + state.lists.b.length)];
     const finger = press(text, random(600), 150 + random(400));
     await finger.start();
     if (random(5)) await until(() => held() === text);
     for (let step = random(6); step > 0; step -= 1) {
-      const what = random(9);
+      const what = random(10);
       if (what < 5) await finger.to(random(750), 100 + random(620));
       else if (what === 5) await frames(1);
-      else if (what === 6) await act(async () => state.setLists(({ a, b }) => (random(2) ? { a: [`${(count += 1)}`, ...a], b } : { a, b: b.slice(1) })));
+      else if (what === 6) {
+        const { a, b } = state.lists;
+        if (random(2) || !b.length) all.add(`${(count += 1)}`);
+        else all.delete(b[0]);
+        await act(async () => state.setLists({ a: [...[...all].filter((one) => !a.includes(one) && !b.includes(one)), ...a], b: b.filter((one) => all.has(one)) }));
+      } else if (what === 9) await act(async () => state.setSelected([...all].filter(() => random(3) === 0)));
       else if (what === 7) await act(async () => { const one = [...state.lists.a, ...state.lists.b]; resize.get(one[random(one.length)])?.(20 + random(200)); });
       else await act(async () => scrollers.get(random(2) ? 'a' : 'b').layout());
     }
@@ -716,6 +879,7 @@ test('anything at any time: nothing is lost, doubled, or left where it was moved
     const why = `turn ${turn} of seed ${process.env.SEED ?? 1}`;
     assert.equal(new Set(shown).size, shown.length, `doubled, ${why}: ${shown}`);
     assert.deepEqual(shown, [...state.lists.a, ...state.lists.b], why);
+    assert.deepEqual([...shown].sort(), [...all].sort(), `lost, ${why}`);
     shown.forEach((one) => assert.deepEqual(shift(one), [0, 0], `${one} is displaced, ${why}`));
     assert.equal(rows.get(shown[0])?.look.opacity ?? 1, 1);
     assert.equal(scrollers.get('a').scrollEnabled, true, why);

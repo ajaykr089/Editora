@@ -2,6 +2,8 @@
 export interface SortableLabels {
   /** For an item without `getLabel`. */
   item: string;
+  /** For several items that are moved together. */
+  several: string;
   /** Of a handle. */
   reorder: string;
   hint: string;
@@ -20,6 +22,7 @@ export interface SortableLabels {
 
 export const LABELS: SortableLabels = {
   item: 'Item',
+  several: '{count} items',
   reorder: 'Move {item}',
   hint: 'Hold and drag to move it',
   position: '{position} of {count}',

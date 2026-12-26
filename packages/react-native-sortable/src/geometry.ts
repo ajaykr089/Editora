@@ -84,9 +84,3 @@ export function edge(at: number, from: number, length: number): number {
   if (at > from + length - zone) return Math.min(1, (at - (from + length - zone)) / zone);
   return 0;
 }
-
-export function moved<T>(items: readonly T[], from: number, to: number): T[] {
-  const next = items.slice();
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
-}

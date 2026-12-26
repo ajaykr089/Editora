@@ -7,6 +7,7 @@ Drag-and-drop lists, grids and boards for React Native and Expo.
 - Items of any size, also of different sizes; long lists draw only what is near the screen
 - Scrolls by itself when the item comes near an edge
 - Move the **columns** of a board, too
+- Move **several selected items** at once, also from different lists
 - Move items **between lists**, or drop them on an area such as a bin
 - A move can be **refused**, at once or after your server says no
 - Works with a **screen reader**, from right to left, and with reduced motion
@@ -151,6 +152,35 @@ export function Team() {
 
 Both lists get their `onChange`. To handle a move in one place, use `onMove` of the group instead. The item is drawn over the whole group while it is held, so let the group cover the area in which items are dragged.
 
+## Several items at once
+
+Give the keys of the selected items as `selected`. Dragging one of them brings the others along; dragging any other item moves only that one. How items get selected is up to you: here by a tap.
+
+```tsx
+import { useCallback, useState } from 'react';
+import { Pressable, Text } from 'react-native';
+import { SortableList, type SortableItemInfo } from '@editora/react-native-sortable';
+
+export function Photos({ start }: { start: string[] }) {
+  const [names, setNames] = useState(start);
+  const [selected, setSelected] = useState<string[]>([]);
+  const renderItem = useCallback(
+    ({ item, selected: on }: SortableItemInfo<string>) => (
+      <Pressable
+        onPress={() => setSelected((all) => (all.includes(item) ? all.filter((one) => one !== item) : [...all, item]))}
+        style={{ padding: 16, backgroundColor: on ? '#dbeafe' : 'white' }}
+      >
+        <Text>{item}</Text>
+      </Pressable>
+    ),
+    []
+  );
+  return <SortableList data={names} keyExtractor={(name) => name} selected={selected} renderItem={renderItem} getLabel={(name) => name} onChange={(next) => setNames(next)} />;
+}
+```
+
+They keep their order and end up side by side. In a group or a board, selected items may come from several lists: give the same `selected` to each list, or to the board. `move.items` has all of them with where they came from, and `canDrop` is asked about all of them together. A badge shows their number; `renderCount` draws another one.
+
 ## Refusing a move
 
 `canDrag` and `canDrop` say what is possible beforehand. To decide afterwards, return `false` from `onChange`, or a promise that gives `false` or rejects: the item goes back to where it was. If your function throws, it goes back too, and the error reaches your error handling as usual.
@@ -232,27 +262,28 @@ Takes all props of a `ScrollView`, and:
 
 | Prop | |
 | --- | --- |
-| `data`, `keyExtractor`, `renderItem` | As for a `FlatList`. `renderItem` gets `item`, `index`, and `held` for the copy under the finger |
-| `onChange(items, move)` | The new items, and the `move`: `item`, `key`, `from` and `to`, each with `list` and `index` |
+| `data`, `keyExtractor`, `renderItem` | As for a `FlatList`. `renderItem` gets `item`, `index`, `selected`, and for the copy under the finger `held` and `count` |
+| `onChange(items, move)` | The new items, and the `move`: `item`, `key` and `from` of the one under the finger, `to`, and `items` with all that were moved. `from` and `to` have a `list` and an `index` |
 | `activation` | `'longPress'` (default) or `'handle'` |
 | `delay` | How long to press, 250 ms |
 | `horizontal`, `numColumns`, `gap` | The layout |
 | `canDrag(item)`, `canDrop(move)` | What is possible |
+| `selected` | Keys of the selected items, which move together |
 | `getLabel(item)`, `title` | Names for a screen reader |
 | `id` | Of a list in a group |
 | `header`, `footer`, `empty` | Around the items, or in place of them |
 | `onEndReached` | Less than a screen is left |
 | `scrollRef` | The `ScrollView`, to scroll it yourself. `SortableBoard` and `SortableScrollView` have it as well |
-| `onDragStart`, `onDragMove`, `onDragEnd`, `labels`, `heldStyle` | For a list on its own. In a group they belong on the group |
+| `onDragStart`, `onDragMove`, `onDragEnd`, `labels`, `heldStyle`, `renderCount` | For a list on its own. In a group they belong on the group |
 
 ### SortableBoard
 
-`columns`, `onChange(columns, move)`, `onColumnMove(columns, move)`, `canDragColumn(column)`, `renderItem` (which also gets the `column`), `keyExtractor`, `renderColumnHeader`, `renderColumnFooter`, `renderEmpty`, `columnWidth` (280), `columnGap` (12), `gap` (8), `columnStyle`, `scrollProps` for the scroller around the columns, and `activation`, `delay`, `canDrag`, `canDrop`, `getLabel`, `onDragStart`, `onDragMove`, `onDragEnd`, `labels` and `heldStyle` as above.
+`columns`, `onChange(columns, move)`, `onColumnMove(columns, move)`, `canDragColumn(column)`, `renderItem` (which also gets the `column`), `keyExtractor`, `renderColumnHeader`, `renderColumnFooter`, `renderEmpty`, `columnWidth` (280), `columnGap` (12), `gap` (8), `columnStyle`, `scrollProps` for the scroller around the columns, and `activation`, `delay`, `canDrag`, `canDrop`, `getLabel`, `selected`, `onDragStart`, `onDragMove`, `onDragEnd`, `labels`, `heldStyle` and `renderCount` as above.
 
 ### SortableGroup, SortableDropArea and the rest
 
-- `SortableGroup`: `onMove(move)`, `onDragStart(item, from)`, `onDragMove(to)`, `onDragEnd(move)`, `labels`, `heldStyle`
-- `SortableDropArea`: `onDrop(item, from)`, `accepts(item, from)`, and children that may be a function of `{ over, dragging }`
+- `SortableGroup`: `onMove(move)`, `onDragStart(item, from)`, `onDragMove(to)`, `onDragEnd(move)`, `labels`, `heldStyle`, `renderCount`
+- `SortableDropArea`: `onDrop(item, from, items)`, `accepts(item, from)`, which is asked for each item, and children that may be a function of `{ over, dragging }`
 - `onDragEnd` gets the move, or `null` if the item is where it was, was refused at once, or was dropped on an area
 - `useIsDragging()`: whether something is held in the group around a component
 
@@ -261,8 +292,7 @@ Takes all props of a `ScrollView`, and:
 - On Android a shadow under the held item needs a background: `heldStyle={{ backgroundColor: 'white', borderRadius: 10, elevation: 8 }}`.
 - The copy under the finger is a new instance of your item: state inside of the item, such as an open menu, is not in it. The item itself keeps its state.
 - A drag ends without a move when the phone is turned or the app goes to the background.
-- One item is dragged at a time.
-- On Android, the first touch on a list that is still gliding may only stop it. And as there is no native code, a very quick pull on a handle can scroll the list instead while JavaScript is busy.
+- On Android, the first touch on a list that is still gliding may only stop it: Android's scrollers take that touch for themselves.
 - It is made for the new architecture, which React Native uses by default since 0.76.
 - For the web there is [`@editora/ui-sortable`](https://www.npmjs.com/package/@editora/ui-sortable).
 

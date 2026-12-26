@@ -1,6 +1,6 @@
 export { SortableBoard } from './board';
 export type { SortableBoardProps, SortableColumn } from './board';
-export type { SortableMove, SortablePlace } from './engine';
+export type { SortableMove, SortablePiece, SortablePlace } from './engine';
 export { SortableDropArea, SortableGroup, SortableScrollView, useIsDragging } from './group';
 export type { SortableDropAreaProps, SortableGroupProps } from './group';
 export type { SortableLabels } from './labels';

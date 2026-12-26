@@ -27,6 +27,8 @@ export interface SortableBoardProps<T, C extends SortableColumn<T>> extends Omit
   canDrag?: (item: T) => boolean;
   canDrop?: (move: SortableMove<T>) => boolean;
   getLabel?: (item: T) => string;
+  /** Keys of the items that are selected, in any column. Dragging one of them brings the others. */
+  selected?: readonly string[] | ReadonlySet<string>;
   activation?: 'longPress' | 'handle';
   delay?: number;
   /** Default 280. */
@@ -42,6 +44,8 @@ export interface SortableBoardProps<T, C extends SortableColumn<T>> extends Omit
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   heldStyle?: StyleProp<ViewStyle>;
+  /** Drawn over what is held if several items are moved, in place of a badge with their number. */
+  renderCount?: (count: number) => ReactNode;
   /** Of the scroller around the columns. */
   scrollProps?: Omit<ScrollViewProps, 'horizontal' | 'scrollEnabled'>;
   /** The scroller around the columns, to scroll it yourself. */
@@ -53,15 +57,15 @@ const titleOf = (column: { id: string; title?: string }): string => column.title
 
 /** Columns side by side, whose items can be dragged within and between them. */
 export function SortableBoard<T, C extends SortableColumn<T> = SortableColumn<T>>(props: SortableBoardProps<T, C>) {
-  const { columns, onChange, onColumnMove, canDragColumn, footer, style, heldStyle, columnWidth = 280, columnGap = 12, scrollProps = {}, scrollRef, children, onDragStart, onDragMove, onDragEnd, labels } = props;
+  const { columns, onChange, onColumnMove, canDragColumn, footer, style, heldStyle, renderCount, columnWidth = 280, columnGap = 12, scrollProps = {}, scrollRef, children, onDragStart, onDragMove, onDragEnd, labels } = props;
   // Two engines: this one is for the items, and the list of the columns has its own.
   const [cards] = useState(() => new Engine());
   const onMove = (move: SortableMove<T>) => {
     const next = columns.map((column) => {
-      const { from, to } = move;
-      if (column.id !== from.list && column.id !== to.list) return column;
-      const items = column.items.filter((_item, index) => column.id !== from.list || index !== from.index);
-      if (column.id === to.list) items.splice(to.index, 0, move.item);
+      const taken = new Set(move.items.filter(({ from }) => from.list === column.id).map(({ from }) => from.index));
+      if (!taken.size && column.id !== move.to.list) return column;
+      const items = column.items.filter((_item, index) => !taken.has(index));
+      if (column.id === move.to.list) items.splice(move.to.index, 0, ...move.items.map(({ item }) => item));
       return { ...column, items };
     });
     return onChange(next, move);
@@ -82,7 +86,7 @@ export function SortableBoard<T, C extends SortableColumn<T> = SortableColumn<T>
     );
   };
   return (
-    <Provide engine={cards} props={{ onMove, onDragStart, onDragMove, onDragEnd, labels }} style={[{ flex: 1 }, style]} heldStyle={heldStyle}>
+    <Provide engine={cards} props={{ onMove, onDragStart, onDragMove, onDragEnd, labels }} style={[{ flex: 1 }, style]} heldStyle={heldStyle} renderCount={renderCount}>
       <Provide props={{ labels }} inLine style={{ flex: 1 }} heldStyle={heldStyle}>
         <List<C>
           showsHorizontalScrollIndicator={false}
@@ -120,7 +124,7 @@ function useAbout<C extends SortableColumn<any>>(column: C): C {
 }
 
 function Column<T, C extends SortableColumn<T>>({ column, props, width, from }: { column: C; props: SortableBoardProps<T, C>; width: number; from?: number }) {
-  const { renderItem, renderColumnHeader, renderColumnFooter, renderEmpty, columnStyle, keyExtractor, canDrag, canDrop, getLabel, activation, delay, gap = 8 } = props;
+  const { renderItem, renderColumnHeader, renderColumnFooter, renderEmpty, columnStyle, keyExtractor, canDrag, canDrop, getLabel, selected, activation, delay, gap = 8 } = props;
   const area = useRef<View | null>(null);
   // Only a change of the column itself draws its items again.
   const latest = useRef(column);
@@ -139,6 +143,7 @@ function Column<T, C extends SortableColumn<T>>({ column, props, width, from }: 
         canDrag={canDrag}
         canDrop={canDrop}
         getLabel={getLabel}
+        selected={selected}
         activation={activation}
         delay={delay}
         gap={gap}

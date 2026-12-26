@@ -16,6 +16,8 @@ declare module 'react-native' {
   type Measure = (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void;
   export class View extends Component<any> { measure(done: Measure): void }
   export class ScrollView extends Component<any> { scrollTo(to: { x?: number; y?: number; animated?: boolean }): void; measure(done: Measure): void; getInnerViewRef?(): View | null }
+  export const Text: Native;
+  export const TextInput: Native;
   export namespace Animated {
     class ValueXY { constructor(value?: { x: number; y: number }); setValue(value: { x: number; y: number }): void; stopAnimation(): void; x: any; y: any }
     class Value { constructor(value: number); setValue(value: number): void; stopAnimation(): void }
