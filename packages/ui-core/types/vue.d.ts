@@ -640,13 +640,15 @@ declare module 'vue' {
       radius?: string | true;
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
+      shape?: 'default' | 'pill';
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm';
       state?: 'error' | 'idle' | 'loading' | 'success';
       stateText?: string | true;
       validation?: 'error' | 'none' | 'success';
       /** The selected value. With onChange/onSelect it is controlled: a pick the parent rejects is undone. */
       value?: string | true;
-      variant?: 'classic' | 'soft' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onClear?: (event: CustomEvent) => void;
       onDebouncedInput?: (event: CustomEvent) => void;
@@ -781,7 +783,10 @@ declare module 'vue' {
       name?: string | true;
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
+      shape?: 'default' | 'pill';
       value?: string | true;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       onChange?: (event: CustomEvent) => void;
     }>;
     'ui-date-picker': DefineComponent<{
@@ -813,13 +818,14 @@ declare module 'vue' {
       placeholder?: string | true;
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
-      shape?: 'default' | 'soft' | 'square';
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       showFooter?: boolean | '' | 'true' | 'false';
       size?: 'lg' | 'md' | 'sm';
       state?: 'error' | 'idle' | 'loading' | 'success';
       translations?: string | true;
       value?: string | true;
-      variant?: 'contrast' | 'default';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       weekStart?: 0 | '0' | 1 | '1' | 6 | '6';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
@@ -852,13 +858,14 @@ declare module 'vue' {
       rangeVariant?: 'single-field' | 'two-fields';
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
-      shape?: 'default' | 'soft' | 'square';
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       showFooter?: boolean | '' | 'true' | 'false';
       size?: 'lg' | 'md' | 'sm';
       state?: 'error' | 'idle' | 'loading' | 'success';
       translations?: string | true;
       value?: string | true;
-      variant?: 'contrast' | 'default';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       weekStart?: 0 | '0' | 1 | '1' | 6 | '6';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
@@ -887,14 +894,15 @@ declare module 'vue' {
       open?: boolean | '' | 'true' | 'false';
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
-      shape?: string | true;
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       showFooter?: boolean | '' | 'true' | 'false';
       size?: 'lg' | 'md' | 'sm';
       state?: string | true;
       step?: number | `${number}`;
       translations?: string | true;
       value?: string | true;
-      variant?: 'contrast' | 'default';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       weekStart?: 0 | '0' | 1 | '1' | 6 | '6';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
@@ -923,14 +931,15 @@ declare module 'vue' {
       open?: boolean | '' | 'true' | 'false';
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
-      shape?: string | true;
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       showFooter?: boolean | '' | 'true' | 'false';
       size?: 'lg' | 'md' | 'sm';
       state?: string | true;
       step?: number | `${number}`;
       translations?: string | true;
       value?: string | true;
-      variant?: 'contrast' | 'default';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       weekStart?: 0 | '0' | 1 | '1' | 6 | '6';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
@@ -1405,6 +1414,7 @@ declare module 'vue' {
       density?: 'comfortable' | 'compact' | 'default';
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      /** The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. */
       floatingLabel?: boolean | '' | 'true' | 'false';
       form?: string | true;
       headless?: boolean | '' | 'true' | 'false';
@@ -1420,7 +1430,7 @@ declare module 'vue' {
       radius?: string | true;
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
-      shape?: 'default' | 'soft' | 'square';
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm';
       spellcheck?: string | true;
       step?: number | `${number}` | string | true;
@@ -1428,7 +1438,8 @@ declare module 'vue' {
       type?: string | true;
       validation?: 'error' | 'none' | 'success';
       value?: string | true;
-      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onClear?: (event: CustomEvent) => void;
       onDebouncedInput?: (event: CustomEvent) => void;
@@ -1644,11 +1655,12 @@ declare module 'vue' {
       renderLimit?: number | `${number}`;
       required?: boolean | '' | 'true' | 'false';
       selectionIndicator?: 'check' | 'checkbox' | 'none';
-      shape?: 'default' | 'soft' | 'square';
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm';
       tone?: 'danger' | 'default' | 'info' | 'neutral' | 'success' | 'warning';
       value?: string | true;
-      variant?: 'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'flat' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
     }>;
     'ui-native-select': DefineComponent<{
@@ -1692,12 +1704,14 @@ declare module 'vue' {
       precision?: number | `${number}`;
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
+      shape?: 'default' | 'pill';
       showSteppers?: boolean | '' | 'true' | 'false';
-      size?: string | true;
+      size?: 'lg' | 'md' | 'sm';
       step?: number | `${number}` | string | true;
       /** With onValueChange the field is controlled: a committed value the parent rejects is undone. */
       value?: number | `${number}` | string | true;
-      variant?: string | true;
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'outlined' | 'soft' | 'surface' | 'underlined';
       onBeforeValueChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
       onInvalid?: (event: CustomEvent) => void;
@@ -1842,6 +1856,7 @@ declare module 'vue' {
       density?: 'comfortable' | 'compact' | 'default';
       description?: string | true;
       disabled?: boolean | '' | 'true' | 'false';
+      /** The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. */
       floatingLabel?: boolean | '' | 'true' | 'false';
       form?: string | true;
       label?: string | true;
@@ -1854,14 +1869,15 @@ declare module 'vue' {
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
       revealable?: boolean | '' | 'true' | 'false';
-      shape?: 'default' | 'soft' | 'square';
+      shape?: 'default' | 'pill' | 'soft' | 'square';
       showStrength?: boolean | '' | 'true' | 'false';
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm';
       spellcheck?: string | true;
       tone?: 'brand' | 'danger' | 'default' | 'success' | 'warning';
       validation?: 'error' | 'none' | 'success';
       value?: string | true;
-      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'elevated' | 'filled' | 'flushed' | 'minimal' | 'outlined' | 'soft' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onClear?: (event: CustomEvent) => void;
       onDebouncedInput?: (event: CustomEvent) => void;
@@ -2189,7 +2205,8 @@ declare module 'vue' {
       tone?: 'brand' | 'danger' | 'default' | 'success' | 'warning';
       validation?: 'error' | 'none' | 'success' | 'warning';
       value?: string | true;
-      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'soft' | 'solid' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'glass' | 'line' | 'minimal' | 'outline' | 'outlined' | 'soft' | 'solid' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
     }>;
@@ -2544,12 +2561,14 @@ declare module 'vue' {
       required?: boolean | '' | 'true' | 'false';
       resize?: 'both' | 'horizontal' | 'none' | 'vertical';
       rows?: number | `${number}`;
+      shape?: 'default' | 'pill';
       showCount?: boolean | '' | 'true' | 'false';
       size?: '1' | '2' | '3' | 'lg' | 'md' | 'sm';
       tone?: 'brand' | 'danger' | 'success' | 'warning';
       validation?: 'error' | 'none' | 'success';
       value?: string | true;
-      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'soft' | 'surface';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'classic' | 'contrast' | 'filled' | 'ghost' | 'outlined' | 'soft' | 'surface' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onClear?: (event: CustomEvent) => void;
       onDebouncedInput?: (event: CustomEvent) => void;
@@ -2572,7 +2591,9 @@ declare module 'vue' {
       readonly?: string | true;
       required?: string | true;
       seconds?: string | true;
+      shape?: string | true;
       value?: string | true;
+      variant?: string | true;
       onChange?: (event: CustomEvent) => void;
     }>;
     'ui-time-picker': DefineComponent<{
@@ -2594,11 +2615,13 @@ declare module 'vue' {
       readonly?: string | true;
       required?: boolean | '' | 'true' | 'false';
       seconds?: boolean | '' | 'true' | 'false';
+      shape?: 'default' | 'pill';
       step?: number | `${number}`;
       stepSeconds?: number | `${number}`;
       translations?: string | true;
       value?: string | true;
-      variant?: 'contrast' | 'default';
+      /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+      variant?: 'contrast' | 'default' | 'filled' | 'outlined' | 'soft' | 'underlined';
       onChange?: (event: CustomEvent) => void;
       onInput?: (event: CustomEvent) => void;
       onInvalid?: (event: CustomEvent) => void;

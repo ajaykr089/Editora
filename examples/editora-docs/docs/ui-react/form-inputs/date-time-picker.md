@@ -34,3 +34,7 @@ function DateTimePickerDemo() {
 
 - `format` controls 24-hour vs 12-hour time rendering.
 - `step` is the minute increment used by the time portion.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

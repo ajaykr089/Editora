@@ -23,7 +23,7 @@ const meta: Meta<typeof Combobox> = {
     noFilter: { control: 'boolean' },
     validation: { control: { type: 'radio', options: ['none', 'error', 'success'] } },
     size: { control: { type: 'radio', options: ['sm', 'md', 'lg', '1', '2', '3'] } },
-    variant: { control: { type: 'radio', options: ['classic', 'surface', 'soft'] } },
+    variant: { control: { type: 'radio', options: ['classic', 'surface', 'soft', 'outlined', 'filled', 'underlined'] } },
     radius: { control: { type: 'radio', options: ['none', 'large', 'full'] } },
     label: { control: 'text' },
     description: { control: 'text' },

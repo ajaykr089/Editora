@@ -35,6 +35,7 @@ export type InputProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange' | 'o
   autofocus?: boolean;
   disabled?: boolean;
   counter?: boolean;
+  /** The label rests in the field and moves out of the way on focus or with a value: into the border when `outlined`, to the top of the field when `filled`, `underlined` or `soft`, above it otherwise. */
   floatingLabel?: boolean;
   type?: string;
   name?: string;
@@ -48,10 +49,11 @@ export type InputProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange' | 'o
   spellCheck?: boolean;
   placeholder?: string;
   headless?: boolean;
-  variant?: 'classic' | 'surface' | 'soft' | 'outlined' | 'filled' | 'flushed' | 'minimal' | 'contrast' | 'elevated';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'classic' | 'surface' | 'soft' | 'outlined' | 'filled' | 'underlined' | 'flushed' | 'minimal' | 'contrast' | 'elevated';
   tone?: 'default' | 'brand' | 'success' | 'warning' | 'danger';
   density?: 'default' | 'compact' | 'comfortable';
-  shape?: 'default' | 'square' | 'soft';
+  shape?: 'default' | 'square' | 'soft' | 'pill';
   color?: string;
   radius?: 'none' | 'large' | 'full' | string;
   label?: string;

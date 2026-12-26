@@ -44,7 +44,8 @@ function Example() {
 | `description` | `string` | - | Helper text below the label. |
 | `emptyText` | `string` | - | Text shown when no options match the filter. |
 | `size` | `'sm' \| 'md' \| 'lg' \| '1' \| '2' \| '3'` | `'md'` | Input size. |
-| `variant` | `'classic' \| 'surface' \| 'soft'` | `'surface'` | Visual style variant. |
+| `variant` | `'classic' \| 'surface' \| 'soft' \| 'outlined' \| 'filled' \| 'underlined'` | `'surface'` | Visual style variant. See [Field looks](../field-looks.mdx). |
+| `shape` | `'default' \| 'pill'` | `'default'` | Round ends. |
 | `radius` | `'none' \| 'large' \| 'full' \| string` | - | Corner radius style. |
 | `clearable` | `boolean` | `false` | Show clear button when value is set. |
 | `disabled` | `boolean` | `false` | Disable the combobox. |
