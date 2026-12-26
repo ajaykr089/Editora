@@ -39,7 +39,7 @@ While the text is being written, say so. Give it the whole text so far each time
 | --- | --- |
 | `text` | The whole Markdown text so far. |
 | `streaming` | More text is coming. Half-written marks are finished or left out until the rest is there. |
-| `cursor` | Shown after the last word while `streaming`: `true` for `▍`, or characters of your own. |
+| `cursor` | Shown after the last word while `streaming`: `true` for `▍`, or characters of your own. Not inside code and tables. |
 | `onCopyCode(code, language)` | Puts a copy button on code. See below. |
 | `allowImage(src)` | Which pictures may load. One that may not is shown as a link. See below. |
 | `baseUrl` | The address that links and pictures such as `/files/cat.png` belong to. Without it they are left out. |
