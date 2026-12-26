@@ -198,7 +198,7 @@ export const Visits = ({ visits }: { visits: HeatmapPoint[] }) => (
 export const Training = ({ days }: { days: { date: Date; value: number }[] }) => <CalendarHeatmap title="Training" data={days} tone="success" valueSuffix=" min" />;
 ```
 
-A point of a `Heatmap` is `{ row, column, value }`. `CalendarHeatmap` has a column for each week of the last year, or of `from` to `to`; `weekStartsOn={0}` starts weeks on Sunday. Both scroll sideways when they are wider than the screen. More is a stronger color; values below zero have a color of their own (`negativeTone`), and `max` says where the color is at its strongest. A day without a value and one with zero look the same, but only the second can be selected.
+A point of a `Heatmap` is `{ row, column, value }`. `CalendarHeatmap` has a column for each week of the last year, or of `from` to `to`; `weekStartsOn={0}` starts weeks on Sunday. Both scroll sideways when they are wider than the screen. With `showValues`, cells grow until every number fits. More is a stronger color; values below zero have a color of their own (`negativeTone`), and `max` says where the color is at its strongest. A day without a value and one with zero look the same, but only the second can be selected.
 
 | Prop of both | |
 | --- | --- |

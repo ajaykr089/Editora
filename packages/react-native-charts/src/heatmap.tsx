@@ -103,7 +103,7 @@ interface GridProps extends CommonProps {
   showValues?: boolean;
   startAt: 'start' | 'end';
 }
-function Grid({ cells, rowNames, columnNames, columnCount, leastWidth, mostWidth = Infinity, rowHeight, showValues, startAt, ...props }: GridProps) {
+function Grid({ cells, rowNames, columnNames, columnCount, mostWidth = Infinity, showValues, startAt, ...props }: GridProps) {
   const { title, tone, negativeTone = 'danger', valuePrefix, valueSuffix, locale, formatValue, interactive = true, onCellSelect, renderTooltip, loading, empty, testID } = props;
   const theme = useChartTheme({ mode: props.mode, theme: props.theme });
   const size = useTextSize();
@@ -124,6 +124,10 @@ function Grid({ cells, rowNames, columnNames, columnCount, leastWidth, mostWidth
   const at = known.findIndex((cell) => idOf(cell) === chosen);
   const selected = at < 0 ? null : known[at];
 
+  // Cells grow until all numbers fit, also in large text: leaving out only the long ones would look like missing data.
+  const widest = useMemo(() => (showValues ? Math.max(0, ...known.map(({ value }) => size.width(toText(value)))) : 0), [showValues, known, toText, size.line]);
+  const leastWidth = Math.max(props.leastWidth, widest ? Math.ceil(widest) + 6 : 0);
+  const rowHeight = Math.max(props.rowHeight, widest ? size.line + 4 : 0);
   const wide = Math.min(mostWidth, Math.max(leastWidth, columnCount ? Math.floor((room - GAP * (columnCount - 1)) / columnCount) : 0));
   const width = Math.max(room, columnCount * (wide + GAP) - GAP);
   const isWide = width > room + 0.5;
@@ -199,7 +203,6 @@ function Grid({ cells, rowNames, columnNames, columnCount, leastWidth, mostWidth
       })}
       {showValues ? known.map((cell) => {
         const text = toText(cell.value);
-        if (size.width(text) > wide - 4 || rowHeight < size.line) return null;
         const { x, y } = place(cell.row, cell.column);
         return (
           <View key={idOf(cell)} pointerEvents="none" style={{ position: 'absolute', left: x, top: y, width: wide, height: rowHeight, alignItems: 'center', justifyContent: 'center' }}>

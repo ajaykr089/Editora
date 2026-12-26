@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { I18nManager, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useMotion, type Frame } from './motion';
@@ -85,8 +85,13 @@ export function Gauge({ value, min = 0, max = 100, shape = 'arc', label, size = 
   // Round ends reach beyond their arc; zones side by side leave a little room.
   const cap = wide / 2 / radius / sweep;
   const [mark, end] = target === undefined || !Number.isFinite(target) ? [] : [turned(middle, radius - wide / 2 - 2, angle(part(target))), turned(middle, radius + wide / 2 + 1, angle(part(target)))];
-  const [fits, setFits] = useState(1);
   const inner = Math.max(1, (radius - wide / 2) * 2 * (shape === 'half' ? 0.8 : 0.86));
+  // The text follows the text size of the phone, as far as it has room inside of the arc.
+  const hole = radius - wide / 2;
+  const [big, line, letters] = [size * 0.22, size < 140 ? 14 : 18, size < 140 ? 11 : 13];
+  const lines = label ? (shape !== 'half' && text.width(label) * (letters / 11) > inner ? 2 : 1) : 0;
+  const scale = Math.min(text.scale, (shape === 'half' ? hole * 0.86 + wide / 2 : hole * 1.6) / (big + line * (lines + (zone?.label ? 1 : 0))));
+  const small = { fontSize: letters * scale, lineHeight: Math.ceil(line * scale), textAlign: 'center' } as const;
 
   return (
     <View
@@ -114,14 +119,12 @@ export function Gauge({ value, min = 0, max = 100, shape = 'arc', label, size = 
       <View
         pointerEvents="none"
         style={{ position: 'absolute', left: (size - inner) / 2, width: inner, alignItems: 'center', ...(shape === 'half' ? { bottom: 0 } : { top: 0, height: size, justifyContent: 'center' }) }}
-        // Large text must not lie on the ring.
-        onLayout={({ nativeEvent }) => shape === 'half' && setFits((old) => (nativeEvent.layout.height > middle - wide ? 0.75 : old))}
       >
         {renderCenter ? renderCenter(known) : (
           <>
-            <Words theme={theme} size={text} bold adjustsFontSizeToFit style={{ fontSize: Math.round(size * 0.17 * fits), lineHeight: Math.round(size * 0.22 * fits), fontVariant: ['tabular-nums'] }}>{said}</Words>
-            {label ? <Words theme={theme} size={text} small={size < 140} muted lines={shape === 'half' ? 1 : 2} style={{ textAlign: 'center' }}>{label}</Words> : null}
-            {zone?.label ? <Words theme={theme} size={text} small={size < 140} bold>{zone.label}</Words> : null}
+            <Words theme={theme} size={text} bold adjustsFontSizeToFit allowFontScaling={false} style={{ fontSize: size * 0.17 * scale, lineHeight: Math.ceil(big * scale), fontVariant: ['tabular-nums'] }}>{said}</Words>
+            {label ? <Words theme={theme} size={text} muted lines={lines} allowFontScaling={false} style={small}>{label}</Words> : null}
+            {zone?.label ? <Words theme={theme} size={text} bold allowFontScaling={false} style={small}>{zone.label}</Words> : null}
           </>
         )}
       </View>

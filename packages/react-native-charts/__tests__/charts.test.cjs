@@ -679,6 +679,10 @@ test('a heat map: more is stronger, and nothing is empty', async () => {
   assert.equal(spoken(), 'Tue, 9: 0');
   await show(h(Heatmap, { data: [{ row: 'a', column: 'b', value: -4 }, { row: 'a', column: 'c', value: 2 }] }));
   assert.deepEqual(paths().map(({ fill, fillOpacity }) => [fill, fillOpacity]), [['#dc2626', 1], ['#257de0', 0.6]]);
+  // Every number has room, also the longest.
+  const long = Array.from({ length: 12 }, (_unused, index) => ({ row: 'a', column: `${index}`, value: index ? index : -1234567 }));
+  await show(h(Heatmap, { data: long, showValues: true, locale: 'en-US', formatValue: String }));
+  assert.ok(long.every(({ value }) => texts().includes(String(value))));
   await show(h(Heatmap, { data: [] }));
   assert.deepEqual(texts(), ['No data']);
 });
