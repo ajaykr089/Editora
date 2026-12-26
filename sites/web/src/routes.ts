@@ -21,7 +21,7 @@ export const routes: RouteDef[] = [
     // Kept from the old home page so the page's search ranking carries over.
     title: "Editora: Free Open-Source Rich Text Editor for React & JS",
     description:
-      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 58 editor plugins, 156 components, web components, typed and server-render safe.",
+      "Free, MIT-licensed rich text (WYSIWYG) editor and React UI kit: 60 editor plugins, 156 components, web components, typed and server-render safe.",
     source: "src/pages/Home.tsx",
     load: () => import("./pages/Home"),
   },
