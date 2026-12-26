@@ -141,6 +141,9 @@ export const searchIndex: SearchEntry[] = [
   ...(
     [
       ["viewer", "Shows saved rich text as native text", "html render webview"],
+      ["markdown", "Markdown and AI answers as native text", "streaming llm chat"],
+      ["composer", "The message box of a chat", "chat input mentions voice attachments"],
+      ["drafts", "Drafts and offline sending", "autosave outbox queue retry"],
       ["ai-review", "Accept or reject AI changes on the phone", "llm ollama openai"],
       ["documents", "PDF, Word and Markdown files on the phone", "docx export import share"],
       ["ui", "24 components for React Native", "button sheet date picker toast"],
