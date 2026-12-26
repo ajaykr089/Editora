@@ -250,6 +250,47 @@ html.shared .editora-content figcaption {
   background: #2563eb;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
+/* On the table the caret is in. */
+.table-line {
+  position: absolute;
+  z-index: 4;
+  width: 2px;
+  background: #2563eb;
+  pointer-events: none;
+}
+.table-handle {
+  position: absolute;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.table-handle::after {
+  content: '';
+  transform: translateX(var(--aside, 0));
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  background: #2563eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.table-handle-column::after {
+  inset: 22px 8px 2px;
+  border-radius: 10px;
+  /* Two arrows, apart. */
+  background: #2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3L4 7l4 4M16 3l4 4-4 4M5 7h14'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+.table-handle-corner::after {
+  inset: 3px 13px 23px;
+  border-radius: 50%;
+}
+.table-handle.dragging::after {
+  scale: 1.2;
+}
+.table-line[hidden],
+.table-handle[hidden],
 .image-frame[hidden],
 .image-handle[hidden] {
   display: none;
@@ -260,6 +301,26 @@ html.shared .editora-content figcaption {
   width: max-content;
   max-width: 100%;
   overflow-x: auto;
+  /* One that the web editor made higher has a gap below its last row here. */
+  height: auto !important;
+}
+/*
+ * One that the web editor made wider as a whole: its columns share the width. Only a real table does that, and one cannot
+ * scroll, so not with more columns than fit a small phone at their narrowest.
+ */
+.editora-content table:is([style^='width'], [style*=' width'], [style*=';width']):not(:has(:is(td, th):nth-child(5))) {
+  display: table;
+  /* Safari's engine lets a table be wider than its max-width. */
+  width: 100% !important;
+}
+.editora-content table:is([style^='width'], [style*=' width'], [style*=';width']) :is(td, th) {
+  overflow-wrap: anywhere;
+}
+/* All columns were given a width: each has it, whatever is in it, and the table scrolls when the screen has no room. */
+.editora-content table:has(:is(td, th)):not(:has(:is(td, th):not([style^='width'], [style*=' width'], [style*=';width']))):not(:has([style*='%'])) {
+  display: grid;
+  grid-template-columns: max-content;
+  width: max-content !important;
 }
 /* Wide enough to tap, and no wider than can be read. */
 .editora-content :is(td, th) {
@@ -268,6 +329,11 @@ html.shared .editora-content figcaption {
 }
 .editora-content :is(td, th) > p {
   margin: 0;
+}
+.editora-content :is(td, th):is([style^='width'], [style*=' width'], [style*=';width']):not([style*='%']) {
+  min-width: 48px;
+  max-width: none;
+  overflow-wrap: anywhere;
 }
 /* The first and last blocks' own margins are space the padding already gives. */
 .editora-content > :first-child {
