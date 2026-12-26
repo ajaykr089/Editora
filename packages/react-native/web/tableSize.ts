@@ -136,7 +136,8 @@ export class TableHandles {
       cell: () => HTMLTableCellElement | null;
       /** Before the table is changed: a word that is still being composed is finished. */
       begin: () => void;
-      changed: () => void;
+      /** After every `begin`, also when nothing was changed. */
+      ended: () => void;
       record: (before: string) => void;
     },
   ) {
@@ -193,11 +194,11 @@ export class TableHandles {
 
   private drag = (down: PointerEvent): void => {
     down.preventDefault();
-    this.hooks.begin();
     const cell = this.cell;
     const table = cell?.closest('table');
     const place = table && buildGrid(table).places.get(cell!);
     if (!table || !place || this.dragging) return;
+    this.hooks.begin();
     const handle = down.currentTarget as HTMLElement;
     /** From when the finger has really moved: track changes marks the finished word a moment after this. */
     let before: string | null = null;
@@ -224,7 +225,7 @@ export class TableHandles {
       handle.classList.remove('dragging');
       this.dragging = false;
       if (before !== null && this.content.innerHTML !== before) this.hooks.record(before);
-      this.hooks.changed();
+      this.hooks.ended();
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);

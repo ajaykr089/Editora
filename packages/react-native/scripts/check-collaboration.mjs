@@ -322,6 +322,10 @@ const checks = {
     await ana.page.mouse.down();
     await ana.page.mouse.move(x + 62, y + 30);
     await ben.type(' trip');
+    // A finger that rests on its way still makes one step for Undo.
+    await wait(700);
+    await ana.page.mouse.move(x + 82, y + 30);
+    await wait(700);
     await ana.page.mouse.move(x + 102, y + 30, { steps: 4 });
     await ana.page.mouse.up();
     const first = (html) => [...html.matchAll(/<tr[^>]*><td[^>]*?width: (\d+)px/g)].map(([, width]) => width);

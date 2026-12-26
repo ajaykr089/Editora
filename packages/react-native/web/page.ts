@@ -555,13 +555,14 @@ async function init(config: PageConfig): Promise<void> {
         },
         begin: () => {
           if (composing) refocus();
-          collaboration?.newStep();
+          collaboration?.dragging(true);
         },
-        changed: queueState,
-        record: (before) => {
-          report(content, before);
-          setTimeout(() => collaboration?.newStep(), 0);
+        ended: () => {
+          queueState();
+          // Once this is in the shared document.
+          setTimeout(() => collaboration?.dragging(false), 0);
         },
+        record: (before) => report(content, before),
       });
       images = new Images(content, {
         post,
