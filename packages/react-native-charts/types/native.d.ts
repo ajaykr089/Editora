@@ -47,6 +47,7 @@ declare module 'react-native' {
     function event(map: unknown[], config: { useNativeDriver: boolean; listener?: (event: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void }): unknown;
   }
   export const Platform: { OS: string };
+  export const PixelRatio: { get(): number };
   export const I18nManager: { isRTL: boolean };
   export const AccessibilityInfo: { isReduceMotionEnabled: () => Promise<boolean>; addEventListener: (name: 'reduceMotionChanged', listener: (reduced: boolean) => void) => unknown };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;

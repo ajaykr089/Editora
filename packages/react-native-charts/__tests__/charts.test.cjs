@@ -79,7 +79,7 @@ const native = {
       listener(event);
     },
   },
-  Platform: { OS: 'android' }, I18nManager: { isRTL: false },
+  Platform: { OS: 'android' }, I18nManager: { isRTL: false }, PixelRatio: { get: () => 3 },
   AccessibilityInfo: { isReduceMotionEnabled: () => Promise.resolve(phone.reduced), addEventListener: () => ({ remove() {} }) },
   useColorScheme: () => phone.scheme,
   useWindowDimensions: () => ({ width: 400, height: 800, scale: 3, fontScale: phone.fontScale }),
