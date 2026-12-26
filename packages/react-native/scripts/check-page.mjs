@@ -1257,7 +1257,7 @@ const checks = {
       data.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
       document.querySelector('.editora-content p').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     }, PNG);
-    await e.page.waitForTimeout(150);
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'imagePasted'));
     const [{ image }] = await e.messages('imagePasted');
     assert.deepEqual([image.mimeType, image.fileName, image.width, image.uri], ['image/png', 'shot.png', 1, PNG]);
     return e;
@@ -2135,6 +2135,55 @@ const checks = {
     assert.match(grid(await e.html()), /d!|!d/);
     await e.run('setColumnWidth', {});
     assert.match((await e.messages('error'))[0].message, /setColumnWidth/);
+    return e;
+  },
+  async 'steps from the width a column has, also when that is wider than the screen'(b) {
+    const e = await open(b, { html: '<table><tbody><tr><td style="width: 700px;"><p>a</p></td><td style="width: 90px;"><p>b</p></td></tr></tbody></table>' });
+    await e.cell('a');
+    await e.run('narrowColumn');
+    near(await shown(e), [676, 90]);
+    await e.run('undo');
+    await e.run('widenColumn');
+    near(await shown(e), [700, 90]);
+    return e;
+  },
+  async 'has left and right where they are seen in a table from right to left'(b) {
+    const e = await open(b, { html: `<div dir="rtl">${rows('abc', 'def')}</div>` });
+    const seen = () => e.page.evaluate(() => [...document.querySelector('.editora-content tr').cells].sort((one, two) => one.getBoundingClientRect().left - two.getBoundingClientRect().left).map(({ textContent }) => textContent.trim() || '-').join(''));
+    assert.equal(await seen(), 'cba');
+    await e.cell('b');
+    await e.run('addColumnLeft');
+    assert.equal(await seen(), 'c-ba');
+    await e.run('undo');
+    await e.cell('b');
+    await e.run('addColumnRight');
+    assert.equal(await seen(), 'cb-a');
+    await e.run('undo');
+    await e.cell('a');
+    assert.equal((await e.state()).table.canMergeRight, false);
+    await e.cell('b');
+    assert.equal((await e.state()).table.canMergeRight, true);
+    await e.run('mergeRight');
+    assert.equal(await seen(), 'cab');
+    await e.cell('c');
+    const before = (await shown(e)).at(-1);
+    await pull(e, 'column', -40);
+    near([(await shown(e)).at(-1)], [before + 40]);
+    return e;
+  },
+  async 'leaves a tap beside a handle to the text there'(b) {
+    const e = await open(b, { html: `<p>${'word '.repeat(30)}</p>${TABLE}<p>${'below '.repeat(30)}</p>` });
+    const where = () => e.page.evaluate(() => document.getSelection().focusNode.data?.slice(0, 5));
+    for (const [handle, y, text] of [['column', 4, 'word '], ['corner', 40, 'below']]) {
+      await e.cell('a');
+      const box = await e.page.locator(`.table-handle-${handle}`).boundingBox();
+      await e.page.mouse.click(box.x + 22, box.y + (handle === 'column' ? 30 : 12));
+      await e.page.waitForTimeout(60);
+      assert.equal(await where(), 'a');
+      await e.page.mouse.click(box.x + 22, box.y + y);
+      await e.page.waitForTimeout(60);
+      assert.equal(await where(), text);
+    }
     return e;
   },
   async 'keeps the widths when rows, columns and cells come and go'(b) {

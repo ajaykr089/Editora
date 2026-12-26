@@ -272,7 +272,7 @@ editor.run('insertAudio', { url: 'https://example.com/note.m4a' });
 
 ![A table with a handle on the edge of a column, and its tools in groups in the toolbar: Row, Column, Cell and Table](/img/react-native/editor-table.webp)
 
-The table button asks how many rows and columns, and inserts the table. While the caret is in a table, its tools open by themselves in two rows: **Row**, **Column**, **Cell** and **Table** above, with buttons for the cell before and the next one, and the tools of each below. **Aa** goes back to the buttons for the text, and the table button returns. **Next cell** adds a row after the last one.
+The table button asks how many rows and columns, and inserts the table. While the caret is in a table, its tools open by themselves in two rows: **Row**, **Column**, **Cell** and **Table** above, with buttons for the cell before and the next one, and the tools of each below. On a narrow screen those two buttons are in **Cell**. **Aa** goes back to the buttons for the text, and the table button returns. **Next cell** adds a row after the last one.
 
 To resize, drag the handle on the edge of the column the caret is in, or the dot on the corner for the whole table. **Narrower**, **Wider** and **Fit screen** do the same by button, and **Reset size** lets every column go by its text again. The widths are saved in the HTML the way the web editor saves them. A table wider than the screen scrolls by itself.
 
