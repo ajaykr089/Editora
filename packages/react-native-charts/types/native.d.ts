@@ -62,6 +62,8 @@ declare module 'react-native-svg' {
   export const ClipPath: Shape;
   export const Defs: Shape;
   export const G: Shape;
+  export const LinearGradient: Shape;
+  export const Stop: Shape;
   export const Path: Shape;
   export const Rect: Shape;
 }

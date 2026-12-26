@@ -59,7 +59,16 @@ export function barPath(x: number, y: number, width: number, height: number, rou
   return `M${n(x + a)} ${n(y)}H${n(x + width - b)}${arc(b, b, b)}V${n(y + height - c)}${arc(c, -c, c)}H${n(x + d)}${arc(d, -d, -d)}V${n(y + a)}${arc(a, a, -a)}Z`;
 }
 
-const turned = (center: number, radius: number, angle: number): Point => [center + Math.sin(angle) * radius, center - Math.cos(angle) * radius];
+export const turned = (center: number, radius: number, angle: number): Point => [center + Math.sin(angle) * radius, center - Math.cos(angle) * radius];
+
+/** A part of a circle, from one angle to another, in either direction. */
+export function arcPath(center: number, radius: number, start: number, end: number): string {
+  const sweep = end - start;
+  const half = turned(center, radius, start + sweep / 2);
+  const side = sweep > 0 ? 1 : 0;
+  // In two halves: one arc cannot be a full circle.
+  return `M${at(turned(center, radius, start))}A${n(radius)} ${n(radius)} 0 0 ${side} ${at(half)}A${n(radius)} ${n(radius)} 0 0 ${side} ${at(turned(center, radius, end))}`;
+}
 
 /** A part of a pie, or of a ring when `inner` is above 0. Angles go clockwise from the top. */
 export function slicePath(center: number, inner: number, outer: number, start: number, sweep: number): string {

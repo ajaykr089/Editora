@@ -1,5 +1,5 @@
 import type { DateKind } from './scale';
-import type { ChartPoint, ChartSeries, ChartTone, SeriesType } from './types';
+import type { Candle, CandlePoint, ChartPoint, ChartSeries, ChartTone, SeriesType } from './types';
 
 export interface Slot {
   key: string;
@@ -17,6 +17,8 @@ export interface SeriesModel extends Omit<ChartSeries, 'data' | 'type'> {
   order: number;
   values: (number | null)[];
   tones: (ChartTone | undefined)[];
+  /** Of a candlestick chart. */
+  candles?: (Candle | null)[];
 }
 
 export interface Model {
@@ -31,7 +33,16 @@ export interface Names {
   number: (value: number) => string;
 }
 
-const isPoint = (point: ChartPoint | number | null): point is ChartPoint => typeof point === 'object' && point !== null;
+type Raw = ChartPoint | CandlePoint | number | null;
+const isPoint = (point: Raw): point is ChartPoint | CandlePoint => typeof point === 'object' && point !== null;
+function candleOf(point: ChartPoint | CandlePoint): Candle | null {
+  if (!('close' in point)) return null;
+  const { open, high, low, close } = point;
+  const all = [open, high, low, close].map(Number);
+  if (point.close == null || !all.every(Number.isFinite)) return null;
+  // Whatever the data says, a wick reaches as far as its candle.
+  return { open: all[0], close: all[3], high: Math.max(...all), low: Math.min(...all) };
+}
 
 /**
  * Puts the points of all series into shared places. The same label (or `x`) is the same place; a label that a
@@ -42,10 +53,11 @@ export function createModel(all: readonly ChartSeries[], type: SeriesType, names
   const order: string[] = [];
   const found = all.map((series) => {
     const seen = new Map<string, number>();
-    const points = new Map<string, { value: number | null; tone?: ChartTone }>();
+    const points = new Map<string, { value: number | null; tone?: ChartTone; candle: Candle | null }>();
     let previous = -1;
     series.data.forEach((raw, index) => {
-      const point: ChartPoint = isPoint(raw) ? raw : { value: raw };
+      const point: ChartPoint | CandlePoint = isPoint(raw) ? raw : { value: raw };
+      const candle = candleOf(point);
       const isDate = point.x instanceof Date;
       const x = point.x == null ? undefined : Number(point.x);
       const hasX = x !== undefined && Number.isFinite(x);
@@ -60,8 +72,9 @@ export function createModel(all: readonly ChartSeries[], type: SeriesType, names
         order.splice(previous < 0 ? (index ? order.length : 0) : previous + 1, 0, key);
         previous = previous < 0 ? (index ? order.length - 1 : 0) : previous + 1;
       } else previous = order.indexOf(key, previous + 1) < 0 ? order.indexOf(key) : order.indexOf(key, previous + 1);
-      const value = point.value == null ? null : Number(point.value);
-      points.set(key, { value: value !== null && Number.isFinite(value) ? value : null, tone: point.tone });
+      const given = point.value ?? candle?.close;
+      const value = given == null ? null : Number(given);
+      points.set(key, { value: value !== null && Number.isFinite(value) ? value : null, tone: point.tone, candle });
     });
     return points;
   });
@@ -76,10 +89,14 @@ export function createModel(all: readonly ChartSeries[], type: SeriesType, names
     series: all.map(({ data: _data, type: own, ...series }, index) => {
       const time = times.get(series.name) ?? 0;
       times.set(series.name, time + 1);
+      const candles = (own ?? type) === 'candlestick' ? places.map(({ key }) => found[index].get(key)?.candle ?? null) : undefined;
+      const hasCandles = !!candles?.some(Boolean);
       return {
         ...series,
         key: time ? `${series.name}#${time}` : series.name,
-        type: own ?? type,
+        // Plain numbers have no candles, but a line.
+        type: candles && !hasCandles ? 'line' : own ?? type,
+        candles: hasCandles ? candles : undefined,
         order: index,
         values: places.map(({ key }) => found[index].get(key)?.value ?? null),
         tones: places.map(({ key }) => found[index].get(key)?.tone),
@@ -148,6 +165,12 @@ export function stackValues(series: readonly { values: readonly (number | null)[
     for (const end of [top, bottom] as (Stack | null)[]) if (end) end.isEnd = true;
   }
   return stacks;
+}
+
+/** Each value as its part of all at its place, in percent. Of the same size, whatever the sum is. */
+export function toPercent<T extends { values: readonly (number | null)[] }>(series: readonly T[], count: number): (T & { values: (number | null)[] })[] {
+  const sums = Array.from({ length: count }, (_unused, index) => series.reduce((sum, { values }) => sum + Math.abs(values[index] ?? 0), 0));
+  return series.map((one) => ({ ...one, values: one.values.map((value, index) => (value === null ? null : sums[index] > 0 ? (value / sums[index]) * 100 : 0)) }));
 }
 
 export interface Slice {

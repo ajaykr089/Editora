@@ -85,14 +85,14 @@ const native = {
   useWindowDimensions: () => ({ width: 400, height: 800, scale: 3, fontScale: phone.fontScale }),
 };
 const svg = { __esModule: true, default: element('svg') };
-for (const name of ['Circle', 'ClipPath', 'Defs', 'G', 'Path', 'Rect']) svg[name] = element(`svg-${name.toLowerCase()}`);
+for (const name of ['Circle', 'ClipPath', 'Defs', 'G', 'LinearGradient', 'Path', 'Rect', 'Stop']) svg[name] = element(`svg-${name.toLowerCase()}`);
 const load = Module._load;
 Module._load = function (request, ...rest) {
   if (request === 'react-native') return native;
   if (request === 'react-native-svg') return svg;
   return load.call(this, request, ...rest);
 };
-const { Chart, ChartProvider, Sparkline } = require(join(__dirname, '..'));
+const { CalendarHeatmap, Chart, ChartProvider, Gauge, Heatmap, Sparkline } = require(join(__dirname, '..'));
 
 let root;
 let errors;
@@ -595,6 +595,114 @@ test('sparklines', async () => {
   assert.equal(bars().length, 1);
 });
 
+const CANDLES = [
+  { label: 'Mon', open: 10, high: 14, low: 8, close: 12 },
+  { label: 'Tue', open: 12, high: 13, low: 5, close: 6 },
+  { label: 'Wed', open: 6, high: 6, low: 6, close: null },
+];
+test('candles: rising ones are hollow, falling ones filled, and all four numbers are told', async () => {
+  await chart({ type: 'candlestick', data: CANDLES, title: 'Share', selectedIndex: 1 });
+  const bodies = paths().filter(({ d }) => d.endsWith('Z'));
+  assert.deepEqual(bodies.map(({ fill, stroke }) => [fill, stroke]), [['#ffffff', '#15803d'], ['#dc2626', 'none']]);
+  assert.match(plot().props.accessibilityLabel, /from 5 to 14$/);
+  assert.equal(spoken(), 'Tue: Open 12, High 13, Low 5, Close 6');
+  for (const text of ['Open', 'High', 'Low', 'Close', '13']) assert.ok(texts().includes(text), text);
+  // The axis does not start at zero, as a bar would.
+  assert.ok(!texts().includes('0'));
+  // With an average over it, in the middle of each candle.
+  await chart({ series: [{ name: 'Share', type: 'candlestick', data: CANDLES }, { name: 'Average', data: [11, 9, 8].map((value, index) => ({ label: CANDLES[index].label, value })) }] });
+  assert.match(paths().find(({ stroke }) => stroke === '#f47230').d, /^M56\.67 /);
+  await chart({ type: 'candlestick', data: [1, 2, 3] });
+  assert.ok(paths().some(({ stroke, strokeWidth }) => stroke === '#257de0' && strokeWidth === 2), 'plain numbers are a line');
+});
+
+test('parts of a hundred', async () => {
+  const series = [{ name: 'A', data: [10, 1, 0] }, { name: 'B', data: [30, 1, 0] }];
+  for (const type of ['bar', 'area']) {
+    await chart({ type, series, stacked: 'percent', valueSuffix: ' kg', selectedIndex: 0 });
+    assert.deepEqual(texts().filter((text) => /^\d+%$/.test(text)).slice(0, 5), type === 'bar' ? ['100%', '75%', '50%', '25%', '0%'] : ['100%', '75%', '50%', '25%', '0%']);
+    assert.equal(spoken(), '1: A 10 kg 25%, B 30 kg 75%');
+  }
+  let selection;
+  await chart({ type: 'bar', series, stacked: 'percent', horizontal: true, onPointSelect: (point) => (selection = point) });
+  await tap(100, 10);
+  assert.deepEqual(selection.values.map(({ value, share }) => [value, share]), [[10, 0.25], [30, 0.75]]);
+});
+
+test('ranges, titles of axes, own names and fading areas', async () => {
+  const seen = [];
+  await chart({ type: 'area', data: undefined, series: [{ name: 'A', data: MONTHS, fill: 'gradient' }], referenceBands: [{ from: 20, to: 60, label: 'Good', tone: 'success' }, { to: 5 }], axisTitles: { x: 'Month', y: 'Orders' }, formatLabel: (label, x) => { seen.push(x); return label[0]; }, selectedIndex: 0 });
+  assert.deepEqual(['Good', 'Month', 'Orders', 'J', 'F', 'Jan'].filter((text) => !texts().includes(text)), []);
+  const boxes = all('svg-rect').map(({ props }) => [props.fill, props.y, Math.round(props.height)]);
+  // The axis goes up to the end of the range.
+  assert.deepEqual(boxes, [['#15803d', 10, 123], ['#5f6673', 178.66666666666666, 15]]);
+  assert.match(bars()[0].fill, /^url\(#fade-0-0\)$/);
+  assert.equal(all('svg-lineargradient').length, 1);
+  assert.deepEqual([...new Set(seen)], [undefined]);
+  const when = [];
+  await chart({ type: 'line', data: [{ x: new Date(2026, 0, 1), value: 1 }, { x: new Date(2026, 0, 2), value: 2 }], formatLabel: (_label, x) => { when.push(x); return 'day'; } });
+  assert.ok(when.every((x) => x instanceof Date) && texts().includes('day'));
+});
+
+test('a gauge says its number and its zone', async () => {
+  const zones = [{ to: 50, tone: 'success', label: 'Fine' }, { to: 80, tone: 'warning', label: 'Busy' }, { to: 100, tone: 'danger', label: 'Full' }];
+  const bar = () => all('*').find((node) => node.props?.accessibilityRole === 'progressbar').props;
+  await show(h(Gauge, { value: 62, zones, label: 'Disk', valueSuffix: '%', target: 90, animated: false }));
+  assert.deepEqual([bar().accessibilityLabel, bar().accessibilityValue.text], ['Disk', '62%, Busy']);
+  assert.deepEqual(texts(), ['62%', 'Disk', 'Busy']);
+  assert.equal(paths().filter(({ stroke }) => stroke === '#b45309').length, 2, 'the zone and the value');
+  await show(h(Gauge, { value: null, label: 'Disk', animated: false }));
+  assert.deepEqual(texts(), ['–', 'Disk']);
+  assert.equal(paths().length, 1);
+  // Beyond its end it is full, and says so.
+  await show(h(Gauge, { value: 250, shape: 'ring', animated: false }));
+  assert.equal(bar().accessibilityValue.text, '250');
+  assert.match(paths()[1].d, /^M80 9A71 71 0 0 1 80 151A71 71 0 0 1 80 9$/);
+});
+
+test('a heat map: more is stronger, and nothing is empty', async () => {
+  let cell;
+  const data = [{ row: 'Mon', column: '9', value: 1 }, { row: 'Mon', column: '10', value: 5 }, { row: 'Tue', column: '9', value: 0 }, { row: 'Tue', column: '9', value: null }, { row: 'Wed', column: '10', value: 10 }];
+  await show(h(Heatmap, { data, title: 'Visits', rows: ['Mon', 'Tue', 'Wed', 'Thu'], showValues: true, testID: 'c', onCellSelect: (one) => (cell = one) }));
+  assert.equal(plot().props.accessibilityLabel, 'Visits. 4 values from 0 to 10');
+  assert.deepEqual(paths().map(({ fill, fillOpacity }) => [fill, fillOpacity]).sort((a, b) => a[1] - b[1]), [['#257de0', 0.2], ['#257de0', 0.6], ['#e7e8eb', 1], ['#257de0', 1]]);
+  await tap(300, 100);
+  assert.deepEqual(cell, { row: 'Wed', column: '10', value: 10 });
+  assert.equal(spoken(), 'Wed, 10: 10');
+  await tap(300, 100);
+  assert.equal(cell, null);
+  // An empty cell is no value.
+  await tap(300, 130);
+  assert.equal(cell, null);
+  await step('increment');
+  await step('increment');
+  assert.equal(spoken(), 'Tue, 9: 0');
+  await show(h(Heatmap, { data: [{ row: 'a', column: 'b', value: -4 }, { row: 'a', column: 'c', value: 2 }] }));
+  assert.deepEqual(paths().map(({ fill, fillOpacity }) => [fill, fillOpacity]), [['#dc2626', 1], ['#257de0', 0.6]]);
+  await show(h(Heatmap, { data: [] }));
+  assert.deepEqual(texts(), ['No data']);
+});
+
+test('a calendar has a column for each week, and starts at its end', async () => {
+  const data = Array.from({ length: 365 }, (_unused, index) => ({ date: new Date(2025, 0, 1 + index, 23, 30), value: index % 9 }));
+  await show(h(CalendarHeatmap, { data, locale: 'en-US', testID: 'c' }));
+  await act(async () => undefined);
+  // 53 weeks of 17 pixels.
+  const wide = 53 * 17 - 3;
+  assert.equal(surface().width ?? flat(surface().style).width, wide);
+  assert.deepEqual(scrolled.length ? [] : [document.querySelector('scroll').props.contentOffset], scrolled.length ? [] : [{ x: wide - 340, y: 0 }]);
+  assert.deepEqual(texts().slice(0, 4), ['Mon', 'Wed', 'Fri', 'Sun']);
+  assert.deepEqual(texts().filter((text) => /^[A-Z][a-z]{2}$/.test(text)).slice(4), ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  await step('decrement');
+  assert.equal(spoken(), 'Dec 31, 2025: 4');
+  // January 1st, 2025 was a Wednesday.
+  await tap(5, 18 + 2 * 17 + 4);
+  assert.equal(spoken(), 'Jan 1, 2025: 0');
+  await show(h(CalendarHeatmap, { data: [{ date: new Date('no'), value: 1 }, { date: new Date(2026, 2, 29), value: 2 }, { date: new Date(2026, 2, 29, 5), value: 3 }], from: new Date(2026, 2, 1), weekStartsOn: 0, locale: 'en-US' }));
+  await step('increment');
+  assert.equal(spoken(), 'Mar 29, 2026: 5');
+});
+
 test('any data with any settings gives a drawing without wrong numbers', async () => {
   let state = Number(process.env.SEED ?? 7);
   const random = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -608,15 +716,17 @@ test('any data with any settings gives a drawing without wrong numbers', async (
     phone.fontScale = one([1, 2]);
     native.I18nManager.isRTL = random() < 0.3;
     native.Platform.OS = one(['ios', 'android']);
-    const type = one(['line', 'area', 'bar', 'step', 'scatter', 'pie', 'donut', 'radar']);
-    const series = Array.from({ length: Math.floor(random() * 4) }, (_unused, index) => ({ name: one(['a', 'b', `s${index}`]), type: random() < 0.3 ? one(['line', 'area', 'bar', 'scatter', 'step']) : undefined, data: Array.from({ length: one([0, 1, 2, 5, 40]) }, (_no, at) => point(style)(at)) }));
+    const type = one(['line', 'area', 'bar', 'step', 'scatter', 'pie', 'donut', 'radar', 'candlestick', 'candlestick']);
+    const candle = (index) => ({ label: String(index), open: value(), high: value(), low: value(), close: value(), ...(random() < 0.1 ? { tone: 'info' } : null) });
+    const series = Array.from({ length: Math.floor(random() * 4) }, (_unused, index) => ({ name: one(['a', 'b', `s${index}`]), type: random() < 0.3 ? one(['line', 'area', 'bar', 'scatter', 'step', 'candlestick']) : undefined, fill: one([undefined, 'gradient', false]), data: Array.from({ length: one([0, 1, 2, 5, 40]) }, (_no, at) => (type === 'candlestick' && random() < 0.9 ? candle(at) : point(style)(at))) }));
     const props = {
-      key: random() < 0.3 ? 'same' : turn, type, series, stacked: random() < 0.4, horizontal: random() < 0.2, curve: one(['linear', 'smooth']), showValues: random() < 0.5, showTable: random() < 0.2, showSummary: random() < 0.3, pointWidth: one([undefined, 30, 200]),
+      key: random() < 0.3 ? 'same' : turn, type, series, stacked: one([false, false, true, 'percent']), referenceBands: random() < 0.2 ? [{ from: 2, to: one([undefined, 1, 30]), label: 'Range' }] : undefined, axisTitles: random() < 0.2 ? { x: 'x', y: 'y' } : undefined, formatLabel: random() < 0.2 ? (label) => label.slice(0, 2) : undefined, horizontal: random() < 0.2, curve: one(['linear', 'smooth']), showValues: random() < 0.5, showTable: random() < 0.2, showSummary: random() < 0.3, pointWidth: one([undefined, 30, 200]),
       height: one([undefined, 60, 300]), domain: one([undefined, undefined, { min: 0 }, { max: 5 }, { min: 3, max: 3 }, { min: -10, max: 10 }]), referenceLines: random() < 0.2 ? [{ value: 12, label: 'Goal' }] : undefined, axis: one(['both', 'x', 'y', 'none']), selectedIndex: one([undefined, undefined, 0, 3]), startAt: one(['start', 'end']), zoomable: random() < 0.4,
     };
-    const why = `turn ${turn} of seed ${process.env.SEED ?? 7}: ${JSON.stringify(props)}`;
+    const basic = `turn ${turn} of seed ${process.env.SEED ?? 7}: ${JSON.stringify(props)}`;
+    const why = basic;
     await chart(props);
-    const check = () => {
+    const check = (why = basic) => {
       for (const node of all('*')) {
         if (!node.props) continue;
         for (const [name, prop] of Object.entries(node.props)) if (['string', 'number'].includes(typeof prop) && !name.startsWith('accessibility')) assert.doesNotMatch(String(prop), /NaN|Infinity|undefined/, `${name} ${why}`);
@@ -639,6 +749,21 @@ test('any data with any settings gives a drawing without wrong numbers', async (
       if (zoom && !zoom.props.disabled) await act(async () => zoom.props.onPress());
       if (random() < 0.5) await paint();
       check();
+    }
+    if (turn % 4 === 0) {
+      const gauge = { value: value(), min: one([0, -50, 7]), max: one([100, 7, 0]), shape: one(['ring', 'arc', 'half']), size: one([20, 160]), thickness: one([undefined, 1, 500]), target: one([undefined, 50, NaN]), zones: one([undefined, [{ to: 50, tone: 'success' }, { to: 20, tone: 'danger', label: 'x' }]]), animated: random() < 0.5 };
+      await show(h(Gauge, gauge));
+      check(`gauge ${JSON.stringify(gauge)}`);
+      const heat = { data: Array.from({ length: one([0, 1, 40]) }, (_no, at) => ({ row: one(['a', 'b', 'c']), column: String(at % one([1, 3, 40])), value: value(), date: new Date(2026, at % 14, at) })), max: one([undefined, 0, 5]), columnWidth: one([undefined, 0, 90]), rowHeight: one([undefined, 1]), showValues: random() < 0.5, testID: 'c' };
+      for (const type of [Heatmap, CalendarHeatmap]) {
+        await show(h(type, heat));
+        if (plot()) {
+          await step('increment');
+          await step('decrement');
+          await tap(random() * 300, random() * 100);
+        }
+        check(`heat map ${JSON.stringify(heat)}`);
+      }
     }
   }
 });

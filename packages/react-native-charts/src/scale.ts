@@ -70,13 +70,15 @@ function attempt<T>(run: () => T): T | undefined {
   }
 }
 
-export type DateKind = 'time' | 'day' | 'full' | 'month' | 'year';
+export type DateKind = 'time' | 'day' | 'full' | 'month' | 'year' | 'monthOnly' | 'weekday';
 const DATES: Record<DateKind, Intl.DateTimeFormatOptions> = {
   time: { hour: 'numeric', minute: '2-digit' },
   day: { month: 'short', day: 'numeric' },
   full: { month: 'short', day: 'numeric', year: 'numeric' },
   month: { month: 'short', year: 'numeric' },
   year: { year: 'numeric' },
+  monthOnly: { month: 'short' },
+  weekday: { weekday: 'short' },
 };
 
 export interface Formatting {

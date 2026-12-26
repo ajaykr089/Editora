@@ -21,9 +21,28 @@ export function Words({ theme, size, muted, bold, small = true, lines = 1, style
   );
 }
 
-export type Key = 'line' | 'dashed' | 'box' | 'dot';
+/** The frame of a chart, with its title. */
+export function Card({ title, subtitle, theme, size, isPlain, style, end, children }: PartProps & { title?: string; subtitle?: string; isPlain: boolean; style?: unknown; end?: ReactNode; children?: ReactNode }) {
+  return (
+    <View style={[{ gap: 12 }, isPlain ? null : { padding: 16, borderWidth: 1, borderColor: theme.border, borderRadius: theme.radius, backgroundColor: theme.background }, style]}>
+      {title || subtitle ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            {title ? <Words theme={theme} size={size} bold lines={0} accessibilityRole="header" style={{ fontSize: 17, lineHeight: 23 }}>{title}</Words> : null}
+            {subtitle ? <Words theme={theme} size={size} small={false} muted lines={0}>{subtitle}</Words> : null}
+          </View>
+          {end}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+export type Key = 'line' | 'dashed' | 'box' | 'dot' | 'candle';
 /** The mark beside a name: as the series looks in the chart. */
-export function Mark({ kind, color }: { kind: Key; color: string }) {
+export function Mark({ kind, color, other }: { kind: Key; color: string; other?: string }) {
+  if (kind === 'candle') return <View style={{ flexDirection: 'row', gap: 2 }}><View style={{ width: 6, height: 10, borderRadius: 1, borderWidth: 1.5, borderColor: color }} /><View style={{ width: 6, height: 10, borderRadius: 1, backgroundColor: other ?? color }} /></View>;
   if (kind === 'line') return <View style={{ width: 12, height: 3, borderRadius: 2, backgroundColor: color }} />;
   if (kind === 'dashed') return <View style={{ width: 12, height: 3, flexDirection: 'row', justifyContent: 'space-between' }}>{[0, 1].map((one) => <View key={one} style={{ width: 5, borderRadius: 2, backgroundColor: color }} />)}</View>;
   return <View style={{ width: 10, height: 10, borderRadius: kind === 'dot' ? 5 : 3, backgroundColor: color }} />;
@@ -48,6 +67,8 @@ export interface LegendItem {
   name: string;
   color: string;
   mark: Key;
+  /** Of candles that fall. */
+  other?: string;
   /** Behind the name: the value and share of a slice. */
   note?: string;
   isOff?: boolean;
@@ -56,7 +77,7 @@ export interface LegendItem {
 export function Legend({ items, onPress, isSwitch, theme, size }: PartProps & { items: LegendItem[]; onPress?: (key: string) => void; isSwitch: boolean }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2 }}>
-      {items.map(({ key, name, color, mark, note, isOff, isSelected }) => (
+      {items.map(({ key, name, color, mark, other, note, isOff, isSelected }) => (
         <Pressable
           key={key}
           disabled={!onPress}
@@ -67,7 +88,7 @@ export function Legend({ items, onPress, isSwitch, theme, size }: PartProps & { 
           accessibilityState={!onPress ? undefined : isSwitch ? { checked: !isOff } : { selected: !!isSelected }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, maxWidth: '100%', opacity: isOff ? 0.45 : 1 }}
         >
-          <Mark kind={mark} color={color} />
+          <Mark kind={mark} color={color} other={other} />
           <Words theme={theme} size={size} small={false} bold={isSelected} muted={!isSelected} style={{ flexShrink: 1, textDecorationLine: isOff ? 'line-through' : 'none' }}>{name}</Words>
           {note ? <Words theme={theme} size={size} small={false}>{note}</Words> : null}
         </Pressable>

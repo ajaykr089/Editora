@@ -19,6 +19,11 @@ export interface ChartLabels {
   /** The buttons of a chart with `zoomable`. */
   zoomIn: string;
   zoomOut: string;
+  /** Of a candlestick chart. */
+  open: string;
+  high: string;
+  low: string;
+  close: string;
 }
 export const LABELS: ChartLabels = {
   summary: '{name}: {count} values from {low} to {high}',
@@ -35,5 +40,9 @@ export const LABELS: ChartLabels = {
   point: 'Label',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
+  open: 'Open',
+  high: 'High',
+  low: 'Low',
+  close: 'Close',
 };
 export const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, name) => String(values[name] ?? all));
