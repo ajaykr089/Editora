@@ -1,5 +1,19 @@
 # @editora/pdf
 
+## 0.4.0
+
+### Minor Changes
+
+- 5fe2678: PDFs hold Arabic, Hebrew, Hindi, Thai and other scripts as they should be read. Right-to-left text runs from the right, with lists, quotes and tables mirrored; the new `dir` option sets the direction when the first letter of a paragraph does not tell it. With the `harfbuzzjs` package passed as `fonts.shaper`, letters join and combine by the rules of the font. Thai, Lao, Burmese and Khmer lines break between words. Letters the code font lacks are written in the body font instead of "?".
+- 2eeb4e1: New `pause` option for writing long documents: it is called between blocks and pages, and may return a promise, so that the page can draw and answer clicks in the meantime. Throwing in it stops the work. PDF files are also finished faster.
+
+### Patch Changes
+
+- Updated dependencies [81689d0]
+- Updated dependencies [2eeb4e1]
+  - @editora/rich-text-convert@0.3.1
+  - @editora/docx@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

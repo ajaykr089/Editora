@@ -1,5 +1,25 @@
 # Change Log
 
+## 1.9.0
+
+### Minor Changes
+
+- 727fdec: New: a link checker. `LinkCheckerPlugin` (toolbar item `linkChecker`) opens a panel that lists links that do not work, marks them in the text and helps fix them. With an endpoint on your server, which `@editora/link-checker/server` provides, it also finds pages that are gone or have moved.
+- f59805a: React: paragraphs, headings, lists and tables pasted with their formatting go between the paragraphs of the document, as in the web component. They went inside the paragraph or heading the caret was in, and left empty paragraphs around them. Rejecting such a paste with track changes on brings the text back as it was. Core exports `insertHTMLAtCaret`, which both editors now use.
+- 1a809ce: New: a table of contents. `TocPlugin` (toolbar item `toc`) inserts a list of links to the headings, which keeps up with them as they are edited. Choose its title, how deep it goes and whether it is numbered. While changes are tracked, adding the list is one suggestion and its updates are none.
+
+### Patch Changes
+
+- b202bfd: A heading, list or bold chosen on an empty line stays there. In an empty document the heading was taken away again at once, and in Safari, with track changes on, Bold locked the document. On an empty line below other text, the caret jumped to the text above.
+- ae9c9fc: A document that is only a table, a picture or a horizontal line opens as it is. It was put in a paragraph, which left an empty line above it and one below, and they were saved.
+- f91df28: Paragraphs pasted in front of a heading, with their formatting, leave it a heading. It turned into a paragraph, and so did not come back as a heading when a tracked paste was rejected. A paragraph with an alignment keeps it, and a heading keeps its `id`.
+- d44d573: After a list is pasted with its formatting, typing goes on at the end of the list; after a table, on the line below it. The text could end up outside every paragraph. One paragraph pasted into an empty web component is a paragraph.
+
+  Track changes: rejecting text that was typed or pasted on an empty line leaves the line. A table, or a list or heading in the place of an empty line, is tracked as a block and goes away whole when it is rejected; parts of it stayed behind.
+
+- 2900b6a: Screen readers say that a read-only text is read-only: it was called disabled. An editor that started read-only and was unlocked is no longer called disabled, and is not locked again when `disabled` is taken away.
+- d91d5cf: Safari: the first text typed into an empty editor goes into a paragraph. It was put in front of an empty one ("Hi<p><br></p>"), and Enter then put a paragraph inside a paragraph. Text composed with an input method, such as Japanese, starts in a paragraph too.
+
 ## 1.8.0
 
 ### Minor Changes

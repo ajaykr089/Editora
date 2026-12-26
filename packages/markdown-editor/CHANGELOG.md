@@ -1,5 +1,58 @@
 # @editora/markdown-editor
 
+## 0.3.0
+
+### Minor Changes
+
+- 29dcf8b: The rich-text surface keeps footnotes and math. Footnote references and notes, and formulas when `renderMath` is set, used to be rewritten as plain text by the first edit; now notes are edited in place, formulas are shown typeset, and both are written back as they were.
+
+  Code blocks and formulas wider than the preview can be scrolled from the keyboard in every browser.
+
+  Typing in a very long document is faster: words are counted when the typing pauses, and the preview builds more quickly and gets in the way less often.
+
+### Patch Changes
+
+- Updated dependencies [7a0a8ce]
+- Updated dependencies [71f05d5]
+- Updated dependencies [03a0207]
+- Updated dependencies [5642008]
+- Updated dependencies [b202bfd]
+- Updated dependencies [8b132a8]
+- Updated dependencies [e40e451]
+- Updated dependencies [98fa9be]
+- Updated dependencies [727fdec]
+- Updated dependencies [685c45c]
+- Updated dependencies [84e661d]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [8bd136b]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [5fe2678]
+- Updated dependencies [0763e10]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [7953676]
+- Updated dependencies [f9bcc22]
+- Updated dependencies [1a809ce]
+- Updated dependencies [43e023c]
+- Updated dependencies [0578d30]
+- Updated dependencies [c309962]
+- Updated dependencies [e3fd473]
+- Updated dependencies [b2fbb35]
+- Updated dependencies [d0b2bee]
+- Updated dependencies [902b606]
+- Updated dependencies [46077ae]
+- Updated dependencies [17704f7]
+- Updated dependencies [882a30d]
+- Updated dependencies [1ca2eb0]
+- Updated dependencies [74ce1f3]
+- Updated dependencies [911bc62]
+- Updated dependencies [709aae1]
+  - @editora/plugins@1.11.0
+  - @editora/core@1.9.0
+  - @editora/react@1.5.1
+
 ## 0.2.7
 
 ### Patch Changes

@@ -1,5 +1,53 @@
 # Change Log
 
+## 1.5.1
+
+### Patch Changes
+
+- b202bfd: A heading, list or bold chosen on an empty line stays there. In an empty document the heading was taken away again at once, and in Safari, with track changes on, Bold locked the document. On an empty line below other text, the caret jumped to the text above.
+- 0763e10: Text composed with an input method, such as Japanese, is no longer doubled in the React editor. It happened in Chrome when the document held something the sanitizer changes, because the content was rewritten while the text was still being composed. It is now sanitized when the composition ends; `onChange` gets sanitized HTML throughout.
+- f59805a: React: paragraphs, headings, lists and tables pasted with their formatting go between the paragraphs of the document, as in the web component. They went inside the paragraph or heading the caret was in, and left empty paragraphs around them. Rejecting such a paste with track changes on brings the text back as it was. Core exports `insertHTMLAtCaret`, which both editors now use.
+- 2900b6a: Screen readers say that a read-only text is read-only: it was called disabled. An editor that started read-only and was unlocked is no longer called disabled, and is not locked again when `disabled` is taken away.
+- d91d5cf: Safari: the first text typed into an empty editor goes into a paragraph. It was put in front of an empty one ("Hi<p><br></p>"), and Enter then put a paragraph inside a paragraph. Text composed with an input method, such as Japanese, starts in a paragraph too.
+- 709aae1: Undo and redo keys stay in the editor when there is nothing left to undo or redo. They went on to the browser's own undo, and in Firefox the caret was lost: typing did nothing until the next click.
+- Updated dependencies [7a0a8ce]
+- Updated dependencies [71f05d5]
+- Updated dependencies [03a0207]
+- Updated dependencies [5642008]
+- Updated dependencies [b202bfd]
+- Updated dependencies [8b132a8]
+- Updated dependencies [e40e451]
+- Updated dependencies [98fa9be]
+- Updated dependencies [727fdec]
+- Updated dependencies [685c45c]
+- Updated dependencies [84e661d]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [8bd136b]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [5fe2678]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [7953676]
+- Updated dependencies [f9bcc22]
+- Updated dependencies [1a809ce]
+- Updated dependencies [43e023c]
+- Updated dependencies [0578d30]
+- Updated dependencies [c309962]
+- Updated dependencies [e3fd473]
+- Updated dependencies [b2fbb35]
+- Updated dependencies [d0b2bee]
+- Updated dependencies [902b606]
+- Updated dependencies [46077ae]
+- Updated dependencies [17704f7]
+- Updated dependencies [882a30d]
+- Updated dependencies [1ca2eb0]
+- Updated dependencies [74ce1f3]
+- Updated dependencies [911bc62]
+  - @editora/plugins@1.11.0
+  - @editora/core@1.9.0
+
 ## 1.5.0
 
 ### Minor Changes

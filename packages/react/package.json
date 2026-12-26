@@ -1,6 +1,6 @@
 {
   "name": "@editora/react",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "React rich text editor (WYSIWYG) with 30+ plugins, an accessible toolbar and TypeScript types. Free and open source, for React 16.8 and newer.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -59,8 +59,8 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0",
-    "@editora/plugins": "^1.10.0",
+    "@editora/core": "^1.9.0",
+    "@editora/plugins": "^1.11.0",
     "@editora/themes": "^1.2.0",
     "react": ">=16.8 <21",
     "react-dom": ">=16.8 <21"
@@ -77,7 +77,7 @@
     "@editora/light-code-editor": "^1.2.5"
   },
   "devDependencies": {
-    "@editora/core": "^1.8.0",
+    "@editora/core": "^1.9.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "typescript": "^5.0.0",
