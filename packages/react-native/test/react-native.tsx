@@ -1,11 +1,23 @@
 // Stands in for react-native, which this repo does not install: enough of it to press the bars' buttons.
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 
 type Props = Record<string, any> & { children?: ReactNode };
 const flat = (style: any): any => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
 
-export const View = ({ children, testID, accessibilityLabel }: Props) => <div data-testid={testID} aria-label={accessibilityLabel}>{children}</div>;
-export const ScrollView = ({ children }: Props) => <div>{children}</div>;
+/** What a bar measures: its own width, and that of what scrolls in it. Nothing is measured while the screen has no width. */
+export const measured = { screen: 0, content: 0, button: 45 };
+export const View = ({ children, testID, accessibilityLabel, onLayout, style }: Props) => {
+  useEffect(() => {
+    if (measured.screen) onLayout?.({ nativeEvent: { layout: { width: style ? measured.screen : measured.button, height: 48 } } });
+  }, []);
+  return <div data-testid={testID} aria-label={accessibilityLabel}>{children}</div>;
+};
+export const ScrollView = ({ children, onContentSizeChange }: Props) => {
+  useEffect(() => {
+    if (measured.screen) onContentSizeChange?.(measured.content, 44);
+  }, []);
+  return <div>{children}</div>;
+};
 export const Text = ({ children }: Props) => <span>{children}</span>;
 export const Image = ({ source, style }: Props) => <img alt="" src={source.uri} data-tint={flat(style).tintColor} />;
 export const Pressable = ({ children, onPress, disabled, accessibilityLabel, accessibilityState }: Props) => (

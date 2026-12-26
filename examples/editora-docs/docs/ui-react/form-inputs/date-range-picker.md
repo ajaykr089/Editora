@@ -33,3 +33,7 @@ function DateRangePickerDemo() {
 
 - `value` is a serialized range string consumed by the custom element.
 - Use `nameStart` and `nameEnd` when your form needs distinct field names.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

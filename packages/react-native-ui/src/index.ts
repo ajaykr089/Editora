@@ -3,6 +3,7 @@ export { createTheme, toNavigationTheme, type Mode, type Theme, type ThemeColors
 export { Text, Heading, type HeadingProps, type TextProps } from './Text';
 export { Button, IconButton, type ButtonProps, type ButtonSize, type ButtonVariant, type IconButtonProps } from './Button';
 export { TextField, type FieldProps, type TextFieldProps } from './Field';
+export type { FieldLook } from './frame';
 export { Checkbox, RadioGroup, SegmentedControl, Switch, type CheckboxProps, type Option, type RadioGroupProps, type SegmentedControlProps, type SwitchProps } from './choices';
 export { Alert, Avatar, Badge, Card, ListItem, Progress, Separator, Skeleton, type AlertProps, type AvatarProps, type BadgeProps, type CardProps, type ListItemProps, type ProgressProps, type SkeletonProps } from './display';
 export { Dialog, Menu, Select, Sheet, type DialogAction, type DialogProps, type MenuItem, type MenuProps, type SelectProps, type SheetProps } from './overlays';

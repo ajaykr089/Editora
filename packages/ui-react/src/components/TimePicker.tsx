@@ -45,7 +45,9 @@ export type TimePickerProps = Omit<React.HTMLAttributes<HTMLElement>, 'onChange'
   error?: string;
   locale?: string;
   translations?: Record<string, string> | string;
-  variant?: 'default' | 'contrast';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'outlined' | 'filled' | 'underlined' | 'soft' | 'contrast';
+  shape?: 'default' | 'pill';
   onInput?: (detail: TimePickerDetail) => void;
   onChange?: (detail: TimePickerDetail) => void;
   onValueChange?: (value: string | null) => void;
@@ -79,6 +81,7 @@ export const TimePicker = React.forwardRef<HTMLElement, TimePickerProps>(functio
     error,
     locale,
     translations,
+    shape,
     variant,
     onInput,
     onChange,
@@ -150,6 +153,7 @@ export const TimePicker = React.forwardRef<HTMLElement, TimePickerProps>(functio
     syncStringAttribute(el, 'locale', locale ?? null);
     syncStringAttribute(el, 'translations', serializeTranslations(translations));
     syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);
+    syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
   }, [
     value,
     defaultValue,
@@ -174,6 +178,7 @@ export const TimePicker = React.forwardRef<HTMLElement, TimePickerProps>(functio
     error,
     locale,
     translations,
+    shape,
     variant
   ]);
 

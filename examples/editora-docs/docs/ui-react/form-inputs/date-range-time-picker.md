@@ -26,3 +26,7 @@ function DateRangeTimePickerDemo() {
 ## Key Props
 
 `value`, `defaultValue`, `open`, `defaultOpen`, `min`, `max`, `locale`, `translations`, `weekStart`, `size`, `bare`, `variant`, `step`, `autoNormalize`, `allowPartial`, `disabled`, `readOnly`, `required`, `name`, `closeOnSelect`, `clearable`, `mode`, `showFooter`, `label`, `hint`, `error`, `onInput`, `onChange`, `onValueChange`, `onOpen`, `onClose`, `onInvalid`
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

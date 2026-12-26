@@ -12,6 +12,8 @@ const pixels = (value: string): number | null => {
   return number ? Number(number) * (unit === 'pt' ? 4 / 3 : 1) : null;
 };
 
+export const isRtl = (table: HTMLTableElement): boolean => getComputedStyle(table).direction === 'rtl';
+
 /** The widths that were set, by column. null for a column that is as wide as its text needs. */
 export function givenWidths(table: HTMLTableElement): Array<number | null> {
   const { places, width } = buildGrid(table);
@@ -34,7 +36,7 @@ export function sizeState(table: HTMLTableElement, column: number): { columnWidt
 /** How wide the columns are on the screen. Rounded up: a word that only just fits must not break when that becomes the width. */
 function shownWidths(table: HTMLTableElement): number[] {
   const { places, width } = buildGrid(table);
-  const rtl = getComputedStyle(table).direction === 'rtl';
+  const rtl = isRtl(table);
   const edges: Array<number | undefined> = [];
   places.forEach(({ col, colSpan }, cell) => {
     const { left, right } = cell.getBoundingClientRect();
@@ -86,7 +88,9 @@ const roomFor = (table: HTMLTableElement): number => {
 const within = (width: number, most: number): number => Math.round(Math.min(Math.max(width, NARROWEST), Math.max(most, NARROWEST)));
 
 function setColumn(table: HTMLTableElement, column: number, width: number, start = shownWidths(table)): void {
-  setWidths(table, start.map((each, col) => (col === column ? within(width, roomFor(table)) : Math.max(each, NARROWEST))));
+  // One that is wider than the screen, from the web editor, does not jump to the width of the screen.
+  const most = Math.max(roomFor(table), start[column]);
+  setWidths(table, start.map((each, col) => (col === column ? within(width, most) : Math.max(each, NARROWEST))));
 }
 
 function scaleTo(table: HTMLTableElement, width: number, start = shownWidths(table), whole = false): void {
@@ -168,7 +172,7 @@ export class TableHandles {
     [this.line, this.column, this.corner].forEach((element) => (element.hidden = !table));
     if (!cell || !table) return;
     const whole = table.getBoundingClientRect();
-    const rtl = getComputedStyle(table).direction === 'rtl';
+    const rtl = isRtl(table);
     const { left, right } = cell.getBoundingClientRect();
     const edge = rtl ? left : right;
     const screen = document.documentElement.clientWidth;
@@ -205,7 +209,7 @@ export class TableHandles {
     const start = shownWidths(table);
     const total = start.reduce((sum, each) => sum + each, 0);
     const column = place.col + place.colSpan - 1;
-    const side = getComputedStyle(table).direction === 'rtl' ? -1 : 1;
+    const side = isRtl(table) ? -1 : 1;
     this.dragging = true;
     handle.setPointerCapture(down.pointerId);
     handle.classList.add('dragging');
@@ -218,17 +222,32 @@ export class TableHandles {
       else scaleTo(table, Math.min(Math.max(total + by, NARROWEST * start.length), Math.max(roomFor(table), total)), start, true);
       this.draw();
     };
-    const end = () => {
+    const end = (event: PointerEvent) => {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', end);
       handle.removeEventListener('pointercancel', end);
       handle.classList.remove('dragging');
       this.dragging = false;
       if (before !== null && this.content.innerHTML !== before) this.hooks.record(before);
+      else if (event.type === 'pointerup' && before === null) this.tapThrough(handle, event);
       this.hooks.ended();
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
   };
+
+  /** A tap beside what is seen of a handle was for the text there. */
+  private tapThrough(handle: HTMLElement, { clientX, clientY }: PointerEvent): void {
+    const { left, top } = handle.getBoundingClientRect();
+    const aside = parseFloat(handle.style.getPropertyValue('--aside')) || 0;
+    const [x, y] = [clientX - left - aside - REACH / 2, clientY - top];
+    const isOnIt = handle === this.column ? Math.abs(x) <= 18 && y >= 18 : Math.abs(x) <= 14 && y <= 26;
+    if (isOnIt) return;
+    const handles = [this.column, this.corner];
+    handles.forEach((element) => (element.style.pointerEvents = 'none'));
+    const range = document.caretRangeFromPoint(clientX, clientY);
+    handles.forEach((element) => (element.style.pointerEvents = ''));
+    if (range && this.content.contains(range.startContainer)) document.getSelection()?.collapse(range.startContainer, range.startOffset);
+  }
 }
