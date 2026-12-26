@@ -45,7 +45,7 @@ function EditorInUse() {
 const tools: { shot: string; title: string; body: string }[] = [
   { shot: "photo", title: "Photos", body: "Resize, replace, comment, caption, delete" },
   { shot: "crop", title: "Crop and rotate", body: "Drag the corners, turn or mirror the picture" },
-  { shot: "table", title: "Tables", body: "Add and delete rows and columns, header row" },
+  { shot: "table", title: "Tables", body: "Drag to resize, add and delete rows and columns" },
   { shot: "colors", title: "Colors", body: "Text color and highlight, or your own set" },
   { shot: "mention", title: "Mentions", body: "Type @ and choose a person" },
   { shot: "comment", title: "Comments", body: "Reply, edit and resolve on the text" },
