@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Editora rich text editor for React Native and Expo: native toolbar, track changes with accept and reject, pictures, lists and links. HTML in and out, works offline.",
   "keywords": [
     "editora",

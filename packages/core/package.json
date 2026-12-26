@@ -1,6 +1,6 @@
 {
   "name": "@editora/core",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Framework-agnostic rich text editor (WYSIWYG) with a plugin system, an accessible toolbar and TypeScript types. Works in plain JavaScript, React and any other framework.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -122,10 +122,10 @@
   },
   "devDependencies": {
     "@editora/content-a11y": "^0.2.0",
-    "@editora/docx": "^0.3.1",
+    "@editora/docx": "^0.4.0",
     "@editora/paste-cleaner": "^0.4.0",
-    "@editora/pdf": "^0.3.0",
-    "@editora/rich-text-convert": "^0.3.0",
+    "@editora/pdf": "^0.4.0",
+    "@editora/rich-text-convert": "^0.3.1",
     "@types/dompurify": "^3.0.5",
     "jsdom": "^22.1.0",
     "typescript": "^5.0.0",

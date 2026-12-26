@@ -1,6 +1,6 @@
 {
   "name": "@editora/link-checker",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Link checker plugin for the Editora rich text editor: finds links that do not work and fixes them",
   "keywords": [
     "editor",
@@ -49,7 +49,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,5 +1,58 @@
 # Change Log
 
+## 1.11.0
+
+### Minor Changes
+
+- 727fdec: New: a link checker. `LinkCheckerPlugin` (toolbar item `linkChecker`) opens a panel that lists links that do not work, marks them in the text and helps fix them. With an endpoint on your server, which `@editora/link-checker/server` provides, it also finds pages that are gone or have moved.
+- 1a809ce: New: a table of contents. `TocPlugin` (toolbar item `toc`) inserts a list of links to the headings, which keeps up with them as they are edited. Choose its title, how deep it goes and whether it is numbered. While changes are tracked, adding the list is one suggestion and its updates are none.
+- 46077ae: Track changes follows touch keyboards, which compose every word and pick up the word before the caret. A word that was only picked up is left alone, and in one that was changed only the changed letters are marked. On a computer, text composed over a selection (Japanese or Chinese input, for example) is now tracked whole: in Chromium its end was lost, and rejecting the change did not bring the original back. New option `editableSuggestions` leaves inserted and deleted text editable in the document, which these keyboards need to type on inside a suggestion. Every new paragraph is marked when the keyboard sends a word and Enter together: every second one was missed, and rejecting all changes left the paragraph behind. The new line no longer begins with an empty suggestion, which left a blank line above its text.
+
+### Patch Changes
+
+- 7a0a8ce: Turning a line into a checklist item, or back, with the caret at its start keeps the caret there. What was typed next went to the end of the line above.
+- 71f05d5: Turning a checklist off keeps the lists inside its items. Their text was deleted. Enter at the start of a ticked item leaves the tick with the text, not with the empty line above it.
+- 03a0207: Return at the end of a checklist item that ends in a suggestion, a link, a comment or bold text makes an item to type in. The next word was written at the end of the item before, and the new one stayed empty.
+- 5642008: The caret of someone else on an empty line is shown on that line. It was in the top left corner of the window.
+- 8b132a8: Comments stay on the text they were put on. Commenting on text in several paragraphs, list items or table cells no longer splits them and puts one highlight around the pieces: each gets a highlight of its own, for the same comment, and links and suggestions are not cut in two. Text typed or pasted right behind a comment is not added to it any more, with track changes on as well, and Enter at the end of a comment no longer carries the highlight into the next paragraph. In Chrome and Safari, text typed after deleting all of a comment's text is not yellow any more.
+- e40e451: In Firefox, making text bold, italic, underlined or struck through no longer moves an uneditable piece in the middle of it (a formula, a mention, a merge tag) to the end of the text.
+- 98fa9be: Return on an iPhone or iPad works on an empty line. The on-screen keyboard turns capitals on there and reports Shift with the key, so Return did not leave a list or checklist, and with track changes on it added a line break instead of a paragraph. Shift+Return on a keyboard with a Shift key still adds a line break.
+- 685c45c: Text typed after making a checkbox, bullet or number on an empty line goes beside it. After a checkbox it started one line lower, and with track changes on the list could end up below an empty paragraph, or not be made at all under a suggested deletion. A line between two lists of the same kind joins them.
+- 84e661d: A picture, video or table added in bold or linked text of a list item, a cell or a quote goes between the text, where it became part of the bold text or the link. At the end of one there is a line to type on after it.
+- 8bd136b: Writing together with suggestions on: what someone else changes while a word is composed (every word on an Android keyboard, and Chinese, Japanese or Korean input) stays theirs. All text between the two was struck out and suggested again. A word composed in a line that someone else is writing in keeps its suggestion mark.
+- d44d573: After a list is pasted with its formatting, typing goes on at the end of the list; after a table, on the line below it. The text could end up outside every paragraph. One paragraph pasted into an empty web component is a paragraph.
+
+  Track changes: rejecting text that was typed or pasted on an empty line leaves the line. A table, or a list or heading in the place of an empty line, is tracked as a block and goes away whole when it is rejected; parts of it stayed behind.
+
+- 5fe2678: PDFs hold Arabic, Hebrew, Hindi, Thai and other scripts as they should be read. Right-to-left text runs from the right, with lists, quotes and tables mirrored; the new `dir` option sets the direction when the first letter of a paragraph does not tell it. With the `harfbuzzjs` package passed as `fonts.shaper`, letters join and combine by the rules of the font. Thai, Lao, Burmese and Khmer lines break between words. Letters the code font lacks are written in the body font instead of "?".
+- 7953676: Redo and cut-and-paste no longer lose text when others have the document open. Text that came back in a later step than the one that removed it was taken for text someone else had deleted, and was deleted again for everyone.
+- f9bcc22: A photo that is still uploading is no longer shared with the other people in the document. They saw an empty stand-in for it, which stayed if the upload never finished. It now appears for them once it is stored, in its place.
+- 43e023c: Track changes: words written on a new line keep their order on phone keyboards, and Return inside a word you have just suggested divides it instead of starting an empty line. With track changes off and editable suggestions, what is written behind a suggested deletion is no longer part of the deletion. A word that a phone keyboard shortens and ends with Return in one go starts a new line, where the line end was put in as a character. A list is no longer shown as changed when a new line leaves it.
+- 0578d30: Track changes: Backspace and Delete strike out an emoji as a whole. They cut it in half, which left two broken characters in the saved document.
+- c309962: Track changes no longer joins the wrong paragraphs. Rejecting paragraphs that were pasted or typed at the start of a paragraph joined that paragraph to the one before, and so did accepting a deletion that ran from the start of one paragraph into the next. A heading that paragraphs were added in front of also stays a heading when they are rejected.
+- e3fd473: Track changes: deleting a mention strikes out the whole of it. Backspace took a letter out of the name instead, or marked the name inside the mention, which left an empty one behind when the deletion was accepted. Taking back the last letter typed after a mention, or after bold text, no longer takes the rest of that insertion with it.
+- b2fbb35: Track changes: text typed over part of your own suggestion stays in its place. When the suggestion began with something else, such as a picture, a line break or a word in bold, the new text went in front of it.
+- d0b2bee: Track changes: "Reject all" takes back every suggestion. When one was made over another, such as leaving a list from an item that was itself a suggestion, the earlier one stayed. A list that was made a checklist becomes the list it was.
+
+  A change of several blocks is also taken back whole when a later command replaced the first of them. The others were left in the document twice.
+
+- 902b606: Track changes: rejecting a change that split a paragraph, such as a picture put in the middle of it, takes all of it back when something else was added between the halves since. The second half stayed behind, so its text was there twice. Return in a list that was turned into paragraphs, or in any other changed block, no longer makes a rejected change come back once for each line.
+- 17704f7: With track changes on, Enter in the middle of a comment no longer leaves the same id on both halves of the highlight.
+- 882a30d: Undo and Redo put the caret back on an empty line. It jumped to the end of the text above, because the position was worked out from the text alone. Among several empty lines, or after a line break, it returns to the right one, and undoing a formatting change leaves the caret where it was instead of moving it to the end of the document.
+- 1ca2eb0: Undo back to an empty document puts the caret inside the empty paragraph. It was in front of it, and Firefox then typed outside the paragraph ("A<p><br></p>").
+- 74ce1f3: Undo takes back text composed with an input method, such as Japanese or Chinese, in one step, however long the user took to choose the characters. It went back through every step of the composition.
+- 911bc62: Undo takes back a word from a phone keyboard, or from Japanese or Chinese input, in one step. It took back one letter at a time, and with track changes on it took the word away and then brought it back without its last letters.
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+  - @editora/core@1.9.0
+
 ## 1.10.0
 
 ### Minor Changes

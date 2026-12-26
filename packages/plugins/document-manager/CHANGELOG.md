@@ -1,5 +1,27 @@
 # @editora/document-manager
 
+## 1.1.2
+
+### Patch Changes
+
+- 5fe2678: PDFs hold Arabic, Hebrew, Hindi, Thai and other scripts as they should be read. Right-to-left text runs from the right, with lists, quotes and tables mirrored; the new `dir` option sets the direction when the first letter of a paragraph does not tell it. With the `harfbuzzjs` package passed as `fonts.shaper`, letters join and combine by the rules of the font. Thai, Lao, Burmese and Khmer lines break between words. Letters the code font lacks are written in the body font instead of "?".
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [5fe2678]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [81689d0]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+- Updated dependencies [2eeb4e1]
+  - @editora/core@1.9.0
+  - @editora/pdf@0.4.0
+  - @editora/rich-text-convert@0.3.1
+  - @editora/docx@0.4.0
+
 ## 1.1.1
 
 ### Patch Changes

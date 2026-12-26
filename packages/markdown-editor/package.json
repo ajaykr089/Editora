@@ -1,6 +1,6 @@
 {
   "name": "@editora/markdown-editor",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "description": "Markdown editor package for Editora with markdown input, preview, and extension-friendly architecture.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -45,10 +45,10 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/core": "^1.8.0",
+    "@editora/core": "^1.9.0",
     "@editora/light-code-editor": "^1.2.5",
-    "@editora/plugins": "^1.10.0",
-    "@editora/react": "^1.5.0",
+    "@editora/plugins": "^1.11.0",
+    "@editora/react": "^1.5.1",
     "marked": "^15.0.0",
     "marked-footnote": "^1.4.0"
   },

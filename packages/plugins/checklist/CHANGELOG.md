@@ -1,5 +1,22 @@
 # @editora/checklist
 
+## 1.0.13
+
+### Patch Changes
+
+- 7a0a8ce: Turning a line into a checklist item, or back, with the caret at its start keeps the caret there. What was typed next went to the end of the line above.
+- 03a0207: Return at the end of a checklist item that ends in a suggestion, a link, a comment or bold text makes an item to type in. The next word was written at the end of the item before, and the new one stayed empty.
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+  - @editora/core@1.9.0
+
 ## 1.0.12
 
 ### Patch Changes

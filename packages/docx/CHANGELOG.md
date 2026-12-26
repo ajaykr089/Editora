@@ -1,5 +1,16 @@
 # @editora/docx
 
+## 0.4.0
+
+### Minor Changes
+
+- 2eeb4e1: New `pause` option for writing long documents: it is called between blocks and pages, and may return a promise, so that the page can draw and answer clicks in the meantime. Throwing in it stops the work. PDF files are also finished faster.
+
+### Patch Changes
+
+- Updated dependencies [81689d0]
+  - @editora/rich-text-convert@0.3.1
+
 ## 0.3.1
 
 ### Patch Changes

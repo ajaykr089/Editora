@@ -1,5 +1,21 @@
 # @editora/plugin-history
 
+## 1.0.12
+
+### Patch Changes
+
+- 74ce1f3: Undo takes back text composed with an input method, such as Japanese or Chinese, in one step, however long the user took to choose the characters. It went back through every step of the composition.
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+  - @editora/core@1.9.0
+
 ## 1.0.11
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @editora/comments
 
+## 1.2.4
+
+### Patch Changes
+
+- 8b132a8: Comments stay on the text they were put on. Commenting on text in several paragraphs, list items or table cells no longer splits them and puts one highlight around the pieces: each gets a highlight of its own, for the same comment, and links and suggestions are not cut in two. Text typed or pasted right behind a comment is not added to it any more, with track changes on as well, and Enter at the end of a comment no longer carries the highlight into the next paragraph. In Chrome and Safari, text typed after deleting all of a comment's text is not yellow any more.
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+  - @editora/core@1.9.0
+
 ## 1.2.3
 
 ### Patch Changes

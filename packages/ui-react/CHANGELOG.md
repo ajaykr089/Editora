@@ -1,5 +1,14 @@
 # Change Log
 
+## 0.13.1
+
+### Patch Changes
+
+- 8a208fd: The date presets of `FiltersBar` stay in place while the date range field loads. They moved to the next row when it
+  arrived, so an early click on a preset could miss.
+- Updated dependencies [39002cf]
+  - @editora/ui-core@0.14.1
+
 ## 0.13.0
 
 ### Minor Changes

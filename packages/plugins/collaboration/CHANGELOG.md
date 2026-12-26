@@ -1,5 +1,24 @@
 # @editora/collaboration
 
+## 0.3.2
+
+### Patch Changes
+
+- 5642008: The caret of someone else on an empty line is shown on that line. It was in the top left corner of the window.
+- 8bd136b: Writing together with suggestions on: what someone else changes while a word is composed (every word on an Android keyboard, and Chinese, Japanese or Korean input) stays theirs. All text between the two was struck out and suggested again. A word composed in a line that someone else is writing in keeps its suggestion mark.
+- 7953676: Redo and cut-and-paste no longer lose text when others have the document open. Text that came back in a later step than the one that removed it was taken for text someone else had deleted, and was deleted again for everyone.
+- f9bcc22: A photo that is still uploading is no longer shared with the other people in the document. They saw an empty stand-in for it, which stayed if the upload never finished. It now appears for them once it is stored, in its place.
+- Updated dependencies [b202bfd]
+- Updated dependencies [727fdec]
+- Updated dependencies [ae9c9fc]
+- Updated dependencies [f91df28]
+- Updated dependencies [d44d573]
+- Updated dependencies [f59805a]
+- Updated dependencies [2900b6a]
+- Updated dependencies [d91d5cf]
+- Updated dependencies [1a809ce]
+  - @editora/core@1.9.0
+
 ## 0.3.1
 
 ### Patch Changes
