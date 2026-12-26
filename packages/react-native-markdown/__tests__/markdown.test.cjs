@@ -77,6 +77,8 @@ test('text that grows draws only its last block again', async () => {
   const { JSDOM } = require('jsdom');
   const { window } = new JSDOM('<div id="root"></div>');
   Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  // Node has one of its own from version 21.
+  if (!globalThis.navigator) globalThis.navigator = window.navigator;
   const { createRoot } = require('react-dom/client');
   const act = React.act ?? require('react-dom/test-utils').act;
   const root = createRoot(window.document.getElementById('root'));
