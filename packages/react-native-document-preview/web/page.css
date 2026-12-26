@@ -1,0 +1,11 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--behind, #e5e7eb); }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+#container { position: absolute; inset: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pdfViewer { padding-top: var(--top, 0px); padding-bottom: var(--bottom, 0px); }
+.pdfViewer.removePageBorders .page { margin: 0 auto 8px; }
+.pdfViewer.removePageBorders .page:last-child { margin-bottom: 0; }
+/* Colors turned around, and turned back in hue, so blue stays blue. */
+.dark .page { background-color: #fff; filter: invert(0.9) hue-rotate(180deg); }
+.pdfViewer .page.loadingIcon::after { display: none; }
+/* As in every other kind of document. */
+.pdfViewer .textLayer .highlight { --highlight-bg-color: rgb(250 190 0 / .4); --highlight-selected-bg-color: rgb(240 100 0 / .55); }
