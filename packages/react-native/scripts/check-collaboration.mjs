@@ -310,6 +310,34 @@ const checks = {
     await until(() => web.page.locator('.editora-collab-presence__avatar').getAttribute('title'), 'Ana', 'the web editor shows');
     await until(() => ana.page.locator('.editora-collab-caret__label').textContent(), 'Wanda', 'the phone shows the caret of');
   },
+  async 'shares the width of a column while others write in the table'(g) {
+    const cells = (line) => `<tr>${line.map((text) => `<td><p>${text}</p></td>`).join('')}</tr>`;
+    const ana = await (await g.phone('Ana', { config: { html: `<table class="rte-table"><tbody>${cells(['Day', 'Plan'])}${cells(['Sat', 'Boat'])}</tbody></table><p>End</p>` } })).joined();
+    const ben = await (await g.phone('Ben', { browser: 'webkit' })).joined();
+    const web = await g.web();
+    await ben.caret('Boat', 4);
+    await ana.caret('Day', 3);
+    const { x, y } = await ana.page.locator('.table-handle-column').boundingBox();
+    await ana.page.mouse.move(x + 22, y + 30);
+    await ana.page.mouse.down();
+    await ana.page.mouse.move(x + 62, y + 30);
+    await ben.type(' trip');
+    // A finger that rests on its way still makes one step for Undo.
+    await wait(700);
+    await ana.page.mouse.move(x + 82, y + 30);
+    await wait(700);
+    await ana.page.mouse.move(x + 102, y + 30, { steps: 4 });
+    await ana.page.mouse.up();
+    const first = (html) => [...html.matchAll(/<tr[^>]*><td[^>]*?width: (\d+)px/g)].map(([, width]) => width);
+    const wide = (html) => first(html).length === 2 && new Set(first(html)).size === 1 && Number(first(html)[0]) > 120 && /Boat trip/.test(html);
+    const all = async (test, what) => {
+      for (const [name, read] of [['Ana', () => ana.editor.getHTML()], ['Ben', () => ben.editor.getHTML()], ['the web editor', () => web.page.evaluate(() => window.peer.html())]]) await until(read, test, `${name} ${what}`);
+    };
+    await all(wide, 'has the width');
+    // Undo takes back the width, and not what the other wrote.
+    ana.editor.run('undo');
+    await all((html) => !first(html).length && /Boat trip/.test(html), 'has it no more');
+  },
   async 'cannot be changed before the document is there, nor by a viewer'(g) {
     network.off(g.room);
     const ana = await g.phone('Ana', { config: { html: '<p>Mine</p>' } });

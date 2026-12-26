@@ -171,6 +171,14 @@ export class Collaboration {
     this.history?.stopCapturing();
   }
 
+  /** While a finger drags, all of it is one step for Undo, however long it takes or rests. */
+  dragging(on: boolean): void {
+    const { history } = this;
+    if (!history) return;
+    history.stopCapturing();
+    history.captureTimeout = on ? Infinity : 500;
+  }
+
   /** The app's side has changed these comments. Someone else may have too, and the app not know yet: it is told what came of it. */
   share(set: CommentThread[], removed: string[], before: CommentThread[]): void {
     if (!this.isOpen) return;

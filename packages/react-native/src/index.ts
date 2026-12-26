@@ -30,4 +30,4 @@ export type { CommentOptions, CommentPanel, CommentReply, Comments, CommentsChan
 export { filterMentions } from './mentions';
 export type { MentionItem, MentionOptions, MentionSearchContext, MentionSuggestions } from './mentions';
 export type { EditorController, EditorCallbacks } from './controller';
-export type { AlignValue, AudioValue, BlockType, CollaborationRole, ColorValue, CropShape, CropShapeValue, CropState, EditorCommand, EditorState, FileValue, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MediaKind, MediaState, MediaUpdate, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange, VideoValue } from './protocol';
+export type { AlignValue, AudioValue, BlockType, CollaborationRole, ColorValue, ColumnWidthValue, CropShape, CropShapeValue, CropState, EditorCommand, EditorState, FileValue, ImageAlign, ImageSize, ImageState, ImageUpdate, ImageValue, LinkValue, MediaKind, MediaState, MediaUpdate, MentionQuery, MentionValue, TableState, TableValue, TextAlign, TrackChangesOptions, TrackedChange, VideoValue } from './protocol';
