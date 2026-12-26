@@ -3,7 +3,7 @@ import { isEmptyParagraph } from '../../plugins/shared/blockPlacement';
 import { buildGrid, deleteColumn, deleteRow, insertColumn, insertRow, tableRows, type CellFactory } from '../../plugins/table/src/tableGrid';
 import type { TableState, TableValue } from '../src/protocol';
 import { caretOfDeletion } from './deletion';
-import { keepWidths, resizeTable, sizeState, type SizeCommand } from './tableSize';
+import { isRtl, keepWidths, resizeTable, sizeState, type SizeCommand } from './tableSize';
 
 type Cell = HTMLTableCellElement;
 
@@ -68,7 +68,7 @@ export function tableState(content: HTMLElement, range: Range | null): TableStat
     columns: width,
     headerRow: isHeaderRow(tableRows(table)[0]),
     headerColumn: column.length > 0 && column.every(({ tagName }) => tagName === 'TH'),
-    canMergeRight: !!mergeable(table, cell, 'right'),
+    canMergeRight: !!pairToRight(table, cell),
     canMergeDown: !!mergeable(table, cell, 'down'),
     canSplit: place.rowSpan > 1 || place.colSpan > 1,
     ...sizeState(table, place.col + place.colSpan - 1),
@@ -129,24 +129,33 @@ export function insertTable(content: HTMLElement, range: Range | null, { rows, c
 }
 
 /** The cell that `cell` can take in on one side: only one that is as high, or as wide, as it is. */
-function mergeable(table: HTMLTableElement, cell: Cell, side: 'right' | 'down'): Cell | null {
+function mergeable(table: HTMLTableElement, cell: Cell, side: 'next' | 'down'): Cell | null {
   const { grid, places } = buildGrid(table);
   const place = places.get(cell);
   if (!place) return null;
-  const other = side === 'right' ? grid[place.row]?.[place.col + place.colSpan] : grid[place.row + place.rowSpan]?.[place.col];
+  const other = side === 'next' ? grid[place.row]?.[place.col + place.colSpan] : grid[place.row + place.rowSpan]?.[place.col];
   const next = other && places.get(other);
   if (!other || !next || other === cell) return null;
-  const fits = side === 'right' ? next.row === place.row && next.rowSpan === place.rowSpan : next.col === place.col && next.colSpan === place.colSpan;
+  const fits = side === 'next' ? next.row === place.row && next.rowSpan === place.rowSpan : next.col === place.col && next.colSpan === place.colSpan;
   // A header row is a section of its own, which no cell reaches out of.
-  return fits && (side === 'right' || other.closest('thead, tbody, tfoot') === cell.closest('thead, tbody, tfoot')) ? other : null;
+  return fits && (side === 'next' || other.closest('thead, tbody, tfoot') === cell.closest('thead, tbody, tfoot')) ? other : null;
 }
 
-function merge(table: HTMLTableElement, cell: Cell, side: 'right' | 'down'): void {
+/** The first of the two cells that become one when `cell` is merged with what is to its right: where text runs from the right, that comes before it. */
+function pairToRight(table: HTMLTableElement, cell: Cell): Cell | null {
+  if (!isRtl(table)) return mergeable(table, cell, 'next') && cell;
+  const { grid, places } = buildGrid(table);
+  const { row, col } = places.get(cell)!;
+  const before = grid[row]?.[col - 1];
+  return before && mergeable(table, before, 'next') === cell ? before : null;
+}
+
+function merge(table: HTMLTableElement, cell: Cell, side: 'next' | 'down'): void {
   const other = mergeable(table, cell, side);
   if (!other) return;
   const { places } = buildGrid(table);
-  const attribute = side === 'right' ? 'colspan' : 'rowspan';
-  const span = side === 'right' ? 'colSpan' : 'rowSpan';
+  const attribute = side === 'next' ? 'colspan' : 'rowspan';
+  const span = side === 'next' ? 'colSpan' : 'rowSpan';
   const total = places.get(cell)![span] + places.get(other)![span];
   if (!isBlank(other)) {
     if (isBlank(cell)) cell.replaceChildren(...other.childNodes);
@@ -244,13 +253,13 @@ function restructure(content: HTMLElement, table: HTMLTableElement, cell: Cell, 
       return;
     }
     case 'addColumnLeft':
-      insertColumn(table, cell, 'left', cellLike);
-      caretIn(cellIn(place.row, place.col));
+    case 'addColumnRight': {
+      // The side as it is seen: where text runs from the right, the next column is to the left.
+      const isBefore = (command === 'addColumnLeft') !== isRtl(table);
+      insertColumn(table, cell, isBefore ? 'left' : 'right', cellLike);
+      caretIn(cellIn(place.row, isBefore ? place.col : place.col + place.colSpan));
       return;
-    case 'addColumnRight':
-      insertColumn(table, cell, 'right', cellLike);
-      caretIn(cellIn(place.row, place.col + place.colSpan));
-      return;
+    }
     case 'deleteRow': {
       const head = cell.closest('thead');
       if (!deleteRow(table, cell)) removeTable(content, table);
@@ -276,9 +285,11 @@ function restructure(content: HTMLElement, table: HTMLTableElement, cell: Cell, 
       column.forEach((each) => retag(each, on ? 'td' : 'th'));
       break;
     }
-    case 'mergeRight':
-      merge(table, cell, 'right');
+    case 'mergeRight': {
+      const first = pairToRight(table, cell);
+      if (first) merge(table, first, 'next');
       break;
+    }
     case 'mergeDown':
       merge(table, cell, 'down');
       break;
