@@ -34,3 +34,7 @@ function ComboboxDemo() {
 ## Notes
 
 - `value` is the selected value (typing changes the query, reported by `onInput`). With `onChange` or `onSelect` it is controlled: a selection you do not store is undone. Use `defaultValue` for an uncontrolled combobox.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).

@@ -34,7 +34,9 @@ export type DateTimePickerProps = Omit<React.HTMLAttributes<HTMLElement>, 'onCha
   weekStart?: 0 | 1 | 6;
   size?: 'sm' | 'md' | 'lg';
   bare?: boolean;
-  variant?: 'default' | 'contrast';
+  /** `outlined`, `filled`, `underlined` and `soft` look the same on every field, so a form can mix them. */
+  variant?: 'default' | 'outlined' | 'filled' | 'underlined' | 'soft' | 'contrast';
+  shape?: 'default' | 'square' | 'soft' | 'pill';
   step?: number;
   format?: '24h' | '12h';
   disabled?: boolean;
@@ -72,6 +74,7 @@ export const DateTimePicker = React.forwardRef<HTMLElement, DateTimePickerProps>
     weekStart,
     size,
     bare,
+    shape,
     variant,
     step,
     format,
@@ -147,6 +150,7 @@ export const DateTimePicker = React.forwardRef<HTMLElement, DateTimePickerProps>
     syncStringAttribute(el, 'size', size && size !== 'md' ? size : null);
     syncBooleanAttribute(el, 'bare', bare);
     syncStringAttribute(el, 'variant', variant && variant !== 'default' ? variant : null);
+    syncStringAttribute(el, 'shape', shape && shape !== 'default' ? shape : null);
     syncNumberAttribute(el, 'step', step);
     syncStringAttribute(el, 'format', format && format !== '24h' ? format : null);
     syncBooleanAttribute(el, 'disabled', disabled);
@@ -173,6 +177,7 @@ export const DateTimePicker = React.forwardRef<HTMLElement, DateTimePickerProps>
     weekStart,
     size,
     bare,
+    shape,
     variant,
     step,
     format,

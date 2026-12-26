@@ -34,3 +34,7 @@ function DatePickerDemo() {
 
 - `value` and `defaultValue` are ISO date strings.
 - `events` decorates dates on the calendar surface.
+
+## Looks
+
+`variant` (`outlined`, `filled`, `underlined`, `soft`) and `shape="pill"` look the same on [every field](../field-looks.mdx).
