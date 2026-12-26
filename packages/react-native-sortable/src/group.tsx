@@ -119,9 +119,11 @@ export function SortableScrollView({ children, scrollRef, scrollEnabled = true, 
   const [page] = useState(() => new PageModel());
   const locked = useSyncExternalStore(page.subscribe, () => page.locked, () => false);
   return (
+    // While Android shows that a list ends, which takes about a second, no touch gets past the list: no handle hears of it.
     <ScrollView
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
       {...rest}
       ref={useCallback(
         (view: ScrollView | null) => {

@@ -445,9 +445,11 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   if (next < items.length && isPlaced) rows.push(space('space end', rowsEnd() - gap - startOf(next)));
 
   return (
+    // For why nothing shows on Android that it ends, see `SortableScrollView`.
     <ScrollView
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
       {...rest}
       ref={useCallback(
         (view: ScrollView | null) => {

@@ -59,13 +59,13 @@ const native = (tag, animated) => React.forwardRef(function View({ children, sty
   });
   return h(tag, { ref: node, 'data-id': testID, 'data-space': look.height, 'data-held': animated && look.opacity === undefined ? 'yes' : undefined, 'aria-label': props.accessibilityLabel, onTouchStart: props.onTouchStart, onTouchMove: props.onTouchMove, onTouchEnd: props.onTouchEnd, onTouchCancel: props.onTouchCancel }, children);
 });
-const ScrollView = React.forwardRef(function Scroll({ children, testID = 'list', onLayout, onContentSizeChange, onScroll, scrollEnabled, horizontal, contentHeight, contentOffset }, ref) {
+const ScrollView = React.forwardRef(function Scroll({ children, testID = 'list', onLayout, onContentSizeChange, onScroll, scrollEnabled, horizontal, contentHeight, contentOffset, overScrollMode }, ref) {
   const own = React.useRef({ to: [], y: 0, measure: measure(testID), scrollTo(to) { own.to.push(to); own.y = to.y ?? own.y; } }).current;
   React.useImperativeHandle(ref, () => own, []);
   // From right to left it starts at the other end.
   own.offset ??= reactNative.I18nManager.isRTL && horizontal ? 48_000 - 300 : 0;
   own.getInnerViewRef = () => ({ measure: (done) => done(0, 0, 48_000, 50, FRAMES[testID][0] - (reactNative.Platform.OS === 'ios' ? 48_000 - 300 - own.offset : own.offset), FRAMES[testID][1] - own.y) });
-  Object.assign(own, { scrollEnabled, scroll: (y) => { own.y = y; onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }); }, layout: () => onLayout({ nativeEvent: { layout: { width: FRAMES[testID][2], height: FRAMES[testID][3] } } }) });
+  Object.assign(own, { scrollEnabled, overScrollMode, scroll: (y) => { own.y = y; onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }); }, layout: () => onLayout({ nativeEvent: { layout: { width: FRAMES[testID][2], height: FRAMES[testID][3] } } }) });
   scrollers.set(horizontal ? 'board' : testID, own);
   React.useLayoutEffect(() => {
     const [, , width, height] = FRAMES[testID];
@@ -582,6 +582,13 @@ for (const isInPage of [false, true]) test(`many tags ${isInPage ? 'in a page' :
   assert.ok(texts().length > 10 && texts().length < 250);
   start.forEach((one) => delete widths[one]);
 }));
+
+test('the end of a list on Android does not keep touches from it, unless one wants to see it', async () => {
+  await show(h(SortableScrollView, { testID: 'page' }, h(List)));
+  assert.deepEqual([scrollers.get('page').overScrollMode, scrollers.get('list').overScrollMode], ['never', 'never']);
+  await show(h(SortableScrollView, { testID: 'page', overScrollMode: 'auto' }, h(List, { overScrollMode: 'auto' })));
+  assert.deepEqual([scrollers.get('page').overScrollMode, scrollers.get('list').overScrollMode], ['auto', 'auto']);
+});
 
 test('an item that is one button takes the actions itself', async () => {
   let button;
