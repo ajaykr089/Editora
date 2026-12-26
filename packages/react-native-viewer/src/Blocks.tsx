@@ -1,8 +1,8 @@
-import { memo, type ReactElement, type ReactNode } from 'react';
+import { memo, useMemo, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { over, parseColor, type Rgba } from './css';
 import { GalleryView, ImageView, MediaCard } from './Media';
-import type { Block, CodeBlock, ListBlock, Run, TableCell, TextBlock } from './model';
+import type { Block, CodeBlock, ListBlock, ListItem, Run, TableCell, TextBlock } from './model';
 import { RichText, changeColors, textAlign, type TextLook } from './RichText';
 import { useShared, type Shared } from './shared';
 import { TableView } from './Table';
@@ -27,26 +27,37 @@ function spaceOf(block: Block, theme: ResolvedTheme, inherited: Inherited): numb
   return theme.fontSize * theme.paragraphSpacing;
 }
 
+/** The same object each time, so that a block that did not change is not drawn again when the ones after it do. */
+const NOTHING: Inherited = {};
+const TIGHT: Inherited = { tight: true };
+
 /** Two spaces that meet are one, the larger, as in a browser. */
-export function gapBetween(before: Block | undefined, after: Block, theme: ResolvedTheme, inherited: Inherited = {}): number {
+export function gapBetween(before: Block | undefined, after: Block, theme: ResolvedTheme, inherited: Inherited = NOTHING): number {
   return before ? Math.max(spaceOf(before, theme, inherited), spaceOf(after, theme, inherited)) : 0;
 }
 
-export function BlockList({ blocks, inherited = {} }: { blocks: Block[]; inherited?: Inherited }) {
-  const { theme } = useShared();
+export function BlockList({ blocks, inherited = NOTHING }: { blocks: Block[]; inherited?: Inherited }) {
   return (
     <>
       {blocks.map((block, index) => (
-        <View key={index} style={{ marginTop: gapBetween(blocks[index - 1], block, theme, inherited) }}>
-          <BlockView block={block} inherited={inherited} />
-        </View>
+        <PlacedBlock key={index} before={blocks[index - 1]} block={block} inherited={inherited} look={inherited} />
       ))}
     </>
   );
 }
 
+/** A block with the space above it. */
+const PlacedBlock = memo(function PlacedBlock({ before, block, inherited, look }: { before?: Block; block: Block; inherited: Inherited; look: Inherited }) {
+  const { theme } = useShared();
+  return (
+    <View style={{ marginTop: gapBetween(before, block, theme, look) }}>
+      <BlockView block={block} inherited={inherited} />
+    </View>
+  );
+});
+
 /** One block, with its indent and the bar of a suggestion. */
-export const BlockView = memo(function BlockView({ block, inherited = {} }: { block: Block; inherited?: Inherited }) {
+export const BlockView = memo(function BlockView({ block, inherited = NOTHING }: { block: Block; inherited?: Inherited }) {
   const shared = useShared();
   const { theme } = shared;
   const removed = block.change === 'delete' && !inherited.strike;
@@ -122,7 +133,7 @@ function Content({ block, inherited, shared }: { block: Block; inherited: Inheri
     case 'table': {
       const renderCell = (cell: TableCell) => {
         const behind = cell.background ?? (cell.header ? parseColor(colors.tableHeaderBackground) : undefined);
-        return <BlockList blocks={cell.blocks} inherited={{ tight: true, on: behind && over(behind, theme.background) }} />;
+        return <BlockList blocks={cell.blocks} inherited={behind ? { tight: true, on: over(behind, theme.background) } : TIGHT} />;
       };
       const children = <TableView block={block} renderCell={renderCell} />;
       return custom(renderers.table?.(block, { theme, children }), children);
@@ -213,9 +224,11 @@ function Checkbox({ checked, size, top }: { checked: boolean; size: number; top:
 }
 
 function List({ block, inherited }: { block: ListBlock; inherited: Inherited }) {
-  const { theme, maxFontSizeMultiplier } = useShared();
+  const { theme } = useShared();
   const { colors, fontSize } = theme;
   const scale = useScale();
+  const plain = useMemo<Inherited>(() => ({ ...inherited, tight: true }), [inherited]);
+  const finished = useMemo<Inherited>(() => ({ ...plain, strike: true, color: colors.mutedText }), [plain, colors.mutedText]);
   const isChecklist = block.items.some((item) => item.checked !== undefined);
   const longest = block.ordered ? block.items.reduce((most, item) => Math.max(most, item.marker.length), 0) : 1;
   // Room for the longest marker, so that "100." does not push its text out of line.
@@ -223,57 +236,73 @@ function List({ block, inherited }: { block: ListBlock; inherited: Inherited }) 
   // Against the text: the side a line ends on.
   const markerAlign = textAlign(block.dir === 'rtl' ? 'left' : 'right', block.dir);
 
+  // An item that did not change is not drawn again when the list gets longer.
+  const row = { isChecklist, room, scale, markerAlign, plain, finished, dir: block.dir, ordered: block.ordered };
   return (
     <View style={{ direction: block.dir }}>
-      {block.items.map((item, index) => {
-        const first = item.blocks[0];
-        const line = Math.round((first?.type === 'text' && first.level ? HEADING_SIZE[first.level] * fontSize * 1.3 : fontSize * ((first?.type === 'text' && first.lineHeight) || theme.lineHeight)));
-        const size = Math.round(fontSize * 1.15 * scale);
-        const around: Inherited = item.change === 'delete' ? { ...inherited, strike: true } : inherited;
-        const look: Inherited = { ...around, tight: true, ...(item.checked ? { strike: true, color: colors.mutedText } : {}) };
-        return (
-          <View
-            key={index}
-            style={{
-              flexDirection: 'row',
-              marginTop: index ? fontSize * (isChecklist ? 0.5 : 0.25) : 0,
-              ...(item.change ? { borderStartWidth: 3, borderColor: changeColors(item.change, theme).bar, paddingStart: 5 } : {}),
-            }}
-          >
-            <View style={{ width: room }}>
-              {item.checked !== undefined ? (
-                <Checkbox checked={item.checked} size={size} top={Math.max(0, Math.round((line * scale - size) / 2))} />
-              ) : item.marker ? (
-                <Text
-                  // A number is part of what is read; a bullet is not.
-                  aria-hidden={!block.ordered}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={maxFontSizeMultiplier}
-                  style={{ color: inherited.color ?? colors.text, fontSize, lineHeight: line, textAlign: markerAlign, writingDirection: block.dir, paddingEnd: fontSize * 0.5 }}
-                >
-                  {item.marker}
-                </Text>
-              ) : null}
-            </View>
-            <View style={{ flex: 1 }}>
-              <ItemBlocks item={item.blocks} look={look} inherited={around} />
-            </View>
-          </View>
-        );
-      })}
+      {block.items.map((item, index) => (
+        <ListRow key={index} item={item} first={!index} {...row} />
+      ))}
     </View>
   );
 }
 
+interface ListRowProps {
+  item: ListItem;
+  first: boolean;
+  isChecklist: boolean;
+  room: number;
+  scale: number;
+  markerAlign: ReturnType<typeof textAlign>;
+  plain: Inherited;
+  finished: Inherited;
+  dir: Block['dir'];
+  ordered: boolean;
+}
+
+const ListRow = memo(function ListRow({ item, first: isFirst, isChecklist, room, scale, markerAlign, plain, finished, dir, ordered }: ListRowProps) {
+  const { theme, maxFontSizeMultiplier } = useShared();
+  const { colors, fontSize } = theme;
+  const first = item.blocks[0];
+  const line = Math.round((first?.type === 'text' && first.level ? HEADING_SIZE[first.level] * fontSize * 1.3 : fontSize * ((first?.type === 'text' && first.lineHeight) || theme.lineHeight)));
+  const size = Math.round(fontSize * 1.15 * scale);
+  const around: Inherited = item.change === 'delete' ? { ...plain, strike: true } : plain;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        marginTop: isFirst ? 0 : fontSize * (isChecklist ? 0.5 : 0.25),
+        ...(item.change ? { borderStartWidth: 3, borderColor: changeColors(item.change, theme).bar, paddingStart: 5 } : {}),
+      }}
+    >
+      <View style={{ width: room }}>
+        {item.checked !== undefined ? (
+          <Checkbox checked={item.checked} size={size} top={Math.max(0, Math.round((line * scale - size) / 2))} />
+        ) : item.marker ? (
+          <Text
+            // A number is part of what is read; a bullet is not.
+            aria-hidden={!ordered}
+            numberOfLines={1}
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={{ color: plain.color ?? colors.text, fontSize, lineHeight: line, textAlign: markerAlign, writingDirection: dir, paddingEnd: fontSize * 0.5 }}
+          >
+            {item.marker}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <ItemBlocks item={item.blocks} look={item.checked ? finished : around} inherited={around} />
+      </View>
+    </View>
+  );
+});
+
 /** A finished item is struck through; a list under it has states of its own. */
 function ItemBlocks({ item, look, inherited }: { item: Block[]; look: Inherited; inherited: Inherited }) {
-  const { theme } = useShared();
   return (
     <>
       {item.map((block, index) => (
-        <View key={index} style={{ marginTop: gapBetween(item[index - 1], block, theme, look) }}>
-          <BlockView block={block} inherited={block.type === 'text' ? look : { ...inherited, tight: true }} />
-        </View>
+        <PlacedBlock key={index} before={item[index - 1]} block={block} inherited={block.type === 'text' ? look : inherited} look={look} />
       ))}
     </>
   );
