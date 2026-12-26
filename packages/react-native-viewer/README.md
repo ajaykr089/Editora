@@ -265,6 +265,7 @@ export function notificationFor(post: { title: string; html: string }) {
 
 ## Goes well with
 
+- [`@editora/react-native-markdown`](https://www.npmjs.com/package/@editora/react-native-markdown): Markdown in the same look, also while an AI is writing it
 - [`@editora/react-native-icons`](https://www.npmjs.com/package/@editora/react-native-icons): 504 icons
 - [`@editora/react-native-documents`](https://www.npmjs.com/package/@editora/react-native-documents): Word, PDF and Markdown files, made and read on the phone
 - [`@editora/react-native-ai-review`](https://www.npmjs.com/package/@editora/react-native-ai-review): AI edits people accept or reject one by one
