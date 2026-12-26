@@ -9,7 +9,7 @@ export interface Range {
   to: number;
 }
 /** Without `\p{L}`, which the JavaScript engine of older React Native versions cannot read. */
-const isWord = (char: string | undefined) => !!char && (/[\w\u0300-\u036f]/.test(char) || char.toLowerCase() !== char.toUpperCase() || (char >= '\u0590' && !/[\u2000-\u303f\ufe00-\uff0f\uff1a-\uff20\u060c\u061b\u061f\u06d4\u0964\u0965]/.test(char)));
+const isWord = (char: string | undefined) => !!char && (/[\w\u0300-\u036f]/.test(char) || char.toLowerCase() !== char.toUpperCase() || (char >= '\u0590' && !/[\ufe00-\uff0f\u2000-\u303f\uff1a-\uff20\u060c\u061b\u061f\u06d4\u0964\u0965]/.test(char)));
 /** The text without accents and capitals, and where each of its characters was. */
 function fold(text: string, matchCase: boolean): { text: string; at?: number[] } {
   // eslint-disable-next-line no-control-regex
