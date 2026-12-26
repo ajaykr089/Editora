@@ -76,8 +76,8 @@ export function Button({
   );
 }
 
-export function Bar({ colors, children }: { colors: BarColors; children: ReactNode }) {
-  return <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
+export function Bar({ colors, children, onWidth }: { colors: BarColors; children: ReactNode; onWidth?: (width: number) => void }) {
+  return <View onLayout={onWidth && (({ nativeEvent }) => onWidth(nativeEvent.layout.width))} style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border }]}>{children}</View>;
 }
 
 export const initials = (label: string) => {
