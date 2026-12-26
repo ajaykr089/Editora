@@ -263,7 +263,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   const isBusy = () => engine.isBusy || !!cards?.isBusy;
   const wraps = wrap && !horizontal;
   const columns = horizontal || wraps ? 1 : Math.max(1, Math.floor(numColumns));
-  const needsWidth = columns > 1 || wraps;
+  const needsWidth = columns > 1;
   const [width, setWidth] = useState(0);
   // A little less than it could be, or rounding puts the last one of a row on the next.
   const cell = wraps ? width : columns > 1 ? Math.floor(((width - gap * (columns - 1)) / columns) * 10) / 10 : 0;
