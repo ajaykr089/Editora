@@ -9,10 +9,12 @@ export interface PartProps {
 }
 const font = (theme: ChartTheme) => (theme.fontFamily ? { fontFamily: theme.fontFamily } : null);
 
-/** On an iPhone, a Latin title in an Arabic app would be on the left. 'left' is where lines start, so from right to left it is the right side. */
+/**
+ * On Android, a text that begins right on a pixel may be put one pixel short of its end from right to left, and lose its last
+ * letter. A 64th of a pixel aside, it does not begin on one.
+ * On an iPhone, a Latin title in an Arabic app would be on the left. 'left' is where lines start, so from right to left it is the right side.
+ */
 const atStart = () => (!I18nManager.isRTL ? null : Platform.OS === 'ios' ? ({ textAlign: 'left' } as const) : ({ left: 1 / 64 / PixelRatio.get() } as const));
-// On Android, a text that begins right on a pixel may be put one pixel short of its end from right to left, and lose its last
-// letter. A 64th of a pixel aside, it does not begin on one.
 
 /** Text in the look of the chart. */
 export function Words({ theme, size, muted, bold, small = true, lines = 1, style, children, ...rest }: PartProps & { muted?: boolean; bold?: boolean; small?: boolean; lines?: number; style?: object; children?: ReactNode; [prop: string]: unknown }) {
