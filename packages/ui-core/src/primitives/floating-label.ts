@@ -7,6 +7,10 @@
  *   along the bottom.
  * - every other style: above the field, where the ordinary label would be.
  *
+ * The floating label also names the control (aria-labelledby may point at something aria-hidden), so the name is
+ * the text people see. The ordinary label is clipped: with the label inside it leaves the layout, otherwise its row
+ * stays next to the field, below a hint, as the room the floating label moves to.
+ *
  * A disabled field drops its filter: WebKit does not draw a label that sticks out of a filtered box.
  *
  * Both fields use the same `--ui-input-*` tokens. CSS comments ship in the bundle, so the notes stay here.
@@ -45,11 +49,12 @@ export const FLOATING_LABEL_CSS = `
     color: var(--ui-label-color);
   }
   :host([floating-label][required]) .floating-label::after, :host([required]) .notch legend::after { content: " *"; }
-  :host([floating-label]) .label { opacity: 0; }
+  :host([floating-label]) .label { order: 1; clip-path: inset(50%); }
   :host([floating-label]) .shell:not([data-float]):not(:focus-within) input::placeholder { color: transparent; }
   :host([floating-label][disabled]) .shell { filter: none; }
   :host(:not([floating-label])) .floating-label, .notch { display: none; }
 
+  ${WITHIN} .label, ${WITHIN} .meta:has(.description[hidden]) { position: absolute; inline-size: 1px; overflow: hidden; white-space: nowrap; }
   ${WITHIN} .control { position: static; }
   ${WITHIN} .floating-label { inset-inline-start: var(--ui-input-pad-x); max-inline-size: calc(100% - 2 * var(--ui-input-pad-x)); }
 
@@ -87,7 +92,8 @@ export const FLOATING_LABEL_CSS = `
   :host([size="sm"]), :host([size="1"]) { --ui-input-label-base: var(--ui-control-height-1, 24px); }
   :host([size="lg"]), :host([size="3"]) { --ui-input-label-base: var(--ui-control-height-3, 40px); }
   ${INSIDE} ${UP} .floating-label { top: 6px; transform: none; }
-  ${INSIDE} :is(.prefix, .suffix) { padding-block-start: 14px; }
+  :host([validation="error"]) .floating-label { color: color-mix(in srgb, var(--ui-input-error) 80%, var(--ui-input-color)); }
+  ${INSIDE} :is(.prefix, .suffix, .suffix-slot) { padding-block-start: 14px; }
   ${LINED} { --ui-input-pad-x: 0px; }
   ${FILLED} .shell { border-color: transparent transparent ${FIELD_BORDER}; border-radius: ${TOP_RADIUS} ${TOP_RADIUS} 0 0; }
   :host([floating-label][variant="filled"][validation="error"]) .shell { border-color: transparent transparent var(--ui-input-error); box-shadow: 0 1px 0 var(--ui-input-error); }
@@ -101,19 +107,12 @@ export const FLOATING_LABEL_CSS = `
 /** Types whose native control always shows something, so a label resting on top would overlap it. */
 const ALWAYS_FILLED = /^(date|datetime-local|month|week|time|color|range|file)$/;
 
-const LABEL_INSIDE = /^(outlined|filled|underlined|flushed|soft)$/;
-
-export function floatingLabelMarkup(text: string): string {
-  return `<span class="floating-label" part="floating-label" aria-hidden="true">${text}</span>`;
+export function floatingLabelMarkup(text: string, id: string): string {
+  return `<span class="floating-label" id="${id}" part="floating-label" aria-hidden="true">${text}</span>`;
 }
 
 export function floatingNotchMarkup(text: string): string {
   return `<fieldset class="notch" aria-hidden="true"><legend>${text}</legend></fieldset>`;
-}
-
-/** Whether the floating label takes the place of the label row, so that row must not leave a gap. */
-export function floatingLabelReplacesRow(host: HTMLElement): boolean {
-  return host.hasAttribute('floating-label') && LABEL_INSIDE.test(host.getAttribute('variant') || '');
 }
 
 /** Sets the label's text and whether something is in its resting place. `filled`: a value, a prefix, the author's own input. */

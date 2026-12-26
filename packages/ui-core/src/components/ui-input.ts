@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { fieldVariantCss } from '../primitives/field-variants';
-import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingLabelReplacesRow, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
+import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
 import { addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
@@ -1067,46 +1067,22 @@ export class UIInput extends ElementBase {
     const errorEl = this.root.querySelector('.error') as HTMLElement | null;
     const counterEl = this.root.querySelector('.counter') as HTMLElement | null;
 
-    if (labelEl) {
-      if (hasLabel && !floatingLabelReplacesRow(this)) labelEl.removeAttribute('hidden');
-      else labelEl.setAttribute('hidden', '');
-    }
+    labelEl?.toggleAttribute('hidden', !hasLabel);
 
-    if (descEl) {
-      if (hasDescription) descEl.removeAttribute('hidden');
-      else descEl.setAttribute('hidden', '');
-    }
+    descEl?.toggleAttribute('hidden', !hasDescription);
 
-    if (prefixEl) {
-      if (hasPrefix) prefixEl.removeAttribute('hidden');
-      else prefixEl.setAttribute('hidden', '');
-    }
+    prefixEl?.toggleAttribute('hidden', !hasPrefix);
 
-    if (suffixEl) {
-      if (hasSuffix) suffixEl.removeAttribute('hidden');
-      else suffixEl.setAttribute('hidden', '');
-    }
+    suffixEl?.toggleAttribute('hidden', !hasSuffix);
 
-    if (metaEl) {
-      if ((hasLabel && !floatingLabelReplacesRow(this)) || hasDescription) metaEl.removeAttribute('hidden');
-      else metaEl.setAttribute('hidden', '');
-    }
+    metaEl?.toggleAttribute('hidden', !hasLabel && !hasDescription);
 
     const showCounter = this.hasAttribute('counter');
-    if (counterEl) {
-      if (showCounter) counterEl.removeAttribute('hidden');
-      else counterEl.setAttribute('hidden', '');
-    }
+    counterEl?.toggleAttribute('hidden', !showCounter);
 
-    if (errorEl) {
-      if (hasError) errorEl.removeAttribute('hidden');
-      else errorEl.setAttribute('hidden', '');
-    }
+    errorEl?.toggleAttribute('hidden', !hasError);
 
-    if (footerEl) {
-      if (hasError || showCounter) footerEl.removeAttribute('hidden');
-      else footerEl.setAttribute('hidden', '');
-    }
+    footerEl?.toggleAttribute('hidden', !hasError && !showCounter);
 
     this._syncFloatingLabel();
 
@@ -1118,7 +1094,7 @@ export class UIInput extends ElementBase {
       if (invalid) this._slottedInput.setAttribute('aria-invalid', 'true');
       else this._slottedInput.removeAttribute('aria-invalid');
     } else if (this._input) {
-      syncControlName(this._input, this, hasLabel ? `${this._uid}-label` : null);
+      syncControlName(this._input, this, hasLabel ? `${this._uid}-${this.hasAttribute('floating-label') ? 'floating' : 'label'}` : null);
 
       const describedBy: string[] = [];
       if (hasDescription) describedBy.push(`${this._uid}-description`);
@@ -1253,7 +1229,7 @@ export class UIInput extends ElementBase {
               ${disabled ? 'disabled' : ''}
               ${readOnly ? 'readonly' : ''}
             />
-            ${floatingLabel ? floatingLabelMarkup(escapeHtml(floatingText)) : ''}
+            ${floatingLabel ? floatingLabelMarkup(escapeHtml(floatingText), `${this._uid}-floating`) : ''}
           </div>
 
           <button class="clear-btn" part="clear" aria-label="Clear" ${clearable && value && !disabled && !readOnly ? '' : 'hidden'}>${CLEAR_ICON}</button>

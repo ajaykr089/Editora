@@ -80,6 +80,8 @@ describe.each(['ui-input', 'ui-password-field'])('%s floating-label', (tag) => {
       expect(node.textContent).toBe('Full name');
       expect(node.getAttribute('aria-hidden')).toBe('true');
     }
+    // Named by the label people see: checkers take a hidden one for a missing one.
+    expect(el.shadowRoot!.querySelector('input')!.getAttribute('aria-labelledby')).toBe(drawn[0].id);
     const input = el.shadowRoot!.querySelector('input')!;
     const name = input.getAttribute('aria-label') || el.shadowRoot!.getElementById(input.getAttribute('aria-labelledby') || '')?.textContent;
     expect(name?.trim()).toBe('Full name');

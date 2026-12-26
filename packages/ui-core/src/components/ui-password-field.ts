@@ -1,6 +1,6 @@
 import { ElementBase } from '../ElementBase';
 import { fieldVariantCss } from '../primitives/field-variants';
-import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingLabelReplacesRow, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
+import { FLOATING_LABEL_CSS, floatingLabelMarkup, floatingNotchMarkup, syncFloatingLabel } from '../primitives/floating-label';
 import { findSlottedInput, nameSlottedInput } from '../primitives/slotted-input';
 import { FormControl, addValidityApi, type FormValidityApi } from '../primitives/form-control';
 import { scheduleImplicitSubmit } from '../primitives/implicit-submit';
@@ -921,7 +921,7 @@ export class UIPasswordField extends ElementBase {
               value="${escapeHtml(value)}"
               placeholder="${escapeHtml(placeholder)}"
             />
-            ${floatingLabelMarkup(escapeHtml(floatingText))}
+            ${floatingLabelMarkup(escapeHtml(floatingText), `${this._uid}-floating`)}
           </div>
 
           <div class="actions" part="actions">
@@ -1175,11 +1175,11 @@ export class UIPasswordField extends ElementBase {
     syncSlotFallbackText(descriptionSlot, descAttr);
     syncSlotFallbackText(errorSlot, errorAttr);
 
-    if (labelEl) labelEl.toggleAttribute('hidden', !hasLabel || floatingLabelReplacesRow(this));
+    if (labelEl) labelEl.toggleAttribute('hidden', !hasLabel);
     if (descEl) descEl.toggleAttribute('hidden', !hasDescription);
     if (prefixEl) prefixEl.toggleAttribute('hidden', !hasPrefix);
     if (suffixEl) suffixEl.toggleAttribute('hidden', !hasSuffix);
-    if (metaEl) metaEl.toggleAttribute('hidden', (!hasLabel || floatingLabelReplacesRow(this)) && !hasDescription);
+    if (metaEl) metaEl.toggleAttribute('hidden', !hasLabel && !hasDescription);
 
     const showCounter = this.hasAttribute('counter');
     if (counterEl) counterEl.toggleAttribute('hidden', !showCounter);
@@ -1198,7 +1198,7 @@ export class UIPasswordField extends ElementBase {
       return;
     }
 
-    syncControlName(this._input, this, hasLabel ? `${this._uid}-label` : null);
+    syncControlName(this._input, this, hasLabel ? `${this._uid}-${this.hasAttribute('floating-label') ? 'floating' : 'label'}` : null);
 
     const describedBy: string[] = [];
     if (hasDescription) describedBy.push(`${this._uid}-description`);
