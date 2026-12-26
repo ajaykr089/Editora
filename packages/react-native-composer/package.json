@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-composer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The message box of a chat, for React Native and Expo: grows with the text, mentions and commands, attachments with upload progress, voice notes, drafts, and a stop button for AI answers. No other dependencies.",
   "keywords": [
     "editora",
