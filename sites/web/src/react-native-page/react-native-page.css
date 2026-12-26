@@ -127,7 +127,14 @@
   color: var(--ink-3);
 }
 .rn-copy .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: start;
+}
+.rn-copy .text-link svg {
+  width: 16px;
+  height: 16px;
 }
 
 .rn-icons {
