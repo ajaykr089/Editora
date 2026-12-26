@@ -40,9 +40,9 @@ function Base({ variant = 'solid', tone = 'primary', size = 'md', disabled, load
       disabled={disabled || loading}
       hitSlop={square ? slop : { top: slop, bottom: slop }}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      // Not as the value: Android goes on reading a value aloud after it is taken away.
+      accessibilityLabel={loading && label ? `${label}, ${labels.loading}` : label}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
-      accessibilityValue={loading ? { text: labels.loading } : undefined}
       style={({ pressed }: { pressed: boolean }) => {
         const { backgroundColor, borderColor } = look(theme, variant, tone, pressed);
         return [

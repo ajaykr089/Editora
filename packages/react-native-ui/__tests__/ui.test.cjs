@@ -148,10 +148,11 @@ test('buttons: press, off, and busy', async () => {
     h(ui.Button, { onPress: () => log.push('off'), disabled: true }, 'Off'),
     h(ui.Button, { onPress: () => log.push('busy'), loading: true }, 'Busy'),
     h(ui.IconButton, { onPress: () => log.push('icon'), label: 'Delete', icon: ({ color, size }) => `${color} ${size}` })));
-  for (const name of ['Save', 'Off', 'Busy', 'Delete']) await press('button', name);
+  for (const name of ['Save', 'Off', 'Busy, Loading', 'Delete']) await press('button', name);
   assert.deepEqual(log, ['save', 'icon']);
-  assert.equal(find('button', 'Busy').getAttribute('aria-busy'), 'true');
-  assert.equal(find('button', 'Busy').dataset.value, 'Loading');
+  // Android goes on reading a value aloud after it is taken away, so "Loading" is part of the label.
+  assert.equal(find('button', 'Busy, Loading').getAttribute('aria-busy'), 'true');
+  assert.equal(find('button', 'Busy, Loading').dataset.value, undefined);
   assert.equal(find('button', 'Delete').textContent, '#1f2937 20');
   assert.ok(lookOf(find('button', 'Save')).minHeight >= 44);
 });
