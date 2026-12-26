@@ -209,21 +209,23 @@ export default function ReactNative() {
 
       {packs.map((p) => (
         <section key={p.id} id={p.id} className="rn-pack" aria-labelledby={`${p.id}-title`}>
-          <div className="rn-art">{p.art}</div>
-          <div className="rn-copy">
-            <h2 id={`${p.id}-title`}>{p.title}</h2>
-            <p>{p.body}</p>
-            <ul className="rn-points">
-              {p.points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-            {p.extra}
-            <CopyCommand command={p.command} />
-            <CodeView filename={p.file} code={p.code} />
-            <a className="text-link" href={docs(`react-native/${p.id}`)}>
-              {p.docsLabel} <ArrowRight />
-            </a>
+          <div className="rn-main">
+            <div className="rn-art">{p.art}</div>
+            <div className="rn-copy">
+              <h2 id={`${p.id}-title`}>{p.title}</h2>
+              <p>{p.body}</p>
+              <ul className="rn-points">
+                {p.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+              {p.extra}
+              <CopyCommand command={p.command} />
+              <CodeView filename={p.file} code={p.code} />
+              <a className="text-link" href={docs(`react-native/${p.id}`)}>
+                {p.docsLabel} <ArrowRight />
+              </a>
+            </div>
           </div>
           {p.id === "editor" ? (
             <ul className="rn-tools" aria-label="The tools of the editor">

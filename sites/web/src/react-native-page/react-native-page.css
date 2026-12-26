@@ -39,11 +39,10 @@
 
 /* What the toolbar turns into. */
 .rn-tools {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 32px 24px;
-  margin: 16px 0 0;
+  margin: 48px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -65,12 +64,15 @@
 }
 
 .rn-pack {
+  padding-block: 72px;
+  border-top: 1px solid var(--line);
+}
+/* A box of its own: the picture stays in view next to the text, and stops above the tools. */
+.rn-main {
   display: grid;
   grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
   align-items: start;
   gap: 32px 56px;
-  padding-block: 72px;
-  border-top: 1px solid var(--line);
 }
 .rn-art {
   position: sticky;
@@ -191,7 +193,7 @@
   .rn-stage {
     max-width: 520px;
   }
-  .rn-pack {
+  .rn-main {
     gap: 32px 40px;
     grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
   }
@@ -202,10 +204,12 @@
     gap: 24px 14px;
   }
   .rn-pack {
-    grid-template-columns: minmax(0, 1fr);
     padding-block: 48px;
   }
-  .rn-pack .rn-copy {
+  .rn-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rn-main .rn-copy {
     order: -1;
   }
   .rn-art {
