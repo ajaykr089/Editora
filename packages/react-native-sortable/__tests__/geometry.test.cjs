@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { edge, nearest, place } = require(join(__dirname, '../dist/cjs/geometry.js'));
+const { edge, nearest, nearestWrapped, place } = require(join(__dirname, '../dist/cjs/geometry.js'));
 const tall = (...heights) => heights.map((height) => ({ width: 100, height }));
 const list = { horizontal: false, columns: 1, gap: 10, cell: 0 };
 
@@ -27,4 +27,24 @@ test('scrolls faster the nearer the edge, and not in the middle', () => {
   assert.equal(edge(-50, 0, 600), -1);
   assert.equal(edge(555, 0, 600), 0.5);
   assert.equal(edge(700, 0, 600), 1);
+});
+
+test('tags go on as many rows as they need', () => {
+  const tags = (...widths) => widths.map((width) => ({ width, height: 30 }));
+  const shape = { horizontal: false, columns: 1, gap: 10, cell: 300, wrap: true };
+  assert.deepEqual(place(tags(100, 90, 90, 300, 40), shape), [{ x: 0, y: 0 }, { x: 110, y: 0 }, { x: 210, y: 0 }, { x: 0, y: 40 }, { x: 0, y: 80 }]);
+  // One that is too wide has a row of its own, and none is left empty for it.
+  assert.deepEqual(place(tags(400, 20), shape), [{ x: 0, y: 0 }, { x: 0, y: 40 }]);
+  // The nearest is found as if each place had been tried.
+  let seed = 5;
+  const random = (most) => (seed = (seed * 48271) % 2147483647) % most;
+  for (let turn = 0; turn < 3000; turn += 1) {
+    const some = (most) => Array.from({ length: random(most) }, () => ({ width: 20 + random(200), height: 20 + random(40) }));
+    const [others, before, held, at] = [some(9), some(3), { width: 20 + random(200), height: 20 + random(40) }, { x: random(300), y: random(300) }];
+    const far = others.concat(0).map((_one, index) => {
+      const { x, y } = place([...others.slice(0, index), ...before, held, ...others.slice(index)], shape)[index + before.length];
+      return (x - at.x) ** 2 + (y - at.y) ** 2;
+    });
+    assert.equal(nearestWrapped(others, held, at, shape, before), far.indexOf(Math.min(...far)));
+  }
 });

@@ -14,17 +14,33 @@ export interface Shape {
   /** More than one is a grid, whose cells are all `cell` wide. */
   columns: number;
   gap: number;
+  /** Width of a cell, or of a whole row when they wrap. */
   cell: number;
+  /** As wide as they are, and on as many rows as that takes: tags. */
+  wrap?: boolean;
 }
+/** Whether there may be several in a row. */
+export const hasRows = ({ columns, wrap }: Shape): boolean => columns > 1 || !!wrap;
+/** Sizes come rounded to the pixels of the phone. */
+const ROUND = 0.25;
 
 /** Where each one is, from the top and from the side where reading starts. */
-export function place(sizes: readonly Size[], { horizontal, columns, gap, cell }: Shape): Point[] {
+export function place(sizes: readonly Size[], { horizontal, columns, gap, cell, wrap }: Shape): Point[] {
   const all: Point[] = [];
   let main = 0;
   let row = 0;
+  let along = 0;
   for (let index = 0; index < sizes.length; index += 1) {
     const { width, height } = sizes[index];
-    if (horizontal) {
+    if (wrap) {
+      if (along && along + width > cell + ROUND) {
+        main += row + gap;
+        row = along = 0;
+      }
+      all.push({ x: along, y: main });
+      along += width + gap;
+      row = Math.max(row, height);
+    } else if (horizontal) {
       all.push({ x: main, y: 0 });
       main += width + gap;
     } else if (columns === 1) {
@@ -41,6 +57,29 @@ export function place(sizes: readonly Size[], { horizontal, columns, gap, cell }
     }
   }
   return all;
+}
+
+/** The same for things that wrap: `before` are those that go with it, right before it. Each place moves all that follow. */
+export function nearestWrapped(others: readonly Size[], held: Size, at: Point, { gap, cell }: Shape, before: readonly Size[] = []): number {
+  let now = { x: 0, y: 0, row: 0 };
+  /** Where the next one is, and where the one after it would begin. */
+  const put = (from: typeof now, { width, height }: Size) => {
+    const isNew = from.x > 0 && from.x + width > cell + ROUND;
+    const corner = isNew ? { x: 0, y: from.y + from.row + gap } : { x: from.x, y: from.y };
+    return { corner, next: { x: corner.x + width + gap, y: corner.y, row: Math.max(isNew ? 0 : from.row, height) } };
+  };
+  let best = 0;
+  let least = Infinity;
+  for (let index = 0; index <= others.length; index += 1) {
+    const { corner } = put(before.reduce((from, size) => put(from, size).next, now), held);
+    const away = (corner.x - at.x) ** 2 + (corner.y - at.y) ** 2;
+    if (away < least) {
+      least = away;
+      best = index;
+    }
+    if (index < others.length) now = put(now, others[index]).next;
+  }
+  return best;
 }
 
 /**

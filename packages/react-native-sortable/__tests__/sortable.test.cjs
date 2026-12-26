@@ -24,6 +24,7 @@ const rows = new Map(); // By text: the last props an item was drawn with.
 const scrollers = new Map(); // By testID.
 const resize = new Map(); // By text: gives an item another height.
 const system = { reduce: false };
+const widths = {}; // Of tags, by text.
 const flat = (style) => (Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : style || {});
 /** Where a list is on the screen. The page starts at 100. */
 const FRAMES = { root: [0, 100, 900, 600], list: [0, 100, 300, 400], a: [0, 150, 280, 500], b: [300, 150, 280, 500], bin: [600, 600, 100, 100], page: [0, 100, 300, 400] };
@@ -37,7 +38,7 @@ const native = (tag, animated) => React.forwardRef(function View({ children, sty
   const look = flat(style);
   React.useLayoutEffect(() => {
     const row = animated && look.opacity !== undefined;
-    onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: row ? look.width ?? 300 : 300, height: row ? ROW : 0 } } });
+    onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: row ? look.width ?? widths[node.current.textContent] ?? 300 : 300, height: row ? ROW : 0 } } });
     if (row) resize.set(node.current.textContent, (height) => onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } }));
   }, []);
   // As React Native does: a value moves the view by itself, and React changes it only if it differs from what React drew last.
@@ -344,6 +345,74 @@ test('grids', async () => {
   assert.deepEqual(['b', 'c', 'd', 'e'].map(shift), [[-155, 0], [155, -60], [-155, 0], [0, 0]]);
   await finger.let_go();
   assert.equal(changes[0][0], 'bcdae');
+});
+
+test('a list becomes a grid', async () => {
+  await show(h(List, {}));
+  await show(h(List, { numColumns: 2, gap: 10 }));
+  assert.deepEqual(texts(), ['a', 'b', 'c', 'd']);
+});
+
+test('tags of different widths wrap', async () => {
+  const changes = [];
+  Object.assign(widths, { a: 100, b: 150, c: 200, d: 60 });
+  // a b | c d
+  await show(h(List, { changes, wrap: true, gap: 10, getLabel: (item) => item }));
+  assert.deepEqual(rows.get('a').accessibilityActions.map(({ label }) => label), ['Move on']);
+  const finger = await lift('d', 230, 170);
+  // Beside a: b goes on, and c with it.
+  await finger.to(230 - 100, 170 - 55);
+  assert.deepEqual(['a', 'b', 'c'].map(shift), [[0, 0], [-110, 60], [0, 60]]);
+  await finger.to(230 - 210, 170 - 60);
+  assert.deepEqual(['a', 'b', 'c'].map(shift), [[70, 0], [-110, 60], [0, 60]]);
+  await finger.let_go();
+  assert.equal(changes[0][0], 'dabc');
+  Object.keys(widths).forEach((key) => delete widths[key]);
+});
+
+test('what is fixed stays where it is, whatever is moved around it', async () => {
+  const changes = [];
+  const moves = [];
+  await show(h(List, { changes, start: ['a', 'F', 'b', 'c', '+'], isFixed: (item) => 'F+'.includes(item), onDragMove: (to) => moves.push(to.index), getLabel: (item) => item }));
+  const stuck = press('F', 20, 170);
+  await stuck.start();
+  await settle(30);
+  assert.equal(held(), undefined);
+  await stuck.let_go();
+  let finger = await lift('a', 20, 120);
+  // Over the fixed one there is no other place than its own, and nothing is said of one.
+  await finger.to(20, 120 + 45);
+  assert.deepEqual([shift('F'), moves], [[0, 0], []]);
+  await finger.to(20, 120 + 100);
+  assert.deepEqual(['F', 'b', 'c', '+'].map(shift), [[0, 0], [0, -100], [0, 0], [0, 0]]);
+  // Beyond the last one, which stays the last.
+  await finger.to(20, 120 + 400);
+  assert.deepEqual(moves, [2, 3]);
+  await finger.let_go();
+  assert.deepEqual([changes[0][0], changes[0][1].to.index], ['bFca+', 3]);
+  finger = await lift('b', 20, 120);
+  await finger.to(20, 120 + 45);
+  await finger.let_go();
+  assert.equal(changes.length, 1, 'it is where it was');
+  // By a screen reader it goes past the fixed one.
+  await act(async () => rows.get('b').onAccessibilityAction({ nativeEvent: { actionName: 'on' } }));
+  assert.deepEqual([changes[1][0], said.at(-1)], ['cFba+', 'b moved, 3 of 5']);
+  assert.deepEqual(rows.get('a').accessibilityActions.map(({ label }) => label), ['Move up']);
+});
+
+test('a board with a card that stays the last', async () => {
+  const changes = [];
+  const lists = [{ id: 'todo', title: 'To do', items: ['x', 'y', '+'] }, { id: 'done', title: 'Done', items: ['z', '*'] }];
+  const own = FRAMES.list;
+  FRAMES.list = FRAMES.root;
+  function Board() {
+    const [columns, setColumns] = React.useState(lists);
+    return h(SortableBoard, { columns, ...KEY, gap: 0, renderItem: ({ item }) => item, isFixed: (item) => '+*'.includes(item), onChange: (next, move) => { changes.push([next.map(({ items }) => items.join('')).join('|'), move.to.index]); setColumns(next); } });
+  }
+  await show(h(Board));
+  await act(async () => rows.get('x').onAccessibilityAction({ nativeEvent: { actionName: 'to done' } }));
+  assert.deepEqual(changes, [['y+|zx*', 1]]);
+  FRAMES.list = own;
 });
 
 test('boards: from column to column, into an empty one, and by the actions of a screen reader', async () => {
@@ -837,10 +906,13 @@ test('anything at any time: nothing is lost, doubled, or left where it was moved
     const [lists, setLists] = React.useState({ a: ['1', '2', '3', '4'], b: ['5', '6'] });
     const [selected, setSelected] = React.useState([]);
     state = { lists, setLists, setSelected };
-    const list = (id) => h(SortableList, { id, testID: id, data: lists[id], ...KEY, delay: 0, selected, renderItem: plain, canDrop: ({ to, items }) => !(items.some(({ item }) => item === '2') && to.list === 'b'), onChange: (next) => { if (Two.refuse) return false; setLists((all) => ({ ...all, [id]: next })); } });
+    const list = (id) => h(SortableList, { id, testID: id, data: lists[id], ...KEY, delay: 0, selected, renderItem: plain, wrap: Two.wrap, isFixed: Two.fixed ? isFixed : undefined, canDrop: ({ to, items }) => !(items.some(({ item }) => item === '2') && to.list === 'b'), onChange: (next) => { if (Two.fixed) check(lists[id], next); if (Two.refuse) return false; setLists((all) => ({ ...all, [id]: next })); } });
     return h(SortableGroup, { renderCount: () => null, onDragEnd: () => (Two.ends += 1), onDragStart: () => (Two.starts += 1) }, list('a'), list('b'), h(SortableDropArea, { testID: 'bin', onDrop: (_item, _from, items) => { const gone = items.map(({ key }) => key); gone.forEach((one) => all.delete(one)); setLists(({ a, b }) => ({ a: a.filter((one) => !gone.includes(one)), b: b.filter((one) => !gone.includes(one)) })); } }));
   }
   Two.ends = Two.starts = 0;
+  const isFixed = (item) => item % 4 === 3;
+  // What is fixed is where it was, from the start or, if nothing else follows, from the end.
+  const check = (old, next) => old.forEach((item, index) => isFixed(item) && assert.ok(next[index] === item || old.slice(index).every(isFixed) && next.at(index - old.length) === item || next.slice(next.indexOf(item)).every(isFixed), `${item} moved: ${old} -> ${next}`));
   await show(h(Two));
   let count = 6;
   const end = Date.now() + Number(process.env.FUZZ ?? 3000);
@@ -852,10 +924,15 @@ test('anything at any time: nothing is lost, doubled, or left where it was moved
       await act(async () => state.setLists(({ a, b }) => ({ a: [...a, one], b })));
     }
     if (!random(4)) await act(async () => state.setSelected([...all].filter(() => random(3) === 0)));
+    if (!random(10)) {
+      Two.fixed = !random(2);
+      Two.wrap = !random(3);
+      await act(async () => state.setLists((all) => ({ ...all })));
+    }
     const text = [...state.lists.a, ...state.lists.b][random(state.lists.a.length + state.lists.b.length)];
     const finger = press(text, random(600), 150 + random(400));
     await finger.start();
-    if (random(5)) await until(() => held() === text);
+    if (random(5) && !(Two.fixed && isFixed(text))) await until(() => held() === text);
     for (let step = random(6); step > 0; step -= 1) {
       const what = random(10);
       if (what < 5) await finger.to(random(750), 100 + random(620));

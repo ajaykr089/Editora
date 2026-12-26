@@ -2,6 +2,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { Animated, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { Engine, ListModel, measureScroller, toStart, type GroupProps, type ListProps } from './engine';
 import { drawings, EngineContext, give, Provide } from './group';
+import { hasRows } from './geometry';
 import { fill } from './labels';
 
 export interface SortableItemInfo<T> {
@@ -24,6 +25,8 @@ export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'on
   delay?: number;
   horizontal?: boolean;
   numColumns?: number;
+  /** Items as wide as they are, side by side on as many rows as that takes: for tags. Draws all of them. */
+  wrap?: boolean;
   /** Between items. */
   gap?: number;
   header?: ReactNode;
@@ -97,10 +100,11 @@ function useActions(place: RowPlace | null) {
 function actionsOf({ engine, model, itemKey }: RowPlace) {
   const { labels } = engine;
   const { lists, back, on } = engine.options(model, itemKey);
-  const { horizontal } = model.shape;
+  // In a row, up is not where it goes.
+  const isAlong = model.shape.horizontal || hasRows(model.shape);
   const actions = [
-    ...(back ? [{ name: 'back', label: horizontal ? labels.left : labels.up }] : []),
-    ...(on ? [{ name: 'on', label: horizontal ? labels.right : labels.down }] : []),
+    ...(back ? [{ name: 'back', label: isAlong ? labels.left : labels.up }] : []),
+    ...(on ? [{ name: 'on', label: isAlong ? labels.right : labels.down }] : []),
     ...lists.map(({ id, props }) => ({ name: `to ${id}`, label: fill(labels.to, { list: props.title ?? id }) })),
   ];
   const onAction = ({ nativeEvent: { actionName } }: any) => {
@@ -160,7 +164,7 @@ function Handle({ place, rest, children }: { place: RowPlace; rest: ViewProps; c
   const { actions, onAction } = useActions(place);
   const index = model.keys.indexOf(itemKey);
   const item = model.items[index];
-  const may = item !== undefined && model.props.canDrag?.(item) !== false;
+  const may = item !== undefined && model.mayMove(item);
   const { labels } = engine;
   const values = { item: item === undefined ? labels.item : model.props.getLabel?.(item) ?? labels.item, position: index + 1, count: model.keys.length };
   return (
@@ -248,7 +252,7 @@ export function SortableList<T>(props: SortableListProps<T>) {
   return <List {...(rest as SortableListProps<T>)} style={style} />;
 }
 
-export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, selected, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
+export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, onChange, canDrag, canDrop, getLabel, title, selected, isFixed, activation = 'longPress', delay = 250, horizontal = false, numColumns = 1, wrap = false, gap = 0, header, footer, empty, onEndReached, style, areaRef, onScroll, onLayout, onContentSizeChange, scrollEnabled = true, ...rest }: SortableListProps<T>) {
   const engine = useContext(EngineContext)!;
   const [name] = useState(() => id ?? `list ${(made += 1)}`);
   const model = useMemo(() => {
@@ -257,12 +261,14 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
     return own;
   }, [id, name]);
   const isBusy = () => engine.isBusy || !!cards?.isBusy;
-  const columns = horizontal ? 1 : Math.max(1, Math.floor(numColumns));
+  const wraps = wrap && !horizontal;
+  const columns = horizontal || wraps ? 1 : Math.max(1, Math.floor(numColumns));
+  const needsWidth = columns > 1 || wraps;
   const [width, setWidth] = useState(0);
   // A little less than it could be, or rounding puts the last one of a row on the next.
-  const cell = columns > 1 ? Math.floor(((width - gap * (columns - 1)) / columns) * 10) / 10 : 0;
-  model.props = { data, keyExtractor, onChange, canDrag, canDrop, getLabel, title, selected };
-  model.shape = { horizontal, columns, gap, cell };
+  const cell = wraps ? width : columns > 1 ? Math.floor(((width - gap * (columns - 1)) / columns) * 10) / 10 : 0;
+  model.props = { data, keyExtractor, onChange, canDrag, isFixed, canDrop, getLabel, title, selected };
+  model.shape = { horizontal, columns, gap, cell, wrap: wraps };
   useSyncExternalStore(model.subscribe, model.getVersion, model.getVersion);
   const locked = useSyncExternalStore(engine.subscribe, () => engine.locked, () => false);
   const frozen = useSyncExternalStore(cards?.subscribe ?? nothing, () => !!cards?.locked, () => false);
@@ -299,7 +305,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
 
   // Only what is near the screen
   const { items, keys } = model;
-  const windowed = items.length > SHORT && scrollEnabled && !cards;
+  const windowed = items.length > SHORT && scrollEnabled && !cards && !wraps;
   const [near, setNear] = useState({ from: 0, to: 12 });
   const asked = useRef(-1);
   const look = useCallback(() => {
@@ -307,7 +313,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
     const page = shape.horizontal ? viewport.width : viewport.height;
     if (!page || !model.scrollKnown) return;
     const from = model.offset - (shape.horizontal ? 0 : body.y);
-    if (model.keys.length > SHORT) {
+    if (model.keys.length > SHORT && !shape.wrap) {
       const places = model.places();
       const start = (index: number) => (shape.horizontal ? places[index].x : places[index].y);
       let low = 0;
@@ -382,7 +388,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
         whole={activation === 'longPress'}
         selected={selected && model.isSelected(key)}
         delay={delay}
-        style={styleOf(horizontal, columns, cell, gap, index % columns === columns - 1, horizontal || columns === 1 ? index === items.length - 1 : index >= Math.floor((items.length - 1) / columns) * columns)}
+        style={wraps ? WRAPPED : styleOf(horizontal, columns, cell, gap, index % columns === columns - 1, horizontal || columns === 1 ? index === items.length - 1 : index >= Math.floor((items.length - 1) / columns) * columns)}
       />
     );
     next = index + 1;
@@ -444,11 +450,12 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
         onLayout={({ nativeEvent: { layout } }: any) => {
           model.body = layout;
           engine.moved();
-          if (columns > 1) setWidth(layout.width);
+          // Also when it is not needed yet: a list that becomes a grid is as wide as before, and hears nothing of it.
+          if (!horizontal) setWidth(layout.width);
         }}
-        style={horizontal ? { flexDirection: 'row' } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
+        style={horizontal ? { flexDirection: 'row' } : wraps ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
       >
-        {columns > 1 && !width ? null : rows}
+        {needsWidth && !width ? null : rows}
       </View>
       {items.length || model.extra ? null : empty}
       {model.extra ? <View style={horizontal ? { width: model.extra } : { height: model.extra }} /> : null}
@@ -457,6 +464,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   );
 }
 
+const WRAPPED: ViewStyle = { maxWidth: '100%' };
 const styles = new Map<string, ViewStyle>();
 /** The same object for the same look, so that rows need not be drawn again. */
 function styleOf(horizontal: boolean, columns: number, cell: number, gap: number, endOfRow: boolean, last: boolean): ViewStyle | undefined {
