@@ -119,6 +119,8 @@ const sidebars: SidebarsConfig = {
         "react-native/ai-review",
         "react-native/documents",
         "react-native/ui",
+        "react-native/sortable",
+        "react-native/charts",
         "react-native/icons",
       ],
     },

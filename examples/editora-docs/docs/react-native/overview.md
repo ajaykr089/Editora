@@ -2,13 +2,13 @@
 title: Editora for React Native
 sidebar_label: Overview
 sidebar_position: 1
-description: "Nine free packages for React Native and Expo: write rich text, show it natively, build AI chats, work offline, and make Word and PDF files."
-keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, ui kit, icons, ai]
+description: "Eleven free packages for React Native and Expo: rich text, AI chats, offline sending, Word and PDF files, drag and drop, charts, and a UI kit."
+keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, drag and drop, charts, ui kit, icons, ai]
 ---
 
 # Editora for React Native
 
-Nine packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
+Eleven packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
 
 ![The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own](/img/react-native/editor.gif)
 
@@ -22,9 +22,11 @@ Nine packages for apps with text in them. Each works by itself, in Expo and in p
 | [`react-native-drafts`](./drafts.md) | Keeps drafts, and sends requests and files when there is a connection | A storage, such as `expo-sqlite` |
 | [`react-native-documents`](./documents.md) | Makes Word, PDF and Markdown files on the phone, and opens Word, Markdown, HTML and text files | `expo-file-system` and `expo-sharing`, to share and pick files |
 | [`react-native-ui`](./ui.md) | Buttons, fields, sheets, date pickers, toasts and more, with one theme | Nothing |
+| [`react-native-sortable`](./sortable.md) | Lists, grids, tags and boards that people put in order by hand | Nothing |
+| [`react-native-charts`](./charts.md) | Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines | `react-native-svg` |
 | [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
 
-Only the editor uses a WebView, and only for the text you type in. Its bars and everything in the other eight are native.
+Only the editor uses a WebView, and only for the text you type in. Its bars and everything in the other ten are native.
 
 ## Which one do I need?
 
@@ -36,6 +38,8 @@ Only the editor uses a WebView, and only for the text you type in. Its bars and 
 - **“We are building a chat, with people or with an AI.”** The [message box](./composer.md) to write in, and [Markdown](./markdown.md) for the answers.
 - **“People lose what they wrote when the connection is gone.”** [Drafts and offline](./drafts.md).
 - **“We are starting an app and need the basic components.”** The [UI kit](./ui.md) and [icons](./icons.md).
+- **“Let people put tasks or photos in order.”** [Drag and drop](./sortable.md).
+- **“Show our numbers.”** [Charts](./charts.md).
 
 The editor, viewer, AI review and documents packages read and write HTML. That is what the Editora editor saves on the web, so a text can be
 started in the browser and finished on the phone, or the other way around.
@@ -46,7 +50,7 @@ For everything, in an Expo app:
 
 ```bash
 npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing expo-sqlite
-npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts
+npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts @editora/react-native-sortable @editora/react-native-charts
 ```
 
 Take only the packages you need. Only the Markdown package uses another one, the viewer.
