@@ -7,7 +7,7 @@ import { Card, Legend, Mark, Table, Words, type Key, type LegendItem } from './p
 import { Pie, Radar } from './round';
 import { clamp, createFormat, isolate } from './scale';
 import { seriesColor, toneColor, useChartTheme, useTextSize, type ChartThemeOptions } from './theme';
-import type { Candle, ChartData, ChartSelection, ChartSeries, ChartType, ReferenceBand, ReferenceLine, RenderTooltip } from './types';
+import type { Candle, ChartAxis, ChartData, ChartSelection, ChartSeries, ChartType, EndAxis, ReferenceBand, ReferenceLine, RenderTooltip } from './types';
 
 export interface ChartProps {
   /** Default `line`. */
@@ -32,6 +32,8 @@ export interface ChartProps {
   referenceLines?: readonly ReferenceLine[];
   /** Ranges of the value axis with a color behind the chart. */
   referenceBands?: readonly ReferenceBand[];
+  /** The value axis at the other side, for the series with `axis: 'end'`. */
+  endAxis?: EndAxis;
   /** What the axes measure: `x` below the plot, `y` above it. */
   axisTitles?: { x?: string; y?: string };
   /** Names on the axis, written another way. Tooltip and table keep the whole name. */
@@ -99,6 +101,9 @@ export function Chart(props: ChartProps) {
   const labels = { ...LABELS, ...props.labels };
   const format = useMemo(() => createFormat({ locale, prefix: valuePrefix, suffix: valueSuffix }), [locale, valuePrefix, valueSuffix]);
   const toText = formatValue ?? format.value;
+  const { valuePrefix: endPrefix, valueSuffix: endSuffix, formatValue: formatEnd } = props.endAxis ?? {};
+  const endFormat = useMemo(() => createFormat({ locale, prefix: endPrefix, suffix: endSuffix }), [locale, endPrefix, endSuffix]);
+  const toEndText = formatEnd ?? endFormat.value;
   const isPie = type === 'pie' || type === 'donut';
   const isRound = isPie || type === 'radar';
   const [hidden, setHidden] = useState<readonly string[]>([]);
@@ -116,14 +121,18 @@ export function Chart(props: ChartProps) {
     return { ...model, series: left.length ? left : all };
   }, [model, all, hidden]);
   const horizontal = isLying && !shown.series.some((one) => one.type === 'candlestick');
+  const hasEnd = !isRound && [model.series, referenceLines, referenceBands].some((all) => all.some(({ axis }) => axis === 'end'));
+  const isOnEnd = ({ axis }: { axis?: ChartAxis }) => hasEnd && axis === 'end';
+  const textOf = (one: { axis?: ChartAxis }) => (isOnEnd(one) ? toEndText : toText);
   const isPercent = stacked === 'percent' && !isRound;
   // What is drawn is not what is told: a tooltip has the numbers as they are.
   const parts = useMemo(() => {
     if (!isPercent) return null;
-    const find = (type: string) => toPercent(shown.series.filter((one) => (horizontal ? type === 'bar' : one.type === type)), shown.slots.length);
+    const find = (type: string) => toPercent(shown.series.filter((one) => one.axis !== 'end' && (horizontal ? type === 'bar' : one.type === type)), shown.slots.length);
     const all = [...find('bar'), ...find('area')];
     const series = shown.series.map((one) => all.find(({ key }) => key === one.key) ?? one);
-    return { model: { ...shown, series }, keys: new Set(all.map(({ key }) => key)), isWhole: all.length === series.length && series.every(({ values }) => values.every((value) => value === null || value >= 0)) };
+    const onStart = series.filter(({ axis }) => axis !== 'end');
+    return { model: { ...shown, series }, keys: new Set(all.map(({ key }) => key)), isWhole: all.length === onStart.length && onStart.every(({ values }) => values.every((value) => value === null || value >= 0)) };
   }, [isPercent, shown, horizontal]);
   const id = `${isPercent ? '%' : ''}${signature}|${shown.series.map(({ key }) => key).join('|')}`;
   const { slices, total } = useMemo(() => {
@@ -147,7 +156,7 @@ export function Chart(props: ChartProps) {
       return { index: slice.index, label: slice.label, value: slice.value, series: name, share: slice.share, values: [{ series: name, value: slice.value, color: slice.color }] };
     }
     const slot = model.slots[index];
-    const values = shown.series.map((one) => ({ key: one.key, series: one.name, value: one.values[index], ...(one.candles?.[index] ? { candle: one.candles[index]! } : null), ...(parts?.keys.has(one.key) && one.values[index] !== null ? { share: parts.model.series.find(({ key }) => key === one.key)!.values[index]! / 100 } : null), color: toneColor(theme, one.tones[index]) ?? one.color }));
+    const values = shown.series.map((one) => ({ key: one.key, series: one.name, value: one.values[index], ...(isOnEnd(one) ? { axis: 'end' as const } : null), ...(one.candles?.[index] ? { candle: one.candles[index]! } : null), ...(parts?.keys.has(one.key) && one.values[index] !== null ? { share: parts.model.series.find(({ key }) => key === one.key)!.values[index]! / 100 } : null), color: toneColor(theme, one.tones[index]) ?? one.color }));
     const main = values.find(({ key }) => key === touched) ?? values.find(({ value }) => value !== null) ?? values[0];
     return {
       index, label: slot.label, value: main.value, series: main.series, values: values.map(({ key: _key, ...rest }) => rest),
@@ -174,9 +183,9 @@ export function Chart(props: ChartProps) {
   };
 
   const info = selected ? describe(selected.index, selected.series) : null;
-  const valueText = (value: number | null) => (value === null ? labels.noValue : toText(value));
-  const candleText = ({ open, high, low, close }: Candle) => [[labels.open, open], [labels.high, high], [labels.low, low], [labels.close, close]].map(([name, value]) => [name, toText(value as number)] as [string, string]);
-  const spoken = info ? `${info.label}: ${info.values.map(({ series: name, value, share, candle }) => `${info.values.length > 1 ? `${name} ` : ''}${candle ? candleText(candle).map((pair) => pair.join(' ')).join(', ') : valueText(value)}${share === undefined ? '' : ` ${format.percent(share)}`}`).join(', ')}${info.share === undefined ? '' : `, ${format.percent(info.share)}`}` : '';
+  const valueText = (value: number | null, one: { axis?: ChartAxis }) => (value === null ? labels.noValue : textOf(one)(value));
+  const candleText = ({ open, high, low, close }: Candle, one: { axis?: ChartAxis }) => [[labels.open, open], [labels.high, high], [labels.low, low], [labels.close, close]].map(([name, value]) => [name, textOf(one)(value as number)] as [string, string]);
+  const spoken = info ? `${info.label}: ${info.values.map(({ series: name, value, share, candle, axis }) => `${info.values.length > 1 ? `${name} ` : ''}${candle ? candleText(candle, { axis }).map((pair) => pair.join(' ')).join(', ') : valueText(value, { axis })}${share === undefined ? '' : ` ${format.percent(share)}`}`).join(', ')}${info.share === undefined ? '' : `, ${format.percent(info.share)}`}` : '';
   const numbersOf = (one: Colored) => one.values.filter((value): value is number => value !== null);
   const reachOf = (one: Colored) => one.candles?.flatMap((candle) => (candle ? [candle.low, candle.high] : [])) ?? numbersOf(one);
   const range = (values: number[]) => values.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [Infinity, -Infinity]);
@@ -187,7 +196,7 @@ export function Chart(props: ChartProps) {
       : shown.series.map((one) => {
           const values = numbersOf(one);
           const [low, high] = range(reachOf(one));
-          return values.length ? fill(shown.series.length > 1 ? labels.summary : labels.range, { name: one.name, count: values.length, low: toText(low), high: toText(high) }) : `${one.name}: ${labels.noValue}`;
+          return values.length ? fill(shown.series.length > 1 ? labels.summary : labels.range, { name: one.name, count: values.length, low: textOf(one)(low), high: textOf(one)(high) }) : `${one.name}: ${labels.noValue}`;
         })),
   ].join('. ');
 
@@ -196,13 +205,13 @@ export function Chart(props: ChartProps) {
     ? slices.map((slice, index) => ({ key: String(index), name: slice.label, color: slice.color, mark: 'box', note: `${toText(slice.value)} (${format.percent(slice.share)})`, isSelected: selected?.index === index }))
     : all.map((one) => ({ key: one.key, name: one.name, ...(one.candles && !isRound ? { color: theme.tones.success, other: theme.tones.danger, mark: 'candle' as const } : { color: one.color, mark: markOf(one) }), isOff: hidden.includes(one.key) }));
 
-  const tooltip = !info || props.renderTooltip === null ? null : props.renderTooltip ? props.renderTooltip({ ...info, format: toText }) : (
+  const tooltip = !info || props.renderTooltip === null ? null : props.renderTooltip ? props.renderTooltip({ ...info, format: (value, axis) => textOf({ axis })(value) }) : (
     <>
       <Words theme={theme} size={size} muted>{info.label}</Words>
-      {info.values.map(({ series: name, value, color, share, candle }, index) =>
+      {info.values.map(({ series: name, value, color, share, candle, axis }, index) =>
         selected!.series !== undefined && shown.series[index].key !== selected!.series ? null : candle ? (
           <View key={index} style={{ gap: 2 }}>
-            {candleText(candle).map(([what, text]) => (
+            {candleText(candle, { axis }).map(([what, text]) => (
               <View key={what} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
                 <Words theme={theme} size={size} small={false} muted>{what}</Words>
                 <Words theme={theme} size={size} small={false} bold style={{ fontVariant: ['tabular-nums'] }}>{text}</Words>
@@ -212,7 +221,7 @@ export function Chart(props: ChartProps) {
         ) : (
           <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Mark kind={shown.series[index]?.dash && !isPie ? 'dashed' : 'line'} color={color} />
-            <Words theme={theme} size={size} small={false} bold>{valueText(value)}</Words>
+            <Words theme={theme} size={size} small={false} bold>{valueText(value, { axis })}</Words>
             {info.values.length > 1 ? <Words theme={theme} size={size} small={false} muted style={{ flexShrink: 1 }}>{name}</Words> : null}
             {(share ?? info.share) === undefined ? null : <Words theme={theme} size={size} small={false} muted>{format.percent((share ?? info.share)!)}</Words>}
           </View>
@@ -241,13 +250,30 @@ export function Chart(props: ChartProps) {
       // Every sum would be 100%.
       axis={props.axis ?? 'both'} showValues={!!props.showValues && !isPercent} showPoints={props.showPoints ?? (isPercent ? false : undefined)}
       pointWidth={props.pointWidth ?? 0} startAt={props.startAt ?? 'start'} tick={isPercent ? percent : toText} hasOwnTick={!!formatValue || isPercent} isZoomable={!!props.zoomable && interactive && !horizontal} labels={labels}
+      end={hasEnd ? { format: endFormat, tick: toEndText, hasOwnTick: !!formatEnd, domain: props.endAxis?.domain } : undefined}
     />
   );
   const { x: under, y: over } = props.axisTitles ?? {};
-  const named = isRound || !(under || over) ? plot : (
+  // With two axes, each says what is measured on it.
+  const showsAxes = hasEnd && ['both', horizontal ? 'x' : 'y'].includes(props.axis ?? 'both');
+  const nameAxis = (isMine: (one: { axis?: ChartAxis }) => boolean, name: string | undefined) => {
+    const mine = shown.series.filter(isMine);
+    if (!mine.length) return <View />;
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
+        {mine.slice(0, 4).map((one) => <Mark key={one.key} kind={one.candles ? 'candle' : markOf(one)} color={one.candles ? theme.tones.success : one.color} other={theme.tones.danger} />)}
+        <Words theme={theme} size={size} muted accessible={false} style={{ flexShrink: 1 }}>{name ?? mine.map((one) => one.name).join(', ')}</Words>
+      </View>
+    );
+  };
+  const [startName, endName] = showsAxes ? [nameAxis((one) => !isOnEnd(one), over), nameAxis(isOnEnd, props.endAxis?.title)] : [];
+  const named = isRound || !(under || over || showsAxes) ? plot : (
     <View style={{ gap: 6 }}>
-      {over ? <Words theme={theme} size={size} muted accessible={false}>{over}</Words> : null}
+      {showsAxes ? (
+        <View style={{ flexDirection: 'row', justifyContent: horizontal ? 'flex-end' : 'space-between', gap: 16 }}>{horizontal ? null : startName}{endName}</View>
+      ) : over ? <Words theme={theme} size={size} muted accessible={false}>{over}</Words> : null}
       {plot}
+      {showsAxes && horizontal ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>{startName}</View> : null}
       {under ? <Words theme={theme} size={size} muted accessible={false} style={{ textAlign: 'center' }}>{under}</Words> : null}
     </View>
   );
@@ -262,7 +288,7 @@ export function Chart(props: ChartProps) {
   const hasLegend = !isEmpty && !props.error && (props.showLegend ?? (isPie || all.length > 1));
   return (
     <Card title={title} subtitle={subtitle} theme={theme} size={size} isPlain={variant === 'minimal'} style={props.style} end={props.loading && !isEmpty && (title || subtitle) ? <ActivityIndicator accessibilityLabel={labels.loading} color={theme.mutedText} /> : null}>
-      {props.showSummary && !isEmpty && !props.error ? <Summary values={numbersOf(main)} {...{ theme, size, labels, toText, isPie }} of={!isPie && shown.series.length > 1 ? main : undefined} percent={format.percent} /> : null}
+      {props.showSummary && !isEmpty && !props.error ? <Summary values={numbersOf(main)} {...{ theme, size, labels, toText: textOf(main), isPie }} of={!isPie && shown.series.length > 1 ? main : undefined} percent={format.percent} /> : null}
       {props.error ? (
         placeholder(props.error)
       ) : isEmpty ? (
@@ -275,7 +301,7 @@ export function Chart(props: ChartProps) {
         <Table
           label={title ?? labels.chart} theme={theme} size={size}
           head={[labels.point, ...(isPie ? [shown.series[0].name, '%'] : shown.series.map(({ name }) => name))]}
-          rows={isPie ? slices.map((slice) => [slice.label, toText(slice.value), format.percent(slice.share)]) : model.slots.map((slot, index) => [slot.label, ...shown.series.map(({ values }) => (values[index] === null ? '–' : toText(values[index]!)))])}
+          rows={isPie ? slices.map((slice) => [slice.label, toText(slice.value), format.percent(slice.share)]) : model.slots.map((slot, index) => [slot.label, ...shown.series.map((one) => (one.values[index] === null ? '–' : textOf(one)(one.values[index]!)))])}
         />
       ) : null}
     </Card>

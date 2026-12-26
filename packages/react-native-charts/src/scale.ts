@@ -52,6 +52,50 @@ export function valueDomain(low: number, high: number, { zero, count, fixed = {}
   return { min: from, max: to, ticks: Array.from({ length: even + 1 }, (_unused, index) => tidy(from + ((to - from) * index) / even)) };
 }
 
+export interface Reach {
+  low: number;
+  high: number;
+  zero: boolean;
+  count: number;
+  fixed: { min?: number; max?: number };
+}
+const isFixed = ({ fixed }: Reach) => fixed.min != null || fixed.max != null;
+const nextStep = (step: number) => niceStep(step * 1.01);
+
+/** So many equal, round steps that hold all from `low` to `high`. */
+function inSteps(low: number, high: number, parts: number): Domain {
+  let step = niceStep((high - low) / parts);
+  while ((Math.floor(low / step + 1e-9) + parts) * step < high - step * 1e-9) step = nextStep(step);
+  const first = Math.floor(low / step + 1e-9);
+  const ticks = Array.from({ length: parts + 1 }, (_unused, index) => tidy((first + index) * step));
+  return { min: ticks[0], max: ticks[parts], ticks };
+}
+
+/**
+ * Two value axes on one grid: they have equally many ticks, so each line of it is a round value of both. And zero is at the
+ * same height if both have one, or bars of one axis would start somewhere else than those of the other.
+ */
+export function pairDomains(a: Reach, b: Reach): [Domain, Domain] {
+  const alone = [a, b].map(({ low, high, ...rest }) => valueDomain(low, high, rest));
+  const [first, second] = alone;
+  const parts = ({ ticks }: Domain) => ticks.length - 1;
+  const cut = ({ min, max }: Domain, count: number): Domain => ({ min, max, ticks: Array.from({ length: count + 1 }, (_unused, index) => tidy(min + ((max - min) * index) / count)) });
+  if (isFixed(a) && isFixed(b)) return [first, cut(second, parts(first))];
+  if (isFixed(a)) return [first, inSteps(second.min, second.max, parts(first))];
+  if (isFixed(b)) return [inSteps(first.min, first.max, parts(second)), second];
+  const most = Math.max(parts(first), parts(second));
+  const evened = alone.map((one) => (parts(one) === most ? one : inSteps(one.min, one.max, most))) as [Domain, Domain];
+  const hasZero = evened.every(({ min, max }) => min <= 0 && max >= 0);
+  if (!hasZero || evened[0].ticks.indexOf(0) === evened[1].ticks.indexOf(0)) return evened;
+  const steps = alone.map(({ ticks }) => ticks[1] - ticks[0]);
+  // The data, not the ticks: with other steps, these end somewhere else.
+  const ends = [a, b].map(({ low, high }) => (low <= high ? [Math.min(0, low), Math.max(0, high)] : [0, 1]));
+  const count = (side: 0 | 1) => Math.max(...ends.map((one, which) => Math.ceil(Math.abs(one[side]) / steps[which] - 1e-9)));
+  while (count(0) + count(1) > 2 * a.count) steps.forEach((step, which) => (steps[which] = nextStep(step)));
+  const [below, above] = [count(0), Math.max(count(1), count(0) ? 0 : 1)];
+  return steps.map((step) => ({ min: tidy(-below * step), max: tidy(above * step), ticks: Array.from({ length: below + above + 1 }, (_unused, index) => tidy((index - below) * step)) })) as [Domain, Domain];
+}
+
 /** Round values inside `min` to `max`, for a number axis that starts and ends at the data. */
 export function innerTicks(min: number, max: number, count: number): number[] {
   if (!(max > min)) return [min];

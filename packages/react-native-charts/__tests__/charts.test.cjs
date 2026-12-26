@@ -288,6 +288,71 @@ test('bars and a line in one chart, with a line for a goal', async () => {
   assert.equal(paths().filter(({ strokeDasharray }) => strokeDasharray === '6 4').length, 1);
 });
 
+/** What is written beside the plot, from top to bottom: at its start and at its end. */
+const beside = () => {
+  const columns = all('view').filter((node) => flat(node.props.style).justifyContent === 'space-between' && flat(node.props.style).height > 100 && node.props.accessibilityElementsHidden);
+  return columns.map((node) => [...node.querySelectorAll('text')].map((text) => plain(text.textContent)));
+};
+const MONEY = { name: 'Sales', type: 'bar', data: [12_000, 18_000, 9000, 31_000] };
+const SHARE = { name: 'Returns', type: 'line', axis: 'end', data: [2, 4, 3, 6] };
+test('a second value axis has its own numbers, on the same grid', async () => {
+  const picked = [];
+  await chart({ series: [MONEY, SHARE], valuePrefix: '$', endAxis: { valueSuffix: '%', domain: { min: 0, max: 8 } }, showTable: true, showSummary: true, onPointSelect: (point) => picked.push(point) });
+  const [start, end] = beside();
+  assert.deepEqual(start, ['$40K', '$30K', '$20K', '$10K', '$0']);
+  assert.deepEqual(end, ['8%', '6%', '4%', '2%', '0%']);
+  await tap(330);
+  assert.equal(spoken(), '4: Sales $31,000, Returns 6%');
+  assert.deepEqual(picked[0].values.map(({ axis }) => axis), [undefined, 'end']);
+  assert.ok(texts().includes('6%') && texts().includes('$31,000'));
+  assert.match(plain(plot().props.accessibilityLabel), /Returns: 4 .*2%.*6%/);
+  // 6% is at three quarters, as $30K is.
+  const [line] = paths().filter(({ stroke, strokeWidth, d }) => strokeWidth === 2 && stroke && d.includes('L'));
+  const ys = line.d.match(/[\d.]+[ ,]([\d.]+)/g).map((pair) => Number(pair.split(/[ ,]/)[1]));
+  const grid = paths().find(({ d }) => (d.match(/H/g) ?? []).length === 5).d.match(/ ([\d.]+)H/g).map((y) => parseFloat(y));
+  assert.ok(Math.abs(ys.at(-1) - grid[1]) < 0.6, `${ys} of ${grid}`);
+  // Its axis, the tooltip, the names, the summary and the table.
+  assert.equal(texts().filter((text) => text === 'Sales').length, 5);
+  // Without the first one, its axis is gone, and the other way round.
+  const item = (name) => all('*').find((node) => node.props?.accessibilityRole === 'switch' && node.props.accessibilityLabel === name);
+  await act(async () => item('Sales').props.onPress());
+  assert.equal(beside().length, 1);
+  assert.match(beside()[0][0], /%$/);
+  await act(async () => item('Sales').props.onPress());
+  await act(async () => item('Returns').props.onPress());
+  assert.deepEqual(beside().map((column) => column.at(-1)), ['$0']);
+});
+
+test('zero is at the same height on both axes', async () => {
+  await chart({ series: [{ name: 'Change', type: 'bar', data: [-30, 45] }, { name: 'People', type: 'bar', axis: 'end', data: [200, 900] }] });
+  const [start, end] = beside();
+  assert.equal(start.length, end.length);
+  assert.equal(start.indexOf('0'), end.indexOf('0'));
+  assert.ok(start.indexOf('0') < start.length - 1);
+  // Two bars at a place, each from the same line.
+  assert.equal(bars().length, 2);
+});
+
+test('lines and ranges of the second axis, own numbers and titles', async () => {
+  await chart({ series: [MONEY, SHARE], axisTitles: { y: 'Dollars' }, endAxis: { title: 'Sent back', domain: { min: 0, max: 10 }, formatValue: (value) => `${value} of 100` }, referenceLines: [{ value: 5, label: 'Limit', axis: 'end' }], referenceBands: [{ from: 6, label: 'Too many', axis: 'end' }], showValues: true });
+  const [start, end] = beside();
+  assert.deepEqual([end[0], end.at(-1), start.length], ['10 of 100', '0 of 100', end.length]);
+  for (const text of ['Dollars', 'Sent back', 'Limit 5 of 100', 'Too many', '6 of 100']) assert.ok(texts().includes(text), text);
+  // Half of 0 to 10.
+  const line = paths().find(({ strokeDasharray }) => strokeDasharray === '6 4');
+  const grid = paths().find(({ d }) => (d.match(/H/g) ?? []).length === start.length).d.match(/ ([\d.]+)H/g).map((y) => parseFloat(y));
+  assert.ok(Math.abs(Number(line.d.match(/ ([\d.]+)H/)[1]) - (grid[0] + grid.at(-1)) / 2) < 0.1);
+});
+
+test('horizontal bars, stacks and parts of a hundred with a second axis', async () => {
+  await chart({ horizontal: true, type: 'bar', series: [MONEY, { ...SHARE, type: 'bar' }], valuePrefix: '$', endAxis: { valueSuffix: '%' } });
+  assert.ok(texts().includes('$20K') && texts().includes('4%'), texts().join());
+  await chart({ type: 'bar', stacked: true, series: [MONEY, { ...MONEY, name: 'More' }, { ...SHARE, type: 'bar' }, { ...SHARE, type: 'bar', name: 'Lost' }], endAxis: { valueSuffix: '%' } });
+  assert.deepEqual(beside().map(([first]) => first), ['80K', '20%']);
+  await chart({ type: 'bar', stacked: 'percent', series: [MONEY, { ...MONEY, name: 'More' }, { ...SHARE, valueSuffix: '' }] });
+  assert.deepEqual(beside().map(([first, , , , last]) => [first, last]), [['100%', '0%'], ['6', '2']]);
+});
+
 test('a scatter chart selects the nearest dot of its series', async () => {
   const picked = [];
   await chart({ type: 'scatter', series: [{ name: 'a', data: [{ x: 0, value: 0 }, { x: 10, value: 100 }] }, { name: 'b', data: [{ x: 0, value: 100 }, { x: 10, value: 0 }] }], onPointSelect: (one) => picked.push([one.series, one.x, one.value]) });
@@ -722,10 +787,10 @@ test('any data with any settings gives a drawing without wrong numbers', async (
     native.Platform.OS = one(['ios', 'android']);
     const type = one(['line', 'area', 'bar', 'step', 'scatter', 'pie', 'donut', 'radar', 'candlestick', 'candlestick']);
     const candle = (index) => ({ label: String(index), open: value(), high: value(), low: value(), close: value(), ...(random() < 0.1 ? { tone: 'info' } : null) });
-    const series = Array.from({ length: Math.floor(random() * 4) }, (_unused, index) => ({ name: one(['a', 'b', `s${index}`]), type: random() < 0.3 ? one(['line', 'area', 'bar', 'scatter', 'step', 'candlestick']) : undefined, fill: one([undefined, 'gradient', false]), data: Array.from({ length: one([0, 1, 2, 5, 40]) }, (_no, at) => (type === 'candlestick' && random() < 0.9 ? candle(at) : point(style)(at))) }));
+    const series = Array.from({ length: Math.floor(random() * 4) }, (_unused, index) => ({ name: one(['a', 'b', `s${index}`]), type: random() < 0.3 ? one(['line', 'area', 'bar', 'scatter', 'step', 'candlestick']) : undefined, fill: one([undefined, 'gradient', false]), axis: random() < 0.25 ? 'end' : undefined, data: Array.from({ length: one([0, 1, 2, 5, 40]) }, (_no, at) => (type === 'candlestick' && random() < 0.9 ? candle(at) : point(style)(at))) }));
     const props = {
-      key: random() < 0.3 ? 'same' : turn, type, series, stacked: one([false, false, true, 'percent']), referenceBands: random() < 0.2 ? [{ from: 2, to: one([undefined, 1, 30]), label: 'Range' }] : undefined, axisTitles: random() < 0.2 ? { x: 'x', y: 'y' } : undefined, formatLabel: random() < 0.2 ? (label) => label.slice(0, 2) : undefined, horizontal: random() < 0.2, curve: one(['linear', 'smooth']), showValues: random() < 0.5, showTable: random() < 0.2, showSummary: random() < 0.3, pointWidth: one([undefined, 30, 200]),
-      height: one([undefined, 60, 300]), domain: one([undefined, undefined, { min: 0 }, { max: 5 }, { min: 3, max: 3 }, { min: -10, max: 10 }]), referenceLines: random() < 0.2 ? [{ value: 12, label: 'Goal' }] : undefined, axis: one(['both', 'x', 'y', 'none']), selectedIndex: one([undefined, undefined, 0, 3]), startAt: one(['start', 'end']), zoomable: random() < 0.4,
+      key: random() < 0.3 ? 'same' : turn, type, series, stacked: one([false, false, true, 'percent']), referenceBands: random() < 0.2 ? [{ from: 2, to: one([undefined, 1, 30]), label: 'Range', axis: one([undefined, undefined, 'end']) }] : undefined, endAxis: one([undefined, { valueSuffix: ' km', domain: one([undefined, { min: 0 }, { max: -3 }, { min: 4, max: 4 }]) }, { title: 'End' }]), axisTitles: random() < 0.2 ? { x: 'x', y: 'y' } : undefined, formatLabel: random() < 0.2 ? (label) => label.slice(0, 2) : undefined, horizontal: random() < 0.2, curve: one(['linear', 'smooth']), showValues: random() < 0.5, showTable: random() < 0.2, showSummary: random() < 0.3, pointWidth: one([undefined, 30, 200]),
+      height: one([undefined, 60, 300]), domain: one([undefined, undefined, { min: 0 }, { max: 5 }, { min: 3, max: 3 }, { min: -10, max: 10 }]), referenceLines: random() < 0.2 ? [{ value: 12, label: 'Goal', axis: one([undefined, 'end']) }] : undefined, axis: one(['both', 'x', 'y', 'none']), selectedIndex: one([undefined, undefined, 0, 3]), startAt: one(['start', 'end']), zoomable: random() < 0.4,
     };
     const basic = `turn ${turn} of seed ${process.env.SEED ?? 7}: ${JSON.stringify(props)}`;
     const why = basic;

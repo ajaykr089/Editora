@@ -9,7 +9,7 @@ Module._load = function (request, ...rest) {
   return request === 'react-native' ? native : load.call(this, request, ...rest);
 };
 const at = (name) => require(join(__dirname, '..', 'dist/cjs', name));
-const { valueDomain, innerTicks, createFormat } = at('scale');
+const { valueDomain, pairDomains, innerTicks, createFormat } = at('scale');
 const { createModel, stackValues, createSlices, dateAxis } = at('data');
 const { linePath, areaPath, barPath, slicePath, thinOut } = at('shapes');
 const names = createFormat({ locale: 'en-US' });
@@ -142,4 +142,33 @@ test('many points are thinned out, but no peak is lost', () => {
   assert.ok(thin.length <= 1004, String(thin.length));
   assert.ok(thin.some(([, y]) => y === 999));
   assert.deepEqual([thin[0], thin[thin.length - 1]], [points[0], points[points.length - 1]]);
+});
+
+test('two axes share one grid, whatever is on them', () => {
+  let state = Number(process.env.SEED ?? 5);
+  const random = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const one = (list) => list[Math.floor(random() * list.length)];
+  for (let turn = 0; turn < 20_000; turn += 1) {
+    const reach = () => {
+      const size = 10 ** one([-6, -2, 0, 3, 9, 14]);
+      const [a, b] = [(random() - one([0, 0.5, 1])) * size, (random() - one([0, 0.5, 1])) * size];
+      const none = random() < 0.05;
+      const flat = random() < 0.1;
+      const fixed = random() < 0.2 ? one([{ min: a }, { max: b }, { min: 0, max: size }, { min: b, max: a }]) : {};
+      return { low: none ? Infinity : Math.min(a, b), high: none ? -Infinity : flat ? Math.min(a, b) : Math.max(a, b), zero: random() < 0.5, count: 4, fixed };
+    };
+    const given = [reach(), reach()];
+    const found = pairDomains(...given);
+    const why = JSON.stringify({ given, found });
+    assert.equal(found[0].ticks.length, found[1].ticks.length, why);
+    assert.ok(found[0].ticks.length > 1 && found[0].ticks.length < 14, why);
+    found.forEach(({ min, max, ticks }, which) => {
+      const { low, high, fixed } = given[which];
+      const step = (max - min) / (ticks.length - 1);
+      assert.ok(max > min, why);
+      ticks.forEach((tick, index) => assert.ok(Math.abs(tick - min - step * index) <= step * 1e-3, why));
+      if (fixed.min == null && fixed.max == null && low <= high) assert.ok(min <= low + step * 1e-6 && max >= high - step * 1e-6, why);
+    });
+    if (given.every(({ fixed }) => fixed.min == null && fixed.max == null) && found.every(({ min, max }) => min < 0 && max > 0)) assert.equal(found[0].ticks.indexOf(0), found[1].ticks.indexOf(0), why);
+  }
 });
