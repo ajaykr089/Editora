@@ -1,0 +1,108 @@
+import { useState, type ReactNode } from 'react';
+import { I18nManager, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import type { ChartTheme, TextSize } from './theme';
+
+export interface PartProps {
+  theme: ChartTheme;
+  size: TextSize;
+}
+const font = (theme: ChartTheme) => (theme.fontFamily ? { fontFamily: theme.fontFamily } : null);
+
+/** Text in the look of the chart. */
+/** On an iPhone, a Latin title in an Arabic app would be on the left. 'left' is where lines start, so from right to left it is the right side. */
+const atStart = () => (I18nManager.isRTL && Platform.OS === 'ios' ? ({ textAlign: 'left' } as const) : null);
+
+export function Words({ theme, size, muted, bold, small = true, lines = 1, style, children, ...rest }: PartProps & { muted?: boolean; bold?: boolean; small?: boolean; lines?: number; style?: object; children?: ReactNode; [prop: string]: unknown }) {
+  return (
+    <Text {...rest} numberOfLines={lines || undefined} maxFontSizeMultiplier={size.most} style={[{ color: muted ? theme.mutedText : theme.text, fontSize: small ? 11 : 13, lineHeight: small ? 14 : 18, fontWeight: bold ? '600' : '400' }, font(theme), atStart(), style]}>
+      {children}
+    </Text>
+  );
+}
+
+export type Key = 'line' | 'dashed' | 'box' | 'dot';
+/** The mark beside a name: as the series looks in the chart. */
+export function Mark({ kind, color }: { kind: Key; color: string }) {
+  if (kind === 'line') return <View style={{ width: 12, height: 3, borderRadius: 2, backgroundColor: color }} />;
+  if (kind === 'dashed') return <View style={{ width: 12, height: 3, flexDirection: 'row', justifyContent: 'space-between' }}>{[0, 1].map((one) => <View key={one} style={{ width: 5, borderRadius: 2, backgroundColor: color }} />)}</View>;
+  return <View style={{ width: 10, height: 10, borderRadius: kind === 'dot' ? 5 : 3, backgroundColor: color }} />;
+}
+
+export interface LegendItem {
+  key: string;
+  name: string;
+  color: string;
+  mark: Key;
+  /** Behind the name: the value and share of a slice. */
+  note?: string;
+  isOff?: boolean;
+  isSelected?: boolean;
+}
+export function Legend({ items, onPress, isSwitch, theme, size }: PartProps & { items: LegendItem[]; onPress?: (key: string) => void; isSwitch: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2 }}>
+      {items.map(({ key, name, color, mark, note, isOff, isSelected }) => (
+        <Pressable
+          key={key}
+          disabled={!onPress}
+          onPress={() => onPress?.(key)}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole={!onPress ? 'text' : isSwitch ? 'switch' : 'button'}
+          accessibilityLabel={note ? `${name}, ${note}` : name}
+          accessibilityState={!onPress ? undefined : isSwitch ? { checked: !isOff } : { selected: !!isSelected }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, maxWidth: '100%', opacity: isOff ? 0.45 : 1 }}
+        >
+          <Mark kind={mark} color={color} />
+          <Words theme={theme} size={size} small={false} bold={isSelected} muted={!isSelected} style={{ flexShrink: 1, textDecorationLine: isOff ? 'line-through' : 'none' }}>{name}</Words>
+          {note ? <Words theme={theme} size={size} small={false}>{note}</Words> : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Beside the point it is about, on the side that has more room. It never lies on the point itself when there is room. */
+export function Tooltip({ x, y, from, to, height, theme, children }: { x: number; y: number; from: number; to: number; height: number; theme: ChartTheme; children: ReactNode }) {
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  const isRight = x - from < (to - from) / 2;
+  const width = box?.width ?? 0;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      onLayout={({ nativeEvent: { layout } }) => setBox((old) => (old && Math.abs(old.width - layout.width) < 1 && Math.abs(old.height - layout.height) < 1 ? old : { width: layout.width, height: layout.height }))}
+      style={{
+        position: 'absolute', top: Math.max(0, Math.min(y - (box?.height ?? 0) / 2, height - (box?.height ?? 0))), left: Math.max(from, Math.min(isRight ? x + 12 : x - 12 - width, to - width)),
+        maxWidth: Math.max(80, (to - from) * 0.75), opacity: box ? 1 : 0, paddingVertical: 8, paddingHorizontal: 10, gap: 4, borderRadius: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.background,
+        shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function Table({ head, rows, theme, size, label }: PartProps & { head: string[]; rows: string[][]; label: string }) {
+  const line = { borderBottomWidth: 1, borderColor: theme.grid } as const;
+  // Few columns share the width; many scroll.
+  const isWide = head.length > 4;
+  const cell = (column: number) => (isWide ? { width: column ? 90 * size.scale : 110 * size.scale } : { flex: column ? 1 : 1.3 });
+  const row = (cells: string[], key: string | number, isHead: boolean) => (
+    // One stop for a screen reader: the label, then each series with its value.
+    <View key={key} accessible accessibilityLabel={isHead ? cells.join(', ') : [cells[0], ...cells.slice(1).map((text, index) => (head.length > 2 ? `${head[index + 1]}: ${text}` : text))].join(', ')} style={[{ flexDirection: 'row', gap: 8, paddingVertical: 7 }, line]}>
+      {cells.map((text, column) => (
+        <View key={column} style={[cell(column), { alignItems: column ? 'flex-end' : 'flex-start' }]}>
+          <Words theme={theme} size={size} small={false} bold={isHead} muted={isHead} lines={2} style={column ? { fontVariant: ['tabular-nums'], textAlign: 'right' } : undefined}>{text}</Words>
+        </View>
+      ))}
+    </View>
+  );
+  const table = (
+    <View accessibilityLabel={label}>
+      {row(head, 'head', true)}
+      {rows.map((cells, index) => row(cells, index, false))}
+    </View>
+  );
+  return isWide ? <ScrollView horizontal>{table}</ScrollView> : table;
+}
