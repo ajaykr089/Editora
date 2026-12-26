@@ -18,7 +18,7 @@ A small UI kit for React Native and Expo: the parts most screens need, with one 
 
 Names, variants and tones follow [`@editora/ui-react`](../packages/ui-react.md), the kit for the web. The components are made for phones: a select opens a sheet, and so do a menu and a calendar.
 
-![A form, the date picker, and the same form in the dark theme](/img/react-native/ui.webp)
+![Choosing a room from a sheet, choosing a date from a calendar, and the form filled in](/img/react-native/ui.webp)
 
 ## Install
 

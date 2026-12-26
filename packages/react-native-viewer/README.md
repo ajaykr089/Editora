@@ -3,7 +3,7 @@
 Shows what the [Editora](https://editorakit.dev/) editor saved in a React Native or Expo app, as native text and views. There is no WebView, and no editor in the bundle.
 
 <p align="center">
-  <img src="https://docs.editorakit.dev/img/react-native/viewer.gif" width="300" alt="Reading a note on the phone: scrolling past a checklist, a table and code, then switching to the dark theme">
+  <img src="https://docs.editorakit.dev/img/react-native/viewer.gif" width="640" alt="A note on an iPhone and an Android phone: headings, a checklist, a table, a quote and code, then the dark theme">
 </p>
 
 - Everything people write: headings, nested lists, checklists, quotes, tables with merged cells, pictures, galleries, code, formulas, mentions and footnotes

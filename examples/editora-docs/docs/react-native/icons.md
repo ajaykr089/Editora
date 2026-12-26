@@ -17,7 +17,7 @@ keywords: [react native icons, expo icons, svg icons, react-native-svg]
 - Typed names, and a provider for app-wide defaults
 - iOS, Android and web
 
-![Scrolling through the icons, making them solid and coloured, and searching for arrows](/img/react-native/icons.gif)
+![The icons on an iPhone and an Android phone: in outline, in blue, solid, and in red](/img/react-native/icons.gif)
 
 ## Install
 
