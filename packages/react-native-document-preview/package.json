@@ -66,8 +66,8 @@
   },
   "dependencies": {
     "@editora/react-native-documents": "^0.1.2",
-    "@editora/react-native-markdown": "^0.0.0",
-    "@editora/react-native-viewer": "^0.1.2"
+    "@editora/react-native-markdown": "^0.1.0",
+    "@editora/react-native-viewer": "^0.2.0"
   },
   "peerDependencies": {
     "react": ">=18",
