@@ -147,6 +147,8 @@ export const searchIndex: SearchEntry[] = [
       ["ai-review", "Accept or reject AI changes on the phone", "llm ollama openai"],
       ["documents", "PDF, Word and Markdown files on the phone", "docx export import share"],
       ["ui", "24 components for React Native", "button sheet date picker toast"],
+      ["sortable", "Drag-and-drop lists, grids and boards", "dnd reorder kanban tags draggable"],
+      ["charts", "Charts, gauges and heat maps on the phone", "graph line bar candlestick donut sparkline"],
       ["icons", "504 icons for React Native", "svg"],
     ] as const
   ).map(([name, hint, keywords]) => ({

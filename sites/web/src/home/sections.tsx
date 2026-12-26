@@ -240,6 +240,16 @@ const groups: { title: string; packages: Pkg[] }[] = [
         docs: docs("react-native/ui"),
       },
       {
+        name: "@editora/react-native-sortable",
+        body: "Lists, grids, tags and boards that people put in order by hand.",
+        docs: docs("react-native/sortable"),
+      },
+      {
+        name: "@editora/react-native-charts",
+        body: "Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines.",
+        docs: docs("react-native/charts"),
+      },
+      {
         name: "@editora/react-native-icons",
         body: "504 icons, imported one by one.",
         docs: docs("react-native/icons"),

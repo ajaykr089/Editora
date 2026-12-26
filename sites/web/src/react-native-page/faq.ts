@@ -33,12 +33,17 @@ export const reactNativeFaqs: Faq[] = [
     link: { label: "Drafts and offline docs", href: docs("react-native/drafts") },
   },
   {
+    q: "Do drag and drop and the charts need native code?",
+    a: "No native code of ours. @editora/react-native-sortable needs nothing but React Native. @editora/react-native-charts draws with react-native-svg, which is part of Expo Go.",
+    link: { label: "Charts docs", href: docs("react-native/charts") },
+  },
+  {
     q: "Which AI models can the review use?",
     a: "Any model your server can call, or one that runs in Ollama. The app sends the text to your own address, so the key of your AI service stays on your server.",
     link: { label: "AI review docs", href: docs("react-native/ai-review") },
   },
   {
     q: "Is it free?",
-    a: "Yes. All nine packages are open source under the MIT license, for commercial apps too.",
+    a: "Yes. All eleven packages are open source under the MIT license, for commercial apps too.",
   },
 ];

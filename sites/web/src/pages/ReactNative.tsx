@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { docs } from "../data/site";
-import { composerCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, uiCode, viewerCode } from "../react-native-page/examples";
+import { chartsCode, composerCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, sortableCode, uiCode, viewerCode } from "../react-native-page/examples";
 import { reactNativeFaqs } from "../react-native-page/faq";
 import { iconArt } from "../react-native-page/icon-art";
 import CodeView from "../shell/CodeView";
@@ -189,6 +189,36 @@ const packs: Pack[] = [
     art: <Phones shot="form" alt="A form with a text field, a choice of rooms, a date, a checkbox, a switch and a button, and its calendar" />,
   },
   {
+    id: "sortable",
+    title: "Lists people put in order",
+    body: "Hold an item and move it: in a list, a grid of photos, tags, or a board with columns. The screen scrolls along when it comes near an edge.",
+    points: [
+      "Between lists, and several selected items at once",
+      "Your server can still say no, and the item goes back",
+      "Works with a screen reader, without dragging",
+    ],
+    command: "npm install @editora/react-native-sortable",
+    file: "Tasks.tsx",
+    code: sortableCode,
+    docsLabel: "Drag and drop docs",
+    art: <Phones shot="sortable" alt="A card held between two columns of a board on an iPhone, and a photo held over an album with tags on an Android phone" />,
+  },
+  {
+    id: "charts",
+    title: "Charts for a thumb",
+    body: "Slide along a chart to read it. Long ones scroll and zoom, and the page around them still moves up and down.",
+    points: [
+      "Lines, areas, bars, scatter, candlesticks, donuts and radar",
+      "Gauges, heat maps, a year of days, and sparklines for lists",
+      "Dark mode, large text, screen readers, and a table of the numbers",
+    ],
+    command: "npm install @editora/react-native-charts",
+    file: "Revenue.tsx",
+    code: chartsCode,
+    docsLabel: "Charts docs",
+    art: <Phones shot="charts" alt="An area chart, two gauges and stacked bars on an iPhone, and candlesticks, sparklines and a calendar of colored days on an Android phone" />,
+  },
+  {
     id: "icons",
     title: "504 icons, and only the ones you use",
     body: "Outline, solid and duotone. Each icon is its own file, so an app with ten icons ships ten.",
@@ -227,8 +257,8 @@ export default function ReactNative() {
             Rich text for React Native, <mark>made for thumbs</mark>
           </h1>
           <p className="lede">
-            An editor to write with, a viewer to read with, AI answers and chat, offline sending, PDF and Word files, a
-            UI kit and icons. Nine free packages for iOS and Android. Use one, or all of them.
+            An editor to write with, a viewer to read with, AI answers and chat, offline sending, PDF and Word files,
+            drag and drop, charts, a UI kit and icons. Eleven free packages for iOS and Android. Use one, or all of them.
           </p>
           <div className="actions">
             <a className="btn primary" href={docs("react-native/overview")}>
@@ -247,6 +277,8 @@ export default function ReactNative() {
             <a href="#ai-review">AI review</a>
             <a href="#documents">Documents</a>
             <a href="#ui">UI kit</a>
+            <a href="#sortable">Drag and drop</a>
+            <a href="#charts">Charts</a>
             <a href="#icons">Icons</a>
           </nav>
         </div>

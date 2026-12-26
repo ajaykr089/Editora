@@ -98,6 +98,44 @@ export const outbox = createOutbox({
 export const send = (chat: string, text: string) => outbox.add("sendMessage", { chat, text }, { group: chat });
 `;
 
+export const sortableCode = `import { useState } from "react";
+import { SortableList } from "@editora/react-native-sortable";
+import { TaskRow, type Task } from "./TaskRow";
+
+export function Tasks({ start }: { start: Task[] }) {
+  const [tasks, setTasks] = useState(start);
+  return (
+    <SortableList
+      data={tasks}
+      keyExtractor={(task) => task.id}
+      getLabel={(task) => task.title}
+      renderItem={({ item }) => <TaskRow task={item} />}
+      onChange={(next) => setTasks(next)}
+      gap={8}
+    />
+  );
+}
+`;
+
+export const chartsCode = `import { Chart, Gauge } from "@editora/react-native-charts";
+
+type Points = { label: string; value: number }[];
+
+export const Revenue = ({ now, before }: { now: Points; before: Points }) => (
+  <Chart
+    title="Revenue"
+    type="area"
+    valuePrefix="$"
+    series={[
+      { name: "This year", fill: "gradient", data: now },
+      { name: "Last year", type: "line", dash: "5 5", data: before },
+    ]}
+  />
+);
+
+export const Goal = ({ percent }: { percent: number }) => <Gauge value={percent} valueSuffix="%" label="Of the goal" target={90} />;
+`;
+
 export const documentsCode = `import { exportPdf, importDocument } from "@editora/react-native-documents";
 import { pickDocument, shareDocument } from "@editora/react-native-documents/expo";
 

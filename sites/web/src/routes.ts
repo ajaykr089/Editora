@@ -61,7 +61,7 @@ export const routes: RouteDef[] = [
     path: "/react-native",
     title: `React Native Rich Text Editor and UI Kit${suffix}`,
     description:
-      "Free rich text editor for React Native and Expo, an HTML viewer, streaming Markdown, a chat box, offline sending, PDF and Word files, and a UI kit.",
+      "Free rich text editor for React Native and Expo, an HTML viewer, AI chat, offline sending, PDF and Word files, drag and drop, charts and a UI kit.",
     source: "src/pages/ReactNative.tsx",
     load: () => import("./pages/ReactNative"),
   },
