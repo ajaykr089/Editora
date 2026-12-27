@@ -2,6 +2,10 @@
 
 The message box of a chat, for React Native and Expo. It grows with the text, finds people and commands, uploads files, records voice notes, keeps drafts, and has a stop button for AI answers.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/composer.webp" width="640" alt="The chat message box: a list of people after @ on an iPhone, and a photo and a file being uploaded on an Android phone">
+</p>
+
 It has no other dependencies and no native code, so it runs in Expo Go.
 
 - **Nothing is lost.** A message that could not be sent comes back, with its files. Drafts are kept for each conversation.

@@ -1,7 +1,7 @@
 {
   "name": "@editora/paste-cleaner",
   "version": "0.4.0",
-  "description": "Clean what people paste from Word, Google Docs, Sheets, Excel, Pages and the web into semantic HTML, with real lists, headings and tables. Works with any editor.",
+  "description": "Clean HTML pasted from Word, Google Docs, Excel, Sheets and Pages into semantic HTML, with real lists and tables. Works with any editor.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/paste-cleaner"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/paste-cleaner",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -59,15 +59,19 @@
     "paste",
     "clipboard",
     "paste-from-word",
+    "word-cleaner",
     "google-docs",
-    "sanitize",
     "html-cleaner",
+    "clean-html",
+    "sanitize",
     "word-lists",
-    "markdown",
+    "html-to-markdown",
     "rich-text-editor",
     "contenteditable",
     "tiptap",
     "prosemirror",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }

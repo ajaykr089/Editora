@@ -44,6 +44,6 @@ export const reactNativeFaqs: Faq[] = [
   },
   {
     q: "Is it free?",
-    a: "Yes. All eleven packages are open source under the MIT license, for commercial apps too.",
+    a: "Yes. All twelve packages are open source under the MIT license, for commercial apps too.",
   },
 ];

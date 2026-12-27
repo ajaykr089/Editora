@@ -1,7 +1,7 @@
 {
   "name": "@editora/slash-commands",
   "version": "1.0.9",
-  "description": "Slash commands plugin for Editora Rich Text Editor",
+  "description": "Slash commands for the Editora rich text editor: type / to search and run commands, like in Notion, and add your own.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,19 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "slash-commands",
-    "command-palette",
-    "autocomplete"
+    "slash-menu",
+    "command-menu",
+    "notion-like",
+    "autocomplete",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -41,7 +50,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/slash-commands",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

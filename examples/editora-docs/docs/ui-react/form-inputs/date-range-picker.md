@@ -1,6 +1,6 @@
 ---
 title: Date Range Picker
-description: Range picker for start and end dates.
+description: "React date range picker and web component from Editora: choose a start and an end date for forms and filters."
 sidebar_label: Date Range Picker
 ---
 

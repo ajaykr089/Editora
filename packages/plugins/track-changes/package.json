@@ -1,7 +1,7 @@
 {
   "name": "@editora/track-changes",
   "version": "1.1.4",
-  "description": "Track changes plugin for Editora rich text editor with accept/reject workflows",
+  "description": "Track changes for the Editora rich text editor: suggestions with author and time that people accept or reject, like in Word.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,21 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "track-changes",
+    "suggestions",
+    "suggesting-mode",
+    "redline",
+    "accept-reject",
     "revision",
-    "editor"
+    "document-review",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -37,7 +48,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/track-changes",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -1,6 +1,6 @@
 ---
 title: "Tutorial: theme your app, with dark mode"
-description: "Make an Editora theme in the theme builder, apply it with ThemeProvider or plain CSS, follow the system's dark mode, scope a theme to part of a page, and style your own markup with the same tokens."
+description: "Make an Editora theme in the theme builder, apply it with ThemeProvider or CSS, follow the system's dark mode, and reuse the same tokens."
 sidebar_label: "Theme your app"
 sidebar_position: 3
 keywords: [theme, dark mode, design tokens, brand colour, tailwind, tutorial]

@@ -82,6 +82,7 @@ React Native and Expo, iOS and Android (docs: https://docs.editorakit.dev/docs/r
 - @editora/react-native-ui (24 components in a <UIProvider>; date and time pickers, sheets, toasts)
 - @editora/react-native-sortable (<SortableList data keyExtractor renderItem onChange={setData} />; SortableBoard, SortableGroup, SortableHandle, SortableDropArea; numColumns for grids, wrap for tags, isFixed for items that stay)
 - @editora/react-native-charts (<Chart type="bar" data={[{ label, value }]} />, series, stacked, candlestick, donut; Gauge, Heatmap, CalendarHeatmap, Sparkline; needs react-native-svg)
+- @editora/react-native-document-preview (<DocumentPreview source="https://example.com/invoice.pdf" />; PDF, Word, Markdown, HTML, CSV, code, text, pictures; search, zoom; needs react-native-webview)
 - @editora/react-native-icons (504 icons; import one by one: @editora/react-native-icons/icons/bell; needs react-native-svg)
 - Do not use @editora/react, @editora/ui-react or @editora/react-icons in React Native: they need a browser.
 

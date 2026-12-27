@@ -2,7 +2,7 @@
 title: "Writing replay and authorship history for rich text editors"
 sidebar_label: Writing replay and authorship
 sidebar_position: 9
-description: "Record how a document was written and replay it later: see which text was typed, pasted (and from which app) or written by AI, play the writing back on a timeline, and export a record a server can verify. Works with Editora, React or any contenteditable editor."
+description: "See which text was typed, pasted or written by AI in any rich text editor, replay how it was written, and export a record that a server can verify."
 keywords:
   [
     editor history replay,

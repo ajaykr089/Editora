@@ -1,15 +1,20 @@
 {
   "name": "@editora/plugin-history",
   "version": "1.0.12",
-  "description": "History plugin for Rich Text Editor",
+  "description": "Undo and redo for the Editora rich text editor: one history for typing, formatting and every plugin, with the caret put back in place.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "undo",
     "redo",
-    "history"
+    "undo-redo",
+    "history",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -49,7 +54,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/history"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/history",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

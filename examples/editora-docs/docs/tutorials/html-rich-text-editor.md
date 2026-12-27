@@ -1,6 +1,6 @@
 ---
 title: "Add a rich text editor to an HTML form (Laravel, Django, Rails)"
-description: "A free, MIT WYSIWYG editor in a plain HTML form from a CDN: no build step, posts like any other field. Works in Laravel Blade, Django templates, Rails views, PHP and static pages."
+description: "Add a free WYSIWYG editor to a plain HTML form from a CDN, with no build step. Works in Laravel Blade, Django, Rails, PHP and static pages."
 sidebar_label: "HTML forms (Laravel, Django, Rails)"
 sidebar_position: 7
 keywords: [html rich text editor, wysiwyg editor cdn, laravel wysiwyg editor, django rich text editor, rails rich text editor, textarea replacement, editora]

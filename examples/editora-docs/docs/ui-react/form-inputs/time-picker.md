@@ -1,6 +1,6 @@
 ---
 title: Time Picker
-description: Time-only picker with optional freeform input.
+description: "React time picker and web component from Editora: choose a time, or type it."
 sidebar_label: Time Picker
 ---
 

@@ -1,7 +1,7 @@
 {
   "name": "@editora/ui-sortable",
   "version": "0.3.4",
-  "description": "Drag-and-drop for the web: the <ui-sortable> board and list component, or sortable behaviour for your own markup (createSortable and a React useSortable hook), with keyboard, touch, screen-reader announcements and lists that exchange items.",
+  "description": "Drag and drop for the web: sortable lists and Kanban boards as a Web Component, plain JavaScript or a React hook, with keyboard and touch.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react/interactive/sortable",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
@@ -83,18 +83,25 @@
     "vitest": "^1.6.1"
   },
   "keywords": [
-    "editora",
-    "sortable",
     "drag-and-drop",
-    "web-components",
-    "kanban",
-    "tree",
-    "accessible-ui",
-    "headless",
-    "react-hook",
-    "useSortable",
+    "dnd",
+    "sortable",
+    "sortable-list",
+    "draggable",
     "reorder",
-    "dnd"
+    "kanban",
+    "kanban-board",
+    "react-dnd-alternative",
+    "sortablejs-alternative",
+    "react-hook",
+    "headless",
+    "touch",
+    "accessible",
+    "web-components",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

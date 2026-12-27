@@ -2,6 +2,10 @@
 
 Drafts and offline sending for React Native and Expo. What people write is kept while they write it, and what they send arrives, also when the connection is gone or the app is closed.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/drafts.webp" width="640" alt="Messages that wait for a connection in a chat on an iPhone, and a draft that was found again on an Android phone">
+</p>
+
 It has no other dependencies, no native code and no look of its own: only functions and hooks.
 
 - **Drafts:** saved after a pause and when the app goes to the background, found again after a crash.

@@ -1,6 +1,6 @@
 ---
 title: Toolbar
-description: Focus-managed toolbar layout for dense controls.
+description: "React toolbar and web component from Editora: a row of controls with keyboard focus managed for you."
 sidebar_label: Toolbar
 ---
 

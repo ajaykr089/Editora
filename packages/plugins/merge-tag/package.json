@@ -1,7 +1,7 @@
 {
   "name": "@editora/merge-tag",
   "version": "1.1.0",
-  "description": "Merge Tag plugin for Rich Text Editor - Insert dynamic placeholders with categories",
+  "description": "Merge tags for the Editora rich text editor: insert placeholders such as first name or order number, grouped in categories.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
-    "merge-tag",
-    "placeholder",
-    "template"
+    "merge-tags",
+    "mail-merge",
+    "placeholders",
+    "personalization",
+    "email-template",
+    "template-variables",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -43,7 +53,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

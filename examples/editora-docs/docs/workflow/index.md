@@ -2,7 +2,7 @@
 title: "@editora/workflow"
 sidebar_label: Overview
 sidebar_position: 1
-description: "A workflow builder for any framework: a step palette, a branching canvas you can pan and zoom, a settings panel for each step and a run view. No dependencies, light and dark, keyboard access."
+description: "A workflow builder for React and any other framework: a branching canvas with pan and zoom, a settings panel for each step and a run view."
 keywords: [editora, workflow builder, workflow editor, flow builder, node editor, automation builder, approval workflow, react workflow builder, web component, no-code builder]
 ---
 

@@ -1,16 +1,21 @@
 {
   "name": "@editora/strikethrough",
   "version": "1.0.8",
-  "description": "Strikethrough plugin for Editora",
+  "description": "Strikethrough text for the Editora rich text editor: toolbar button and keyboard shortcut, saved as clean semantic HTML.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "strikethrough",
     "strike",
+    "crossed-out",
     "formatting",
-    "text-style"
+    "text-formatting",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/strikethrough"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

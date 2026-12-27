@@ -1,7 +1,7 @@
 {
   "name": "@editora/themes",
   "version": "1.2.0",
-  "description": "Themes and styling system for Editora Rich Text Editor with light/dark mode support",
+  "description": "Light and dark themes for the Editora rich text editor, and CSS variables to match your own brand.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,18 +9,25 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/themes"
   },
-  "homepage": "https://github.com/ajaykr089/Editora#readme",
+  "homepage": "https://docs.editorakit.dev/docs/packages/themes",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
   "keywords": [
     "themes",
-    "styling",
+    "theme",
+    "theming",
     "css",
+    "css-variables",
     "dark-mode",
     "light-mode",
-    "design-system",
-    "css-variables"
+    "dark-theme",
+    "design-tokens",
+    "rich-text-editor",
+    "wysiwyg",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",

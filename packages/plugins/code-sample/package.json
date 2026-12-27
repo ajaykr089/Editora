@@ -1,7 +1,7 @@
 {
   "name": "@editora/code-sample",
   "version": "1.1.0",
-  "description": "Code Sample plugin for Rich Text Editor - Insert immutable code blocks with optional Prism.js syntax highlighting",
+  "description": "Code blocks for the Editora rich text editor: insert and edit code samples, with optional syntax highlighting by Prism.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,19 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
-    "code",
     "code-block",
+    "code-sample",
     "syntax-highlighting",
-    "prism"
+    "code-snippet",
+    "prism",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -54,7 +62,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/code-sample",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

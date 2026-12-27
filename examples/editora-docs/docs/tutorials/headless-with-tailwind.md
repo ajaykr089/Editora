@@ -1,6 +1,6 @@
 ---
 title: "Tutorial: your own components with headless hooks and Tailwind"
-description: "Build a plan picker with Editora's headless hooks: a select, a confirmation dialog and a toast, on your own markup and Tailwind classes, with keyboard, focus, screen reader and form support."
+description: "Build a plan picker with Editora's headless hooks and Tailwind CSS: a select, a confirmation dialog and a toast, with keyboard and screen reader support."
 sidebar_label: "Headless hooks + Tailwind"
 sidebar_position: 2
 keywords: [headless, radix, tailwind, select, dialog, toast, accessibility, tutorial]
