@@ -1,6 +1,6 @@
 ---
 title: Pin Input
-description: OTP or verification code entry field.
+description: "React PIN and OTP input and web component from Editora: one box per digit for verification codes."
 sidebar_label: Pin Input
 ---
 

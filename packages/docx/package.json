@@ -1,7 +1,7 @@
 {
   "name": "@editora/docx",
   "version": "0.4.0",
-  "description": "Read and write Word .docx files with no dependencies: real headings, numbered and nested lists, links, images, tables with merged cells, footnotes and tracked changes, with warnings for anything Word or the target cannot hold. Converts to any editor format via @editora/rich-text-convert.",
+  "description": "Read and write Word DOCX files in JavaScript with no dependencies: HTML to DOCX and back, with tables, images, footnotes, comments and tracked changes.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/docx"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/docx",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -71,13 +71,20 @@
     "docx",
     "word",
     "microsoft-word",
+    "docx-to-html",
+    "html-to-docx",
+    "docx-generator",
+    "docx-parser",
     "import",
     "export",
-    "rich-text",
+    "track-changes",
     "tiptap",
     "lexical",
     "prosemirror",
-    "editor",
+    "nodejs",
+    "rich-text",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }

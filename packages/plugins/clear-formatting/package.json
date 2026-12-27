@@ -1,15 +1,20 @@
 {
   "name": "@editora/clear-formatting",
   "version": "1.0.9",
-  "description": "Clear formatting plugin for Editora",
+  "description": "Clear formatting for the Editora rich text editor: removes inline and block formatting from the selection in one undo step.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "clear-formatting",
     "remove-formatting",
-    "formatting"
+    "plain-text",
+    "formatting",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -18,7 +23,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/clear-formatting"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

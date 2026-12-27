@@ -117,6 +117,22 @@ export function Tasks({ start }: { start: Task[] }) {
 }
 `;
 
+export const documentPreviewCode = `import { useRef } from "react";
+import { DocumentPreview, type DocumentPreviewHandle } from "@editora/react-native-document-preview";
+
+export function Invoice({ uri, name, onClose }: { uri: string; name: string; onClose: () => void }) {
+  const preview = useRef<DocumentPreviewHandle>(null);
+  return (
+    <DocumentPreview
+      ref={preview}
+      source={{ uri, name }}
+      onClose={onClose}
+      onOpen={() => preview.current?.search("Total")}
+    />
+  );
+}
+`;
+
 export const chartsCode = `import { Chart, Gauge } from "@editora/react-native-charts";
 
 type Points = { label: string; value: number }[];

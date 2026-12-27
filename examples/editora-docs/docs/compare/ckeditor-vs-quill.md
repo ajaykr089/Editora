@@ -2,7 +2,7 @@
 title: "CKEditor vs Quill (2026): license, features, setup"
 sidebar_label: CKEditor vs Quill
 sidebar_position: 5
-description: "CKEditor 5 vs Quill in December 2026: GPL or commercial vs BSD, license keys, features, Delta vs HTML output, maintenance activity, setup code, and when to pick each. Also covers Quill vs TinyMCE."
+description: "CKEditor 5 vs Quill in December 2026: license, license keys, features, HTML vs Delta output, maintenance and setup code, and when to pick each."
 keywords: [ckeditor vs quill, quill vs ckeditor, quill vs tinymce, tinymce vs quill, quill alternative, ckeditor alternative, quill 2, free wysiwyg editor]
 ---
 

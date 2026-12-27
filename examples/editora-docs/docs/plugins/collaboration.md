@@ -1,6 +1,6 @@
 ---
 title: Collaboration Plugin
-description: Real-time collaboration for the Editora editor. Several people edit one document at once through Yjs and a y-websocket server you run, such as @editora/collab-server, with live presence and editor, reviewer and viewer roles.
+description: "Real-time collaborative editing for the Editora rich text editor with Yjs and a server you run: live presence, and editor, reviewer and viewer roles."
 keywords: [editora, plugins, collaboration, real-time, realtime, multiplayer, co-authoring, yjs, y-websocket, websocket, rich text editor]
 ---
 

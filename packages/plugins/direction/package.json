@@ -1,7 +1,7 @@
 {
   "name": "@editora/direction",
   "version": "1.0.9",
-  "description": "Direction plugin for Rich Text Editor",
+  "description": "Text direction for the Editora rich text editor: switch paragraphs between left-to-right and right-to-left, for Arabic, Hebrew, Persian and Urdu.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -25,12 +25,21 @@
     "vite": "^7.3.1"
   },
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "plugin",
-    "direction",
     "rtl",
-    "ltr"
+    "ltr",
+    "text-direction",
+    "right-to-left",
+    "bidi",
+    "arabic",
+    "hebrew",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "",
   "license": "MIT",
@@ -49,7 +58,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/direction"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

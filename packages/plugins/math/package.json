@@ -1,17 +1,22 @@
 {
   "name": "@editora/math",
   "version": "1.1.0",
-  "description": "Math plugin for Editora",
+  "description": "Math formulas for the Editora rich text editor: write equations in LaTeX or MathML with a live preview.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "math",
     "latex",
     "mathml",
     "equation",
-    "formula"
+    "equation-editor",
+    "formula",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -20,7 +25,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/math"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/math",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

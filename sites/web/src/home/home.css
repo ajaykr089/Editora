@@ -636,11 +636,9 @@ mark.sweep {
   font-weight: 500;
   color: var(--ink);
 }
-/* The longest name and its links still fit on one line in a narrow window or on a phone. */
-@media (max-width: 1200px) {
-  .eco-native .pkg code {
-    font-size: 12px;
-  }
+/* Small enough for the longest name and its links to share a line in the full-width panel. */
+.eco-native .pkg code {
+  font-size: 12px;
 }
 .pkg p {
   font-size: 14px;
@@ -658,23 +656,6 @@ mark.sweep {
 .pkg-links a:hover {
   text-decoration: underline;
 }
-.pkg-more a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-.pkg-more a:hover {
-  text-decoration: underline;
-}
-.pkg-more svg {
-  width: 16px;
-  height: 16px;
-}
-
 /* For AI: a dark panel in both themes */
 .for-ai {
   --ai-bg: #14161c;

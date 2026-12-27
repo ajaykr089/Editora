@@ -1,6 +1,6 @@
 ---
 title: Date Time Picker
-description: Combined date and time selection field.
+description: "React date and time picker and web component from Editora: choose a day and a time in one form field."
 sidebar_label: Date Time Picker
 ---
 

@@ -26,8 +26,10 @@ export function columnsOf(rows: string[][], letter: number): Column[] {
     const lengths = cells.map((cell) => Math.max(...cell.split('\n').map((line) => line.length))).sort((a, b) => a - b);
     // Bold letters are wider. One long remark does not make the whole column wide, nor its row very tall.
     const usual = Math.max(lengths[Math.floor(lengths.length * 0.9)] ?? 0, cells[0].length * 1.15, (lengths[lengths.length - 1] ?? 0) / 3);
+    // A word in one cell is not cut in two, unless it is as long as an address. Short words can be all wide letters.
+    const word = cells.reduce((most, cell) => cell.split(/\s+/).reduce((longest, each) => (each.length <= 20 ? Math.max(longest, each.length) : longest), most), 0);
     const filled = cells.slice(1).filter((cell) => cell.trim());
-    return { width: Math.round(Math.min(280, Math.max(56, usual * letter + 26))), isNumber: filled.length > 0 && filled.every((cell) => NUMBER.test(cell.trim())) };
+    return { width: Math.round(Math.min(280, Math.max(56, Math.max(usual, word * 1.2) * letter + 26))), isNumber: filled.length > 0 && filled.every((cell) => NUMBER.test(cell.trim())) };
   });
 }
 type Found = Map<string, { ranges: Range[]; first: number }>;

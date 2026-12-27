@@ -1,7 +1,7 @@
 {
   "name": "@editora/text-color",
   "version": "1.1.0",
-  "description": "Text color plugin for Rich Text Editor",
+  "description": "Text color for the Editora rich text editor: a color picker for the selected text.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -25,11 +25,18 @@
     "vite": "^7.3.1"
   },
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "plugin",
     "text-color",
-    "color"
+    "font-color",
+    "color-picker",
+    "color",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "",
   "license": "MIT",
@@ -48,7 +55,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/text-color"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

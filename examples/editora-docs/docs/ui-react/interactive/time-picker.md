@@ -1,6 +1,6 @@
 ---
 title: Time Picker
-description: Interactive time selection wrapper.
+description: "React time picker and web component from Editora: props, events and examples for choosing a time."
 sidebar_label: Time Picker
 ---
 

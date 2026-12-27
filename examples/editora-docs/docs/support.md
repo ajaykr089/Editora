@@ -1,6 +1,6 @@
 ---
 title: "Getting help"
-description: "Where to ask about Editora: free help in GitHub Discussions and issues, private security reports, and paid help from the maintainer for integration, migration and custom plugins."
+description: "Get help with Editora: free answers in GitHub Discussions and issues, private security reports, and paid help with integration, migration and plugins."
 sidebar_label: "Getting help"
 keywords: [support, help, paid support, consulting, migration, integration, custom plugin]
 ---

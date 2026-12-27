@@ -1,7 +1,7 @@
 {
   "name": "@editora/preview",
   "version": "1.1.0",
-  "description": "Preview plugin for Rich Text Editor",
+  "description": "Document preview for the Editora rich text editor: see the finished document as readers will, before it is published.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -25,11 +25,18 @@
     "vite": "^7.3.1"
   },
   "keywords": [
-    "editora",
+    "preview",
+    "document-preview",
+    "html-preview",
+    "print-preview",
     "rich-text-editor",
-    "plugin",
-    "preview-code",
-    "html-editor"
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "",
   "license": "MIT",
@@ -48,7 +55,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/preview"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/preview",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

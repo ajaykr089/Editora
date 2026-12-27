@@ -2,7 +2,7 @@
 title: "Lexical vs Tiptap (2026): which editor framework"
 sidebar_label: Lexical vs Tiptap
 sidebar_position: 4
-description: "Lexical vs Tiptap in December 2026: two MIT headless editor frameworks compared on document model, React and Vue support, extensions, collaboration, what is paid, setup code and stability."
+description: "Lexical vs Tiptap in December 2026: two MIT headless editor frameworks compared on React and Vue support, extensions, collaboration, cost and setup."
 keywords: [lexical vs tiptap, tiptap vs lexical, lexical or tiptap, prosemirror vs lexical, headless rich text editor, react rich text editor, tiptap alternative, lexical alternative]
 ---
 

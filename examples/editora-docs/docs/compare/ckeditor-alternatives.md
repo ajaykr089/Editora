@@ -2,7 +2,7 @@
 title: "CKEditor alternatives (2026): GPL-free options"
 sidebar_label: CKEditor alternatives
 sidebar_position: 12
-description: "CKEditor 5 alternatives in December 2026: Editora, TinyMCE, Tiptap, Lexical and Quill compared on license, license keys, the 'Powered by CKEditor' logo, editor-load pricing, collaboration and effort."
+description: "CKEditor 5 alternatives in December 2026: Editora, TinyMCE, Tiptap, Lexical and Quill compared on license, license keys, pricing, collaboration and effort."
 keywords: [ckeditor alternative, ckeditor alternatives, ckeditor 5 alternative, ckeditor free alternative, ckeditor license key, powered by ckeditor logo, migrate from ckeditor 5, mit wysiwyg editor]
 ---
 

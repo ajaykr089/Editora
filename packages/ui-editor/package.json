@@ -1,15 +1,19 @@
 {
   "name": "@editora/ui-editor",
   "version": "0.1.26",
-  "description": "Editor-focused UI extensions for Editora (floating toolbar, command palette, context menus)",
+  "description": "Floating toolbar, command palette and context menus for the Editora rich text editor, as Web Components for any framework.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
     "floating-toolbar",
+    "bubble-menu",
     "command-palette",
     "context-menu",
+    "editor-toolbar",
+    "rich-text-editor",
     "wysiwyg",
-    "web-components"
+    "web-components",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -18,7 +22,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/ui-editor"
   },
-  "homepage": "https://docs.editorakit.dev/docs/ui-react",
+  "homepage": "https://docs.editorakit.dev/docs/ui-core",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

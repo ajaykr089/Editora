@@ -1,6 +1,6 @@
 ---
 title: Panel Group
-description: Resizable panel layout primitives.
+description: "React resizable panels and web component from Editora: split a page into panels that people can resize."
 sidebar_label: Panel Group
 ---
 

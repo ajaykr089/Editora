@@ -2,7 +2,7 @@
 title: "@editora/docx"
 sidebar_label: Word import and export
 sidebar_position: 7
-description: "Import and export Word .docx files in any rich text editor, in the browser or Node, with no dependencies: real headings, numbered lists, links, images and merged table cells, both ways. Try it live in the page."
+description: "Import and export Word DOCX files in any rich text editor, in the browser or Node.js, with no dependencies: headings, lists, links, images and tables."
 keywords: [editora, docx, word import, word export, docx to html, html to docx, tiptap docx, lexical docx, mammoth alternative, rich text editor word]
 ---
 

@@ -1,13 +1,21 @@
 {
   "name": "@editora/toc",
   "version": "0.1.0",
-  "description": "Table of contents plugin for the Editora rich text editor: a linked list of the headings that stays up to date",
+  "description": "Table of contents for the Editora rich text editor: a linked list of the headings that stays up to date while people write.",
   "keywords": [
-    "editor",
-    "rich-text-editor",
-    "toc",
     "table-of-contents",
-    "headings"
+    "toc",
+    "outline",
+    "headings",
+    "document-outline",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -16,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/toc"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/table-of-contents",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

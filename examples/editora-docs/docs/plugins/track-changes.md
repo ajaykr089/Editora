@@ -1,6 +1,6 @@
 ---
 title: Track Changes Plugin
-description: Suggestion mode for the Editora editor. Edits are kept as suggestions with their author and time, and can be accepted or rejected one at a time or all at once. Includes editor and reviewer roles.
+description: "Track changes for the Editora rich text editor: suggestions with author and time, accepted or rejected one by one or all at once, and reviewer roles."
 keywords: [editora, plugins, track changes, suggestions, suggestion mode, redlining, review, accept, reject, rich text editor]
 ---
 

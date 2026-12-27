@@ -2,7 +2,7 @@
 title: "Tiptap alternatives (2026): free and open source"
 sidebar_label: Tiptap alternatives
 sidebar_position: 11
-description: "Tiptap alternatives in December 2026: Lexical, Editora, ProseMirror, Slate, TinyMCE, CKEditor 5 and Quill. What each costs, which ones have a ready-made UI, and which ones include comments, track changes and DOCX for free."
+description: "Tiptap alternatives in December 2026: Lexical, Editora, ProseMirror, Slate, TinyMCE, CKEditor 5 and Quill, with cost, ready-made UI and free features."
 keywords: [tiptap alternative, tiptap alternatives, tiptap pricing, tiptap free alternative, prosemirror alternative, headless editor, tiptap comments free, tiptap docx alternative]
 ---
 

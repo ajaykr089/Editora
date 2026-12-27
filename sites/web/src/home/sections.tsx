@@ -221,6 +221,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
   },
 ];
 
+// Shown in two columns: an even number keeps them ending on the same line.
 const nativePackages: Pkg[] = [
   {
     name: "@editora/react-native",
@@ -271,6 +272,11 @@ const nativePackages: Pkg[] = [
     name: "@editora/react-native-charts",
     body: "Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines.",
     docs: docs("react-native/charts"),
+  },
+  {
+    name: "@editora/react-native-document-preview",
+    body: "PDF, Word, Markdown, CSV, code and pictures, shown inside the app.",
+    docs: docs("react-native/document-preview"),
   },
   {
     name: "@editora/react-native-icons",
@@ -347,15 +353,6 @@ export function Ecosystem() {
           {nativePackages.map((p) => (
             <PackageRow key={p.name} pkg={p} />
           ))}
-          {/* Takes the twelfth place, so the two columns end on the same line. Drop it when a
-              twelfth package is added. */}
-          <li className="pkg pkg-more">
-            <a href={docs("react-native/overview")}>
-              <span>Which one do I need?</span>
-              <ArrowRight />
-            </a>
-            <p>The docs start from what your app has to do.</p>
-          </li>
         </ul>
       </div>
     </section>

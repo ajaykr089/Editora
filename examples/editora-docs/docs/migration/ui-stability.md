@@ -1,6 +1,6 @@
 ---
 title: UI kit stability (0.x)
-description: What Editora's UI packages promise while they are 0.x - which changes can break your app, how they are announced, the codemods that update your code, the React and browser versions supported, and what 1.0 needs.
+description: "What Editora's UI packages promise while they are 0.x: which changes can break your app, how they are announced, and the codemods that update your code."
 keywords: [editora ui stability, semver 0.x, breaking changes, deprecation policy, codemods, supported browsers, react versions]
 ---
 

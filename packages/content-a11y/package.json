@@ -1,7 +1,7 @@
 {
   "name": "@editora/content-a11y",
   "version": "0.2.0",
-  "description": "Accessibility checks for the content people write (alt text, headings, links, tables, lists, contrast), with fixes. Runs in any editor, on a server or in CI.",
+  "description": "Accessibility checker for content: alt text, headings, links, tables, lists and contrast, with fixes. Runs in any editor, on a server or in CI.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/content-a11y"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/content-a11y",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -70,18 +70,21 @@
   "keywords": [
     "accessibility",
     "a11y",
+    "accessibility-checker",
     "wcag",
     "wcag22",
     "european-accessibility-act",
+    "section-508",
     "alt-text",
     "headings",
-    "link-text",
     "contrast",
-    "content",
+    "html-linter",
+    "content-linter",
     "cms",
-    "linter",
     "ci",
     "rich-text-editor",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }
