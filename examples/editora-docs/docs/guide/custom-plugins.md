@@ -77,6 +77,9 @@ function CustomPluginDemo() {
     <div>
       <style>{`
         .callout { margin: 1em 0; padding: .75em 1em; border-left: 4px solid #2f5bea; border-radius: 6px; background: rgb(47 91 234 / .1); }
+        /* !important only because this docs site styles paragraphs too */
+        .callout > :first-child { margin-top: 0 !important; }
+        .callout > :last-child { margin-bottom: 0 !important; }
         .callout[data-tone="warning"] { border-color: #c77700; background: rgb(199 119 0 / .12); }
       `}</style>
       <EditoraEditor
@@ -92,10 +95,14 @@ function CustomPluginDemo() {
 
 ```ts
 {
-  name: "insertDate",                              // unique among the plugins in the editor
-  toolbar: [{ label: "…", command: "insertDate" }], // what people click
-  commands: { insertDate: () => true },             // what happens
-  keymap: { "Mod-Alt-Shift-e": "insertDate" },      // the same command from the keyboard
+  // Unique among the plugins in the editor
+  name: "insertDate",
+  // What people click
+  toolbar: [{ label: "Insert today's date", command: "insertDate" }],
+  // What happens
+  commands: { insertDate: () => true },
+  // The same command from the keyboard
+  keymap: { "Mod-Alt-Shift-e": "insertDate" },
 }
 ```
 
@@ -316,6 +323,12 @@ The shortcut has an argument too: `{ command: "setCallout", params: "info" }`.
   border-left: 4px solid #2f5bea;
   border-radius: 6px;
   background: rgb(47 91 234 / 0.1);
+}
+.callout > :first-child {
+  margin-top: 0;
+}
+.callout > :last-child {
+  margin-bottom: 0;
 }
 .callout[data-tone="warning"] {
   border-color: #c77700;
