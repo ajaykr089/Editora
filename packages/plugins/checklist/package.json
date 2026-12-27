@@ -1,17 +1,21 @@
 {
   "name": "@editora/checklist",
   "version": "1.0.13",
-  "description": "Checklist plugin for Rich Text Editor",
+  "description": "Checklists and to-do lists for the Editora rich text editor: clickable checkboxes, nesting and keyboard access.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "checklist",
-    "todo",
+    "todo-list",
     "task-list",
     "checkbox",
-    "list"
+    "todo",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -20,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/checklist"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/checklist",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

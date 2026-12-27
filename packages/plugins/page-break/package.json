@@ -1,7 +1,7 @@
 {
   "name": "@editora/page-break",
   "version": "1.0.8",
-  "description": "Page Break plugin for Rich Text Editor - Insert pagination boundaries",
+  "description": "Page breaks for the Editora rich text editor: decide where a new page starts when the document is printed or saved as PDF.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,18 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "page-break",
     "pagination",
-    "print"
+    "print",
+    "pdf",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -42,7 +50,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

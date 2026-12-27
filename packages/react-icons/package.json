@@ -1,7 +1,7 @@
 {
   "name": "@editora/react-icons",
   "version": "0.2.4",
-  "description": "React icon component library for SaaS dashboards and enterprise products, with provider-driven theming and design-system consistency.",
+  "description": "React icon library: 500+ SVG icons in outline, solid and duotone, tree-shakeable, typed, with a provider for size and color.",
   "homepage": "https://docs.editorakit.dev/docs/react-icons",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
@@ -52,21 +52,23 @@
     "vitest": "^1.0.0"
   },
   "keywords": [
-    "react ui library",
-    "react component library",
-    "saas ui components",
-    "enterprise react components",
-    "modern design system",
-    "rich text editor react",
-    "editora",
-    "editora ui ecosystem",
-    "icons",
-    "react",
-    "svg",
     "react-icons",
-    "design-system",
+    "react",
+    "icons",
+    "icon",
+    "svg",
+    "svg-icons",
+    "react-icon-library",
     "icon-library",
-    "theming"
+    "outline-icons",
+    "solid-icons",
+    "duotone-icons",
+    "tree-shakeable",
+    "design-system",
+    "nextjs",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

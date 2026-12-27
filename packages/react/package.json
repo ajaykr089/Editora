@@ -1,7 +1,7 @@
 {
   "name": "@editora/react",
   "version": "1.5.1",
-  "description": "React rich text editor (WYSIWYG) with 30+ plugins, an accessible toolbar and TypeScript types. Free and open source, for React 16.8 and newer.",
+  "description": "React rich text editor (WYSIWYG) with 50+ plugins, an accessible toolbar and TypeScript types. Free and open source, works with Next.js.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,26 +9,33 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/react"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/packages/react",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
   "keywords": [
     "react",
-    "react-editor",
     "react-rich-text-editor",
+    "react-editor",
+    "react-wysiwyg",
+    "react-wysiwyg-editor",
     "rich-text-editor",
     "wysiwyg",
-    "react-wysiwyg",
     "wysiwyg-editor",
     "rich-text",
     "text-editor",
     "html-editor",
+    "nextjs",
     "contenteditable",
     "accessible",
-    "typescript",
+    "open-source",
     "tinymce-alternative",
+    "ckeditor-alternative",
     "quill-alternative",
+    "react-quill-alternative",
+    "tiptap-alternative",
+    "javascript",
+    "typescript",
     "editora"
   ],
   "main": "dist/index.cjs.js",

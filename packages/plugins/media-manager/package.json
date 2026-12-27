@@ -1,24 +1,25 @@
 {
   "name": "@editora/media-manager",
   "version": "1.2.1",
-  "description": "Media manager plugin for Editora",
+  "description": "Media library for the Editora rich text editor: upload and insert images, video, audio and embeds, with an image editor, cropping and alt text.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
-    "media",
+    "media-manager",
     "media-library",
-    "image",
+    "image-upload",
+    "image-editor",
+    "image-crop",
     "video",
     "audio",
-    "upload",
-    "image-editor",
-    "crop",
-    "stock-photos",
-    "embed",
     "alt-text",
-    "figure"
+    "file-upload",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -27,7 +28,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/media-manager"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/media-manager",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

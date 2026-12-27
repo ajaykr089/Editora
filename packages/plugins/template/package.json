@@ -1,7 +1,7 @@
 {
   "name": "@editora/template",
   "version": "1.1.0",
-  "description": "Template plugin for Rich Text Editor - Insert predefined document templates",
+  "description": "Document templates for the Editora rich text editor: writers search ready-made templates, preview one and insert it or replace the document.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,9 +13,18 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "template",
-    "document"
+    "templates",
+    "document-template",
+    "boilerplate",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -43,7 +52,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/template",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

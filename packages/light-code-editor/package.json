@@ -1,7 +1,7 @@
 {
   "name": "@editora/light-code-editor",
   "version": "1.2.5",
-  "description": "Lightweight code editor for React and web apps with syntax highlighting, search/replace, extensions, and enterprise SaaS integration patterns.",
+  "description": "Lightweight code editor for React and any web app: syntax highlighting, search and replace, folding, completion and error markers.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -38,22 +38,23 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "keywords": [
-    "react ui library",
-    "react component library",
-    "saas ui components",
-    "enterprise react components",
-    "modern design system",
-    "rich text editor react",
     "code-editor",
+    "react-code-editor",
     "lightweight-editor",
     "syntax-highlighting",
     "javascript-editor",
-    "typescript-editor",
-    "web-editor",
-    "code-playground",
-    "line-numbers",
+    "json-editor",
+    "html-editor",
     "code-folding",
-    "plugin-friendly"
+    "autocomplete",
+    "line-numbers",
+    "code-playground",
+    "monaco-alternative",
+    "codemirror-alternative",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",

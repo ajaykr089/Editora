@@ -1,7 +1,7 @@
 {
   "name": "@editora/doc-schema",
   "version": "1.1.1",
-  "description": "Native structured document schema plugin for Editora with section validation and guided insertion",
+  "description": "Structured documents for the Editora rich text editor: checks that a document has the sections it needs, in the right order, and inserts missing ones.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
-    "doc-schema",
+    "document-schema",
+    "structured-content",
     "structured-authoring",
-    "policy",
-    "contract"
+    "document-template",
+    "validation",
+    "contract",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -38,7 +47,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -1,7 +1,7 @@
 {
   "name": "@editora/citations",
   "version": "1.1.1",
-  "description": "Native citation and bibliography plugin for Editora with APA/MLA/Chicago support",
+  "description": "Citations and bibliography for the Editora rich text editor: inline references and a generated reference list in APA, MLA or Chicago style.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,12 +13,21 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "citations",
     "bibliography",
+    "references",
     "apa",
     "mla",
-    "chicago"
+    "chicago",
+    "academic-writing",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -39,7 +48,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

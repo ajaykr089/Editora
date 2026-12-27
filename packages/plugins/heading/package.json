@@ -1,18 +1,22 @@
 {
   "name": "@editora/plugin-heading",
   "version": "1.0.11",
-  "description": "Heading plugin for Rich Text Editor",
+  "description": "Headings for the Editora rich text editor: H1 to H6 and paragraph from a menu or the keyboard.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "heading",
     "headings",
     "h1",
     "h2",
-    "h3",
-    "block-format"
+    "block-format",
+    "document-structure",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -52,7 +56,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/heading"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }
