@@ -90,7 +90,8 @@ const checks = {
     await wait('page', (message) => message.page === 2);
     await send({ type: 'go', page: 99 });
     await wait('page', (message) => message.page === 8);
-    assert.equal(await page.evaluate(() => document.querySelector('.textLayer').textContent.length > 100), true);
+    // The text to select comes after the drawing.
+    await page.waitForFunction(() => document.querySelector('.textLayer')?.textContent.length > 100, null, { timeout: 10000 });
     assert.deepEqual([errors, requests], [[], []]);
   },
   async 'links'(open) {
@@ -180,7 +181,7 @@ const checks = {
     });
     await wait('open');
     await drawn(page, 1);
-    await page.waitForFunction(() => document.querySelector('.page[data-page-number="1"] .annotationLayer a'));
+    await page.waitForFunction(() => document.querySelector('.page[data-page-number="1"] .annotationLayer a'), null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.copies), 0);
   },
   async 'a browser that is too old'(open, name, context) {
