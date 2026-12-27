@@ -210,6 +210,21 @@ const groups: { title: string; packages: Pkg[] }[] = [
         docs: docs("react-native/viewer"),
       },
       {
+        name: "@editora/react-native-markdown",
+        body: "Markdown and AI answers as native text, while they are written.",
+        docs: docs("react-native/markdown"),
+      },
+      {
+        name: "@editora/react-native-composer",
+        body: "The message box of a chat, with mentions, files and voice notes.",
+        docs: docs("react-native/composer"),
+      },
+      {
+        name: "@editora/react-native-drafts",
+        body: "Keeps drafts, and sends when there is a connection.",
+        docs: docs("react-native/drafts"),
+      },
+      {
         name: "@editora/react-native-ai-review",
         body: "A screen where people accept or reject what AI changed.",
         docs: docs("react-native/ai-review"),
@@ -223,6 +238,16 @@ const groups: { title: string; packages: Pkg[] }[] = [
         name: "@editora/react-native-ui",
         body: "24 components with date pickers, sheets, toasts and one theme.",
         docs: docs("react-native/ui"),
+      },
+      {
+        name: "@editora/react-native-sortable",
+        body: "Lists, grids, tags and boards that people put in order by hand.",
+        docs: docs("react-native/sortable"),
+      },
+      {
+        name: "@editora/react-native-charts",
+        body: "Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines.",
+        docs: docs("react-native/charts"),
       },
       {
         name: "@editora/react-native-icons",

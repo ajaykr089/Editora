@@ -53,7 +53,12 @@ For iOS and Android apps, with or without Expo:
 - `@editora/react-native-viewer`: shows saved rich text as native text
 - `@editora/react-native-ai-review`: accept or reject AI changes on the phone
 - `@editora/react-native-documents`: PDF, Word and Markdown files, made and opened on the phone
+- `@editora/react-native-markdown`: Markdown and AI answers as native text, while they are written
+- `@editora/react-native-composer`: the message box of a chat, with mentions, files and voice notes
+- `@editora/react-native-drafts`: drafts and offline sending
 - `@editora/react-native-ui`: 24 components with one theme
+- `@editora/react-native-sortable`: drag-and-drop lists, grids, tags and boards
+- `@editora/react-native-charts`: charts, gauges, heat maps and sparklines
 - `@editora/react-native-icons`: 504 icons
 
 See [React Native](./react-native/overview.md).

@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { docs } from "../data/site";
-import { documentsCode, editorCode, iconsCode, reviewCode, uiCode, viewerCode } from "../react-native-page/examples";
+import { chartsCode, composerCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, sortableCode, uiCode, viewerCode } from "../react-native-page/examples";
 import { reactNativeFaqs } from "../react-native-page/faq";
 import { iconArt } from "../react-native-page/icon-art";
 import CodeView from "../shell/CodeView";
@@ -99,6 +99,51 @@ const packs: Pack[] = [
     art: <Phones shot="note" alt="A note with a checklist, a table and a quote: light on an iPhone, dark on an Android phone" />,
   },
   {
+    id: "markdown",
+    title: "Show AI answers while they are written",
+    body: "Markdown becomes native text as it streams in. Half a link or half a table does not flash by as symbols, and only the end is drawn again.",
+    points: [
+      "Lists, tables, checklists, quotes, footnotes and formulas",
+      "Code in color, with a copy button",
+      "You decide which pictures may load",
+    ],
+    command: "npm install @editora/react-native-markdown",
+    file: "Answer.tsx",
+    code: markdownCode,
+    docsLabel: "Markdown docs",
+    art: <Phones shot="markdown" alt="An AI answer with a list, a table and code with a copy button: light on an iPhone, dark on an Android phone" />,
+  },
+  {
+    id: "composer",
+    title: "A message box for your chat",
+    body: "It grows with the text and moves with the keyboard. A message that could not be sent comes back, with its files.",
+    points: [
+      "Mentions and commands from your own search",
+      "Photos, files and voice notes, with upload progress",
+      "Send turns into Stop while an AI answers",
+    ],
+    command: "npm install @editora/react-native-composer",
+    file: "Chat.tsx",
+    code: composerCode,
+    docsLabel: "Message box docs",
+    art: <Phones shot="composer" alt="The chat message box: a list of people after @ on an iPhone, and a photo and a file being uploaded on an Android phone" />,
+  },
+  {
+    id: "drafts",
+    title: "Nothing lost without a connection",
+    body: "What people write is kept while they write it, and what they send waits for a connection. It has no look of its own: only functions and hooks.",
+    points: [
+      "Drafts are found again after a crash",
+      "Finished uploads are not repeated",
+      "Tells you when the server has a newer version",
+    ],
+    command: "npm install @editora/react-native-drafts",
+    file: "outbox.ts",
+    code: draftsCode,
+    docsLabel: "Drafts and offline docs",
+    art: <Phones shot="drafts" alt="Messages that wait for a connection in a chat on an iPhone, and a draft that was found again on an Android phone" />,
+  },
+  {
     id: "ai-review",
     title: "Let AI suggest, and people decide",
     body: "The model's answer arrives as small changes in the text. People accept or reject each one, and nothing is saved before they apply it.",
@@ -144,6 +189,36 @@ const packs: Pack[] = [
     art: <Phones shot="form" alt="A form with a text field, a choice of rooms, a date, a checkbox, a switch and a button, and its calendar" />,
   },
   {
+    id: "sortable",
+    title: "Lists people put in order",
+    body: "Hold an item and move it: in a list, a grid of photos, tags, or a board with columns. The screen scrolls along when it comes near an edge.",
+    points: [
+      "Between lists, and several selected items at once",
+      "Your server can still say no, and the item goes back",
+      "Works with a screen reader, without dragging",
+    ],
+    command: "npm install @editora/react-native-sortable",
+    file: "Tasks.tsx",
+    code: sortableCode,
+    docsLabel: "Drag and drop docs",
+    art: <Phones shot="sortable" alt="A card held between two columns of a board on an iPhone, and a photo held over an album with tags on an Android phone" />,
+  },
+  {
+    id: "charts",
+    title: "Charts for a thumb",
+    body: "Slide along a chart to read it. Long ones scroll and zoom, and the page around them still moves up and down.",
+    points: [
+      "Lines, areas, bars, scatter, candlesticks, donuts and radar",
+      "Gauges, heat maps, a year of days, and sparklines for lists",
+      "Dark mode, large text, screen readers, and a table of the numbers",
+    ],
+    command: "npm install @editora/react-native-charts",
+    file: "Revenue.tsx",
+    code: chartsCode,
+    docsLabel: "Charts docs",
+    art: <Phones shot="charts" alt="An area chart, two gauges and stacked bars on an iPhone, and candlesticks, sparklines and a calendar of colored days on an Android phone" />,
+  },
+  {
     id: "icons",
     title: "504 icons, and only the ones you use",
     body: "Outline, solid and duotone. Each icon is its own file, so an app with ten icons ships ten.",
@@ -182,8 +257,8 @@ export default function ReactNative() {
             Rich text for React Native, <mark>made for thumbs</mark>
           </h1>
           <p className="lede">
-            An editor to write with, a viewer to read with, AI review, PDF and Word files, a UI kit and icons. Six
-            free packages for iOS and Android. Use one, or all of them.
+            An editor to write with, a viewer to read with, AI answers and chat, offline sending, PDF and Word files,
+            drag and drop, charts, a UI kit and icons. Eleven free packages for iOS and Android. Use one, or all of them.
           </p>
           <div className="actions">
             <a className="btn primary" href={docs("react-native/overview")}>
@@ -196,9 +271,14 @@ export default function ReactNative() {
           <nav className="rn-jump" aria-label="Packages on this page">
             <a href="#editor">Editor</a>
             <a href="#viewer">Viewer</a>
+            <a href="#markdown">Markdown</a>
+            <a href="#composer">Chat</a>
+            <a href="#drafts">Offline</a>
             <a href="#ai-review">AI review</a>
             <a href="#documents">Documents</a>
             <a href="#ui">UI kit</a>
+            <a href="#sortable">Drag and drop</a>
+            <a href="#charts">Charts</a>
             <a href="#icons">Icons</a>
           </nav>
         </div>
