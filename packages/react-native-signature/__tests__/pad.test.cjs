@@ -33,7 +33,6 @@ const element = (tag) =>
 const painted = [];
 class Svg extends React.Component {
   toDataURL(done, options) {
-    if (options?.width === 8) return done(this.props.children && phone.photo ? 'photo' : 'nothing');
     painted.push({ props: this.props, options });
     done('QUJD\n');
   }
@@ -68,6 +67,7 @@ class ScrollView extends React.Component {
 }
 element.scroll = element('scroll');
 const alerts = [];
+const backs = [];
 const Modal = ({ visible, ...props }) => (visible ? h(element.modal, props) : null);
 element.modal = element('modal');
 const OS = process.env.PAD_OS ?? 'ios';
@@ -75,16 +75,17 @@ const native = {
   ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: 1 }),
   View: element('view'), Text: element('text'), TextInput, Pressable: element('press'),
-  Platform: { OS }, I18nManager: { isRTL: false }, PixelRatio: { get: () => 2 }, useColorScheme: () => phone.scheme,
+  Platform: { OS }, I18nManager: { isRTL: false },
+  BackHandler: { addEventListener: (name, run) => (backs.push(run), { remove: () => backs.splice(backs.indexOf(run), 1) }) }, PixelRatio: { get: () => 2 }, useColorScheme: () => phone.scheme,
 };
-const svg = { __esModule: true, default: Svg, Circle: element('svg-circle'), Image: element('svg-image'), G: element('svg-g'), Path: element('svg-path'), Rect: element('svg-rect'), Text: element('svg-text') };
+const svg = { __esModule: true, default: Svg, Circle: element('svg-circle'), Image: element('svg-image'), G: element('svg-g'), ForeignObject: element('svg-foreign'), Path: element('svg-path'), Rect: element('svg-rect'), Text: element('svg-text') };
 const load = Module._load;
 Module._load = function (request, ...rest) {
   if (request === 'react-native') return native;
   if (request === 'react-native-svg') return svg;
   return load.call(this, request, ...rest);
 };
-const { Signature, SignatureField, SignaturePad, darkTheme, isEmpty } = require(join(__dirname, '..'));
+const { Signature, SignatureField, SignaturePad, darkTheme, isEmpty, isStrayBack } = require(join(__dirname, '..'));
 
 let root;
 let errors;
@@ -93,7 +94,7 @@ const reportError = console.error;
 beforeEach(() => {
   errors = [];
   console.error = (...words) => errors.push(words.join(' '));
-  Object.assign(phone, { scheme: 'light', width: 300, photo: false });
+  Object.assign(phone, { scheme: 'light', width: 300 });
   alerts.length = 0;
   frames = [];
   painted.length = 0;
@@ -463,13 +464,21 @@ test('a photo to draw on is in the picture', async () => {
   assert.equal(data, undefined, 'waits for the photo');
   if (OS === 'ios') await act(async () => all('svg-image')[0].props.onLoad());
   else {
-    phone.photo = true;
-    await act(async () => new Promise((done) => setTimeout(done, 200)));
+    const image = all('photo')[1].props;
+    assert.equal(image.resizeMethod, 'resize', 'read only as large as it is needed');
+    assert.deepEqual(image.style, { width: 450, height: 600 });
+    await act(async () => image.onLoad());
   }
   for (let i = 0; i < 3; i++) await draw();
   assert.equal(data, 'data:image/png;base64,QUJD');
   assert.deepEqual([painted[0].props.width, painted[0].props.height, painted[0].props.viewBox], [450, 600, '0 0 300 400']);
   assert.match(pad.current.toSvg(), /<path/);
+  if (OS === 'android') {
+    let failed;
+    await act(async () => void pad.current.toPng().catch((error) => (failed = error)));
+    await act(async () => all('photo')[1].props.onError());
+    assert.match(failed.message, /could not be loaded/);
+  }
   await act(async () => all('photo')[0].props.onError());
   assert.match(document.body.textContent, /could not be loaded/);
 });
@@ -532,4 +541,46 @@ test('Signature shows a drawing at any size', async () => {
   await act(async () => root.render(h(Signature, { drawing: null })));
   assert.equal(all('svg').length, 0);
   assert.ok(isEmpty(null));
+});
+
+test('a line from the edge of an Android screen does not leave the screen', { skip: OS !== 'android' }, async () => {
+  await show();
+  const taken = async () => {
+    await down(2, 50);
+    await act(async () => finger().cancel(event(touch(60, 50), [])));
+  };
+  await down(100, 50);
+  await act(async () => finger().cancel(event(touch(160, 50), [])));
+  assert.equal(backs.length, 0, 'only from the edge');
+  // Asked last to first, as the phone does.
+  const back = () => backs.length > 0 && backs[backs.length - 1]();
+  assert.equal(back(), false, 'the pad does not listen before');
+  await taken();
+  assert.equal(back(), true);
+  assert.equal(backs.length, 0);
+  await taken();
+  assert.equal(back(), false, 'the second in a row is meant');
+  await taken();
+  assert.equal(back(), true);
+  await swipe([50, 50], [120, 90]);
+  await taken();
+  assert.equal(back(), true, 'not in a row, there was a line in between');
+  assert.equal(isStrayBack(), false, 'only once');
+  assert.deepEqual(strokes().map(({ points }) => points[0]), [100, 50], 'what the swipes left behind is gone');
+});
+
+test('nor does it close the field', { skip: OS !== 'android' }, async () => {
+  await act(async () => root.render(h(SignatureField, { onChange() {}, testID: 'field' })));
+  await act(async () => all('press').find((one) => one.props.testID === 'field-open').props.onPress());
+  const area = all('view').find((view) => view.props.onLayout && !view.props.testID).props;
+  await act(async () => area.onLayout({ nativeEvent: { layout: { width: 300, height: 600 } } }));
+  const held = touched('field-pad');
+  await act(async () => held.onTouchStart(event(touch(50, 50), [touch(50, 50)])));
+  await act(async () => touched('field-pad').onTouchEnd(event(touch(120, 90), [])));
+  await act(async () => touched('field-pad').onTouchStart(event(touch(2, 50), [touch(2, 50)])));
+  await act(async () => touched('field-pad').onTouchCancel(event(touch(60, 50), [])));
+  await act(async () => void all('modal')[0].props.onRequestClose());
+  assert.equal(alerts.length, 0);
+  await act(async () => void all('modal')[0].props.onRequestClose());
+  assert.equal(alerts.length, 1, 'a real one asks');
 });

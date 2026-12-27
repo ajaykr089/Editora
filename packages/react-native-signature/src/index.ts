@@ -4,6 +4,7 @@ export { SignatureField } from './SignatureField';
 export type { SignatureFieldProps } from './SignatureField';
 export { Signature } from './Signature';
 export type { SignatureProps } from './Signature';
+export { isStrayBack } from './back';
 export { darkTheme, lightTheme } from './theme';
 export type { SignatureLabels, SignatureMode, SignatureTheme } from './theme';
 export { boundsOf, emptyDrawing, fitTo, isEmpty, isSigned, readDrawing, recolor, toPng, toPngBytes, toSvg } from './drawing';

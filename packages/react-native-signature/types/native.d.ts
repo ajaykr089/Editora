@@ -42,8 +42,9 @@ declare module 'react-native' {
     scrollTo(to: { x?: number; y?: number; animated?: boolean }): void;
   }
   export const Image: ComponentType<ViewProps & { onLoad?: (event: { nativeEvent: { source: { width: number; height: number } } }) => void }>;
-  export const Modal: ComponentType<ViewProps & { visible?: boolean; onRequestClose?: () => void }>;
+  export const Modal: ComponentType<ViewProps & { visible?: boolean; onRequestClose?: () => unknown }>;
   export const KeyboardAvoidingView: ComponentType<ViewProps>;
+  export const BackHandler: { addEventListener(event: 'hardwareBackPress', run: () => boolean): { remove(): void } };
   export const Alert: { alert(title: string, message?: string, buttons?: { text: string; style?: 'cancel' | 'destructive' | 'default'; onPress?: () => void }[], options?: { cancelable?: boolean }): void };
   export function useWindowDimensions(): { width: number; height: number; scale: number; fontScale: number };
   export const Platform: { OS: string };
@@ -58,6 +59,7 @@ declare module 'react-native-svg' {
   const Svg: Shape;
   export default Svg;
   export const Circle: Shape;
+  export const ForeignObject: Shape;
   export const G: Shape;
   export const Image: Shape;
   export const Path: Shape;

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Alert, I18nManager, KeyboardAvoidingView, Modal, Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { isStrayBack } from './back';
 import { Icon } from './icons';
 import { isEmpty, type Drawing } from './model';
 import { Signature } from './Signature';
@@ -53,7 +54,6 @@ export function SignatureField({ value, onChange, label, error, disabled = false
     setOpen(true);
   };
   const close = () => setOpen(false);
-  // A swipe from the edge of an Android screen is "back", and easily made while signing.
   const cancel = () => {
     if (draft === before.current || isEmpty(draft)) return close();
     Alert.alert(words.discardTitle, undefined, [
@@ -111,7 +111,7 @@ export function SignatureField({ value, onChange, label, error, disabled = false
       </View>
       {error ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[{ fontSize: 14, fontFamily: look.fontFamily, color: look.danger }, atStart()]}>{error}</Text> : null}
       {/* Not a sheet: that can be pulled down, and takes a quick line downwards for it. */}
-      <Modal visible={open} onRequestClose={cancel} animationType="slide" supportedOrientations={TURNS}>
+      <Modal visible={open} onRequestClose={() => isStrayBack() || cancel()} animationType="slide" supportedOrientations={TURNS}>
         <KeyboardAvoidingView behavior={isIOS ? 'padding' : undefined} style={{ flex: 1, backgroundColor: look.background }}>
           <View style={{ flex: 1, justifyContent: 'center', paddingTop: top, paddingBottom: bottom, paddingHorizontal: sides }}>
             <SignaturePad

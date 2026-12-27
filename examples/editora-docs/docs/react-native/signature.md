@@ -158,7 +158,7 @@ export function MarkUp({ uri, onPicture }: { uri: string; onPicture: (png: strin
 
 The pad takes the shape of the photo, no higher than `height` if you give one. `toPng()` of the pad has the photo and the ink in one picture. It is `null` when nothing was drawn, and throws when the photo cannot be loaded. The function `toPng(drawing)` and `toSvg()` have the ink alone.
 
-Make photos of more than about 12 million pixels smaller first: a phone has to hold all of it in memory.
+Photos straight from the camera are fine, also with 48 million pixels. On Android they are only read as large as they are needed.
 
 Anything else can lie under the ink as a child of the pad. It is not in the export.
 
@@ -245,6 +245,7 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 - `recolor(drawing, color)`: all of it in one color
 - `fitTo(drawing, width, height)`: for a pad of another size
 - `boundsOf(drawing)`: the box around the ink
+- `isStrayBack()`: for the `onRequestClose` of a Modal with a pad in it, see [Good to know](#good-to-know)
 
 ## Coming from react-native-signature-canvas
 
@@ -260,7 +261,7 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 
 ## Good to know
 
-- An Android phone with gesture navigation takes a swipe that starts at the very edge of the screen as "back". Leave some space at the sides. `<SignatureField />` does.
+- An Android phone with gesture navigation takes a swipe from the edge of the screen as "back". When it starts on the pad, the pad stops that "back" and drops what little was drawn, so nobody leaves the page while signing. A second swipe right after it does go back. For a pad in a Modal of your own, ask in `onRequestClose`: `onRequestClose={() => isStrayBack() || close()}`. `<SignatureField />` does.
 - In an iOS sheet that can be pulled down (`presentationStyle` `pageSheet` or `formSheet`), a quick line straight down is taken by the sheet. Use a full-screen Modal for signing. `<SignatureField />` does.
-- The pressure of a pen is used on iOS. React Native does not tell it on Android, so the width follows the speed there.
+- The pressure of a pen is used on iOS. React Native keeps it to itself on Android, so the width follows the speed there, as it does for a finger.
 - `toPng(drawing)` paints in JavaScript. For very large pictures use `toPng()` of the pad.

@@ -1,8 +1,9 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image, PixelRatio, Platform, Pressable, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeTouchEvent, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, G, Image as SvgImage, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, ForeignObject, Image as SvgImage, Path, Rect } from 'react-native-svg';
 import { frameOf, pixelsOf, toPng, toSvg, type PngOptions, type SvgOptions } from './drawing';
 import { emptyDrawing, eraseAt, fitTo, isEmpty, isSigned, placeOn, SIZE, type Box, type Drawing, type Stroke } from './model';
+import { lineDrawn, lineTaken } from './back';
 import { Icon, type IconName } from './icons';
 import { growing } from './outline';
 import { fontOf, Ink } from './Signature';
@@ -76,8 +77,10 @@ export interface SignaturePadProps {
 const CONTROLS: readonly SignatureControl[] = ['undo', 'clear'];
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 const BAR = 52;
+const PHOTO_FAILED = 'The photo could not be loaded.';
 const LARGE = 1000000;
-const TINY = { width: 8, height: 8 };
+// Where a swipe can mean "back" on Android, at most.
+const EDGE = 48;
 const isIOS = Platform.OS === 'ios';
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -117,7 +120,7 @@ function NameField({ text, getText, onChangeText, ...rest }: NameFieldProps) {
   );
 }
 
-interface Holding { id: string | number; points: number[]; path: () => string; erasing: boolean; from: Drawing; pressed: boolean }
+interface Holding { id: string | number; points: number[]; path: () => string; erasing: boolean; from: Drawing; pressed: boolean; edge: boolean }
 interface Line { path: string; color?: string; opacity?: number }
 interface Painter { toDataURL(done: (data: string) => void, options?: object): void }
 interface Picture { drawing: Drawing; frame: Box; photo?: SignaturePhoto; options: PngOptions; width: number; height: number; done: (data: string | null) => void; failed: (error: Error) => void }
@@ -269,13 +272,13 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     // Where the pad is on the page. Right after another stroke it is still there, while the scroller may be on its way back.
     if (Date.now() - ended.current > 400) origin.current = { x: pageX - locationX + offset.current.x, y: pageY - locationY + offset.current.y };
     const points: number[] = [];
-    const held: Holding = { id, points, path: growing(points), erasing, from, pressed: false };
+    const held: Holding = { id, points, path: growing(points), erasing, from, pressed: false, edge: pageX < EDGE || pageX > screen - EDGE };
     live.current = held;
     add(held, nativeEvent);
     redraw();
     latest.current.onBegin?.();
   };
-  const finish = (touch?: NativeTouchEvent) => {
+  const finish = (touch?: NativeTouchEvent, lost = false) => {
     const held = live.current;
     if (!held) return;
     if (touch) add(held, touch, true);
@@ -283,7 +286,8 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     const before = now.current;
     drop();
     ended.current = Date.now();
-    if (erasing) {
+    if (lost) show(from);
+    else if (erasing) {
       // The fitted drawing alone is no change.
       if (before.strokes.length !== from.strokes.length || before.strokes.some((each, i) => each.points.length !== from.strokes[i].points.length)) change(before, from);
       else show(from);
@@ -300,7 +304,9 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
   // Another finger that is lifted does not end the stroke.
   const onLift = ({ nativeEvent }: GestureResponderEvent) => {
     const held = live.current;
-    if (held && !find(nativeEvent.touches, held.id)) finish(find(nativeEvent.changedTouches, held.id));
+    if (!held || find(nativeEvent.touches, held.id)) return;
+    finish(find(nativeEvent.changedTouches, held.id));
+    lineDrawn();
   };
 
   const finishNow = useRef(finish);
@@ -340,8 +346,6 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
   // A typed name is painted by the phone, which has the fonts, from a copy that is not seen.
   const [picture, setPicture] = useState<Picture | null>(null);
   const svg = useRef<Painter | null>(null);
-  const probe = useRef<Painter | null>(null);
-  const nothing = useRef<Painter | null>(null);
   const waiting = useRef<Picture | null>(null);
   // The photo has to be there before the picture is taken.
   const [loaded, setLoaded] = useState<Picture | null>(null);
@@ -352,22 +356,10 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     const late = setTimeout(() => {
       if (waiting.current !== picture) return;
       waiting.current = null;
-      picture.failed(new Error('The photo could not be loaded.'));
+      picture.failed(new Error(PHOTO_FAILED));
       setPicture(null);
     }, 15000);
-    // Android only says that it has loaded a photo when it was not in its memory yet. A tiny picture shows if it is there.
-    let next: number | undefined;
-    const ask = () => {
-      next = setTimeout(ask, 150);
-      probe.current?.toDataURL((data) => nothing.current?.toDataURL((empty) => {
-        if (data !== empty && waiting.current === picture) setLoaded(picture);
-      }, TINY), TINY);
-    };
-    if (!isIOS) ask();
-    return () => {
-      clearTimeout(late);
-      clearTimeout(next);
-    };
+    return () => clearTimeout(late);
   }, [picture, loaded]);
   useEffect(() => {
     if (!picture || (picture.photo && loaded !== picture)) return undefined;
@@ -436,7 +428,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
   ];
   const state = drawing.typed?.text.trim() ? words.typed.replace('{name}', () => drawing.typed!.text.trim()) : isEmpty(drawing) ? words.empty : words.signed;
 
-  const { fontScale = 1 } = useWindowDimensions();
+  const { fontScale = 1, width: screen } = useWindowDimensions();
   // While the keyboard is open a page that scrolls keeps the first tap to itself, to close it, also from a pad in a Modal.
   // The touches still come here, so a button need not be tapped twice.
   const tap = useRef<{ x: number; y: number } | null>(null);
@@ -522,6 +514,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           <Image
             source={photo}
             resizeMode="contain"
+            resizeMethod="resize"
             onLoad={({ nativeEvent: { source: { width, height } } }) => width > 0 && height > 0 && setRatio(width / height)}
             onError={() => setBroken(true)}
             style={{ position: 'absolute', width: '100%', height: '100%' }}
@@ -573,7 +566,12 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
               onTouchMove={onMove}
               onTouchEnd={onLift}
               // What was drawn is kept when the system takes the finger.
-              onTouchCancel={() => finish()}
+              onTouchCancel={() => {
+                // Except the little that a swipe from the edge leaves behind.
+                const stray = !isIOS && !!live.current?.edge;
+                if (stray) lineTaken();
+                finish(undefined, stray);
+              }}
             />
           ) : null}
         </View>
@@ -603,17 +601,30 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           <Svg ref={svg} style={{ position: 'absolute', left: 0, top: 0 }} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()} viewBox={`${picture.frame.x} ${picture.frame.y} ${picture.frame.width} ${picture.frame.height}`}>
             {picture.options.background ? <Rect x={picture.frame.x} y={picture.frame.y} width={picture.frame.width} height={picture.frame.height} fill={picture.options.background} /> : null}
             {/* The pad has its shape. What the photo itself says can be from before it was turned upright. */}
-            {picture.photo ? <SvgImage href={picture.photo} width={picture.drawing.width} height={picture.drawing.height} preserveAspectRatio="none" onLoad={isIOS ? () => setLoaded(picture) : undefined} /> : null}
+            {picture.photo && isIOS ? <SvgImage href={picture.photo} width={picture.drawing.width} height={picture.drawing.height} preserveAspectRatio="none" onLoad={() => setLoaded(picture)} /> : null}
+            {/* The SVG would load all of it on Android, too much for its memory. An image is only read as large as it is shown. */}
+            {picture.photo && !isIOS ? (
+              <G transform={`scale(${(picture.drawing.width * PixelRatio.get()) / picture.width})`}>
+                <ForeignObject x={0} y={0} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()}>
+                  <Image
+                    source={picture.photo}
+                    resizeMethod="resize"
+                    resizeMode="stretch"
+                    fadeDuration={0}
+                    onLoad={() => setLoaded(picture)}
+                    onError={() => {
+                      if (waiting.current !== picture) return;
+                      waiting.current = null;
+                      picture.failed(new Error(PHOTO_FAILED));
+                      setPicture(null);
+                    }}
+                    style={{ width: picture.width / PixelRatio.get(), height: picture.height / PixelRatio.get() }}
+                  />
+                </ForeignObject>
+              </G>
+            ) : null}
             <Ink drawing={picture.drawing} ink={picture.options.ink ?? '#000000'} font={fontOf(look)} />
           </Svg>
-          {picture.photo && !isIOS ? (
-            <>
-              <Svg ref={probe} width={8} height={8} viewBox="0 0 8 8">
-                <SvgImage href={picture.photo} width={8} height={8} preserveAspectRatio="xMidYMid slice" />
-              </Svg>
-              <Svg ref={nothing} width={8} height={8} viewBox="0 0 8 8" />
-            </>
-          ) : null}
         </View>
       ) : null}
     </View>
