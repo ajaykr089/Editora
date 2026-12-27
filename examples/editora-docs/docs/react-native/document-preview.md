@@ -237,3 +237,7 @@ Pictures in Markdown, HTML and Word files can lie on a server, which then learns
 - [`@editora/react-native-documents`](./documents.md): make Word, PDF and Markdown files on the phone
 - [`@editora/react-native-viewer`](./viewer.md): show what people wrote in the editor
 - [`@editora/react-native-ui`](./ui.md): buttons, fields, sheets, date pickers and toasts
+
+## Compared with other libraries
+
+[React Native PDF viewers compared](../compare-libraries/react-native-pdf-viewers.md): what else there is, and when another one is the better choice.

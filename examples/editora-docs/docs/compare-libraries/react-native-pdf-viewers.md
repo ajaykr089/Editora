@@ -41,7 +41,7 @@ All five are MIT.
 
 ## Editora document preview
 
-[`@editora/react-native-document-preview`](https://github.com/ajaykr089/Editora/tree/main/packages/react-native-document-preview) is a whole screen, not only a page view:
+[`@editora/react-native-document-preview`](../react-native/document-preview.md) is a whole screen, not only a page view:
 
 ```tsx
 import { DocumentPreview } from '@editora/react-native-document-preview';
