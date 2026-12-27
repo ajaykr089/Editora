@@ -69,3 +69,12 @@ export const Columns = ({ color, size = 18 }: Mark) => (
     <Bar color={color} length={size - 3} x={size * 0.15} angle={90} />
   </View>
 );
+
+/** Undo, and with `right` redo: an arrow that turns back. */
+export const Turn = ({ color, size = 20, right }: Mark & { right?: boolean }) => (
+  <View style={[box(size), right && { transform: [{ scaleX: -1 }] }]}>
+    <View style={{ position: 'absolute', left: size * 0.3, top: size * 0.28, width: size * 0.58, height: size * 0.5, borderTopWidth: 2, borderRightWidth: 2, borderBottomWidth: 2, borderColor: color, borderTopRightRadius: size * 0.25, borderBottomRightRadius: size * 0.25 }} />
+    <Bar color={color} length={size * 0.42} x={size * -0.24} y={size * -0.31} angle={-45} />
+    <Bar color={color} length={size * 0.42} x={size * -0.24} y={size * -0.07} angle={45} />
+  </View>
+);

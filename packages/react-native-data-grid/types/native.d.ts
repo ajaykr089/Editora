@@ -17,7 +17,13 @@ declare module 'react-native' {
     onLayout?: (event: LayoutChangeEvent) => void;
     onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   }
-  export const View: ComponentType<ViewProps>;
+  export class View extends Component<ViewProps> {
+    measure(done: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void): void;
+    measureInWindow(done: (x: number, y: number, width: number, height: number) => void): void;
+  }
+  export const Keyboard: {
+    addListener(name: 'keyboardDidShow' | 'keyboardDidHide', listener: (event: { endCoordinates: { screenY: number } }) => void): { remove(): void };
+  };
   export const Text: ComponentType<ViewProps>;
   export const Modal: ComponentType<ViewProps>;
   export const KeyboardAvoidingView: ComponentType<ViewProps>;
@@ -50,4 +56,9 @@ declare module 'react-native' {
     function modulo(a: Value, b: number): Value;
     function event(map: unknown[], config: { useNativeDriver: boolean; listener: (event: ScrollEvent) => void }): (event: ScrollEvent) => void;
   }
+}
+
+declare module 'expo-clipboard' {
+  export function getStringAsync(): Promise<string>;
+  export function setStringAsync(text: string): Promise<boolean>;
 }

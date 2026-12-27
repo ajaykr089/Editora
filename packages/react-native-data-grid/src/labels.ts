@@ -59,6 +59,46 @@ export interface DataGridLabels {
   cell: string;
   /** `{count}` */
   rowsFound: string;
+
+  copy: string;
+  cut: string;
+  paste: string;
+  clearCells: string;
+  fillDown: string;
+  fillAcross: string;
+  wholeRow: string;
+  wholeColumn: string;
+  edit: string;
+  undo: string;
+  redo: string;
+  cellMenu: string;
+  /** `{rows}`, `{columns}` */
+  cellsSelected: string;
+  /** `{count}` */
+  copied: string;
+  copyFailed: string;
+  pasteFailed: string;
+  nothingToPaste: string;
+  tooMany: string;
+  notLoaded: string;
+  /** `{count}` */
+  cellsSkipped: string;
+  readOnly: string;
+  /** `{count}` */
+  noRoom: string;
+  /** `{reason}` */
+  notSaved: string;
+  /** `{reason}` */
+  notChanged: string;
+  invalid: string;
+  invalidChoice: string;
+  required: string;
+  noValue: string;
+  previousMonth: string;
+  nextMonth: string;
+  date: string;
+  rangeStart: string;
+  rangeEnd: string;
 }
 
 export const LABELS: DataGridLabels = {
@@ -114,6 +154,40 @@ export const LABELS: DataGridLabels = {
   emptyCell: 'empty',
   cell: '{column}: {value}. Row {row} of {count}',
   rowsFound: 'Rows found: {count}',
+
+  copy: 'Copy',
+  cut: 'Cut',
+  paste: 'Paste',
+  clearCells: 'Clear cells',
+  fillDown: 'Fill down',
+  fillAcross: 'Fill across',
+  wholeRow: 'Select the whole row',
+  wholeColumn: 'Select the whole column',
+  edit: 'Edit',
+  undo: 'Undo',
+  redo: 'Redo',
+  cellMenu: 'Cell options',
+  cellsSelected: '{rows} × {columns} cells',
+  copied: 'Copied cells: {count}',
+  copyFailed: 'Could not copy',
+  pasteFailed: 'Could not paste',
+  nothingToPaste: 'Nothing to paste',
+  tooMany: 'Too many cells at once',
+  notLoaded: 'Some of these rows are not loaded yet',
+  cellsSkipped: 'Cells left as they were: {count}',
+  readOnly: 'This cell cannot be changed',
+  noRoom: 'Rows that did not fit: {count}',
+  notSaved: 'Not saved: {reason}',
+  notChanged: 'Not changed: {reason}',
+  invalid: 'This does not fit here',
+  invalidChoice: 'This is not one of the choices',
+  required: 'This cannot be empty',
+  noValue: 'Empty',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
+  date: 'Date',
+  rangeStart: 'Start of the selection',
+  rangeEnd: 'End of the selection',
 };
 
 export const fill = (label: string, values: Record<string, string | number>) => label.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));

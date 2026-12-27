@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, I18nManager, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { I18nManager, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { CheckBox } from './cells';
-import { isActive, optionsOf, timeOf } from './data';
+import { isActive, optionsOf } from './data';
 import { fill } from './labels';
-import { Arrow, Chevron, Columns, Cross, Lens, Tick } from './marks';
+import { Arrow, Chevron, Columns, Cross, Lens, Turn } from './marks';
+import { begin, Button, Choice, Input, Sheet, sheet } from './sheet';
 import type { Look } from './theme';
 import type { ColumnFilter, Pin } from './types';
 import type { DataGridState, GridColumn } from './useDataGrid';
+import { dayText, isDay, readNumber } from './values';
 
 /** The id `''` is the list of columns. */
 export type Page = { id: string; back: boolean } | null;
@@ -16,82 +18,7 @@ interface Shared<Row> {
   look: Look;
 }
 
-function Button({ look: { colors, radius, bold }, label, onPress, strong, disabled, icon }: { look: Look; label: string; onPress: () => void; strong?: boolean; disabled?: boolean; icon?: ReactNode }) {
-  const color = strong ? colors.onPrimary : colors.primaryText;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.button, { borderRadius: radius, backgroundColor: strong ? colors.primary : colors.fill, opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }]}
-    >
-      {icon}
-      <Text style={[styles.words, { color, ...bold, flexShrink: 1, textAlign: 'center' }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** One of several, or on and off. */
-function Choice({ look, label, on, onPress, role, icon }: { look: Look; label: string; on: boolean; onPress: () => void; role: 'radio' | 'checkbox'; icon?: ReactNode }) {
-  const { colors } = look;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole={role}
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.line, { backgroundColor: pressed ? colors.fill : undefined, borderRadius: look.radius }]}
-    >
-      {role === 'checkbox' && <CheckBox look={look} on={on} />}
-      {icon}
-      <Text style={[styles.words, styles.grow, { color: colors.text, ...look.font }]}>{label}</Text>
-      {role === 'radio' && on && <Tick color={colors.primaryText} />}
-    </Pressable>
-  );
-}
-
-/** Fields begin where the language does, whatever is typed first. */
-const begin = () => ({ textAlign: I18nManager.isRTL ? 'right' : 'left' });
-
 const Heading = ({ look: { colors, bold }, children }: { look: Look; children: string }) => <Text accessibilityRole="header" style={[styles.heading, { color: colors.mutedText, ...bold }]}>{children}</Text>;
-
-function Input({ look: { colors, radius, font }, wide, label, value, onChange, error, ...rest }: { look: Look; /** Shares its line with others. */ wide?: boolean; label: string; value: string; onChange: (text: string) => void; error?: string; placeholder?: string; keyboardType?: string; onSubmitEditing?: () => void }) {
-  return (
-    <View style={[styles.input, wide && { flexBasis: 0 }]}>
-      <Text style={{ color: colors.mutedText, fontSize: 13, ...font }}>{label}</Text>
-      <TextInput
-        {...rest}
-        value={value}
-        onChangeText={onChange}
-        accessibilityLabel={error ? `${label}, ${error}` : label}
-        placeholderTextColor={colors.mutedText}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="done"
-        style={[styles.field, begin(), { color: colors.text, borderColor: error ? colors.dangerText : colors.fieldBorder, borderRadius: radius, backgroundColor: colors.background, ...font }]}
-      />
-      {error && <Text accessibilityLiveRegion="polite" style={{ color: colors.dangerText, fontSize: 13, ...font }}>{error}</Text>}
-    </View>
-  );
-}
-
-/** "1,5" and "1 200" are numbers too. `undefined`: nothing written, `null`: no number. */
-export function readNumber(text: string): number | null | undefined {
-  const plain = text.replace(/[\s\u00a0\u202f']/g, '');
-  if (!plain) return undefined;
-  const comma = plain.lastIndexOf(',');
-  const dot = plain.lastIndexOf('.');
-  let clean = plain;
-  if (comma >= 0 && dot >= 0) clean = comma > dot ? plain.replace(/\./g, '').replace(',', '.') : plain.replace(/,/g, '');
-  else if (comma >= 0) clean = plain.indexOf(',') === comma && !/^-?[1-9]\d{0,2},\d{3}$/.test(plain) ? plain.replace(',', '.') : plain.replace(/,/g, '');
-  const number = Number(clean);
-  return /\d/.test(clean) && Number.isFinite(number) ? number : null;
-}
-
-const two = (value: number) => String(value).padStart(2, '0');
-export const dayText = (date: Date) => `${String(date.getFullYear()).padStart(4, '0')}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && timeOf(text) !== null;
 
 function Filter<Row>({ grid, look, column, done }: Shared<Row> & { column: GridColumn<Row>; done: () => void }) {
   const { labels } = grid;
@@ -235,65 +162,30 @@ function ListPage<Row>({ grid, look, open }: Shared<Row> & { open: (id: string) 
 }
 
 export function Menu<Row>({ grid, look, page, setPage, bottomInset, testID }: Shared<Row> & { page: Page; setPage: (page: Page) => void; bottomInset: number; testID?: string }) {
-  const { labels } = grid;
-  const { colors } = look;
-  const { height } = useWindowDimensions();
-  // The last page stays drawn while the window goes away.
-  const [kept, setKept] = useState(page);
-  if (page && page !== kept) setKept(page);
-  const open = !!page;
-  const [shown, setShown] = useState(open);
-  if (open && !shown) setShown(true);
-  // Not the window's own motion: on Android it can stop halfway.
-  const progress = useRef(new Animated.Value(0)).current;
-  const still = useRef(false);
-  useEffect(() => void AccessibilityInfo.isReduceMotionEnabled?.().then((on) => (still.current = on), () => undefined), []);
-  useEffect(() => {
-    if (!shown) return undefined;
-    const motion = Animated.timing(progress, { toValue: open ? 1 : 0, duration: still.current ? 0 : open ? 220 : 160, easing: open ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic), useNativeDriver: true });
-    motion.start(({ finished }) => finished && !open && setShown(false));
-    return () => motion.stop();
-  }, [open, progress, shown]);
-  const now = page ?? kept;
-  const column = now?.id ? grid.allColumns.find(({ id }) => id === now.id) : undefined;
+  const column = page?.id ? grid.allColumns.find(({ id }) => id === page.id) : undefined;
   const close = () => setPage(null);
-  const back = () => setPage(now?.back ? { id: '', back: false } : null);
+  const body = column ? <ColumnPage key={column.id} grid={grid} look={look} column={column} done={close} /> : <ListPage grid={grid} look={look} open={(id) => setPage({ id, back: true })} />;
   return (
-    <Modal visible={shown} transparent animationType="none" statusBarTranslucent navigationBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={back}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: progress }]} />
-      <KeyboardAvoidingView behavior="padding" style={styles.under}>
-        <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={labels.close} style={StyleSheet.absoluteFill} />
-        <Animated.View
-          testID={testID && `${testID}-menu`}
-          accessibilityViewIsModal
-          onAccessibilityEscape={back}
-          pointerEvents={open ? 'auto' : 'none'}
-          style={[styles.sheet, { backgroundColor: colors.raised, maxHeight: height * 0.82, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height * 0.4, 0] }) }], opacity: progress }]}
-        >
-          <View style={styles.row}>
-            {column && now?.back && (
-              <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={labels.back} style={styles.icon}>
-                <Chevron color={colors.text} left={!I18nManager.isRTL} />
-              </Pressable>
-            )}
-            <Text accessibilityRole="header" numberOfLines={2} style={[styles.name, { color: colors.text, ...look.bold }]}>{column ? column.title : labels.columns}</Text>
-            <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={labels.close} style={styles.icon}>
-              <Cross color={colors.mutedText} />
-            </Pressable>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: 12 + bottomInset }]}>
-            {column ? <ColumnPage key={column.id} grid={grid} look={look} column={column} done={close} /> : <ListPage grid={grid} look={look} open={(id) => setPage({ id, back: true })} />}
-          </ScrollView>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Sheet
+      look={look}
+      labels={grid.labels}
+      page={page && { title: column ? column.title : grid.labels.columns, body, back: column && page.back ? () => setPage({ id: '', back: false }) : undefined }}
+      onClose={close}
+      bottomInset={bottomInset}
+      testID={testID && `${testID}-menu`}
+    />
   );
 }
 
 export function Toolbar<Row>({ grid, look, menu, openMenu, testID }: Shared<Row> & { menu: boolean; openMenu: () => void; testID?: string }) {
-  const { labels, activeFilters } = grid;
+  const { labels, activeFilters, cells } = grid;
   const { colors, radius } = look;
-  if (!grid.can.search && !menu) return null;
+  if (!grid.can.search && !menu && !cells.editable) return null;
+  const back = (label: string, can: boolean, run: () => void, right = false) => (
+    <Pressable onPress={run} disabled={!can} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !can }} style={({ pressed }) => [styles.icon, { borderRadius: radius, opacity: can ? 1 : 0.35, backgroundColor: pressed ? colors.fill : undefined }]}>
+      <Turn color={colors.text} right={right !== I18nManager.isRTL} />
+    </Pressable>
+  );
   return (
     <View style={[styles.toolbar, { backgroundColor: colors.background }]}>
       {grid.can.search ? (
@@ -318,6 +210,7 @@ export function Toolbar<Row>({ grid, look, menu, openMenu, testID }: Shared<Row>
           )}
         </View>
       ) : <View style={styles.grow} />}
+      {cells.editable && <View style={styles.row}>{back(labels.undo, cells.canUndo, cells.undo)}{back(labels.redo, cells.canRedo, cells.redo, true)}</View>}
       {menu && (
         <Pressable
           onPress={() => openMenu()}
@@ -338,22 +231,10 @@ export function Toolbar<Row>({ grid, look, menu, openMenu, testID }: Shared<Row>
 }
 
 const styles = StyleSheet.create({
-  under: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: 520, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' },
-  content: { paddingHorizontal: 12, gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  name: { flex: 1, fontSize: 18, paddingHorizontal: 14, paddingVertical: 12, textAlign: 'auto' },
+  ...sheet,
   heading: { fontSize: 13, paddingTop: 10, paddingHorizontal: 2 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: 8, paddingVertical: 8 },
-  words: { fontSize: 16 },
-  grow: { flex: 1 },
   stack: { gap: 10 },
-  pair: { flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 100, gap: 4 },
-  field: { minHeight: 46, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
-  button: { minHeight: 46, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8 },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 46, borderWidth: 1, paddingStart: 12, gap: 8 },
   searchText: { flex: 1, minHeight: 42, fontSize: 16, paddingVertical: 6 },

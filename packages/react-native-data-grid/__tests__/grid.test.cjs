@@ -209,3 +209,12 @@ test('from right to left the grid goes to its beginning again when the columns h
   await act(async () => find('g-columns').props.onContentSizeChange(4800, 440000));
   assert.deepEqual(scrolled, [['g-columns', { x: 4600, animated: false }]]);
 });
+
+test('a tap on the line between two columns or rows reaches the row', async () => {
+  await show();
+  const thin = [...document.querySelectorAll('[data-id=g-rows] view')].filter((node) => { const { width, height } = flat(node.props.style); return width === 1 || height === 1; });
+  assert.ok(thin.length > 10);
+  // A row's own line is in the row, and its touch goes up to it.
+  const beside = thin.filter((node) => !node.parentElement.props.onStartShouldSetResponder && flat(node.props.style).width === 1);
+  assert.ok(beside.length > 3 && beside.every((node) => flat(node.props.style).pointerEvents === 'none'));
+});

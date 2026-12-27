@@ -64,12 +64,13 @@ export interface Touch {
   down: (index: number, x: number, y: number) => void;
   move: (x: number, y: number) => void;
   up: (index: number, x: number, y: number) => void;
+  /** An action of a screen reader. */
+  act: (index: number, column: string, name: string) => void;
   /** Where a finger came down that is not to press the row. */
   touch: (x: number, y: number) => void;
   /** Whether a finger is still about where it came down. */
   near: (x: number, y: number) => boolean;
   cancel: () => void;
-  press: (index: number) => void;
   check: (index: number) => void;
 }
 
@@ -86,7 +87,7 @@ export interface RowShare<Row> {
   striped: boolean;
   touch?: Touch;
   /** Only while a screen reader is on: writing a sentence for every cell takes time. */
-  reader?: { labels: DataGridLabels; count: number };
+  reader?: { labels: DataGridLabels; count: number; actions: object[] };
   selectLabel: string;
   nameOf: (row: Row) => string;
 }
@@ -129,7 +130,7 @@ function CellView<Row>({ placed: { column, box, text }, row, index = 0, look, se
     accessible: true,
     accessibilityState: { selected },
     accessibilityLabel: fill(reader.labels.cell, { column: column.title, value: words() || reader.labels.emptyCell, row: index + 1, count: reader.count }),
-    ...(touch && { accessibilityActions: activate, onAccessibilityAction: () => touch.press(index) }),
+    ...(touch && { accessibilityActions: reader.actions, onAccessibilityAction: ({ nativeEvent }: { nativeEvent: { actionName: string } }) => touch.act(index, column.id, nativeEvent.actionName) }),
   };
   const own = source.cellStyle?.(row);
   // The view is used again for another row, what the app draws in it is not: it may keep state.
@@ -251,7 +252,7 @@ export function ColumnLines<Row>({ layer, span, height, color }: { layer: Layer<
 const styles = StyleSheet.create({
   row: { position: 'absolute', left: 0 },
   rowLine: { position: 'absolute', left: 0, right: 0, height: 1 },
-  columnLine: { position: 'absolute', top: 0, width: 1 },
+  columnLine: { position: 'absolute', top: 0, width: 1, pointerEvents: 'none' },
   waiting: { justifyContent: 'center', paddingHorizontal: 10 },
   bar: { height: 10, borderRadius: 5, width: '70%' },
   center: { alignItems: 'center', justifyContent: 'center' },

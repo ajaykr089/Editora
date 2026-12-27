@@ -21,10 +21,16 @@ const scrolled = [];
 /** What the phone is set to. */
 const phoneIs = { scheme: 'light', fontScale: 1, reading: false };
 const said = [];
+const heard = new Set();
+/** The phone's keyboard, open from this place down, or closed. */
+const keyboard = (screenY) => act(async () => { for (const [name, run] of heard) if (name === (screenY ? 'keyboardDidShow' : 'keyboardDidHide')) run({ endCoordinates: { screenY } }); });
 const element = (tag) =>
   React.forwardRef(function Native({ children, ...props }, outer) {
     const ref = React.useRef(null);
-    React.useImperativeHandle(outer, () => ({ scrollTo: (to) => scrolled.push([props.testID, to]) }));
+    React.useImperativeHandle(outer, () => ({ scrollTo: (to) => scrolled.push([props.testID, to]),
+      measure: (done) => done(0, 0, phone.width, phone.height, 0, 0),
+      measureInWindow: (done) => done(0, 0, phone.width, phone.height),
+    }));
     React.useLayoutEffect(() => void (ref.current.props = props));
     React.useEffect(() => props.onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, ...phone } } }), []);
     return h(tag, { ref, 'data-id': props.testID }, children);
@@ -43,6 +49,7 @@ const native = {
   useWindowDimensions: () => ({ ...phone, fontScale: phoneIs.fontScale }),
   AccessibilityInfo: { isScreenReaderEnabled: async () => phoneIs.reading, addEventListener: () => ({ remove() {} }), announceForAccessibility: (text) => said.push(text) },
   I18nManager: { isRTL: false },
+  Keyboard: { addListener: (name, run) => { heard.add([name, run]); const mine = [...heard].at(-1); return { remove: () => heard.delete(mine) }; } },
   Platform: { OS: 'android' },
   Easing: { in: String, out: String },
   Animated: {
@@ -60,7 +67,7 @@ const load = Module._load;
 Module._load = function (request, ...rest) {
   return request === 'react-native' ? native : load.call(this, request, ...rest);
 };
-const { DataGrid, useDataGrid } = require(join(__dirname, '..'));
+const { DataGrid, useDataGrid, applyChanges } = require(join(__dirname, '..'));
 
 let root;
 let errors;
@@ -107,4 +114,4 @@ const tap = (node) => act(async () => {
   node.props.onResponderRelease(at);
 });
 
-module.exports = { React, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };
+module.exports = { React, keyboard, applyChanges, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };

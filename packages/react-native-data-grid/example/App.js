@@ -1,8 +1,12 @@
 // Orders with everything the grid does, rows that come from a pretend server, and the speed test.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { I18nManager, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { DataGrid, useDataGrid } from '@editora/react-native-data-grid';
+import { I18nManager, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DataGrid as Grid, useDataGrid } from '@editora/react-native-data-grid';
+import Edit from './Edit';
 import Speed from './Speed';
+
+const DataGrid = (props) => <Grid {...props} bottomInset={useSafeAreaInsets().bottom} />;
 
 const people = ['Ana Silva', 'Ben Okoro', 'Chen Wei', 'Dana Levy', 'Émile Berg', 'Fatima Noor', 'Goran Ilić', 'Hana Sato'];
 const cities = ['Lisbon', 'Lagos', 'Taipei', 'Haifa', 'Paris', 'Amman', 'Zagreb', 'Osaka'];
@@ -125,16 +129,18 @@ const Page = ({ mode }) => {
   );
 };
 
-export default function App() {
+function Demo() {
+  // The buttons of some phones are twice as tall as the line of others.
+  const { top, bottom } = useSafeAreaInsets();
   const [page, setPage] = useState('Orders');
   const [mode, setMode] = useState('light');
-  const Shown = { Orders, Remote, States, Page, Speed }[page];
+  const Shown = { Orders, Edit, Remote, States, Page, Speed }[page];
   const button = (label, press) => <Pressable key={label} onPress={press} style={[styles.button, label === page && styles.on]} accessibilityRole="button" accessibilityLabel={label}><Text style={styles.label}>{label}</Text></Pressable>;
   return (
-    <View style={[styles.fill, styles.page, mode === 'dark' && { backgroundColor: '#111827' }]}>
+    <View style={[styles.fill, styles.page, { paddingTop: top, paddingBottom: bottom }, mode === 'dark' && { backgroundColor: '#111827' }]}>
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       <ScrollView horizontal style={styles.bar} contentContainerStyle={styles.tabs}>
-        {['Orders', 'Remote', 'States', 'Page', 'Speed'].map((name) => button(name, () => setPage(name)))}
+        {['Orders', 'Edit', 'Remote', 'States', 'Page', 'Speed'].map((name) => button(name, () => setPage(name)))}
         {button(mode === 'dark' ? 'Light' : 'Dark', () => setMode(mode === 'dark' ? 'light' : 'dark'))}
         {button(I18nManager.isRTL ? 'LTR' : 'RTL', () => { I18nManager.allowRTL(true); I18nManager.forceRTL(!I18nManager.isRTL); })}
       </ScrollView>
@@ -145,7 +151,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { backgroundColor: '#fff', paddingTop: Platform.OS === 'ios' ? 58 : 40, paddingBottom: 24 },
+  page: { backgroundColor: '#fff' },
   bar: { flexGrow: 0 },
   tabs: { gap: 6, padding: 6 },
   button: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#64748b', alignSelf: 'flex-start' },
@@ -158,3 +164,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, marginTop: 160, backgroundColor: '#64748b', padding: 8, gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });
+
+export default function App() {
+  return <SafeAreaProvider><Demo /></SafeAreaProvider>;
+}

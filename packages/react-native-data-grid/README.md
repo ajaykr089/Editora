@@ -6,11 +6,10 @@ It has no other dependencies and no native code, so it runs in Expo Go.
 
 - **Draws what is near the screen.** The number of views depends on the size of the screen, not on the data.
 - **Sorts, filters, searches and adds up.** Several columns at once, a filter that fits each type, and totals of what is shown.
+- **Edits like a spreadsheet.** Select cells, pull a corner, copy, paste, fill, undo. Works with Excel and Google Sheets.
 - **Columns people arrange themselves.** Resize, move, hide and pin. You get plain data to store.
 - **Large and remote data.** Rows can come from your server while people scroll.
 - **For everyone.** Screen readers hear column, value and row. Large text, dark mode, right-to-left, and colors that can be read for any brand.
-
-This version shows data. Editing cells, ranges, and copy and paste with spreadsheets are planned.
 
 ## Install
 
@@ -45,7 +44,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 }
 ```
 
-The grid fills its parent, so the parent needs a height, such as `flex: 1`. Do not put it in a `ScrollView` without one.
+The grid fills its parent, so the parent needs a height, such as `flex: 1`. Apps now draw behind the buttons at the bottom of Android phones: at the bottom of a screen, give the parent `paddingBottom: useSafeAreaInsets().bottom`, or they cover the totals. Do not put it in a `ScrollView` without one.
 
 Keep `columns` outside the component, or in `useMemo`. Functions written in the JSX are new at every drawing, and each time every cell is drawn again.
 
@@ -112,6 +111,87 @@ Search and text filters find "Zoe" for "Zoë". Every word of a search has to be 
 
 `'multiple'` adds checkboxes, `'single'` selects the pressed row. Rows are remembered by `id`, or by `rowKey={(row) => …}`. `onRowPress` and `onRowLongPress` get the row and its place.
 
+## Editing
+
+```tsx
+import { applyChanges, DataGrid } from '@editora/react-native-data-grid';
+import { clipboard } from '@editora/react-native-data-grid/expo';
+
+const columns: DataGridColumn<Item>[] = [
+  { id: 'name', title: 'Item', editable: true, required: true },
+  { id: 'stock', title: 'Stock', type: 'number', editable: true, validate: (value) => value < 0 && 'Stock cannot be below 0' },
+  { id: 'kind', title: 'Kind', type: 'select', options: ['Tools', 'Paint'], editable: (item) => !item.locked },
+];
+
+<DataGrid
+  columns={columns}
+  rows={items}
+  clipboard={clipboard}
+  onChange={async (changes) => {
+    await save(changes);
+    setItems((items) => applyChanges(items, changes));
+  }}
+/>
+```
+
+`onChange` gets a list of `{ rowKey, columnId, before, after }` and what led to it: `'edit'`, `'paste'`, `'cut'`, `'clear'`, `'fill'`, `'undo'` or `'redo'`. One paste is one call, and one step to undo.
+
+Return a promise while you save. The new values show at once. When the promise fails they go back, and the message of the error shows with a button to try again.
+
+Rows need an `id`, a `key`, or `rowKey`. Without one, a change names the place of the row.
+
+| | |
+|---|---|
+| Tap a cell | Select it |
+| Tap it again | Open it: a field, a list of choices or a calendar. Yes and no changes at once |
+| The return key | Save, and open the cell below |
+| Pull a corner | Select more. At an edge of the grid it scrolls on |
+| Hold a cell, or tap a selection | Menu: edit, copy, cut, paste, clear, fill, whole row, whole column |
+| The arrows beside the search | Undo and redo, up to 100 steps |
+
+`onRowLongPress` takes the place of holding a cell. The menu then opens with a tap on what is selected.
+
+For each column:
+
+| | |
+|---|---|
+| `editable` | `true`, or `(row) => boolean` |
+| `required` | The cell cannot be empty |
+| `validate` | `(value, row) => message`, or nothing when it is fine |
+| `parse` | `(text, row) => value`, for a reading of your own. `undefined` refuses the text |
+| `setValue` | `(row, value) => row`. Needed when the column has `value` |
+| `input` | Properties of the `TextInput`, such as `keyboardType` |
+
+An empty cell is `null`, and an empty text where there was text. A new date is stored like the others in the column: a `Date`, milliseconds or text.
+
+After an edit the row stays where it is, even if the grid is sorted by that column, until someone sorts or filters again.
+
+### Copy and paste
+
+`clipboard` from `/expo` needs `npx expo install expo-clipboard`. Or pass your own `{ read, write }`. Without one, copies stay inside the app.
+
+Cells are copied as text with tabs, as spreadsheets do. When pasting, numbers are read in the style of the `locale`, with currency signs, percent and `(12)` for -12. Dates such as `3/2/2026` are read in the order of the `locale`. One value fills the whole selection.
+
+Cells that cannot take what is pasted stay as they were, and the grid says how many. For a paste past the last row, add rows:
+
+```tsx
+<DataGrid
+  onAddRows={(count) => {
+    const fresh = Array.from({ length: count }, () => ({ id: newId() }));
+    setItems((items) => [...items, ...fresh]);
+    return fresh;
+  }}
+/>
+```
+
+Undo empties these rows again and does not remove them.
+
+`cellSelection` lets people select and copy cells in a grid that cannot be edited.
+
+### Keyboards with keys
+
+For tablets with a keyboard, set `hardwareKeys`. Then arrows move, Shift with arrows selects more, typing replaces, Enter opens, and Delete clears. Pasting with the keyboard works too. On iOS Tab goes to the next cell, on Android it leaves the grid. React Native does not tell an app about other shortcuts, so copying and undo are in the menu and the toolbar.
+
 ## States
 
 ```tsx
@@ -161,6 +241,8 @@ const grid = useDataGrid({ columns, rows: orders });
 <DataGrid grid={grid} toolbar={false} />
 ```
 
+`grid.cells` has the selection and all actions on it: `select`, `move`, `edit`, `copy`, `paste`, `clear`, `fill`, `undo`, `redo`, and `active` and `range` to read.
+
 It also has `toggleSort`, `setSearch`, `clearFilters`, `setHidden`, `setPin`, `setWidth`, `moveColumn`, `toggleRow`, `selectAll`, `rowAt` and `totalText`.
 
 ## Moving to a row
@@ -186,12 +268,12 @@ A jump over more than three screens is not animated: the rows between would be d
 | `theme` | `colors`, `radius`, `fontSize`, `fontFamily`, `boldFontFamily`. Colors that could not be read are changed until they can |
 | `rowHeight`, `headerHeight` | 44 at the normal text size; both grow with the text |
 | `labels` | Every word the grid shows or a screen reader says |
-| `bottomInset` | Space under the menu: `useSafeAreaInsets().bottom` |
+| `bottomInset` | Space under the menus: `useSafeAreaInsets().bottom`. Without it 28 on iOS and 48 on Android, which is room for the three buttons |
 | `renderEmpty` | Instead of "No rows" |
 
 ## Screen readers
 
-While VoiceOver or TalkBack is on, each cell says its column, value and row, and columns are not pinned: a screen reader reads one part of the screen after the other, and would read pinned columns apart from their rows. The menu of a column is an action of its title.
+While VoiceOver or TalkBack is on, each cell says its column, value and row, and columns are not pinned: a screen reader reads one part of the screen after the other, and would read pinned columns apart from their rows. The menu of a column is an action of its title. Activating a cell opens it, and its menu is another action.
 
 ## Speed
 
@@ -205,6 +287,8 @@ Measured in one recording of an Android phone, 10,000 rows, flings by hand: with
 
 - All rows have the same height, and a cell shows one line.
 - `selectAll` and totals only know the rows in the app, not those on your server.
+- At most 200,000 cells can be copied, pasted or cleared at once.
+- With remote data, a range can be changed when all its rows are loaded.
 - Dates in filters are typed as `2026-03-31`, or chosen from ranges such as the last 7 days.
 
 ## License

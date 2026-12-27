@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, I18nManager, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ScrollEvent } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, I18nManager, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ScrollEvent } from 'react-native';
 import { BLOCK, Blocks, CHECK, ColumnLines, layerOf, type Layer, type Mark, type RowShare, type Touch } from './cells';
+import { Editor, Keys, NoticeBar, RangeView, type Corner, type GripActions } from './editor';
 import { covers, evenTrack, mostIn, nextGoal, spanOf, stepTo, type Span } from './geometry';
 import { Texts, Title, type TitleActions } from './header';
 import type { Look } from './theme';
+import type { CellRange } from './useCells';
 import type { DataGridState, GridColumn } from './useDataGrid';
 
 /** The rows and columns that exist as views. Columns count without the pinned ones. */
@@ -43,6 +45,8 @@ export interface TableProps<Row> {
   renderEmpty?: () => ReactNode;
   onRowPress?: (row: Row, index: number) => void;
   onRowLongPress?: (row: Row, index: number) => void;
+  /** The app also has keyboards with keys, on a tablet say: arrows, Enter, Delete and typing work on the selected cell. Default `false`. */
+  hardwareKeys?: boolean;
   onScroll?: (position: { x: number; y: number }) => void;
   /** Which rows and columns exist as views now. With `getRow`, load these rows. */
   onDraw?: (window: DrawnWindow) => void;
@@ -54,6 +58,7 @@ interface Inner<Row> extends TableProps<Row> {
   look: Look;
   menu: boolean;
   openMenu: (id?: string) => void;
+  openCells: () => void;
 }
 
 /** New cells in one drawing, about what a mid-range phone does within a frame. */
@@ -69,8 +74,12 @@ const NEARBY = 3;
 /** Milliseconds until a touched row looks pressed. Scrolling begins sooner. */
 const PRESS = 70;
 const HOLD = 450;
+/** Milliseconds a timer may be late before touches are waited for. */
+const LATE = 50;
 /** Points a finger may slip and still press. */
 const SLIP = 12;
+/** From this many points to an edge on, a pulled handle scrolls the rows. */
+const EDGE = 44;
 const NONE: Span = { first: 0, end: 0 };
 const CHECK_WIDTH = 48;
 /** Less than this between the pinned columns, and they scroll like the others. */
@@ -148,9 +157,9 @@ class Axis {
  * right to left on iOS and Android.
  */
 export function Table<Row>(
-  { grid, look, menu, openMenu, rowHeight: baseRow = 44, headerHeight: baseHeader = 44, striped = false, loading, error, onRetry, onRefresh, refreshing, onEndReached, loadingMore, renderEmpty, onRowPress, onRowLongPress, onScroll, onDraw, testID, handle }: Inner<Row> & { handle?: Ref<DataGridHandle> },
+  { grid, look, menu, openMenu, openCells, hardwareKeys, rowHeight: baseRow = 44, headerHeight: baseHeader = 44, striped = false, loading, error, onRetry, onRefresh, refreshing, onEndReached, loadingMore, renderEmpty, onRowPress, onRowLongPress, onScroll, onDraw, testID, handle }: Inner<Row> & { handle?: Ref<DataGridHandle> },
 ) {
-  const { count: rowCount, rowAt, selection, selected, labels } = grid;
+  const { count: rowCount, rowAt, selection, selected, labels, cells } = grid;
   const { colors } = look;
   const rtl = I18nManager.isRTL;
   const { fontScale = 1 } = useWindowDimensions();
@@ -382,18 +391,66 @@ export function Table<Row>(
 
   // Presses. The handlers stay the same objects, so nothing is drawn again for them.
   const [pressed, setPressed] = useState(-1);
-  const press = (index: number) => {
+  /** Where the grid is on the screen, from the last touch. */
+  const origin = useRef({ x: 0, y: 0 });
+  const view = useRef<View>(null);
+  const locate = useCallback(() => view.current?.measure((_x, _y, _width, _height, left, top) => void (origin.current = { x: left ?? 0, y: top ?? 0 })), []);
+  /** The column at a distance from the left side of the grid. */
+  const columnAt = (left: number): string | undefined => {
+    const [one, other] = rtl ? [end, start] : [start, end];
+    const across = rtl ? reach - Math.min(x.position, reach) : Math.min(x.position, reach);
+    const [layer, inner] = left < one.track.size ? [one, left] : left >= size.width - other.track.size && other.track.size ? [other, left - size.width + other.track.size] : [middle, left - one.track.size + across];
+    if (!layer.items.length) return undefined;
+    const found = layer.items.find((each) => inner >= each.left && inner < each.left + each.width);
+    // Beside the last one: the nearest.
+    return (found ?? layer.items.reduce((near, each) => (Math.abs(each.left + each.width / 2 - inner) < Math.abs(near.left + near.width / 2 - inner) ? each : near))).column.id;
+  };
+  const inRange = (index: number, column: string) => {
+    const { range } = cells;
+    const at = grid.columns.findIndex(({ id }) => id === column);
+    return !!range && index >= range.top && index <= range.bottom && at >= range.left && at <= range.right;
+  };
+  const pick = (index: number, column: string) => {
+    cells.commit(undefined, true);
+    const { range, active } = cells;
+    const several = !!range && (range.top !== range.bottom || range.left !== range.right);
+    if (several && inRange(index, column)) openCells();
+    else if (active?.row !== index || active.column !== column) cells.select({ row: index, column });
+    else if (cells.canEdit(index, column)) cells.edit();
+    else openCells();
+  };
+  const press = (index: number, column?: string) => {
     const row = rowAt(index);
     if (row === undefined) return;
-    if (selection === 'single' || (selection === 'multiple' && !onRowPress)) grid.toggleRow(index);
+    if (cells.on && column && column !== CHECK) pick(index, column);
+    if (selection === 'single' || (selection === 'multiple' && !onRowPress && !cells.on)) grid.toggleRow(index);
     onRowPress?.(row, index);
   };
-  const hold = (index: number) => {
+  const hold = (index: number, column?: string) => {
     const row = rowAt(index);
-    if (row !== undefined) onRowLongPress?.(row, index);
+    if (row === undefined) return;
+    if (onRowLongPress) return onRowLongPress(row, index);
+    if (!cells.on || !column || column === CHECK) return;
+    cells.commit(undefined, true);
+    if (!inRange(index, column)) cells.select({ row: index, column });
+    openCells();
   };
-  const doing = useRef({ press, hold, check: grid.toggleRow, holds: !!onRowLongPress });
-  doing.current = { press, hold, check: grid.toggleRow, holds: !!onRowLongPress };
+  const act = (index: number, column: string, name: string) => {
+    if (name === 'menu') return hold(index, column);
+    if (!cells.on) return press(index);
+    // A screen reader goes to a cell itself: one press opens it.
+    cells.select({ row: index, column });
+    later.current = () => doing.current.pick(index, column);
+    onRowPress?.(rowAt(index)!, index);
+  };
+  const later = useRef<(() => void) | undefined>();
+  useEffect(() => {
+    const run = later.current;
+    later.current = undefined;
+    run?.();
+  });
+  const doing = useRef({ press, pick, hold, act, columnAt, check: grid.toggleRow, holds: false, cells: false });
+  doing.current = { press, pick, hold, act, columnAt, check: grid.toggleRow, holds: !!onRowLongPress || cells.on, cells: cells.on };
   const touch = useMemo<Touch & { end: () => void }>(() => {
     let look: ReturnType<typeof setTimeout> | undefined;
     let held: ReturnType<typeof setTimeout> | undefined;
@@ -405,6 +462,7 @@ export function Table<Row>(
       clearTimeout(held);
       setPressed(-1);
     };
+    const spot = (left: number) => (doing.current.cells ? doing.current.columnAt(left - origin.current.x) : undefined);
     const near = (left: number, top: number) => Math.abs(left - from.x) + Math.abs(top - from.y) <= SLIP;
     return {
       touch(left, top) {
@@ -415,8 +473,21 @@ export function Table<Row>(
         cancel();
         open = true;
         from = { x: left, y: top };
-        look = setTimeout(() => setPressed(index), PRESS);
-        if (doing.current.holds) held = setTimeout(() => { cancel(); doing.current.hold(index); }, HOLD);
+        if (doing.current.cells) locate();
+        // The cell gets a line around it, not the whole row a color.
+        else look = setTimeout(() => setPressed(index), PRESS);
+        if (!doing.current.holds) return;
+        const due = Date.now() + HOLD;
+        const wait = () => {
+          // Late: the phone was busy, and may not have told yet that the finger is gone.
+          if (Date.now() - due > LATE) return void (held = setTimeout(holding, LATE));
+          holding();
+        };
+        const holding = () => {
+          cancel();
+          doing.current.hold(index, spot(left));
+        };
+        held = setTimeout(wait, HOLD);
       },
       move(left, top) {
         if (!near(left, top)) cancel();
@@ -425,19 +496,114 @@ export function Table<Row>(
         // A quick swipe where nothing can scroll may end without a single move.
         const real = open && near(left, top);
         cancel();
-        if (real) doing.current.press(index);
+        if (real) doing.current.press(index, spot(left));
       },
       cancel,
-      press: (index) => doing.current.press(index),
+      act: (index, column, name) => doing.current.act(index, column, name),
       check: (index) => doing.current.check(index),
       end() {
         clearTimeout(look);
         clearTimeout(held);
       },
     };
-  }, []);
+  }, [locate]);
   useEffect(() => touch.end, [touch]);
-  const touched = selection !== 'none' || !!onRowPress || !!onRowLongPress;
+  const touched = selection !== 'none' || !!onRowPress || !!onRowLongPress || cells.on;
+
+  // Pulling a corner of the range. Near an edge the grid scrolls on by itself.
+  const [held, setHeld] = useState<CellRange | null>(null);
+  const pull = {
+    start(corner: Corner) {
+      const { range } = cells;
+      if (!range) return;
+      const id = (at: number) => grid.columns[at].id;
+      const [fixed, own] = corner === 'to' ? [{ row: range.top, column: id(range.left) }, { row: range.bottom, column: id(range.right) }] : [{ row: range.bottom, column: id(range.right) }, { row: range.top, column: id(range.left) }];
+      setHeld(range);
+      return { fixed, own };
+    },
+    to(fixed: { row: number; column: string }, left: number, top: number) {
+      const row = Math.max(0, Math.min(rowCount - 1, Math.floor((Math.max(0, Math.min(tall - covered - 1, top - headerHeight)) + y.position) / rowHeight)));
+      const column = columnAt(Math.max(0, Math.min(size.width - 1, left)));
+      const { range } = cells;
+      if (!column || column === CHECK || !range) return;
+      const at = [grid.columns.findIndex(({ id }) => id === fixed.column), grid.columns.findIndex(({ id }) => id === column)];
+      const same = range.top === Math.min(row, fixed.row) && range.bottom === Math.max(row, fixed.row) && range.left === Math.min(...at) && range.right === Math.max(...at);
+      if (!same) cells.selectQuietly(fixed, { row, column });
+    },
+    /** Points to scroll in a millisecond, for a finger near an edge. */
+    drift(left: number, top: number) {
+      const push = (at: number, low: number, high: number) => (at < low + EDGE ? -1 : at > high - EDGE ? 1 : 0) * Math.min(1, (at < low + EDGE ? low + EDGE - at : at - high + EDGE) / EDGE) * 0.8;
+      const [one] = rtl ? [end] : [start];
+      const across = push(left, one.track.size, one.track.size + wide);
+      return { x: reach ? (rtl ? -across : across) : 0, y: push(top - headerHeight, 0, tall - covered) };
+    },
+    scroll(by: { x: number; y: number }) {
+      const top = Math.max(0, Math.min(y.position + by.y, Math.max(0, track.size - tall + covered)));
+      const from = Math.max(0, Math.min(x.position + by.x, reach));
+      if (by.y && top !== y.position) down.current?.scrollTo({ y: top, animated: false });
+      if (by.x && from !== x.position) sideways.current?.scrollTo({ x: rtl ? reach - from : from, animated: false });
+    },
+    /** A point in the cell of a corner, seen from the grid. */
+    pointOf({ row, column }: { row: number; column: string }) {
+      const found = place(column);
+      if (!found) return undefined;
+      const { edge: side, grip, placed } = found;
+      return { x: (grip === 'right' ? side - placed.width : side) + placed.width / 2, y: headerHeight + (row + 0.5) * rowHeight - y.position };
+    },
+    end: () => setHeld(null),
+  };
+  const pulls = useRef(pull);
+  const gripActions = useMemo<GripActions & { stop: () => void }>(() => {
+    let fixed: { row: number; column: string } | undefined;
+    let away = { x: 0, y: 0 };
+    let finger = { x: 0, y: 0 };
+    let frame = 0;
+    let time = 0;
+    const apply = () => fixed && pulls.current.to(fixed, finger.x + away.x - origin.current.x, finger.y + away.y - origin.current.y);
+    const drift = () => {
+      const by = pulls.current.drift(finger.x - origin.current.x, finger.y - origin.current.y);
+      frame = 0;
+      if (!fixed || (!by.x && !by.y)) return;
+      // As far as the time since the last step allows: a slow phone takes fewer, larger steps.
+      const passed = Math.min(80, Date.now() - time);
+      time = Date.now();
+      pulls.current.scroll({ x: by.x * passed, y: by.y * passed });
+      apply();
+      frame = requestAnimationFrame(drift);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      fixed = undefined;
+    };
+    return {
+      stop,
+      start(corner, left, top) {
+        stop();
+        locate();
+        const found = pulls.current.start(corner);
+        const point = found && pulls.current.pointOf(found.own);
+        if (!found || !point) return;
+        finger = { x: left, y: top };
+        // The handle is at the corner of its cell, and the finger is somewhere on it: count from the middle of the cell, at most.
+        const near = (gap: number, most: number) => Math.max(-most, Math.min(most, gap));
+        away = { x: near(point.x + origin.current.x - left, 24), y: near(point.y + origin.current.y - top, 24) };
+        fixed = found.fixed;
+      },
+      move(left, top) {
+        finger = { x: left, y: top };
+        apply();
+        if (!fixed || frame) return;
+        time = Date.now();
+        frame = requestAnimationFrame(drift);
+      },
+      end() {
+        stop();
+        pulls.current.end();
+      },
+    };
+  }, [locate]);
+  useEffect(() => gripActions.stop, [gripActions]);
 
   const byKey = selected.size > 0;
   const marksAt = (block: number) => {
@@ -465,6 +631,57 @@ export function Table<Row>(
     }
     return undefined;
   };
+  pulls.current = pull;
+
+  // The keyboard, as far as it is over the grid.
+  const [covered, setCovered] = useState(0);
+  const keyboard = useRef(0);
+  const editing = cells.editing?.kind === 'text' ? cells.editing : null;
+  const cover = useCallback(() => {
+    if (!keyboard.current) return setCovered(0);
+    view.current?.measureInWindow((_x, top, _width, height) => setCovered(Math.max(0, Math.round(top + height - keyboard.current))));
+  }, []);
+  useEffect(() => {
+    const listeners = [
+      Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+        keyboard.current = endCoordinates.screenY;
+        cover();
+      }),
+      Keyboard.addListener('keyboardDidHide', () => {
+        keyboard.current = 0;
+        cover();
+      }),
+    ];
+    return () => listeners.forEach((listener) => listener.remove());
+  }, [cover]);
+  // Without its totals: they are under the keyboard first.
+  const under = editing ? Math.max(0, covered - totalHeight) : 0;
+  const { reveal } = cells;
+  const bring = useRef((_moving: boolean) => {});
+  bring.current = (moving) => {
+    if (!reveal || !tall) return;
+    const top = track.offset(reveal.row);
+    const free = tall - under;
+    const to = top < y.position ? top : top + rowHeight > y.position + free ? top + rowHeight - free : y.position;
+    if (to !== y.position) down.current?.scrollTo({ y: Math.max(0, to), animated: moving && Math.abs(to - y.position) <= tall });
+    const index = middle.items.findIndex(({ column }) => column.id === reveal.column);
+    if (index < 0) return;
+    const from = middle.track.offset(index);
+    const width = middle.track.itemSize(index);
+    const left = from < x.position ? from : from + width > x.position + wide ? Math.min(from, from + width - wide) : x.position;
+    const held = Math.max(0, Math.min(left, reach));
+    if (held !== x.position) sideways.current?.scrollTo({ x: rtl ? reach - held : held, animated: moving && Math.abs(held - x.position) <= wide });
+  };
+  useEffect(() => bring.current(true), [reveal]);
+  useEffect(() => {
+    if (!under) return undefined;
+    // When the rows have their new end.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => bring.current(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [under]);
+
   const onTitles: TitleActions = {
     press: (id) => {
       grid.toggleSort(id);
@@ -514,8 +731,10 @@ export function Table<Row>(
     answer.then(done, done);
   };
 
-  const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+  const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    cover();
     setSize((old) => (old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }));
+  };
 
   const nameOf = useMemo(() => {
     const [name] = grid.columns;
@@ -523,12 +742,16 @@ export function Table<Row>(
   }, [grid.columns]);
   // Said by a screen reader only: without one, more rows draw nothing again.
   const counted = reader ? rowCount : 0;
+  const withMenu = cells.on;
   const share = useMemo(() => {
-    const all = { rowAt, height: rowHeight, look, striped, touch: touched ? touch : undefined, reader: reader ? { labels, count: counted } : undefined, selectLabel: labels.selectRow, nameOf };
+    const all = { rowAt, height: rowHeight, look, striped, touch: touched ? touch : undefined, reader: reader ? { labels, count: counted, actions: withMenu ? [{ name: 'activate' }, { name: 'menu', label: labels.cellMenu }] : [{ name: 'activate' }] } : undefined, selectLabel: labels.selectRow, nameOf };
     const of = (layer: Layer<Row>, most: number): RowShare<Row> => ({ ...all, layer, most });
     return { start: of(start, start.track.count), middle: of(middle, columnsDrawn), end: of(end, end.track.count) };
-  }, [columnsDrawn, end, labels, look, middle, nameOf, reader, counted, rowAt, rowHeight, start, striped, touch, touched]);
+  }, [columnsDrawn, end, labels, look, middle, nameOf, reader, counted, rowAt, rowHeight, start, striped, touch, touched, withMenu]);
 
+  const drawnRows = { first: shown.first * BLOCK, end: Math.min(shown.end * BLOCK, rowCount) };
+  const ranged = (layer: Layer<Row>) =>
+    cells.range && cells.active && !editing && <RangeView layer={layer} columns={grid.columns} range={cells.range} active={cells.active} rows={drawnRows} height={rowHeight} look={look} rtl={rtl} grips={gripActions} held={held} testID={testID} />;
   const edge = (side: 'left' | 'right') => <View style={[styles.edge, { backgroundColor: colors.edge }, side === 'left' ? styles.edgeRight : styles.edgeLeft]} />;
   const pinned = (part: 'start' | 'end', side: 'left' | 'right') => {
     const { layer } = share[part];
@@ -538,6 +761,7 @@ export function Table<Row>(
         <Blocks share={share[part]} blocks={shown} mostBlocks={blocksDrawn} spanAt={() => layer.whole} marksAt={marksAt} />
         <ColumnLines layer={layer} span={layer.whole} height={track.size} color={colors.border} />
         {edge(side)}
+        {ranged(layer)}
       </View>
     );
   };
@@ -607,11 +831,29 @@ export function Table<Row>(
       })}
     </>
   ) : null;
+  // The field is above the scrollers: in one of them it would go away with its column, and the keyboard with it.
+  const flows = useMemo(() => ({ down: { translateY: Animated.multiply(sunk, -1) }, across: { translateX: Animated.multiply(shift, -1) } }), [shift, sunk]);
+  let field: ReactNode = null;
+  const typed = editing && grid.columns.find(({ id }) => id === editing.column);
+  if (editing && typed) {
+    const layer = [start, middle, end].find(({ items }) => items.some(({ column }) => column.id === typed.id)) ?? middle;
+    const { left, width } = layer.items.find(({ column }) => column.id === typed.id)!;
+    const [one, other] = rtl ? [end, start] : [start, end];
+    const room = layer === middle ? { left: one.track.size, width: wide } : layer === one ? { left: 0, width: one.track.size } : { left: size.width - other.track.size, width: other.track.size };
+    field = (
+      <View style={[styles.room, room]}>
+        <Animated.View style={[styles.room, { left: 0, width: layer.track.size, height: track.size, transform: layer === middle ? [flows.down, flows.across] : [flows.down] }]}>
+          <Editor cells={cells} editing={editing} column={typed} box={{ left: left - 1, top: editing.row * rowHeight - 1, width: width + 1, height: rowHeight + 1 }} look={look} rtl={rtl} testID={testID} />
+        </Animated.View>
+      </View>
+    );
+  }
   const firstText = grid.columns[0]?.id;
   const totalAt = (id: string) => grid.totalText(id) || (id === firstText ? labels.total : '');
 
   return (
-    <View style={styles.grid} testID={testID} onLayout={measure}>
+    <View ref={view} collapsable={false} style={styles.grid} testID={testID} onLayout={measure}>
+      {hardwareKeys && cells.active && !editing && !reader && <Keys cells={cells} testID={testID} />}
       {band(headerHeight, styles.header, titles)}
       <View style={styles.fill}>
         {size.width > 0 && (
@@ -638,7 +880,7 @@ export function Table<Row>(
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing ?? pulledDown} onRefresh={refresh} tintColor={colors.primaryText} colors={[colors.primary]} progressBackgroundColor={colors.raised} /> : undefined}
             testID={testID && `${testID}-rows`}
           >
-            <View style={[styles.body, { height: track.size }]}>
+            <View style={[styles.body, { height: track.size, marginBottom: under }]}>
               {pinned(first, 'left')}
               <Animated.ScrollView
                 ref={sideways}
@@ -655,6 +897,7 @@ export function Table<Row>(
                 <View style={{ width: middle.track.size, height: track.size }}>
                   <Blocks share={share.middle} blocks={shown} mostBlocks={blocksDrawn} spanAt={(index) => spans.current.get(index) ?? across} marksAt={marksAt} />
                   <ColumnLines layer={middle} span={across} height={track.size} color={colors.border} />
+                  {ranged(middle)}
                 </View>
               </Animated.ScrollView>
               {pinned(last, 'right')}
@@ -662,9 +905,11 @@ export function Table<Row>(
             {more$ && <View style={[styles.more, { backgroundColor: colors.background }]}>{more$}</View>}
           </Animated.ScrollView>
         )}
-        {state && <View style={[styles.state, { direction: rtl ? 'rtl' : 'ltr' }]} accessibilityLiveRegion="polite">{state}</View>}
+        {field}
+        {state && <View style={[styles.state, { direction: rtl ? 'rtl' : 'ltr', bottom: covered }]} accessibilityLiveRegion="polite">{state}</View>}
       </View>
       {totalHeight > 0 && band(totalHeight, styles.totals, (layer, span) => <Texts layer={layer} span={span} height={totalHeight - 1} fontScale={fontScale} look={look} textAt={totalAt} />)}
+      {cells.on && <NoticeBar cells={cells} look={look} labels={labels} error={editing?.error} bottom={Math.max(totalHeight, editing ? covered : 0)} />}
       {pulling && <Animated.View style={[styles.guide, { backgroundColor: colors.primary, transform: [{ translateX: line }] }]} />}
     </View>
   );
@@ -674,6 +919,7 @@ const fillCount = (label: string, count: number) => label.replace('{count}', Str
 
 const styles = StyleSheet.create({
   grid: { flex: 1, overflow: 'hidden', direction: 'ltr' },
+  room: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden', pointerEvents: 'box-none' },
   band: { flexDirection: 'row', zIndex: 1 },
   header: { borderBottomWidth: 1 },
   totals: { borderTopWidth: 1 },
@@ -684,7 +930,7 @@ const styles = StyleSheet.create({
   state: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, pointerEvents: 'box-none' },
   more: { minHeight: 56, padding: 12, gap: 10, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  edge: { position: 'absolute', top: 0, bottom: 0, width: 1 },
+  edge: { position: 'absolute', top: 0, bottom: 0, width: 1, pointerEvents: 'none' },
   edgeLeft: { left: 0 },
   edgeRight: { right: 0 },
   guide: { position: 'absolute', top: 0, bottom: 0, left: -1, width: 2, zIndex: 2, pointerEvents: 'none' },

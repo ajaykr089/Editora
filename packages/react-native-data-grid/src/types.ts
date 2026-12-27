@@ -46,6 +46,39 @@ export interface DataGridColumn<Row> {
   resizable?: boolean;
   /** `false`: people cannot hide it. */
   hideable?: boolean;
+
+  /** People can change the cells. A function decides for each row. The grid needs `onChange` for it. */
+  editable?: boolean | ((row: Row) => boolean);
+  /** For a column with `value`: a copy of the row with another value. Without it, the property with the column's id is set. */
+  setValue?: (row: Row, value: any) => Row;
+  /** What a typed or pasted text means, instead of the reading by type. `undefined`: nothing this column can use. */
+  parse?: (text: string, row: Row) => unknown;
+  /** Why a value cannot be saved, or nothing. Asked for typed, pasted and filled values. */
+  validate?: (value: any, row: Row) => string | null | undefined | false;
+  /** The cell cannot be empty. */
+  required?: boolean;
+  /** For the text field: `keyboardType`, `autoCapitalize`, `maxLength` and other properties of `TextInput`. */
+  input?: Readonly<Record<string, unknown>>;
+}
+
+/** One cell that got another value. */
+export interface CellChange {
+  rowKey: RowKey;
+  columnId: string;
+  before: unknown;
+  after: unknown;
+}
+export type ChangeSource = 'edit' | 'paste' | 'cut' | 'clear' | 'fill' | 'undo' | 'redo';
+
+export interface GridClipboard {
+  read: () => Promise<string>;
+  write: (text: string) => Promise<unknown>;
+}
+
+/** A cell: the place of its row among those shown, and the id of its column. */
+export interface CellSpot {
+  row: number;
+  column: string;
 }
 
 export interface SortRule {

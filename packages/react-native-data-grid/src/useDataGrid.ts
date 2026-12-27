@@ -1,9 +1,10 @@
 import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { arrange, isActive, showOf, totalOf, type Show } from './data';
 import { LABELS, type DataGridLabels } from './labels';
+import { keyOfRow, useCells, useWaiting, type CellsState, type EditingOptions } from './useCells';
 import type { ColumnFilter, ColumnLayout, DataGridColumn, Filters, Pin, RowKey, SortRule } from './types';
 
-export interface DataGridOptions<Row> {
+export interface DataGridOptions<Row> extends EditingOptions<Row> {
   /** Keep the array outside the component or in `useMemo` when it has functions: new functions draw every cell again. */
   columns: readonly DataGridColumn<Row>[];
   /** All rows. The grid sorts, filters and searches them itself. */
@@ -98,6 +99,8 @@ export interface DataGridState<Row> {
   /** Text of the totals row, or empty. */
   totalText: (id: string) => string;
   hasTotals: boolean;
+  /** Selected cells, editing, copy and paste, undo. */
+  cells: CellsState;
   labels: DataGridLabels;
   locale?: string;
 }
@@ -154,16 +157,9 @@ function ordered<Row>(columns: readonly DataGridColumn<Row>[], order: readonly s
   return result;
 }
 
-const keyOfRow = <Row>(row: Row, place: number, rowKey?: (row: Row) => RowKey): RowKey => {
-  if (rowKey) return rowKey(row);
-  const { id, key } = (row ?? {}) as { id?: unknown; key?: unknown };
-  const found = id ?? key;
-  return typeof found === 'string' || typeof found === 'number' ? found : place;
-};
-
 /** The state and the actions of a grid without its look: for an own toolbar, or to read what is shown. Give it to `<DataGrid grid={…}>`. */
 export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<Row> {
-  const { rows = NOTHING as readonly Row[], rowCount, getRow, selection = 'none', locale } = options;
+  const { rows: saved = NOTHING as readonly Row[], rowCount, getRow, selection = 'none', locale } = options;
   const remote = getRow !== undefined;
   const given = useStable(options.columns);
   const totals = useStable(options.totals);
@@ -179,9 +175,10 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
 
   const allColumns = useMemo(() => {
     const ids = new Set<string>();
-    for (const { id } of given) {
+    for (const { id, editable, value, setValue } of given) {
       if (ids.has(id)) throw new Error(`@editora/react-native-data-grid: two columns have the id "${id}".`);
       ids.add(id);
+      if (editable && value && !setValue) throw new Error(`@editora/react-native-data-grid: the editable column "${id}" has \`value\`, so it also needs \`setValue\`.`);
     }
     const hidden = new Set(layout.hidden);
     const list = ordered(given, layout.order).map((source): GridColumn<Row> => {
@@ -202,10 +199,29 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
   }, [given, layout, locale, words]);
   const columns = useMemo(() => allColumns.filter(({ hidden }) => !hidden), [allColumns]);
 
-  const places = useMemo(
-    () => (remote ? null : arrange(rows, { columns: given, sort, filters, search: looked, locale, words })),
-    [remote, rows, given, sort, filters, looked, locale, words],
-  );
+  // Not a reason to draw anything again when it is written in the JSX.
+  const rowKey = useRef(options.rowKey);
+  rowKey.current = options.rowKey;
+  const { patch, hold, release } = useWaiting(given, rowKey);
+  const rows = useMemo(() => (patch && !remote ? saved.map(patch) : saved), [patch, remote, saved]);
+
+  const kept = useRef<{ rows: readonly Row[]; places: number[]; by: readonly unknown[] } | null>(null);
+  const edited = useRef(false);
+  const places = useMemo(() => {
+    if (remote) return null;
+    const by = [given, sort, filters, looked, locale, words];
+    const old = kept.current;
+    // A row that someone edits stays where it is, also when the grid is sorted by what changed, until they sort or filter again.
+    if (edited.current && old && by.every((each, index) => each === old.by[index]) && rows.length >= old.rows.length
+      && old.rows.every((row, place) => row === rows[place] || keyOfRow(row, place, rowKey.current) === keyOfRow(rows[place], place, rowKey.current))) {
+      const more = Array.from({ length: rows.length - old.rows.length }, (_, index) => old.rows.length + index);
+      kept.current = { rows, by, places: more.length ? [...old.places, ...more] : old.places };
+    } else {
+      edited.current = false;
+      kept.current = { rows, by, places: arrange(rows, { columns: given, sort, filters, search: looked, locale, words }) };
+    }
+    return kept.current.places;
+  }, [remote, rows, given, sort, filters, looked, locale, words]);
   const count = places ? places.length : Math.max(0, Math.floor(rowCount ?? 0) || 0);
   const rowAt = useMemo(() => {
     if (places) return (index: number): Row | undefined => rows[places[index]];
@@ -214,16 +230,14 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
     return (index: number) => {
       const old = known.get(index);
       if (old !== undefined) return old;
-      const row = getRow?.(index);
+      const loaded = getRow?.(index);
+      const row = loaded !== undefined && patch ? patch(loaded, index) : loaded;
       if (known.size >= KNOWN) known.clear();
       if (row !== undefined) known.set(index, row);
       return row;
     };
-  }, [places, rows, getRow]);
+  }, [places, rows, getRow, patch]);
 
-  // Not a reason to draw anything again when it is written in the JSX.
-  const rowKey = useRef(options.rowKey);
-  rowKey.current = options.rowKey;
   const keyAt = useCallback(
     (index: number) => {
       const row = rowAt(index);
@@ -327,6 +341,9 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
     [count, keyAt, selection, setPicked],
   );
 
+  const view = useMemo(() => [sort, filters, looked], [sort, filters, looked]);
+  const cells = useCells<Row>({ options, columns, count, rowAt, keyAt, remote, labels, locale, view, hold, release, onWrite: () => void (edited.current = true) });
+
   const can = {
     sort: !remote || !!options.onSortChange,
     filter: !remote || !!options.onFiltersChange,
@@ -334,7 +351,7 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
   };
   const { change: _, ...plainActions } = actions;
   return {
-    columns, allColumns, count, rowAt, keyAt, remote, can, sort, filters, search, layout, selection, selected, allSelected, labels, locale,
+    columns, allColumns, count, rowAt, keyAt, remote, can, sort, filters, search, layout, selection, selected, allSelected, cells, labels, locale,
     activeFilters: useMemo(() => Object.values(filters).filter(isActive).length, [filters]),
     totalText: sums,
     hasTotals: columns.some(({ id, source }) => (source.total && !remote) || totals?.[id] !== undefined),
