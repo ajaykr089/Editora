@@ -110,6 +110,7 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
   let all: readonly Row[];
   let groups: FileGroup[] = [];
   let depths: readonly number[] | undefined;
+  let some = false;
   if (typeof wanted === 'string') {
     // Also the rows in closed groups: closing one is no filter.
     const outline = loaded ?? source.outline();
@@ -123,15 +124,17 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
     const at = (place: number) => (before ? before[place] : place);
     const mine = <Item>(list: readonly Item[]) => (chosen ? list.filter((_, index) => chosen[index]) : list);
     rows = mine(all);
+    some = rows.length < all.length;
     depths = outline.depths && mine(outline.depths);
     groups = outline.groups.flatMap(({ id, text, depth, from, end }: GroupNode) =>
-      at(end) > at(from) ? [{ text: text || labels.noValue, depth, from: at(from), end: at(end), total: (column: string) => (chosen ? '' : source.groupText(id, column)) }] : []);
+      at(end) > at(from) ? [{ text: text || labels.noValue, depth, from: at(from), end: at(end), total: (column: string) => (some ? '' : source.groupText(id, column)) }] : []);
   } else rows = all = wanted;
   return {
     locale, labels, rows, groups, depths, ...colors(source.allColumns.map(({ source: column }) => column), all),
     columns: kept(which === 'all' ? source.allColumns : source.columns).map(({ source: column, id, title, width, pin, align, text }) => ({
       source: column, title, width, pinned: pin === 'start', align, text,
-      total: totals && !column.total ? source.totalText(id) || undefined : undefined,
+      // What the app gave is for all rows, so it does not belong below some of them.
+      total: totals && !column.total && !some ? source.totalText(id) || undefined : undefined,
     })),
   };
 }

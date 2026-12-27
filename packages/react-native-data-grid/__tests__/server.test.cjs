@@ -156,6 +156,16 @@ test('a file loads the rows it needs from the server', async () => {
   await assert.rejects(excelFile(grid, { signal: stop.signal, load: async (window) => { stop.abort(); return load(window); } }), (error) => error.code === 'cancelled');
 });
 
+test('a total the app gave is for all rows, not for the selected ones', async () => {
+  await show({ rowCount: undefined, defaultGroupBy: ['city', 'note'], columns: [...columns, { id: 'note' }], rowGroups: groups.map((group, at) => ({ ...group, totals: { note: `part ${at}` } })), totals: { note: 'everything' } });
+  const load = async ({ first, end }) => all.slice(first, end);
+  const strings = async () => textOf(await excelFile(grid, { load, rows: 'selected' }), 'xl/sharedStrings.xml');
+  await press((it) => it.selectAll(true));
+  assert.match(await strings(), /part 0.*everything/);
+  await press((it) => it.toggleRow(0));
+  assert.doesNotMatch(await strings(), /part|everything/);
+});
+
 test('a file loads a tree from the server, each folder once', async () => {
   const row = (id, below) => ({ id, name: id, city: '', sum: 1, below });
   await show({ rowCount: 3, getRow: () => undefined, childCount: ({ below }) => below, getChild: () => undefined });

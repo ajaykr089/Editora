@@ -302,7 +302,7 @@ Groups have their titles and totals in an Excel file, and like the rows of a tre
 | `load`, `loadSize` | [Rows from your server](#rows-from-your-server-and-details) that are not there yet |
 | `details` | One line for each [item of a row](#rows-from-your-server-and-details) |
 | `columns` | `'visible'` or `'all'` |
-| `totals` | A row with the totals. On by default in Excel, off in CSV |
+| `totals` | A row with the totals. On by default in Excel, off in CSV. The `totals` you gave the grid are for all rows, so a file with only some of them leaves these out |
 | `groups`, `colors` | Excel: `false` leaves out the titles of groups and the signs at the side, or the colors |
 | `merged` | Excel: `true` also makes merged cells one in the file. Excel cannot sort such a sheet |
 | `sheet`, `filter`, `rightToLeft`, `formats` | Excel: name of the sheet, arrows in the titles (off with groups, trees and merged cells, which sorting would mix up), a sheet that begins at the right (`I18nManager.isRTL`), and Excel's own formats by column, such as `{ total: '#,##0.00' }` |
