@@ -7,6 +7,8 @@ It has no other dependencies and no native code, so it runs in Expo Go.
 - **Draws what is near the screen.** The number of views depends on the size of the screen, not on the data.
 - **Sorts, filters, searches and adds up.** Several columns at once, a filter that fits each type, and totals of what is shown.
 - **Edits like a spreadsheet.** Select cells, pull a corner, copy, paste, fill, undo. Works with Excel and Google Sheets.
+- **Groups, trees and details.** Subtotals for each group, rows below rows, and a panel of your own under a row.
+- **More than a plain table.** Rows as tall as their text, merged cells, colors by value, and views people save.
 - **CSV and Excel files.** Share the table with its formats and totals, and read files with a list of what did not fit.
 - **Columns people arrange themselves.** Resize, move, hide and pin. You get plain data to store.
 - **Large and remote data.** Rows can come from your server while people scroll.
@@ -54,9 +56,10 @@ Keep `columns` outside the component, or in `useMemo`. Functions written in the 
 | | |
 |---|---|
 | Tap a title | Sort ascending, then descending, then not at all |
-| Hold a title | Menu: sort by several columns, filter, pin, move, width, hide |
+| Hold a title | Menu: sort by several columns, group, filter, pin, move, width, hide |
 | Pull the bar at the edge of a title | Resize |
-| The button beside the search | All columns: show, hide, and the menu of each |
+| The button beside the search | All columns: show, hide, and the menu of each. Also saved views, and opening or closing all groups |
+| Tap a group or an arrow | Open or close it |
 
 `toolbar={false}` leaves out the search and the button, `columnMenu={false}` the menus.
 
@@ -76,7 +79,11 @@ Keep `columns` outside the component, or in `useMemo`. Functions written in the 
 | `cellStyle` | `(row) => style`, such as a color for negative numbers |
 | `renderCell` | `(row, index) => element`, for cells of your own. Set `interactive` when there are buttons in them |
 | `compare` | `(a, b) => number`, for an order of your own |
-| `sortable`, `filterable`, `searchable`, `resizable`, `hideable` | `false` turns it off for the column |
+| `wrap` | Long texts go on in the next line, and the row gets taller. A number is the most lines |
+| `span` | `(row) => 3`: the cell takes three columns |
+| `mergeRows` | Cells below each other with the same text are drawn as one. `(above, below) => boolean` decides itself |
+| `groupText` | `(row) => text`: what rows are put together by, such as the month of a date |
+| `sortable`, `filterable`, `searchable`, `resizable`, `hideable`, `groupable` | `false` turns it off for the column |
 
 Pinned columns leave at least 110 points for the others. On a narrow screen or in large text, those that do not fit scroll with the rest.
 
@@ -90,6 +97,9 @@ Each has a value to start with, a value your app holds, and a listener:
 | `defaultFilters` | `filters` | `onFiltersChange` |
 | `defaultSearch` | `search` | `onSearchChange` |
 | `defaultLayout` | `layout` | `onLayoutChange` |
+| `defaultGroupBy` | `groupBy` | `onGroupByChange` |
+| `defaultExpanded` | `expanded` | `onExpandedChange` |
+| `defaultViews` | `views` | `onViewsChange` |
 
 All of them are plain data. To keep the columns as someone arranged them:
 
@@ -103,6 +113,69 @@ filters = { total: { min: 100 }, day: { min: '2026-01-01', max: '2026-01-31' }, 
 ```
 
 Search and text filters find "Zoe" for "Zoë". Every word of a search has to be somewhere in the row. Empty values are last in both directions. Numbers and dates are searched as they are stored, not as they are shown.
+
+## Groups
+
+```tsx
+<DataGrid columns={columns} rows={orders} defaultGroupBy={['city', 'status']} />
+```
+
+Rows with the same text in a column are together under a title with their number. Columns with a `total` show the total of the group beside it. People group by a column in its menu.
+
+Groups are in the order of their column, and `sort` turns it around. The other sorted columns order the rows in each group. With `selection="multiple"` the title has a checkbox for the whole group.
+
+Groups are open at first. `defaultExpanded={{ groups: false }}` starts with all of them closed.
+
+## Rows below rows
+
+```tsx
+<DataGrid columns={columns} rows={files} rowKey={(file) => file.path} parentKey={(file) => file.folder} />
+```
+
+Pass a flat list: `parentKey` gives the key of the row above, or nothing for the rows at the top. The first column has the arrows. Rows are closed at first; `defaultExpanded={{ rows: true }}` opens all, and `{ otherRows: ['src'] }` only some.
+
+A search or a filter shows what it finds with the rows above it. Totals add up every row that was found, so leave out sums in the rows of folders, or add them up in a function of your own.
+
+Groups and trees need all `rows` and do not work with `getRow` or with each other.
+
+## Details
+
+```tsx
+<DataGrid columns={columns} rows={orders} renderDetail={(order) => <OrderItems order={order} />} />
+```
+
+An arrow opens the panel below the row. It is as wide as the screen and as tall as what is in it. `detailHeight` sets a fixed height, `hasDetail={(row) => boolean}` leaves the arrow out for some rows, and `detailButton={false}` for all, to open details with `grid.toggleDetail(index)`.
+
+A detail that is scrolled far away is taken out and made anew when it comes back. Keep what people typed in it in your own state.
+
+## Row heights and merged cells
+
+With `wrap` rows are measured as they come near the screen. Rows above are corrected when scrolling stops, and what people read stays in its place. If you know the heights, a function is faster: `rowHeight={(row) => row.urgent ? 66 : 44}`.
+
+`span` and `mergeRows` only change how cells look: each row keeps its values for sorting, copying and files. A merged cell ends where pinned columns begin. Do not use both on one column.
+
+## Colors by value
+
+```tsx
+<DataGrid
+  rules={[
+    { column: 'status', when: { is: ['Late'] }, background: '#fde7d3' },
+    { column: 'total', when: { max: 0 }, color: '#b42318', row: true },
+    { column: 'items', scale: ['#ffffff', '#2f855a'] },
+    { column: 'total', bar: '#93b4f5' },
+  ]}
+/>
+```
+
+`when` is like a filter. `row` colors the whole row. `scale` goes from the smallest value to the largest and takes two or three colors, `bar` draws a bar behind the number; `min` and `max` set their ends, which rows from a server need. The first rule that fits decides. Text on a color is black or white unless you choose a `color`. Pass other colors for dark mode.
+
+## Saved views
+
+```tsx
+<DataGrid columns={columns} rows={orders} defaultViews={stored} onViewsChange={(views) => save(JSON.stringify(views))} />
+```
+
+A view keeps sorting, filters, search, columns and groups under a name. People choose, save and remove them in the list of columns. In code there are `grid.view`, `grid.setView(view)`, `grid.saveView(name)` and `grid.removeView(name)`.
 
 ## Selecting rows
 
@@ -165,7 +238,7 @@ For each column:
 
 An empty cell is `null`, and an empty text where there was text. A new date is stored like the others in the column: a `Date`, milliseconds or text.
 
-After an edit the row stays where it is, even if the grid is sorted by that column, until someone sorts or filters again.
+After an edit the row stays where it is, also in its group, even if the grid is sorted by that column, until someone sorts or filters again.
 
 ### Copy and paste
 
@@ -212,7 +285,7 @@ await shareFile(await excelFile(grid, { name: 'Orders' })); // the share sheet
 await saveFile(await csvFile(grid, { name: 'Orders' })); // people choose a folder
 ```
 
-The file has what the grid shows: the visible columns, and the rows that pass the filters in their order. Without a grid, pass `{ columns, rows }`. Leave a column out with `exportable: false`.
+The file has what the grid shows: the visible columns, and the rows that pass the filters in their order, also those in closed groups. Without a grid, pass `{ columns, rows }`. Leave a column out with `exportable: false`.
 
 An Excel file has real numbers and dates with the formats of the columns, their widths, and arrows to sort and filter. The titles and the columns pinned at the start stay in view. Totals are formulas that follow when someone filters the file.
 
@@ -305,7 +378,7 @@ const grid = useDataGrid({ columns, rows: orders });
 
 `grid.cells` has the selection and all actions on it: `select`, `move`, `edit`, `copy`, `paste`, `clear`, `fill`, `undo`, `redo`, and `active` and `range` to read.
 
-It also has `toggleSort`, `setSearch`, `clearFilters`, `setHidden`, `setPin`, `setWidth`, `moveColumn`, `toggleRow`, `selectAll`, `rowAt` and `totalText`.
+It also has `toggleSort`, `setSearch`, `clearFilters`, `setHidden`, `setPin`, `setWidth`, `moveColumn`, `toggleRow`, `selectAll`, `rowAt` and `totalText`; and for groups, trees and details `setGroupBy`, `groups`, `toggleGroup`, `toggleBranch`, `toggleDetail` and `expandAll`. An index counts the rows that can be seen: not titles, and not rows in closed groups.
 
 ## Moving to a row
 
@@ -328,7 +401,7 @@ A jump over more than three screens is not animated: the rows between would be d
 |---|---|
 | `mode` | `'light'`, `'dark'` or `'system'` |
 | `theme` | `colors`, `radius`, `fontSize`, `fontFamily`, `boldFontFamily`. Colors that could not be read are changed until they can |
-| `rowHeight`, `headerHeight` | 44 at the normal text size; both grow with the text |
+| `rowHeight`, `headerHeight` | 44 at the normal text size; both grow with the text. `rowHeight` can be a function |
 | `labels` | Every word the grid shows or a screen reader says |
 | `bottomInset` | Space under the menus: `useSafeAreaInsets().bottom`. Without it 28 on iOS and 48 on Android, which is room for the three buttons |
 | `renderEmpty` | Instead of "No rows" |
@@ -347,7 +420,9 @@ Measured in one recording of an Android phone, 10,000 rows, flings by hand: with
 
 ## Limits
 
-- All rows have the same height, and a cell shows one line.
+- The title of a group scrolls away with its rows.
+- Files have rows without the titles of groups, and no colors, details or merged cells.
+- With remote data, details that are open from the start show once their row was opened: a server has no list of keys.
 - `selectAll` and totals only know the rows in the app, not those on your server.
 - At most 200,000 cells can be copied, pasted or cleared at once.
 - Excel files are read as values: no formulas, colors, pictures or merged cells. `.xls`, `.ods` and files with a password cannot be read.

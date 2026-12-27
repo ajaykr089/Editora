@@ -32,7 +32,14 @@ const element = (tag) =>
       measureInWindow: (done) => done(0, 0, phone.width, phone.height),
     }));
     React.useLayoutEffect(() => void (ref.current.props = props));
-    React.useEffect(() => props.onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, ...phone } } }), []);
+    // A test may say how tall something is, also later.
+    const told = React.useRef(null);
+    React.useEffect(() => {
+      const height = phone.heightOf?.(props, ref);
+      if (!props.onLayout || told.current?.height === height && told.current) return;
+      told.current = { height };
+      props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, ...phone, ...(height !== undefined && { height }) } } });
+    });
     return h(tag, { ref, 'data-id': props.testID }, children);
   });
 class Value {
@@ -78,7 +85,7 @@ beforeEach(() => {
   native.I18nManager.isRTL = false;
   scrolled.length = said.length = 0;
   Object.assign(phoneIs, { scheme: 'light', fontScale: 1, reading: false });
-  Object.assign(phone, { width: 400, height: 744 });
+  Object.assign(phone, { width: 400, height: 744, heightOf: undefined });
   root = createRoot(document.getElementById('root'));
 });
 afterEach(async () => {

@@ -44,6 +44,16 @@ export interface DataGridColumn<Row> {
   filterable?: boolean;
   searchable?: boolean;
   resizable?: boolean;
+  /** `false`: people cannot group by it. */
+  groupable?: boolean;
+  /** What rows are put together by, instead of the text of the cell: the month of a date, say. */
+  groupText?: (row: Row) => string;
+  /** Long texts go on in the next line, and the row gets taller. A number is the most lines a cell has. */
+  wrap?: boolean | number;
+  /** How many columns the cell takes, itself included. It ends where pinned columns begin or end. */
+  span?: (row: Row) => number;
+  /** Cells below each other with the same text are drawn as one. A function decides for two rows. */
+  mergeRows?: boolean | ((above: Row, below: Row) => boolean);
   /** `false` leaves it out of CSV and Excel files, such as a column of buttons. */
   exportable?: boolean;
   /** `false`: people cannot hide it. */
@@ -109,3 +119,45 @@ export interface ColumnLayout {
 }
 
 export type RowKey = string | number;
+
+/** What is open. Plain data, so it can be stored. */
+export interface ExpandedState {
+  /** Whether groups are open that are not in `otherGroups`. Default `true`. */
+  groups?: boolean;
+  otherGroups?: readonly string[];
+  /** Whether rows with rows below them are open that are not in `otherRows`. Default `false`. */
+  rows?: boolean;
+  otherRows?: readonly RowKey[];
+  /** Rows whose detail is open. */
+  details?: readonly RowKey[];
+}
+
+/** Colors for cells with certain values. Plain data, so it can be stored. */
+export type ColorRule = { column: string } & (
+  | {
+      /** Like a filter: `{ max: 0 }`, `{ is: ['Late'] }`, `{ contains: 'urgent' }`. */
+      when: ColumnFilter;
+      background?: string;
+      /** Default: black or white, whichever can be read on `background`. */
+      color?: string;
+      bold?: boolean;
+      /** The whole row, not only the cell. */
+      row?: boolean;
+    }
+  /** From the smallest value to the largest: two colors, or three. */
+  | { scale: readonly [string, string] | readonly [string, string, string]; min?: number | string; max?: number | string }
+  /** A bar behind the number, as long as the number is large. */
+  | { bar: string; min?: number | string; max?: number | string }
+);
+
+/** How people look at the rows. Plain data, so it can be stored. */
+export interface GridView {
+  sort?: readonly SortRule[];
+  filters?: Filters;
+  search?: string;
+  layout?: ColumnLayout;
+  groupBy?: readonly string[];
+}
+export interface SavedView extends GridView {
+  name: string;
+}

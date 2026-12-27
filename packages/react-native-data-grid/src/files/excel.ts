@@ -117,7 +117,7 @@ const SUBTOTALS = { sum: 109, average: 101, min: 105, max: 104, count: 103 };
 /** The styles of the cells: number format, bold, side and line. Each different one once. */
 class Styles {
   private formats: string[] = [];
-  private cells: { format: () => number | string; strong?: 'title' | 'total'; side?: string }[] = [{ format: () => 0 }];
+  private cells: { format: () => number | string; strong?: 'title' | 'total'; side?: string; wrap?: boolean }[] = [{ format: () => 0 }];
 
   add(cell: Styles['cells'][number]): number {
     return this.cells.push(cell) - 1;
@@ -131,10 +131,10 @@ class Styles {
       // The first number that is free for formats of a file.
       return 164 + this.formats.indexOf(format);
     };
-    const cells = this.cells.map(({ format, strong, side }) => {
+    const cells = this.cells.map(({ format, strong, side, wrap }) => {
       const number = id(format());
       const look = strong === 'title' ? 'fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"' : strong ? 'fontId="1" fillId="0" borderId="2" applyFont="1" applyBorder="1"' : 'fontId="0" fillId="0" borderId="0"';
-      return `<xf numFmtId="${number}" ${look} xfId="0"${number ? ' applyNumberFormat="1"' : ''}${side ? ` applyAlignment="1"><alignment horizontal="${side}"/></xf>` : '/>'}`;
+      return `<xf numFmtId="${number}" ${look} xfId="0"${number ? ' applyNumberFormat="1"' : ''}${side || wrap ? ` applyAlignment="1"><alignment${side ? ` horizontal="${side}"` : ''}${wrap ? ' vertical="top" wrapText="1"' : ''}/></xf>` : '/>'}`;
     });
     const line = (side: string) => `<border><left/><right/>${side === 'top' ? '<top style="thin"><color auto="1"/></top>' : '<top/>'}${side === 'bottom' ? '<bottom style="thin"><color auto="1"/></bottom>' : '<bottom/>'}<diagonal/></border>`;
     const font = (bold: string) => `<font>${bold}<sz val="11"/><name val="Calibri"/><family val="2"/></font>`;
@@ -167,7 +167,7 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
     const format = () => own ?? (type === 'date' ? dateCode(source) : type === 'number' ? style.code(look.seen) : 0);
     // Excel puts numbers and dates at one side and texts at the other by itself.
     const usual = type === 'number' ? 'end' : type === 'boolean' ? 'center' : type === 'date' ? '' : 'start';
-    look.cell = styles.add({ format, side: column.align === usual && !rightToLeft ? undefined : side(column) });
+    look.cell = styles.add({ format, side: column.align === usual && !rightToLeft ? undefined : side(column), wrap: !!column.source.wrap });
     look.title = styles.add({ format: () => 0, strong: 'title', side: side(column) });
     const sum = source.total;
     look.total = styles.add({

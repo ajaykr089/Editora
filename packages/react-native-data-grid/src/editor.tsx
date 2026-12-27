@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, I18nManager, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CHECK, sideOf, type Layer } from './cells';
+import { isOwn, sideOf, type Layer } from './cells';
 import type { Span } from './geometry';
 import type { DataGridLabels } from './labels';
 import { Cross } from './marks';
@@ -63,7 +63,11 @@ interface RangeProps<Row> {
   active: { row: number; column: string };
   /** Rows that are drawn. A view as tall as all of them could be too large for the phone. */
   rows: Span;
-  height: number;
+  /** Where a row begins and ends. */
+  topOf: (row: number) => number;
+  bottomOf: (row: number) => number;
+  /** Width of a cell that takes several columns, and its left side. */
+  wideOf: (row: number, column: string) => { left: number; width: number } | undefined;
   look: Look;
   rtl: boolean;
   grips: GripActions;
@@ -79,26 +83,28 @@ const inside = (value: number, most: number) => Math.max(6, Math.min(most - 7, v
  * What the finger takes. While one is held they stay where they were: a view that goes away, or to another part of the grid,
  * loses its finger.
  */
-export function Grips<Row>({ layer, columns, range, height, rtl, grips, testID }: Pick<RangeProps<Row>, 'layer' | 'columns' | 'range' | 'height' | 'rtl' | 'grips' | 'testID'>) {
+export function Grips<Row>({ layer, columns, range, topOf, bottomOf, rtl, grips, testID }: Pick<RangeProps<Row>, 'layer' | 'columns' | 'range' | 'topOf' | 'bottomOf' | 'rtl' | 'grips' | 'testID'>) {
   const at = (place: number) => layer.items.find(({ column }) => column.id === columns[place]?.id);
   const [first, last] = [at(range.left), at(range.right)];
   return (
     <>
-      {first && <Grip key="from" corner="from" left={inside(first.left + (rtl ? first.width : 0), layer.track.size)} top={Math.max(6, range.top * height)} actions={grips} testID={testID && `${testID}-grip-from`} />}
-      {last && <Grip key="to" corner="to" left={inside(last.left + (rtl ? 0 : last.width), layer.track.size)} top={(range.bottom + 1) * height - 6} actions={grips} testID={testID && `${testID}-grip-to`} />}
+      {first && <Grip key="from" corner="from" left={inside(first.left + (rtl ? first.width : 0), layer.track.size)} top={Math.max(6, topOf(range.top))} actions={grips} testID={testID && `${testID}-grip-from`} />}
+      {last && <Grip key="to" corner="to" left={inside(last.left + (rtl ? 0 : last.width), layer.track.size)} top={bottomOf(range.bottom) - 6} actions={grips} testID={testID && `${testID}-grip-to`} />}
     </>
   );
 }
 
 /** The selected cells of one part of the grid: a tint, a line around it, and a handle at two corners. */
-export function RangeView<Row>({ layer, columns, range, active, rows, height, look: { colors }, rtl, grips, held, testID }: RangeProps<Row>) {
-  const taken = <Grips layer={layer} columns={columns} range={held ?? range} height={height} rtl={rtl} grips={grips} testID={testID} />;
+export function RangeView<Row>({ layer, columns, range, active, rows, topOf, bottomOf, wideOf, look: { colors }, rtl, grips, held, testID }: RangeProps<Row>) {
+  const taken = <Grips layer={layer} columns={columns} range={held ?? range} topOf={topOf} bottomOf={bottomOf} rtl={rtl} grips={grips} testID={testID} />;
   const { top, bottom, left, right } = range;
   const at = new Map(columns.map(({ id }, index) => [id, index]));
-  const mine = layer.items.filter(({ column }) => { const place = at.get(column.id); return column.id !== CHECK && place !== undefined && place >= left && place <= right; });
+  const mine = layer.items.filter(({ column }) => { const place = at.get(column.id); return !isOwn(column.id) && place !== undefined && place >= left && place <= right; });
   if (!mine.length || bottom < rows.first || top >= rows.end) return taken;
-  const from = Math.min(...mine.map((each) => each.left));
-  const to = Math.max(...mine.map((each) => each.left + each.width));
+  // One cell may be wider than its column.
+  const wide = top === bottom && left === right ? wideOf(top, mine[0].column.id) : undefined;
+  const from = wide ? wide.left : Math.min(...mine.map((each) => each.left));
+  const to = wide ? wide.left + wide.width : Math.max(...mine.map((each) => each.left + each.width));
   const has = (place: number) => mine.some(({ column }) => at.get(column.id) === place);
   // The first column is at the right side from right to left.
   const [atLeft, atRight] = rtl ? [has(right), has(left)] : [has(left), has(right)];
@@ -110,13 +116,13 @@ export function RangeView<Row>({ layer, columns, range, active, rows, height, lo
   const dot = (left: number, y: number) => <View style={[styles.free, styles.dot, { left: inside(left, layer.track.size) - DOT / 2, top: y - DOT / 2, backgroundColor: colors.primary, borderColor: colors.background }]} />;
   return (
     <>
-      <View style={[styles.free, { left: from, width: to - from - 1, top: begin * height, height: (end - begin) * height - 1 }]} testID={testID && `${testID}-range`}>
+      <View style={[styles.free, { left: from, width: to - from - 1, top: topOf(begin), height: bottomOf(end - 1) - topOf(begin) - 1 }]} testID={testID && `${testID}-range`}>
         {!one && <View style={[styles.whole, { backgroundColor: colors.primary, opacity: 0.14 }]} />}
         <View style={[styles.whole, { borderColor: colors.primary, borderTopWidth: edge(begin === top), borderBottomWidth: edge(end === bottom + 1), borderLeftWidth: edge(atLeft), borderRightWidth: edge(atRight) }]} />
       </View>
-      {chosen && active.row >= begin && active.row < end && <View style={[styles.free, { left: chosen.left, width: chosen.width - 1, top: active.row * height, height: height - 1, borderWidth: 2, borderColor: colors.primary }]} />}
-      {has(left) && begin === top && dot(x('first'), Math.max(6, top * height))}
-      {has(right) && end === bottom + 1 && dot(x('last'), (bottom + 1) * height - 6)}
+      {chosen && active.row >= begin && active.row < end && <View style={[styles.free, { left: chosen.left, width: chosen.width - 1, top: topOf(active.row), height: bottomOf(active.row) - topOf(active.row) - 1, borderWidth: 2, borderColor: colors.primary }]} />}
+      {has(left) && begin === top && dot(x('first'), Math.max(6, topOf(top)))}
+      {has(right) && end === bottom + 1 && dot(x('last'), bottomOf(bottom) - 6)}
       {taken}
     </>
   );
@@ -127,13 +133,15 @@ interface EditorProps<Row> {
   editing: Editing;
   column: GridColumn<Row>;
   box: { left: number; top: number; width: number; height: number };
+  /** Lines of a long text, where they are in the row. */
+  lines?: { lineHeight: number; paddingTop: number };
   look: Look;
   rtl: boolean;
   testID?: string;
 }
 
 /** One field for all cells: it moves to the next cell, and the keyboard stays. */
-export function Editor<Row>({ cells, editing, column, box, look: { colors, font, fontSize }, rtl, testID }: EditorProps<Row>) {
+export function Editor<Row>({ cells, editing, column, box, lines, look: { colors, font, fontSize }, rtl, testID }: EditorProps<Row>) {
   const [field, setField] = useState({ turn: editing.turn, text: editing.text });
   if (field.turn !== editing.turn) setField({ turn: editing.turn, text: editing.text });
   const { source, title, align } = column;
@@ -153,7 +161,7 @@ export function Editor<Row>({ cells, editing, column, box, look: { colors, font,
       returnKeyType={several ? undefined : 'next'}
       submitBehavior={several ? undefined : 'submit'}
       {...source.input}
-      multiline={several}
+      multiline={several || !!source.wrap}
       testID={testID && `${testID}-editor`}
       value={field.turn === editing.turn ? field.text : editing.text}
       onChangeText={change}
@@ -161,7 +169,7 @@ export function Editor<Row>({ cells, editing, column, box, look: { colors, font,
       onBlur={() => void cells.commit(undefined, true)}
       onKeyPress={({ nativeEvent }: { nativeEvent: { key: string } }) => { if (nativeEvent.key === 'Escape') cells.cancel(); }}
       accessibilityLabel={editing.error ? `${title}, ${editing.error}` : title}
-      style={[styles.editor, box, several && { height: undefined, minHeight: box.height, maxHeight: box.height * 3 }, { fontSize, color: colors.text, backgroundColor: colors.background, borderColor: editing.error ? colors.dangerText : colors.primary, textAlign: sideOf(align, rtl), ...font }]}
+      style={[styles.editor, box, (several || !!source.wrap) && { height: undefined, minHeight: box.height, maxHeight: Math.max(box.height, Math.min(box.height * 3, 300)) }, { fontSize, color: colors.text, backgroundColor: colors.background, borderColor: editing.error ? colors.dangerText : colors.primary, textAlign: sideOf(align, rtl), ...font }, lines && { lineHeight: lines.lineHeight, paddingTop: Math.max(0, lines.paddingTop - 1), paddingBottom: Math.max(0, lines.paddingTop - 2), textAlignVertical: 'top' }]}
     />
   );
 }

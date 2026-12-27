@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, I18nManager, Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent, type ScrollEvent } from 'react-native';
-import { BLOCK, Blocks, CHECK, ColumnLines, layerOf, type Layer, type Mark, type RowShare, type Touch } from './cells';
+import { BLOCK, Blocks, CHECK, ColumnLines, EXPAND, isOwn, layerOf, type Layer, type Mark, type RowShare, type Touch } from './cells';
 import { Editor, Keys, NoticeBar, RangeView, type Corner, type GripActions } from './editor';
-import { covers, evenTrack, mostIn, nextGoal, spanOf, stepTo, type Span } from './geometry';
+import { blockTrack, covers, evenTrack, Heights, mostIn, nextGoal, spanOf, stepTo, type Span } from './geometry';
 import { Texts, Title, type TitleActions } from './header';
+import { Detail, GroupTitle, Measurer, Tiles, type Asked, type Measured, type MeasurerHandle, type Tile } from './parts';
+import { paintersOf, rangesOf } from './rules';
+import type { RowKey } from './types';
 import type { Look } from './theme';
 import type { CellRange } from './useCells';
 import type { DataGridState, GridColumn } from './useDataGrid';
@@ -23,8 +26,11 @@ export interface DataGridHandle {
 }
 
 export interface TableProps<Row> {
-  /** Height of a row at the normal text size. It grows with the text. Default 44. */
-  rowHeight?: number;
+  /**
+   * Height of a row at the normal text size. It grows with the text. Default 44. A function gives each row its own; it is asked
+   * for all rows, so keep it quick. With a column that has `wrap`, rows are measured and this is the least height.
+   */
+  rowHeight?: number | ((row: Row) => number);
   headerHeight?: number;
   striped?: boolean;
   /** The first rows are on their way. */
@@ -41,6 +47,12 @@ export interface TableProps<Row> {
    */
   onEndReached?: () => void | Promise<unknown>;
   loadingMore?: boolean;
+  /** What opens below a row, as wide as the screen. It is there only while it is near the screen. */
+  renderDetail?: (row: Row, index: number) => ReactNode;
+  /** Height of the detail in points. Default: as tall as what is in it. */
+  detailHeight?: number;
+  /** The arrows that open details. `false` when you call `toggleDetail` yourself. Default `true`. */
+  detailButton?: boolean;
   /** Instead of the words when there are no rows. */
   renderEmpty?: () => ReactNode;
   onRowPress?: (row: Row, index: number) => void;
@@ -82,6 +94,11 @@ const SLIP = 12;
 const EDGE = 44;
 const NONE: Span = { first: 0, end: 0 };
 const CHECK_WIDTH = 48;
+const EXPAND_WIDTH = 40;
+/** Height of a detail until it is measured. */
+const DETAIL = 120;
+/** Long texts that are measured at once. */
+const MEASURED = 24;
 /** Less than this between the pinned columns, and they scroll like the others. */
 const ROOM = 110;
 
@@ -106,16 +123,16 @@ type Sized<Row> = { column: GridColumn<Row>; width: number };
 const lengthOf = (columns: readonly { width: number }[]) => columns.reduce((sum, { width }) => sum + width, 0);
 
 /** Gives columns their width in points, and room on wide screens to those nobody has resized. */
-function fit<Row>(columns: readonly GridColumn<Row>[], checks: boolean, screen: number, scale: number, pins: boolean) {
+function fit<Row>(columns: readonly GridColumn<Row>[], own: readonly { id: string; width: number }[], screen: number, scale: number, pins: boolean) {
   const sized: Sized<Row>[] = columns.map((column) => ({ column, width: Math.round(column.width * scale) }));
-  if (checks) sized.unshift({ column: { id: CHECK, title: '', width: CHECK_WIDTH, minWidth: CHECK_WIDTH, maxWidth: CHECK_WIDTH, resized: true, hidden: false, pin: 'start', align: 'center', text: () => '', source: { id: CHECK } }, width: CHECK_WIDTH });
+  sized.unshift(...own.map(({ id, width }): Sized<Row> => ({ column: { id, title: '', width, minWidth: width, maxWidth: width, resized: true, hidden: false, pin: 'start', align: 'center', text: () => '', source: { id } }, width })));
   const at = (pin: 'start' | 'end') => (pins ? sized.filter(({ column }) => column.pin === pin) : []);
   let start = at('start');
   let end = at('end');
   if (screen) {
     // The ones farthest inside go first, the checkboxes last.
     while (lengthOf(start) + lengthOf(end) > screen - ROOM && end.length) end = end.slice(1);
-    while (lengthOf(start) > screen - ROOM && start.length > (checks ? 1 : 0)) start = start.slice(0, -1);
+    while (lengthOf(start) > screen - ROOM && start.length > own.length) start = start.slice(0, -1);
   }
   let middle = sized.filter((each) => !start.includes(each) && !end.includes(each));
   const free = screen - lengthOf(sized);
@@ -132,6 +149,16 @@ function fit<Row>(columns: readonly GridColumn<Row>[], checks: boolean, screen: 
     });
   }
   return { start, middle, end };
+}
+
+/** The last column a cell takes, among those of its part of the grid. */
+function lastOf<Row>({ items }: Layer<Row>, at: number, row: Row): number {
+  const many = Math.floor(items[at].column.source.span?.(row) ?? 1);
+  return many > 1 ? Math.min(items.length - 1, at + many - 1) : at;
+}
+function stretch<Row>({ items }: Layer<Row>, from: number, to: number) {
+  const left = Math.min(items[from].left, items[to].left);
+  return { left, width: Math.max(items[from].left + items[from].width, items[to].left + items[to].width) - left };
 }
 
 /** Speed from one scroll event to the next. A long pause between them means the grid stood still. */
@@ -157,29 +184,79 @@ class Axis {
  * right to left on iOS and Android.
  */
 export function Table<Row>(
-  { grid, look, menu, openMenu, openCells, hardwareKeys, rowHeight: baseRow = 44, headerHeight: baseHeader = 44, striped = false, loading, error, onRetry, onRefresh, refreshing, onEndReached, loadingMore, renderEmpty, onRowPress, onRowLongPress, onScroll, onDraw, testID, handle }: Inner<Row> & { handle?: Ref<DataGridHandle> },
+  { grid, look, menu, openMenu, openCells, hardwareKeys, rowHeight: givenRow = 44, headerHeight: baseHeader = 44, striped = false, loading, error, onRetry, onRefresh, refreshing, onEndReached, loadingMore, renderEmpty, onRowPress, onRowLongPress, onScroll, onDraw, renderDetail, detailHeight, detailButton = true, testID, handle }: Inner<Row> & { handle?: Ref<DataGridHandle> },
 ) {
-  const { count: rowCount, rowAt, selection, selected, labels, cells } = grid;
+  const { count: rowCount, rowAt, selection, selected, labels, cells, lines } = grid;
+  const heightOf = typeof givenRow === 'function' ? givenRow : undefined;
+  const baseRow = typeof givenRow === 'number' ? givenRow : 44;
   const { colors } = look;
   const rtl = I18nManager.isRTL;
   const { fontScale = 1 } = useWindowDimensions();
   const scale = Math.max(1, fontScale);
-  const rowHeight = Math.round(baseRow * scale);
+  /** The least height of a row. */
+  const rowHeight = useMemo(() => {
+    if (!heightOf) return Math.round(baseRow * scale);
+    let least = Infinity;
+    for (let index = 0; index < rowCount; index++) { const row = rowAt(index); if (row !== undefined) least = Math.min(least, heightOf(row)); }
+    return Math.max(1, Math.round((Number.isFinite(least) ? least : baseRow) * scale));
+  }, [baseRow, heightOf, rowAt, rowCount, scale]);
   const headerHeight = Math.round(baseHeader * scale);
-  const totalHeight = grid.hasTotals && rowCount ? rowHeight : 0;
+  const totalHeight = grid.hasTotals && lines.count ? rowHeight : 0;
   const reader = useReader();
+  /** Heights of rows above the screen that came while the grid was moving. */
+  const late = useRef(new Map<number, number>());
+  // Colors by value. New rows only make new colors when the smallest or the largest value is another one.
+  const { rules, allColumns, allRows } = grid;
+  const sources = useMemo(() => allColumns.map(({ source }) => source), [allColumns]);
+  const ranges = useMemo(() => (rules.length ? rangesOf(rules, sources, rules.some((rule) => !('when' in rule)) ? allRows()?.map(({ row }) => row) ?? null : null) : []), [allRows, rules, sources]);
+  const rangeText = JSON.stringify(ranges);
+  const painters = useMemo(
+    () => (rules.length ? paintersOf(rules, sources, ranges, { locale: grid.locale, words: { yes: labels.yes, no: labels.no }, background: colors.background }) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [colors.background, grid.locale, labels.no, labels.yes, rangeText, rules, sources],
+  );
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Pinned columns are for the eye. A screen reader goes through one part after the other, and would read them apart from their rows.
+  const withDetails = !!renderDetail;
   const { start, middle, end } = useMemo(() => {
     const sizes = { rowHeight, fontScale, rtl };
-    const parts = fit(grid.columns, selection === 'multiple', size.width, Math.min(scale, 2), !reader);
-    return { start: layerOf(parts.start, sizes, look), middle: layerOf(parts.middle, sizes, look), end: layerOf(parts.end, sizes, look) };
-  }, [fontScale, grid.columns, look, reader, rowHeight, rtl, scale, selection, size.width]);
-  const track = useMemo(() => evenTrack(rowCount, rowHeight), [rowCount, rowHeight]);
-  const blocks = useMemo(() => evenTrack(Math.ceil(track.count / BLOCK), rowHeight * BLOCK), [track, rowHeight]);
+    const own = [...(selection === 'multiple' ? [{ id: CHECK, width: CHECK_WIDTH }] : []), ...(withDetails && detailButton ? [{ id: EXPAND, width: EXPAND_WIDTH }] : [])];
+    const parts = fit(grid.columns, own, size.width, Math.min(scale, 2), !reader);
+    const layer = (columns: Sized<Row>[]) => layerOf(columns, sizes, look, painters, grid.tree ? grid.columns[0]?.id : undefined);
+    return { start: layer(parts.start), middle: layer(parts.middle), end: layer(parts.end) };
+  }, [detailButton, fontScale, grid.columns, grid.tree, look, painters, reader, rowHeight, rtl, scale, selection, size.width, withDetails]);
+
+  // Rows of different heights. Those with long texts are measured when they are drawn, and count as low ones before.
+  const long = useMemo(() => (heightOf ? [] : [start, middle, end].flatMap(({ items }) => items.filter(({ column }) => column.source.wrap))), [end, heightOf, middle, start]);
+  const longBy = `${fontScale}/${look.fontSize}/${rowHeight}/${long.map(({ column, width }) => `${column.id}:${width}`).join()}`;
+  const tall = !!heightOf || long.length > 0;
+  const varied = tall || (!!renderDetail && !!grid.expanded.details?.length);
+  const known = useRef({ rows: new Map<RowKey, Measured<Row>>(), details: new Map<RowKey, number>() }).current;
+  const sizeOf = (line: number): number => {
+    const kind = lines.kindAt(line);
+    if (kind === 'group') return rowHeight;
+    const index = lines.refAt(line);
+    if (kind === 'detail') return !renderDetail ? 0 : detailHeight ?? known.details.get(grid.keyAt(index)!) ?? DETAIL * scale;
+    if (heightOf) { const row = rowAt(index); return row === undefined ? rowHeight : Math.round(heightOf(row) * scale); }
+    return long.length && known.rows.size ? known.rows.get(grid.keyAt(index)!)?.height ?? rowHeight : rowHeight;
+  };
+  // Measured heights are changed in place; other rows, or another order, are counted anew.
+  const heights = useMemo(() => {
+    const made = varied ? new Heights(lines.count, rowHeight, sizeOf) : null;
+    late.current.clear();
+    return made;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailHeight, heightOf, heightOf && rowAt, lines, rowHeight, scale, varied, withDetails]);
+  const [taller, setTaller] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const track = useMemo(() => heights?.track() ?? evenTrack(lines.count, rowHeight), [heights, lines.count, rowHeight, taller]);
+  const blocks = useMemo(() => blockTrack(track, BLOCK), [track]);
+  const topOf = (row: number) => track.offset(lines.lineOf(row));
+  const tallnessOf = (row: number) => track.itemSize(lines.lineOf(row));
+  const bottomOf = (row: number) => topOf(row) + tallnessOf(row);
 
   const wide = Math.max(0, size.width - start.track.size - end.track.size);
-  const tall = Math.max(0, size.height - headerHeight - totalHeight);
+  const high = Math.max(0, size.height - headerHeight - totalHeight);
   const reach = Math.max(0, middle.track.size - wide);
 
   const y = useRef(new Axis()).current;
@@ -193,26 +270,26 @@ export function Table<Row>(
   const calm = useRef(true);
   const lastTop = useRef(0);
 
-  const spareRows = Math.max(rowHeight * 6, tall * 1.5);
+  const spareRows = Math.max(rowHeight * 6, high * 1.5);
   const spareColumns = Math.max(160, wide / 2);
-  const blocksDrawn = useMemo(() => (tall ? mostIn(blocks, tall + spareRows * 2) : 0), [blocks, tall, spareRows]);
+  const blocksDrawn = useMemo(() => (high ? mostIn(blocks, high + spareRows * 2) : 0), [blocks, high, spareRows]);
   const columnsDrawn = useMemo(() => (wide ? mostIn(middle.track, wide + spareColumns * 2) : 0), [middle, wide, spareColumns]);
   const update = (cells: number) => {
-    const top = Math.min(y.position, Math.max(0, track.size - tall));
+    const top = Math.min(y.position, Math.max(0, track.size - high));
     const left = Math.min(x.position, reach);
     const wanted = (goal.current = {
-      blocks: nextGoal(blocks, goal.current.blocks, top, tall, blocksDrawn, y.speed, spareRows),
+      blocks: nextGoal(blocks, goal.current.blocks, top, high, blocksDrawn, y.speed, spareRows),
       columns: nextGoal(middle.track, goal.current.columns, left, wide, columnsDrawn, x.speed, spareColumns),
     });
     const rush = Math.abs(y.speed) > RUSH;
     const visible = spanOf(middle.track, left, wide);
     const inRow = (rush ? visible.end - visible.first : columnsDrawn) + start.track.count + end.track.count;
-    const seen = spanOf(blocks, top, tall);
+    const seen = spanOf(blocks, top, high);
     // Fast enough to keep up: a slow phone sends fewer events with longer ways between them.
     const passed = Math.abs(top - lastTop.current) / (rowHeight * BLOCK);
     lastTop.current = top;
     const old = drawn.current.blocks;
-    const next = stepTo(old.end > blocks.count ? NONE : old, wanted.blocks, seen, cells && Math.ceil(Math.max(1, cells / Math.max(1, inRow * BLOCK), passed * 1.5)), y.speed < 0);
+    const next = stepTo(old.end > blocks.count ? NONE : old, wanted.blocks, seen, cells && Math.ceil(Math.max(1, cells / Math.max(1, inRow * BLOCK), passed * 1.5)), y.speed < 0, blocksDrawn);
     const across = stepTo(drawn.current.columns.end > middle.track.count ? NONE : drawn.current.columns, wanted.columns, visible, cells && 1, x.speed < 0);
     let changed = !same(next, drawn.current.blocks) || !same(across, drawn.current.columns);
     drawn.current = { blocks: next, columns: across };
@@ -253,8 +330,8 @@ export function Table<Row>(
   const asked = useRef(-1);
   const [ending, setEnding] = useState<'idle' | 'busy' | 'failed'>('idle');
   const askMore = () => {
-    if (!onEndReached || !tall || !rowCount || loading || error) return;
-    if (asked.current === rowCount || track.size - y.position - tall > tall * 1.5) return;
+    if (!onEndReached || !high || !rowCount || loading || error) return;
+    if (asked.current === rowCount || track.size - y.position - high > high * 1.5) return;
     asked.current = rowCount;
     const answer = onEndReached();
     if (!answer || typeof answer.then !== 'function') return;
@@ -266,8 +343,33 @@ export function Table<Row>(
     alive.current = true;
     return () => void (alive.current = false);
   }, []);
-  const latest = useRef({ more, onScroll, reach, wide, askMore });
-  latest.current = { more, onScroll, reach, wide, askMore };
+  /** Where the rows have to be moved to, so that those on the screen stay in their place. */
+  const jump = useRef<number>();
+  /** Gives lines the heights they turned out to have. */
+  const settle = (found: readonly (readonly [number, number])[]) => {
+    if (!heights || !found.length) return;
+    const seen = track.at(y.position);
+    let by = 0;
+    let changed = false;
+    for (const [line, height] of found) {
+      const above = line < seen;
+      // Moving the rows now would stop the fling. When it is over they get their height, and nothing on the screen moves.
+      if (above && !calm.current) {
+        late.current.set(line, height);
+        continue;
+      }
+      late.current.delete(line);
+      const old = heights.sizeOf(line);
+      if (!heights.set(line, height)) continue;
+      changed = true;
+      if (above) by += heights.sizeOf(line) - old;
+    }
+    if (!changed) return;
+    if (by) jump.current = y.position = Math.max(0, y.position + by);
+    setTaller((count) => count + 1);
+  };
+  const latest = useRef({ more, onScroll, reach, wide, askMore, settle });
+  latest.current = { more, onScroll, reach, wide, askMore, settle };
   useEffect(() => latest.current.askMore());
 
   const draw = useCallback(() => {
@@ -285,6 +387,7 @@ export function Table<Row>(
       x.speed = y.speed = 0;
       calm.current = true;
       goal.current = { blocks: NONE, columns: NONE };
+      latest.current.settle([...late.current]);
       draw();
     }, STILL);
   }, [draw, x, y]);
@@ -303,7 +406,7 @@ export function Table<Row>(
   );
   // Behind the rows, and seen where a fast fling is ahead of them.
   const linesMove = useMemo(() => ({ transform: [{ translateY: Animated.multiply(Animated.modulo(sunk, rowHeight), -1) }] }), [rowHeight, sunk]);
-  const lines = Math.min(rowCount, Math.ceil(tall / rowHeight) + 1);
+  const behind = track.even ? Math.min(lines.count, Math.ceil(high / rowHeight) + 1) : 0;
 
   const shift = useRef(new Animated.Value(0)).current;
   const scrolledSideways = useMemo(
@@ -346,12 +449,18 @@ export function Table<Row>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reach, rtl, shift, wide, x]);
 
+  useLayoutEffect(() => {
+    if (jump.current === undefined) return;
+    down.current?.scrollTo({ y: jump.current, animated: false });
+    jump.current = undefined;
+  }, [taller]);
+
   useImperativeHandle(handle, () => ({
     openColumns: openMenu,
     scrollToRow(index, animated = true) {
-      const top = track.offset(Math.max(0, Math.min(track.count - 1, index)));
-      const to = Math.max(0, Math.min(top, track.size - tall));
-      down.current?.scrollTo({ y: to, animated: animated && Math.abs(to - y.position) <= tall * NEARBY });
+      const top = topOf(Math.max(0, Math.min(rowCount - 1, index)));
+      const to = Math.max(0, Math.min(top, track.size - high));
+      down.current?.scrollTo({ y: to, animated: animated && Math.abs(to - y.position) <= high * NEARBY });
     },
     scrollToColumn(id, animated = true) {
       const index = middle.items.findIndex(({ column }) => column.id === id);
@@ -362,32 +471,94 @@ export function Table<Row>(
   }));
 
   // Another order or other rows begin at the top.
-  const { sort, filters, search } = grid;
-  const before = useRef({ sort, filters, search });
+  const { sort, filters, search, groupBy } = grid;
+  const before = useRef({ sort, filters, search, groupBy });
   useEffect(() => {
     const old = before.current;
-    before.current = { sort, filters, search };
-    if (old.sort === sort && old.filters === filters && old.search === search) return;
+    before.current = { sort, filters, search, groupBy };
+    if (old.sort === sort && old.filters === filters && old.search === search && old.groupBy === groupBy) return;
     asked.current = -1;
     down.current?.scrollTo({ y: 0, animated: false });
-  }, [sort, filters, search]);
-  const said = useRef(rowCount);
+  }, [sort, filters, search, groupBy]);
+  // Opening a group finds nothing new.
+  const found = useMemo(() => (reader ? allRows()?.length ?? rowCount : undefined), [allRows, reader, rowCount]);
+  const said = useRef(found);
   useEffect(() => {
-    if (reader && said.current !== rowCount) AccessibilityInfo.announceForAccessibility?.(fillCount(labels.rowsFound, rowCount));
-    said.current = rowCount;
-  }, [labels, reader, rowCount]);
+    if (found !== undefined && said.current !== undefined && said.current !== found) AccessibilityInfo.announceForAccessibility?.(fillCount(labels.rowsFound, found));
+    said.current = found;
+  }, [found, labels]);
 
   const { blocks: shown, columns: across } = drawn.current;
+  const drawnLines = { first: shown.first * BLOCK, end: Math.min(shown.end * BLOCK, lines.count) };
+  /** The rows in some blocks. */
+  const rowsIn = ({ first, end }: Span): Span => {
+    const last = Math.min(end * BLOCK, lines.count);
+    if (lines.plain || last <= first * BLOCK) return { first: first * BLOCK, end: Math.max(first * BLOCK, last) };
+    const from = lines.rowNear(first * BLOCK);
+    // The nearest row may already be below the last line.
+    const to = lines.rowNear(last - 1);
+    return { first: Math.max(0, from), end: to < 0 ? 0 : lines.lineOf(to) < last ? to + 1 : to };
+  };
   // The rest of the goal follows frame by frame.
-  const missing = !same(shown, goal.current.blocks) || !same(across, goal.current.columns) || (stale.current && calm.current);
+  const missing = !covers(shown, goal.current.blocks) || !same(across, goal.current.columns) || (stale.current && calm.current);
   useEffect(() => {
     if (!missing) return undefined;
     const frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   });
   useLayoutEffect(() => {
-    onDraw?.({ rows: { first: shown.first * BLOCK, end: Math.min(shown.end * BLOCK, rowCount) }, columns: across });
-  }, [onDraw, shown, across, rowCount]);
+    onDraw?.({ rows: rowsIn(shown), columns: across });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onDraw, shown, across, rowCount, lines]);
+
+  // Long texts near the screen are measured, those on it first.
+  const measurer = useRef<MeasurerHandle<Row>>(null);
+  const onMeasured = (rows: readonly Measured<Row>[]) => {
+    const found: [number, number][] = [];
+    for (const one of rows) {
+      const height = Math.max(rowHeight, Math.ceil(one.height) + 1);
+      known.rows.set(one.key, { ...one, height });
+      if (one.index < rowCount && grid.keyAt(one.index) === one.key) found.push([lines.lineOf(one.index), height]);
+    }
+    settle(found);
+    // The next ones, also when these changed nothing.
+    if (found.length) redraw((count) => count + 1);
+  };
+  const wrapped = useRef({ onMeasured });
+  wrapped.current = { onMeasured };
+  useEffect(() => {
+    if (!long.length || !size.width) return;
+    const { first, end: last } = rowsIn(shown);
+    const seen = lines.rowNear(track.at(y.position));
+    const asked: Asked<Row>[] = [];
+    const short: Measured<Row>[] = [];
+    // From the top of the screen down, then what is above it.
+    for (let step = 0; step < last - first && asked.length < MEASURED; step++) {
+      const index = seen + step < last ? seen + step : last - 1 - step;
+      if (index < first || index >= last) continue;
+      const row = rowAt(index);
+      const key = grid.keyAt(index);
+      if (row === undefined || key === undefined) continue;
+      const old = known.rows.get(key);
+      if (old && old.row === row && old.by === longBy) continue;
+      // No letter is wider than this: such a text surely fits one line.
+      const fits = long.every(({ column, width }) => { if (column.source.renderCell) return false; const text = column.text(row); return !text.includes('\n') && text.length * look.fontSize * fontScale * 1.2 + 21 < width; });
+      if (fits) short.push({ key, row, index, by: longBy, height: 0 });
+      else asked.push({ key, row, index });
+    }
+    if (short.length) return wrapped.current.onMeasured(short);
+    measurer.current?.ask(asked, longBy);
+  });
+  const onDetail = useCallback((key: RowKey, height: number) => detailed.current(key, height), []);
+  const detailed = useRef((_key: RowKey, _height: number) => {});
+  detailed.current = (key, height) => {
+    if (known.details.get(key) === height) return;
+    known.details.set(key, height);
+    for (let line = drawnLines.first; line < drawnLines.end; line++) if (lines.kindAt(line) === 'detail' && grid.keyAt(lines.refAt(line)) === key) settle([[line, height]]);
+  };
+  const toggles = useRef({ toggle: grid.toggleGroup, select: grid.toggleGroupRows });
+  toggles.current = { toggle: grid.toggleGroup, select: grid.toggleGroupRows };
+  const onGroup = useMemo(() => ({ toggle: (id: string) => toggles.current.toggle(id), select: (id: string) => toggles.current.select(id) }), []);
 
   // Presses. The handlers stay the same objects, so nothing is drawn again for them.
   const [pressed, setPressed] = useState(-1);
@@ -396,7 +567,11 @@ export function Table<Row>(
   const view = useRef<View>(null);
   const locate = useCallback(() => view.current?.measure((_x, _y, _width, _height, left, top) => void (origin.current = { x: left ?? 0, y: top ?? 0 })), []);
   /** The column at a distance from the left side of the grid. */
-  const columnAt = (left: number): string | undefined => {
+  const columnAt = (left: number, row?: number): string | undefined => {
+    const id = columnUnder(left);
+    return id === undefined || row === undefined ? id : coverOf(row, id)?.id ?? id;
+  };
+  const columnUnder = (left: number): string | undefined => {
     const [one, other] = rtl ? [end, start] : [start, end];
     const across = rtl ? reach - Math.min(x.position, reach) : Math.min(x.position, reach);
     const [layer, inner] = left < one.track.size ? [one, left] : left >= size.width - other.track.size && other.track.size ? [other, left - size.width + other.track.size] : [middle, left - one.track.size + across];
@@ -404,6 +579,19 @@ export function Table<Row>(
     const found = layer.items.find((each) => inner >= each.left && inner < each.left + each.width);
     // Beside the last one: the nearest.
     return (found ?? layer.items.reduce((near, each) => (Math.abs(each.left + each.width / 2 - inner) < Math.abs(near.left + near.width / 2 - inner) ? each : near))).column.id;
+  };
+  /** The cell of several columns that lies over a cell, if any. */
+  const coverOf = (index: number, id: string): { id: string; left: number; width: number } | undefined => {
+    const row = rowAt(index);
+    const layer = [start, middle, end].find(({ items }) => items.some(({ column }) => column.id === id));
+    if (row === undefined || !layer || !layer.items.some(({ column }) => column.source.span)) return undefined;
+    const at = layer.items.findIndex(({ column }) => column.id === id);
+    for (let from = 0; from <= at; from++) {
+      const last = lastOf(layer, from, row);
+      if (last < at || last === from) continue;
+      return { id: layer.items[from].column.id, ...stretch(layer, from, last) };
+    }
+    return undefined;
   };
   const inRange = (index: number, column: string) => {
     const { range } = cells;
@@ -422,7 +610,7 @@ export function Table<Row>(
   const press = (index: number, column?: string) => {
     const row = rowAt(index);
     if (row === undefined) return;
-    if (cells.on && column && column !== CHECK) pick(index, column);
+    if (cells.on && column && !isOwn(column)) pick(index, column);
     if (selection === 'single' || (selection === 'multiple' && !onRowPress && !cells.on)) grid.toggleRow(index);
     onRowPress?.(row, index);
   };
@@ -430,7 +618,7 @@ export function Table<Row>(
     const row = rowAt(index);
     if (row === undefined) return;
     if (onRowLongPress) return onRowLongPress(row, index);
-    if (!cells.on || !column || column === CHECK) return;
+    if (!cells.on || !column || isOwn(column)) return;
     cells.commit(undefined, true);
     if (!inRange(index, column)) cells.select({ row: index, column });
     openCells();
@@ -449,8 +637,9 @@ export function Table<Row>(
     later.current = undefined;
     run?.();
   });
-  const doing = useRef({ press, pick, hold, act, columnAt, check: grid.toggleRow, holds: false, cells: false });
-  doing.current = { press, pick, hold, act, columnAt, check: grid.toggleRow, holds: !!onRowLongPress || cells.on, cells: cells.on };
+  const toggleGroupAt = (index: number) => { const group = grid.groups[index]; if (group) grid.toggleGroup(group.id); };
+  const doing = useRef({ press, pick, hold, act, columnAt, check: grid.toggleRow, branch: grid.toggleBranch, detail: grid.toggleDetail, group: toggleGroupAt, holds: false, cells: false });
+  doing.current = { press, pick, hold, act, columnAt, check: grid.toggleRow, branch: grid.toggleBranch, detail: grid.toggleDetail, group: toggleGroupAt, holds: !!onRowLongPress || cells.on, cells: cells.on };
   const touch = useMemo<Touch & { end: () => void }>(() => {
     let look: ReturnType<typeof setTimeout> | undefined;
     let held: ReturnType<typeof setTimeout> | undefined;
@@ -462,7 +651,7 @@ export function Table<Row>(
       clearTimeout(held);
       setPressed(-1);
     };
-    const spot = (left: number) => (doing.current.cells ? doing.current.columnAt(left - origin.current.x) : undefined);
+    const spot = (left: number, index: number) => (doing.current.cells ? doing.current.columnAt(left - origin.current.x, index) : undefined);
     const near = (left: number, top: number) => Math.abs(left - from.x) + Math.abs(top - from.y) <= SLIP;
     return {
       touch(left, top) {
@@ -485,7 +674,7 @@ export function Table<Row>(
         };
         const holding = () => {
           cancel();
-          doing.current.hold(index, spot(left));
+          doing.current.hold(index, spot(left, index));
         };
         held = setTimeout(wait, HOLD);
       },
@@ -496,11 +685,14 @@ export function Table<Row>(
         // A quick swipe where nothing can scroll may end without a single move.
         const real = open && near(left, top);
         cancel();
-        if (real) doing.current.press(index, spot(left));
+        if (real) doing.current.press(index, spot(left, index));
       },
       cancel,
       act: (index, column, name) => doing.current.act(index, column, name),
       check: (index) => doing.current.check(index),
+      branch: (index) => doing.current.branch(index),
+      detail: (index) => doing.current.detail(index),
+      group: (index) => doing.current.group(index),
       end() {
         clearTimeout(look);
         clearTimeout(held);
@@ -508,7 +700,7 @@ export function Table<Row>(
     };
   }, [locate]);
   useEffect(() => touch.end, [touch]);
-  const touched = selection !== 'none' || !!onRowPress || !!onRowLongPress || cells.on;
+  const touched = grid.tree || withDetails || selection !== 'none' || !!onRowPress || !!onRowLongPress || cells.on;
 
   // Pulling a corner of the range. Near an edge the grid scrolls on by itself.
   const [held, setHeld] = useState<CellRange | null>(null);
@@ -522,10 +714,10 @@ export function Table<Row>(
       return { fixed, own };
     },
     to(fixed: { row: number; column: string }, left: number, top: number) {
-      const row = Math.max(0, Math.min(rowCount - 1, Math.floor((Math.max(0, Math.min(tall - covered - 1, top - headerHeight)) + y.position) / rowHeight)));
-      const column = columnAt(Math.max(0, Math.min(size.width - 1, left)));
+      const row = Math.max(0, lines.rowNear(track.at(Math.max(0, Math.min(high - covered - 1, top - headerHeight)) + y.position)));
+      const column = columnAt(Math.max(0, Math.min(size.width - 1, left)), row);
       const { range } = cells;
-      if (!column || column === CHECK || !range) return;
+      if (!column || isOwn(column) || !range) return;
       const at = [grid.columns.findIndex(({ id }) => id === fixed.column), grid.columns.findIndex(({ id }) => id === column)];
       const same = range.top === Math.min(row, fixed.row) && range.bottom === Math.max(row, fixed.row) && range.left === Math.min(...at) && range.right === Math.max(...at);
       if (!same) cells.selectQuietly(fixed, { row, column });
@@ -535,10 +727,10 @@ export function Table<Row>(
       const push = (at: number, low: number, high: number) => (at < low + EDGE ? -1 : at > high - EDGE ? 1 : 0) * Math.min(1, (at < low + EDGE ? low + EDGE - at : at - high + EDGE) / EDGE) * 0.8;
       const [one] = rtl ? [end] : [start];
       const across = push(left, one.track.size, one.track.size + wide);
-      return { x: reach ? (rtl ? -across : across) : 0, y: push(top - headerHeight, 0, tall - covered) };
+      return { x: reach ? (rtl ? -across : across) : 0, y: push(top - headerHeight, 0, high - covered) };
     },
     scroll(by: { x: number; y: number }) {
-      const top = Math.max(0, Math.min(y.position + by.y, Math.max(0, track.size - tall + covered)));
+      const top = Math.max(0, Math.min(y.position + by.y, Math.max(0, track.size - high + covered)));
       const from = Math.max(0, Math.min(x.position + by.x, reach));
       if (by.y && top !== y.position) down.current?.scrollTo({ y: top, animated: false });
       if (by.x && from !== x.position) sideways.current?.scrollTo({ x: rtl ? reach - from : from, animated: false });
@@ -548,7 +740,7 @@ export function Table<Row>(
       const found = place(column);
       if (!found) return undefined;
       const { edge: side, grip, placed } = found;
-      return { x: (grip === 'right' ? side - placed.width : side) + placed.width / 2, y: headerHeight + (row + 0.5) * rowHeight - y.position };
+      return { x: (grip === 'right' ? side - placed.width : side) + placed.width / 2, y: headerHeight + topOf(row) + tallnessOf(row) / 2 - y.position };
     },
     end: () => setHeld(null),
   };
@@ -608,7 +800,9 @@ export function Table<Row>(
   const byKey = selected.size > 0;
   const marksAt = (block: number) => {
     let marks = '';
-    for (let index = block * BLOCK; index < Math.min((block + 1) * BLOCK, rowCount); index++) {
+    for (let line = block * BLOCK; line < Math.min((block + 1) * BLOCK, lines.count); line++) {
+      if (lines.kindAt(line) !== 'row') { marks += '-'; continue; }
+      const index = lines.refAt(line);
       const key = byKey ? grid.keyAt(index) : undefined;
       const mark: Mark = key !== undefined && selected.has(key) ? 's' : index === pressed ? 'p' : '-';
       marks += mark;
@@ -659,11 +853,13 @@ export function Table<Row>(
   const { reveal } = cells;
   const bring = useRef((_moving: boolean) => {});
   bring.current = (moving) => {
-    if (!reveal || !tall) return;
-    const top = track.offset(reveal.row);
-    const free = tall - under;
-    const to = top < y.position ? top : top + rowHeight > y.position + free ? top + rowHeight - free : y.position;
-    if (to !== y.position) down.current?.scrollTo({ y: Math.max(0, to), animated: moving && Math.abs(to - y.position) <= tall });
+    if (!reveal || !high) return;
+    const top = topOf(reveal.row);
+    // Of a row taller than the screen, its beginning.
+    const tallness = Math.min(tallnessOf(reveal.row), high - under);
+    const free = high - under;
+    const to = top < y.position ? top : top + tallness > y.position + free ? top + tallness - free : y.position;
+    if (to !== y.position) down.current?.scrollTo({ y: Math.max(0, to), animated: moving && Math.abs(to - y.position) <= high });
     const index = middle.items.findIndex(({ column }) => column.id === reveal.column);
     if (index < 0) return;
     const from = middle.track.offset(index);
@@ -743,23 +939,64 @@ export function Table<Row>(
   // Said by a screen reader only: without one, more rows draw nothing again.
   const counted = reader ? rowCount : 0;
   const withMenu = cells.on;
+  const { tree, branchAt, isDetailOpen, hasDetail: canOpen, groups, groupText } = grid;
   const share = useMemo(() => {
-    const all = { rowAt, height: rowHeight, look, striped, touch: touched ? touch : undefined, reader: reader ? { labels, count: counted, actions: withMenu ? [{ name: 'activate' }, { name: 'menu', label: labels.cellMenu }] : [{ name: 'activate' }] } : undefined, selectLabel: labels.selectRow, nameOf };
+    const all = { rowAt, height: rowHeight, look, striped, touch: touched || groups.length ? touch : undefined, reader: reader ? { labels, count: counted, actions: withMenu ? [{ name: 'activate' }, { name: 'menu', label: labels.cellMenu }] : [{ name: 'activate' }] } : undefined, selectLabel: labels.selectRow, openLabel: labels.openRow, closeLabel: labels.closeRow, nameOf,
+      kindAt: lines.kindAt, refAt: lines.refAt, tall, paintRow: painters?.row, branchAt: tree ? branchAt : undefined, detailAt: withDetails ? (index: number) => (canOpen(index) ? isDetailOpen(index) : undefined) : undefined, groupText: (index: number, id: string) => groupText(groups[index]?.id, id) };
     const of = (layer: Layer<Row>, most: number): RowShare<Row> => ({ ...all, layer, most });
     return { start: of(start, start.track.count), middle: of(middle, columnsDrawn), end: of(end, end.track.count) };
-  }, [columnsDrawn, end, labels, look, middle, nameOf, reader, counted, rowAt, rowHeight, start, striped, touch, touched, withMenu]);
+  }, [columnsDrawn, end, labels, look, middle, nameOf, reader, counted, rowAt, rowHeight, start, striped, touch, touched, withMenu, lines, tall, painters, tree, branchAt, withDetails, canOpen, isDetailOpen, groups, groupText]);
 
-  const drawnRows = { first: shown.first * BLOCK, end: Math.min(shown.end * BLOCK, rowCount) };
+  const drawnRows = rowsIn(shown);
+  const topAt = (block: number) => blocks.offset(block);
+  const heightsAt = track.even ? undefined : (block: number) => Array.from({ length: Math.min(BLOCK, lines.count - block * BLOCK) }, (_, at) => track.itemSize(block * BLOCK + at)).join(' ');
+  /** Cells drawn as one, among the rows that are drawn. */
+  const tilesOf = (layer: Layer<Row>): Tile<Row>[] => {
+    const tiles: Tile<Row>[] = [];
+    layer.items.forEach((placed, at) => {
+      const { column, left, width } = placed;
+      const { span, mergeRows } = column.source;
+      if (!span && !mergeRows) return;
+      if (span) {
+        for (let index = drawnRows.first; index < drawnRows.end; index++) {
+          const row = rowAt(index);
+          if (row === undefined) continue;
+          const last = lastOf(layer, at, row);
+          if (last === at) continue;
+          const key = byKey ? grid.keyAt(index) : undefined;
+          const color = key !== undefined && selected.has(key) ? colors.selected : index === pressed ? colors.pressed : painters?.row?.(row)?.style.backgroundColor ?? (striped && index % 2 ? colors.stripe : colors.background);
+          const { left: from, width: wide$ } = stretch(layer, at, last);
+          tiles.push({ key: `${column.id}/${index % (blocksDrawn * BLOCK)}`, placed, left: from, width: wide$, top: topOf(index), height: tallnessOf(index), row, index, rowHeight: tallnessOf(index), color });
+        }
+        return;
+      }
+      const alike = (above: Row, below: Row) => { if (typeof mergeRows === 'function') return mergeRows(above, below); const text = column.text(above); return text !== '' && text === column.text(below); };
+      let first = drawnRows.first;
+      for (let index = first + 1; index <= drawnRows.end; index++) {
+        const [above, below] = [rowAt(index - 1), index < drawnRows.end ? rowAt(index) : undefined];
+        if (above !== undefined && below !== undefined && lines.lineOf(index) === lines.lineOf(index - 1) + 1 && alike(above, below)) continue;
+        if (index - first > 1) {
+          const row = rowAt(first)!;
+          tiles.push({ key: `${column.id}/${grid.keyAt(first)}`, placed, left, width, top: topOf(first), height: bottomOf(index - 1) - topOf(first), row, index: first, rowHeight: tallnessOf(first), color: colors.background });
+        }
+        first = index;
+      }
+    });
+    return tiles;
+  };
+  const over = (layer: Layer<Row>) => { const tiles = tilesOf(layer); return tiles.length > 0 && <Tiles tiles={tiles} sunk={sunk} tall={tall} />; };
+  const wideOf = (row: number, id: string) => coverOf(row, id);
   const ranged = (layer: Layer<Row>) =>
-    cells.range && cells.active && !editing && <RangeView layer={layer} columns={grid.columns} range={cells.range} active={cells.active} rows={drawnRows} height={rowHeight} look={look} rtl={rtl} grips={gripActions} held={held} testID={testID} />;
+    cells.range && cells.active && !editing && <RangeView layer={layer} columns={grid.columns} range={cells.range} active={cells.active} rows={drawnRows} topOf={topOf} bottomOf={bottomOf} wideOf={wideOf} look={look} rtl={rtl} grips={gripActions} held={held} testID={testID} />;
   const edge = (side: 'left' | 'right') => <View style={[styles.edge, { backgroundColor: colors.edge }, side === 'left' ? styles.edgeRight : styles.edgeLeft]} />;
   const pinned = (part: 'start' | 'end', side: 'left' | 'right') => {
     const { layer } = share[part];
     if (!layer.track.count) return null;
     return (
       <View style={{ width: layer.track.size, height: track.size }}>
-        <Blocks share={share[part]} blocks={shown} mostBlocks={blocksDrawn} spanAt={() => layer.whole} marksAt={marksAt} />
+        <Blocks share={share[part]} blocks={shown} mostBlocks={blocksDrawn} spanAt={() => layer.whole} marksAt={marksAt} topAt={topAt} heightsAt={heightsAt} />
         <ColumnLines layer={layer} span={layer.whole} height={track.size} color={colors.border} />
+        {over(layer)}
         {edge(side)}
         {ranged(layer)}
       </View>
@@ -819,9 +1056,9 @@ export function Table<Row>(
   const wait = <ActivityIndicator color={colors.primaryText} accessibilityLabel={labels.loading} />;
   const narrowed = !!search || grid.activeFilters > 0;
   let state: ReactNode = null;
-  if (error && !rowCount) state = <>{words((typeof error === 'string' ? error : error.message) || labels.error, colors.dangerText)}{onRetry && button(labels.retry, onRetry)}</>;
-  else if (loading && !rowCount) state = wait;
-  else if (!rowCount) state = narrowed ? <>{words(labels.nothingFound)}{button(labels.clearFilters, grid.clearFilters)}</> : renderEmpty ? renderEmpty() : words(labels.empty);
+  if (error && !lines.count) state = <>{words((typeof error === 'string' ? error : error.message) || labels.error, colors.dangerText)}{onRetry && button(labels.retry, onRetry)}</>;
+  else if (loading && !lines.count) state = wait;
+  else if (!lines.count) state = narrowed ? <>{words(labels.nothingFound)}{button(labels.clearFilters, grid.clearFilters)}</> : renderEmpty ? renderEmpty() : words(labels.empty);
   const more$ = ending === 'busy' || loadingMore ? wait : ending === 'failed' ? (
     <>
       {words(labels.moreFailed, colors.dangerText)}
@@ -837,16 +1074,38 @@ export function Table<Row>(
   const typed = editing && grid.columns.find(({ id }) => id === editing.column);
   if (editing && typed) {
     const layer = [start, middle, end].find(({ items }) => items.some(({ column }) => column.id === typed.id)) ?? middle;
-    const { left, width } = layer.items.find(({ column }) => column.id === typed.id)!;
+    const { left, width, tallText } = layer.items.find(({ column }) => column.id === typed.id)!;
+    const cover = coverOf(editing.row, typed.id);
     const [one, other] = rtl ? [end, start] : [start, end];
     const room = layer === middle ? { left: one.track.size, width: wide } : layer === one ? { left: 0, width: one.track.size } : { left: size.width - other.track.size, width: other.track.size };
     field = (
       <View style={[styles.room, room]}>
         <Animated.View style={[styles.room, { left: 0, width: layer.track.size, height: track.size, transform: layer === middle ? [flows.down, flows.across] : [flows.down] }]}>
-          <Editor cells={cells} editing={editing} column={typed} box={{ left: left - 1, top: editing.row * rowHeight - 1, width: width + 1, height: rowHeight + 1 }} look={look} rtl={rtl} testID={testID} />
+          <Editor cells={cells} editing={editing} column={typed} box={{ left: (cover?.left ?? left) - 1, top: topOf(editing.row) - 1, width: (cover?.width ?? width) + 1, height: tallnessOf(editing.row) + 1 }} lines={typed.source.wrap ? (tallText as { lineHeight: number; paddingTop: number }) : undefined} look={look} rtl={rtl} testID={testID} />
         </Animated.View>
       </View>
     );
+  }
+  // Titles of groups and open details, among the lines that are drawn.
+  const above: ReactNode[] = [];
+  if (!lines.plain && size.width) {
+    const check = start.items.some(({ column }) => column.id === CHECK) ? CHECK_WIDTH : 0;
+    // Not wider than the pinned columns, or it would cover half of a number beside them.
+    const pinned = start.track.size - check;
+    const held = pinned >= 100 ? pinned : Math.min(170 * Math.min(scale, 1.5), size.width * 0.5);
+    for (let line = drawnLines.first; line < drawnLines.end; line++) {
+      const kind = lines.kindAt(line);
+      const index = lines.refAt(line);
+      if (kind === 'group') {
+        const group = groups[index];
+        const title = grid.allColumns.find(({ id }) => id === group.columnId)?.title ?? '';
+        above.push(<GroupTitle key={`g${group.id}`} group={group} title={title} open={grid.isGroupOpen(group.id)} top={track.offset(line)} height={rowHeight} width={held} check={check} selected={check ? grid.groupSelected(group.id) : 'none'} look={look} labels={labels} onToggle={onGroup.toggle} onSelect={onGroup.select} testID={testID && `${testID}-group`} />);
+      } else if (kind === 'detail' && renderDetail) {
+        const row = rowAt(index);
+        const key = grid.keyAt(index);
+        if (row !== undefined && key !== undefined) above.push(<Detail key={`d${key}`} id={key} top={track.offset(line)} width={size.width} height={detailHeight} look={look} onHeight={onDetail} testID={testID && `${testID}-detail`}>{renderDetail(row, index)}</Detail>);
+      }
+    }
   }
   const firstText = grid.columns[0]?.id;
   const totalAt = (id: string) => grid.totalText(id) || (id === firstText ? labels.total : '');
@@ -859,7 +1118,7 @@ export function Table<Row>(
         {size.width > 0 && (
           <View style={styles.empty}>
             <Animated.View style={linesMove}>
-              {Array.from({ length: lines }, (_, index) => (
+              {Array.from({ length: behind }, (_, index) => (
                 <View key={index} style={{ height: rowHeight, borderBottomWidth: 1, borderColor: colors.border }} />
               ))}
             </Animated.View>
@@ -895,12 +1154,14 @@ export function Table<Row>(
                 testID={testID && `${testID}-columns`}
               >
                 <View style={{ width: middle.track.size, height: track.size }}>
-                  <Blocks share={share.middle} blocks={shown} mostBlocks={blocksDrawn} spanAt={(index) => spans.current.get(index) ?? across} marksAt={marksAt} />
+                  <Blocks share={share.middle} blocks={shown} mostBlocks={blocksDrawn} spanAt={(index) => spans.current.get(index) ?? across} marksAt={marksAt} topAt={topAt} heightsAt={heightsAt} />
                   <ColumnLines layer={middle} span={across} height={track.size} color={colors.border} />
+                  {over(middle)}
                   {ranged(middle)}
                 </View>
               </Animated.ScrollView>
               {pinned(last, 'right')}
+              {above}
             </View>
             {more$ && <View style={[styles.more, { backgroundColor: colors.background }]}>{more$}</View>}
           </Animated.ScrollView>
@@ -910,6 +1171,7 @@ export function Table<Row>(
       </View>
       {totalHeight > 0 && band(totalHeight, styles.totals, (layer, span) => <Texts layer={layer} span={span} height={totalHeight - 1} fontScale={fontScale} look={look} textAt={totalAt} />)}
       {cells.on && <NoticeBar cells={cells} look={look} labels={labels} error={editing?.error} bottom={Math.max(totalHeight, editing ? covered : 0)} />}
+      {long.length > 0 && <Measurer key={longBy} ref={measurer} items={long} done={onMeasured} />}
       {pulling && <Animated.View style={[styles.guide, { backgroundColor: colors.primary, transform: [{ translateX: line }] }]} />}
     </View>
   );

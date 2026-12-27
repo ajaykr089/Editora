@@ -162,6 +162,9 @@ test('an Excel file has formats, widths, pinned columns, filters and totals that
   const styleOf = (place) => sides[new RegExp(`r="${place}" s="(\\d+)"`).exec(textIn(mirrored, 'xl/worksheets/sheet1.xml'))[1]];
   assert.deepEqual(['A1', 'A2', 'B1', 'B2', 'D1', 'D2'].map(styleOf), ['right', 'right', 'left', 'left', 'right', 'right']);
   assert.doesNotMatch(bare, /SUBTOTAL|autoFilter/);
+  assert.doesNotMatch(styles, /wrapText/);
+  const long = textIn((await excelFile({ ...source, columns: source.columns.map((column, at) => ({ ...column, wrap: !at })) })).data, 'xl/styles.xml');
+  assert.equal(long.match(/<alignment vertical="top" wrapText="1"\/>/g).length, 1);
   assert.doesNotMatch(textIn((await excelFile({ ...source, rows: [] })).data, 'xl/worksheets/sheet1.xml'), /SUBTOTAL/);
 });
 

@@ -1,6 +1,6 @@
 import { memo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { CHECK, CheckBox, middleOf, sideOf, type Layer, type Placed } from './cells';
+import { CHECK, CheckBox, isOwn, middleOf, sideOf, type Layer, type Placed } from './cells';
 import type { Span } from './geometry';
 import { fill, type DataGridLabels } from './labels';
 import { Arrow, Funnel } from './marks';
@@ -69,6 +69,7 @@ function TitleView<Row>({ placed: { column, left, width }, height, look, rtl, la
       </View>
     );
   }
+  if (isOwn(id)) return null;
   const press = () => (sortable ? actions.press(id) : menu && actions.hold(id));
   const stop = () => clearTimeout(start.current.timer);
   const active = sortable || menu;
@@ -148,7 +149,7 @@ export function Texts<Row>({ layer, span, height, fontScale, look, textAt }: { l
   return (
     <>
       {layer.items.slice(span.first, span.end).map(({ column, left, width, text }) => {
-        const words = column.id === CHECK ? '' : textAt(column.id);
+        const words = isOwn(column.id) ? '' : textAt(column.id);
         return words ? <Text key={column.id} numberOfLines={1} accessibilityLabel={`${column.title}, ${words}`} style={[text, look.bold, { left, width, height, ...middleOf(height, look.fontSize, fontScale) }]}>{words}</Text> : null;
       })}
     </>

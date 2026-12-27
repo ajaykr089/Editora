@@ -103,6 +103,9 @@ function ColumnPage<Row>({ grid, look, column, done }: Shared<Row> & { column: G
           {rule && <Choice look={look} role="radio" label={labels.sortNone} on={false} onPress={() => { grid.setSort(others); done(); }} />}
         </View>
       )}
+      {grid.can.group && source.groupable !== false && (
+        <Choice look={look} role="checkbox" label={labels.groupBy} on={grid.groupBy.includes(id)} onPress={() => { grid.setGroupBy(grid.groupBy.includes(id) ? grid.groupBy.filter((each) => each !== id) : [...grid.groupBy, id]); done(); }} />
+      )}
       {grid.can.filter && source.filterable !== false && <Filter grid={grid} look={look} column={column} done={done} />}
       <Heading look={look}>{labels.pin}</Heading>
       <View accessibilityRole="radiogroup">
@@ -127,7 +130,33 @@ function ColumnPage<Row>({ grid, look, column, done }: Shared<Row> & { column: G
   );
 }
 
-function ListPage<Row>({ grid, look, open }: Shared<Row> & { open: (id: string) => void }) {
+function Views<Row>({ grid, look, done }: Shared<Row> & { done: () => void }) {
+  const { labels, views, currentView } = grid;
+  const { colors, radius } = look;
+  const [name, setName] = useState('');
+  const save = () => {
+    if (!name.trim()) return;
+    grid.saveView(name);
+    setName('');
+  };
+  return (
+    <>
+      <Heading look={look}>{labels.views}</Heading>
+      {views.map((view) => (
+        <View key={view.name} style={styles.row}>
+          <View style={styles.grow}><Choice look={look} role="radio" label={view.name} on={view.name === currentView} onPress={() => { grid.setView(view); done(); }} /></View>
+          <Pressable onPress={() => grid.removeView(view.name)} accessibilityRole="button" accessibilityLabel={fill(labels.removeView, { view: view.name })} style={({ pressed }) => [styles.icon, { borderRadius: radius, backgroundColor: pressed ? colors.fill : undefined }]}>
+            <Cross color={colors.mutedText} size={14} />
+          </Pressable>
+        </View>
+      ))}
+      <Input look={look} label={labels.viewName} value={name} onChange={setName} onSubmitEditing={save} />
+      <Button look={look} label={labels.saveView} disabled={!name.trim()} onPress={save} />
+    </>
+  );
+}
+
+function ListPage<Row>({ grid, look, open, done }: Shared<Row> & { open: (id: string) => void; done: () => void }) {
   const { labels } = grid;
   const { colors } = look;
   return (
@@ -157,6 +186,13 @@ function ListPage<Row>({ grid, look, open }: Shared<Row> & { open: (id: string) 
       })}
       {(grid.activeFilters > 0 || !!grid.search) && <Button look={look} label={labels.clearFilters} onPress={grid.clearFilters} />}
       {Object.keys(grid.layout).length > 0 && <Button look={look} label={labels.resetColumns} onPress={() => grid.setLayout({})} />}
+      {(grid.groups.length > 0 || grid.tree) && (
+        <View style={styles.pair}>
+          <View style={styles.grow}><Button look={look} label={labels.openAll} onPress={() => { grid.expandAll(true); done(); }} /></View>
+          <View style={styles.grow}><Button look={look} label={labels.closeAll} onPress={() => { grid.expandAll(false); done(); }} /></View>
+        </View>
+      )}
+      {grid.can.views && <Views grid={grid} look={look} done={done} />}
     </>
   );
 }
@@ -164,7 +200,7 @@ function ListPage<Row>({ grid, look, open }: Shared<Row> & { open: (id: string) 
 export function Menu<Row>({ grid, look, page, setPage, bottomInset, testID }: Shared<Row> & { page: Page; setPage: (page: Page) => void; bottomInset: number; testID?: string }) {
   const column = page?.id ? grid.allColumns.find(({ id }) => id === page.id) : undefined;
   const close = () => setPage(null);
-  const body = column ? <ColumnPage key={column.id} grid={grid} look={look} column={column} done={close} /> : <ListPage grid={grid} look={look} open={(id) => setPage({ id, back: true })} />;
+  const body = column ? <ColumnPage key={column.id} grid={grid} look={look} column={column} done={close} /> : <ListPage grid={grid} look={look} open={(id) => setPage({ id, back: true })} done={close} />;
   return (
     <Sheet
       look={look}

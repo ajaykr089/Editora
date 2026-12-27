@@ -70,11 +70,13 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
   let rows: readonly Row[];
   if (typeof wanted === 'string') {
     const list: Row[] = [];
-    for (let index = 0; index < source.count; index++) {
-      const row = source.rowAt(index);
+    // Also the rows in closed groups: closing one is no filter.
+    const all = source.allRows();
+    for (let index = 0; index < (all ? all.length : source.count); index++) {
+      const row = all ? all[index].row : source.rowAt(index);
       // A file that lacks rows and does not say so is worse than none.
       if (row === undefined) throw new GridFileError(NOT_LOADED, 'not-loaded');
-      if (wanted === 'shown' || source.selected.has(source.keyAt(index)!)) list.push(row);
+      if (wanted === 'shown' || source.selected.has(all ? all[index].key : source.keyAt(index)!)) list.push(row);
     }
     rows = list;
   } else rows = wanted;

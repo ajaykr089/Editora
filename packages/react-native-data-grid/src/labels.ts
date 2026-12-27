@@ -59,6 +59,19 @@ export interface DataGridLabels {
   cell: string;
   /** `{count}` */
   rowsFound: string;
+  /** `{column}`, `{value}`, `{count}` */
+  group: string;
+  groupBy: string;
+  openAll: string;
+  closeAll: string;
+  /** `{row}` is the row's first text. */
+  openRow: string;
+  closeRow: string;
+  views: string;
+  viewName: string;
+  saveView: string;
+  /** `{view}` */
+  removeView: string;
 
   copy: string;
   cut: string;
@@ -154,6 +167,16 @@ export const LABELS: DataGridLabels = {
   emptyCell: 'empty',
   cell: '{column}: {value}. Row {row} of {count}',
   rowsFound: 'Rows found: {count}',
+  group: '{column}: {value}, rows: {count}',
+  groupBy: 'Group by this column',
+  openAll: 'Open all',
+  closeAll: 'Close all',
+  openRow: 'Open {row}',
+  closeRow: 'Close {row}',
+  views: 'Views',
+  viewName: 'Name of the view',
+  saveView: 'Save',
+  removeView: 'Remove {view}',
 
   copy: 'Copy',
   cut: 'Cut',

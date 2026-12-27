@@ -134,7 +134,7 @@ const DAY = 86400000;
 export const isActive = (filter: ColumnFilter | undefined): filter is ColumnFilter =>
   !!filter && (!!filter.contains?.trim() || !empty(filter.min) || !empty(filter.max) || !!filter.is?.length);
 
-function passes<Row>(column: DataGridColumn<Row>, filter: ColumnFilter, show: Show<Row>): (row: Row) => boolean {
+export function passes<Row>(column: DataGridColumn<Row>, filter: ColumnFilter, show: Show<Row>): (row: Row) => boolean {
   const tests: ((row: Row) => boolean)[] = [];
   if (filter.contains?.trim()) {
     const wanted = plain(filter.contains.trim());

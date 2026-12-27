@@ -2,12 +2,18 @@ import { Fragment, memo } from 'react';
 import { I18nManager, Platform, StyleSheet, Text, View } from 'react-native';
 import { mixedTrack, type Span, type Track } from './geometry';
 import { fill, type DataGridLabels } from './labels';
-import { Tick } from './marks';
+import { Chevron, Tick } from './marks';
+import type { Painters, Painter } from './rules';
+import type { LineKind } from './structure';
 import type { Look } from './theme';
-import type { GridColumn } from './useDataGrid';
+import type { Branch, GridColumn } from './useDataGrid';
 
 /** The column of the checkboxes. */
 export const CHECK = '\u0000check';
+/** The column that opens the details. */
+export const EXPAND = '\u0000expand';
+/** A column of the grid itself. */
+export const isOwn = (id: string) => id === CHECK || id === EXPAND;
 
 export interface Placed<Row> {
   column: GridColumn<Row>;
@@ -18,6 +24,11 @@ export interface Placed<Row> {
   /** One object for all cells of the column: a cell used again for another row has nothing to compare. */
   box: object;
   text: object;
+  /** The text in rows of different heights: it begins at the top of each. */
+  tallText: object;
+  paint?: Painter<Row>;
+  /** Has the arrows of a tree. */
+  tree?: boolean;
 }
 
 export interface Layer<Row> {
@@ -43,7 +54,20 @@ export function middleOf(height: number, fontSize: number, fontScale: number) {
   return { lineHeight: line, paddingTop: Math.max(0, (height - line * fontScale) / 2) };
 }
 
-export function layerOf<Row>(columns: readonly { column: GridColumn<Row>; width: number }[], { rowHeight, fontScale, rtl }: Sizes, look: Look): Layer<Row> {
+/** The same object for the same height. */
+const talls = new Map<number, object>();
+export function tallOf(rowHeight: number): object {
+  let old = talls.get(rowHeight);
+  if (!old) {
+    if (talls.size > 500) talls.clear();
+    talls.set(rowHeight, (old = { height: rowHeight - 1 }));
+  }
+  return old;
+}
+
+export function layerOf<Row>(columns: readonly { column: GridColumn<Row>; width: number }[], { rowHeight, fontScale, rtl }: Sizes, look: Look, painters?: Painters<Row>, tree?: string): Layer<Row> {
+  const line = Math.round(look.fontSize * 1.45);
+  const pad = Math.max(0, (rowHeight - 1 - line * fontScale) / 2);
   const track = mixedTrack(columns.map(({ width }) => width));
   return {
     track,
@@ -51,9 +75,14 @@ export function layerOf<Row>(columns: readonly { column: GridColumn<Row>; width:
     items: columns.map(({ column, width }, index) => {
       const left = rtl ? track.size - track.offset(index) - width : track.offset(index);
       const box = { position: 'absolute', top: 0, overflow: 'hidden', left, width: width - 1, height: rowHeight - 1 };
+      const words = { paddingHorizontal: 10, fontSize: look.fontSize, color: look.colors.text, ...look.font, textAlign: sideOf(column.align, rtl) };
+      const { height: _, ...open } = box;
       return {
         column, left, width, box,
-        text: { ...box, paddingHorizontal: 10, fontSize: look.fontSize, color: look.colors.text, ...look.font, ...middleOf(rowHeight - 1, look.fontSize, fontScale), textAlign: sideOf(column.align, rtl) },
+        text: { ...box, ...words, ...middleOf(rowHeight - 1, look.fontSize, fontScale) },
+        tallText: { ...open, ...words, lineHeight: line, paddingTop: pad, paddingBottom: pad, textAlignVertical: 'top', includeFontPadding: false },
+        paint: painters?.cell(column.id),
+        tree: column.id === tree,
       };
     }),
   };
@@ -72,6 +101,12 @@ export interface Touch {
   near: (x: number, y: number) => boolean;
   cancel: () => void;
   check: (index: number) => void;
+  /** Opens or closes the rows below a row, */
+  branch: (index: number) => void;
+  /** its detail, */
+  detail: (index: number) => void;
+  /** or a group, by its place. */
+  group: (index: number) => void;
 }
 
 /** The state of a row, one letter each: a block is drawn again when its letters change. */
@@ -82,13 +117,25 @@ export interface RowShare<Row> {
   /** The most columns a row ever has. */
   most: number;
   rowAt: (index: number) => Row | undefined;
+  kindAt: (line: number) => LineKind;
+  refAt: (line: number) => number;
+  /** Of most rows. */
   height: number;
+  /** Rows have different heights. */
+  tall: boolean;
+  paintRow?: Painter<Row>;
+  branchAt?: (index: number) => Branch | undefined;
+  /** For the button of the details: open, closed, or no detail. */
+  detailAt?: (index: number) => boolean | undefined;
+  groupText: (group: number, columnId: string) => string;
   look: Look;
   striped: boolean;
   touch?: Touch;
   /** Only while a screen reader is on: writing a sentence for every cell takes time. */
   reader?: { labels: DataGridLabels; count: number; actions: object[] };
   selectLabel: string;
+  openLabel: string;
+  closeLabel: string;
   nameOf: (row: Row) => string;
 }
 
@@ -99,17 +146,32 @@ interface CellProps<Row> {
   index?: number;
   look: Look;
   selected: boolean;
-  share: Pick<RowShare<Row>, 'reader' | 'touch' | 'selectLabel' | 'nameOf'>;
+  /** Only in rows that differ from the others. */
+  height?: number;
+  /** What a rule for the whole row says about texts. */
+  tone?: object;
+  /** Rows below it, or its detail, can be seen. */
+  open?: boolean;
+  depth?: number;
+  share: Pick<RowShare<Row>, 'reader' | 'touch' | 'selectLabel' | 'openLabel' | 'closeLabel' | 'nameOf'>;
 }
 
 const activate = [{ name: 'activate' }];
 
-function CellView<Row>({ placed: { column, box, text }, row, index = 0, look, selected, share: { reader, touch, selectLabel, nameOf } }: CellProps<Row>) {
+/** Points a row is moved in for each step down the tree, and that its arrow takes. */
+const STEP = 14;
+const ARROW = 30;
+
+function CellView<Row>({ placed: { column, box: usual, text: line, tallText, width, paint, tree }, row, index = 0, look, selected, height, tone, open, depth, share: { reader, touch, selectLabel, openLabel, closeLabel, nameOf } }: CellProps<Row>) {
+  const box = height === undefined ? usual : [usual, tallOf(height)];
+  const text = height === undefined ? line : [tallText, tallOf(height)];
+  /** As tall as a row of one line, so that a sign is beside the first line of its row. */
+  const firstLine = [styles.firstLine, { height: (usual as { height: number }).height }];
   if (row === undefined) return <View style={[box, styles.waiting]}><View style={[styles.bar, { backgroundColor: look.colors.waiting }]} /></View>;
   if (column.id === CHECK) {
     return (
       <View
-        style={[box, styles.center]}
+        style={box}
         accessible
         accessibilityRole="checkbox"
         accessibilityState={{ checked: selected }}
@@ -120,7 +182,23 @@ function CellView<Row>({ placed: { column, box, text }, row, index = 0, look, se
         onResponderGrant={({ nativeEvent: { pageX, pageY } }: TouchEvent) => touch?.touch(pageX, pageY)}
         onResponderRelease={({ nativeEvent: { pageX, pageY } }: TouchEvent) => touch?.near(pageX, pageY) && touch.check(index)}
       >
-        <CheckBox look={look} on={selected} />
+        <View style={firstLine}><CheckBox look={look} on={selected} /></View>
+      </View>
+    );
+  }
+  const rtl = I18nManager.isRTL;
+  const arrow = <View style={open && styles.open}><Chevron color={look.colors.mutedText} left={rtl && !open} size={14} /></View>;
+  /** Takes the finger instead of the row. */
+  const button = (run?: (index: number) => void) => ({
+    onStartShouldSetResponder: yes,
+    onResponderGrant: ({ nativeEvent: { pageX, pageY } }: TouchEvent) => touch?.touch(pageX, pageY),
+    onResponderRelease: ({ nativeEvent: { pageX, pageY } }: TouchEvent) => { if (touch?.near(pageX, pageY)) run?.(index); },
+  });
+  if (column.id === EXPAND) {
+    if (open === undefined) return null;
+    return (
+      <View style={box} accessible accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={fill(open ? closeLabel : openLabel, { row: nameOf(row) })} accessibilityActions={activate} onAccessibilityAction={() => touch?.detail(index)} {...button(touch?.detail)}>
+        <View style={firstLine}>{arrow}</View>
       </View>
     );
   }
@@ -128,19 +206,34 @@ function CellView<Row>({ placed: { column, box, text }, row, index = 0, look, se
   const words = () => column.text(row);
   const said = reader && {
     accessible: true,
-    accessibilityState: { selected },
+    accessibilityState: { selected, ...(open !== undefined && { expanded: open }) },
     accessibilityLabel: fill(reader.labels.cell, { column: column.title, value: words() || reader.labels.emptyCell, row: index + 1, count: reader.count }),
-    ...(touch && { accessibilityActions: reader.actions, onAccessibilityAction: ({ nativeEvent }: { nativeEvent: { actionName: string } }) => touch.act(index, column.id, nativeEvent.actionName) }),
+    ...(touch && {
+      accessibilityActions: open === undefined ? reader.actions : [...reader.actions, { name: 'branch', label: fill(open ? closeLabel : openLabel, { row: nameOf(row) }) }],
+      onAccessibilityAction: ({ nativeEvent }: { nativeEvent: { actionName: string } }) => (nativeEvent.actionName === 'branch' ? touch.branch(index) : touch.act(index, column.id, nativeEvent.actionName)),
+    }),
   };
-  const own = source.cellStyle?.(row);
+  const mine = source.cellStyle?.(row);
+  const painted = paint?.(row);
+  const own = tone || painted ? [tone, painted?.style, mine] : mine;
+  const bar = painted?.bar && <View style={[styles.valueBar, { [rtl ? 'right' : 'left']: 2, width: Math.round((width - 5) * painted.bar.size), backgroundColor: painted.bar.color }]} />;
+  // The arrow is a neighbour of the text: a text cannot have a button in it.
+  const branch = tree && depth !== undefined ? Math.min(depth * STEP, width / 3) : -1;
+  const moved = branch < 0 ? undefined : { [rtl ? 'paddingRight' : 'paddingLeft']: branch + ARROW };
+  const beside = branch < 0 || open === undefined ? null : <View style={[styles.arrow, { [rtl ? 'right' : 'left']: 0, top: 0, width: branch + ARROW, height: '100%', alignItems: rtl ? 'flex-start' : 'flex-end' }]} accessible={false} importantForAccessibility="no-hide-descendants" {...button(touch?.branch)}><View style={[firstLine, styles.arrowSign]}>{arrow}</View></View>;
   // The view is used again for another row, what the app draws in it is not: it may keep state.
   if (source.renderCell) {
     const inner = <Fragment key={index}>{source.renderCell(row, index)}</Fragment>;
     // The grid is laid out from left to right; what the app draws follows the language.
-    return <View style={[box, styles.own, own]} {...(!source.interactive && said)}>{I18nManager.isRTL ? <View style={styles.mirrored}>{inner}</View> : inner}</View>;
+    const least = height === undefined ? undefined : { flex: undefined, minHeight: (usual as { height: number }).height };
+    return <View style={[box, !least && styles.own, own, moved]} {...(!source.interactive && said)}>{bar}{rtl || least ? <View style={[styles.own, rtl && styles.mirrored, least]}>{inner}</View> : inner}{beside}</View>;
   }
   // One text and no view around it: half the native views.
-  return <Text numberOfLines={1} style={own ? [text, own] : text} {...said}>{words()}</Text>;
+  const boxed = !!bar || branch >= 0;
+  const cell = <Text numberOfLines={height === undefined || !source.wrap ? 1 : source.wrap === true ? undefined : source.wrap} style={own || moved || boxed ? [text, own, moved, boxed && styles.inBox] : text} {...said}>{words()}</Text>;
+  if (!boxed) return cell;
+  // Both lie in a box as large as the cell.
+  return <View style={box}>{bar}{cell}{beside}</View>;
 }
 const Cell = memo(CellView) as typeof CellView;
 
@@ -154,7 +247,10 @@ interface RowProps<Row> {
   share: RowShare<Row>;
   /** The columns drawn. */
   span: Span;
-  index: number;
+  line: number;
+  /** From the top of its block. */
+  top: number;
+  height: number;
   mark: Mark;
 }
 
@@ -170,14 +266,36 @@ export const slot = (index: number, most: number) => index % Math.max(1, most);
  */
 export const BLOCK = 4;
 
-function RowView<Row>({ share, span, index, mark }: RowProps<Row>) {
-  const { layer, most, rowAt, height, look, striped, touch, reader } = share;
+function RowView<Row>({ share, span, line, top, height, mark }: RowProps<Row>) {
+  const { layer, most, rowAt, kindAt, refAt, tall, look, striped, touch, reader, paintRow, branchAt, detailAt } = share;
   const { colors } = look;
+  const index = refAt(line);
+  const kind = kindAt(line);
+  if (kind === 'detail') return null;
+  if (kind === 'group') {
+    return (
+      <View
+        style={[styles.row, { top, height, width: layer.track.size, backgroundColor: colors.surface }]}
+        onStartShouldSetResponder={yes}
+        onResponderGrant={({ nativeEvent: { pageX, pageY } }: TouchEvent) => touch?.touch(pageX, pageY)}
+        onResponderRelease={({ nativeEvent: { pageX, pageY } }: TouchEvent) => { if (touch?.near(pageX, pageY)) touch.group(index); }}
+      >
+        {layer.items.slice(span.first, span.end).map(({ column, text }, at) => {
+          const words = isOwn(column.id) ? '' : share.groupText(index, column.id);
+          return words ? <Text key={slot(span.first + at, most)} numberOfLines={1} accessibilityLabel={`${column.title}, ${words}`} style={[text, look.bold]}>{words}</Text> : null;
+        })}
+        <View style={[styles.rowLine, { top: height - 1, backgroundColor: colors.border }]} />
+      </View>
+    );
+  }
   const row = rowAt(index);
-  const backgroundColor = mark === 'p' ? colors.pressed : mark === 's' ? colors.selected : striped && index % 2 ? colors.stripe : undefined;
+  const painted = row === undefined ? undefined : paintRow?.(row)?.style;
+  const { backgroundColor: under, ...tone } = painted ?? {};
+  const branch = row === undefined ? undefined : branchAt?.(index);
+  const backgroundColor = mark === 'p' ? colors.pressed : mark === 's' ? colors.selected : under ? under : striped && index % 2 ? colors.stripe : undefined;
   return (
     <View
-      style={[styles.row, { top: (index % BLOCK) * height, height, width: layer.track.size, backgroundColor }]}
+      style={[styles.row, { top, height, width: layer.track.size, backgroundColor }]}
       {...(touch && row !== undefined && {
         onStartShouldSetResponder: yes,
         onResponderGrant: ({ nativeEvent: { pageX, pageY } }: TouchEvent) => touch.down(index, pageX, pageY),
@@ -191,7 +309,12 @@ function RowView<Row>({ share, span, index, mark }: RowProps<Row>) {
           key={slot(span.first + at, most)}
           placed={placed}
           row={row}
-          index={reader || placed.column.source.renderCell || placed.column.id === CHECK ? index : undefined}
+          index={reader || placed.column.source.renderCell || isOwn(placed.column.id) || (placed.tree && branch) ? index : undefined}
+          height={tall ? height : undefined}
+          // On the color of a selected row the usual text is the one that can be read.
+          tone={painted && mark === '-' ? toneOf(tone) : undefined}
+          open={placed.column.id === EXPAND ? detailAt?.(index) : placed.tree && branch?.parent ? branch.open : undefined}
+          depth={placed.tree ? branch?.depth : undefined}
           look={look}
           selected={mark === 's' && (!!reader || placed.column.id === CHECK)}
           share={share}
@@ -202,6 +325,13 @@ function RowView<Row>({ share, span, index, mark }: RowProps<Row>) {
   );
 }
 const GridRow = memo(RowView) as typeof RowView;
+const tones = new Map<string, object>();
+/** The same object for the same look. */
+function toneOf(tone: object): object {
+  const name = JSON.stringify(tone);
+  if (!tones.has(name)) tones.set(name, tone);
+  return tones.get(name)!;
+}
 interface TouchEvent { nativeEvent: { pageX: number; pageY: number } }
 const yes = () => true;
 
@@ -209,16 +339,21 @@ interface BlockProps<Row> {
   share: RowShare<Row>;
   span: Span;
   block: number;
-  /** One letter for each row. */
+  top: number;
+  /** One letter for each line. */
   marks: string;
+  /** The height of each line, when they differ. */
+  heights?: string;
 }
 
-function BlockView<Row>({ block, share, span, marks }: BlockProps<Row>) {
+function BlockView<Row>({ block, share, span, marks, top, heights }: BlockProps<Row>) {
   const first = block * BLOCK;
+  const sizes = heights ? heights.split(' ').map(Number) : Array.from(marks, () => share.height);
+  const tops = sizes.map((_, at) => sizes.slice(0, at).reduce((sum, size) => sum + size, 0));
   // Kept as a view: React Native drops views that only place others, and every cell would stand beside every other one.
   return (
-    <View collapsable={false} style={[styles.row, { top: first * share.height, height: BLOCK * share.height, width: share.layer.track.size }]}>
-      {Array.from(marks, (mark, at) => <GridRow key={at} share={share} span={span} index={first + at} mark={mark as Mark} />)}
+    <View collapsable={false} style={[styles.row, { top, height: heights ? tops[tops.length - 1] + sizes[sizes.length - 1] : BLOCK * share.height, width: share.layer.track.size }]}>
+      {Array.from(marks, (mark, at) => <GridRow key={at} share={share} span={span} line={first + at} top={tops[at]} height={sizes[at]} mark={mark as Mark} />)}
     </View>
   );
 }
@@ -230,11 +365,13 @@ interface BlocksProps<Row> {
   mostBlocks: number;
   spanAt: (block: number) => Span;
   marksAt: (block: number) => string;
+  topAt: (block: number) => number;
+  heightsAt?: (block: number) => string;
 }
 
-export function Blocks<Row>({ share, blocks, mostBlocks, spanAt, marksAt }: BlocksProps<Row>) {
+export function Blocks<Row>({ share, blocks, mostBlocks, spanAt, marksAt, topAt, heightsAt }: BlocksProps<Row>) {
   const drawn = [];
-  for (let block = blocks.first; block < blocks.end; block++) drawn.push(<Block key={slot(block, mostBlocks)} share={share} span={spanAt(block)} block={block} marks={marksAt(block)} />);
+  for (let block = blocks.first; block < blocks.end; block++) drawn.push(<Block key={slot(block, mostBlocks)} share={share} span={spanAt(block)} block={block} top={topAt(block)} heights={heightsAt?.(block)} marks={marksAt(block)} />);
   return <>{drawn}</>;
 }
 
@@ -255,8 +392,13 @@ const styles = StyleSheet.create({
   columnLine: { position: 'absolute', top: 0, width: 1, pointerEvents: 'none' },
   waiting: { justifyContent: 'center', paddingHorizontal: 10 },
   bar: { height: 10, borderRadius: 5, width: '70%' },
-  center: { alignItems: 'center', justifyContent: 'center' },
   own: { justifyContent: 'center' },
+  inBox: { left: 0 },
+  open: { transform: [{ rotate: '90deg' }] },
+  valueBar: { position: 'absolute', top: 4, bottom: 4, borderRadius: 3 },
+  arrow: { position: 'absolute' },
+  arrowSign: { width: 24 },
+  firstLine: { alignItems: 'center', justifyContent: 'center' },
   mirrored: { flex: 1, justifyContent: 'center', direction: 'rtl' },
   check: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

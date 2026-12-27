@@ -48,7 +48,7 @@ declare module 'react-native' {
   export const StyleSheet: { create<T>(styles: T): T; absoluteFill: object };
   export const Easing: { cubic: unknown; in(easing: unknown): unknown; out(easing: unknown): unknown };
   export namespace Animated {
-    class Value { constructor(value: number); setValue(value: number): void; interpolate(map: { inputRange: number[]; outputRange: number[] }): unknown }
+    class Value { constructor(value: number); setValue(value: number): void; interpolate(map: { inputRange: number[]; outputRange: number[]; extrapolate?: 'clamp' }): unknown }
     function timing(value: Value, config: object): { start(done?: (result: { finished: boolean }) => void): void; stop(): void };
     const View: ComponentType<ViewProps>;
     const ScrollView: ComponentType<ScrollViewProps>;
