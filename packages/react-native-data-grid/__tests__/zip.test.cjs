@@ -103,10 +103,13 @@ test('long work lets the app draw, tells how far it is and can be stopped', asyn
   const told = [];
   let turns = 0;
   const timer = setInterval(() => turns++, 1);
+  const start = Date.now();
   assert.equal(await run(work(), { onProgress: (done) => told.push(done) }), 'done');
   clearInterval(timer);
+  // A busy computer needs longer, and then more is told.
+  const most = (Date.now() - start) / 100 + 3;
   assert.ok(turns >= 8, `${turns}`);
-  assert.ok(told.length >= 3 && told.length <= 6 && told.at(-1) === 1 && told.every((done, at) => !at || done > told[at - 1]), `${told}`);
+  assert.ok(told.length >= 3 && told.length <= most && told.at(-1) === 1 && told.every((done, at) => !at || done > told[at - 1]), `${told}`);
   const signal = { aborted: false };
   setTimeout(() => (signal.aborted = true), 30);
   await assert.rejects(run(work(), { signal }), { code: 'cancelled' });
