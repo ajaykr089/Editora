@@ -1,6 +1,6 @@
 ---
 title: Color Picker
-description: Color value picker with inline and popover modes.
+description: "React color picker and web component from Editora: pick or type a color, shown inline or in a popover."
 sidebar_label: Color Picker
 ---
 

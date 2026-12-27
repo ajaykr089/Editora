@@ -1,6 +1,6 @@
 ---
 title: "Tutorial: build pages from blocks and keep them up to date"
-description: "Copy Editora blocks (sign-up, pricing, FAQ) into a React app, change them, see what changed upstream with editora diff, check copies in CI, and share your own components through a registry."
+description: "Copy Editora blocks such as sign-up, pricing and FAQ into a React app, change them, see what changed upstream, and share your own components."
 sidebar_label: "Pages from blocks"
 sidebar_position: 1
 keywords: [blocks, shadcn, copy components, editora cli, diff, registry, tutorial]

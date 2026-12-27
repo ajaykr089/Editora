@@ -1,7 +1,7 @@
 ---
 title: "Math formulas in a rich text editor (LaTeX and MathML)"
 sidebar_label: Math Plugin
-description: "Write and display mathematical formulas in a web editor: type LaTeX or MathML, see a live preview rendered with KaTeX, insert inline or block equations, and show saved formulas on any page."
+description: "Write math formulas in a web editor: type LaTeX or MathML, see a live KaTeX preview, insert inline or block equations, and show them on any page."
 keywords:
   [
     display mathematical formula,

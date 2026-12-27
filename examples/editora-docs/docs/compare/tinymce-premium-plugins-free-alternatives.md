@@ -1,6 +1,6 @@
 ---
 title: "TinyMCE premium plugins: free alternatives for each (2026)"
-description: "Each of TinyMCE's 36 premium plugins, from Comments and PowerPaste to Export to Word and PDF, with a free MIT equivalent where Editora has one, and the gaps where it doesn't."
+description: "Free alternatives to TinyMCE's 36 premium plugins, from Comments and PowerPaste to Export to Word and PDF, and the gaps where there is none."
 sidebar_label: "TinyMCE premium plugins, free"
 keywords: [tinymce premium plugins, tinymce premium plugins free, tinymce powerpaste alternative, tinymce comments free, tinymce export to word free, tinymce export pdf free, tinymce alternative]
 ---

@@ -1,6 +1,6 @@
 ---
 title: Separator
-description: Visual divider for grouping content and controls.
+description: "React separator and web component from Editora: a divider between groups of content and controls."
 sidebar_label: Separator
 ---
 

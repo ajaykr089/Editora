@@ -1,7 +1,7 @@
 ---
 title: "Undo and redo history for a rich text editor"
 sidebar_label: History Plugin
-description: "Add undo and redo to a JavaScript or React rich text editor: keyboard shortcuts, word-by-word undo steps, separate history per editor, and undo from your own buttons with the Editora History plugin."
+description: "Add undo and redo to a JavaScript or React rich text editor: keyboard shortcuts, word-by-word steps, separate history per editor and your own buttons."
 keywords:
   [
     undo redo rich text editor,

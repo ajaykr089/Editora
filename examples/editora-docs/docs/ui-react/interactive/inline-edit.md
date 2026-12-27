@@ -1,6 +1,6 @@
 ---
 title: Inline Edit
-description: In-place editing control for compact surfaces.
+description: "React inline edit and web component from Editora: change a text in place, without opening a form."
 sidebar_label: Inline Edit
 ---
 

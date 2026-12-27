@@ -121,6 +121,7 @@ const sidebars: SidebarsConfig = {
         "react-native/ui",
         "react-native/sortable",
         "react-native/charts",
+        "react-native/document-preview",
         "react-native/icons",
       ],
     },

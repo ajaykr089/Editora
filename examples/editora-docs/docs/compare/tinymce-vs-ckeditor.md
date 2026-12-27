@@ -2,7 +2,7 @@
 title: "TinyMCE vs CKEditor 5 (2026): license and pricing"
 sidebar_label: TinyMCE vs CKEditor
 sidebar_position: 2
-description: "TinyMCE vs CKEditor 5 in December 2026: both GPL or commercial, how their license keys and 'Powered by' logos work, editor-load pricing compared plan by plan, collaboration features, and setup code."
+description: "TinyMCE vs CKEditor 5 in December 2026: GPL or commercial license, license keys, logos, pricing plan by plan, collaboration features and setup code."
 keywords: [tinymce vs ckeditor, ckeditor vs tinymce, ckeditor 5 vs tinymce, tinymce or ckeditor, ckeditor license key, tinymce license key, wysiwyg editor comparison]
 ---
 

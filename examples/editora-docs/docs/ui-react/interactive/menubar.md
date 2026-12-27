@@ -1,6 +1,6 @@
 ---
 title: Menubar
-description: Top-level application or editor menu bar.
+description: "React menubar and web component from Editora: a top-level menu bar for applications and editors."
 sidebar_label: Menubar
 ---
 
