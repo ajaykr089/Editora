@@ -61,6 +61,7 @@ For iOS and Android apps, with or without Expo:
 - `@editora/react-native-ui`: 24 components with one theme
 - `@editora/react-native-sortable`: drag-and-drop lists, grids, tags and boards
 - `@editora/react-native-charts`: charts, gauges, heat maps and sparklines
+- `@editora/react-native-signature`: signature pad and drawing, with PNG and SVG export
 - `@editora/react-native-icons`: 504 icons
 
 See [React Native](./react-native/overview.md).

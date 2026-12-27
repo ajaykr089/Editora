@@ -180,6 +180,7 @@ Twelve packages for React Native 0.76 or later and Expo, on iOS and Android. The
 - [\`@editora/react-native-ui\`](${docs("react-native/ui")}): 24 components in a \`<UIProvider>\`.
 - [\`@editora/react-native-sortable\`](${docs("react-native/sortable")}): \`<SortableList />\` and \`<SortableBoard />\` are lists, grids, tags and boards that people put in order by hand.
 - [\`@editora/react-native-charts\`](${docs("react-native/charts")}): \`<Chart />\`, \`<Gauge />\`, \`<Heatmap />\`, \`<CalendarHeatmap />\` and \`<Sparkline />\` (needs react-native-svg).
+- [\`@editora/react-native-signature\`](${docs("react-native/signature")}): \`<SignaturePad />\` and \`<Signature />\`, with PNG and SVG export (needs react-native-svg).
 - [\`@editora/react-native-document-preview\`](${docs("react-native/document-preview")}): \`<DocumentPreview source={file} />\` shows PDF, Word, Markdown, HTML, CSV, code, text and pictures, with search and zoom (needs react-native-webview).
 - [\`@editora/react-native-icons\`](${docs("react-native/icons")}): 504 icons, for example \`import { BellIcon } from "@editora/react-native-icons/icons/bell"\` (needs react-native-svg).
 
