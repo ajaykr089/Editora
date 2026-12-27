@@ -7,6 +7,8 @@ export interface Frame {
   min: number;
   max: number;
   values: Map<string, Map<string, number | null>>;
+  /** The second axis, and which series are on it. */
+  end?: { min: number; max: number; keys: ReadonlySet<string> };
   /** Too much to draw many times in a row. */
   isHeavy: boolean;
 }
@@ -33,18 +35,19 @@ function mix(from: Frame | null, to: Frame, part: number): Frame {
   if (part >= 1) return to;
   const between = (a: number, b: number) => a + (b - a) * part;
   const [min, max] = from ? [between(from.min, to.min), between(from.max, to.max)] : [to.min, to.max];
-  const base = Math.max(to.min, Math.min(0, to.max));
+  const base = ({ min: low, max: high }: { min: number; max: number }) => Math.max(low, Math.min(0, high));
+  const end = to.end && (from?.end ? { ...to.end, min: between(from.end.min, to.end.min), max: between(from.end.max, to.end.max) } : to.end);
   const values = new Map<string, Map<string, number | null>>();
   to.values.forEach((places, series) => {
     const before = from?.values.get(series);
     const now = new Map<string, number | null>();
     places.forEach((value, place) => {
-      const old = before ? before.get(place) ?? value : base;
+      const old = before ? before.get(place) ?? value : base(to.end?.keys.has(series) ? to.end : to);
       now.set(place, value === null || old === null ? value : between(old, value));
     });
     values.set(series, now);
   });
-  return { ...to, min, max, values };
+  return { ...to, min, max, end, values };
 }
 
 /** Moves from what is shown to `target` when that changes. */

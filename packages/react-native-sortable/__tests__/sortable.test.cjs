@@ -59,13 +59,13 @@ const native = (tag, animated) => React.forwardRef(function View({ children, sty
   });
   return h(tag, { ref: node, 'data-id': testID, 'data-space': look.height, 'data-held': animated && look.opacity === undefined ? 'yes' : undefined, 'aria-label': props.accessibilityLabel, onTouchStart: props.onTouchStart, onTouchMove: props.onTouchMove, onTouchEnd: props.onTouchEnd, onTouchCancel: props.onTouchCancel }, children);
 });
-const ScrollView = React.forwardRef(function Scroll({ children, testID = 'list', onLayout, onContentSizeChange, onScroll, scrollEnabled, horizontal, contentHeight, contentOffset }, ref) {
+const ScrollView = React.forwardRef(function Scroll({ children, testID = 'list', onLayout, onContentSizeChange, onScroll, scrollEnabled, horizontal, contentHeight, contentOffset, overScrollMode }, ref) {
   const own = React.useRef({ to: [], y: 0, measure: measure(testID), scrollTo(to) { own.to.push(to); own.y = to.y ?? own.y; } }).current;
   React.useImperativeHandle(ref, () => own, []);
   // From right to left it starts at the other end.
   own.offset ??= reactNative.I18nManager.isRTL && horizontal ? 48_000 - 300 : 0;
   own.getInnerViewRef = () => ({ measure: (done) => done(0, 0, 48_000, 50, FRAMES[testID][0] - (reactNative.Platform.OS === 'ios' ? 48_000 - 300 - own.offset : own.offset), FRAMES[testID][1] - own.y) });
-  Object.assign(own, { scrollEnabled, scroll: (y) => { own.y = y; onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }); }, layout: () => onLayout({ nativeEvent: { layout: { width: FRAMES[testID][2], height: FRAMES[testID][3] } } }) });
+  Object.assign(own, { scrollEnabled, overScrollMode, scroll: (y) => { own.y = y; onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }); }, layout: () => onLayout({ nativeEvent: { layout: { width: FRAMES[testID][2], height: FRAMES[testID][3] } } }) });
   scrollers.set(horizontal ? 'board' : testID, own);
   React.useLayoutEffect(() => {
     const [, , width, height] = FRAMES[testID];
@@ -80,7 +80,7 @@ class ValueXY {
   stopAnimation() {}
 }
 const reactNative = {
-  View: native('div', false), Text: ({ children }) => h('b', null, children), TextInput: () => h('input'), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, Easing: { out: (easing) => easing, cubic: (at) => at },
+  View: native('div', false), Text: ({ children }) => h('b', null, children), TextInput: () => h('input'), ScrollView, I18nManager: { isRTL: false }, Platform: { OS: 'android' }, PixelRatio: { get: () => 3.5 }, Easing: { out: (easing) => easing, cubic: (at) => at },
   Animated: { View: native('article', true), ValueXY, timing: (value, { toValue }) => ({ start(done) { value.setValue(toValue); if (done) setTimeout(() => act(() => done({ finished: true })), 0); } }) },
   AppState: { addEventListener: (_event, run) => { app = run; return { remove() {} }; } },
   AccessibilityInfo: { announceForAccessibility: (text) => said.push(text), isReduceMotionEnabled: async () => system.reduce, addEventListener: () => ({ remove() {} }) },
@@ -108,6 +108,8 @@ afterEach(async () => {
 const texts = (within = page) => Array.from(within.querySelectorAll('article:not([data-held])')).filter((node) => !node.querySelector('article')).map((node) => node.textContent);
 /** The columns of a board, which have items in them. */
 const columnsOf = () => Array.from(page.querySelectorAll('article:not([data-held])')).filter((node) => !node.parentElement.closest('article')).map((node) => node.textContent);
+/** How much room is left for items that are not drawn. */
+const spaces = () => Array.from(page.querySelectorAll('[data-space]:not([data-held])'), (node) => Number(node.dataset.space)).filter(Boolean);
 const held = () => page.querySelector('article[data-held]')?.textContent;
 const find = (text) => Array.from(page.querySelectorAll('article:not([data-held])')).find((node) => node.textContent === text);
 /** How far an item has moved aside. */
@@ -298,7 +300,6 @@ test('long lists draw what is near, keep what is held, and scroll at the edge', 
   await act(async () => list.scroll(20_000));
   const drawn = texts();
   assert.ok(drawn.includes('i400') && drawn.length < 50 && !drawn.includes('i0'), drawn.join());
-  const spaces = () => Array.from(page.querySelectorAll('[data-space]'), (node) => Number(node.dataset.space)).filter(Boolean);
   assert.equal(spaces().reduce((sum, space) => sum + space, 0) + drawn.length * ROW, 50_000);
   await act(async () => list.scroll(0));
   const finger = await lift('i1', 20, 170);
@@ -459,6 +460,134 @@ test('in a page that scrolls', async () => {
   await finger.let_go();
   assert.equal(changes[0][0], 'bcad');
   assert.equal(view.scrollEnabled, true);
+});
+
+/** A list that is so far down a page, and so high, and goes with it. */
+async function inPage(place, run) {
+  const { list, root: around } = FRAMES;
+  const down = (from) => Object.defineProperty([...from.slice(0, 3), place.height], 1, { get: () => 100 + place.top - (scrollers.get('page')?.y ?? 0) });
+  scrollers.delete('page');
+  Object.assign(FRAMES, { list: down(list), root: down(around) });
+  try {
+    await run();
+  } finally {
+    Object.assign(FRAMES, { list, root: around });
+  }
+}
+
+test('a long list in a page that scrolls draws what is near', () => inPage({ top: 1000, height: 25_000 }, async () => {
+  const changes = [];
+  let ends = 0;
+  const start = Array.from({ length: 500 }, (_, index) => `i${index}`);
+  await show(h(SortableScrollView, { testID: 'page', contentHeight: 26_000 }, h(List, { changes, start, scrollEnabled: false, contentHeight: 25_000, onEndReached: () => { ends += 1; } })));
+  const view = scrollers.get('page');
+  // It is two and a half screens down: only its start.
+  assert.ok(texts().length < 20, `${texts().length} are drawn`);
+  assert.equal(ends, 0);
+  await act(async () => view.scroll(11_000));
+  assert.ok(find('i200') && find('i207') && !find('i0') && !find('i300'), texts().join());
+  const total = () => spaces().reduce((sum, one) => sum + one, 0) + texts().length * ROW;
+  assert.equal(total(), 25_000);
+  // To the end of the page while it is held: it stays, and so does its touch.
+  const finger = await lift('i201', 20, 170);
+  await finger.to(20, 499);
+  for (let now = 1; now < 200; now += 1) {
+    const [tick] = ticks.splice(0);
+    await act(async () => tick(now * 40));
+  }
+  await settle();
+  const at = view.to.at(-1).y;
+  assert.ok(at > 15_000, `scrolled to ${at}`);
+  assert.ok(find('i201') && find(`i${Math.round((at - 1000) / ROW)}`), texts().join());
+  assert.equal(total(), 25_000);
+  await finger.let_go();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0][1].to.index, Math.round((at - 1000 + 499 - 170 + 50) / ROW));
+  await act(async () => view.scroll(25_600));
+  assert.equal(ends, 1);
+}));
+
+const lower = { top: 0, height: 25_000 };
+test('something above a list in a page grows', () => inPage(lower, async () => {
+  const start = Array.from({ length: 500 }, (_, index) => `i${index}`);
+  await show(h(SortableScrollView, { testID: 'page', contentHeight: 26_000 }, h(List, { start, scrollEnabled: false, contentHeight: 25_000 })));
+  const view = scrollers.get('page');
+  await act(async () => view.scroll(10_000));
+  assert.ok(find('i200'));
+  lower.top = 5000;
+  await settle(300);
+  await act(async () => view.scroll(10_001));
+  await settle();
+  assert.ok(find('i100') && !find('i200'), texts().join());
+}));
+
+for (const isInPage of [false, true]) test(`many tags ${isInPage ? 'in a page' : 'by themselves'} draw what is near`, () => inPage({ top: 500, height: 20_000 }, async () => {
+  if (!isInPage) Object.assign(FRAMES, { list: [0, 100, 300, 400], root: [0, 100, 900, 600] });
+  const changes = [];
+  const start = Array.from({ length: 1000 }, (_, index) => `i${index}`);
+  start.forEach((item, index) => { widths[item] = 40 + ((index * 37) % 90); });
+  const list = h(List, { changes, start, wrap: true, gap: 10, contentHeight: 20_000, scrollEnabled: !isInPage });
+  await show(isInPage ? h(SortableScrollView, { testID: 'page', contentHeight: 21_000 }, list) : list);
+  const view = scrollers.get(isInPage ? 'page' : 'list');
+  const before = isInPage ? 500 : 0;
+  assert.ok(texts().length < 200, `${texts().length} are drawn`);
+  /** Where each one is, as the phone puts them side by side. */
+  const flow = () => {
+    const at = new Map();
+    let x = 0;
+    let y = 0;
+    for (const node of page.querySelectorAll('[data-space]:not([data-held]), article:not([data-held])')) {
+      const room = node.dataset.space;
+      const width = room ? 300 : widths[node.textContent];
+      if (x && x + width > 300) { x = 0; y += ROW + 10; }
+      if (room) { y += Number(room) + 10; continue; }
+      at.set(node.textContent, { x, y });
+      x += width + 10;
+    }
+    return at;
+  };
+  // Down step by step, so that all sizes are known: what is drawn is where it would be if all were.
+  const real = new Map();
+  let x = 0;
+  let y = 0;
+  for (const item of start) {
+    if (x && x + widths[item] > 300) { x = 0; y += ROW + 10; }
+    real.set(item, { x, y });
+    x += widths[item] + 10;
+  }
+  for (let to = 0; to < 6000; to += 300) {
+    await act(async () => view.scroll(to + before));
+    await settle();
+    const now = flow();
+    assert.ok(now.size < 250);
+    for (const [item, at] of now) assert.deepEqual(at, real.get(item), `${item} at ${to}`);
+    // All that is on the screen is there.
+    for (const [item, at] of real) if (at.y > to - 50 && at.y < to + 400) assert.ok(now.has(item), `${item} at ${to}`);
+  }
+  // One is taken from here to the end of the screen.
+  const to = view.y - before;
+  const [item, at] = [...real].find(([, place]) => place.y > to + 60);
+  const goal = [...real].find(([, place]) => place.y > to + 200 && place.x > 0);
+  const point = (place) => [place.x + 5, 100 + place.y - to + 5];
+  const finger = await lift(item, ...point(at));
+  await finger.to(...point(goal[1]));
+  await finger.let_go();
+  assert.equal(changes.length, 1);
+  const { from, to: there } = changes[0][1];
+  assert.equal(from.index, start.indexOf(item));
+  assert.ok(Math.abs(there.index - start.indexOf(goal[0])) <= 2, `${there.index} for ${start.indexOf(goal[0])}`);
+  // To the end at once: what is above is only guessed, but the end is there, and all of a row is.
+  await act(async () => view.scroll(before + 14_000));
+  await settle();
+  assert.ok(texts().length > 10 && texts().length < 250);
+  start.forEach((one) => delete widths[one]);
+}));
+
+test('the end of a list on Android does not keep touches from it, unless one wants to see it', async () => {
+  await show(h(SortableScrollView, { testID: 'page' }, h(List)));
+  assert.deepEqual([scrollers.get('page').overScrollMode, scrollers.get('list').overScrollMode], ['never', 'never']);
+  await show(h(SortableScrollView, { testID: 'page', overScrollMode: 'auto' }, h(List, { overScrollMode: 'auto' })));
+  assert.deepEqual([scrollers.get('page').overScrollMode, scrollers.get('list').overScrollMode], ['auto', 'auto']);
 });
 
 test('an item that is one button takes the actions itself', async () => {

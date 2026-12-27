@@ -1,8 +1,8 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react';
-import { Animated, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
-import { Engine, ListModel, measureScroller, toStart, type GroupProps, type ListProps } from './engine';
-import { drawings, EngineContext, give, Provide } from './group';
-import { hasRows } from './geometry';
+import { Animated, PixelRatio, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { Engine, ListModel, measureScroller, topOf, toStart, type GroupProps, type ListProps } from './engine';
+import { drawings, EngineContext, give, PageContext, Provide } from './group';
+import { hasRows, rowOf, type Shape } from './geometry';
 import { fill } from './labels';
 
 export interface SortableItemInfo<T> {
@@ -25,7 +25,7 @@ export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'on
   delay?: number;
   horizontal?: boolean;
   numColumns?: number;
-  /** Items as wide as they are, side by side on as many rows as that takes: for tags. Draws all of them. */
+  /** Items as wide as they are, side by side on as many rows as that takes: for tags. */
   wrap?: boolean;
   /** Between items. */
   gap?: number;
@@ -46,8 +46,10 @@ export interface SortableListProps<T> extends ListProps<T>, Omit<GroupProps, 'on
   cards?: Engine;
 }
 
-/** Longer lists draw only what is near the screen. */
-const SHORT = 40;
+/** Longer lists draw only what is near the screen. Tags are small, and there are many on a screen. */
+const isLong = (count: number, { wrap }: Shape): boolean => count > (wrap ? 100 : 40);
+/** How often to look where in its page a list is, in milliseconds: something above it may have changed. */
+const AGAIN = 250;
 
 interface RowPlace {
   engine: Engine;
@@ -305,15 +307,23 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
 
   // Only what is near the screen
   const { items, keys } = model;
-  const windowed = items.length > SHORT && scrollEnabled && !cards && !wraps;
-  const [near, setNear] = useState({ from: 0, to: 12 });
+  const around = useContext(PageContext);
+  /** What scrolls it, if it does not do that itself. */
+  const page = scrollEnabled || horizontal ? null : around;
+  const windowed = isLong(items.length, model.shape) && (scrollEnabled || !!page) && !cards;
+  const [near, setNear] = useState({ from: 0, to: wraps ? 60 : 12 });
+  const nearRef = useRef(near);
+  /** Where in the page it is, and when that was measured. */
+  const top = useRef({ at: null as number | null, time: 0 });
   const asked = useRef(-1);
   const look = useCallback(() => {
     const { viewport, content, shape, body } = model;
-    const page = shape.horizontal ? viewport.width : viewport.height;
-    if (!page || !model.scrollKnown) return;
-    const from = model.offset - (shape.horizontal ? 0 : body.y);
-    if (model.keys.length > SHORT && !shape.wrap) {
+    const screen = page ? page.viewport : shape.horizontal ? viewport.width : viewport.height;
+    if (!screen || !model.scrollKnown || (page && top.current.at === null)) return;
+    /** From where in the list, with its header, it is seen. */
+    const offset = model.offset + (page ? page.scroll - top.current.at! : 0);
+    const from = offset - (shape.horizontal ? 0 : body.y);
+    if (isLong(model.keys.length, shape) && (!shape.wrap || shape.cell)) {
       const places = model.places();
       const start = (index: number) => (shape.horizontal ? places[index].x : places[index].y);
       let low = 0;
@@ -321,46 +331,85 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
       // The first one that starts a page before what is seen.
       while (low < high) {
         const middle = (low + high) >> 1;
-        if (start(middle) < from - page) low = middle + 1;
+        if (start(middle) < from - screen) low = middle + 1;
         else high = middle;
       }
       let last = low;
-      while (last < places.length && start(last) < from + 2 * page) last += 1;
-      const next = { from: Math.max(0, Math.floor((low - 1) / shape.columns) * shape.columns), to: Math.min(places.length, Math.ceil(last / shape.columns) * shape.columns) };
+      while (last < places.length && start(last) < from + 2 * screen) last += 1;
+      const next = { from: low ? rowOf(low - 1, places, shape)[0] : 0, to: last ? rowOf(last - 1, places, shape)[1] : 0 };
       // Only when it comes near the end of what is drawn, so that a scroll does not draw at every step.
-      setNear((now) => (Math.abs(next.from - now.from) < 4 * shape.columns && Math.abs(next.to - now.to) < 4 * shape.columns && next.from !== 0 && next.to !== places.length ? now : now.from === next.from && now.to === next.to ? now : next));
+      const few = shape.wrap ? 16 : 4 * shape.columns;
+      const now = nearRef.current;
+      const isFew = Math.abs(next.from - now.from) < few && Math.abs(next.to - now.to) < few && next.from !== 0 && next.to !== places.length;
+      if (!isFew && (now.from !== next.from || now.to !== next.to)) setNear((nearRef.current = next));
     }
     const whole = shape.horizontal ? content.width : content.height;
-    const isNear = !!whole && whole - model.offset - page < page;
+    const isNear = !!whole && whole - offset - screen < screen;
     if (isNear && asked.current !== model.keys.length) {
       asked.current = model.keys.length;
       onEndRef.current?.();
     } else if (!isNear) asked.current = -1;
-  }, [model]);
+  }, [model, page]);
   const onEndRef = useRef(onEndReached);
   useLayoutEffect(() => {
     onEndRef.current = onEndReached;
   });
-  useEffect(look, [look, items]);
+  useEffect(look, [look, items, width]);
+  // Many rows tell their size in the same moment.
+  useLayoutEffect(() => {
+    let asked = false;
+    model.onSizes = () => {
+      if (asked) return;
+      asked = true;
+      void Promise.resolve().then(() => {
+        asked = false;
+        if (model.onSizes) look();
+      });
+    };
+    return () => {
+      model.onSizes = null;
+    };
+  }, [model, look]);
+  const find = useCallback(() => {
+    if (!page) return;
+    top.current.time = Date.now();
+    void topOf(page.scrollView, model.scrollView).then((at) => {
+      if (at === null || (top.current.at !== null && Math.abs(at - top.current.at) < 1)) return;
+      top.current.at = at;
+      look();
+    });
+  }, [page, model, look]);
+  useEffect(() => {
+    top.current.at = null;
+    if (!page) return undefined;
+    find();
+    return page.seen.subscribe(() => {
+      if (top.current.at === null || Date.now() - top.current.time > AGAIN) find();
+      look();
+    });
+  }, [page, find, look]);
 
+  model.learn();
   const shown: number[] = [];
-  const from = windowed ? Math.min(near.from, items.length) : 0;
-  const to = windowed ? Math.min(near.to, items.length) : items.length;
+  const places = windowed ? model.places() : [];
+  // Tags are in other rows when some before them have another size: from the start of a row to the end of one.
+  const isPlaced = !wraps || cell > 0;
+  const rowAt = (index: number) => rowOf(index, places, model.shape);
+  const from = windowed && near.from > 0 && isPlaced ? rowAt(Math.min(near.from, items.length - 1))[0] : 0;
+  const to = !windowed ? items.length : isPlaced && near.to > 0 ? rowAt(Math.min(near.to, items.length) - 1)[1] : Math.min(near.to, items.length);
   for (let index = from; index < to; index += 1) shown.push(index);
   // The one that is held stays, or its touch would end.
   const heldIndex = heldIndexKey === null ? -1 : keys.indexOf(heldIndexKey);
-  if (heldIndex >= 0 && heldIndex < from) {
-    const row = Math.floor(heldIndex / columns) * columns;
-    shown.unshift(...Array.from({ length: Math.min(columns, from - row) }, (_unused, at) => row + at));
-  } else if (heldIndex >= to) {
-    const row = Math.floor(heldIndex / columns) * columns;
-    shown.push(...Array.from({ length: Math.min(columns, items.length - row) }, (_unused, at) => row + at));
+  if (heldIndex >= 0 && (heldIndex < from || heldIndex >= to)) {
+    const [row, end] = rowAt(heldIndex);
+    const all = Array.from({ length: end - row }, (_unused, at) => row + at);
+    if (heldIndex < from) shown.unshift(...all);
+    else shown.push(...all);
   }
-  const places = windowed ? model.places() : [];
   const startOf = (index: number) => (index < places.length ? (horizontal ? places[index].x : places[index].y) : 0);
   const rowsEnd = () => {
     const last = items.length - 1;
-    const row = Math.floor(last / columns) * columns;
+    const [row] = rowAt(last);
     let size = 0;
     for (let index = row; index <= last; index += 1) size = Math.max(size, horizontal ? model.size(keys[index]).width : model.size(keys[index]).height);
     return startOf(last) + size + gap;
@@ -371,7 +420,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   let next = 0;
   for (const index of shown) {
     // Where the last one that is drawn ends, the ones up to here are only room.
-    if (index > next) rows.push(space(`space ${rows.length ? 'after' : 'before'}`, startOf(index) - startOf(next)));
+    if (index > next) rows.push(space(`space ${rows.length ? 'after' : 'before'}`, startOf(index) - startOf(next) - (wraps ? gap : 0)));
     const key = keys[index];
     rows.push(
       <Row
@@ -393,12 +442,14 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
     );
     next = index + 1;
   }
-  if (next < items.length) rows.push(space('space end', rowsEnd() - gap - startOf(next)));
+  if (next < items.length && isPlaced) rows.push(space('space end', rowsEnd() - gap - startOf(next)));
 
   return (
+    // For why nothing shows on Android that it ends, see `SortableScrollView`.
     <ScrollView
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
       {...rest}
       ref={useCallback(
         (view: ScrollView | null) => {
@@ -415,6 +466,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
         model.viewport = { width: layout.width, height: layout.height };
         engine.moved();
         cards?.moved();
+        find();
         look();
         onLayout?.(event);
       }}
@@ -453,7 +505,7 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
           // Also when it is not needed yet: a list that becomes a grid is as wide as before, and hears nothing of it.
           if (!horizontal) setWidth(layout.width);
         }}
-        style={horizontal ? { flexDirection: 'row' } : wraps ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
+        style={horizontal ? { flexDirection: 'row', left: aside() } : wraps ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap, left: aside() } : columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' } : undefined}
       >
         {needsWidth && !width ? null : rows}
       </View>
@@ -464,6 +516,13 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   );
 }
 
+/**
+ * Android puts everything on whole pixels. A text that is as wide as it needs and begins right on one may be put a pixel
+ * short of its end, if the sum of what is beside it is off by a millionth, and then its last letter is gone. This is mostly
+ * seen from right to left. A 64th of a pixel aside, nothing is right on one: places are whole parts of a pixel no smaller
+ * than a 160th, and this is not one of them.
+ */
+const aside = (): number => (Platform.OS === 'android' ? 1 / 64 / PixelRatio.get() : 0);
 const WRAPPED: ViewStyle = { maxWidth: '100%' };
 const styles = new Map<string, ViewStyle>();
 /** The same object for the same look, so that rows need not be drawn again. */

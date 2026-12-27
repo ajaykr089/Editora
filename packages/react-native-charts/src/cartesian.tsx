@@ -5,11 +5,11 @@ import { dateAxis, stackValues, type Model, type SeriesModel } from './data';
 import { useMotion, type Frame } from './motion';
 import type { ChartLabels } from './labels';
 import { Tooltip, Words, ZoomButtons } from './parts';
-import { clamp, innerTicks, valueDomain, type Domain, type Format } from './scale';
+import { clamp, innerTicks, pairDomains, valueDomain, type Domain, type Format, type Reach } from './scale';
 import { areaPath, barPath, linePath, thinOut, type Curve, type Point } from './shapes';
 import { readable, Surface, type Pinch } from './surface';
 import { toneColor, type ChartTheme, type TextSize } from './theme';
-import type { ReferenceBand, ReferenceLine } from './types';
+import type { ChartAxis, ReferenceBand, ReferenceLine } from './types';
 
 export interface Colored extends SeriesModel {
   color: string;
@@ -48,9 +48,14 @@ export interface CartesianProps extends PlotProps {
   startAt: 'start' | 'end';
   tick: (value: number) => string;
   hasOwnTick: boolean;
+  /** The second value axis, if there is one. */
+  end?: { format: Format; tick: (value: number) => string; hasOwnTick: boolean; domain?: { min?: number; max?: number } };
   isZoomable: boolean;
   labels: ChartLabels;
 }
+const isOnEnd = ({ axis }: { axis?: ChartAxis }) => axis === 'end';
+/** Each axis by itself: what is measured in two ways cannot be put on each other. */
+const byAxis = <T extends { axis?: ChartAxis }>(group: T[]): T[][] => [group.filter((one) => !isOnEnd(one)), group.filter(isOnEnd)].filter((one) => one.length);
 
 interface Zoom {
   by: number;
@@ -177,51 +182,83 @@ export function Cartesian(props: CartesianProps) {
   const showsNames = axis === 'both' || axis === (isHorizontal ? 'y' : 'x');
   const showsTicks = axis === 'both' || axis === (isHorizontal ? 'x' : 'y');
   const under = (isHorizontal ? showsTicks : showsNames) ? size.line + 4 : 0;
-  const height = props.height ?? (isHorizontal ? count * band + bottom + under : 220);
+  /** The second axis of horizontal bars is above them. */
+  const head = isHorizontal && showsTicks && props.end ? size.line + 4 : 0;
+  const height = (props.height ?? (isHorizontal ? count * band + bottom + under + head : 220)) - head;
   const inner = Math.max(1, height - top - bottom - under);
 
   // The value axis, for everything that is drawn on it.
   const { min: fixedMin, max: fixedMax } = props.domain ?? {};
   const isLow = inner < 90;
-  const domain = useMemo<Domain>(() => {
-    let low = Infinity;
-    let high = -Infinity;
-    const add = (value: number) => {
-      low = Math.min(low, value);
-      high = Math.max(high, value);
+  const { min: endMin, max: endMax } = props.end?.domain ?? {};
+  const hasEnd = !!props.end;
+  // Everything is drawn on the first axis: values of the second one are turned into its values.
+  const [domain, endDomain] = useMemo<[Domain, Domain | null]>(() => {
+    const reach = (isMine: (one: { axis?: ChartAxis }) => boolean, fixed: Reach['fixed']): Reach | null => {
+      if (![series, lines, bands].some((all) => all.some(isMine))) return null;
+      let low = Infinity;
+      let high = -Infinity;
+      const add = (value: number) => {
+        low = Math.min(low, value);
+        high = Math.max(high, value);
+      };
+      const [ownBars, ownAreas] = [bars.filter(isMine), areas.filter(isMine)];
+      const stacked = isStacked ? [ownBars, ownAreas] : [];
+      stacked.forEach((group) => stackValues(group, count).forEach((all) => all.forEach((one) => one && add(one.high))));
+      series.filter(isMine).forEach((one) => stacked.some((group) => group.includes(one)) || one.values.forEach((value) => value !== null && add(value)));
+      candles.filter(isMine).forEach((one) => one.candles!.forEach((candle) => candle && (add(candle.low), add(candle.high))));
+      lines.filter(isMine).forEach(({ value }) => add(value));
+      bands.filter(isMine).forEach(({ from, to }) => [from, to].forEach((value) => value != null && Number.isFinite(value) && add(value)));
+      // The size of a bar or an area is what one reads, so these start at zero. A line is read by its shape.
+      return { low, high, zero: ownBars.length > 0 || ownAreas.length > 0, count: !isHorizontal && isLow ? 2 : 4, fixed };
     };
-    const stacked = isStacked ? [bars, areas] : [];
-    stacked.forEach((group) => stackValues(group, count).forEach((all) => all.forEach((one) => one && add(one.high))));
-    series.forEach((one) => stacked.some((group) => group.includes(one)) || one.values.forEach((value) => value !== null && add(value)));
-    candles.forEach((one) => one.candles!.forEach((candle) => candle && (add(candle.low), add(candle.high))));
-    lines.forEach(({ value }) => add(value));
-    bands.forEach(({ from, to }) => [from, to].forEach((value) => value != null && Number.isFinite(value) && add(value)));
-    // The size of a bar or an area is what one reads, so these start at zero. A line is read by its shape.
-    return valueDomain(low, high, { zero: bars.length > 0 || areas.length > 0, count: !isHorizontal && isLow ? 2 : 4, fixed: { min: fixedMin, max: fixedMax } });
-  }, [series, bars, areas, candles, lines, bands, isStacked, isHorizontal, count, isLow, fixedMin, fixedMax]);
+    const alone = ({ low, high, ...rest }: Reach) => valueDomain(low, high, rest);
+    const fixed = { min: fixedMin, max: fixedMax };
+    if (!hasEnd) return [alone(reach(() => true, fixed)!), null];
+    const [first, second] = [reach((one) => !isOnEnd(one), fixed), reach(isOnEnd, { min: endMin, max: endMax })];
+    if (first && second) return pairDomains(first, second);
+    // Only one of them is shown now.
+    const one = alone((first ?? second)!);
+    return [one, first ? null : one];
+  }, [series, bars, areas, candles, lines, bands, isStacked, isHorizontal, count, isLow, fixedMin, fixedMax, hasEnd, endMin, endMax]);
+  const hasStart = !hasEnd || [series, lines, bands].some((all) => all.some((one) => !isOnEnd(one)));
 
   const target = useMemo<Frame>(
     () => ({
-      id: `${id}|${domain.min}|${domain.max}`, min: domain.min, max: domain.max, isHeavy: count * series.length > HEAVY,
+      id: `${id}|${domain.min}|${domain.max}|${endDomain?.min}|${endDomain?.max}`, min: domain.min, max: domain.max, isHeavy: count * series.length > HEAVY,
+      ...(endDomain ? { end: { min: endDomain.min, max: endDomain.max, keys: new Set(series.filter(isOnEnd).map(({ key }) => key)) } } : null),
       values: new Map(series.map(({ key, values }) => [key, new Map(slots.map((slot, index) => [slot.key, values[index]]))])),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id, domain]
+    [id, domain, endDomain]
   );
   const { frame } = useMotion(target, props.isAnimated);
 
-  // Where each value begins and ends, as numbers of the value axis.
+  /** From a value of the second axis to the one of the first that is beside it. */
+  const { min: startMin, max: startMax } = frame;
+  const { min: frameEndMin, max: frameEndMax } = frame.end ?? frame;
+  const toStart = useCallback((value: number) => startMin + ((value - frameEndMin) / (frameEndMax - frameEndMin || 1)) * (startMax - startMin), [startMin, startMax, frameEndMin, frameEndMax]);
+  const toFirst = useCallback((one: { axis?: ChartAxis }, value: number) => (hasEnd && isOnEnd(one) ? toStart(value) : value), [hasEnd, toStart]);
+  const placedLines = useMemo(() => lines.map((line) => ({ ...line, value: toFirst(line, line.value) })), [lines, toFirst]);
+  const placedBands = useMemo(() => bands.map((band) => ({ ...band, from: band.from == null ? band.from : toFirst(band, band.from), to: band.to == null ? band.to : toFirst(band, band.to) })), [bands, toFirst]);
+  const placedCandles = useMemo(() => candles.map((one) => (hasEnd && isOnEnd(one) ? { ...one, candles: one.candles!.map((candle) => candle && { open: toStart(candle.open), high: toStart(candle.high), low: toStart(candle.low), close: toStart(candle.close) }) } : one)), [candles, hasEnd, toStart]);
+
+  // Where each value begins and ends, as numbers of the first value axis.
   const bounds = useMemo(() => {
     const now = (group: Colored[], fillGaps: boolean) => group.map(({ key }) => ({ values: slots.map((slot) => frame.values.get(key)?.get(slot.key) ?? (fillGaps ? 0 : null)) }));
     const found = new Map<string, (Bounds | null)[]>();
-    const zero = clamp(0, frame.min, frame.max);
+    const put = (one: Colored, all: (Bounds | null)[]) => found.set(one.key, hasEnd && isOnEnd(one) ? all.map((bound) => bound && { ...bound, low: toStart(bound.low), high: toStart(bound.high) }) : all);
     for (const group of [bars, others, candles]) {
       const values = now(group, false);
-      group.forEach(({ key }, which) => found.set(key, values[which].values.map((value) => (value === null ? null : { low: zero, high: value, isEnd: true }))));
+      group.forEach((one, which) => {
+        const { min, max } = hasEnd && isOnEnd(one) ? frame.end ?? frame : frame;
+        const zero = clamp(0, min, max);
+        put(one, values[which].values.map((value) => (value === null ? null : { low: zero, high: value, isEnd: true })));
+      });
     }
-    if (isStacked) for (const group of [bars, areas]) stackValues(now(group, group === areas), count).forEach((stack, which) => found.set(group[which].key, stack));
+    if (isStacked) for (const all of [bars, areas]) for (const group of byAxis(all)) stackValues(now(group, all === areas), count).forEach((stack, which) => put(group[which], stack));
     return found;
-  }, [frame, slots, bars, others, candles, areas, isStacked, count]);
+  }, [frame, slots, bars, others, candles, areas, isStacked, count, hasEnd, toStart]);
 
   // The other axis.
   const plain = isHorizontal ? room : Math.max(room, count * pointWidth);
@@ -255,16 +292,18 @@ export function Cartesian(props: CartesianProps) {
   const { begin, across } = useMemo(() => {
     const beside = { above: 0, below: 0 };
     if (isHorizontal && showValues) {
-      const values = series.flatMap((one) => one.values).filter((value): value is number => value !== null);
-      for (const value of isStacked ? [...values, domain.min, domain.max] : values) {
-        const side = value < 0 ? 'below' : 'above';
-        beside[side] = Math.max(beside[side], Math.min(size.width(props.tick(value)) + 6, room / 4));
+      for (const [all, tick, { min, max }] of [[series.filter((one) => !hasEnd || !isOnEnd(one)), props.tick, domain], [hasEnd ? series.filter(isOnEnd) : [], props.end?.tick ?? props.tick, endDomain ?? domain]] as const) {
+        const values = all.flatMap((one) => one.values).filter((value): value is number => value !== null);
+        for (const value of isStacked && values.length ? [...values, min, max] : values) {
+          const side = value < 0 ? 'below' : 'above';
+          beside[side] = Math.max(beside[side], Math.min(size.width(tick(value)) + 6, room / 4));
+        }
       }
     }
     const [left, right] = isRTL ? [beside.above, beside.below] : [beside.below, beside.above];
     return { begin: EDGE + left, across: Math.max(1, room - 2 * EDGE - left - right) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHorizontal, showValues, isStacked, series, domain, size, room, isRTL, props.tick]);
+  }, [isHorizontal, showValues, isStacked, series, domain, endDomain, hasEnd, size, room, isRTL, props.tick, props.end?.tick]);
   /** From a value to pixels, down or along. */
   const at = useCallback(
     (value: number) => {
@@ -274,10 +313,17 @@ export function Cartesian(props: CartesianProps) {
     },
     [frame.min, spread, isHorizontal, top, inner, isRTL, begin, across]
   );
-  // Bars of one place stand side by side, or on each other.
-  const lanes = isStacked ? 1 : bars.length;
+  // Bars of one place stand side by side, or on each other: then those of each axis.
+  const stacks = useMemo(() => (isStacked ? byAxis(bars) : []), [bars, isStacked]);
+  const lanes = isStacked ? stacks.length : bars.length;
   const thick = Math.max(1, Math.min(THICKEST, (step * 0.76 - GAP * (lanes - 1)) / Math.max(1, lanes)));
-  const lane = useCallback((which: number) => (isStacked ? 0 : (isRTL && !isHorizontal ? -1 : 1) * (which - (lanes - 1) / 2) * (thick + Math.min(GAP, step * 0.1))), [isStacked, isRTL, isHorizontal, lanes, thick, step]);
+  const lane = useCallback(
+    (which: number) => {
+      const own = isStacked ? stacks.findIndex((stack) => stack.includes(bars[which])) : which;
+      return (isRTL && !isHorizontal ? -1 : 1) * (own - (lanes - 1) / 2) * (thick + Math.min(GAP, step * 0.1));
+    },
+    [isStacked, stacks, bars, isRTL, isHorizontal, lanes, thick, step]
+  );
 
   const pointAt = (one: SeriesModel, index: number): Point | null => {
     const bound = bounds.get(one.key)?.[index];
@@ -315,20 +361,24 @@ export function Cartesian(props: CartesianProps) {
   if (isWide) for (let tile = Math.max(0, Math.floor((view - TILE) / TILE)); tile * TILE < Math.min(width, view + room + TILE); tile += 1) tiles.push(tile);
   else tiles.push(0);
 
-  const zeroAt = frame.min < 0 && frame.max > 0 ? at(0) : bars.length || areas.length ? at(clamp(0, frame.min, frame.max)) : null;
+  const standing = [...bars, ...areas].sort((a, b) => Number(isOnEnd(a)) - Number(isOnEnd(b)))[0];
+  const zeroOf = standing && hasEnd && isOnEnd(standing) && frame.end ? toStart(clamp(0, frame.end.min, frame.end.max)) : clamp(0, frame.min, frame.max);
+  const zeroAt = standing || (frame.min < 0 && frame.max > 0) ? at(zeroOf) : null;
   const drawTile = (tile: number) => {
     const from = tile * TILE;
     const wide = isWide ? Math.min(TILE, width - from) : room;
     return (
       <Tile
         key={tile}
-        {...{ from, wide, bounds, bars, candles, bands, others, places, theme, curve, isHorizontal, isStacked, thick, showsDots, zeroAt, step, at, lane, top, inner, begin, across }}
-        isPart={isWide} selected={selected && isInView && bars.length ? selected.index : null} height={height - under} ticks={domain.ticks} frame={frame} isClipped={fixedMin != null || fixedMax != null} lines={lines}
+        {...{ from, wide, bounds, bars, others, places, theme, curve, isHorizontal, isStacked, thick, showsDots, zeroAt, step, at, lane, top, inner, begin, across }}
+        isPart={isWide} selected={selected && isInView && bars.length ? selected.index : null} height={height - under} ticks={domain.ticks} frame={frame} isClipped={[fixedMin, fixedMax, endMin, endMax].some((end) => end != null)} candles={placedCandles} bands={placedBands} lines={placedLines}
       />
     );
   };
 
   const tickTexts = props.hasOwnTick ? domain.ticks.map(props.tick) : format.ticks(domain.ticks);
+  const endTexts = !props.end || !endDomain ? null : props.end.hasOwnTick ? endDomain.ticks.map(props.end.tick) : props.end.format.ticks(endDomain.ticks);
+  const tickOf = (one: { axis?: ChartAxis }) => (props.end && isOnEnd(one) ? props.end.tick : props.tick);
   const visible: [number, number] = [view, view + room];
   const chosen = selected ? series.map((one) => (selected.series && selected.series !== one.key ? null : { one, point: pointAt(one, selected.index) })).filter((hit): hit is { one: Colored; point: Point } => !!hit?.point) : [];
   const isInView = chosen.length > 0 && (isHorizontal || (chosen[0].point[0] >= visible[0] - 1 && chosen[0].point[0] <= visible[1] + 1));
@@ -421,6 +471,26 @@ export function Cartesian(props: CartesianProps) {
     if (goTo) scroller.current?.scrollTo({ x: goTo.x, animated: false });
   }, [goTo]);
 
+  /** The numbers of horizontal bars, side by side. */
+  const ticksAlong = (texts: string[], y: number) => texts.map((text, index) => {
+    const wide = across / Math.max(1, texts.length - 1);
+    const every = Math.ceil((Math.max(...texts.map(size.width)) + 8) / wide);
+    const isLast = index === texts.length - 1;
+    if (index % every && !(isLast && every >= texts.length)) return null;
+    const center = begin + (isRTL ? 1 - index / (texts.length - 1) : index / (texts.length - 1)) * across;
+    // In the middle of its line, unless it would leave the chart.
+    const free = 2 * Math.min(center, room - center);
+    const box = free >= size.width(text) + 2 ? Math.min(free, Math.max(wide * every, 40)) : Math.max(wide * every, 40);
+    const [left, align] = center - box / 2 < 0 ? [0, 'flex-start' as const] : center + box / 2 > room ? [room - box, 'flex-end' as const] : [center - box / 2, 'center' as const];
+    return <View key={index} pointerEvents="none" style={{ ...ABSOLUTE, left, width: box, top: y, alignItems: align }}><Words theme={theme} size={size} muted accessible={false}>{text}</Words></View>;
+  });
+  /** The numbers of an axis beside the plot, from top to bottom. */
+  const ticksDown = (texts: string[], isLast: boolean) => (
+    <View style={{ height: inner + size.line, marginTop: top - size.line / 2, justifyContent: 'space-between', ...(isLast ? { alignItems: 'flex-start', marginStart: 6 } : { alignItems: 'flex-end', marginEnd: 6 }) }} {...HIDDEN}>
+      {[...texts].reverse().map((text, index) => <Words key={index} theme={theme} size={size} muted style={{ lineHeight: 14, fontVariant: ['tabular-nums'] }}>{text}</Words>)}
+    </View>
+  );
+
   const plot = (
     <View style={{ width, height, direction: 'ltr', transform: [{ translateX: (zoom.pinch ? scrolled.current - zoom.pinch.offset : 0) - shift.resting }] }}>
       {tiles.map(drawTile)}
@@ -431,20 +501,9 @@ export function Cartesian(props: CartesianProps) {
           <Words theme={theme} size={size} muted accessible={false}>{text}</Words>
         </View>
       ))}
-      {isHorizontal && showsTicks ? domain.ticks.map((tick, index) => {
-        const wide = across / Math.max(1, domain.ticks.length - 1);
-        const every = Math.ceil((Math.max(...tickTexts.map(size.width)) + 8) / wide);
-        const isLast = index === domain.ticks.length - 1;
-        if (index % every && !(isLast && every >= domain.ticks.length)) return null;
-        const center = begin + (isRTL ? 1 - index / (domain.ticks.length - 1) : index / (domain.ticks.length - 1)) * across;
-        // In the middle of its line, unless it would leave the chart.
-        const free = 2 * Math.min(center, room - center);
-        const box = free >= size.width(tickTexts[index]) + 2 ? Math.min(free, Math.max(wide * every, 40)) : Math.max(wide * every, 40);
-        const [left, align] = center - box / 2 < 0 ? [0, 'flex-start' as const] : center + box / 2 > room ? [room - box, 'flex-end' as const] : [center - box / 2, 'center' as const];
-        return <View key={index} pointerEvents="none" style={{ ...ABSOLUTE, left, width: box, top: height - under + 4, alignItems: align }}><Words theme={theme} size={size} muted accessible={false}>{tickTexts[index]}</Words></View>;
-      }) : null}
-      {showValues ? <Values {...{ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width: room, height, tick: props.tick }} series={target} /> : null}
-      {bands.map(({ label, from, to }, index) => {
+      {isHorizontal && showsTicks && hasStart ? ticksAlong(tickTexts, height - under + 4) : null}
+      {showValues ? <Values {...{ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width: room, height, stacks, tickOf }} series={target} /> : null}
+      {placedBands.map(({ label, from, to }, index) => {
         if (!label) return null;
         // Inside of the band, below its upper side.
         const end = at(clamp(isHorizontal ? from ?? -Infinity : to ?? Infinity, frame.min, frame.max));
@@ -454,7 +513,7 @@ export function Cartesian(props: CartesianProps) {
         const [best] = [end + 2, ...(low > end + 2 ? [low] : [])].flatMap((y) => freeAt(y + size.line / 2).map((far, side) => ({ y, side, far }))).sort((a, b) => b.far - a.far);
         return <Tag key={index} {...{ theme, size }} style={{ left: visible[0], width: room, alignItems: best.side ? 'flex-end' : 'flex-start', top: best.y }}>{label}</Tag>;
       })}
-      {lines.map((line, index) => (line.label ? <LineName key={index} {...{ line, theme, size, isHorizontal, visible, inner, top }} isStart={isStartFree(at(line.value) - size.line / 2)} at={at(line.value)} text={`${line.label} ${props.tick(line.value)}`} /> : null))}
+      {placedLines.map((line, index) => (line.label ? <LineName key={index} {...{ line, theme, size, isHorizontal, visible, inner, top }} isStart={isStartFree(at(line.value) - size.line / 2)} at={at(line.value)} text={`${line.label} ${tickOf(line)(lines[index].value)}`} /> : null))}
       {isInteractive ? <Surface width={width} height={height} mode={isHorizontal ? 'tap' : isWide ? 'hold' : 'slide'} onTouch={pick} onHold={hold} pinch={isZoomable ? pinch : undefined} testID={props.testID} /> : null}
       {selected && isInView && props.tooltip ? (
         <Tooltip x={Math.max(visible[0], Math.min(isHorizontal ? room / 2 : chosen[0].point[0], visible[1]))} y={isHorizontal ? tooltipRow(places[selected.index], step, inner) : Math.min(...chosen.map(({ point }) => point[1]))} from={visible[0]} to={visible[1]} height={height - under} theme={theme}>{props.tooltip}</Tooltip>
@@ -465,18 +524,15 @@ export function Cartesian(props: CartesianProps) {
   const body = (
     <View style={{ flexDirection: 'row' }}>
       {isHorizontal && showsNames ? (
-        <View style={{ maxWidth: '35%', height: inner, marginEnd: 2 }} {...HIDDEN}>
+        <View style={{ maxWidth: '35%', height: inner, marginTop: head, marginEnd: 2 }} {...HIDDEN}>
           {slots.map(({ key, label, x, isDate }) => (
             <View key={key} style={{ height: inner / count, justifyContent: 'center' }}><Words theme={theme} size={size} muted lines={inner / count > size.line * 2 ? 2 : 1}>{formatLabel ? formatLabel(label, x === undefined ? undefined : isDate ? new Date(x) : x) : label}</Words></View>
           ))}
         </View>
       ) : null}
-      {!isHorizontal && showsTicks ? (
-        <View style={{ height: inner + size.line, marginTop: top - size.line / 2, justifyContent: 'space-between', alignItems: 'flex-end', marginEnd: 6 }} {...HIDDEN}>
-          {[...tickTexts].reverse().map((text, index) => <Words key={index} theme={theme} size={size} muted style={{ lineHeight: 14, fontVariant: ['tabular-nums'] }}>{text}</Words>)}
-        </View>
-      ) : null}
-      <View {...readable(isInteractive, props.label, props.value, reveal)} style={{ flex: 1, height, direction: 'ltr' }} onLayout={({ nativeEvent }) => setRoom(Math.floor(nativeEvent.layout.width))}>
+      {!isHorizontal && showsTicks && hasStart ? ticksDown(tickTexts, false) : null}
+      <View {...readable(isInteractive, props.label, props.value, reveal)} style={{ flex: 1, height: height + head, paddingTop: head, direction: 'ltr' }} onLayout={({ nativeEvent }) => setRoom(Math.floor(nativeEvent.layout.width))}>
+        {head && endTexts && room > 0 ? ticksAlong(endTexts, 0) : null}
         {room > 0 && isScroller ? (
           <Animated.ScrollView
             ref={scroller as RefObject<ScrollView>}
@@ -517,6 +573,7 @@ export function Cartesian(props: CartesianProps) {
           </Animated.ScrollView>
         ) : room > 0 ? plot : null}
       </View>
+      {!isHorizontal && showsTicks && endTexts ? ticksDown(endTexts, true) : null}
     </View>
   );
   if (!isZoomable) return body;
@@ -608,14 +665,15 @@ interface ValuesProps {
   visible: [number, number];
   width: number;
   height: number;
-  tick: (value: number) => string;
+  /** With `isStacked`: the bars of each axis. */
+  stacks: Colored[][];
+  tickOf: (one: Colored) => (value: number) => string;
   series: Frame;
 }
 /** The value at the end of each bar, and of each line. One that has no room is left out: a touch shows it. */
-function Values({ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width, height, tick, series }: ValuesProps) {
+function Values({ bars, others, slots, bounds, places, at, lane, thick, step, size, theme, isHorizontal, isStacked, isRTL, count, visible, width, height, stacks, tickOf, series }: ValuesProps) {
   const texts: { key: string; x: number; y: number; text: string; wide: number; align: 'flex-start' | 'center' | 'flex-end' }[] = [];
-  const put = (key: string, place: number, end: number, value: number) => {
-    const text = tick(value);
+  const put = (key: string, place: number, end: number, value: number, text: string) => {
     const wide = size.width(text) + 6;
     if (isHorizontal) {
       const isLeft = value < 0 !== isRTL;
@@ -624,33 +682,37 @@ function Values({ bars, others, slots, bounds, places, at, lane, thick, step, si
       texts.push({ key, x: isLeft ? end - 4 - wide : end + 4, y: place - size.line / 2, text, wide, align: isLeft ? 'flex-end' : 'flex-start' });
     } else texts.push({ key, x: place - wide / 2, y: value < 0 ? Math.min(end + 2, height - size.line) : end - size.line - 2, text, wide, align: 'center' });
   };
-  const total = (index: number, sign: 1 | -1) => bars.reduce((sum, { key }) => sum + Math.max(0, sign * (series.values.get(key)?.get(slots[index].key) ?? 0)), 0) * sign;
+  const total = (stack: Colored[], index: number, sign: 1 | -1) => stack.reduce((sum, { key }) => sum + Math.max(0, sign * (series.values.get(key)?.get(slots[index].key) ?? 0)), 0) * sign;
   for (let index = 0; index < count; index += 1) {
     if (!isHorizontal && (places[index] < visible[0] - step || places[index] > visible[1] + step)) continue;
     if (isStacked && bars.length) {
-      for (const sign of [1, -1] as const) {
-        const value = total(index, sign);
-        const ends = bars.map(({ key }) => bounds.get(key)?.[index]?.high ?? 0);
-        if (value && (isHorizontal || size.width(tick(value)) <= step)) put(`${index}/${sign}`, places[index], at(sign > 0 ? Math.max(...ends) : Math.min(...ends)), value);
+      for (const stack of stacks) for (const sign of [1, -1] as const) {
+        const value = total(stack, index, sign);
+        const ends = stack.flatMap(({ key }) => bounds.get(key)?.[index]?.high ?? []);
+        const text = tickOf(stack[0])(value);
+        if (value && (isHorizontal ? stacks.length < 2 || thick >= size.line - 4 : size.width(text) <= (stacks.length > 1 ? thick + GAP + 4 : step))) put(`${index}/${sign}/${stack[0].key}`, places[index] + lane(bars.indexOf(stack[0])), at(sign > 0 ? Math.max(...ends) : Math.min(...ends)), value, text);
       }
-    } else bars.forEach(({ key }, which) => {
+    } else bars.forEach((one, which) => {
+      const { key } = one;
       const bound = bounds.get(key)?.[index];
       const value = series.values.get(key)?.get(slots[index].key);
       if (!bound || value == null) return;
-      if (isHorizontal ? thick < size.line - 4 : size.width(tick(value)) > (bars.length > 1 ? thick + GAP + 4 : step)) return;
-      put(`${key}/${index}`, places[index] + lane(which), at(bound.high), value);
+      const text = tickOf(one)(value);
+      if (isHorizontal ? thick < size.line - 4 : size.width(text) > (bars.length > 1 ? thick + GAP + 4 : step)) return;
+      put(`${key}/${index}`, places[index] + lane(which), at(bound.high), value, text);
     });
   }
   // Lines get the value of their last point, when those are not on each other.
   const ends: number[] = [];
-  others.forEach(({ key, values }) => {
+  others.forEach((one) => {
+    const { key, values } = one;
     const index = values.reduce<number>((last, value, one) => (value === null ? last : one), -1);
     const bound = index < 0 ? null : bounds.get(key)?.[index];
     if (!bound) return;
     const y = at(bound.high);
     if (ends.some((other) => Math.abs(other - y) < size.line)) return;
     ends.push(y);
-    const text = tick(values[index]!);
+    const text = tickOf(one)(values[index]!);
     const wide = size.width(text) + 6;
     texts.push({ key, x: clamp(places[index] - wide / 2, 0, Math.max(0, Math.max(...places) + EDGE - wide)), y: y - size.line - 7, text, wide, align: places[index] > wide ? 'flex-end' : 'flex-start' });
   });

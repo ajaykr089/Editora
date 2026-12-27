@@ -44,12 +44,27 @@ export interface ChartSeries {
   dash?: string;
   strokeWidth?: number;
   opacity?: number;
+  /** `end`: measured on a second value axis, at the other side of the plot. See `endAxis` of the chart. */
+  axis?: ChartAxis;
+}
+
+export type ChartAxis = 'start' | 'end';
+/** The second value axis. It has its own numbers, and nothing of the first one's. */
+export interface EndAxis {
+  /** What it measures. Default: the names of its series. */
+  title?: string;
+  /** Its ends. Default: round values around its data. */
+  domain?: { min?: number; max?: number };
+  valuePrefix?: string;
+  valueSuffix?: string;
+  formatValue?: (value: number) => string;
 }
 
 export interface ReferenceLine {
   value: number;
   label?: string;
   tone?: ChartTone;
+  axis?: ChartAxis;
 }
 
 /** A range of the value axis with a color behind the chart, such as what is normal. Without an end it goes on. */
@@ -58,6 +73,7 @@ export interface ReferenceBand {
   to?: number;
   label?: string;
   tone?: ChartTone;
+  axis?: ChartAxis;
 }
 
 export interface SeriesValue {
@@ -67,6 +83,8 @@ export interface SeriesValue {
   /** With `stacked="percent"`: the part of the whole, from 0 to 1. */
   share?: number;
   candle?: Candle;
+  /** Only of a series on the second axis. */
+  axis?: 'end';
 }
 
 export interface ChartSelection {
@@ -84,7 +102,8 @@ export interface ChartSelection {
 }
 
 export interface TooltipInfo extends ChartSelection {
-  format: (value: number) => string;
+  /** With `end`, as on the second axis. */
+  format: (value: number, axis?: ChartAxis) => string;
 }
 
 export type RenderTooltip = (info: TooltipInfo) => ReactNode;
