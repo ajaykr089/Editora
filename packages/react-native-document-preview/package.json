@@ -1,0 +1,97 @@
+{
+  "name": "@editora/react-native-document-preview",
+  "version": "0.0.0",
+  "description": "Shows documents inside a React Native or Expo app: PDF with zoom, search, contents and passwords, Word, Markdown, HTML, CSV tables, code, text and pictures. Runs in Expo Go, needs no server.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "pdf",
+    "pdf-viewer",
+    "document-viewer",
+    "file-preview",
+    "docx",
+    "word",
+    "markdown",
+    "csv",
+    "image-viewer",
+    "pdfjs",
+    "accessibility",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-document-preview"
+  },
+  "main": "dist/cjs/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/cjs/index.js"
+    },
+    "./pdf": {
+      "types": "./dist/types/pdf.d.ts",
+      "default": "./dist/cjs/pdf.js"
+    },
+    "./cjk": {
+      "types": "./dist/types/cjk.d.ts",
+      "default": "./dist/cjs/cjk.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "pdf",
+    "cjk",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE-pdfjs"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "check:page": "node scripts/build-page.mjs && node scripts/check-page.mjs",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "dependencies": {
+    "@editora/react-native-documents": "^0.1.2",
+    "@editora/react-native-markdown": "^0.1.0",
+    "@editora/react-native-viewer": "^0.2.0"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76",
+    "react-native-webview": ">=13.12"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-webview": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "esbuild": "^0.18.20",
+    "jsdom": "^22.1.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

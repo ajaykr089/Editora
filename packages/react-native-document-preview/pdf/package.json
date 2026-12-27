@@ -1,0 +1,4 @@
+{
+  "main": "../dist/cjs/pdf.js",
+  "types": "../dist/types/pdf.d.ts"
+}

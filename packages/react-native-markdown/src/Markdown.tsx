@@ -8,6 +8,8 @@ type Drawing = Omit<EditoraContentProps, 'html' | 'blocks' | 'changes' | 'baseUr
 export interface MarkdownProps extends Drawing, MarkdownOptions {
   /** The whole text so far. */
   text?: string | null;
+  /** Blocks from `parseMarkdown`, when the app has read the text already or changed something in it. Used instead of `text`. */
+  blocks?: Block[];
   /** More text is coming: half-written marks are finished or left out until the rest is there. Default false. */
   streaming?: boolean;
   /** Shown at the end of the text while `streaming`: `true` for a block, or characters of your own. */
@@ -40,7 +42,7 @@ function withCursor(blocks: Block[], cursor: string): Block[] {
 }
 
 function useMarkdown(props: MarkdownProps): EditoraContentProps {
-  const { text, streaming = false, cursor, onCopyCode, highlightCode = true, codeColors, math, breaks, baseUrl, allowImage, renderers, labels, ...rest } = props;
+  const { text, blocks: given, streaming = false, cursor, onCopyCode, highlightCode = true, codeColors, math, breaks, baseUrl, allowImage, renderers, labels, ...rest } = props;
   const latest = useRef(props);
   latest.current = props;
 
@@ -51,9 +53,9 @@ function useMarkdown(props: MarkdownProps): EditoraContentProps {
   );
   const mark = streaming && cursor ? (cursor === true ? '▍' : cursor) : '';
   const blocks = useMemo(() => {
-    const read = reader.read(text, streaming);
+    const read = given ?? reader.read(text, streaming);
     return mark ? withCursor(read, mark) : read;
-  }, [reader, text, streaming, mark]);
+  }, [given, reader, text, streaming, mark]);
 
   const copies = !!onCopyCode;
   const own = renderers?.code;

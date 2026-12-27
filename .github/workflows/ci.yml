@@ -278,6 +278,9 @@ jobs:
       - name: Check the editor page in Chromium and WebKit
         run: npm run check:page -w @editora/react-native
 
+      - name: Check the PDF page of the document preview in both
+        run: npm run check:page -w @editora/react-native-document-preview
+
       - name: Install the example app
         run: npm ci --prefix examples/react-native-expo
 
