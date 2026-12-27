@@ -5,7 +5,7 @@ import { mix } from '../color';
 import { paintersOf, rangesOf, type Painters } from '../rules';
 import type { GroupNode } from '../structure';
 import type { ColorRule, DataGridColumn } from '../types';
-import type { DataGridState } from '../useDataGrid';
+import type { DataGridState, Outline } from '../useDataGrid';
 import { isEmpty } from '../values';
 import { GridFileError } from './work';
 
@@ -26,7 +26,7 @@ export interface TableOptions<Row> {
   name?: string;
   /**
    * Of a grid: `shown` (default) has the rows that pass the filters, in the order of the grid, `selected` only the selected
-   * ones of these. A list of your own is needed when the rows come from your server.
+   * ones of these. Rows from your server have to be there already, or be loaded with `load`.
    */
   rows?: 'shown' | 'selected' | readonly Row[];
   /** Of a grid: `visible` (default) or `all` columns. */
@@ -77,7 +77,7 @@ export interface Table<Row> {
 
 const NOT_LOADED = 'some rows are not loaded. Pass them all as `rows` in the options.';
 
-export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', columns: which = 'visible', totals }: TableOptions<Row>): Table<Row> {
+export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', columns: which = 'visible', totals }: TableOptions<Row>, loaded?: Outline<Row>): Table<Row> {
   const { locale } = source;
   const labels: DataGridLabels = { ...LABELS, ...source.labels };
   const kept = <Column extends { source: DataGridColumn<Row> }>(columns: readonly Column[]) => columns.filter(({ source: column }) => column.exportable !== false);
@@ -112,11 +112,11 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
   let depths: readonly number[] | undefined;
   if (typeof wanted === 'string') {
     // Also the rows in closed groups: closing one is no filter.
-    const outline = source.outline();
+    const outline = loaded ?? source.outline();
     // A file that lacks rows and does not say so is worse than none.
     if (outline.rows.includes(undefined)) throw new GridFileError(NOT_LOADED, 'not-loaded');
     all = outline.rows as readonly Row[];
-    const chosen = wanted === 'shown' ? null : outline.keys.map((key) => source.selected.has(key!));
+    const chosen = wanted === 'shown' ? null : outline.chosen();
     /** How many rows of the file come before a place. */
     const before = chosen && [0];
     chosen?.forEach((is, at) => before!.push(before![at] + (is ? 1 : 0)));

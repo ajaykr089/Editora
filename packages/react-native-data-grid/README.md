@@ -185,7 +185,9 @@ A view keeps sorting, filters, search, columns and groups under a name. People c
 <DataGrid columns={columns} rows={orders} selection="multiple" selected={ids} onSelectedChange={setIds} />
 ```
 
-`'multiple'` adds checkboxes, `'single'` selects the pressed row. Rows are remembered by `id`, or by `rowKey={(row) => …}`. `onRowPress` and `onRowLongPress` get the row and its place.
+`'multiple'` adds checkboxes, `'single'` selects the pressed row. Rows are remembered by `id`, or by `rowKey={(row) => …}`. `onRowPress` and `onRowLongPress` get the row and its place. In a tree, the checkbox of a row is for that row, not for those below it.
+
+To select rows that are still on your server, see [selecting rows on your server](#selecting-rows-on-your-server).
 
 ## Editing
 
@@ -296,7 +298,9 @@ Groups have their titles and totals in an Excel file, and like the rows of a tre
 | | |
 |---|---|
 | `name` | Of the file, without its ending |
-| `rows` | `'shown'`, `'selected'`, or a list. Rows from your server have to be loaded, or it is an error |
+| `rows` | `'shown'`, `'selected'`, or a list. Rows from your server have to be there, or be loaded with `load` |
+| `load`, `loadSize` | [Rows from your server](#rows-from-your-server-and-details) that are not there yet |
+| `details` | One line for each [item of a row](#rows-from-your-server-and-details) |
 | `columns` | `'visible'` or `'all'` |
 | `totals` | A row with the totals. On by default in Excel, off in CSV |
 | `groups`, `colors` | Excel: `false` leaves out the titles of groups and the signs at the side, or the colors |
@@ -307,6 +311,19 @@ Groups have their titles and totals in an Excel file, and like the rows of a tre
 | `onProgress`, `signal` | From 0 to 1, and an `AbortController` to stop |
 
 Files are made in short pieces, so the app still answers to touches. `shareFile` leaves the file in the app's cache, because other apps read it later; call `clearSharedFiles()` when your app starts.
+
+#### Rows from your server, and details
+
+```tsx
+await excelFile(grid, {
+  load: ({ first, end }) => api.orders({ first, end, sort, filters }),
+  details: { sheet: 'Items', by: ['number'], columns: itemColumns, rows: (order) => order.items },
+});
+```
+
+`load` gets the rows from `first` to the one before `end`, as `getRow` counts them, 500 at once (`loadSize`). In a tree it also gets the `parent` they are below. A file that lacks rows is never made: it is an error with the code `not-loaded`. `toCsv` has neither option, because it does not wait.
+
+`details` gives each item of a row its own line, with the columns in `by` in front of it, so that the lines can be sorted, filtered and summed. In Excel they are a second sheet, and the totals of the first one stay as they are. A CSV file has them in place of the rows. `rows` may return a promise. What `renderDetail` draws cannot be written, because it can be anything.
 
 ### Read a file
 
@@ -370,6 +387,25 @@ const getRow = useCallback((index: number) => pages.get(Math.floor(index / 100))
 - `getRow` has to be a new function when rows came in, and the same one otherwise.
 - A fast fling passes many pages. Wait about 100 ms before you load.
 - Sorting, filters, search and groups are only offered when there is a listener for them.
+
+### Selecting rows on your server
+
+With `selected`, people can only select rows that are loaded. Listen to `onServerSelectionChange` instead, and the checkboxes in the titles select all rows, or a whole group. Nobody has a list of those, so you get a rule for your server:
+
+```tsx
+<DataGrid columns={columns} rowCount={60000} getRow={getRow} selection="multiple" onServerSelectionChange={setSelection} />
+```
+
+```ts
+// All but one group, and in that group one row, and without two others:
+{ all: true, groups: [{ path: ['Lagos'], selected: false }], rows: ['k18'], except: ['k3', 'k77'] }
+```
+
+A row in `rows` is selected and one in `except` is not. For the others, the longest path in `groups` they belong to decides, and without one `all` does. `all` means all rows your filters find, so send your filters along.
+
+- When filters, search or groups change, what was selected as a whole is not selected any more. Rows selected one by one stay.
+- `grid.selectedCount` is the number of them, and `grid.isSelected(index)` tells it for a row. In a tree nobody can count all rows, and the number is `undefined`.
+- `serverSelection` holds the state yourself, `defaultServerSelection` is the start.
 
 ### Groups and trees from your server
 
@@ -461,8 +497,8 @@ Measured in one recording of an Android phone, 10,000 rows, flings by hand: with
 
 ## Limits
 
-- Files have no details, and rows from your server need all of them loaded, or a list.
-- `selectAll`, the checkbox of a group and totals only know the rows in the app, not those on your server.
+- Totals only know the rows in the app. For those on your server, pass `totals`.
+- A CSV file is one table: the rows, or their details.
 - At most 200,000 cells can be copied, pasted or cleared at once.
 - Excel files are read as values: no formulas, colors, pictures or merged cells. `.xls`, `.ods` and files with a password cannot be read.
 - In an Excel file a text ends after 32,767 characters and dates before 1900 are texts: Excel has no others. A column with a `format` function is written as the text it shows.

@@ -1,7 +1,10 @@
 // Groups and a tree whose rows a pretend server sends when they are needed, half a second later.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DataGrid, useDataGrid } from '@editora/react-native-data-grid';
+import { excelFile } from '@editora/react-native-data-grid/excel';
+import { shareFile } from '@editora/react-native-data-grid/expo-files';
 
 const WAIT = 500;
 const PAGE = 100;
@@ -62,6 +65,10 @@ const columns = [
   { id: 'items', title: 'Items', type: 'number', width: 100, groupable: false },
 ];
 
+const wait = (time) => new Promise((done) => setTimeout(done, time));
+/** A real app sends this to its server, with the filters: delete all of these but those. */
+const noted = () => {};
+
 export function FarGroups({ mode }) {
   const [groupBy, setGroupBy] = useState(['city', 'state']);
   const fetch = useCallback((name) => { const [by, page] = name.split('/'); return Array.from({ length: PAGE }, (_, at) => orderAt(page * PAGE + at, by ? by.split(',') : [])); }, []);
@@ -69,13 +76,30 @@ export function FarGroups({ mode }) {
   const by = groupBy.join();
   const getRow = useCallback((index) => pages.get(`${by}/${Math.floor(index / PAGE)}`)?.[index % PAGE], [by, pages]);
   const rowGroups = useMemo(() => answer(groupBy), [groupBy]);
-  const grid = useDataGrid({ columns, rowCount: SIZE, getRow, groupBy, onGroupByChange: setGroupBy, rowGroups, selection: 'multiple', cellSelection: true, totals: { total: 27082200 } });
+  const grid = useDataGrid({ columns, rowCount: SIZE, getRow, groupBy, onGroupByChange: setGroupBy, rowGroups, selection: 'multiple', onServerSelectionChange: noted, cellSelection: true, totals: { total: 27082200 } });
+  const [text, setText] = useState('');
+  const share = async () => {
+    try {
+      const load = async ({ first, end }) => { await wait(20); return Array.from({ length: end - first }, (_, at) => orderAt(first + at, groupBy)); };
+      await shareFile(await excelFile(grid, { name: 'Selected', rows: 'selected', load, loadSize: 2000, onProgress: (done) => setText(`${Math.round(done * 100)}%`) }));
+      setText('');
+    } catch (error) { setText(error.message); }
+  };
   const onDraw = useCallback(({ load }) => {
     const names = new Set();
     for (const { first, end } of load) for (let page = Math.floor(first / PAGE); page * PAGE < end; page++) names.add(`${by}/${page}`);
     ask([...names]);
   }, [ask, by]);
-  return <DataGrid testID="far-groups" grid={grid} mode={mode} onDraw={onDraw} bottomInset={useSafeAreaInsets().bottom} />;
+  const bottom = useSafeAreaInsets().bottom;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10 }}>
+        <Text style={{ flex: 1, color: mode === 'dark' ? '#ecf3ff' : '#1b2430' }}>{text || `${grid.selectedCount} selected`}</Text>
+        <Pressable accessibilityRole="button" disabled={!grid.selectedCount} onPress={share} style={{ padding: 10, borderRadius: 8, backgroundColor: grid.selectedCount ? '#1d4ed8' : '#64748b' }}><Text style={{ color: '#fff' }}>Share selected</Text></Pressable>
+      </View>
+      <DataGrid testID="far-groups" grid={grid} mode={mode} onDraw={onDraw} bottomInset={bottom} />
+    </View>
+  );
 }
 
 const folder = (id, depth) => ({ id, name: depth < 2 ? `Folder ${id}` : `File ${id}.txt`, size: depth < 2 ? null : (id.length * 97) % 900, below: depth < 2 ? 8 : 0 });
@@ -90,5 +114,5 @@ export function FarTree({ mode }) {
   const getRow = useCallback((index) => folder(`${index + 1}`, 0), []);
   const getChild = useCallback(({ id }, index) => children.get(id)?.[index], [children]);
   const onDraw = useCallback(({ load }) => ask([...new Set(load.flatMap(({ parent }) => (parent ? [parent.id] : [])))]), [ask]);
-  return <DataGrid testID="far-tree" mode={mode} columns={tree} rowCount={5000} getRow={getRow} childCount={({ below }) => below} getChild={getChild} onDraw={onDraw} defaultExpanded={{ otherRows: ['2', '2.1'] }} selection="multiple" bottomInset={useSafeAreaInsets().bottom} />;
+  return <DataGrid testID="far-tree" mode={mode} columns={tree} rowCount={5000} getRow={getRow} childCount={({ below }) => below} getChild={getChild} onDraw={onDraw} defaultExpanded={{ otherRows: ['2', '2.1'] }} selection="multiple" onServerSelectionChange={noted} bottomInset={useSafeAreaInsets().bottom} />;
 }

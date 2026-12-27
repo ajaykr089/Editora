@@ -3,6 +3,7 @@ import { dayText, decimalOf } from '../values';
 import { totalValue } from '../data';
 import { Bytes, utf8 } from './bytes';
 import { clock, fileName, partsOf, tableOf, valueOf, type FileColumn, type FileSource, type GridFile, type Table, type TableOptions } from './table';
+import { gather, rest, type MoreOptions } from './more';
 import { run, runNow, type Work, type WorkOptions } from './work';
 
 export interface CsvOptions<Row> extends TableOptions<Row> {
@@ -76,10 +77,12 @@ function* lines<Row>({ columns, rows, locale, labels }: Table<Row>, { header = '
 export const toCsv = <Row>(source: FileSource<Row>, options: CsvOptions<Row> = {}): string => runNow(lines(tableOf(source, options), options)).join('');
 
 /** The table as a CSV file. It begins with a mark that tells Excel to read it as UTF-8. */
-export const csvFile = async <Row>(source: FileSource<Row>, options: CsvOptions<Row> & WorkOptions = {}): Promise<GridFile> => {
-  const table = tableOf(source, options);
+export const csvFile = async <Row>(source: FileSource<Row>, options: CsvOptions<Row> & MoreOptions<Row> & WorkOptions = {}): Promise<GridFile> => {
+  const { table: rows, details, from } = await gather(source, options);
+  // A CSV file is one table: the rows, or their details.
+  const table: Table<any> = details ?? rows;
   return run((function* (): Work<GridFile> {
-    const parts = yield* lines(table, options);
+    const parts = yield* lines(table, options as CsvOptions<any>);
     const out = new Bytes(parts.length * 33000 + 3);
     out.add(Uint8Array.of(0xef, 0xbb, 0xbf));
     for (const part of parts) {
@@ -87,5 +90,5 @@ export const csvFile = async <Row>(source: FileSource<Row>, options: CsvOptions<
       yield 0.99;
     }
     return { name: fileName(options.name, 'csv'), mimeType: 'text/csv', data: out.whole() };
-  })(), options);
+  })(), rest(options, from));
 };

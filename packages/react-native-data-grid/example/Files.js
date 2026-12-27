@@ -17,6 +17,17 @@ const columns = [
   { id: 'paid', title: 'Paid', type: 'boolean', width: 80 },
   { id: 'status', title: 'Status', type: 'select', options: ['Open', 'Late'], width: 100 },
 ];
+/** What was ordered: a sheet of its own in the file. */
+const items = {
+  sheet: 'Items',
+  by: ['name', 'day'],
+  columns: [
+    { id: 'title', title: 'Item', width: 140 },
+    { id: 'pieces', title: 'Pieces', type: 'number', total: 'sum' },
+    { id: 'price', title: 'Price', type: 'number', format: { currency: 'EUR' }, total: 'sum' },
+  ],
+  rows: ({ id }) => Array.from({ length: id % 4 }, (_, at) => ({ title: ['Paper', 'Pen', 'Ink'][at], pieces: (id * (at + 3)) % 20, price: ((id * 37 * (at + 1)) % 900) / 100 })),
+};
 
 export default function Files({ mode }) {
   const [rows, setRows] = useState(() => Array.from({ length: 500 }, (_, index) => make(index)));
@@ -43,6 +54,7 @@ export default function Files({ mode }) {
   };
   const actions = {
     'Share Excel': async () => { await shareFile((made.current = await excelFile(grid, { name: 'Orders', rightToLeft: I18nManager.isRTL }))); },
+    'With items': async (told) => { await shareFile((made.current = await excelFile(grid, { name: 'Orders and items', onProgress: told, details: items }))); },
     'Share CSV': async () => { await shareFile((made.current = await csvFile(grid, { name: 'Orders' }))); },
     Save: async () => ((await saveFile((made.current = await excelFile(grid, { name: 'Orders' })))) ? 'Saved' : 'Not saved'),
     Open: async (told) => { const file = await pickFile(); return file ? `${file.name}: ${await read(file.kind, file.data, told)}` : 'Nothing chosen'; },

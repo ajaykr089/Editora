@@ -3,7 +3,8 @@ import { showOf, totalValue } from '../data';
 import type { DataGridColumn } from '../types';
 import { parse } from '../color';
 import { latin } from '../values';
-import { fileName, partsOf, tableOf, valueOf, type FileColumn, type FileSource, type GridFile, type Table, type TableOptions } from './table';
+import { fileName, partsOf, valueOf, type FileColumn, type FileSource, type GridFile, type Table, type TableOptions } from './table';
+import { gather, rest as restOf, type MoreOptions } from './more';
 import { GridFileError, run, type Work, type WorkOptions } from './work';
 import { ZipWriter } from './zip';
 
@@ -206,7 +207,29 @@ function mergesOf<Row>(columns: readonly FileColumn<Row>[], rows: readonly Row[]
   return areas.length ? `<mergeCells count="${areas.length}">${areas.map((area) => `<mergeCell ref="${area}"/>`).join('')}</mergeCells>` : '';
 }
 
-function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { name, sheet = name?.replace(/\.xlsx$/i, '') ?? 'Sheet1', totals = true, groups: grouped = true, colors = true, merged = false, rightToLeft = false, formats = {}, ...rest }: ExcelOptions<Row>): Work<Uint8Array> {
+/** Work that is one part of the way. */
+function* part<T>(work: Work<T>, from: number, size: number): Work<T> {
+  let step = work.next();
+  while (!step.done) {
+    yield from + step.value * size;
+    step = work.next();
+  }
+  return step.value;
+}
+
+/** What the sheets of a file share. */
+interface Book {
+  zip: ZipWriter;
+  styles: Styles;
+  text: (value: string) => number;
+}
+interface Written {
+  title: string;
+  /** The cells with arrows, if there are any. */
+  filtered?: string;
+}
+
+function* writeSheet<Row>({ zip, styles, text }: Book, number: number, title: string, { columns, rows, locale, labels, ...more }: Table<Row>, { totals = true, groups: grouped = true, colors = true, merged = false, rightToLeft = false, formats = {}, ...rest }: ExcelOptions<Row>): Work<Written> {
   const groups = grouped ? more.groups : [];
   const depths = grouped ? more.depths : undefined;
   const { filter = !groups.length && !depths && !merged } = rest;
@@ -216,15 +239,6 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
   const begin = rightToLeft ? 'right' : 'left';
   if (!columns.length) throw new GridFileError('there are no columns to write.', 'no-sheet');
   if (rows.length + groups.length > 1048574 || columns.length > 16384) throw new GridFileError('Excel holds 1,048,576 rows and 16,384 columns at most.', 'too-large');
-  const styles = new Styles();
-  const strings = new Map<string, number>();
-  let used = 0;
-  const text = (value: string) => {
-    used++;
-    let at = strings.get(value);
-    if (at === undefined) strings.set(value, (at = strings.size));
-    return at;
-  };
   const side = ({ align }: FileColumn<Row>) => (align === 'center' ? 'center' : (align === 'start') === rightToLeft ? 'right' : 'left');
   const looks = columns.map((column) => {
     const { source } = column;
@@ -293,8 +307,6 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
   const deepest = Math.min(DEEPEST, groups.length ? groups.reduce((most, { depth }) => Math.max(most, depth + 1), 0) : (depths ?? []).reduce((most, depth) => Math.max(most, depth), 0));
   const pinned = columns.findIndex(({ pinned: is }) => !is);
   const still = pinned < 0 ? 0 : pinned;
-  const title = sheetName(sheet);
-  const inFormula = xml(`'${title.replace(/'/g, "''")}'`);
 
   // The totals first, to know whether there is such a row.
   const totalsOf = (some: readonly Row[], given: (column: FileColumn<Row>) => string | undefined) => columns.map((column) => {
@@ -317,18 +329,10 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
     }).join('');
   const sums = shown.some((value) => value !== null && value !== '');
 
-  const zip = new ZipWriter();
-  zip.file('[Content_Types].xml', `${HEAD}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${MIME}.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`);
-  zip.file('_rels/.rels', `${HEAD}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
-  zip.file('xl/workbook.xml', `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${OFFICE}"><sheets><sheet name="${xml(title)}" sheetId="1" r:id="rId1"/></sheets><definedNames>${
-    filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${inFormula}!$A$1:$${end}$${last}</definedName>` : ''
-  }<definedName name="_xlnm.Print_Titles" localSheetId="0">${inFormula}!$1:$1</definedName></definedNames></workbook>`);
-  zip.file('xl/_rels/workbook.xml.rels', `${HEAD}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${OFFICE}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${OFFICE}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${OFFICE}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
-
-  zip.begin('xl/worksheets/sheet1.xml');
+  zip.begin(`xl/worksheets/sheet${number}.xml`);
   const corner = `${letters(still)}2`;
   const pane = still ? 'bottomRight' : 'bottomLeft';
-  zip.write(`${HEAD}<worksheet xmlns="${MAIN}"><sheetPr>${deepest ? '<outlinePr summaryBelow="0"/>' : ''}<pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${end}${last + (sums ? 1 : 0)}"/><sheetViews><sheetView${rightToLeft ? ' rightToLeft="1"' : ''} tabSelected="1" workbookViewId="0"><pane${still ? ` xSplit="${still}"` : ''} ySplit="1" topLeftCell="${corner}" activePane="${pane}" state="frozen"/><selection pane="${pane}" activeCell="${corner}" sqref="${corner}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"${deepest ? ` outlineLevelRow="${deepest}"` : ''}/><cols>${
+  zip.write(`${HEAD}<worksheet xmlns="${MAIN}"><sheetPr>${deepest ? '<outlinePr summaryBelow="0"/>' : ''}<pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${end}${last + (sums ? 1 : 0)}"/><sheetViews><sheetView${rightToLeft ? ' rightToLeft="1"' : ''}${number === 1 ? ' tabSelected="1"' : ''} workbookViewId="0"><pane${still ? ` xSplit="${still}"` : ''} ySplit="1" topLeftCell="${corner}" activePane="${pane}" state="frozen"/><selection pane="${pane}" activeCell="${corner}" sqref="${corner}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"${deepest ? ` outlineLevelRow="${deepest}"` : ''}/><cols>${
     columns.map(({ width }, at) => `<col min="${at + 1}" max="${at + 1}" width="${Math.max(4, Math.min(255, Math.round((width / 7) * 100) / 100))}" customWidth="1"/>`).join('')
   }</cols><sheetData>`);
   zip.write(`<row r="1">${columns.map((column, at) => cell(at, 1, looks[at].title, column.title)).join('')}</row>`);
@@ -368,7 +372,7 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
     if (part.length > 16384) {
       zip.write(part);
       part = '';
-      yield (index / rows.length) * 0.9;
+      yield index / rows.length;
     }
   }
   if (sums) {
@@ -376,22 +380,55 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
     part += `<row r="${line}">${totalCells(line, shown, 'total', 2, last, () => cell(0, line, looks[0].total, labels.total))}</row>`;
   }
   zip.write(`${part}</sheetData>${filter ? `<autoFilter ref="A1:${end}${last}"/>` : ''}${merged ? mergesOf(columns, rows, lineOf) : ''}${barsOf(bars, columns, areasOf(groups, rows.length, lineOf))}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>`);
+  return { title, filtered: filter ? `$A$1:$${end}$${last}` : undefined };
+}
+
+function* write<Row>(table: Table<Row>, details: Table<any> | undefined, { name, sheet = name?.replace(/\.xlsx$/i, '') ?? 'Sheet1', ...options }: ExcelOptions<Row>, detailSheet = 'Details'): Work<Uint8Array> {
+  const zip = new ZipWriter();
+  const strings = new Map<string, number>();
+  let used = 0;
+  const text = (value: string) => {
+    used++;
+    let at = strings.get(value);
+    if (at === undefined) strings.set(value, (at = strings.size));
+    return at;
+  };
+  const book: Book = { zip, styles: new Styles(), text };
+  const numbers = details ? [1, 2] : [1];
+  zip.file('[Content_Types].xml', `${HEAD}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${MIME}.main+xml"/>${numbers.map((number) => `<Override PartName="/xl/worksheets/sheet${number}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`);
+  zip.file('_rels/.rels', `${HEAD}<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${OFFICE}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+
+  const first = sheetName(sheet);
+  const share = 0.9 / numbers.length;
+  const sheets = [yield* part(writeSheet(book, 1, first, table, options), 0, share)];
+  if (details) {
+    // No two sheets may have the same name, in capitals or not.
+    let second = sheetName(detailSheet);
+    if (second.toLowerCase() === first.toLowerCase()) second = `${second.slice(0, 29).trim()} 2`;
+    const { totals, rightToLeft, formats } = options;
+    sheets.push(yield* part(writeSheet(book, 2, second, details, { totals, rightToLeft, formats: Object.fromEntries(Object.entries(formats ?? {}).flatMap(([id, code]) => [[`row.${id}`, code], [`item.${id}`, code]])) }), share, share));
+  }
+  zip.file('xl/workbook.xml', `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${OFFICE}"><sheets>${sheets.map(({ title }, at) => `<sheet name="${xml(title)}" sheetId="${at + 1}" r:id="rId${at + 1}"/>`).join('')}</sheets><definedNames>${sheets.map(({ title, filtered }, at) => {
+    const inFormula = xml(`'${title.replace(/'/g, "''")}'`);
+    return `${filtered ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${at}" hidden="1">${inFormula}!${filtered}</definedName>` : ''}<definedName name="_xlnm.Print_Titles" localSheetId="${at}">${inFormula}!$1:$1</definedName>`;
+  }).join('')}</definedNames></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels', `${HEAD}<Relationships xmlns="${PACKAGE}/relationships">${numbers.map((number) => `<Relationship Id="rId${number}" Type="${OFFICE}/worksheet" Target="worksheets/sheet${number}.xml"/>`).join('')}<Relationship Id="rId${numbers.length + 1}" Type="${OFFICE}/styles" Target="styles.xml"/><Relationship Id="rId${numbers.length + 2}" Type="${OFFICE}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
   yield 0.9;
 
   zip.begin('xl/sharedStrings.xml');
-  part = `${HEAD}<sst xmlns="${MAIN}" count="${used}" uniqueCount="${strings.size}">`;
+  let written = `${HEAD}<sst xmlns="${MAIN}" count="${used}" uniqueCount="${strings.size}">`;
   let done = 0;
   for (const value of strings.keys()) {
-    part += `<si><t${/^\s|\s$|[\r\n]/.test(value) ? ' xml:space="preserve"' : ''}>${xml(value)}</t></si>`;
+    written += `<si><t${/^\s|\s$|[\r\n]/.test(value) ? ' xml:space="preserve"' : ''}>${xml(value)}</t></si>`;
     done++;
-    if (part.length > 16384) {
-      zip.write(part);
-      part = '';
+    if (written.length > 16384) {
+      zip.write(written);
+      written = '';
       yield 0.9 + (done / strings.size) * 0.09;
     }
   }
-  zip.write(`${part}</sst>`);
-  zip.file('xl/styles.xml', styles.toXml());
+  zip.write(`${written}</sst>`);
+  zip.file('xl/styles.xml', book.styles.toXml());
   return zip.finish();
 }
 
@@ -399,7 +436,7 @@ function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { n
  * The table as an Excel file: numbers, dates and yes and no as such, with the formats and widths of the grid, the title and
  * the pinned columns in place while people scroll, and totals.
  */
-export async function excelFile<Row>(source: FileSource<Row>, options: ExcelOptions<Row> & WorkOptions = {}): Promise<GridFile> {
-  const table = tableOf(source, { totals: true, ...options });
-  return { name: fileName(options.name, 'xlsx'), mimeType: MIME, data: await run(write(table, options), options) };
+export async function excelFile<Row>(source: FileSource<Row>, options: ExcelOptions<Row> & MoreOptions<Row> & WorkOptions = {}): Promise<GridFile> {
+  const { table, details, from } = await gather(source, { totals: true, ...options });
+  return { name: fileName(options.name, 'xlsx'), mimeType: MIME, data: await run(write(table, details, options, options.details?.sheet), restOf(options, from)) };
 }

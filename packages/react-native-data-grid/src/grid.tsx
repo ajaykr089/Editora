@@ -193,7 +193,7 @@ class Axis {
 export function Table<Row>(
   { grid, look, menu, openMenu, openCells, hardwareKeys, rowHeight: givenRow = 44, headerHeight: baseHeader = 44, striped = false, loading, error, onRetry, onRefresh, refreshing, onEndReached, loadingMore, renderEmpty, onRowPress, onRowLongPress, onScroll, onDraw, renderDetail, detailHeight, detailButton = true, testID, handle }: Inner<Row> & { handle?: Ref<DataGridHandle> },
 ) {
-  const { count: rowCount, rowAt, selection, selected, labels, cells, lines } = grid;
+  const { count: rowCount, rowAt, selection, labels, cells, lines } = grid;
   const heightOf = typeof givenRow === 'function' ? givenRow : undefined;
   const baseRow = typeof givenRow === 'number' ? givenRow : 44;
   const { colors } = look;
@@ -864,14 +864,13 @@ export function Table<Row>(
   }, [locate]);
   useEffect(() => gripActions.stop, [gripActions]);
 
-  const byKey = selected.size > 0;
+  const anySelected = grid.selectedCount !== 0;
   const marksAt = (block: number) => {
     let marks = '';
     for (let line = block * BLOCK; line < Math.min((block + 1) * BLOCK, lines.count); line++) {
       if (lines.kindAt(line) !== 'row') { marks += '-'; continue; }
       const index = lines.refAt(line);
-      const key = byKey ? grid.keyAt(index) : undefined;
-      const mark: Mark = key !== undefined && selected.has(key) ? 's' : index === pressed ? 'p' : '-';
+      const mark: Mark = anySelected && grid.isSelected(index) ? 's' : index === pressed ? 'p' : '-';
       marks += mark;
     }
     return marks;
@@ -1038,8 +1037,7 @@ export function Table<Row>(
           if (row === undefined) continue;
           const last = lastOf(layer, at, row);
           if (last === at) continue;
-          const key = byKey ? grid.keyAt(index) : undefined;
-          const color = key !== undefined && selected.has(key) ? colors.selected : index === pressed ? colors.pressed : painters?.row?.(row)?.style.backgroundColor ?? (striped && index % 2 ? colors.stripe : colors.background);
+          const color = anySelected && grid.isSelected(index) ? colors.selected : index === pressed ? colors.pressed : painters?.row?.(row)?.style.backgroundColor ?? (striped && index % 2 ? colors.stripe : colors.background);
           const { left: from, width: wide$ } = stretch(layer, at, last);
           tiles.push({ key: `${column.id}/${index % (blocksDrawn * BLOCK)}`, placed, left: from, width: wide$, top: topOf(index), height: tallnessOf(index), row, index, rowHeight: tallnessOf(index), color });
         }
@@ -1117,7 +1115,7 @@ export function Table<Row>(
           sortable={grid.can.sort && source.sortable !== false}
           menu={menu}
           grip={(layer === end) === rtl ? 'right' : 'left'}
-          checked={id === CHECK && !grid.remote ? (grid.allSelected ? 'all' : selected.size ? 'some' : 'none') : undefined}
+          checked={id === CHECK && (!grid.remote || grid.selectsServer) ? (grid.allSelected ? 'all' : anySelected ? 'some' : 'none') : undefined}
         />
       );
     });
@@ -1185,10 +1183,11 @@ export function Table<Row>(
     // From here on the end of the group takes its title along.
     const until = group && titles ? track.offset(titles.end(index) - 1) + track.itemSize(titles.end(index) - 1) - (place + 1) * rowHeight : 0;
     if (!group || until <= 0) return [];
-    const top = place * rowHeight;
+    // A point higher, below the title before it: the phone rounds both places, and a row would look through the gap.
+    const top = place * rowHeight - 1;
     const title = grid.allColumns.find(({ id }) => id === group.columnId)?.title ?? '';
     return [
-      <Animated.View key={`h${group.id}`} collapsable={false} testID={testID && `${testID}-held`} style={[styles.held, { width: size.width, height: rowHeight, transform: [{ translateY: sunk.interpolate({ inputRange: [0, until], outputRange: [top, until + top], extrapolate: 'clamp' }) }] }]}>
+      <Animated.View key={`h${group.id}`} collapsable={false} testID={testID && `${testID}-held`} style={[styles.held, { width: size.width, height: rowHeight + 1, backgroundColor: colors.surface, transform: [{ translateY: sunk.interpolate({ inputRange: [0, until], outputRange: [top, until + top], extrapolate: 'clamp' }) }] }]}>
         <Still onPress={() => onGroup.toggle(group.id)} style={styles.fill}>
           {band(rowHeight, styles.heldLine, (layer, span) => (
             <>
@@ -1197,7 +1196,7 @@ export function Table<Row>(
             </>
           ))}
         </Still>
-        <GroupTitle still group={group} title={title} open top={0} height={rowHeight} width={titleWidth} check={titleCheck} selected={titleCheck ? grid.groupSelected(group.id) : 'none'} look={look} labels={labels} onToggle={onGroup.toggle} onSelect={onGroup.select} />
+        <GroupTitle still group={group} title={title} open top={1} height={rowHeight} width={titleWidth} check={titleCheck} selected={titleCheck ? grid.groupSelected(group.id) : 'none'} look={look} labels={labels} onToggle={onGroup.toggle} onSelect={onGroup.select} />
       </Animated.View>,
     ];
   }).reverse();
@@ -1292,7 +1291,7 @@ const styles = StyleSheet.create({
   band: { flexDirection: 'row', zIndex: 1 },
   header: { borderBottomWidth: 1 },
   totals: { borderTopWidth: 1 },
-  held: { position: 'absolute', left: 0, top: 0, zIndex: 2, overflow: 'hidden' },
+  held: { position: 'absolute', left: 0, top: 0, zIndex: 2, paddingTop: 1, overflow: 'hidden' },
   heldLine: { borderBottomWidth: 1 },
   clip: { flex: 1, overflow: 'hidden' },
   fill: { flex: 1 },

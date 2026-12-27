@@ -293,6 +293,9 @@ test('titles of groups stay at the top while their rows go by', async () => {
   await scroll('g-rows', { y: 100 });
   assert.deepEqual(heldTitles(), ['Lima10', 'a5']);
   assert.ok(find('g-held').textContent.includes(String(2 + 10 + 18 + 26 + 34)), 'with their totals');
+  // Each reaches a point up below the one before it, so that no row looks through where the phone rounds.
+  const { height, paddingTop } = flat(find('g-held').props.style);
+  assert.deepEqual([height, paddingTop], [45, 1]);
   // Lima has 13 lines: its title goes away with the last one.
   await scroll('g-rows', { y: 44 * 12 + 10 });
   assert.deepEqual(heldTitles(), ['Lima10']);

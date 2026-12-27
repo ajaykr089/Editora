@@ -3,3 +3,4 @@ export { readExcel, type ExcelData, type LeftOut, type LeftOutKind, type ReadExc
 export { rowsFrom, type FileProblem, type FileRows, type FileValue, type RowsOptions, type SheetData } from './files/rows';
 export { type FileSource, type GridFile, type TableOptions } from './files/table';
 export { GridFileError, type WorkOptions } from './files/work';
+export type { DetailOptions, MoreOptions } from './files/more';
