@@ -1,7 +1,7 @@
 import { getInsertionBlock, isEmptyParagraph } from '../../shared/blockPlacement';
 import { BLOCK_ELEMENTS } from '../../shared/blockText';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { dockPanel, undockPanel } from '../../shared/panelDock';
 import { countOf } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -729,7 +729,8 @@ function cleanupEditor(editor: HTMLElement): void {
   pendingLoadByEditor.delete(editor);
   loadRequestIdByEditor.delete(editor);
 
-  panelByEditor.get(editor)?.remove();
+  const panel = panelByEditor.get(editor);
+  if (panel) undockPanel(panel);
   panelByEditor.delete(editor);
   panelVisibleByEditor.delete(editor);
 
@@ -1840,9 +1841,11 @@ export const BlocksLibraryPlugin = (rawOptions: BlocksLibraryPluginOptions = {})
       updateToolbarState(editor);
     },
 
-    destroy: () => {
-      instanceEditors.forEach((editor) => cleanupEditor(editor));
-      instanceEditors.clear();
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, instanceEditors).forEach((editor) => {
+        cleanupEditor(editor);
+        instanceEditors.delete(editor);
+      });
 
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;

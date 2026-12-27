@@ -83,8 +83,14 @@ export interface Plugin {
   keymap?: Record<string, KeymapBinding>;
   context?: PluginContext;
   config?: PluginConfig;
+  /** Runs once each time an editor starts using the plugin. */
   init?: (...args: any[]) => void | Promise<void>;
   initialize?: (config?: PluginConfig) => void | Promise<void>;
+  /**
+   * Runs once for every `init`: when the editor is removed, before it is built again with other settings, or when it
+   * stops using the plugin. Gets `{ editorElement }`, the editor that is going away. A plugin object can be shared by
+   * several editors and used again afterwards, so undo only what was done for this editor.
+   */
   destroy?: (...args: any[]) => void | Promise<void>;
   executeLocal?: (command: string, ...args: any[]) => unknown;
   executeAPI?: (command: string, ...args: any[]) => Promise<unknown>;

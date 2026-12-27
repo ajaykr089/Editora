@@ -17,7 +17,7 @@ import { restoreSelectionOffsets, saveSelectionOffsets } from '../utils/selectio
 import { TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, isStructurallyEmpty } from '../utils/emptyContent';
 import { ConfigResolver, EditorConfigDefaults } from '../config/ConfigResolver';
 import { PluginLoader } from '../config/PluginLoader';
-import { Plugin } from '../plugins/Plugin';
+import { Plugin, startPlugin, stopPlugin } from '../plugins/Plugin';
 import { warnIgnoredOption } from '../config/deprecatedOptions';
 import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsForToolbarItems } from './defaultPlugins';
 
@@ -535,17 +535,8 @@ export class RichTextEditorElement extends ElementBase {
     (this as any)[EDITOR_PLUGINS] = plugins;
     this.registerPluginKeymaps(plugins);
     
-    // Initialize plugins (call init hooks)
-    plugins.forEach(plugin => {
-      if (plugin.init && typeof plugin.init === 'function') {
-        try {
-          // Pass the web component element as context for plugins that need it
-          plugin.init({ editorElement: this });
-        } catch (error) {
-          console.error(`[RichTextEditor] Error initializing plugin ${plugin.name}:`, error);
-        }
-      }
-    });
+    // Each plugin's hooks run once here and once in destroy(); the engine below only lists the plugins.
+    plugins.forEach((plugin) => startPlugin(plugin, plugin.config, { editorElement: this }));
     
     this.keepOwnMarkup();
 
@@ -565,6 +556,7 @@ export class RichTextEditorElement extends ElementBase {
       content: initialContent,
       plugins,
       readonly: Boolean(this.config.readonly) || this.isEditorDisabled(),
+      runPluginHooks: false,
     });
     
     // Create UI elements
@@ -2051,6 +2043,14 @@ export class RichTextEditorElement extends ElementBase {
       this.preservedContent = getCleanEditorHTML(this.contentElement);
       this.persistAutosave(this.preservedContent);
     }
+    // The text has been kept, and is still in place for the plugins to undo what they did in this editor. Emptied
+    // first: a hook that destroys the editor itself must not run the hooks again.
+    const plugins = this.loadedPlugins;
+    this.loadedPlugins = [];
+    plugins.forEach((plugin) => void stopPlugin(plugin, { editorElement: this }));
+    // What they changed on the way out is not an edit to report.
+    this.dropPendingChange();
+
     this.stopAutosave();
     this.formValueObserver?.disconnect();
     this.formValueObserver = undefined;
@@ -2069,7 +2069,6 @@ export class RichTextEditorElement extends ElementBase {
     this.contentElement = undefined;
     this.toolbarElement = undefined;
     this.statusBarElement = undefined;
-    this.loadedPlugins = [];
     delete (this as any)[EDITOR_PLUGINS];
     this.lastReportedContent = null;
     this.isInitialized = false;

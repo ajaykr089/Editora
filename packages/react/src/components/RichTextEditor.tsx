@@ -8,8 +8,8 @@ import { DynamicProviderWrapper } from './DynamicProviderWrapper';
 import { RichTextEditorProps, EditorAPI } from '../types';
 import { isApprovalLocked, isViewOnlyCommand } from '../utils/lockedEditor';
 import { mergeConfig } from '../utils/mergeConfig';
-import { runPluginInitHooks } from '../utils/runPluginInitHooks';
-import { useIsPastHydration } from '../hooks/useIsPastHydration';
+import { syncPluginHooks } from '../utils/pluginHooks';
+import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 import { getContentText, getCursorPosition, calculateTextStats, getSelectionInfo } from '@editora/core';
 
 // Plugin Providers - These are now handled by DynamicProviderWrapper
@@ -128,24 +128,12 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
     });
   };
 
-  // This runs while rendering, which also happens on the server and, for server-rendered HTML, while
-  // React hydrates it. A plugin's init hook builds DOM and adds listeners (collaboration even takes hold of
-  // the editor that is already in the page), so it must not run on the server or against HTML that React has
-  // not hydrated yet: there the plugins are only listed, which is all the toolbar needs to render, and their
-  // init hooks run in the effect below once hydration is over. A client-only render inits them right here.
-  const pastHydration = useIsPastHydration();
-  const listedOnlyRef = useRef<Plugin[]>([]);
-
+  // This runs while rendering, which React may do twice (Strict Mode), throw away, or do on the server. The plugins
+  // are only listed here, which is all the toolbar needs; their hooks run in the effects below.
   const editor = useMemo(() => {
     const pluginManager = new PluginManager();
-    const listedOnly: Plugin[] = [];
     config.plugins.forEach(p => {
-      if (pastHydration) {
-        pluginManager.register(p);
-      } else {
-        pluginManager.plugins.push(p);
-        listedOnly.push(p);
-      }
+      pluginManager.plugins.push(p);
       
       // Register commands from native plugins in global registry for backward compatibility
       if (p.commands && typeof window !== 'undefined') {
@@ -154,35 +142,30 @@ const EditorCore: React.FC<RichTextEditorProps> = (props) => {
         });
       }
     });
-    listedOnlyRef.current = listedOnly;
     const editorInstance = new Editor(pluginManager);
     editorRef.current = editorInstance;
     return editorInstance;
-    // pastHydration is not a dependency: the editor must stay the same instance when hydration ends.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.plugins]);
 
-  // Tell the page which plugins belong to this editor (see EDITOR_PLUGINS).
-  useEffect(() => {
-    const root = editorContainerRef.current as any;
-    if (!root) return;
-    root[EDITOR_PLUGINS] = config.plugins;
-    return () => {
-      if (root[EDITOR_PLUGINS] === config.plugins) delete root[EDITOR_PLUGINS];
-    };
+  // Layout effects: the editor is on the page (and hydrated), no effect of a child has run yet, and on unmount the
+  // text is still in place. The list on the root (see EDITOR_PLUGINS) comes first, so that a hook finds its editor.
+  const runningPluginsRef = useRef<Plugin[]>([]);
+  const pluginRootRef = useRef<HTMLElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const root = (pluginRootRef.current = editorContainerRef.current);
+    if (root) (root as any)[EDITOR_PLUGINS] = config.plugins;
+    runningPluginsRef.current = syncPluginHooks(runningPluginsRef.current, config.plugins, root);
   }, [config.plugins]);
+
+  // Apart from the effect above, which must not end every plugin each time the list changes.
+  useIsomorphicLayoutEffect(() => () => {
+    const root = pluginRootRef.current;
+    runningPluginsRef.current = syncPluginHooks(runningPluginsRef.current, [], root);
+    if (root) delete (root as any)[EDITOR_PLUGINS];
+  }, []);
 
   // Styles added to the page's head do not reach an editor inside a shadow root: copy them in.
   useEffect(() => shareStylesWithRootOf(editorContainerRef.current), []);
-
-  // Declared before the effects below so the init hooks still run before onInit.
-  useEffect(() => {
-    if (!pastHydration) return;
-    const pending = listedOnlyRef.current;
-    if (pending.length === 0) return;
-    listedOnlyRef.current = [];
-    pending.forEach(runPluginInitHooks);
-  }, [pastHydration, editor]);
 
   // Build EditorAPI - only run once on mount
   useEffect(() => {

@@ -73,13 +73,11 @@ describe('plugin init hooks around hydration', () => {
     expect(hydrationErrors).toEqual([]);
   });
 
-  it('still runs them while rendering when there is no server HTML', async () => {
+  it('runs them once the editor is on the page when there is no server HTML', async () => {
     const calls: Call[] = [];
     await act(async () => {
       createRoot(container).render(createElement(EditoraEditor, { plugins: [probePlugin(calls)] } as never));
     });
-    // before the editor exists in the page, as before
-    expect(calls[0]).toEqual({ contentPresent: false, hydrated: false });
-    expect(calls).toHaveLength(1);
+    expect(calls).toEqual([{ contentPresent: true, hydrated: true }]);
   });
 });

@@ -69,10 +69,20 @@ export interface Plugin {
   keymap?: Record<string, string | { command: string; params?: unknown } | ((...args: any[]) => any)>;
   context?: PluginContext;
   config?: PluginConfig;
+  /**
+   * Runs once each time an editor starts using the plugin. `<editora-editor>` passes `{ editorElement }`, before the
+   * text element is made; the React editor passes the plugin's `config`, with the editor on the page.
+   */
   init?: (...args: any[]) => void | Promise<void>;
   
   // Lifecycle hooks
   initialize?: (config?: PluginConfig) => void | Promise<void>;
+  /**
+   * Runs once for every `init`: when the editor is removed, before it is built again with other settings, or when it
+   * stops using the plugin. Both editors pass `{ editorElement }`, the editor that is going away, whose text is still
+   * in place. A plugin object can be shared by several editors and used again afterwards, so undo only what was done
+   * for this editor.
+   */
   destroy?: (...args: any[]) => void | Promise<void>;
   
   // Mode-specific operations
@@ -83,6 +93,34 @@ export interface Plugin {
 
 export type PluginCommandResult = EditorState | null | boolean | void | Promise<EditorState | null | boolean | void>;
 export type PluginCommand = (...args: any[]) => PluginCommandResult;
+
+/** Run a plugin's start hooks. A hook that throws is reported and does not stop the editor. */
+export function startPlugin(plugin: Plugin, config: PluginConfig | undefined, initArgument: unknown): void {
+  if (plugin.initialize) {
+    try {
+      plugin.initialize(config);
+    } catch (error) {
+      console.error(`Failed to initialize plugin "${plugin.name}":`, error);
+    }
+  }
+
+  if (plugin.init && plugin.init !== plugin.initialize) {
+    try {
+      plugin.init(initArgument);
+    } catch (error) {
+      console.error(`Failed to run init hook for plugin "${plugin.name}":`, error);
+    }
+  }
+}
+
+/** Run a plugin's `destroy` hook, once for each startPlugin(). Resolves when it is done, also when it failed. */
+export async function stopPlugin(plugin: Plugin, context?: { editorElement: HTMLElement }): Promise<void> {
+  try {
+    await plugin.destroy?.(context);
+  } catch (error) {
+    console.error(`Failed to run destroy hook for plugin "${plugin.name}":`, error);
+  }
+}
 
 export class PluginManager {
   plugins: Plugin[] = [];
@@ -97,21 +135,7 @@ export class PluginManager {
     
     const pluginConfig = this.pluginConfigs.get(plugin.name) || plugin.config;
 
-    if (plugin.initialize) {
-      try {
-        plugin.initialize(pluginConfig);
-      } catch (error) {
-        console.error(`Failed to initialize plugin "${plugin.name}":`, error);
-      }
-    }
-
-    if (plugin.init && plugin.init !== plugin.initialize) {
-      try {
-        plugin.init(pluginConfig);
-      } catch (error) {
-        console.error(`Failed to run init hook for plugin "${plugin.name}":`, error);
-      }
-    }
+    startPlugin(plugin, pluginConfig, pluginConfig);
   }
 
   unregister(pluginName: string): void {
@@ -119,13 +143,9 @@ export class PluginManager {
     if (index > -1) {
       const plugin = this.plugins[index];
       
-      // Destroy plugin if it has a destroy method
-      if (plugin.destroy) {
-        plugin.destroy();
-      }
-      
       this.plugins.splice(index, 1);
       this.pluginConfigs.delete(pluginName);
+      void stopPlugin(plugin);
     }
   }
 
@@ -220,13 +240,10 @@ export class PluginManager {
    * Destroy all plugins
    */
   async destroyAll(): Promise<void> {
-    const destroyPromises = this.plugins
-      .filter(p => p.destroy)
-      .map(p => p.destroy!());
-
-    await Promise.all(destroyPromises);
+    const plugins = this.plugins;
     this.plugins = [];
     this.pluginConfigs.clear();
+    await Promise.all(plugins.map((plugin) => stopPlugin(plugin)));
   }
 }
 

@@ -44,6 +44,54 @@ export function initEditor(context: { editorElement?: unknown } | undefined, sel
   return root.matches(selector) ? root : root.querySelector<HTMLElement>(selector);
 }
 
+type DestroyContext = { editorElement?: unknown } | undefined;
+
+/**
+ * True when the editor a `destroy` hook was given stays, and now lists another instance of the same plugin: a React
+ * list written in the JSX makes new plugins on every render. The new instance takes over what is open there.
+ */
+export function isReplaced(context: DestroyContext, plugin: { name: string }): boolean {
+  const root = context?.editorElement;
+  const plugins = root instanceof HTMLElement ? ((root as any)[EDITOR_PLUGINS] as Array<{ name?: string }> | undefined) : undefined;
+  return Boolean(plugins?.some((other) => other !== plugin && other?.name === plugin.name));
+}
+
+/**
+ * The text areas a `destroy` hook has to clean up: only those of the editor that goes away, since the other editors
+ * on the page may use the same plugin object. When no editor is named, all of the instance's `own`.
+ */
+export function leavingEditors(context: DestroyContext, plugin: { name: string }, own: Iterable<HTMLElement>): HTMLElement[] {
+  const root = context?.editorElement;
+  if (!(root instanceof HTMLElement)) return Array.from(own);
+  return isReplaced(context, plugin) ? [] : Array.from(root.querySelectorAll<HTMLElement>(EDITOR_CONTENT));
+}
+
+/** How many editors use each plugin instance: one instance can be given to several. */
+export class PluginUses {
+  private readonly counts = new Map<object, number>();
+
+  add(plugin: object): void {
+    this.counts.set(plugin, (this.counts.get(plugin) ?? 0) + 1);
+  }
+
+  /** Returns true when that was the instance's last editor. */
+  remove(plugin: object): boolean {
+    const left = (this.counts.get(plugin) ?? 0) - 1;
+    if (left > 0) this.counts.set(plugin, left);
+    else this.counts.delete(plugin);
+    return left <= 0;
+  }
+
+  get size(): number {
+    return this.counts.size;
+  }
+
+  /** The instance that has been in use the longest. */
+  first(): object | null {
+    return this.counts.keys().next().value ?? null;
+  }
+}
+
 /**
  * The options that apply to each editor. An editor that has none of its own yet gets those of its own plugin
  * instance, never those of whichever editor was used first. Plugins that listen on the whole page ask `owns()`

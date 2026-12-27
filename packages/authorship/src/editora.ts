@@ -19,8 +19,8 @@ export interface EditoraPlugin {
   name: string;
   toolbar?: Array<{ label: string; command?: string; icon?: string; type?: 'button' }>;
   commands?: Record<string, (...args: any[]) => any>;
-  init?: (context: { editorElement?: unknown }) => void;
-  destroy?: () => void;
+  init?: (context?: { editorElement?: unknown }) => void;
+  destroy?: (context?: { editorElement?: unknown }) => void;
 }
 
 export interface AuthorshipPluginOptions extends Omit<AttachAuthorshipOptions, 'autoStart'> {
@@ -74,8 +74,36 @@ function resolveContent(context?: CommandContext): HTMLElement | null {
   return active ?? document.querySelector<HTMLElement>(CONTENT_SELECTOR);
 }
 
+/** Both editors list the plugins they were given on their root element under this key. */
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
+
+/**
+ * True when the editor a `destroy` hook was given stays, and now lists another instance of the same plugin: a React
+ * list written in the JSX makes new plugins on every render. The new instance takes over what is open there.
+ */
+function isReplaced(host: unknown, plugin: EditoraPlugin): boolean {
+  const plugins = (host as Record<symbol, EditoraPlugin[] | undefined> | undefined)?.[EDITOR_PLUGINS];
+  return Boolean(plugins?.some((other) => other !== plugin && other?.name === plugin.name));
+}
+
+/** False when the editor around `content` lists its plugins and this instance is not one of them. */
+function serves(plugin: EditoraPlugin, content: HTMLElement): boolean {
+  const plugins = (content.closest(EDITOR_SELECTOR) as unknown as Record<symbol, EditoraPlugin[] | undefined> | null)?.[EDITOR_PLUGINS];
+  return !plugins || plugins.includes(plugin);
+}
+
+/** The entries a `destroy` hook ends: those of the editor it names, else (none named) the instance's own. */
+function isLeaving(content: HTMLElement, host: unknown, own: Set<HTMLElement>): boolean {
+  return host instanceof Element ? host.contains(content) || !content.isConnected : own.has(content);
+}
+
+/** One recorder per editor, whichever plugin instance made it. */
+const attached = new Map<HTMLElement, Attached>();
+
 export function AuthorshipPlugin(options: AuthorshipPluginOptions = {}): EditoraPlugin {
-  const attached = new Map<HTMLElement, Attached>();
+  const own = new Set<HTMLElement>();
+  /** How many editors use this instance now. */
+  let uses = 0;
   // Editors this plugin was configured on (from init); without any (React), the first editor used.
   const hosts = new Set<Element>();
 
@@ -109,6 +137,7 @@ export function AuthorshipPlugin(options: AuthorshipPluginOptions = {}): Editora
     });
     entry = { controller, highlighter, panel, host };
     attached.set(content, entry);
+    own.add(content);
     const current = entry;
     controller.on('start', () => setRecording(current));
     controller.on('stop', () => setRecording(current));
@@ -126,16 +155,11 @@ export function AuthorshipPlugin(options: AuthorshipPluginOptions = {}): Editora
   // Lazy attach: the first focus or input in an editor this plugin belongs to.
   const onFirstUse = (event: Event) => {
     const content = (event.target as Element | null)?.closest?.<HTMLElement>(CONTENT_SELECTOR);
-    if (!content || attached.has(content)) return;
+    if (!content || attached.has(content) || !serves(plugin, content)) return;
     const host = content.closest(EDITOR_SELECTOR);
     if (hosts.size && (!host || !hosts.has(host))) return;
     attach(content);
   };
-  if (typeof document !== 'undefined') {
-    document.addEventListener('focusin', onFirstUse, true);
-    document.addEventListener('beforeinput', onFirstUse, true);
-  }
-
   const withEntry = (context: CommandContext | undefined, run: (entry: Attached, content: HTMLElement) => void) => {
     const content = resolveContent(context);
     if (!content) return false;
@@ -143,10 +167,15 @@ export function AuthorshipPlugin(options: AuthorshipPluginOptions = {}): Editora
     return true;
   };
 
-  return {
+  const plugin: EditoraPlugin = {
     name: 'authorship',
     toolbar: [{ label: options.label ?? 'Authorship', command: 'toggleAuthorship', icon: ICON }],
     init(context) {
+      uses += 1;
+      if (typeof document !== 'undefined') {
+        document.addEventListener('focusin', onFirstUse, true);
+        document.addEventListener('beforeinput', onFirstUse, true);
+      }
       const host = context?.editorElement;
       if (!(host instanceof Element)) return;
       hosts.add(host);
@@ -175,21 +204,29 @@ export function AuthorshipPlugin(options: AuthorshipPluginOptions = {}): Editora
         return content ? attach(content).controller : null;
       },
     },
-    destroy() {
-      if (typeof document !== 'undefined') {
+    destroy(context) {
+      uses = Math.max(0, uses - 1);
+      if (uses === 0 && typeof document !== 'undefined') {
         document.removeEventListener('focusin', onFirstUse, true);
         document.removeEventListener('beforeinput', onFirstUse, true);
       }
-      for (const entry of attached.values()) {
+      const host = context?.editorElement;
+      if (host instanceof Element) hosts.delete(host);
+      else hosts.clear();
+      // The record of an editor that stays goes on under the new instance.
+      if (isReplaced(host, plugin)) return;
+      for (const [content, entry] of attached) {
+        if (!isLeaving(content, host, own)) continue;
         entry.panel.destroy();
         entry.highlighter.destroy();
         entry.controller.destroy();
         entry.host?.removeAttribute('data-eda-recording');
+        attached.delete(content);
+        own.delete(content);
       }
-      attached.clear();
-      hosts.clear();
     },
   };
+  return plugin;
 }
 
 export { attachAuthorship } from './dom/attach.js';

@@ -1,5 +1,5 @@
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { whilePageLives } from '../../shared/whilePageLives';
 import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
 import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
@@ -671,7 +671,8 @@ function ensureState(editor: HTMLElement, options: ResolvedDocSchemaOptions): Do
 function cleanupEditor(editor: HTMLElement): void {
   clearEditorDebounceTimer(editor);
 
-  panelByEditor.get(editor)?.remove();
+  const panel = panelByEditor.get(editor);
+  if (panel) undockPanel(panel);
   panelByEditor.delete(editor);
   panelVisibleByEditor.delete(editor);
 
@@ -1866,9 +1867,11 @@ export const DocSchemaPlugin = (rawOptions: DocSchemaPluginOptions = {}): Plugin
       runValidation(editor, 'init', true);
     },
 
-    destroy: () => {
-      instanceEditors.forEach((editor) => cleanupEditor(editor));
-      instanceEditors.clear();
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, instanceEditors).forEach((editor) => {
+        cleanupEditor(editor);
+        instanceEditors.delete(editor);
+      });
 
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;

@@ -11,6 +11,7 @@ import { insertHtml, type AttachPasteCleanerOptions } from './dom.js';
 export interface EditoraPlugin {
   name: string;
   commands?: Record<string, (...args: any[]) => any>;
+  init?: () => void;
   destroy?: () => void;
 }
 
@@ -31,6 +32,8 @@ function recordHistory(content: HTMLElement, beforeHTML: string): void {
 }
 
 export function PasteCleanerPlugin(options: PasteCleanerPluginOptions = {}): EditoraPlugin {
+  /** How many editors use this instance now. */
+  let uses = 0;
   let plainNext = false;
   let lastResult: CleanPasteResult | null = null;
 
@@ -67,19 +70,21 @@ export function PasteCleanerPlugin(options: PasteCleanerPluginOptions = {}): Edi
     options.onPaste?.(result);
   };
 
-  if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('paste', onPaste, true);
-  }
-
   return {
     name: 'pasteCleaner',
     commands: {
       /** The last paste's result (source, warnings, dropped images) for status UI. */
       getLastPasteResult: () => lastResult,
     },
-    destroy() {
+    init() {
+      uses += 1;
       if (typeof document === 'undefined') return;
+      document.addEventListener('keydown', onKeyDown, true);
+      document.addEventListener('paste', onPaste, true);
+    },
+    destroy() {
+      uses = Math.max(0, uses - 1);
+      if (uses > 0 || typeof document === 'undefined') return;
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('paste', onPaste, true);
     },
