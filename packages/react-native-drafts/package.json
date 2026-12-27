@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-drafts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Autosave and offline sending for React Native and Expo: drafts survive a crash, and requests and uploads wait for a connection.",
   "keywords": [
     "offline",

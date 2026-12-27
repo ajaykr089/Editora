@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-blockquote",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Block quotes for the Editora rich text editor: turn paragraphs into a quote and back, from the toolbar or the keyboard.",
   "keywords": [
     "blockquote",
@@ -43,7 +43,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

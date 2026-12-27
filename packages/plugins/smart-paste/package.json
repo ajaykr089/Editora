@@ -1,6 +1,6 @@
 {
   "name": "@editora/smart-paste",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Paste from Word and Google Docs for the Editora rich text editor: cleans what is pasted and lets writers choose how much formatting stays.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -35,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -52,6 +52,6 @@
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
   "devDependencies": {
-    "@editora/paste-cleaner": "^0.4.0"
+    "@editora/paste-cleaner": "^0.4.1"
   }
 }

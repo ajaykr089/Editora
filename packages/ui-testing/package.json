@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-testing",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Test helpers for Editora UI components: pick an option, open a menu or fill a field through shadow roots, in Testing Library and Playwright.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -57,7 +57,7 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@editora/ui-core": ">=0.13.2",
+    "@editora/ui-core": ">=0.15.1",
     "@playwright/test": ">=1.40",
     "@testing-library/dom": ">=9",
     "@testing-library/user-event": ">=14",

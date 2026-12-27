@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-heading",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Headings for the Editora rich text editor: H1 to H6 and paragraph from a menu or the keyboard.",
   "keywords": [
     "heading",
@@ -34,7 +34,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

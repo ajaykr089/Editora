@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-list",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "Lists for the Editora rich text editor: bulleted and numbered lists with nesting, from the toolbar or the keyboard.",
   "keywords": [
     "list",
@@ -34,7 +34,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

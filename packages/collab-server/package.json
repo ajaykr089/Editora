@@ -1,6 +1,6 @@
 {
   "name": "@editora/collab-server",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Yjs sync server for collaborative editing, with signed tokens and permissions checked on the server. Runs on Node.js or Cloudflare Workers.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

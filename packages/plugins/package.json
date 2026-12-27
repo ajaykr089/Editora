@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugins",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Plugins for the Editora rich text editor: tables, media, comments, track changes, mentions, math, Word and PDF export and 40+ more. Free and open source.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -529,20 +529,20 @@
     "verify:citations": "npm run typecheck:build && npm run test:citations && npm run test:content-rules && npm run test:pii-redaction && npm run test:smart-paste && npm run test:blocks-library && npm run test:doc-schema && npm run test:translation-workflow && npm run test:format-painter && npm run test:toolbar-icons && npm run test:dom && npm run build"
   },
   "peerDependencies": {
-    "@editora/core": "^1.9.0"
+    "@editora/core": "^1.9.1"
   },
   "dependencies": {
-    "@editora/light-code-editor": "^1.2.5",
+    "@editora/light-code-editor": "^1.2.6",
     "katex": "^0.16.27",
     "mathjax": "^3.2.2"
   },
   "devDependencies": {
-    "@editora/content-a11y": "^0.2.0",
-    "@editora/core": "^1.9.0",
-    "@editora/docx": "^0.4.0",
-    "@editora/paste-cleaner": "^0.4.0",
-    "@editora/pdf": "^0.4.0",
-    "@editora/rich-text-convert": "^0.3.1",
+    "@editora/content-a11y": "^0.2.1",
+    "@editora/core": "^1.9.1",
+    "@editora/docx": "^0.4.1",
+    "@editora/paste-cleaner": "^0.4.1",
+    "@editora/pdf": "^0.4.1",
+    "@editora/rich-text-convert": "^0.3.2",
     "@types/katex": "^0.16.8",
     "dompurify": "^3.4.16",
     "typescript": "^5.0.0",

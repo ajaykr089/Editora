@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-bold",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Bold text for the Editora rich text editor: toolbar button and keyboard shortcut, saved as clean semantic HTML.",
   "keywords": [
     "bold",
@@ -33,7 +33,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

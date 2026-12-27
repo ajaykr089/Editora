@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-icons",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "504 icons for React Native and Expo, drawn with react-native-svg: outline, solid and duotone, imported one at a time, with typed names.",
   "keywords": [
     "react-native-icons",
@@ -88,7 +88,7 @@
     }
   },
   "devDependencies": {
-    "@editora/icons": "^0.3.4",
+    "@editora/icons": "^0.3.5",
     "@types/react": "^18.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

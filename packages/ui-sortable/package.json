@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-sortable",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Drag and drop for the web: sortable lists and Kanban boards as a Web Component, plain JavaScript or a React hook, with keyboard and touch.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react/interactive/sortable",
   "bugs": {
@@ -58,7 +58,7 @@
     "prepare": "vite build"
   },
   "dependencies": {
-    "@editora/ui-core": "^0.15.0"
+    "@editora/ui-core": "^0.15.1"
   },
   "peerDependencies": {
     "react": ">=16.8 <21",

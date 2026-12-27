@@ -1,6 +1,6 @@
 {
   "name": "@editora/cli",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "Add Editora components, blocks and editor packages to your app from the command line, as npm packages or as code you own.",
   "mcpName": "io.github.ajaykr089/editora",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",

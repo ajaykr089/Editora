@@ -1,6 +1,6 @@
 {
   "name": "@editora/print",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Print for the Editora rich text editor: prints only the document, with clean pages and without the rest of the app.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -34,7 +34,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",
