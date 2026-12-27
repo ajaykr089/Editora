@@ -43,6 +43,12 @@ const sidebars: SidebarsConfig = {
           "compare-editors",
           "Independent, dated comparisons of rich text editors: TinyMCE vs Tiptap, TinyMCE vs CKEditor 5, TinyMCE vs Lexical, Lexical vs Tiptap, CKEditor vs Quill, free alternatives to TinyMCE's premium plugins, and the best TinyMCE, Tiptap and CKEditor alternatives.",
         ),
+        section(
+          "Compare libraries",
+          "compare-libraries",
+          "compare-libraries",
+          "Dated comparisons for React Native and the web: rich text editors, HTML and Markdown renderers, PDF viewers, charts, drag and drop, chat, DOCX and PDF libraries, workflow builders, and replacements for packages that are no longer maintained.",
+        ),
         "ai-usage",
         "editora-prompts",
       ],

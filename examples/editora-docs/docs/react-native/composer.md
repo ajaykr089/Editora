@@ -227,3 +227,7 @@ The ref has `focus()`, `blur()`, `clear()`, `getContent()`, `setContent(content)
 - [`@editora/react-native-markdown`](./markdown.md): shows the answer while it is written
 - [`@editora/react-native-drafts`](./drafts.md): sends messages and files when the connection is back
 - [`@editora/react-native-viewer`](./viewer.md): shows formatted text without a WebView
+
+## Compared with other libraries
+
+[React Native chat UI libraries compared](../compare-libraries/react-native-chat-ui-libraries.md): what else there is, and when another one is the better choice.

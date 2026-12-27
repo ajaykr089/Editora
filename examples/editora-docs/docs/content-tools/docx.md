@@ -321,3 +321,7 @@ Three of the sample files were also opened by hand in Microsoft Word without a p
 - [`@editora/rich-text-convert`](./rich-text-convert): the formats a Word file can go to and come from.
 - [`@editora/pdf`](./pdf): the same document tree as a PDF.
 - [Content tools overview](./overview).
+
+## Compared with other libraries
+
+[JavaScript DOCX libraries compared](../compare-libraries/javascript-docx-libraries.md): what else there is, and when another one is the better choice.

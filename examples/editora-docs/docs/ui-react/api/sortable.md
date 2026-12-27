@@ -61,3 +61,7 @@ Sortable renders the `ui-sortable` custom element from `@editora/ui-core`, which
 **Attributes:** `allow-filtered-drag`, `allow-nesting`, `custom-item-rendering`, `disabled`, `drag-handle-mode`, `drag-handle-selector`, `drag-preview-size`, `drop-indicator-visibility`, `dropzone-style`, `filter-query`, `group`, `hide-toolbar`, `items`, `labels`, `list-max-height`, `lists`, `nest-trigger`, `page-styles`, `persist-key`, `selection`, `show-selection-badge`, `sort`, `touch-hold-delay`
 
 **Events:** `before-change`, `change`, `persist-request`, `selection-change`
+
+## Compared with other libraries
+
+[react-beautiful-dnd alternatives](../../compare-libraries/react-beautiful-dnd-alternatives.md): what else there is, and when another one is the better choice.

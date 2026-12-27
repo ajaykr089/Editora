@@ -352,3 +352,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 - [`@editora/rich-text-convert`](./rich-text-convert): the formats `writePdf` can start from.
 - [`@editora/docx`](./docx): Word files in and out, with the same document tree.
 - [Content tools overview](./overview): the other packages that work on what people write.
+
+## Compared with other libraries
+
+[HTML to PDF libraries compared](../compare-libraries/html-to-pdf-javascript-libraries.md): what else there is, and when another one is the better choice.

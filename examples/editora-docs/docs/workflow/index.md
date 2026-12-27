@@ -140,3 +140,7 @@ and `id`. Its ref is the `WorkflowBuilder`. It fills its parent's height, so giv
 - [Run view](./run-view.md): show how a run went.
 - [Runner](./runner.md): run a workflow on your server, with one handler per step type.
 - [API](./api.md): every option, method and theme variable.
+
+## Compared with other libraries
+
+[React Flow alternatives](../compare-libraries/react-flow-alternatives.md): what else there is, and when another one is the better choice.

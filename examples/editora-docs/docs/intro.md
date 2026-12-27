@@ -20,6 +20,8 @@ In the UI kit: 26 new components, 21 headless hooks, `asChild`, 13 copyable bloc
 
 Side-by-side comparisons with licences, prices and setup code, including when the other editor is the better choice: [TinyMCE vs Tiptap](./compare/tinymce-vs-tiptap.md), [TinyMCE vs CKEditor 5](./compare/tinymce-vs-ckeditor.md), [TinyMCE vs Lexical](./compare/tinymce-vs-lexical.md), [Lexical vs Tiptap](./compare/lexical-vs-tiptap.md) and [CKEditor vs Quill](./compare/ckeditor-vs-quill.md), the [free alternatives to TinyMCE's premium plugins](./compare/tinymce-premium-plugins-free-alternatives.md), or the alternatives to [TinyMCE](./compare/tinymce-alternatives.md), [Tiptap](./compare/tiptap-alternatives.md) and [CKEditor](./compare/ckeditor-alternatives.md).
 
+Looking for a React Native library, or a replacement for a package that is no longer maintained? See [the library comparisons](/docs/category/compare-libraries).
+
 ## Ecosystem packages
 
 - `@editora/core`

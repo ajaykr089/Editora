@@ -196,3 +196,7 @@ On a server, import it from `@editora/react-native-markdown/parser`, which does 
 - [`@editora/react-native-ui`](./ui.md): buttons, fields, sheets, date pickers and toasts
 - [`@editora/react-native-ai-review`](./ai-review.md): AI edits people accept or reject one by one
 - [`@editora/react-native-icons`](./icons.md): 504 icons
+
+## Compared with other libraries
+
+[React Native Markdown libraries compared](../compare-libraries/react-native-markdown-libraries.md): what else there is, and when another one is the better choice.
