@@ -224,3 +224,7 @@ the client.
 ## Requirements
 
 React 16.8 to 20. Depends on `@editora/light-code-editor`, `@editora/react`, `@editora/plugins` and `@editora/core`.
+
+## Compared with other libraries
+
+[React Markdown editors (TOAST UI Editor alternatives)](../compare-libraries/react-markdown-editors.md): what else there is, and when another one is the better choice.

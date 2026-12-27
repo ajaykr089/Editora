@@ -324,3 +324,7 @@ export const Sales = ({ values }: { values: number[] }) => (
 - [`@editora/react-native-sortable`](./sortable.md): drag-and-drop lists and boards
 - [`@editora/react-native-ui`](./ui.md): buttons, fields, sheets, date pickers and toasts
 - [`@editora/react-native-icons`](./icons.md): 504 icons
+
+## Compared with other libraries
+
+[React Native chart libraries compared](../compare-libraries/react-native-chart-libraries.md): what else there is, and when another one is the better choice.

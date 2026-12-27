@@ -366,3 +366,7 @@ Takes all props of a `ScrollView`, and:
 - [`@editora/react-native-charts`](./charts.md): charts
 - [`@editora/react-native-ui`](./ui.md): buttons, fields, sheets, date pickers and toasts
 - [`@editora/react-native-icons`](./icons.md): 504 icons
+
+## Compared with other libraries
+
+[React Native drag-and-drop libraries compared](../compare-libraries/react-native-drag-and-drop-libraries.md): what else there is, and when another one is the better choice.

@@ -27,6 +27,21 @@ For a closer look at two editors at a time, with setup code and prices checked i
 - [CKEditor vs Quill (and Quill vs TinyMCE)](../compare/ckeditor-vs-quill.md)
 - Alternatives to [TinyMCE](../compare/tinymce-alternatives.md), [Tiptap](../compare/tiptap-alternatives.md) and [CKEditor 5](../compare/ckeditor-alternatives.md)
 
+## Comparisons beyond the web editor
+
+- [React Native rich text editors](../compare-libraries/react-native-rich-text-editors.md)
+- [react-native-render-html alternatives](../compare-libraries/react-native-render-html-alternatives.md)
+- [React Native Markdown libraries](../compare-libraries/react-native-markdown-libraries.md)
+- [React Native PDF viewers](../compare-libraries/react-native-pdf-viewers.md)
+- [React Native chart libraries](../compare-libraries/react-native-chart-libraries.md)
+- [React Native drag-and-drop libraries](../compare-libraries/react-native-drag-and-drop-libraries.md)
+- [React Native chat UI libraries](../compare-libraries/react-native-chat-ui-libraries.md)
+- [JavaScript DOCX libraries](../compare-libraries/javascript-docx-libraries.md)
+- [HTML to PDF libraries](../compare-libraries/html-to-pdf-javascript-libraries.md)
+- [React Flow alternatives](../compare-libraries/react-flow-alternatives.md)
+- [react-beautiful-dnd alternatives](../compare-libraries/react-beautiful-dnd-alternatives.md)
+- [React Markdown editors (TOAST UI Editor alternatives)](../compare-libraries/react-markdown-editors.md)
+
 ## The short version
 
 Editora is a **free, MIT-licensed** rich text editor with a **framework-agnostic web-component core** and a React wrapper. Features that other editors reserve for paid plans, such as comments, track changes, version diff, approval workflows, and PII redaction, ship as plugins in the same free packages. There is no license key and no usage limit.
