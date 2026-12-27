@@ -15,11 +15,14 @@ const files = { ...read('pdfFiles.generated.ts'), ...read('cjk.generated.ts') };
 export const fixture = (name) => readFileSync(join(root, '__tests__/fixtures', name));
 const LOOK = { background: '#e5e7eb', isDark: false, maxZoom: 5, insets: { top: 0, bottom: 0 } };
 
+/** What went wrong inside each page, to say when it is not drawn. */
+const problems = new WeakMap();
 async function openPage(context, bytes, options = {}, before) {
   const page = await context.newPage();
   if (before) await page.addInitScript(before);
   const said = [];
   const errors = [];
+  problems.set(page, errors);
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   const requests = [];
@@ -52,15 +55,23 @@ async function openPage(context, bytes, options = {}, before) {
   await send({ type: 'open', length: bytes.length, page: 1, fit: 'width', look: LOOK, ...options });
   return { page, said, errors, requests, send, wait, clear: () => (said.length = 0) };
 }
-/** How many different colors a page shows: more than one when something is drawn. */
+/** The colors a page shows, once there is more than one: then something is drawn. Every pixel counts, as a page can hold a few small letters. */
 const drawn = (page, number) => page.waitForFunction((n) => {
   const canvas = document.querySelector(`.page[data-page-number="${n}"] canvas`);
   if (!canvas?.width) return false;
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   const colors = new Set();
-  for (let at = 0; at < data.length; at += 4 * 97) colors.add(`${data[at] >> 5},${data[at + 1] >> 5},${data[at + 2] >> 5}`);
-  return colors.size > 1 && [...colors].join(' ');
-}, number, { timeout: 10000 }).then((handle) => handle.jsonValue());
+  for (let at = 0; at < data.length; at += 4) colors.add(((data[at] >> 5) << 6) | ((data[at + 1] >> 5) << 3) | (data[at + 2] >> 5));
+  return colors.size > 1 && [...colors].map((color) => `${color >> 6},${(color >> 3) & 7},${color & 7}`).join(' ');
+}, number, { timeout: 10000 }).then((handle) => handle.jsonValue(), async (error) => {
+  // Says whether the page was never drawn, is still blank, or does not answer at all.
+  const state = await Promise.race([new Promise((next) => setTimeout(next, 2000, 'the page does not answer')), page.evaluate((n) => {
+    const view = document.querySelector(`.page[data-page-number="${n}"]`);
+    const canvas = view?.querySelector('canvas');
+    return { visibility: document.visibilityState, page: view?.className, layers: [...(view?.children ?? [])].map((node) => node.className), canvas: canvas && [canvas.width, canvas.height, canvas.hidden] };
+  }, number).catch(String)]);
+  throw new Error(`Page ${number} was not drawn: ${JSON.stringify(state)} ${problems.get(page) ?? ''}\n${error.stack}`);
+});
 const picture = async (page, name) => pictures && writeFileSync(join(pictures, `${name}.png`), await page.screenshot());
 
 const checks = {
