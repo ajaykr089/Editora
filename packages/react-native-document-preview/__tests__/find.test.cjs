@@ -59,6 +59,8 @@ test('gives columns the width of what they hold', () => {
   assert.equal(price.isNumber, true);
   assert.equal(name.width, 280);
   assert.ok(columnsOf([['Remark'], ...Array(100).fill(['']), ['x'.repeat(66)]], 8)[0].width > 180, 'a rare long cell does not get a line for each letter');
+  // One longer name among short ones is not cut in two.
+  assert.ok(columnsOf([['Who'], ...Array(30).fill(['Ana']), ['Hannah']], 8)[0].width >= 7 * 8 + 26);
   assert.deepEqual(empty, { width: 56, isNumber: false });
   assert.equal(columnsOf([Array(500).fill('x')], 8).length, 60);
 });
