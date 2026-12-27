@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { isReplaced } from '../../shared/editorPlugins';
 import { editorRootOf } from '../../shared/dockedPanel';
 import { whilePageLives } from '../../shared/whilePageLives';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -145,6 +146,8 @@ export const ApprovalWorkflowPlugin = (options: ApprovalWorkflowPluginOptions = 
   /** The editors this plugin was started for. */
   const started = new Set<HTMLElement>();
   let timers: Array<ReturnType<typeof setTimeout>> = [];
+  /** How many editors use this instance now. */
+  let uses = 0;
 
   const start = (content: HTMLElement) => {
     const root = editorRootOf(content);
@@ -255,6 +258,7 @@ export const ApprovalWorkflowPlugin = (options: ApprovalWorkflowPluginOptions = 
 
     init: (context?: CommandContext) => {
       users += 1;
+      uses += 1;
       if (users === 1) document.addEventListener('editora:approval-state-changed', onStateChanged);
       const given = contentIn(context?.contentElement) ?? contentIn(context?.editorElement);
       if (given) start(given);
@@ -264,20 +268,28 @@ export const ApprovalWorkflowPlugin = (options: ApprovalWorkflowPluginOptions = 
         document.querySelectorAll<HTMLElement>('[data-editora-editor], editora-editor').forEach((root) => {
           const plugins = (root as unknown as Record<symbol, unknown>)[EDITOR_PLUGINS] as object[] | undefined;
           const content = plugins?.includes(plugin) ? contentIn(root) : null;
-          if (content && workflows.get(root)?.content !== content) start(content);
+          if (content && (!started.has(root) || workflows.get(root)?.content !== content)) start(content);
         });
       };
+      timers.forEach(clearTimeout);
       timers = LOOK_FOR_EDITOR.map((delay) => setTimeout(whilePageLives(look), delay));
     },
 
-    destroy: () => {
-      timers.forEach(clearTimeout);
-      timers = [];
-      started.forEach((root) => {
-        panels.get(root)?.panel.close();
-        workflows.get(root)?.detach();
+    destroy: (context?: CommandContext) => {
+      uses = Math.max(0, uses - 1);
+      if (uses === 0) {
+        timers.forEach(clearTimeout);
+        timers = [];
+      }
+      // Only the editor that goes away; when none is named, all this instance was started for.
+      const root = context?.editorElement;
+      const leaving = root instanceof HTMLElement ? [root] : Array.from(started);
+      leaving.forEach((editor) => {
+        if (started.delete(editor) && !isReplaced(context, plugin)) {
+          panels.get(editor)?.panel.close();
+          workflows.get(editor)?.detach();
+        }
       });
-      started.clear();
       users = Math.max(0, users - 1);
       if (users === 0) document.removeEventListener('editora:approval-state-changed', onStateChanged);
     },

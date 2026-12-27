@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 
 // <editora-editor> rebuilds itself (an attribute change, setConfig(), a move in the DOM) by
 // clearing its children and running init() again on whatever plugin instance its loader hands
-// back - and it never calls the plugin's destroy() on the way. These tests replay that sequence
+// back. Before core 1.10 it never called the plugin's destroy() on the way. The first tests replay that sequence
 // and count the providers (one provider = one WebSocket) that are still alive afterwards.
 const providers: FakeWebsocketProvider[] = [];
 
@@ -145,5 +145,45 @@ describe('collaboration across an editor rebuild', () => {
 
     expect(liveRooms()).toEqual(['room-once']);
     expect(other.previousElementSibling?.className).not.toBe('editora-collab-presence');
+  });
+
+  it('destroy() ends the connection of its own editor only, and the next init() connects again', async () => {
+    const { CollaborationPlugin } = await freshPluginModule();
+    const start = async (roomName: string) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const plugin = CollaborationPlugin({ websocketUrl: TEST_SERVER, roomName });
+      plugin.init?.({ editorElement: host });
+      mountEditorContent(host);
+      await tick();
+      return { host, plugin };
+    };
+    const a = await start('room-a');
+    const b = await start('room-b');
+
+    a.plugin.destroy?.({ editorElement: a.host });
+    expect(liveRooms()).toEqual(['room-b']);
+
+    a.plugin.init?.({ editorElement: a.host });
+    await tick();
+    expect(liveRooms().sort()).toEqual(['room-a', 'room-b']);
+    b.plugin.destroy?.({ editorElement: b.host });
+    expect(liveRooms()).toEqual(['room-a']);
+  });
+
+  it('never connects an editor that lists its plugins without this one', async () => {
+    const { CollaborationPlugin } = await freshPluginModule();
+    const plain = document.body.appendChild(document.createElement('div'));
+    (plain as any)[Symbol.for('editora.plugins')] = [{ name: 'bold' }];
+    const plainContent = mountEditorContent(plain);
+
+    const host = document.body.appendChild(document.createElement('div'));
+    const plugin = CollaborationPlugin({ websocketUrl: TEST_SERVER, roomName: 'room-own' });
+    (host as any)[Symbol.for('editora.plugins')] = [plugin];
+    plugin.init?.({ editorElement: host });
+    const content = mountEditorContent(host);
+    await tick();
+
+    expect(plainContent.previousElementSibling).toBeNull();
+    expect(content.previousElementSibling?.className).toBe('editora-collab-presence');
   });
 });

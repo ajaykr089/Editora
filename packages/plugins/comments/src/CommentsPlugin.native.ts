@@ -2336,6 +2336,8 @@ export const CommentsPlugin = (options: CommentsOptions = {}): Plugin => {
 };
 
 const buildPlugin = (instance: PluginInstance): Plugin => {
+  /** How many editors use this instance now. */
+  let uses = 0;
   const plugin: Plugin = {
     name: 'comments',
 
@@ -2383,6 +2385,8 @@ const buildPlugin = (instance: PluginInstance): Plugin => {
 
     // The web component calls this with the editor that owns the plugin, which is the one sure way to tell.
     init(context?: { editorElement?: HTMLElement }) {
+      uses += 1;
+      if (!latestUser) rememberUser(instance);
       const root = editorRootOf(context?.editorElement);
       if (!root) return;
       ensureGlobalTracking();
@@ -2390,6 +2394,9 @@ const buildPlugin = (instance: PluginInstance): Plugin => {
     },
 
     destroy() {
+      uses -= 1;
+      if (uses > 0) return;
+      uses = 0;
       const waiting = waitingInstances.indexOf(instance);
       if (waiting !== -1) waitingInstances.splice(waiting, 1);
       if (latestUserOwner === instance) {

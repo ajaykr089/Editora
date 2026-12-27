@@ -26,6 +26,9 @@ const AUDIO_ICON =
 const contextElementOf = (context: any): HTMLElement | undefined =>
   context?.contentElement instanceof HTMLElement ? context.contentElement : undefined;
 
+/** How many editors use the plugin, whichever instance: they share one controller. */
+let users = 0;
+
 export const MediaManagerPlugin = (config?: Partial<MediaManagerConfig>): Plugin => {
   const controller = getMediaController();
   const ensureController = () => {
@@ -34,18 +37,21 @@ export const MediaManagerPlugin = (config?: Partial<MediaManagerConfig>): Plugin
   };
 
   // Importing the plugin has always been enough to make images selectable, whichever host runs it
-  // (the web component never calls `initialize`), so it is attached here and not only in `initialize`.
+  // (a page's own editor may never call `initialize`), so it is attached here and not only in `initialize`.
   if (typeof window !== 'undefined') ensureController();
 
   return {
     name: 'image',
 
     initialize: () => {
+      users += 1;
       ensureController();
     },
 
-    destroy: () => {
-      controller.detach();
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      users = Math.max(0, users - 1);
+      if (users === 0) controller.detach();
+      else if (controller.selection && context?.editorElement?.contains(controller.selection)) controller.deselect();
     },
 
     toolbar: [

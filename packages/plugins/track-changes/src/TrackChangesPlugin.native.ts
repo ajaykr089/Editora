@@ -5,7 +5,7 @@ import {
   createTrackInsertMarker,
 } from '../../shared/trackChangesMarkup';
 import type { Plugin } from '@editora/core';
-import { findEditorPlugins, soleEditor } from '../../shared/editorPlugins';
+import { findEditorPlugins, leavingEditors, PluginUses, soleEditor } from '../../shared/editorPlugins';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { activeSelection } from '../../shared/shadowSelection';
 import { shiftHeld } from '../../shared/shiftHeld';
@@ -114,7 +114,7 @@ let defaultPluginOptions: TrackChangesPluginOptions = {};
 // served by its own instance, so two editors on a page keep their own author; defaultPluginOptions, every
 // instance's options merged, is only for editors that do not list them.
 const instanceOptions = new WeakMap<Plugin, TrackChangesPluginOptions>();
-const liveInstances = new Set<Plugin>();
+const liveInstances = new PluginUses();
 
 /** The options that apply to `editor`, or null when its editor does not use track changes. */
 function optionsFor(editor: HTMLElement): TrackChangesPluginOptions | null {
@@ -3181,18 +3181,23 @@ export const TrackChangesPlugin = (options: TrackChangesPluginOptions = {}): Plu
       'Mod-Alt-Shift-x': 'toggleTrackChanges',
     },
 
-    destroy: () => {
-      liveInstances.delete(plugin);
-      closeReviewCard();
-      // Only the editors this instance served: another editor on the page keeps tracking its changes.
-      Array.from(trackedEditors).forEach((editor) => {
+    init: () => {
+      liveInstances.add(plugin);
+    },
+
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      liveInstances.remove(plugin);
+      // Only the editor that goes away. When none is named: the editors this instance served.
+      const own = Array.from(trackedEditors).filter((editor) => {
         const plugins = findEditorPlugins(editor);
-        const served = plugins ? plugins.includes(plugin) : liveInstances.size === 0;
-        if (!editor.isConnected || served) detachEditorTracking(editor);
+        return !editor.isConnected || (plugins ? plugins.includes(plugin) : liveInstances.size === 0);
+      });
+      leavingEditors(context, plugin, own).forEach((editor) => {
+        if (openCard?.editor === editor) closeReviewCard();
+        detachEditorTracking(editor);
       });
     },
   };
   instanceOptions.set(plugin, options);
-  liveInstances.add(plugin);
   return plugin;
 };

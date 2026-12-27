@@ -2,7 +2,7 @@ import { rangeInBlock, readTextBlocks } from '../../shared/blockText';
 import { whilePageLives } from '../../shared/whilePageLives';
 import { countWords, findPhrase, readingEase, splitSentences } from './prose';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
 import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
@@ -1140,7 +1140,15 @@ export const ContentRulesPlugin = (rawOptions: ContentRulesPluginOptions = {}): 
       }
     },
 
-    destroy: () => {
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, []).forEach((editor) => {
+        clearDebounceTimer(editor);
+        const panel = panelByEditor.get(editor);
+        if (panel) undockPanel(panel);
+        panelByEditor.delete(editor);
+        panelVisibleByEditor.delete(editor);
+      });
+
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
 
       if (pluginInstanceCount > 0) return;

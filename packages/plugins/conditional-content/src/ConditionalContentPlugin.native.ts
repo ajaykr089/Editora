@@ -1,6 +1,6 @@
 import { createUiDialog } from '../../shared/uiDialog';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { conditionError, evaluateCondition as defaultEvaluateCondition } from './expression';
 import { blockApplies } from './resolve';
 import { notify } from '../../shared/notify';
@@ -1806,7 +1806,13 @@ export const ConditionalContentPlugin = (rawOptions: ConditionalContentPluginOpt
       bindGlobalHandlers(options);
     },
 
-    destroy: () => {
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, []).forEach((editor) => {
+        floatingToolbarByEditor.get(editor)?.remove();
+        floatingToolbarByEditor.delete(editor);
+        floatingToolbarBlockByEditor.delete(editor);
+      });
+
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
 
       if (pluginInstanceCount === 0) {
