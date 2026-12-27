@@ -77,15 +77,22 @@ export function Showcase() {
       aria-labelledby="showcase-title"
     >
       <div className="section-head">
-        <span className="eyebrow">UI kit</span>
-        <h2 id="showcase-title">
-          Real components, <mark>not screenshots</mark>
-        </h2>
-        <p className="lede">
-          Every block below is made only of <code>@editora/ui-react</code>{" "}
-          components and runs on this page. Change the accent or the corners and
-          they follow, the way your own theme would.
-        </p>
+        <div className="section-title">
+          <span className="eyebrow">UI kit</span>
+          <h2 id="showcase-title">
+            Real components, <mark>not screenshots</mark>
+          </h2>
+        </div>
+        <div className="section-intro">
+          <p className="lede">
+            Every block below is made only of <code>@editora/ui-react</code>{" "}
+            components and runs on this page. Change the accent or the corners
+            and they follow, the way your own theme would.
+          </p>
+          <a className="text-link" href="/blocks/">
+            All blocks <ArrowRight />
+          </a>
+        </div>
       </div>
 
       <div className="sc-bar">
@@ -166,13 +173,9 @@ export function Showcase() {
 
       <div className="sc-foot">
         <p>
-          <b>{tab.label}</b> uses {tab.uses}. Copy it into your app and it is
-          yours to edit:
+          <b>{tab.label}</b> uses {tab.uses}. Copy it, and it is yours to edit:
         </p>
         <CopyCommand command={`npx @editora/cli add ${tab.block} --copy`} />
-        <a className="text-link" href="/blocks/">
-          All blocks <ArrowRight />
-        </a>
       </div>
     </section>
   );

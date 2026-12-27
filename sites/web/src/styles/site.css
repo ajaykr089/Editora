@@ -377,16 +377,25 @@ main:focus {
 }
 .footer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr));
+  gap: 32px 28px;
 }
 .footer-about {
   display: grid;
   gap: 14px;
   align-content: start;
-  max-width: 34ch;
+  max-width: 310px;
   color: var(--ink-2);
   font-size: 14px;
+}
+.footer-about .cmd-line {
+  padding-left: 12px;
+  font-size: 12.5px;
+}
+.footer-start {
+  margin-top: 6px;
+  color: var(--ink);
+  font-weight: 600;
 }
 .footer-col h2 {
   font: 600 12px/1 var(--f-body);
@@ -440,10 +449,15 @@ main:focus {
 }
 @media (max-width: 900px) {
   .footer-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .footer-about {
     grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

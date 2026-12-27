@@ -1,4 +1,5 @@
 import { DOCS_URL, footerColumns } from "../data/site";
+import { CopyCommand } from "./CopyCommand";
 import { EditoraMark } from "./icons";
 
 export function Footer({ version }: { version: string }) {
@@ -15,6 +16,8 @@ export function Footer({ version }: { version: string }) {
               A rich text editor and a UI kit for React and the web, built as
               one system. Free and MIT licensed.
             </p>
+            <p className="footer-start">Start a new app with it:</p>
+            <CopyCommand command="npm create editora@latest" />
           </div>
           {footerColumns.map((col) => (
             <div className="footer-col" key={col.title}>
