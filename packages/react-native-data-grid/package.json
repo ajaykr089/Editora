@@ -1,7 +1,7 @@
 {
   "name": "@editora/react-native-data-grid",
   "version": "0.0.0",
-  "description": "A data grid for React Native and Expo: thousands of rows and dozens of columns, pinned columns, sorting, filters, search, totals, selection, column resizing, spreadsheet editing with copy, paste, fill and undo, light and dark themes, right-to-left and screen readers. No other dependencies and no native code.",
+  "description": "A data grid for React Native and Expo: thousands of rows and dozens of columns, pinned columns, sorting, filters, search, totals, selection, column resizing, spreadsheet editing with copy, paste, fill and undo, CSV and Excel files, light and dark themes, right-to-left and screen readers. No other dependencies and no native code.",
   "keywords": [
     "editora",
     "react-native",
@@ -18,6 +18,10 @@
     "filtering",
     "editable-table",
     "copy-paste",
+    "csv",
+    "excel",
+    "xlsx",
+    "export",
     "large-data",
     "accessibility",
     "rtl",
@@ -52,12 +56,33 @@
       "module": "./dist/esm/expo.js",
       "default": "./dist/cjs/expo.js"
     },
+    "./csv": {
+      "types": "./dist/types/csv.d.ts",
+      "react-native": "./dist/cjs/csv.js",
+      "module": "./dist/esm/csv.js",
+      "default": "./dist/cjs/csv.js"
+    },
+    "./excel": {
+      "types": "./dist/types/excel.d.ts",
+      "react-native": "./dist/cjs/excel.js",
+      "module": "./dist/esm/excel.js",
+      "default": "./dist/cjs/excel.js"
+    },
+    "./expo-files": {
+      "types": "./dist/types/expo-files.d.ts",
+      "react-native": "./dist/cjs/expo-files.js",
+      "module": "./dist/esm/expo-files.js",
+      "default": "./dist/cjs/expo-files.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
   "files": [
     "dist",
+    "csv",
+    "excel",
     "expo",
+    "expo-files",
     "README.md",
     "CHANGELOG.md"
   ],
@@ -69,11 +94,19 @@
   },
   "peerDependencies": {
     "expo-clipboard": "*",
+    "expo-file-system": ">=56",
+    "expo-sharing": ">=56",
     "react": ">=18",
     "react-native": ">=0.76"
   },
   "peerDependenciesMeta": {
     "expo-clipboard": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-sharing": {
       "optional": true
     },
     "react-native": {

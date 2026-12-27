@@ -35,7 +35,7 @@ export function readNumber(text: string, decimal?: '.' | ','): number | null | u
 }
 
 /** Digits of Arabic and Persian as the ones computers read. */
-const latin = (text: string) =>
+export const latin = (text: string) =>
   text.replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0)).replace(/\u066b/g, ',').replace(/\u066c/g, ' ');
 
 /** A number as spreadsheets write it: "€1,200.50", "(12)" for -12, "15%" for 0.15. */
@@ -71,13 +71,14 @@ function orderOf(locale?: string): string {
 }
 
 /** `YYYY-MM-DD` of a date that was typed or came from another program; `undefined`: nothing written, `null`: no date. */
-export function readDay(text: string, locale?: string): string | null | undefined {
+export function readDay(text: string, locale?: string, known?: string): string | null | undefined {
   const clean = latin(text).replace(/[\u200e\u200f]/g, '').trim();
   if (!clean) return undefined;
   const parts = /^(\d{1,4})[-./\s]+(\d{1,2})[-./\s]+(\d{1,4})\.?(?:[T\s].*)?$/.exec(clean);
   if (parts) {
     const numbers = parts.slice(1, 4);
-    const order = numbers[0].length > 2 ? 'ymd' : orderOf(locale) === 'ymd' && numbers[2].length > 2 ? 'dmy' : orderOf(locale);
+    const usual = known ?? orderOf(locale);
+    const order = numbers[0].length > 2 ? 'ymd' : usual === 'ymd' && numbers[2].length > 2 ? 'dmy' : usual;
     const of = (part: string) => numbers[order.indexOf(part)];
     const year = of('y').length <= 2 ? (+of('y') < 70 ? 2000 : 1900) + +of('y') : +of('y');
     const day = `${String(year).padStart(4, '0')}-${two(+of('m'))}-${two(+of('d'))}`;
@@ -110,13 +111,16 @@ interface Reading {
   labels: DataGridLabels;
   /** Any value of the column, to see how the app keeps dates. */
   sample: () => unknown;
+  /** How a whole file writes its numbers and dates, if that is known. */
+  decimal?: '.' | ',';
+  order?: 'dmy' | 'mdy';
 }
 
 const YES = ['true', '1', 'x', '✓'];
 const NO = ['false', '0', '✗'];
 
 /** What a text means in a column. */
-export function readCell<Row>(column: DataGridColumn<Row>, row: Row, text: string, { locale, labels, sample }: Reading): Read {
+export function readCell<Row>(column: DataGridColumn<Row>, row: Row, text: string, { locale, labels, sample, decimal = decimalOf(locale), order }: Reading): Read {
   if (column.parse) {
     const value = column.parse(text, row);
     return value === undefined ? { error: labels.invalid } : { value };
@@ -126,11 +130,11 @@ export function readCell<Row>(column: DataGridColumn<Row>, row: Row, text: strin
   if (!clean && column.type && column.type !== 'text') return { value: null };
   switch (column.type) {
     case 'number': {
-      const value = readAmount(clean, decimalOf(locale));
+      const value = readAmount(clean, decimal);
       return value === null || value === undefined ? { error: labels.invalidNumber } : { value };
     }
     case 'date': {
-      const day = readDay(clean, locale);
+      const day = readDay(clean, locale, order);
       if (!day) return { error: labels.invalidDate };
       const own = !isEmpty(old);
       return { value: dayLike(day, own ? old : sample(), own) };

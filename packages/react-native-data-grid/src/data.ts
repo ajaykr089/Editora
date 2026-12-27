@@ -9,6 +9,15 @@ export interface Words {
 export const rawOf = <Row>(column: DataGridColumn<Row>, row: Row): unknown =>
   column.value ? column.value(row) : (row as Record<string, unknown> | null | undefined)?.[column.id];
 
+/** A copy of the row with another value in a column. */
+export function withValue<Row>(column: DataGridColumn<Row>, row: Row, value: unknown): Row {
+  if (column.setValue) return column.setValue(row, value);
+  // Rows of a class stay rows of that class.
+  const copy = Object.assign(Object.create(Object.getPrototypeOf(row)), row);
+  copy[column.id] = value;
+  return copy;
+}
+
 const empty = (value: unknown) => value === null || value === undefined || value === '' || (typeof value === 'number' && Number.isNaN(value));
 
 export function optionsOf<Row>(column: DataGridColumn<Row>): SelectOption[] {
@@ -189,12 +198,12 @@ export function arrange<Row>(rows: readonly Row[], { columns, sort = [], filters
   return sortPlaces(places, rows, columns, sort);
 }
 
-/** The text in the totals row. */
-export function totalOf<Row>(column: DataGridColumn<Row>, rows: readonly Row[], locale?: string): string {
+/** The total itself: a number, milliseconds for dates, or what the app's function says. */
+export function totalValue<Row>(column: DataGridColumn<Row>, rows: readonly Row[]): number | string | null {
   const { total } = column;
-  if (!total) return '';
-  if (typeof total === 'function') { const value = total(rows); return typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : value ?? ''; }
-  if (total === 'count') return new Intl.NumberFormat(locale).format(rows.reduce((count, row) => count + (empty(rawOf(column, row)) ? 0 : 1), 0));
+  if (!total) return null;
+  if (typeof total === 'function') return total(rows);
+  if (total === 'count') return rows.reduce((count, row) => count + (empty(rawOf(column, row)) ? 0 : 1), 0);
   const read = column.type === 'date' ? timeOf : numberOf;
   let count = 0;
   let sum = 0;
@@ -212,8 +221,16 @@ export function totalOf<Row>(column: DataGridColumn<Row>, rows: readonly Row[], 
     min = Math.min(min, value);
     max = Math.max(max, value);
   }
-  if (!count) return '';
-  const result = total === 'sum' ? sum + lost : total === 'average' ? (sum + lost) / count : total === 'min' ? min : max;
+  if (!count) return null;
+  return total === 'sum' ? sum + lost : total === 'average' ? (sum + lost) / count : total === 'min' ? min : max;
+}
+
+/** The text in the totals row. */
+export function totalOf<Row>(column: DataGridColumn<Row>, rows: readonly Row[], locale?: string): string {
+  const { total } = column;
+  const result = totalValue(column, rows);
+  if (result === null || result === undefined || typeof result === 'string') return result ?? '';
+  if (typeof total === 'function' || total === 'count') return new Intl.NumberFormat(locale).format(result);
   const words = { yes: '', no: '' };
   const type = column.type === 'date' ? 'date' : 'number';
   const short = total === 'average' && type === 'number' && !column.format ? { maximumFractionDigits: 2 } : column.format;

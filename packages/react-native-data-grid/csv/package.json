@@ -1,0 +1,5 @@
+{
+  "main": "../dist/cjs/csv.js",
+  "module": "../dist/esm/csv.js",
+  "types": "../dist/types/csv.d.ts"
+}

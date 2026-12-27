@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { rawOf } from './data';
+import { rawOf, withValue } from './data';
 import { fill, type DataGridLabels } from './labels';
 import type { CellChange, CellSpot, ChangeSource, DataGridColumn, GridClipboard, RowKey } from './types';
 import type { GridColumn } from './useDataGrid';
@@ -102,14 +102,6 @@ const PREFIX = '@editora/react-native-data-grid';
 const MOST = 200000;
 /** Steps that can be undone. */
 const STEPS = 100;
-
-export function withValue<Row>(column: DataGridColumn<Row>, row: Row, value: unknown): Row {
-  if (column.setValue) return column.setValue(row, value);
-  // Rows of a class stay rows of that class.
-  const copy = Object.assign(Object.create(Object.getPrototypeOf(row)), row);
-  copy[column.id] = value;
-  return copy;
-}
 
 /** Your rows with the changes: `setRows((rows) => applyChanges(rows, changes))`. Rows without a change stay the same objects. */
 export function applyChanges<Row>(rows: readonly Row[], changes: readonly CellChange[], { columns = [], rowKey }: { columns?: readonly DataGridColumn<Row>[]; rowKey?: (row: Row) => RowKey } = {}): Row[] {

@@ -44,6 +44,8 @@ export interface DataGridColumn<Row> {
   filterable?: boolean;
   searchable?: boolean;
   resizable?: boolean;
+  /** `false` leaves it out of CSV and Excel files, such as a column of buttons. */
+  exportable?: boolean;
   /** `false`: people cannot hide it. */
   hideable?: boolean;
 

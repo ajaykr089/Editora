@@ -7,6 +7,7 @@ It has no other dependencies and no native code, so it runs in Expo Go.
 - **Draws what is near the screen.** The number of views depends on the size of the screen, not on the data.
 - **Sorts, filters, searches and adds up.** Several columns at once, a filter that fits each type, and totals of what is shown.
 - **Edits like a spreadsheet.** Select cells, pull a corner, copy, paste, fill, undo. Works with Excel and Google Sheets.
+- **CSV and Excel files.** Share the table with its formats and totals, and read files with a list of what did not fit.
 - **Columns people arrange themselves.** Resize, move, hide and pin. You get plain data to store.
 - **Large and remote data.** Rows can come from your server while people scroll.
 - **For everyone.** Screen readers hear column, value and row. Large text, dark mode, right-to-left, and colors that can be read for any brand.
@@ -192,6 +193,67 @@ Undo empties these rows again and does not remove them.
 
 For tablets with a keyboard, set `hardwareKeys`. Then arrows move, Shift with arrows selects more, typing replaces, Enter opens, and Delete clears. Pasting with the keyboard works too. On iOS Tab goes to the next cell, on Android it leaves the grid. React Native does not tell an app about other shortcuts, so copying and undo are in the menu and the toolbar.
 
+## CSV and Excel files
+
+```tsx
+import { excelFile, readExcel, rowsFrom } from '@editora/react-native-data-grid/excel';
+import { csvFile, readCsv } from '@editora/react-native-data-grid/csv';
+import { pickFile, saveFile, shareFile } from '@editora/react-native-data-grid/expo-files';
+```
+
+`/expo-files` needs `npx expo install expo-file-system expo-sharing`. The other two need nothing: a file is `{ name, mimeType, data }`, and `data` is a `Uint8Array` for your own upload. Apps that do not import them do not get larger.
+
+### Make a file
+
+```tsx
+const grid = useDataGrid({ columns, rows: orders });
+
+await shareFile(await excelFile(grid, { name: 'Orders' })); // the share sheet
+await saveFile(await csvFile(grid, { name: 'Orders' })); // people choose a folder
+```
+
+The file has what the grid shows: the visible columns, and the rows that pass the filters in their order. Without a grid, pass `{ columns, rows }`. Leave a column out with `exportable: false`.
+
+An Excel file has real numbers and dates with the formats of the columns, their widths, and arrows to sort and filter. The titles and the columns pinned at the start stay in view. Totals are formulas that follow when someone filters the file.
+
+| | |
+|---|---|
+| `name` | Of the file, without its ending |
+| `rows` | `'shown'`, `'selected'`, or a list. Rows from your server need a list |
+| `columns` | `'visible'` or `'all'` |
+| `totals` | A row with the totals. On by default in Excel, off in CSV |
+| `sheet`, `filter`, `rightToLeft`, `formats` | Excel: name of the sheet, arrows in the titles, a sheet that begins at the right (`I18nManager.isRTL`), and Excel's own formats by column, such as `{ total: '#,##0.00' }` |
+| `header`, `delimiter`, `decimal`, `local` | CSV: `'titles'`, `'ids'` or `false`, and the signs. `local` takes semicolons and decimal commas where people write 1,5 |
+| `escapeFormulas` | CSV: a text such as `=1+1` gets a `'` in front, so that a spreadsheet does not run it. On by default |
+| `onProgress`, `signal` | From 0 to 1, and an `AbortController` to stop |
+
+Files are made in short pieces, so the app still answers to touches. `shareFile` leaves the file in the app's cache, because other apps read it later; call `clearSharedFiles()` when your app starts.
+
+### Read a file
+
+```tsx
+const file = await pickFile();
+if (!file) return;
+
+const sheet = file.kind === 'excel' ? await readExcel(file.data) : await readCsv(file.data);
+const { rows, problems, missing, unknown } = await rowsFrom(sheet, columns, {
+  newRow: () => ({ id: newId() }),
+  titles: { customer: ['Client', 'Kunde'] },
+});
+```
+
+`rowsFrom` finds the line with the titles, and the columns by title or id in any order. `titles` has other names for them. Values are read by the type of the column and go through `parse` and `validate`.
+
+- `problems` has every value that did not fit, with `line`, `columnId`, `text` and `reason`. Its cell stays empty.
+- `missing` has the columns that the file does not have, `unknown` the titles that no column has.
+- `sheet.leftOut` says what was in an Excel file and was not taken over: `formulas` (their last results are there), `totals`, `errors`, `merged`, `pictures`, `comments`, `links`, `rules`, `sheets` and `macros`.
+
+Show them before you replace anything. Nothing is written to the grid by itself.
+
+CSV files may have commas, semicolons or tabs, and be in UTF-8, UTF-16 or Windows-1252. Whether `1.234` is a thousand and `3/2/2026` is in March is taken from the rest of the column; when that does not tell, from the `locale`.
+
+`GridFileError` has a `code` for your message: `not-excel`, `old-or-locked` (`.xls`, or a password), `damaged`, `too-large`, `no-sheet`, `not-loaded` or `cancelled`. Files over 50 MB are refused; change it with `maxSize`.
+
 ## States
 
 ```tsx
@@ -288,6 +350,8 @@ Measured in one recording of an Android phone, 10,000 rows, flings by hand: with
 - All rows have the same height, and a cell shows one line.
 - `selectAll` and totals only know the rows in the app, not those on your server.
 - At most 200,000 cells can be copied, pasted or cleared at once.
+- Excel files are read as values: no formulas, colors, pictures or merged cells. `.xls`, `.ods` and files with a password cannot be read.
+- In an Excel file a text ends after 32,767 characters and dates before 1900 are texts: Excel has no others. A column with a `format` function is written as the text it shows.
 - With remote data, a range can be changed when all its rows are loaded.
 - Dates in filters are typed as `2026-03-31`, or chosen from ranges such as the last 7 days.
 
