@@ -1,6 +1,6 @@
 {
   "name": "@editora/footnote",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Footnotes for the Editora rich text editor: numbered references in the text and notes at the end, kept in order for you.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -35,7 +35,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",

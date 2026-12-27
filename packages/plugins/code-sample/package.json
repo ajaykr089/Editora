@@ -1,6 +1,6 @@
 {
   "name": "@editora/code-sample",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Code blocks for the Editora rich text editor: insert and edit code samples, with optional syntax highlighting by Prism.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -35,7 +35,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "optionalDependencies": {
     "prismjs": "^1.29.0"

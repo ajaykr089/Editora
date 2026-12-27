@@ -1,6 +1,6 @@
 {
   "name": "create-editora",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Start a new app with npm create editora@latest: a rich text editor starter for React, Vue, Angular, Svelte or Express, ready to run.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

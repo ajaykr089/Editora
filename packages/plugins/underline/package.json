@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-underline",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Underlined text for the Editora rich text editor: toolbar button and keyboard shortcut, saved as clean HTML.",
   "keywords": [
     "underline",
@@ -32,7 +32,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

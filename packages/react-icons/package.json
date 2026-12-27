@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-icons",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "React icon library: 500+ SVG icons in outline, solid and duotone, tree-shakeable, typed, with a provider for size and color.",
   "homepage": "https://docs.editorakit.dev/docs/react-icons",
   "bugs": {
@@ -42,7 +42,7 @@
     "react": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/icons": "^0.3.4"
+    "@editora/icons": "^0.3.5"
   },
   "devDependencies": {
     "@types/react": "^18.2.0",

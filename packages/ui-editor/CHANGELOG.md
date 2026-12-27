@@ -1,5 +1,13 @@
 # Change Log
 
+## 0.1.27
+
+### Patch Changes
+
+- 17c6bdd: Clearer descriptions and keywords, and a link to the right page of the docs, so that the package is easier to find on npm and in search engines.
+- Updated dependencies [17c6bdd]
+  - @editora/ui-core@0.15.1
+
 ## 0.1.26
 
 ### Patch Changes

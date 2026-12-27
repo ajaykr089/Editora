@@ -1,6 +1,6 @@
 {
   "name": "@editora/line-height",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Line height for the Editora rich text editor: set the line spacing of paragraphs from a menu.",
   "keywords": [
     "line-height",
@@ -48,7 +48,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

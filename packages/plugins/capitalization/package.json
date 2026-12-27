@@ -1,6 +1,6 @@
 {
   "name": "@editora/capitalization",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Change case for the Editora rich text editor: uppercase, lowercase, title case and more for the selected text.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -17,7 +17,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.5.2"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",

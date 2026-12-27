@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-react",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "React component library: data table, forms, date pickers, dialogs, Gantt, charts, sidebar and more, accessible, themeable, with dark mode.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react",
   "bugs": {
@@ -1183,8 +1183,8 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/toast": "^2.2.3",
-    "@editora/ui-core": "^0.15.0"
+    "@editora/toast": "^2.2.4",
+    "@editora/ui-core": "^0.15.1"
   },
   "keywords": [
     "react",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/light-code-editor",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Lightweight code editor for React and any web app: syntax highlighting, search and replace, folding, completion and error markers.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"

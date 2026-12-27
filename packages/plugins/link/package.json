@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-link",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Links for the Editora rich text editor: add, edit and remove links from a dialog, with safe addresses.",
   "keywords": [
     "link",
@@ -33,7 +33,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

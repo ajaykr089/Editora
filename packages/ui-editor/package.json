@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-editor",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "description": "Floating toolbar, command palette and context menus for the Editora rich text editor, as Web Components for any framework.",
   "keywords": [
     "floating-toolbar",
@@ -39,10 +39,10 @@
     "prepare": "npm run build"
   },
   "peerDependencies": {
-    "@editora/ui-core": "^0.15.0"
+    "@editora/ui-core": "^0.15.1"
   },
   "dependencies": {
-    "@editora/ui-core": "^0.15.0"
+    "@editora/ui-core": "^0.15.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

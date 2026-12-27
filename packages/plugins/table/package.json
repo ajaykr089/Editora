@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugin-table",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "Tables for the Editora rich text editor: insert tables, add and remove rows and columns, merge cells and resize them.",
   "keywords": [
     "table",
@@ -34,7 +34,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/template",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Document templates for the Editora rich text editor: writers search ready-made templates, preview one and insert it or replace the document.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -34,8 +34,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0",
-    "@editora/toast": "^2.2.1",
+    "@editora/core": "^1.9.1",
+    "@editora/toast": "^2.2.4",
     "dompurify": "^3.0.8"
   },
   "devDependencies": {

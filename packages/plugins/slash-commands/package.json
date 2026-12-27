@@ -1,6 +1,6 @@
 {
   "name": "@editora/slash-commands",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Slash commands for the Editora rich text editor: type / to search and run commands, like in Notion, and add your own.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -34,7 +34,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",

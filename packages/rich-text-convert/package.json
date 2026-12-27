@@ -1,6 +1,6 @@
 {
   "name": "@editora/rich-text-convert",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Convert rich text between Tiptap, ProseMirror, Lexical, Slate, Portable Text, Editor.js, HTML and Markdown, with a report of what was lost.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/markdown-editor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Markdown editor for React and the web with live preview, rich text mode, tables, checklists, math and dark mode.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -45,10 +45,10 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/core": "^1.9.0",
-    "@editora/light-code-editor": "^1.2.5",
-    "@editora/plugins": "^1.11.0",
-    "@editora/react": "^1.5.1",
+    "@editora/core": "^1.9.1",
+    "@editora/light-code-editor": "^1.2.6",
+    "@editora/plugins": "^1.11.1",
+    "@editora/react": "^1.5.2",
     "marked": "^15.0.0",
     "marked-footnote": "^1.4.0"
   },

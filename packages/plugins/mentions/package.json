@@ -1,6 +1,6 @@
 {
   "name": "@editora/mentions",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "@mentions for the Editora rich text editor: autocomplete for people and other things from your own search, inserted as one token.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -35,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-viewer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "HTML and rich text renderer for React Native and Expo, with native views and no WebView: tables, lists, images, code, comments and dark mode.",
   "keywords": [
     "react-native-render-html",

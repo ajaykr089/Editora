@@ -1,6 +1,6 @@
 {
   "name": "@editora/page-break",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Page breaks for the Editora rich text editor: decide where a new page starts when the document is printed or saved as PDF.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -34,7 +34,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@editora/ui-core",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "UI components as Web Components for any framework: data table, dialogs, forms, date pickers, Gantt, charts and more, accessible, with dark mode.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -73,7 +73,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@editora/icons": "^0.3.4"
+    "@editora/icons": "^0.3.5"
   },
   "keywords": [
     "web-components",

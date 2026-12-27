@@ -1,6 +1,6 @@
 {
   "name": "@editora/toast",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "description": "Toast notifications for React and any other framework, with no CSS to import: promise toasts, actions, progress, stacking, dark mode, keyboard access.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",

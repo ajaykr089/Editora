@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-composer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Chat input for React Native and Expo: grows with the text, with @mentions, file uploads, voice notes, drafts and a stop button for AI answers.",
   "keywords": [
     "chat",
