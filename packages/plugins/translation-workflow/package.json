@@ -1,7 +1,7 @@
 {
   "name": "@editora/translation-workflow",
-  "version": "1.1.1",
-  "description": "Native translation workflow plugin for Editora with segment locking, source-target view, and locale-aware validation",
+  "version": "1.1.2",
+  "description": "Translation review for the Editora rich text editor: shows each segment beside its source, points out problems and locks what is done.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "translation",
     "localization",
+    "l10n",
     "i18n",
-    "workflow"
+    "translation-review",
+    "segments",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -38,7 +47,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

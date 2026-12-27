@@ -1,16 +1,21 @@
 {
   "name": "@editora/special-characters",
-  "version": "1.1.0",
-  "description": "Special characters plugin for Editora",
+  "version": "1.1.1",
+  "description": "Special characters for the Editora rich text editor: a searchable picker for symbols, currency signs, accented letters and arrows.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "special-characters",
     "symbols",
+    "character-map",
     "unicode",
-    "character-map"
+    "character-picker",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/special-characters"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/special-characters",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -44,7 +49,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,15 +1,20 @@
 {
   "name": "@editora/indent",
-  "version": "1.0.9",
-  "description": "Indent plugin for Editora",
+  "version": "1.0.10",
+  "description": "Indent and outdent for the Editora rich text editor: move paragraphs in and out, across as many as are selected.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "indent",
     "outdent",
-    "formatting"
+    "indentation",
+    "formatting",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -18,7 +23,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/indent"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -43,7 +48,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

@@ -1,15 +1,20 @@
 {
   "name": "@editora/plugin-blockquote",
-  "version": "1.0.11",
-  "description": "Blockquote plugin for Rich Text Editor",
+  "version": "1.0.12",
+  "description": "Block quotes for the Editora rich text editor: turn paragraphs into a quote and back, from the toolbar or the keyboard.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "blockquote",
     "quote",
-    "formatting"
+    "block-quote",
+    "formatting",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -18,7 +23,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/blockquote"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -38,7 +43,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

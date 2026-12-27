@@ -1,7 +1,7 @@
 {
   "name": "@editora/smart-paste",
-  "version": "1.1.1",
-  "description": "Native smart paste plugin for Editora with Word/Google Docs cleanup profiles",
+  "version": "1.1.2",
+  "description": "Paste from Word and Google Docs for the Editora rich text editor: cleans what is pasted and lets writers choose how much formatting stays.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
-    "smart-paste",
+    "paste",
+    "paste-from-word",
+    "google-docs",
     "clipboard",
-    "word",
-    "google-docs"
+    "html-cleaner",
+    "clean-paste",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -38,11 +47,11 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
   "devDependencies": {
-    "@editora/paste-cleaner": "^0.4.0"
+    "@editora/paste-cleaner": "^0.4.1"
   }
 }

@@ -450,3 +450,7 @@ const editor = useEditora({
 ![The editor and its toolbar in the dark theme](/img/react-native/editor-dark.webp)
 
 Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboard. The review bar takes `labels` and `colors` too, and `canResolve={false}` for people who may not decide.
+
+## Compared with other libraries
+
+[React Native rich text editors compared](../compare-libraries/react-native-rich-text-editors.md): what else there is, and when another one is the better choice.

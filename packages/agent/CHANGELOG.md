@@ -1,5 +1,13 @@
 # @editora/agent
 
+## 0.1.4
+
+### Patch Changes
+
+- 17c6bdd: Clearer descriptions and keywords, and a link to the right page of the docs, so that the package is easier to find on npm and in search engines.
+- Updated dependencies [17c6bdd]
+  - @editora/ai-review@0.4.1
+
 ## 0.1.3
 
 ### Patch Changes

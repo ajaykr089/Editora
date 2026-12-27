@@ -1,7 +1,7 @@
 {
   "name": "@editora/workflow",
-  "version": "0.3.1",
-  "description": "A workflow builder for any framework: a step palette, a canvas with branching lines you can pan and zoom, a settings panel, and a run view that shows the path a run took and how long each step took. No dependencies; light and dark; keyboard access.",
+  "version": "0.3.2",
+  "description": "Workflow builder for React and any other framework: drag steps onto a canvas, branch, set them up and follow each run. No dependencies.",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "types/index.d.ts",
@@ -77,20 +77,23 @@
     "vitest": "^1.6.1"
   },
   "keywords": [
-    "editora",
     "workflow",
     "workflow-builder",
-    "flow",
+    "workflow-editor",
+    "flow-builder",
     "node-editor",
+    "flowchart",
     "automation",
-    "approval",
+    "approval-workflow",
+    "workflow-engine",
+    "react-flow-alternative",
+    "diagram",
+    "canvas",
     "web-components",
     "react",
-    "framework-agnostic",
-    "accessibility",
+    "javascript",
     "typescript",
-    "workflow-engine",
-    "workflow-runner"
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -102,7 +105,7 @@
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
-  "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/workflow#readme",
+  "homepage": "https://docs.editorakit.dev/docs/workflow",
   "publishConfig": {
     "access": "public"
   }

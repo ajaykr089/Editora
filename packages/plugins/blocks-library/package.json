@@ -1,7 +1,7 @@
 {
   "name": "@editora/blocks-library",
-  "version": "1.1.1",
-  "description": "Native blocks library plugin for Editora with searchable reusable snippets",
+  "version": "1.1.2",
+  "description": "Reusable content blocks for the Editora rich text editor: writers search your snippets by name, tag or category and insert them.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,19 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "blocks-library",
     "snippets",
+    "reusable-content",
+    "content-blocks",
     "templates",
-    "reusable-content"
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +34,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -38,7 +46,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

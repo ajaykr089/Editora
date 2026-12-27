@@ -1,7 +1,7 @@
 {
   "name": "@editora/code",
-  "version": "1.1.0",
-  "description": "Source Code Editor plugin for Rich Text Editor",
+  "version": "1.1.1",
+  "description": "HTML source view for the Editora rich text editor: see and edit the HTML behind the document.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -17,12 +17,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@editora/light-code-editor": "^1.2.4",
+    "@editora/light-code-editor": "^1.2.6",
     "codejar": "^3.6.1",
     "highlight.js": "^11.9.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",
@@ -30,12 +30,19 @@
     "vite": "^7.3.1"
   },
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "plugin",
     "source-code",
     "html-editor",
-    "codejar"
+    "html-source",
+    "source-view",
+    "code-view",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "",
   "license": "MIT",
@@ -54,7 +61,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/code"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

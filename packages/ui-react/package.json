@@ -1,7 +1,7 @@
 {
   "name": "@editora/ui-react",
-  "version": "0.14.0",
-  "description": "Enterprise React component library with SaaS UI components, modern design system patterns, and wrappers for Editora UI Core.",
+  "version": "0.14.1",
+  "description": "React component library: data table, forms, date pickers, dialogs, Gantt, charts, sidebar and more, accessible, themeable, with dark mode.",
   "homepage": "https://docs.editorakit.dev/docs/ui-react",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
@@ -1183,25 +1183,31 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/toast": "^2.2.3",
-    "@editora/ui-core": "^0.15.0"
+    "@editora/toast": "^2.2.4",
+    "@editora/ui-core": "^0.15.1"
   },
   "keywords": [
-    "editora",
-    "react ui library",
-    "react component library",
-    "saas ui components",
-    "enterprise react components",
-    "modern design system",
-    "rich text editor react",
-    "editora ui ecosystem",
-    "ui-react",
     "react",
-    "web-components",
+    "react-components",
+    "react-component-library",
+    "react-ui",
+    "component-library",
+    "ui-library",
+    "ui-components",
+    "ui-kit",
     "design-system",
+    "data-table",
+    "date-picker",
+    "dialog",
+    "combobox",
+    "gantt",
+    "admin-dashboard",
+    "dark-mode",
+    "accessible",
+    "nextjs",
+    "javascript",
     "typescript",
-    "admin-ui",
-    "component-library"
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

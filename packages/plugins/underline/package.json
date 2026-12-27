@@ -1,15 +1,20 @@
 {
   "name": "@editora/plugin-underline",
-  "version": "0.1.0",
-  "description": "Underline plugin for Rich Text Editor",
+  "version": "0.1.1",
+  "description": "Underlined text for the Editora rich text editor: toolbar button and keyboard shortcut, saved as clean HTML.",
   "keywords": [
-    "editora",
+    "underline",
+    "underlined-text",
+    "formatting",
+    "text-formatting",
     "rich-text-editor",
     "wysiwyg",
-    "plugin",
-    "underline",
-    "formatting",
-    "text-style"
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -27,7 +32,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
@@ -49,7 +54,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/underline"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

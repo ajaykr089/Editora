@@ -1,19 +1,25 @@
 {
   "name": "@editora/collaboration",
-  "version": "0.3.2",
-  "description": "Real-time collaborative editing for Editora, backed by Yjs CRDT sync and awareness-based presence.",
+  "version": "0.3.3",
+  "description": "Real-time collaborative editing for the Editora rich text editor: Yjs CRDT sync, live cursors and a list of who is editing.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "collaboration",
     "real-time",
+    "collaborative-editing",
     "yjs",
     "crdt",
     "presence",
     "multiplayer",
-    "co-editing"
+    "live-cursors",
+    "co-editing",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -43,7 +49,7 @@
     "jsdom": "^22.1.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.9.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -61,7 +67,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/collaboration"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/collaboration",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

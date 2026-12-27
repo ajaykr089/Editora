@@ -1,7 +1,7 @@
 {
   "name": "@editora/version-diff",
-  "version": "1.1.0",
-  "description": "Version diff plugin for Editora rich text editor with inline and side-by-side comparison",
+  "version": "1.1.1",
+  "description": "Version comparison for the Editora rich text editor: shows what changed in a document, inline or side by side.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -14,11 +14,20 @@
     "test": "vitest run"
   },
   "keywords": [
-    "editora",
     "version-diff",
-    "compare",
-    "revision",
-    "editor"
+    "diff",
+    "compare-versions",
+    "html-diff",
+    "text-diff",
+    "revision-history",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -27,7 +36,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -39,7 +48,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/version-diff",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

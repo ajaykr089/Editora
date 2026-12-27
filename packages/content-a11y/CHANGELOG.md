@@ -1,5 +1,11 @@
 # @editora/content-a11y
 
+## 0.2.1
+
+### Patch Changes
+
+- 17c6bdd: Clearer descriptions and keywords, and a link to the right page of the docs, so that the package is easier to find on npm and in search engines.
+
 ## 0.2.0
 
 ### Minor Changes

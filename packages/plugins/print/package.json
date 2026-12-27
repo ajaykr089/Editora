@@ -1,7 +1,7 @@
 {
   "name": "@editora/print",
-  "version": "1.0.8",
-  "description": "Print plugin for Rich Text Editor - Clone content to print-safe DOM",
+  "version": "1.0.9",
+  "description": "Print for the Editora rich text editor: prints only the document, with clean pages and without the rest of the app.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,18 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "print",
-    "page-break",
-    "document"
+    "printing",
+    "print-document",
+    "pdf",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +34,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",
@@ -42,7 +50,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/print",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -1,24 +1,27 @@
 {
   "name": "@editora/react-native-viewer",
-  "version": "0.2.0",
-  "description": "Shows what the Editora editor saved as native text and views in React Native and Expo, with no WebView: headings, lists, checklists, tables, pictures, code, mentions, comments and suggestions, with dark mode, right-to-left text and screen reader support.",
+  "version": "0.2.1",
+  "description": "HTML and rich text renderer for React Native and Expo, with native views and no WebView: tables, lists, images, code, comments and dark mode.",
   "keywords": [
-    "editora",
-    "react-native",
-    "expo",
-    "rich-text",
-    "rich-text-viewer",
+    "react-native-render-html",
+    "render-html",
     "html-renderer",
     "react-native-html",
-    "render-html",
-    "text",
+    "html",
+    "rich-text",
+    "rich-text-viewer",
+    "rich-text-renderer",
+    "dark-mode",
+    "react-native",
+    "expo",
     "ios",
     "android",
-    "typescript"
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
-  "homepage": "https://editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/react-native/viewer",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

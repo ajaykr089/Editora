@@ -1,7 +1,7 @@
 {
   "name": "@editora/markdown-editor",
-  "version": "0.3.0",
-  "description": "Markdown editor package for Editora with markdown input, preview, and extension-friendly architecture.",
+  "version": "0.3.1",
+  "description": "Markdown editor for React and the web with live preview, rich text mode, tables, checklists, math and dark mode.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/markdown-editor"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/packages/markdown-editor",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -45,10 +45,10 @@
     "react-dom": ">=16.8 <21"
   },
   "dependencies": {
-    "@editora/core": "^1.9.0",
-    "@editora/light-code-editor": "^1.2.5",
-    "@editora/plugins": "^1.11.0",
-    "@editora/react": "^1.5.1",
+    "@editora/core": "^1.9.1",
+    "@editora/light-code-editor": "^1.2.6",
+    "@editora/plugins": "^1.11.1",
+    "@editora/react": "^1.5.2",
     "marked": "^15.0.0",
     "marked-footnote": "^1.4.0"
   },
@@ -65,15 +65,18 @@
   },
   "keywords": [
     "markdown",
-    "editor",
-    "react",
-    "wysiwyg",
-    "markup",
-    "editora",
     "markdown-editor",
+    "react-markdown-editor",
     "markdown-preview",
     "live-preview",
+    "wysiwyg-markdown",
+    "gfm",
+    "md-editor",
+    "text-editor",
+    "react",
     "web-components",
-    "typescript"
+    "javascript",
+    "typescript",
+    "editora"
   ]
 }

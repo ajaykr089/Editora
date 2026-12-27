@@ -1,7 +1,7 @@
 {
   "name": "@editora/pdf",
-  "version": "0.4.0",
-  "description": "Write accessible PDFs with real text from rich-text content, with no dependencies: selectable, searchable text, headings and bookmarks, lists, links, tables, images, embedded fonts and tagged PDF/UA output, with warnings for anything the PDF cannot hold. Takes any editor format via @editora/rich-text-convert.",
+  "version": "0.4.1",
+  "description": "Create accessible PDFs from HTML or rich text in JavaScript, with no dependencies: selectable text, bookmarks, tables, fonts and PDF/UA tags.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/pdf"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/pdf",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -56,8 +56,8 @@
     "vitest": "^1.0.0"
   },
   "peerDependencies": {
-    "@editora/docx": ">=0.4.0",
-    "@editora/rich-text-convert": ">=0.3.1",
+    "@editora/docx": ">=0.4.1",
+    "@editora/rich-text-convert": ">=0.3.2",
     "harfbuzzjs": "^1.6.4"
   },
   "peerDependenciesMeta": {
@@ -79,16 +79,21 @@
   },
   "keywords": [
     "pdf",
+    "html-to-pdf",
+    "pdf-generator",
     "pdf-export",
+    "create-pdf",
     "pdf-ua",
     "accessible-pdf",
     "tagged-pdf",
-    "export",
-    "rich-text",
     "tiptap",
     "lexical",
     "prosemirror",
-    "editor",
+    "rich-text",
+    "nodejs",
+    "browser",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }

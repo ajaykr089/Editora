@@ -1,6 +1,6 @@
 ---
 title: Preview Plugin
-description: Modal preview flow for rendered editor content.
+description: "Show a read-only preview of the document from the Editora rich text editor, to review it before it is printed or exported."
 keywords: [editora, plugins, preview]
 ---
 

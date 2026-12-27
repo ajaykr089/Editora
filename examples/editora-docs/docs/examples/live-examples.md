@@ -1,7 +1,7 @@
 ---
 title: Live rich text editor and UI examples
 sidebar_label: Live Examples
-description: "Try Editora in your browser: a live rich text editor web component, several editors on one page, a theme switcher, a code editor, toasts, icons, a data table and a full showcase app, running in the hosted Storybook."
+description: "Try Editora in your browser: a live rich text editor, several editors on one page, themes, a code editor, toasts, icons, a data table and a full app."
 keywords: [live examples, storybook, editor, ui, icons, toast]
 ---
 

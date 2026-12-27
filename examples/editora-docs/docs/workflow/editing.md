@@ -2,7 +2,7 @@
 title: Editing workflows
 sidebar_label: Editing
 sidebar_position: 4
-description: "Working on a workflow in @editora/workflow: selecting several steps, copy and paste, the right-click menu, turning steps off, retries and error lines, {{ values }} from earlier steps, and keyboard shortcuts."
+description: "Editing in the @editora/workflow builder: select several steps, copy and paste, turn steps off, set retries and error lines, and use the keyboard."
 keywords: [editora, workflow builder, multi-select, copy paste steps, error handling, retries, workflow expressions, keyboard shortcuts]
 ---
 

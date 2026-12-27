@@ -1,7 +1,7 @@
 {
   "name": "@editora/core",
-  "version": "1.9.0",
-  "description": "Framework-agnostic rich text editor (WYSIWYG) with a plugin system, an accessible toolbar and TypeScript types. Works in plain JavaScript, React and any other framework.",
+  "version": "1.9.1",
+  "description": "Rich text editor (WYSIWYG) for any framework: plugins, an accessible toolbar and TypeScript types. Works with plain JavaScript, React, Vue and Angular.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/core"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/editor/core",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -24,11 +24,17 @@
     "contenteditable",
     "web-component",
     "framework-agnostic",
-    "plugins",
+    "vue",
+    "angular",
+    "svelte",
     "accessible",
-    "typescript",
+    "open-source",
     "tinymce-alternative",
+    "ckeditor-alternative",
     "quill-alternative",
+    "tiptap-alternative",
+    "javascript",
+    "typescript",
     "editora"
   ],
   "main": "dist/index.cjs.js",
@@ -121,11 +127,11 @@
     "prepublishOnly": "npm run typecheck:build && npm run build"
   },
   "devDependencies": {
-    "@editora/content-a11y": "^0.2.0",
-    "@editora/docx": "^0.4.0",
-    "@editora/paste-cleaner": "^0.4.0",
-    "@editora/pdf": "^0.4.0",
-    "@editora/rich-text-convert": "^0.3.1",
+    "@editora/content-a11y": "^0.2.1",
+    "@editora/docx": "^0.4.1",
+    "@editora/paste-cleaner": "^0.4.1",
+    "@editora/pdf": "^0.4.1",
+    "@editora/rich-text-convert": "^0.3.2",
     "@types/dompurify": "^3.0.5",
     "jsdom": "^22.1.0",
     "typescript": "^5.0.0",

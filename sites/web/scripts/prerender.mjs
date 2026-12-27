@@ -374,9 +374,10 @@ function deferEntry(html) {
 async function write(route, outFile, isNotFound = false) {
   const { html } = await render(route.path, meta);
   const page = deferEntry(template)
-    .replace("<!--app-head-->", head(route, isNotFound))
-    .replace("<!--app-html-->", html)
-    .replace("</body>", `  ${metaScript}\n  </body>`);
+    .replace("<!--app-head-->", () => head(route, isNotFound))
+    // As a function: in a text, "$&" and the like would be replaced once more.
+    .replace("<!--app-html-->", () => html)
+    .replace("</body>", () => `  ${metaScript}\n  </body>`);
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, page);
   console.log(

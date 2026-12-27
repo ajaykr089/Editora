@@ -1,6 +1,6 @@
 ---
 title: Versions, support and releases
-description: "How Editora packages are versioned, what a patch or minor release may change, which React, Node and browser versions are supported, which releases get security fixes, and how every release is tested, published and verified."
+description: "How Editora packages are versioned: what a patch or minor release may change, supported React, Node and browser versions, and security fixes."
 keywords: [editora versioning, semver, behaviour change, deprecation, supported versions, security fixes, npm provenance, release process]
 ---
 

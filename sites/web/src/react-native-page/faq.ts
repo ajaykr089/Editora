@@ -23,12 +23,27 @@ export const reactNativeFaqs: Faq[] = [
     link: { label: "Documents docs", href: docs("react-native/documents") },
   },
   {
+    q: "How do I show a streaming AI answer in React Native?",
+    a: "Give the text so far to the Markdown component of @editora/react-native-markdown and set streaming while more is coming. It draws native text and views, finishes half-written marks, and draws only the end again.",
+    link: { label: "Markdown docs", href: docs("react-native/markdown") },
+  },
+  {
+    q: "Can people write and send without a connection?",
+    a: "Yes. @editora/react-native-drafts keeps drafts on the phone, and holds requests and uploads until there is a connection. A request may arrive twice if the connection breaks before the answer, so each one has an id that your server can check.",
+    link: { label: "Drafts and offline docs", href: docs("react-native/drafts") },
+  },
+  {
+    q: "Do drag and drop and the charts need native code?",
+    a: "No native code of ours. @editora/react-native-sortable needs nothing but React Native. @editora/react-native-charts draws with react-native-svg, which is part of Expo Go.",
+    link: { label: "Charts docs", href: docs("react-native/charts") },
+  },
+  {
     q: "Which AI models can the review use?",
     a: "Any model your server can call, or one that runs in Ollama. The app sends the text to your own address, so the key of your AI service stays on your server.",
     link: { label: "AI review docs", href: docs("react-native/ai-review") },
   },
   {
     q: "Is it free?",
-    a: "Yes. All six packages are open source under the MIT license, for commercial apps too.",
+    a: "Yes. All twelve packages are open source under the MIT license, for commercial apps too.",
   },
 ];

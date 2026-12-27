@@ -1,7 +1,7 @@
 {
   "name": "@editora/anchor",
-  "version": "1.1.0",
-  "description": "Anchor plugin for Rich Text Editor - Create named navigation targets",
+  "version": "1.1.1",
+  "description": "Anchors for the Editora rich text editor: name a place in the text and link to it from anywhere in the document.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,12 +13,21 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "anchor",
-    "link",
-    "navigation"
+    "bookmark",
+    "anchor-link",
+    "jump-link",
+    "named-anchor",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -35,8 +44,8 @@
     }
   },
   "dependencies": {
-    "@editora/core": "^1.7.0",
-    "@editora/toast": "^2.2.1"
+    "@editora/core": "^1.9.1",
+    "@editora/toast": "^2.2.4"
   },
   "devDependencies": {
     "react": "^18.2.0",

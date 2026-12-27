@@ -1,7 +1,7 @@
 {
   "name": "@editora/data-binding",
-  "version": "1.1.1",
-  "description": "Data binding plugin for Editora rich text editor with key-path tokens, preview rendering, and API/static data sources",
+  "version": "1.1.2",
+  "description": "Data tokens for the Editora rich text editor: insert fields like {{customer.name}} and preview them with real data.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "data-binding",
-    "template",
+    "mail-merge",
+    "template-variables",
     "tokens",
-    "mail-merge"
+    "dynamic-content",
+    "placeholders",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -38,7 +47,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

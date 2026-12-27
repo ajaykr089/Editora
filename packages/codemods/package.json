@@ -1,7 +1,7 @@
 {
   "name": "@editora/codemods",
-  "version": "0.1.2",
-  "description": "Codemods that update app code for breaking changes in Editora packages. Edits only what changed, keeping your formatting and comments.",
+  "version": "0.1.3",
+  "description": "Codemods that update app code for breaking changes in Editora packages. Changes only what it must, and keeps your formatting and comments.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,11 +9,22 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/codemods"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/migration/ui-stability",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
-  "keywords": ["editora", "codemod", "migration", "upgrade", "ui-react"],
+  "keywords": [
+    "codemod",
+    "codemods",
+    "migration",
+    "upgrade",
+    "refactoring",
+    "ast",
+    "ui-react",
+    "javascript",
+    "typescript",
+    "editora"
+  ],
   "type": "module",
   "main": "src/index.js",
   "exports": {

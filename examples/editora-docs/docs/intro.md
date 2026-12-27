@@ -20,6 +20,8 @@ In the UI kit: 26 new components, 21 headless hooks, `asChild`, 13 copyable bloc
 
 Side-by-side comparisons with licences, prices and setup code, including when the other editor is the better choice: [TinyMCE vs Tiptap](./compare/tinymce-vs-tiptap.md), [TinyMCE vs CKEditor 5](./compare/tinymce-vs-ckeditor.md), [TinyMCE vs Lexical](./compare/tinymce-vs-lexical.md), [Lexical vs Tiptap](./compare/lexical-vs-tiptap.md) and [CKEditor vs Quill](./compare/ckeditor-vs-quill.md), the [free alternatives to TinyMCE's premium plugins](./compare/tinymce-premium-plugins-free-alternatives.md), or the alternatives to [TinyMCE](./compare/tinymce-alternatives.md), [Tiptap](./compare/tiptap-alternatives.md) and [CKEditor](./compare/ckeditor-alternatives.md).
 
+Looking for a React Native library, or a replacement for a package that is no longer maintained? See [the library comparisons](/docs/category/compare-libraries).
+
 ## Ecosystem packages
 
 - `@editora/core`
@@ -53,7 +55,12 @@ For iOS and Android apps, with or without Expo:
 - `@editora/react-native-viewer`: shows saved rich text as native text
 - `@editora/react-native-ai-review`: accept or reject AI changes on the phone
 - `@editora/react-native-documents`: PDF, Word and Markdown files, made and opened on the phone
+- `@editora/react-native-markdown`: Markdown and AI answers as native text, while they are written
+- `@editora/react-native-composer`: the message box of a chat, with mentions, files and voice notes
+- `@editora/react-native-drafts`: drafts and offline sending
 - `@editora/react-native-ui`: 24 components with one theme
+- `@editora/react-native-sortable`: drag-and-drop lists, grids, tags and boards
+- `@editora/react-native-charts`: charts, gauges, heat maps and sparklines
 - `@editora/react-native-icons`: 504 icons
 
 See [React Native](./react-native/overview.md).

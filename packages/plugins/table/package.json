@@ -1,17 +1,22 @@
 {
   "name": "@editora/plugin-table",
-  "version": "1.0.18",
-  "description": "Table plugin for Rich Text Editor",
+  "version": "1.0.19",
+  "description": "Tables for the Editora rich text editor: insert tables, add and remove rows and columns, merge cells and resize them.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "table",
     "tables",
-    "rows",
-    "columns",
-    "grid"
+    "table-editor",
+    "html-table",
+    "merge-cells",
+    "resizable-table",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -29,7 +34,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
@@ -51,7 +56,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/table"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/table",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

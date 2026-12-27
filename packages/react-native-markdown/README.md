@@ -2,6 +2,10 @@
 
 Shows Markdown in a React Native or Expo app as native text and views, also while an AI is still writing it. There is no WebView.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/markdown.webp" width="640" alt="An AI answer with a list, a table and code with a copy button: light on an iPhone, dark on an Android phone">
+</p>
+
 - **Made for answers that stream in.** `**bold` shows as bold before its end arrives, and half a link, table or formula does not flash by as symbols
 - **Stays quick.** Only the end of the text is read and drawn again; what is finished is left alone
 - Headings, nested lists, checklists, tables, quotes, footnotes, formulas and pictures (CommonMark and GitHub's additions)
@@ -38,6 +42,7 @@ While the text is being written, say so. Give it the whole text so far each time
 | Prop | What it does |
 | --- | --- |
 | `text` | The whole Markdown text so far. |
+| `blocks` | Used instead of `text`: blocks from `parseMarkdown`, or changed ones. |
 | `streaming` | More text is coming. Half-written marks are finished or left out until the rest is there. |
 | `cursor` | Shown after the last word while `streaming`: `true` for `▍`, or characters of your own. Not inside code and tables. |
 | `onCopyCode(code, language)` | Puts a copy button on code. See below. |

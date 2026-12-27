@@ -1,6 +1,6 @@
 ---
 title: "Headless hooks"
-description: "Dialog, popover, menu, tabs, listbox, collapsible, accordion, tooltip, hover card, toggle group, toolbar, checkbox, switch, radio group, slider, select, combobox, context menu, navigation menu, scroll area and toast behaviour on your own markup and styles: WAI-ARIA roles, keyboard, focus and dismissal, no custom elements."
+description: "Headless React hooks for dialogs, menus, tabs, select, combobox, tooltip and more: keyboard, focus and WAI-ARIA roles on your own markup and styles."
 sidebar_label: "Headless hooks"
 ---
 

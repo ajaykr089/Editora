@@ -1,7 +1,7 @@
 {
   "name": "@editora/capitalization",
-  "version": "1.0.10",
-  "description": "Capitalization plugin for Rich Text Editor",
+  "version": "1.0.11",
+  "description": "Change case for the Editora rich text editor: uppercase, lowercase, title case and more for the selected text.",
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
   ],
@@ -17,7 +17,7 @@
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@editora/core": "^1.5.2"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",
@@ -25,11 +25,20 @@
     "vite": "^7.3.1"
   },
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "plugin",
     "capitalization",
-    "text-transform"
+    "change-case",
+    "uppercase",
+    "lowercase",
+    "title-case",
+    "text-transform",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "",
   "license": "MIT",
@@ -48,7 +57,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/capitalization"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -47,6 +47,12 @@ test('draws Markdown, by itself and as a list', () => {
   }
 });
 
+test('draws blocks the app has read already', () => {
+  const { parseMarkdown } = require(join(__dirname, '..'));
+  const blocks = parseMarkdown('a\n\nb').slice(1);
+  assert.deepEqual([...new Set(draw({ blocks }, MarkdownList).map((item) => item.text))], ['b']);
+});
+
 test('the cursor follows the last word, and goes when the text is complete', () => {
   assert.ok(draw({ text: '- a **b', streaming: true, cursor: true }).some((item) => item.text === 'a b▍'));
   assert.ok(draw({ text: '', streaming: true, cursor: '…' }).some((item) => item.text === '…'));

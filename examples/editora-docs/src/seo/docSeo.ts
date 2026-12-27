@@ -110,3 +110,22 @@ export function searchDescription(description: string | undefined, permalink: st
   const joined = `${/[.!?]$/.test(text) ? text : `${text}.`} ${about}`;
   return joined.length <= MAX_DESCRIPTION ? joined : text;
 }
+
+/**
+ * Keywords for pages whose front matter has none. They are worked out here and not written into the pages, because
+ * page dates come from git: a change to every page would tell search engines that all of them have new content.
+ */
+export function searchKeywords(keywords: string[] | undefined, title: string, permalink: string): string[] {
+  if (keywords?.length) return keywords;
+  const path = docPath(permalink);
+  const name = title
+    .replace(/\s*\(.*?\)/g, "")
+    .replace(/\s+(API|component)\b/gi, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/,/g, "")
+    .trim()
+    .toLowerCase();
+  const isComponent = /^(ui-react\/(api|form-inputs|interactive)|ui-core)\/./.test(path);
+  const own = isComponent ? [`react ${name}`, `${name} component`, `${name} web component`] : [name];
+  return [...new Set([...own, ...(path.startsWith("ui-") ? ["react ui components"] : []), "editora"])];
+}

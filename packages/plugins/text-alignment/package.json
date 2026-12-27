@@ -1,16 +1,21 @@
 {
   "name": "@editora/text-alignment",
-  "version": "1.0.9",
-  "description": "Text alignment plugin for Editora",
+  "version": "1.0.10",
+  "description": "Text alignment for the Editora rich text editor: align paragraphs left, center, right or justified.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "text-alignment",
+    "text-align",
     "align",
     "justify",
-    "formatting"
+    "center",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/text-alignment"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -44,7 +49,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

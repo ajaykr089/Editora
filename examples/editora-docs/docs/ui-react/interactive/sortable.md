@@ -629,3 +629,7 @@ This is designed for storage in a database as explicit ordering metadata.
 - [Transfer List](../form-inputs/transfer-list) for simpler dual-list assignment
 - [Tree](./tree) for read-first hierarchy navigation
 - [Panel Group](./panel-group) for resizable multi-pane workspaces
+
+## Compared with other libraries
+
+[react-beautiful-dnd alternatives](../../compare-libraries/react-beautiful-dnd-alternatives.md): what else there is, and when another one is the better choice.

@@ -1,7 +1,7 @@
 {
   "name": "@editora/content-rules",
-  "version": "1.1.1",
-  "description": "Native content rules plugin for Editora with realtime linting, required sections, and readability checks",
+  "version": "1.1.2",
+  "description": "Content rules for the Editora rich text editor: checks required headings, banned words, sentence length and readability while people write.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editora",
     "content-rules",
-    "lint",
+    "content-linter",
+    "style-guide",
+    "readability",
     "writing-guidelines",
-    "readability"
+    "lint",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -38,7 +47,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -1,7 +1,7 @@
 {
   "name": "@editora/footnote",
-  "version": "1.0.9",
-  "description": "Footnote plugin for Rich Text Editor - Manage inline references and footnote content",
+  "version": "1.0.10",
+  "description": "Footnotes for the Editora rich text editor: numbered references in the text and notes at the end, kept in order for you.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,19 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "footnote",
-    "reference",
-    "endnote"
+    "footnotes",
+    "endnotes",
+    "references",
+    "academic-writing",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -26,7 +35,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "react": "^18.2.0",
@@ -42,7 +51,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

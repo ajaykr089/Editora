@@ -1,7 +1,7 @@
 {
   "name": "@editora/rich-text-convert",
-  "version": "0.3.1",
-  "description": "Convert rich text between Tiptap/ProseMirror JSON, Lexical, Slate/Plate, Portable Text, Editor.js, HTML and Markdown, with a report of anything that could not be carried over.",
+  "version": "0.3.2",
+  "description": "Convert rich text between Tiptap, ProseMirror, Lexical, Slate, Portable Text, Editor.js, HTML and Markdown, with a report of what was lost.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/rich-text-convert"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/rich-text-convert",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -67,6 +67,11 @@
     "editorjs",
     "html",
     "markdown",
+    "html-to-markdown",
+    "markdown-to-html",
+    "json",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }

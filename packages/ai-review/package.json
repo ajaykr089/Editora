@@ -1,7 +1,7 @@
 {
   "name": "@editora/ai-review",
-  "version": "0.4.0",
-  "description": "Review AI rewrites as accept/reject suggestions in any rich text editor: word-level diffs, streaming, Ollama and bring-your-own-key providers.",
+  "version": "0.4.1",
+  "description": "Review AI rewrites as suggestions to accept or reject, in any rich text editor: word-level diffs, streaming, Ollama and your own API key.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/ai-review"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/ai-review",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -76,18 +76,24 @@
   },
   "keywords": [
     "ai",
-    "llm",
     "ai-writing",
+    "ai-editor",
+    "llm",
     "suggestions",
     "track-changes",
     "redline",
-    "diff",
+    "text-diff",
+    "word-diff",
     "accept-reject",
-    "rich-text-editor",
-    "contenteditable",
+    "streaming",
     "ollama",
     "openai",
     "claude",
+    "rich-text-editor",
+    "tiptap",
+    "contenteditable",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }

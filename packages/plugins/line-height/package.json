@@ -1,15 +1,20 @@
 {
   "name": "@editora/line-height",
-  "version": "1.0.8",
-  "description": "Line height plugin for Editora",
+  "version": "1.0.9",
+  "description": "Line height for the Editora rich text editor: set the line spacing of paragraphs from a menu.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "line-height",
     "line-spacing",
-    "typography"
+    "spacing",
+    "typography",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -18,7 +23,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/line-height"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -43,7 +48,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.7.0"
+    "@editora/core": "^1.9.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

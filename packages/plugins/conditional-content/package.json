@@ -1,7 +1,7 @@
 {
   "name": "@editora/conditional-content",
-  "version": "1.1.1",
-  "description": "Conditional content plugin for Editora Rich Text Editor with if/else blocks, audience/locale targeting, and preview mode",
+  "version": "1.1.2",
+  "description": "Conditional content for the Editora rich text editor: if/else blocks by audience, language or your own data, with a preview.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,12 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "conditional-content",
     "if-else",
-    "template-logic",
+    "personalization",
+    "dynamic-content",
+    "template",
     "audience-targeting",
-    "locale-targeting"
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -27,7 +35,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.8.0"
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -39,7 +47,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -2,7 +2,7 @@
 title: Running workflows
 sidebar_label: Runner
 sidebar_position: 6
-description: "Run the workflows @editora/workflow builds with @editora/workflow/runner: one handler per step type, values filled in, retries and error lines, turned-off steps, loops, waiting for approval, and a run the run view can show. No DOM, no dependencies."
+description: "Run workflows in JavaScript with @editora/workflow/runner: one handler per step, retries, error lines, loops and approvals. No dependencies."
 keywords: [editora, workflow runner, workflow engine, run workflow, approval workflow, retries, node.js workflow]
 ---
 

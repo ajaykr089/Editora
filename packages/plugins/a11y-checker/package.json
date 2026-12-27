@@ -1,7 +1,7 @@
 {
   "name": "@editora/a11y-checker",
-  "version": "1.1.0",
-  "description": "Accessibility checker panel for the Editora rich text editor: finds common problems in the content, shows where they are and fixes them",
+  "version": "1.1.1",
+  "description": "Accessibility checker for the Editora rich text editor: finds missing alt text, skipped headings, weak contrast and more in the content, and fixes them.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,11 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "accessibility",
     "a11y",
+    "accessibility-checker",
     "wcag",
-    "audit"
+    "alt-text",
+    "audit",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -27,8 +36,8 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/content-a11y": "^0.2.0",
-    "@editora/core": "^1.7.0"
+    "@editora/content-a11y": "^0.2.1",
+    "@editora/core": "^1.9.1"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -40,7 +49,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/a11y-checker",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

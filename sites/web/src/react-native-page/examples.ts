@@ -54,6 +54,104 @@ export function Improve({ html, onSave }: { html: string; onSave: (html: string)
 }
 `;
 
+export const markdownCode = `import { Markdown } from "@editora/react-native-markdown";
+
+type Message = { text: string; done: boolean };
+
+export function Answer({ message, onCopy }: { message: Message; onCopy: (code: string) => void }) {
+  return <Markdown text={message.text} streaming={!message.done} cursor onCopyCode={onCopy} />;
+}
+`;
+
+export const composerCode = `import { Composer } from "@editora/react-native-composer";
+import { answering, findPeople, pickPhoto, saveMessage, stopAnswer, uploadToServer } from "./chat";
+
+export function MessageBox() {
+  return (
+    <Composer
+      onSend={saveMessage}
+      suggestions={[{ trigger: "@", search: findPeople }]}
+      attach={{ label: "Photo", pick: pickPhoto }}
+      upload={(file, { signal, onProgress }) => uploadToServer(file, signal, onProgress)}
+      busy={answering}
+      onStop={stopAnswer}
+    />
+  );
+}
+`;
+
+export const draftsCode = `import Storage from "expo-sqlite/kv-store";
+import { checkResponse, createOutbox } from "@editora/react-native-drafts";
+
+export const outbox = createOutbox({
+  storage: Storage,
+  handlers: {
+    sendMessage: async (message: { chat: string; text: string }, { id, signal }) => {
+      const headers = { "Content-Type": "application/json", "Idempotency-Key": id };
+      const body = JSON.stringify(message);
+      await checkResponse(await fetch("https://api.example.com/messages", { method: "POST", headers, body, signal }));
+    },
+  },
+});
+
+// Kept on the phone from here on, and sent when it can be.
+export const send = (chat: string, text: string) => outbox.add("sendMessage", { chat, text }, { group: chat });
+`;
+
+export const sortableCode = `import { useState } from "react";
+import { SortableList } from "@editora/react-native-sortable";
+import { TaskRow, type Task } from "./TaskRow";
+
+export function Tasks({ start }: { start: Task[] }) {
+  const [tasks, setTasks] = useState(start);
+  return (
+    <SortableList
+      data={tasks}
+      keyExtractor={(task) => task.id}
+      getLabel={(task) => task.title}
+      renderItem={({ item }) => <TaskRow task={item} />}
+      onChange={(next) => setTasks(next)}
+      gap={8}
+    />
+  );
+}
+`;
+
+export const documentPreviewCode = `import { useRef } from "react";
+import { DocumentPreview, type DocumentPreviewHandle } from "@editora/react-native-document-preview";
+
+export function Invoice({ uri, name, onClose }: { uri: string; name: string; onClose: () => void }) {
+  const preview = useRef<DocumentPreviewHandle>(null);
+  return (
+    <DocumentPreview
+      ref={preview}
+      source={{ uri, name }}
+      onClose={onClose}
+      onOpen={() => preview.current?.search("Total")}
+    />
+  );
+}
+`;
+
+export const chartsCode = `import { Chart, Gauge } from "@editora/react-native-charts";
+
+type Points = { label: string; value: number }[];
+
+export const Revenue = ({ now, before }: { now: Points; before: Points }) => (
+  <Chart
+    title="Revenue"
+    type="area"
+    valuePrefix="$"
+    series={[
+      { name: "This year", fill: "gradient", data: now },
+      { name: "Last year", type: "line", dash: "5 5", data: before },
+    ]}
+  />
+);
+
+export const Goal = ({ percent }: { percent: number }) => <Gauge value={percent} valueSuffix="%" label="Of the goal" target={90} />;
+`;
+
 export const documentsCode = `import { exportPdf, importDocument } from "@editora/react-native-documents";
 import { pickDocument, shareDocument } from "@editora/react-native-documents/expo";
 

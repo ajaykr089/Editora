@@ -1,5 +1,13 @@
 # @editora/format-painter
 
+## 1.0.8
+
+### Patch Changes
+
+- 17c6bdd: Clearer descriptions and keywords, and a link to the right page of the docs, so that the package is easier to find on npm and in search engines.
+- Updated dependencies [17c6bdd]
+  - @editora/core@1.9.1
+
 ## 1.0.7
 
 ### Patch Changes

@@ -10,7 +10,7 @@ export function give<T>(ref: Ref<T> | undefined, value: T | null): void {
 }
 /** In what a board scrolls. */
 export const WithinContext = createContext(false);
-const PageContext = createContext<PageModel | null>(null);
+export const PageContext = createContext<PageModel | null>(null);
 /** How each list draws what is held. */
 export const drawings = new WeakMap<object, (held: Held) => ReactNode>();
 
@@ -119,9 +119,11 @@ export function SortableScrollView({ children, scrollRef, scrollEnabled = true, 
   const [page] = useState(() => new PageModel());
   const locked = useSyncExternalStore(page.subscribe, () => page.locked, () => false);
   return (
+    // While Android shows that a list ends, which takes about a second, no touch gets past the list: no handle hears of it.
     <ScrollView
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
       {...rest}
       ref={useCallback(
         (view: ScrollView | null) => {
@@ -133,14 +135,19 @@ export function SortableScrollView({ children, scrollRef, scrollEnabled = true, 
       scrollEnabled={scrollEnabled && !locked}
       onLayout={(event: any) => {
         page.viewport = event.nativeEvent.layout.height;
+        page.seen.bump();
         onLayout?.(event);
       }}
       onContentSizeChange={(width: number, height: number) => {
         page.content = height;
+        page.seen.bump();
         onContentSizeChange?.(width, height);
       }}
       onScroll={(event: any) => {
-        if (!page.locked) page.scroll = event.nativeEvent.contentOffset.y;
+        if (!page.locked) {
+          page.scroll = event.nativeEvent.contentOffset.y;
+          page.seen.bump();
+        }
         onScroll?.(event);
       }}
     >

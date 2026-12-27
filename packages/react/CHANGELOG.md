@@ -1,5 +1,16 @@
 # Change Log
 
+## 1.5.2
+
+### Patch Changes
+
+- 17c6bdd: Clearer descriptions and keywords, and a link to the right page of the docs, so that the package is easier to find on npm and in search engines.
+- Updated dependencies [17c6bdd]
+  - @editora/core@1.9.1
+  - @editora/light-code-editor@1.2.6
+  - @editora/plugins@1.11.1
+  - @editora/themes@1.2.1
+
 ## 1.5.1
 
 ### Patch Changes

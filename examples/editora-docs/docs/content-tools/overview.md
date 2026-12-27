@@ -2,7 +2,7 @@
 title: Content tools overview
 sidebar_label: Overview
 sidebar_position: 1
-description: Eight packages for what people write in any rich text editor - clean pastes, check accessibility, review AI rewrites, send as email, convert formats, import and export Word files, export accessible PDF, and record and replay how a document was written.
+description: "Tools for any rich text editor: clean pastes, check accessibility, review AI rewrites, send email, convert formats, and export Word and accessible PDF."
 keywords: [editora, paste cleaner, accessibility, ai review, email html, rich text converter, docx, word import, pdf export, writing replay, authorship, tiptap, lexical]
 ---
 

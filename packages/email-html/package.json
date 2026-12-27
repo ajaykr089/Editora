@@ -1,7 +1,7 @@
 {
   "name": "@editora/email-html",
-  "version": "0.1.2",
-  "description": "Turn rich-text editor HTML into email-safe HTML: inline styles, table layout, Outlook fixes, bulletproof buttons and a plain-text version, with warnings for what email clients will not show.",
+  "version": "0.1.3",
+  "description": "Turn rich text HTML into email-safe HTML: inline styles, table layout, Outlook fixes, bulletproof buttons and a plain-text version.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/email-html"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/content-tools/email-html",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -56,13 +56,19 @@
   "keywords": [
     "email",
     "html-email",
+    "email-template",
+    "email-html",
     "newsletter",
     "outlook",
+    "gmail",
     "inline-css",
+    "css-inliner",
+    "transactional-email",
     "rich-text",
     "tiptap",
     "lexical",
-    "editor",
+    "javascript",
+    "typescript",
     "editora"
   ]
 }
