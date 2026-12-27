@@ -6,6 +6,8 @@ const { afterEach, beforeEach } = require('node:test');
 const { JSDOM } = require('jsdom');
 const { window } = new JSDOM('<div id="root"></div>');
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
+// React asks for it while it loads, and Node 20 has none.
+if (!globalThis.navigator) globalThis.navigator = window.navigator;
 let frames = new Map();
 let frameId = 0;
 globalThis.requestAnimationFrame = (run) => (frames.set(++frameId, run), frameId);
