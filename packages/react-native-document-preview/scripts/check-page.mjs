@@ -186,7 +186,21 @@ const checks = {
       assert.ok(Math.abs(left - 200) < 25 && Math.abs(top - (before + 400)) < 40, `${left} ${top}`);
       clear();
     }
-    const twice = async () => { await page.touchscreen.tap(150, 300); await page.touchscreen.tap(152, 301); };
+    // Both taps are made inside the page, in one go: sent one by one, a slow machine puts them too far apart to be a double tap.
+    const twice = () => page.evaluate(() => {
+      for (const [x, y] of [[150, 300], [152, 301]]) {
+        const target = document.elementFromPoint(x, y);
+        // WebKit has no Touch constructor on every system, and Chromium has only that.
+        const finger = document.createTouch
+          ? document.createTouch(window, target, 0, x + scrollX, y + scrollY, x, y)
+          : new Touch({ identifier: 0, target, clientX: x, clientY: y });
+        const list = (...touches) => (document.createTouchList ? document.createTouchList(...touches) : touches);
+        for (const type of ['touchstart', 'touchend']) {
+          const held = type === 'touchstart' ? list(finger) : list();
+          target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: held, targetTouches: held, changedTouches: list(finger) }));
+        }
+      }
+    });
     if (name === 'chromium') { await twice(); await wait('zoom', ({ zoom }) => zoom === 1); }
     await page.waitForTimeout(400);
     await twice();
