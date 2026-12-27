@@ -25,7 +25,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 | | hello-pangea/dnd | dnd-kit | Pragmatic | SortableJS | Editora Sortable |
 | --- | --- | --- | --- | --- | --- |
 | Package | `@hello-pangea/dnd` | `@dnd-kit/core`, new: `@dnd-kit/react` | `@atlaskit/pragmatic-drag-and-drop` | `sortablejs` | `@editora/ui-sortable` |
-| Version | 18.0.1 | 6.3.1, 0.5.4 | 4.0.2 | 1.15.7 | 0.3.4 |
+| Version | 18.0.1 | 6.3.1, 0.5.4 | 4.0.2 | 1.15.7 | 0.3.5 |
 | Released | February 2025 | December 2024, December 2026 | December 2026 | February 2026 | December 2026 |
 | Downloads a week | 7.5 million | 45 million | 3.5 million | 5.3 million | 692 |
 | License | Apache-2.0 | MIT | Apache-2.0 | MIT | MIT |

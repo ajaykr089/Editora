@@ -26,9 +26,9 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 | | Editora | gifted-charts | Victory Native | chart-kit | ECharts for RN |
 | --- | --- | --- | --- | --- | --- |
 | Package | `@editora/react-native-charts` | `react-native-gifted-charts` | `victory-native` | `react-native-chart-kit` | `@wuba/react-native-echarts` |
-| Version | Not on npm yet | 1.4.83 | 45.0.0 | 7.0.4 | 3.1.1 |
-| Released | In the next release | November 2026 | December 2026 | September 2026 | July 2026 |
-| Downloads a week | None yet | 377,000 | 483,000 | 146,000 | 68,000 |
+| Version | 0.1.0 | 1.4.83 | 45.0.0 | 7.0.4 | 3.1.1 |
+| Released | December 2026 | November 2026 | December 2026 | September 2026 | July 2026 |
+| Downloads a week | New, no figure yet | 377,000 | 483,000 | 146,000 | 68,000 |
 | Draws with | SVG | SVG | Skia | SVG | SVG or Skia |
 | Also needs | Nothing | A gradient package below React Native 0.87 | Reanimated 4, Worklets, Gesture Handler | Nothing | echarts, zrender, Gesture Handler |
 | Line, area, bar | Yes | Yes | Yes | Yes | Yes |

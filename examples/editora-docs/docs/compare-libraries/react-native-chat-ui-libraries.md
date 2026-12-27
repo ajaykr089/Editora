@@ -25,7 +25,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 | | Gifted Chat | Its fork | Stream Chat | Editora parts |
 | --- | --- | --- | --- | --- |
 | Package | `react-native-gifted-chat` | `@kesha-antonov/react-native-chat` | `stream-chat-react-native`, `stream-chat-expo` | `@editora/react-native-composer` and others |
-| Version | 3.6.0 | 7.8.0 | 10.7.1 | 0.1.0 |
+| Version | 3.6.0 | 7.8.0 | 10.7.1 | 0.1.1 |
 | Released | November 2026 | December 2026 | December 2026 | December 2026 |
 | License | MIT | MIT | Its own license, needs a Stream account | MIT |
 | Message list and bubbles | Yes | Yes | Yes | No, use `FlatList` |

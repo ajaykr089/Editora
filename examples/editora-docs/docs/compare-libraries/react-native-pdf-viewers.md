@@ -25,9 +25,9 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | Editora | react-native-pdf | pdf-jsi | pdf-renderer | pdf-light |
 | --- | --- | --- | --- | --- | --- |
-| Version | Not on npm yet | 7.0.5 | 6.2.2 | 3.2.0 | 3.2.1 |
-| Released | In the next release | August 2026 | December 2026 | December 2026 | May 2026 |
-| Downloads a week | None yet | 881,000 | 134,000 | 87,000 | 134,000 |
+| Version | 0.1.0 | 7.0.5 | 6.2.2 | 3.2.0 | 3.2.1 |
+| Released | December 2026 | August 2026 | December 2026 | December 2026 | May 2026 |
+| Downloads a week | New, no figure yet | 881,000 | 134,000 | 87,000 | 134,000 |
 | Runs in Expo Go | Yes | No | No | No | No |
 | Draws with | pdf.js in a WebView | Native | PDFium and PDFKit | PdfRenderer and PDFKit | PdfRenderer and Core Graphics |
 | Search | Yes, with a search bar | Not in its README | Yes, as an API | Not in its README | Not in its README |

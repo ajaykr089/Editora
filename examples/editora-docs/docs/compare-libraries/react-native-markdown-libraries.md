@@ -25,7 +25,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | Editora | Streamdown | Enriched Markdown | Nitro Markdown | react-native-marked | markdown-display |
 | --- | --- | --- | --- | --- | --- | --- |
-| Version | 0.1.0 | 0.3.0 | 1.2.0 | 0.18.2 | 8.4.0 | 7.0.2 |
+| Version | 0.2.0 | 0.3.0 | 1.2.0 | 0.18.2 | 8.4.0 | 7.0.2 |
 | Released | December 2026 | September 2026 | November 2026 | December 2026 | December 2026 | December 2023 |
 | Downloads a week | 297 | 153,000 | 998,000 | 84,000 | 305,000 | 1.1 million |
 | Runs in Expo Go | Yes | No | No | No | Yes | Yes |

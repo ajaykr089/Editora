@@ -24,7 +24,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | @native-html/render | Editora viewer | react-native-htmlview | WebView |
 | --- | --- | --- | --- | --- |
-| Version, released | 1.0.4, October 2026 | 0.2.0, December 2026 | 0.17.0, November 2023 | 17.2.0, December 2026 |
+| Version, released | 1.0.4, October 2026 | 0.2.1, December 2026 | 0.17.0, November 2023 | 17.2.0, December 2026 |
 | Downloads a week | 107,000 | 889 | 41,000 | 9.4 million |
 | License | MIT | MIT | ISC | MIT |
 | Draws with | Native views | Native views | Native text | The browser engine |

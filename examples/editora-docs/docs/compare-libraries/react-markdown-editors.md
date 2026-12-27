@@ -26,7 +26,7 @@ TOAST UI Editor had both, which few others do.
 | | Editora | @uiw/react-md-editor | MDXEditor | Milkdown (Crepe) | EasyMDE | TOAST UI Editor |
 | --- | --- | --- | --- | --- | --- | --- |
 | Package | `@editora/markdown-editor` | `@uiw/react-md-editor` | `@mdxeditor/editor` | `@milkdown/crepe` | `easymde` | `@toast-ui/editor` |
-| Version | 0.3.0 | 4.2.8 | 5.0.4 | 7.27.0 | 2.21.0 | 3.2.3 |
+| Version | 0.3.1 | 4.2.8 | 5.0.4 | 7.27.0 | 2.21.0 | 3.2.3 |
 | Released | December 2026 | December 2026 | December 2026 | December 2026 | May 2026 | November 2026, archived |
 | Downloads a week | 462 | 983,000 | 1.5 million | 718,000 | 283,000 | 233,000 |
 | Kind | Source and preview; rich text too | Source and preview | WYSIWYG, with a source view | WYSIWYG | Styled source | Both |

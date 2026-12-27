@@ -27,7 +27,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 | | React Flow | Editora Workflow | JointJS | Rete.js | AntV X6 | bpmn-js | Drawflow |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Package | `@xyflow/react` | `@editora/workflow` | `@joint/core` | `rete` | `@antv/x6` | `bpmn-js` | `drawflow` |
-| Version | 13.1.0 | 0.3.1 | 4.3.5 | 2.0.6 | 3.1.8 | 18.33.1 | 0.0.60 |
+| Version | 13.1.0 | 0.3.2 | 4.3.5 | 2.0.6 | 3.1.8 | 18.33.1 | 0.0.60 |
 | Released | December 2026 | December 2026 | December 2026 | June 2025 | August 2026 | November 2026 | September 2024 |
 | Downloads a week | 23.9 million | 26 | 73,000 | 76,000 | 114,000 | 505,000 | 21,000 |
 | License | MIT | MIT | MPL-2.0; JointJS+ is commercial | MIT | MIT | bpmn.io license, with a watermark | MIT |

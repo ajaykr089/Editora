@@ -26,7 +26,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | Puppeteer | @editora/pdf | React-pdf | pdfmake | html2pdf.js | pdf-lib |
 | --- | --- | --- | --- | --- | --- | --- |
-| Version | 26.3.0 | 0.4.0 | 4.9.2 | 0.3.16 | 0.14.0 | 1.17.1 |
+| Version | 26.3.0 | 0.4.1 | 4.9.2 | 0.3.16 | 0.14.0 | 1.17.1 |
 | Released | December 2026 | December 2026 | November 2026 | December 2026 | January 2026 | November 2021 |
 | Downloads a week | 13.4 million | 841 | 9.9 million | 5.3 million | 1.4 million | 40.1 million |
 | License | Apache-2.0 | MIT | MIT | MIT | MIT | MIT |

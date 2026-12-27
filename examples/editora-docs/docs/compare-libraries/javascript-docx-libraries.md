@@ -29,7 +29,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | mammoth | docx | docxtemplater | html-to-docx (TurboDocx) | docx-preview | @editora/docx |
 | --- | --- | --- | --- | --- | --- | --- |
-| Version | 1.13.1 | 9.21.0 | 3.72.0 | 1.25.0 | 0.4.1 | 0.4.0 |
+| Version | 1.13.1 | 9.21.0 | 3.72.0 | 1.25.0 | 0.4.1 | 0.4.1 |
 | Released | December 2026 | December 2026 | December 2026 | December 2026 | September 2026 | December 2026 |
 | Downloads a week | 18.8 million | 13.4 million | 1.8 million | 263,000 | 4.7 million | 631 |
 | License | BSD-2-Clause | MIT | MIT core, paid modules | MIT | Apache-2.0 | MIT |

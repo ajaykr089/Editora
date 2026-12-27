@@ -26,7 +26,7 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 | | Editora | 10tap | Enriched HTML | Pell |
 | --- | --- | --- | --- | --- |
 | Package | `@editora/react-native` | `@10play/tentap-editor` | `react-native-enriched-html` | `react-native-pell-rich-editor` |
-| Version, released | 0.2.0, December 2026 | 1.2.0, December 2026 | 1.3.1, December 2026 | 1.10.0, July 2025 |
+| Version, released | 0.2.1, December 2026 | 1.2.0, December 2026 | 1.3.1, December 2026 | 1.10.0, July 2025 |
 | Downloads a week | 682 | 171,000 | 226,000 | 53,000 |
 | License | MIT | MIT | MIT | MIT |
 | Text is edited in | WebView | WebView (Tiptap) | Native text field | WebView |

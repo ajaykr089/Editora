@@ -25,9 +25,9 @@ This page is on Editora's own docs, and one of the options is ours. We say where
 
 | | Editora | sortables | reorderable-list | reanimated-dnd | drax | draggable-flatlist |
 | --- | --- | --- | --- | --- | --- | --- |
-| Version | Not on npm yet | 1.11.1 | 0.18.3 | 2.0.0 | 1.1.0 | 4.0.3 |
-| Released | In the next release | December 2026 | November 2026 | March 2026 | March 2026 | May 2025 |
-| Downloads a week | None yet | 289,000 | 139,000 | 43,000 | 39,000 | 501,000 |
+| Version | 0.1.0 | 1.11.1 | 0.18.3 | 2.0.0 | 1.1.0 | 4.0.3 |
+| Released | December 2026 | December 2026 | November 2026 | March 2026 | March 2026 | May 2025 |
+| Downloads a week | New, no figure yet | 289,000 | 139,000 | 43,000 | 39,000 | 501,000 |
 | Needs Reanimated and Gesture Handler | No | Yes | Yes | Yes | Yes | Yes |
 | List | Yes | Yes | Yes | Yes | Yes | Yes |
 | Grid | Yes | Yes | No | Yes | Yes | No |
