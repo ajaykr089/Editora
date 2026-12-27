@@ -1,0 +1,92 @@
+{
+  "name": "@editora/react-native-workflow",
+  "version": "0.0.0",
+  "description": "A workflow builder for React Native and Expo: a canvas to pan, pinch, move steps and draw lines on, with conditions, undo, a minimap and screen reader support. Native views, no WebView, no native code.",
+  "keywords": [
+    "workflow",
+    "workflow-builder",
+    "react-native-workflow",
+    "flow",
+    "flowchart",
+    "react-flow",
+    "diagram",
+    "node-editor",
+    "graph",
+    "automation",
+    "canvas",
+    "pan-zoom",
+    "drag-and-drop",
+    "accessibility",
+    "react-native",
+    "expo",
+    "ios",
+    "android",
+    "typescript",
+    "editora"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/react-native-workflow#readme",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-workflow"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./svg": {
+      "types": "./dist/types/svg.d.ts",
+      "react-native": "./dist/cjs/svg.js",
+      "module": "./dist/esm/svg.js",
+      "default": "./dist/cjs/svg.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "svg",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.76",
+    "react-native-svg": ">=13"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0",
+    "jsdom": "^22.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
