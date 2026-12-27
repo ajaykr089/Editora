@@ -110,6 +110,8 @@ test('colors', () => {
   assert.deepEqual(at('rgba(255,0,0,0.5)', { background: 'white' }), [255, 128, 128, 255]);
   assert.deepEqual(at('rgb(255 0 0 / 50%)').slice(0, 3), [255, 0, 0]);
   assert.deepEqual(at(undefined, { ink: 'navy' }), [0, 0, 128, 255]);
+  assert.deepEqual(['hsl(217, 91%, 60%)', 'hsla(0 100% 50% / 50%)', 'rebeccapurple'].map((color) => Array.from(at(color))), [[60, 131, 246, 255], [255, 0, 0, 128], [102, 51, 153, 255]]);
+  assert.throws(() => at('constructor'), /Unknown color/);
   assert.throws(() => at('chartreuse-ish'), /Unknown color/);
   assert.throws(() => toSvg(pad(line([[1, 1]], 1, { color: '"/><script>' }))), /Unknown color/);
   assert.ok(recolor(pad(line([[1, 1]], 1, { color: 'red', opacity: 0.4 })), '#123456').strokes.every(({ color, opacity }) => color === '#123456' && opacity === 0.4));

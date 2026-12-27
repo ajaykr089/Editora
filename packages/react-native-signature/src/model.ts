@@ -22,6 +22,8 @@ export interface Drawing {
 export interface Box { x: number; y: number; width: number; height: number }
 
 export const SIZE = 4;
+/** Where a typed name stands, as a part of the height. */
+export const NAME_LINE = 0.62;
 export const emptyDrawing = (width = 0, height = 0): Drawing => ({ width, height, strokes: [] });
 export const isEmpty = (drawing: Drawing | null | undefined): boolean => !drawing || (!drawing.strokes.length && !drawing.typed?.text.trim());
 
@@ -48,9 +50,25 @@ export function isSigned(drawing: Drawing | null | undefined, minLength = 0.15):
   return drawing.strokes.reduce((sum, stroke) => sum + lengthOf(stroke), 0) >= drawing.width * minLength;
 }
 
-/** The smallest box around the ink. `null` when there is none. A typed name has the box of the whole pad. */
+/** How large a typed name is written so that it fits, and about how wide it gets. */
+export function sizeOfName(text: string, width: number, height: number): { size: number; wide: number } {
+  // Letters of these fonts are about half as wide as they are high; those of Chinese, Japanese and Korean are square.
+  let ems = 0;
+  for (const letter of text) ems += (letter.codePointAt(0) ?? 0) > 0x2e7f ? 1 : /[A-ZMWmw]/.test(letter) ? 0.72 : 0.46;
+  const size = Math.max(4, Math.min(height * 0.42, (width * 0.88) / Math.max(1, ems)));
+  return { size, wide: size * ems };
+}
+
+/** The smallest box around the ink. `null` when there is none. For a typed name it is a little larger, as its font is not known. */
 export function boundsOf(drawing: Drawing): Box | null {
-  if (drawing.typed?.text.trim()) return { x: 0, y: 0, width: drawing.width, height: drawing.height };
+  const name = drawing.typed?.text.trim();
+  if (name) {
+    const { width, height } = drawing;
+    const { size, wide } = sizeOfName(name, width, height);
+    const [line, half] = [height * NAME_LINE, wide * 0.55 + size * 0.35];
+    const [x, y] = [Math.max(0, width / 2 - half), Math.max(0, line - size * 1.05)];
+    return { x, y, width: Math.min(width, width / 2 + half) - x, height: Math.min(height, line + size * 0.5) - y };
+  }
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const { points } of drawing.strokes) {
     for (let i = 0; i < points.length; i += SIZE) {

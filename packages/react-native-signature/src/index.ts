@@ -1,5 +1,7 @@
 export { SignaturePad } from './SignaturePad';
-export type { SignatureControl, SignaturePadHandle, SignaturePadProps, SignatureTool } from './SignaturePad';
+export type { SignatureControl, SignaturePadHandle, SignaturePadProps, SignaturePhoto, SignatureTool } from './SignaturePad';
+export { SignatureField } from './SignatureField';
+export type { SignatureFieldProps } from './SignatureField';
 export { Signature } from './Signature';
 export type { SignatureProps } from './Signature';
 export { darkTheme, lightTheme } from './theme';

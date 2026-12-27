@@ -33,6 +33,7 @@ const element = (tag) =>
 const painted = [];
 class Svg extends React.Component {
   toDataURL(done, options) {
+    if (options?.width === 8) return done(this.props.children && phone.photo ? 'photo' : 'nothing');
     painted.push({ props: this.props, options });
     done('QUJD\n');
   }
@@ -66,20 +67,24 @@ class ScrollView extends React.Component {
   }
 }
 element.scroll = element('scroll');
+const alerts = [];
+const Modal = ({ visible, ...props }) => (visible ? h(element.modal, props) : null);
+element.modal = element('modal');
 const OS = process.env.PAD_OS ?? 'ios';
 const native = {
-  ScrollView,
+  ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) },
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: 1 }),
   View: element('view'), Text: element('text'), TextInput, Pressable: element('press'),
-  Platform: { OS }, PixelRatio: { get: () => 2 }, useColorScheme: () => phone.scheme,
+  Platform: { OS }, I18nManager: { isRTL: false }, PixelRatio: { get: () => 2 }, useColorScheme: () => phone.scheme,
 };
-const svg = { __esModule: true, default: Svg, G: element('svg-g'), Path: element('svg-path'), Rect: element('svg-rect'), Text: element('svg-text') };
+const svg = { __esModule: true, default: Svg, Circle: element('svg-circle'), Image: element('svg-image'), G: element('svg-g'), Path: element('svg-path'), Rect: element('svg-rect'), Text: element('svg-text') };
 const load = Module._load;
 Module._load = function (request, ...rest) {
   if (request === 'react-native') return native;
   if (request === 'react-native-svg') return svg;
   return load.call(this, request, ...rest);
 };
-const { Signature, SignaturePad, darkTheme, isEmpty } = require(join(__dirname, '..'));
+const { Signature, SignatureField, SignaturePad, darkTheme, isEmpty } = require(join(__dirname, '..'));
 
 let root;
 let errors;
@@ -88,7 +93,8 @@ const reportError = console.error;
 beforeEach(() => {
   errors = [];
   console.error = (...words) => errors.push(words.join(' '));
-  Object.assign(phone, { scheme: 'light', width: 300 });
+  Object.assign(phone, { scheme: 'light', width: 300, photo: false });
+  alerts.length = 0;
   frames = [];
   painted.length = 0;
   scrolled = { x: 0, y: 0 };
@@ -104,16 +110,20 @@ afterEach(async () => {
 
 const all = (tag) => [...document.querySelectorAll(tag)];
 const show = (props = {}) => act(async () => root.render(h(SignaturePad, { ref: pad, testID: 'pad', ...props })));
-const surface = () => all('view').find((view) => view.props.testID === 'pad-surface').props;
+// What holds the finger, and what is told of it. On Android those are two views.
+const holder = (id = 'pad') => all('view').concat(all('text')).find((view) => view.props.testID === `${id}-surface`);
+const surface = (id) => ({ ...holder(id)?.props });
+const touched = (id) => (OS === 'ios' ? holder(id) : all('view').find((view) => view.props.onTouchStart)).props;
 const finger = () => {
-  const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = surface();
+  const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = touched();
   return { start: onTouchStart, move: onTouchMove, end: onTouchEnd, release() {}, cancel: onTouchCancel };
 };
 const spoken = () => all('view').find((view) => view.props.accessibilityRole === 'image').props;
-const button = (label) => all('press').find((press) => press.textContent === label);
+const button = (label) => all('press').find((press) => (press.textContent || press.props.accessibilityLabel) === label);
+const field = () => all('input').find((input) => input.props.testID === 'pad-name')?.props;
 const press = (label) => act(async () => button(label).props.onPress());
 const draw = () => act(async () => frames.splice(0).forEach((run) => run?.(0)));
-const paths = () => all('svg-path');
+const paths = () => all('svg-path').filter((path) => path.props.fill !== 'none');
 const strokes = () => pad.current.getDrawing().strokes;
 const touch = (x, y, identifier = 1) => ({ identifier, locationX: x + scrolled.x, locationY: y + scrolled.y, pageX: x + 20, pageY: y + 100 });
 const event = (changed, touches) => ({ nativeEvent: { ...changed, changedTouches: [changed], touches } });
@@ -250,12 +260,16 @@ test('without a color the ink follows the theme on the screen and is black in a 
 
 test('turned a quarter: along the long side', async () => {
   await show({ rotated: true, controls: ['undo', 'type'] });
-  assert.equal(button('Type'), undefined);
   // The pad is 300 wide and 500 high: from top to bottom is from left to right.
   await swipe([200, 10], [200, 490]);
   const drawing = pad.current.getDrawing();
   assert.deepEqual([drawing.width, drawing.height], [500, 300]);
   assert.deepEqual([drawing.strokes[0].points.slice(0, 2), drawing.strokes[0].points.slice(-4, -2)], [[10, 100], [490, 100]]);
+  assert.ok(all('svg-g').some((g) => g.props.transform === 'matrix(0 1 -1 0 300 0)'));
+  await press('Type');
+  // An explicit one: iOS keeps the old turn when the prop goes away.
+  assert.ok(all('svg-g').some((g) => g.props.transform === 'matrix(1 0 0 1 0 0)'), 'upright for the keyboard');
+  await press('Draw');
   assert.ok(all('svg-g').some((g) => g.props.transform === 'matrix(0 1 -1 0 300 0)'));
 });
 
@@ -264,8 +278,8 @@ test('a name can be typed in place of drawing', async () => {
   await show({ controls: ['type', 'undo', 'clear'], onChange: (drawing) => names.push(drawing.typed?.text), onDone() {} });
   await swipe([10, 10], [200, 10]);
   await press('Type');
-  assert.equal(surface().onStartShouldSetResponder(), false);
-  const input = () => all('input')[0].props;
+  assert.ok(!surface().onStartShouldSetResponder?.());
+  const input = () => field();
   for (const text of ['A', 'An', 'Ana']) await act(async () => input().onChangeText(text));
   assert.deepEqual(names, [undefined, 'A', 'An', 'Ana']);
   assert.equal(input().value, undefined, 'the text is not written back while someone types');
@@ -282,7 +296,7 @@ test('a name can be typed in place of drawing', async () => {
   assert.deepEqual(painted[0].options, OS === 'ios' ? undefined : { width: 600, height: 400 });
   await press('Undo');
   assert.equal(strokes().length, 1, 'all typing is one step');
-  assert.equal(all('input').length, 0);
+  assert.equal(field(), undefined);
 });
 
 test('a typed name that is changed from outside', async () => {
@@ -290,8 +304,8 @@ test('a typed name that is changed from outside', async () => {
   let value = typed('Ana');
   const props = { controls: ['type', 'clear'], onChange: (next) => (value = next) };
   await show({ ...props, value });
-  await press('Type');
-  const input = () => all('input')[0].props;
+  assert.ok(button('Draw'), 'a typed name opens with its field');
+  const input = () => field();
   assert.equal(input().defaultValue, 'Ana');
   await act(async () => input().onChangeText('Anab'));
   await show({ ...props, value });
@@ -331,7 +345,7 @@ test('shows a value from outside, and forgets the steps before it', async () => 
 test('disabled', async () => {
   const value = { width: 300, height: 200, strokes: [{ points: [10, 10, 2, 0, 90, 40, 2, 16] }] };
   await show({ value, disabled: true, colors: ['#000000'], onDone() {} });
-  assert.equal(surface().onStartShouldSetResponder(), false);
+  assert.ok(!surface().onStartShouldSetResponder?.());
   await down(10, 10);
   await up(90, 90);
   assert.equal(strokes().length, 1, 'nothing is drawn');
@@ -345,9 +359,16 @@ test('hands the finger to nobody, such as a scrolling page', async () => {
   await down(10, 10);
   await move(100, 10);
   await act(async () => finger().end(event(touch(100, 10), [])));
-  assert.equal(surface().onResponderGrant(), true, 'needed on Android');
-  const { nestedScrollEnabled, pointerEvents } = all('scroll')[0].props;
-  assert.deepEqual([nestedScrollEnabled, pointerEvents], [true, OS === 'ios' ? 'auto' : 'box-only']);
+  assert.equal(surface().onResponderGrant, undefined, 'the end of a block could come during the next stroke');
+  if (OS === 'android') {
+    const shield = all('input')[0].props;
+    assert.ok(shield.multiline && shield.defaultValue.length > 50, 'a field that can be scrolled holds off what is around it');
+    assert.ok(!holder().contains(all('input')[0]), 'which is not in the view that has the finger');
+    assert.deepEqual([shield.editable, shield.focusable, shield.importantForAccessibility], [false, false, 'no-hide-descendants']);
+    await show({ disabled: true });
+    assert.equal(all('input').length, 0, 'not while the pad is off');
+    await show();
+  }
   await down(100, 10);
   await act(async () => finger().cancel(event(touch(100, 10), [])));
   assert.equal(strokes().length, 2, 'and if the system takes it, the line is kept');
@@ -365,18 +386,16 @@ test('on iOS the finger moves a scroller of the pad, not the page', { skip: OS !
   };
   await down(20, 50);
   await act(async () => scroll(2940, 2990));
-  scroller().onMomentumScrollEnd();
+  scroller().onMomentumScrollBegin();
   await wait();
   assert.deepEqual(scrolled, { x: 2940, y: 2990 }, 'left alone below a finger');
   await move(80, 60);
   await up(80, 60);
   scroller().onScrollEndDrag();
   scroller().onMomentumScrollBegin();
-  await wait();
-  assert.deepEqual(scrolled, { x: 2940, y: 2990 }, 'and while it still moves');
-  scroller().onMomentumScrollEnd();
-  await wait();
-  assert.deepEqual(scrolled, { x: 3000, y: 3000 }, 'and put back after it');
+  // While it glides, the page around the pad takes the finger from buttons.
+  await new Promise((done) => setTimeout(done, 40));
+  assert.deepEqual(scrolled, { x: 3000, y: 3000 }, 'and put back at once, not after half a second of gliding');
   // One that begins before it is back.
   scroll(2990, 2980);
   await down(40, 70);
@@ -384,6 +403,120 @@ test('on iOS the finger moves a scroller of the pad, not the page', { skip: OS !
   assert.deepEqual(strokes().map(({ points }) => points.slice(0, 2)), [[20, 50], [40, 70]]);
   await show({ disabled: true });
   assert.equal(scroller().scrollEnabled, false, 'a pad that is off lets the page scroll');
+});
+
+test('the pressure of a pen makes the line thicker', async () => {
+  await show({ penWidth: [1, 5] });
+  const pressed = (x, force) => event({ ...touch(x, 50), force }, [{ ...touch(x, 50), force }]);
+  await act(async () => finger().start(pressed(10, 0.1)));
+  for (let x = 20; x < 200; x += 10) await act(async () => finger().move(pressed(x, x < 100 ? 0.02 : 0.8)));
+  await up(200, 50);
+  const width = (x) => strokes()[0].points[strokes()[0].points.findIndex((value, i) => i % 4 === 0 && value === x) + 2];
+  assert.ok(width(90) < 2 && width(190) > 4.5, `${width(90)} ${width(190)}`);
+});
+
+test('shows how large the eraser is while it rubs', async () => {
+  await show({ controls: ['eraser'], eraserWidth: 30 });
+  await press('Eraser');
+  await down(40, 60);
+  await draw();
+  const { cx, cy, r } = all('svg-circle')[0].props;
+  assert.deepEqual([cx, cy, r], [40, 60, 15]);
+  await up(40, 60);
+  assert.equal(all('svg-circle').length, 0);
+});
+
+test('one tap is enough while a page around the pad keeps it, to close the keyboard', async () => {
+  let done = 0;
+  await show({ defaultValue: { width: 300, height: 200, strokes: [], typed: { text: 'Ana' } }, onDone: () => done++ });
+  const tap = (from, to, heard) => act(async () => {
+    const { onPress, onPressIn, onTouchStart, onTouchEnd } = button('Done').props;
+    if (heard) onPressIn();
+    onTouchStart(event(touch(from, 5), []));
+    if (heard) onPress();
+    onTouchEnd(event(touch(to, 5), []));
+  });
+  await tap(10, 12, true);
+  assert.equal(done, 1, 'not twice');
+  await tap(10, 12, false);
+  assert.equal(done, 2);
+  await tap(10, 60, false);
+  assert.equal(done, 2, 'a swipe is no tap');
+});
+
+test('a photo to draw on is in the picture', async () => {
+  await show({ photo: { uri: 'file:///form.jpg' }, controls: ['undo'] });
+  assert.ok(!surface().onStartShouldSetResponder?.(), 'not before it is there');
+  const pads = () => all('view').find((view) => view.props.testID === 'pad').props;
+  await act(async () => {
+    pads().onLayout({ nativeEvent: { layout: { width: 302, height: 200 } } });
+    all('photo')[0].props.onLoad({ nativeEvent: { source: { width: 1500, height: 2000 } } });
+  });
+  const area = all('view').find((view) => view.props.onLayout && view.props.testID !== 'pad').props;
+  assert.deepEqual([flat(area.style).width, flat(area.style).height], [300, 400], 'the pad has its shape');
+  await act(async () => area.onLayout({ nativeEvent: { layout: { width: 300, height: 400 } } }));
+  assert.equal(await pad.current.toPng(), null, 'nothing drawn');
+  await swipe([10, 10], [200, 300]);
+  let data;
+  await act(async () => void pad.current.toPng({ width: 900, trim: true }).then((got) => (data = got)));
+  for (let i = 0; i < 3; i++) await draw();
+  assert.equal(data, undefined, 'waits for the photo');
+  if (OS === 'ios') await act(async () => all('svg-image')[0].props.onLoad());
+  else {
+    phone.photo = true;
+    await act(async () => new Promise((done) => setTimeout(done, 200)));
+  }
+  for (let i = 0; i < 3; i++) await draw();
+  assert.equal(data, 'data:image/png;base64,QUJD');
+  assert.deepEqual([painted[0].props.width, painted[0].props.height, painted[0].props.viewBox], [450, 600, '0 0 300 400']);
+  assert.match(pad.current.toSvg(), /<path/);
+  await act(async () => all('photo')[0].props.onError());
+  assert.match(document.body.textContent, /could not be loaded/);
+});
+
+test('a typed name is trimmed too', async () => {
+  await show({ defaultValue: { width: 300, height: 200, strokes: [], typed: { text: 'Ana' } } });
+  await act(async () => void pad.current.toPng({ trim: true }));
+  await draw();
+  await draw();
+  const [x, y, width, height] = painted[0].props.viewBox.split(' ').map(Number);
+  assert.ok(x > 20 && y > 20 && width < 260 && height < 170, painted[0].props.viewBox);
+});
+
+test('a field opens a pad as large as the screen, and gives back what was signed', async () => {
+  const given = [];
+  let props = { testID: 'field', label: 'Your signature', value: null, onChange: (drawing) => given.push(drawing) };
+  const field = (more) => act(async () => root.render(h(SignatureField, (props = { ...props, ...more }))));
+  const named = (id) => all('press').find((each) => each.props.testID === id);
+  const finger = () => touched('field-pad');
+  const sign = async (y) => {
+    await act(async () => finger().onTouchStart(event(touch(150, y), [touch(150, y)])));
+    await act(async () => finger().onTouchEnd(event(touch(150, y + 300), [])));
+  };
+  await field({ error: 'Please sign' });
+  assert.equal(all('modal').length, 0);
+  assert.equal(named('field-open').props.accessibilityHint, 'Please sign');
+  await act(async () => named('field-open').props.onPress());
+  await press('Cancel');
+  assert.equal(all('modal').length, 0, 'nothing was drawn, so nothing is asked');
+  await act(async () => named('field-open').props.onPress());
+  await sign(20);
+  await act(async () => all('modal')[0].props.onRequestClose());
+  assert.equal(all('modal').length, 1, 'a swipe back does not lose it');
+  assert.equal(alerts[0][0], 'Discard what you signed?');
+  await press('Done');
+  assert.equal(all('modal').length, 0);
+  assert.equal(given[0].strokes.length, 1);
+  await field({ value: given[0], error: undefined });
+  assert.equal(named('field-open').props.accessibilityValue.text, 'Signed');
+  await act(async () => named('field-open').props.onPress());
+  await sign(100);
+  await press('Cancel');
+  await act(async () => alerts[1][2][1].onPress());
+  assert.equal(all('modal').length, 0);
+  assert.equal(given.length, 1, 'discarded');
+  await act(async () => named('field-remove').props.onPress());
+  assert.equal(given[1], null);
 });
 
 test('Signature shows a drawing at any size', async () => {

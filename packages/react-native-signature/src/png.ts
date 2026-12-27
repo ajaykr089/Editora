@@ -32,6 +32,9 @@ export function paint(canvas: Canvas, { polygons, circles }: Outline, [red, gree
   // For each pixel, how much more is covered than in the one before it.
   const row = wide + 2;
   const cover = new Float32Array(row * high);
+  // In each row, where the ink begins and where nothing more comes.
+  const first = new Int32Array(high).fill(wide);
+  const last = new Int32Array(high);
   const inside = (ax: number, ay: number, bx: number, by: number) => {
     if (ay === by) return;
     const sign = ay < by ? 1 : -1;
@@ -45,16 +48,19 @@ export function paint(canvas: Canvas, { polygons, circles }: Outline, [red, gree
       let [x1, x2] = [ax + (y1 - ay) * slope, ax + (y2 - ay) * slope];
       if (x1 > x2) [x1, x2] = [x2, x1];
       const at = y * row;
-      const first = Math.floor(x1);
-      if (x2 <= first + 1) {
-        const middle = (x1 + x2) / 2 - first;
-        cover[at + first] += part * (1 - middle);
-        cover[at + first + 1] += part * middle;
+      const start = Math.floor(x1);
+      if (start < first[y]) first[y] = start;
+      if (x2 + 1 > last[y]) last[y] = Math.ceil(x2) + 1;
+      if (x2 <= start + 1) {
+        const middle = (x1 + x2) / 2 - start;
+        cover[at + start] += part * (1 - middle);
+        cover[at + start + 1] += part * middle;
+        if (start + 2 > last[y]) last[y] = start + 2;
         continue;
       }
       const each = 1 / (x2 - x1);
       let before = 0;
-      for (let x = first; x < x2; x++) {
+      for (let x = start; x < x2; x++) {
         // The area left of the line, in this pixel and those before it.
         const [l, r] = [Math.max(x, x1), Math.min(x + 1, x2)];
         const area = (r - l) * each * (x + 1 - (l + r) / 2) + Math.max(0, l - x1) * each;
@@ -76,15 +82,22 @@ export function paint(canvas: Canvas, { polygons, circles }: Outline, [red, gree
     }
   };
   for (const shape of shapes) {
-    for (let i = 0, last = shape.length - 2; i < shape.length; last = i, i += 2) line(shape[last] - left, shape[last + 1] - top, shape[i] - left, shape[i + 1] - top);
+    for (let i = 0, from = shape.length - 2; i < shape.length; from = i, i += 2) line(shape[from] - left, shape[from + 1] - top, shape[i] - left, shape[i + 1] - top);
   }
   for (let y = 0; y < high; y++) {
     let sum = 0;
-    for (let x = 0; x < wide; x++) {
+    for (let x = first[y], end = Math.min(wide, last[y]); x < end; x++) {
       sum += cover[y * row + x];
       const over = Math.min(1, Math.abs(sum)) * alpha;
       if (over < 0.002) continue;
       const at = ((y + top) * width + x + left) * 4;
+      if (over > 0.998 || !data[at + 3]) {
+        data[at] = red;
+        data[at + 1] = green;
+        data[at + 2] = blue;
+        data[at + 3] = over * 255 + 0.5;
+        continue;
+      }
       const under = (data[at + 3] / 255) * (1 - over);
       const all = over + under;
       data[at] = (red * over + data[at] * under) / all + 0.5;
@@ -97,9 +110,14 @@ export function paint(canvas: Canvas, { polygons, circles }: Outline, [red, gree
 
 const LENGTHS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
 
-/** zlib data. Looks for repeats only one pixel and one row back, which is where a drawing has them. */
-function deflate(raw: Uint8Array, row: number): Uint8Array {
-  let out = new Uint8Array(Math.max(1024, raw.length >> 4));
+/**
+ * The rows of a picture as zlib data, each with the 0 in front that PNG wants. Looks for repeats only one pixel and one row
+ * back, which is where a drawing has them, and goes by whole pixels: most are empty, and a phone has to be done in a moment.
+ */
+function deflate({ width, height, data }: Canvas): Uint8Array {
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
+  const row = width * 4 + 1;
+  let out = new Uint8Array(Math.max(1024, data.length >> 4));
   let size = 0;
   let bits = 0;
   let held = 0;
@@ -136,40 +154,78 @@ function deflate(raw: Uint8Array, row: number): Uint8Array {
     code(2 * extra + 2 + half, 5);
     put(back - 1 - ((2 + half) << extra), extra);
   };
-  const backs = row > 4 && row <= 32768 ? [4, row] : [4];
+  /** The same bytes again as `back` bytes before. */
+  const repeat = (count: number, back: number) => {
+    while (count) {
+      // No less than 3 may be left over.
+      const now = count > 260 ? 258 : count > 258 ? count - 3 : count;
+      let index = LENGTHS.length - 1;
+      while (LENGTHS[index] > now) index--;
+      symbol(257 + index);
+      const extra = index < 8 || index === 28 ? 0 : (index >> 2) - 1;
+      put(now - LENGTHS[index], extra);
+      distance(back);
+      count -= now;
+    }
+  };
+  const above = row <= 32768;
   put(0x78, 8);
   put(0x01, 8);
   put(1, 1);
   put(1, 2);
-  for (let i = 0; i < raw.length; ) {
-    let best = 0;
-    let back = 0;
-    for (const each of backs) {
-      if (i < each || best === 258) continue;
-      const most = Math.min(258, raw.length - i);
-      let long = 0;
-      while (long < most && raw[i + long] === raw[i + long - each]) long++;
-      if (long > best) [best, back] = [long, each];
-    }
-    if (best < 3) symbol(raw[i++]);
+  let [a, b] = [1, 0];
+  for (let y = 0; y < height; y++) {
+    const start = y * width;
+    const end = start + width;
+    // How many pixels from here are as in the row above.
+    const likeAbove = (from: number) => {
+      let to = from;
+      while (to < end && pixels[to] === pixels[to - width]) to++;
+      return to - from;
+    };
+    let same = above && y ? likeAbove(start) : 0;
+    if (same === width) repeat(row, row);
     else {
-      let index = LENGTHS.length - 1;
-      while (LENGTHS[index] > best) index--;
-      symbol(257 + index);
-      const extra = index < 8 || index === 28 ? 0 : (index >> 2) - 1;
-      put(best - LENGTHS[index], extra);
-      distance(back);
-      i += best;
+      symbol(0);
+      for (let i = start; i < end; ) {
+        if (i > start && above && y) same = likeAbove(i);
+        let run = i;
+        if (i > start) while (run < end && pixels[run] === pixels[run - 1]) run++;
+        run -= i;
+        // At the edge of a line only how solid it is differs.
+        const alike = (k: number, back: number) => data[k] === data[k - back] && data[k + 1] === data[k + 1 - back] && data[k + 2] === data[k + 2 - back];
+        const most = Math.max(run, same);
+        const next = i + most;
+        let back = run >= same && i > start ? 4 : row - 1;
+        let more = next < end && (back === 4 || (above && y > 0)) && alike(next * 4, back);
+        if (!most && !more && back === 4 && above && y) {
+          back = row - 1;
+          more = alike(next * 4, back);
+        }
+        if (most || more) repeat(4 * most + (more ? 3 : 0), back === 4 ? 4 : row);
+        if (next < end) {
+          if (!more) for (let k = next * 4; k < next * 4 + 3; k++) symbol(data[k]);
+          symbol(data[next * 4 + 3]);
+        }
+        i = next + 1;
+      }
     }
+    // The checksum. Empty pixels only count for their number.
+    b += a;
+    let empty = 0;
+    for (let i = start, k = start * 4; i < end; i++, k += 4) {
+      if (!pixels[i]) {
+        empty++;
+        continue;
+      }
+      b = (b + 4 * a * (empty + 1) + 4 * data[k] + 3 * data[k + 1] + 2 * data[k + 2] + data[k + 3]) % 65521;
+      a = (a + data[k] + data[k + 1] + data[k + 2] + data[k + 3]) % 65521;
+      empty = 0;
+    }
+    b = (b + 4 * a * empty) % 65521;
   }
   symbol(256);
   if (held) put(0, 8 - held);
-  let [a, b] = [1, 0];
-  for (let i = 0; i < raw.length; ) {
-    for (const end = Math.min(raw.length, i + 3800); i < end; i++) b += a += raw[i];
-    a %= 65521;
-    b %= 65521;
-  }
   for (const byte of [b >> 8, b & 255, a >> 8, a & 255]) put(byte, 8);
   return out.subarray(0, size);
 }
@@ -200,16 +256,14 @@ function chunk(name: string, data: ArrayLike<number>): Uint8Array {
 }
 
 /** `perInch` tells other programs how large to show the picture. */
-export function encode({ width, height, data }: Canvas, perInch: number): Uint8Array {
-  const row = width * 4;
-  const raw = new Uint8Array((row + 1) * height);
-  for (let y = 0; y < height; y++) raw.set(data.subarray(y * row, (y + 1) * row), y * (row + 1) + 1);
+export function encode(canvas: Canvas, perInch: number): Uint8Array {
+  const { width, height } = canvas;
   const perMeter = word(Math.round(perInch / 0.0254));
   const parts = [
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
     chunk('IHDR', [...word(width), ...word(height), 8, 6, 0, 0, 0]),
     chunk('pHYs', [...perMeter, ...perMeter, 1]),
-    chunk('IDAT', deflate(raw, row + 1)),
+    chunk('IDAT', deflate(canvas)),
     chunk('IEND', []),
   ];
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));

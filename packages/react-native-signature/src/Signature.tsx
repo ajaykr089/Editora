@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
-import { frameOf, isEmpty, typeSize } from './drawing';
-import { wholesOf, type Drawing, type Stroke } from './model';
+import { frameOf, isEmpty } from './drawing';
+import { NAME_LINE, sizeOfName, wholesOf, type Drawing, type Stroke } from './model';
 import { pathOf } from './outline';
 import { useSignatureTheme, type SignatureMode, type SignatureTheme } from './theme';
 
@@ -31,7 +31,7 @@ export function Ink({ drawing, ink, font }: { drawing: Drawing; ink: string; fon
     <>
       {wholesOf(drawing.strokes).map((all, i) => <Line key={i} all={all} ink={ink} />)}
       {text ? (
-        <SvgText x={drawing.width / 2} y={drawing.height * 0.62} textAnchor="middle" fontFamily={font} fontSize={typeSize(text, drawing.width, drawing.height)} fill={drawing.typed?.color ?? ink}>
+        <SvgText x={drawing.width / 2} y={drawing.height * NAME_LINE} textAnchor="middle" fontFamily={font} fontSize={sizeOfName(text, drawing.width, drawing.height).size} fill={drawing.typed?.color ?? ink}>
           {text}
         </SvgText>
       ) : null}

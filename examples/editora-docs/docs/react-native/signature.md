@@ -2,7 +2,7 @@
 title: "@editora/react-native-signature"
 sidebar_label: Signature
 sidebar_position: 12
-description: "Signature pad and drawing for React Native and Expo without a WebView: pen, marker, eraser, typed names, and export to PNG and SVG."
+description: "Signature pad and drawing for React Native and Expo without a WebView: pen, marker, eraser, typed names, a field for forms, photos to draw on, and export to PNG and SVG."
 keywords: [react native signature, expo signature pad, react-native-signature-canvas alternative, signature capture, drawing, sketch, e-signature]
 ---
 
@@ -10,13 +10,14 @@ keywords: [react native signature, expo signature pad, react-native-signature-ca
 
 A signature pad and drawing area for React Native and Expo. It draws with native SVG, not in a WebView, and keeps what was drawn as plain data: a signature survives turning the phone, can be saved as JSON, and becomes a PNG or SVG of any size.
 
-- Lines that get thinner the faster they are drawn, like ink
+- Lines that get thinner the faster they are drawn, like ink, or follow the pressure of an Apple Pencil
+- **A field for forms** that opens a pad as large as the screen
 - **Pen, marker and eraser**, undo and redo, a choice of colors
 - **Export** to PNG and SVG in any size, trimmed to the ink if you like, with or without a background
 - **Typed names** for people who can't draw with a finger or don't want to
-- Works inside a scrolling page: the page stays still from the first touch, also on a slow phone
+- Works inside a page that scrolls and tabs that swipe: they stay still from the first touch, also on a slow phone
 - `rotated`, to sign along the long side of a phone that is held upright
-- Draw on a photo or a form: put it inside the pad
+- Draw on a photo, and get one picture of both
 - Tells a signature from an accidental tap
 - Dark mode, your own colors and words, screen readers
 - No native code of its own: works in Expo Go. The export also runs on a server
@@ -50,6 +51,29 @@ export default function SignScreen() {
 ```
 
 `onDone` adds a "Done" button. It can be pressed once there is more than a dot. For a typed name, use `toPng` of the pad (see [Typed names](#typed-names)).
+
+## A field in a form
+
+`<SignatureField />` takes little room in a form. A tap opens a pad as large as the screen, turned so that there is space for a long name:
+
+```tsx
+import { useState } from 'react';
+import { SignatureField, type Drawing } from '@editora/react-native-signature';
+
+export function Consent({ sent }: { sent: boolean }) {
+  const [signature, setSignature] = useState<Drawing | null>(null);
+  return (
+    <SignatureField
+      label="Your signature"
+      value={signature}
+      onChange={setSignature}
+      error={sent && !signature ? 'Please sign before you send the form' : undefined}
+    />
+  );
+}
+```
+
+`onChange` is called with "Done", and with `null` when the signature is removed. "Cancel", or a swipe back, asks before it throws away what was drawn. People can also type their name; pass `controls` to change that. It takes `disabled`, `height`, `colors`, `penColor`, `penWidth`, `mode`, `theme` and `labels` too.
 
 ## Keep it
 
@@ -114,22 +138,29 @@ For buttons of your own, pass `controls={[]}` and use a ref: `clear()`, `undo()`
 
 ## Draw on a photo
 
-Whatever is inside the pad lies under the ink:
-
 ```tsx
-import { Image } from 'react-native';
-import { SignaturePad } from '@editora/react-native-signature';
+import { useRef } from 'react';
+import { SignaturePad, type SignaturePadHandle } from '@editora/react-native-signature';
 
-export function MarkUp({ uri }: { uri: string }) {
+export function MarkUp({ uri, onPicture }: { uri: string; onPicture: (png: string | null) => void }) {
+  const pad = useRef<SignaturePadHandle>(null);
   return (
-    <SignaturePad height={300} guide={false} penColor="#dc2626">
-      <Image source={{ uri }} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
-    </SignaturePad>
+    <SignaturePad
+      ref={pad}
+      photo={{ uri }}
+      colors={['#dc2626', '#1d4ed8']}
+      controls={['pen', 'marker', 'eraser', 'undo', 'clear']}
+      onDone={async () => onPicture((await pad.current?.toPng({ width: 1600 })) ?? null)}
+    />
   );
 }
 ```
 
-The export holds the ink, not the photo. Without `trim` it has the shape of the pad, so you can lay it over the photo again.
+The pad takes the shape of the photo, no higher than `height` if you give one. `toPng()` of the pad has the photo and the ink in one picture. It is `null` when nothing was drawn, and throws when the photo cannot be loaded. The function `toPng(drawing)` and `toSvg()` have the ink alone.
+
+Make photos of more than about 12 million pixels smaller first: a phone has to hold all of it in memory.
+
+Anything else can lie under the ink as a child of the pad. It is not in the export.
 
 ## Typed names
 
@@ -151,7 +182,7 @@ export function DrawOrType({ onPicture }: { onPicture: (png: string | null) => v
 }
 ```
 
-`toPng()` of the pad paints drawn and typed signatures. The function `toPng(drawing)` throws for a typed name, because it needs the fonts of the phone. The picture has the shape of the whole pad; `trim` does nothing here. The name is written in Snell Roundhand on iOS and in the phone's handwriting font on Android; set `theme.signatureFont` for one of your own.
+`toPng()` of the pad paints drawn and typed signatures. The function `toPng(drawing)` throws for a typed name, because it needs the fonts of the phone. With `trim`, a little more space is left around it than around a drawing, because the size of the letters depends on the font. The name is written in Snell Roundhand on iOS and in the phone's handwriting font on Android; set `theme.signatureFont` for one of your own.
 
 ## Along the long side
 
@@ -161,7 +192,7 @@ import { SignaturePad } from '@editora/react-native-signature';
 export const Wide = () => <SignaturePad rotated style={{ flex: 1 }} onDone={(drawing) => console.log(drawing.width, drawing.height)} />;
 ```
 
-The pad is turned a quarter, so the signature can be as long as the screen without turning the phone. The drawing comes out the right way up. Typing is not offered here.
+The pad is turned a quarter, so the signature can be as long as the screen without turning the phone. The drawing comes out the right way up. While a name is typed the pad stands upright, as the keyboard does.
 
 ## Export
 
@@ -176,7 +207,9 @@ The pad is turned a quarter, so the signature can be as long as the screen witho
 
 On a dark screen the ink is light. In files it is black, unless you say otherwise.
 
-Colors can be hex, `rgb()`, `rgba()` and a few names. Other colors are drawn on the screen, but the export throws an error for them.
+Colors can be hex, `rgb()`, `hsl()` or a name, such as `rebeccapurple`. The export throws an error for others.
+
+`toPng()` of the pad lets the phone paint pictures of more than a million pixels, which is much faster than JavaScript.
 
 `@editora/react-native-signature/drawing` has the export and the helpers without React Native, for a server:
 
@@ -193,12 +226,14 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 | Prop | |
 | --- | --- |
 | `value`, `defaultValue` | The drawing on the pad |
-| `onChange`, `onBegin`, `onEnd`, `onDone` | See above |
+| `onChange`, `onBegin`, `onEnd` | |
+| `onDone`, `onCancel` | Each adds a button |
 | `controls` | Any of `pen`, `marker`, `eraser`, `undo`, `redo`, `clear`, `type`. Default: `['undo', 'clear']` |
 | `colors`, `penColor` | Colors to choose from, or one color. Default: the ink of the theme |
 | `penWidth` | One number, or the thinnest and thickest. Default: `[1.4, 3.6]` |
 | `markerWidth`, `eraserWidth` | Default: 16 and 24 |
 | `eraseStrokes` | The eraser takes whole strokes |
+| `photo` | `{ uri, headers }` or `require(…)`. A photo to draw on |
 | `rotated`, `guide`, `disabled` | |
 | `height` | Of the area to draw on. Default: 200. With `style={{ flex: 1 }}` it fills the space |
 | `mode`, `theme` | `'light'` or `'dark'` (default: as the phone is set), and your own colors |
@@ -225,7 +260,7 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 
 ## Good to know
 
-- An Android phone with gesture navigation takes a swipe that starts at the very edge of the screen as "back". Leave some space at the sides.
-- On Android, tabs or pages that you swipe sideways can take the first moment of a line that goes sideways. Turn their swiping off while someone signs, with `onBegin` and `onEnd`, or on the screen with the pad.
-- The pressure of a pen is not used. The width follows the speed.
-- Very large pictures take time: they are painted in JavaScript. A signature of 900 by 450 pixels is a normal size.
+- An Android phone with gesture navigation takes a swipe that starts at the very edge of the screen as "back". Leave some space at the sides. `<SignatureField />` does.
+- In an iOS sheet that can be pulled down (`presentationStyle` `pageSheet` or `formSheet`), a quick line straight down is taken by the sheet. Use a full-screen Modal for signing. `<SignatureField />` does.
+- The pressure of a pen is used on iOS. React Native does not tell it on Android, so the width follows the speed there.
+- `toPng(drawing)` paints in JavaScript. For very large pictures use `toPng()` of the pad.

@@ -1,14 +1,19 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PixelRatio, Platform, Pressable, ScrollView, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeTouchEvent, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import { Image, PixelRatio, Platform, Pressable, Text, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeTouchEvent, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle, G, Image as SvgImage, Path, Rect } from 'react-native-svg';
 import { frameOf, pixelsOf, toPng, toSvg, type PngOptions, type SvgOptions } from './drawing';
-import { emptyDrawing, eraseAt, fitTo, isEmpty, isSigned, placeOn, SIZE, type Drawing, type Stroke } from './model';
+import { emptyDrawing, eraseAt, fitTo, isEmpty, isSigned, placeOn, SIZE, type Box, type Drawing, type Stroke } from './model';
+import { Icon, type IconName } from './icons';
 import { growing } from './outline';
 import { fontOf, Ink } from './Signature';
+import { Surface } from './Surface';
 import { LABELS, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
 
 export type SignatureTool = 'pen' | 'marker' | 'eraser';
 export type SignatureControl = SignatureTool | 'undo' | 'redo' | 'clear' | 'type';
+
+/** A file, a web address or a `data:` address, or a picture of the app from `require`. */
+export type SignaturePhoto = { uri: string; headers?: Record<string, string> } | number;
 
 export interface SignaturePadHandle {
   clear(): void;
@@ -19,7 +24,7 @@ export interface SignaturePadHandle {
   isEmpty(): boolean;
   getDrawing(): Drawing;
   toSvg(options?: SvgOptions): string;
-  /** A `data:` address, or `null` when the pad is empty. Also paints a typed name. */
+  /** A `data:` address, or `null` when nothing was drawn. Also paints a typed name, and the `photo` below the ink. */
   toPng(options?: PngOptions): Promise<string | null>;
 }
 
@@ -34,25 +39,29 @@ export interface SignaturePadProps {
   onEnd?: () => void;
   /** Shows a button for it. It can be pressed once there is more than a dot. */
   onDone?: (drawing: Drawing) => void;
+  /** Shows a button for it, for a pad on a screen of its own. */
+  onCancel?: () => void;
   /** Default: `['undo', 'clear']`. `[]` for none. */
   controls?: readonly SignatureControl[];
   /** Colors to choose from. The first one is used at first. */
   colors?: readonly string[];
   /** Default: the first of `colors`, or the ink of the theme. */
   penColor?: string;
-  /** The line gets thinner the faster it is drawn. Default: 1.4 to 3.6. */
+  /** The line gets thinner the faster it is drawn, or follows the pressure where the phone tells it, as with an Apple Pencil. Default: 1.4 to 3.6. */
   penWidth?: number | readonly [thin: number, thick: number];
   markerWidth?: number;
   /** Across. Default: 24. */
   eraserWidth?: number;
   /** Rubs out the whole stroke that is touched. */
   eraseStrokes?: boolean;
-  /** Turned a quarter, to sign along the long side of a phone that is held upright. */
+  /** Turned a quarter, to sign along the long side of a phone that is held upright. While a name is typed it is upright. */
   rotated?: boolean;
   /** The line to sign on, and the words under it. */
   guide?: boolean;
   disabled?: boolean;
-  /** Under the ink, such as a photo to draw on. It fills the pad. */
+  /** A photo to draw on. The pad takes its shape, no higher than `height` if you give one, and `toPng()` of the pad has it in the picture. */
+  photo?: SignaturePhoto;
+  /** Under the ink. It fills the pad, and is not in the export. */
   children?: ReactNode;
   /** Of the area to draw on. Default: 200. */
   height?: number;
@@ -66,11 +75,10 @@ export interface SignaturePadProps {
 
 const CONTROLS: readonly SignatureControl[] = ['undo', 'clear'];
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
-const BAR = 48;
+const BAR = 52;
+const LARGE = 1000000;
+const TINY = { width: 8, height: 8 };
 const isIOS = Platform.OS === 'ios';
-const ROOM = 3000;
-// A scroller goes both ways on iOS, only up and down on Android.
-const MIDDLE = { x: isIOS ? ROOM : 0, y: ROOM };
 const round = (value: number) => Math.round(value * 100) / 100;
 
 interface NameFieldProps { [prop: string]: unknown; text: string; getText: () => string; onChangeText: (text: string) => void }
@@ -109,12 +117,13 @@ function NameField({ text, getText, onChangeText, ...rest }: NameFieldProps) {
   );
 }
 
-interface Holding { id: string | number; points: number[]; path: () => string; erasing: boolean; from: Drawing }
+interface Holding { id: string | number; points: number[]; path: () => string; erasing: boolean; from: Drawing; pressed: boolean }
 interface Line { path: string; color?: string; opacity?: number }
-interface Picture { options: PngOptions; width: number; height: number; done: (data: string | null) => void }
+interface Painter { toDataURL(done: (data: string) => void, options?: object): void }
+interface Picture { drawing: Drawing; frame: Box; photo?: SignaturePhoto; options: PngOptions; width: number; height: number; done: (data: string | null) => void; failed: (error: Error) => void }
 
 export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(function SignaturePad(props, handle) {
-  const { value, defaultValue, controls = CONTROLS, colors, penWidth = [1.4, 3.6], markerWidth = 16, eraserWidth = 24, eraseStrokes, rotated = false, guide = true, disabled = false, children, height = 200, style, accessibilityLabel, testID } = props;
+  const { value, defaultValue, controls = CONTROLS, colors, penWidth = [1.4, 3.6], markerWidth = 16, eraserWidth = 24, eraseStrokes, photo, guide = !photo, disabled = false, children, height = 200, style, accessibilityLabel, testID } = props;
   const look = useSignatureTheme(props.mode, props.theme);
   const words = { ...LABELS, ...props.labels };
   const latest = useRef(props);
@@ -127,7 +136,11 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
   const [area, setArea] = useState({ width: 0, height: 0 });
   const [tool, setTool] = useState<SignatureTool>('pen');
   const [chosen, setColor] = useState<string | undefined>(undefined);
-  const [typing, setTyping] = useState(false);
+  const canType = controls.includes('type');
+  const [typing, setTyping] = useState(() => canType && !!drawing.typed);
+  // The keyboard is upright, so the pad is too while someone types.
+  const rotated = !!props.rotated && !typing && !photo;
+  const [rubber, setRubber] = useState<{ x: number; y: number } | null>(null);
   const color = chosen ?? props.penColor ?? colors?.[0];
 
   // The pad as the one who signs sees it.
@@ -161,6 +174,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     cancelAnimationFrame(frame.current);
     live.current = null;
     setStroke(null);
+    setRubber(null);
   }, []);
   // Something else was put on the pad from outside.
   useEffect(() => {
@@ -169,9 +183,9 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     past.current = [];
     future.current = [];
     drop();
-    setTyping(false);
+    setTyping(canType && !!value?.typed);
     show(value ?? emptyDrawing());
-  }, [value, drop, show]);
+  }, [value, canType, drop, show]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const move = useCallback((back: boolean) => {
@@ -196,7 +210,9 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
       const held = live.current;
-      if (held && !held.erasing) setStroke({ path: held.path(), ...inkNow });
+      if (!held) return;
+      if (held.erasing) setRubber({ x: held.points[0], y: held.points[1] });
+      else setStroke({ path: held.path(), ...inkNow });
     });
   };
 
@@ -227,32 +243,15 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     const far = Math.hypot(x - points[n], y - points[n + 1]);
     if (far < (last ? 0.3 : 1)) return;
     const speed = far / Math.max(4, time - points[n + 3]);
-    const wanted = thick - (thick - thin) * Math.min(1, speed / 1.6);
+    // Pressure is told as a part of the most there is; writing is about a quarter of that.
+    const force = touch.force ?? 0;
+    if (force > 0) held.pressed = true;
+    const wanted = thin + (thick - thin) * (held.pressed ? Math.min(1, Math.sqrt(force) * 1.3) : 1 - Math.min(1, speed / 1.6));
     points.push(round(x), round(y), round(points[n + 2] * 0.7 + wanted * 0.3), time);
   };
   const find = (list: readonly NativeTouchEvent[] | undefined, id: string | number) => list?.find((touch) => touch.identifier === id);
 
-  // A page goes on scrolling below a finger that a view in it has taken: always on iOS, and on Android until JavaScript has
-  // answered. Only another scroller keeps it still from the start, so there is an invisible one below the finger, with much
-  // room on every side. The ink is not in it.
-  const scroller = useRef<ScrollView>(null);
-  const offset = useRef(MIDDLE);
-  // Only when it is at rest: put back while it moves, it would never say that it has stopped, and give the page the next finger.
-  const resting = useRef<number | undefined>(undefined);
-  const center = () => {
-    if (!live.current) scroller.current?.scrollTo({ ...MIDDLE, animated: false });
-  };
-  const rest = () => {
-    clearTimeout(resting.current);
-    resting.current = setTimeout(center, 80);
-  };
-  useEffect(() => () => clearTimeout(resting.current), []);
-  const onScroll = ({ nativeEvent }: { nativeEvent: NativeScrollEvent }) => {
-    offset.current = nativeEvent.contentOffset;
-    // Android does not say when it has stopped.
-    if (!isIOS && !live.current && Math.abs(offset.current.y - ROOM) > 0.5) rest();
-  };
-
+  const offset = useRef({ x: 0, y: 0 });
   const begin = ({ nativeEvent }: GestureResponderEvent) => {
     if (live.current || !(size.width > 0 && size.height > 0)) return;
     if (now.current.typed) return;
@@ -270,7 +269,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     // Where the pad is on the page. Right after another stroke it is still there, while the scroller may be on its way back.
     if (Date.now() - ended.current > 400) origin.current = { x: pageX - locationX + offset.current.x, y: pageY - locationY + offset.current.y };
     const points: number[] = [];
-    const held: Holding = { id, points, path: growing(points), erasing, from };
+    const held: Holding = { id, points, path: growing(points), erasing, from, pressed: false };
     live.current = held;
     add(held, nativeEvent);
     redraw();
@@ -284,7 +283,6 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     const before = now.current;
     drop();
     ended.current = Date.now();
-    if (!isIOS) rest();
     if (erasing) {
       // The fitted drawing alone is no change.
       if (before.strokes.length !== from.strokes.length || before.strokes.some((each, i) => each.points.length !== from.strokes[i].points.length)) change(before, from);
@@ -327,6 +325,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     else if (!(isEmpty(from) && !text)) change(next);
   };
   const switchTyping = () => {
+    if (live.current) return;
     if (typing && now.current.typed) change(emptyDrawing(size.width, size.height));
     setTyping(!typing);
   };
@@ -340,11 +339,38 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
 
   // A typed name is painted by the phone, which has the fonts, from a copy that is not seen.
   const [picture, setPicture] = useState<Picture | null>(null);
-  const svg = useRef<{ toDataURL(done: (data: string) => void, options?: object): void } | null>(null);
+  const svg = useRef<Painter | null>(null);
+  const probe = useRef<Painter | null>(null);
+  const nothing = useRef<Painter | null>(null);
   const waiting = useRef<Picture | null>(null);
+  // The photo has to be there before the picture is taken.
+  const [loaded, setLoaded] = useState<Picture | null>(null);
   useEffect(() => {
     if (!picture) return undefined;
     waiting.current = picture;
+    if (!picture.photo || loaded === picture) return undefined;
+    const late = setTimeout(() => {
+      if (waiting.current !== picture) return;
+      waiting.current = null;
+      picture.failed(new Error('The photo could not be loaded.'));
+      setPicture(null);
+    }, 15000);
+    // Android only says that it has loaded a photo when it was not in its memory yet. A tiny picture shows if it is there.
+    let next: number | undefined;
+    const ask = () => {
+      next = setTimeout(ask, 150);
+      probe.current?.toDataURL((data) => nothing.current?.toDataURL((empty) => {
+        if (data !== empty && waiting.current === picture) setLoaded(picture);
+      }, TINY), TINY);
+    };
+    if (!isIOS) ask();
+    return () => {
+      clearTimeout(late);
+      clearTimeout(next);
+    };
+  }, [picture, loaded]);
+  useEffect(() => {
+    if (!picture || (picture.photo && loaded !== picture)) return undefined;
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
@@ -362,7 +388,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };
-  }, [picture]);
+  }, [picture, loaded]);
   useEffect(() => () => waiting.current?.done(null), []);
 
   useImperativeHandle(handle, () => ({
@@ -371,33 +397,36 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
     getDrawing: () => now.current,
     toSvg: (options) => toSvg(now.current, options),
     toPng: async (options = {}) => {
-      if (!now.current.typed?.text.trim()) return toPng(now.current, options);
-      const { width, height } = pixelsOf(frameOf(now.current), options);
+      const taken = now.current;
+      const under = latest.current.photo;
+      if (isEmpty(taken)) return null;
+      // A photo is kept whole.
+      const frame = frameOf(taken, under ? {} : options);
+      const { width, height } = pixelsOf(frame, options);
+      // The phone paints a large picture much faster than JavaScript does.
+      if (!under && !taken.typed?.text.trim() && width * height <= LARGE) return toPng(taken, options);
       waiting.current?.done(null);
-      return new Promise((done) => setPicture({ options, width, height, done }));
+      return new Promise((done, failed) => setPicture({ drawing: taken, frame, photo: under, options, width, height, done, failed }));
     },
   }), [clear, pick, redo, undo]);
 
-  const touches = {
-    testID: testID ? `${testID}-surface` : undefined,
-    onStartShouldSetResponder: () => canDraw,
-    onResponderTerminationRequest: () => false,
-    // Keeps what is around the pad on Android from taking the finger, such as pages to swipe sideways.
-    onResponderGrant: () => true,
-    // A scroller that still moves is asked first, but the touches come here all the same.
-    onTouchStart: (event: GestureResponderEvent) => {
-      if (canDraw) begin(event);
-    },
-    onTouchMove: onMove,
-    onTouchEnd: onLift,
-    onTouchCancel: () => finish(),
-  };
+  const [ratio, setRatio] = useState(0);
+  const [broken, setBroken] = useState(false);
+  const [room, setRoom] = useState(0);
+  const source = typeof photo === 'object' ? photo.uri : photo;
+  useEffect(() => {
+    setBroken(false);
+    setRatio(0);
+  }, [source]);
+  const tall = ratio && room ? Math.min(room / ratio, props.height ?? Infinity) : 0;
+  const shape = rotated ? { flex: 1, minHeight: height } : tall ? { width: tall * ratio, height: tall, alignSelf: 'center' } : { height, flexGrow: 1 };
 
   const place = placeOn(drawing, size.width, size.height);
-  const turn = rotated ? `matrix(0 1 -1 0 ${area.width} 0)` : undefined;
+  // Never `undefined`: on iOS the SVG then keeps the turn it had.
+  const turn = rotated ? `matrix(0 1 -1 0 ${area.width} 0)` : 'matrix(1 0 0 1 0 0)';
   const ready = area.width > 0 && area.height > 0;
   const blank = isEmpty(drawing) && !stroke;
-  const canDraw = !disabled && !typing;
+  const canDraw = !disabled && !typing && !(photo && !ratio);
   const lineAt = size.height * 0.74;
   // As wide as the pad is long, turned around its middle.
   const turned = rotated ? { position: 'absolute', width: size.width, height: size.height, left: (area.width - size.width) / 2, top: (area.height - size.height) / 2, transform: [{ rotate: '90deg' }] } : FILL;
@@ -407,34 +436,61 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
   ];
   const state = drawing.typed?.text.trim() ? words.typed.replace('{name}', () => drawing.typed!.text.trim()) : isEmpty(drawing) ? words.empty : words.signed;
 
-  const button = (key: string, label: string, onPress: () => void, { off = false, on, strong = false }: { off?: boolean; on?: boolean; strong?: boolean } = {}) => (
-    <Pressable
-      key={key}
-      onPress={onPress}
-      disabled={off || disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off || disabled, ...(on === undefined ? null : { selected: on }) }}
-      style={({ pressed }: { pressed: boolean }) => ({
-        minHeight: 36, minWidth: 44, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: strong ? look.accent : 'transparent', borderWidth: 1, borderColor: on ? look.accent : 'transparent',
-        opacity: off || disabled ? 0.4 : pressed ? 0.6 : 1,
-      })}
-      hitSlop={{ top: 4, bottom: 4 }}
-    >
-      <Text maxFontSizeMultiplier={1.6} style={{ fontSize: 15, fontWeight: '600', fontFamily: look.fontFamily, color: strong ? look.accentText : on ? look.accent : look.text }}>{label}</Text>
-    </Pressable>
-  );
-  const items = controls.filter((name) => !(rotated && name === 'type')).map((name) => {
-    if (name === 'undo') return button(name, words.undo, undo, { off: !past.current.length });
-    if (name === 'redo') return button(name, words.redo, redo, { off: !future.current.length });
-    if (name === 'clear') return button(name, words.clear, clear, { off: isEmpty(drawing) });
+  const { fontScale = 1 } = useWindowDimensions();
+  // While the keyboard is open a page that scrolls keeps the first tap to itself, to close it, also from a pad in a Modal.
+  // The touches still come here, so a button need not be tapped twice.
+  const tap = useRef<{ x: number; y: number } | null>(null);
+  const heard = useRef(false);
+  const once = (run: () => void) => ({
+    onPress: run,
+    onPressIn: () => {
+      heard.current = true;
+    },
+    onTouchStart: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+      tap.current = { x: pageX, y: pageY };
+    },
+    onTouchEnd: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+      const missed = !heard.current && tap.current && Math.hypot(pageX - tap.current.x, pageY - tap.current.y) < 10;
+      heard.current = false;
+      tap.current = null;
+      if (missed) run();
+    },
+    onTouchCancel: () => {
+      heard.current = false;
+      tap.current = null;
+    },
+  });
+  const button = (key: string, label: string, onPress: () => void, { off = false, on, strong = false, icon }: { off?: boolean; on?: boolean; strong?: boolean; icon?: IconName } = {}) => {
+    const color = strong ? look.accentText : on ? look.accent : look.text;
+    return (
+      <Pressable
+        key={key}
+        {...(off || disabled ? null : once(onPress))}
+        disabled={off || disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: off || disabled, ...(on === undefined ? null : { selected: on }) }}
+        style={({ pressed }: { pressed: boolean }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', opacity: off || disabled ? 0.4 : pressed ? 0.6 : 1 })}
+      >
+        <View style={{ minHeight: 36, minWidth: 40, paddingHorizontal: icon ? 6 : strong ? 16 : 10, borderRadius: Math.min(10, look.radius), alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: strong ? look.accent : 'transparent' }}>
+          {on ? <View style={[FILL, { backgroundColor: look.accent, opacity: 0.14 }]} /> : null}
+          {icon ? <Icon name={icon} color={color} size={Math.round(22 * Math.max(1, Math.min(1.6, fontScale)))} /> : <Text maxFontSizeMultiplier={1.6} style={{ fontSize: 15, fontWeight: '600', fontFamily: look.fontFamily, color }}>{label}</Text>}
+        </View>
+      </Pressable>
+    );
+  };
+  const items = controls.map((name) => {
+    if (name === 'undo') return button(name, words.undo, undo, { off: !past.current.length, icon: 'undo' });
+    if (name === 'redo') return button(name, words.redo, redo, { off: !future.current.length, icon: 'redo' });
+    // Beside tools, colors or "Cancel" there is no room for a word.
+    if (name === 'clear') return button(name, words.clear, clear, { off: isEmpty(drawing), icon: props.onCancel || colors?.length || controls.some((each) => each === 'pen' || each === 'marker' || each === 'eraser') ? 'clear' : undefined });
     if (name === 'type') return button(name, typing ? words.draw : words.type, switchTyping);
-    return button(name, words[name], () => setTool(name), { on: tool === name && !typing, off: typing });
+    return button(name, words[name], () => setTool(name), { on: tool === name && !typing, off: typing, icon: name });
   });
   const swatches = (colors ?? []).map((each, i) => (
     <Pressable
       key={i}
-      onPress={() => pick(each)}
+      {...(disabled ? null : once(() => pick(each)))}
       disabled={disabled}
       accessibilityRole="radio"
       accessibilityLabel={words.color.replace('{number}', String(i + 1))}
@@ -445,23 +501,38 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: each, borderWidth: 1, borderColor: look.border }} />
     </Pressable>
   ));
-  const hasBar = items.length > 0 || swatches.length > 0 || !!props.onDone;
+  const hasBar = items.length > 0 || swatches.length > 0 || !!props.onDone || !!props.onCancel;
   const bar = (
-    <View style={{ flexDirection: 'row', flexWrap: rotated ? 'nowrap' : 'wrap', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6, minHeight: BAR }}>
+    <View style={{ flexDirection: 'row', flexWrap: rotated ? 'nowrap' : 'wrap', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, minHeight: BAR }}>
+      {props.onCancel ? button('cancel', words.cancel, () => latest.current.onCancel?.()) : null}
       {swatches}
       {items}
-      <View style={{ flexGrow: 1 }} />
-      {props.onDone ? button('done', words.done, () => latest.current.onDone?.(now.current), { strong: true, off: !isSigned(drawing) }) : null}
+      {props.onDone ? <View style={{ marginStart: 'auto' }}>{button('done', words.done, () => latest.current.onDone?.(now.current), { strong: true, off: !isSigned(drawing) })}</View> : null}
     </View>
   );
 
   return (
-    <View testID={testID} style={[{ borderWidth: 1, borderColor: look.border, borderRadius: look.radius, backgroundColor: look.background, overflow: 'hidden' }, rotated && { flexDirection: 'row-reverse', direction: 'ltr' }, style]}>
-      <View onLayout={onLayout} style={rotated ? { flex: 1, minHeight: height } : { height, flexGrow: 1 }}>
+    <View
+      testID={testID}
+      onLayout={photo ? ({ nativeEvent: { layout } }) => setRoom(layout.width - 2) : undefined}
+      style={[{ borderWidth: 1, borderColor: look.border, borderRadius: look.radius, backgroundColor: look.background, overflow: 'hidden' }, rotated && { flexDirection: 'row-reverse', direction: 'ltr' }, style]}
+    >
+      <View onLayout={onLayout} style={shape}>
+        {photo ? (
+          <Image
+            source={photo}
+            resizeMode="contain"
+            onLoad={({ nativeEvent: { source: { width, height } } }) => width > 0 && height > 0 && setRatio(width / height)}
+            onError={() => setBroken(true)}
+            style={{ position: 'absolute', width: '100%', height: '100%' }}
+          />
+        ) : null}
+        {broken ? <Text accessibilityRole="alert" maxFontSizeMultiplier={1.6} style={{ margin: 16, textAlign: 'center', fontSize: 15, fontFamily: look.fontFamily, color: look.mutedText }}>{words.photoFailed}</Text> : null}
         {children ? <View pointerEvents="none" style={turned}>{children}</View> : null}
         {ready && guide ? (
           <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={turned}>
             <View style={{ position: 'absolute', left: '8%', right: '8%', top: lineAt, height: 1, backgroundColor: look.border }} />
+            <Text maxFontSizeMultiplier={1} style={{ position: 'absolute', left: '8%', top: lineAt - 25, fontSize: 18, fontFamily: look.fontFamily, color: look.mutedText, opacity: blank ? 1 : drawing.typed ? 0 : 0.5 }}>×</Text>
             <Text numberOfLines={1} maxFontSizeMultiplier={1.6} style={{ position: 'absolute', left: '8%', right: '8%', top: lineAt + 6, textAlign: 'center', fontSize: 13, fontFamily: look.fontFamily, color: look.mutedText, opacity: blank ? 1 : 0 }}>{words.hint}</Text>
           </View>
         ) : null}
@@ -473,12 +544,12 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
                   <Ink drawing={drawing} ink={look.ink} font={fontOf(look)} />
                 </G>
                 {stroke ? <Path d={stroke.path} fill={stroke.color ?? look.ink} fillOpacity={stroke.opacity ?? 1} /> : null}
+                {rubber ? <Circle cx={rubber.x} cy={rubber.y} r={eraserWidth / 2} fill={look.background} fillOpacity={0.5} stroke={look.mutedText} strokeWidth={1.5} /> : null}
               </G>
             </Svg>
           </View>
         ) : null}
         <View
-          {...(isIOS ? null : touches)}
           style={FILL}
           accessible
           accessibilityRole="image"
@@ -489,38 +560,25 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           onAccessibilityAction={({ nativeEvent }) => (nativeEvent.actionName === 'undo' ? undo() : clear())}
         >
           {ready ? (
-            <ScrollView
-              // The offset it starts with is only used once.
-              key={`${area.width} ${area.height}`}
-              ref={scroller}
-              style={[FILL, { direction: 'ltr' }]}
-              contentContainerStyle={{ width: area.width + 2 * MIDDLE.x, height: area.height + 2 * ROOM }}
-              contentOffset={MIDDLE}
-              onLayout={() => {
-                offset.current = MIDDLE;
+            <Surface
+              width={area.width}
+              height={area.height}
+              on={canDraw}
+              busy={() => !!live.current}
+              offset={offset}
+              testID={testID ? `${testID}-surface` : undefined}
+              onTouchStart={(event) => {
+                if (canDraw) begin(event);
               }}
-              onScroll={onScroll}
-              scrollEventThrottle={1}
-              onScrollEndDrag={rest}
-              onMomentumScrollBegin={() => clearTimeout(resting.current)}
-              onMomentumScrollEnd={rest}
-              scrollEnabled={canDraw}
-              decelerationRate={0}
-              keyboardShouldPersistTaps="always"
-              contentInsetAdjustmentBehavior="never"
-              scrollsToTop={false}
-              nestedScrollEnabled
-              overScrollMode="never"
-              pointerEvents={isIOS ? 'auto' : 'box-only'}
-              showsHorizontalScrollIndicator={false}
-              showsVerticalScrollIndicator={false}
-            >
-              {isIOS ? <View {...touches} style={{ flex: 1 }} /> : null}
-            </ScrollView>
+              onTouchMove={onMove}
+              onTouchEnd={onLift}
+              // What was drawn is kept when the system takes the finger.
+              onTouchCancel={() => finish()}
+            />
           ) : null}
         </View>
       </View>
-      {typing && !rotated ? (
+      {typing ? (
         <NameField
           testID={testID ? `${testID}-name` : undefined}
           text={drawing.typed?.text ?? ''}
@@ -539,12 +597,23 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           {ready ? <View style={{ position: 'absolute', width: area.height, height: BAR, left: (BAR - area.height) / 2, top: (area.height - BAR) / 2, transform: [{ rotate: '90deg' }] }}>{bar}</View> : null}
         </View>
       ) : null}
-      {picture && drawing.typed ? (
-        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', left: 0, top: 0, opacity: 0 }}>
-          <Svg ref={svg} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()} viewBox={`0 0 ${drawing.width} ${drawing.height}`}>
-            {picture.options.background ? <Rect width={drawing.width} height={drawing.height} fill={picture.options.background} /> : null}
-            <Ink drawing={drawing} ink={picture.options.ink ?? '#000000'} font={fontOf(look)} />
+      {/* A photo is only loaded on Android when it is drawn, and what cannot be seen at all is not. */}
+      {picture ? (
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0.01 }}>
+          <Svg ref={svg} style={{ position: 'absolute', left: 0, top: 0 }} width={picture.width / PixelRatio.get()} height={picture.height / PixelRatio.get()} viewBox={`${picture.frame.x} ${picture.frame.y} ${picture.frame.width} ${picture.frame.height}`}>
+            {picture.options.background ? <Rect x={picture.frame.x} y={picture.frame.y} width={picture.frame.width} height={picture.frame.height} fill={picture.options.background} /> : null}
+            {/* The pad has its shape. What the photo itself says can be from before it was turned upright. */}
+            {picture.photo ? <SvgImage href={picture.photo} width={picture.drawing.width} height={picture.drawing.height} preserveAspectRatio="none" onLoad={isIOS ? () => setLoaded(picture) : undefined} /> : null}
+            <Ink drawing={picture.drawing} ink={picture.options.ink ?? '#000000'} font={fontOf(look)} />
           </Svg>
+          {picture.photo && !isIOS ? (
+            <>
+              <Svg ref={probe} width={8} height={8} viewBox="0 0 8 8">
+                <SvgImage href={picture.photo} width={8} height={8} preserveAspectRatio="xMidYMid slice" />
+              </Svg>
+              <Svg ref={nothing} width={8} height={8} viewBox="0 0 8 8" />
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>

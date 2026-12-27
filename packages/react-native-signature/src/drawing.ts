@@ -1,6 +1,6 @@
 // Works without React Native, for example on a server that makes the picture of a stored signature.
 import { needColor } from './color';
-import { boundsOf, isEmpty, wholesOf, type Box, type Drawing } from './model';
+import { boundsOf, isEmpty, NAME_LINE, sizeOfName, wholesOf, type Box, type Drawing } from './model';
 import { outlineOf, pathOf } from './outline';
 import { base64, encode, paint } from './png';
 
@@ -34,16 +34,8 @@ export const FONTS = 'Snell Roundhand, Dancing Script, Segoe Script, Brush Scrip
 /** The part of the pad that goes into the file. */
 export function frameOf(drawing: Drawing, { trim, padding = 4 }: ExportOptions = {}): Box {
   const box = trim ? boundsOf(drawing) : null;
-  if (!box || drawing.typed?.text.trim()) return { x: 0, y: 0, width: Math.max(1, drawing.width), height: Math.max(1, drawing.height) };
+  if (!box) return { x: 0, y: 0, width: Math.max(1, drawing.width), height: Math.max(1, drawing.height) };
   return { x: box.x - padding, y: box.y - padding, width: Math.max(1, box.width + 2 * padding), height: Math.max(1, box.height + 2 * padding) };
-}
-
-/** How large a typed name is written so that it fits. */
-export function typeSize(text: string, width: number, height: number): number {
-  // Letters of these fonts are about half as wide as they are high; those of Chinese, Japanese and Korean are square.
-  let ems = 0;
-  for (const letter of text) ems += (letter.codePointAt(0) ?? 0) > 0x2e7f ? 1 : /[A-ZMWmw]/.test(letter) ? 0.72 : 0.46;
-  return Math.max(4, Math.min(height * 0.42, (width * 0.88) / Math.max(1, ems)));
 }
 
 // Control characters are not allowed in an SVG file, not even escaped.
@@ -63,7 +55,7 @@ export function toSvg(drawing: Drawing, options: SvgOptions = {}): string {
   const body = [
     ...(background ? [`<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" ${fill(background)}/>`] : []),
     ...wholesOf(drawing.strokes).map((all) => `<path ${fill(all[0].color ?? ink, all[0].opacity)} d="${all.map(pathOf).join('')}"/>`),
-    ...(text ? [`<text x="${n(width / 2)}" y="${n(height * 0.62)}" text-anchor="middle" font-family="${escape(fontFamily)}" font-size="${n(typeSize(text, width, height))}" ${fill(drawing.typed!.color ?? ink)}>${escape(text)}</text>`] : []),
+    ...(text ? [`<text x="${n(drawing.width / 2)}" y="${n(drawing.height * NAME_LINE)}" text-anchor="middle" font-family="${escape(fontFamily)}" font-size="${n(sizeOfName(text, drawing.width, drawing.height).size)}" ${fill(drawing.typed!.color ?? ink)}>${escape(text)}</text>`] : []),
   ];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="${n(x)} ${n(y)} ${n(width)} ${n(height)}">${body.join('')}</svg>`;
 }
