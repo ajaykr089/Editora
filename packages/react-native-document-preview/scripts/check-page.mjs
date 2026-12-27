@@ -162,6 +162,27 @@ const checks = {
     assert.ok(width > 380 && Math.abs(height / width - 841.89 / 595.28) < 0.01, `${width} ${height}`);
     await picture(page, `${name}-older`);
   },
+  async 'a page that takes long to draw'(open) {
+    // The first letters take a while each. A copy from one canvas to another can get lost in WebKit, so there must be none.
+    const { page, wait } = await open(fixture('guide.pdf'), {}, () => {
+      const { drawImage, fillText } = CanvasRenderingContext2D.prototype;
+      let slow = 40;
+      CanvasRenderingContext2D.prototype.fillText = function (...given) {
+        for (const until = performance.now() + (slow > 0 ? 25 : 0); performance.now() < until;);
+        slow -= 1;
+        return fillText.apply(this, given);
+      };
+      window.copies = 0;
+      CanvasRenderingContext2D.prototype.drawImage = function (from, ...rest) {
+        if (from instanceof HTMLCanvasElement) window.copies += 1;
+        return drawImage.call(this, from, ...rest);
+      };
+    });
+    await wait('open');
+    await drawn(page, 1);
+    await page.waitForFunction(() => document.querySelector('.page[data-page-number="1"] .annotationLayer a'));
+    assert.equal(await page.evaluate(() => window.copies), 0);
+  },
   async 'a browser that is too old'(open, name, context) {
     // It stops at the first word of the page it does not know. The safety rules name the script by its content, so they are left out.
     const page = await context.newPage();
