@@ -188,6 +188,16 @@ test('a search asked for before the document is open starts once it is', async (
   assert.equal(fields['Search in document'].value, 'heron');
 });
 
+test('a search asked for while the file is on its way is not lost', async () => {
+  function Early() {
+    const preview = React.useRef(null);
+    React.useEffect(() => preview.current.search('heron'), []);
+    return React.createElement(DocumentPreview, { ref: preview, source: { data: '# Birds\n\nA heron by the river.', name: 'birds.md' } });
+  }
+  await show({}, Early);
+  assert.equal(fields['Search in document'].value, 'heron');
+});
+
 test('asks for the password until it is the right one', async () => {
   await show({ source: PDF });
   await web.tell({ type: 'ready' });

@@ -1,6 +1,6 @@
 ---
 title: Timeline
-description: Ordered event list for histories and workflows.
+description: "React timeline and web component from Editora: a list of events in order, for histories and workflows."
 sidebar_label: Timeline
 ---
 

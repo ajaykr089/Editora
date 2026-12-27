@@ -2,6 +2,10 @@
 
 Shows documents inside your React Native or Expo app: PDF, Word, Markdown, HTML, tables, code, text and pictures. One component, one look, one search.
 
+<p align="center">
+  <img src="https://docs.editorakit.dev/img/react-native/document-preview.gif" width="640" alt="Documents on an iPhone and an Android phone: a PDF with search, a table from a CSV file, and Markdown in the dark theme">
+</p>
+
 Files are opened on the phone. Nothing is sent to a server, and it runs in Expo Go.
 
 - **PDF** with zoom, search, page numbers, a table of contents, links, text people can select, and a prompt for password-protected files.

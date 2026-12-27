@@ -1,6 +1,6 @@
 ---
 title: "Layout system"
-description: "How to lay out pages with Editora: Container, Section, Row and Col, Grid, Flex, Box, MasonryGrid and Layout. Spacing tokens, responsive values and breakpoints, theming, recipes for common pages, server rendering and accessibility."
+description: "Lay out pages with Editora: Container, Section, Row and Col, Grid, Flex, Box and MasonryGrid, with spacing tokens, breakpoints and page recipes."
 sidebar_label: "Layout system"
 ---
 

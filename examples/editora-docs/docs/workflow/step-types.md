@@ -2,7 +2,7 @@
 title: Workflow step types
 sidebar_label: Step types
 sidebar_position: 2
-description: "Describe the steps of an @editora/workflow builder: triggers, conditions and actions, their settings fields, select options loaded from your API, your own controls, and the ready-made HTTP request step."
+description: "Define the steps of an @editora/workflow builder: triggers, conditions and actions, their settings, options from your API and an HTTP request step."
 keywords: [editora, workflow builder, step types, custom nodes, workflow fields, async select options, custom field, http request step]
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Split Button
-description: Primary action button with attached action menu.
+description: "React split button and web component from Editora: a main action with a menu of further actions."
 sidebar_label: Split Button
 ---
 

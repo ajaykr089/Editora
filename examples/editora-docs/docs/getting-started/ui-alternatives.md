@@ -2,7 +2,7 @@
 title: "Editora UI vs shadcn/ui, MUI, Fluent UI, Mantine, Chakra UI, daisyUI, Flowbite, Magic UI and Aceternity UI"
 sidebar_label: UI kit vs alternatives
 sidebar_position: 6
-description: "An honest comparison of Editora's UI kit with shadcn/ui, MUI, Fluent UI, Mantine, Chakra UI, daisyUI, Flowbite, Magic UI and Aceternity UI: licensing, frameworks, install or copy, complex components, the rich text editor, and when to pick something else."
+description: "Editora's UI kit compared with shadcn/ui, MUI, Fluent UI, Mantine, Chakra UI, daisyUI and others: license, frameworks, complex components and fit."
 keywords: [shadcn alternative, mui alternative, mantine alternative, chakra ui alternative, daisyui alternative, flowbite alternative, fluent ui alternative, magic ui alternative, web components ui kit, react component library]
 ---
 

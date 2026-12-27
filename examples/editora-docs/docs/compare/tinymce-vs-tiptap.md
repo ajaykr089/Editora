@@ -2,7 +2,7 @@
 title: "TinyMCE vs Tiptap (2026): license, price, features"
 sidebar_label: TinyMCE vs Tiptap
 sidebar_position: 1
-description: "TinyMCE vs Tiptap in December 2026: GPL vs MIT, license keys, what each paid plan costs, ready-made UI vs headless, setup code side by side, and which one to pick for your app."
+description: "TinyMCE vs Tiptap in December 2026: GPL vs MIT, license keys, what each paid plan costs, ready-made UI vs headless, and setup code side by side."
 keywords: [tinymce vs tiptap, tiptap vs tinymce, tinymce or tiptap, tinymce alternative, tiptap alternative, tinymce license, tiptap pricing, react rich text editor]
 ---
 

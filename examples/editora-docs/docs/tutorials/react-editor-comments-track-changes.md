@@ -1,6 +1,6 @@
 ---
 title: "A React editor with comments and track changes, free"
-description: "Add threaded comments and track changes (suggested edits) to a React rich text editor with two free MIT plugins: signed-in authors, accept and reject, and saving the comments with the document."
+description: "Add threaded comments and track changes to a React rich text editor with two free MIT plugins: authors, accept and reject, and saving."
 sidebar_label: "Comments and track changes"
 sidebar_position: 5
 keywords: [react editor with comments, track changes react, suggested edits, collaborative editing, free tinymce comments alternative, editora]

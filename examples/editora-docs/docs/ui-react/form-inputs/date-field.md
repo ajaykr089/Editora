@@ -1,6 +1,6 @@
 ---
 title: Date Field
-description: Segmented date field for direct keyboard entry.
+description: "React date field and web component from Editora: type a date part by part, with full keyboard access."
 sidebar_label: Date Field
 ---
 

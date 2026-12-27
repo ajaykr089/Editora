@@ -1,8 +1,8 @@
 {
   "name": "@editora/performance",
   "version": "1.0.16",
-  "description": "Performance optimization utilities for Editora Rich Text Editor",
-  "homepage": "https://editorakit.dev/",
+  "description": "Small performance utilities in TypeScript: debounce handlers, batch updates, lazy-load modules, clean up timers and listeners, and time operations.",
+  "homepage": "https://docs.editorakit.dev/docs/guide/performance-accessibility",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -41,13 +41,18 @@
     "@editora/core": "^1.5.2"
   },
   "keywords": [
-    "editora",
-    "rich-text-editor",
     "performance",
-    "optimization",
-    "virtualization",
+    "debounce",
     "batching",
-    "debouncing"
+    "lazy-loading",
+    "memory-leak",
+    "cleanup",
+    "performance-monitoring",
+    "optimization",
+    "utilities",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Rich Text Editor Team",
   "license": "MIT",

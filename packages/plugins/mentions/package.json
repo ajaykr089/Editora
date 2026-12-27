@@ -1,7 +1,7 @@
 {
   "name": "@editora/mentions",
   "version": "1.1.0",
-  "description": "Mentions plugin for Editora Rich Text Editor",
+  "description": "@mentions for the Editora rich text editor: autocomplete for people and other things from your own search, inserted as one token.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "mentions",
+    "mention",
+    "at-mention",
     "autocomplete",
-    "collaboration"
+    "user-tagging",
+    "tagging",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -41,7 +51,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/mentions",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

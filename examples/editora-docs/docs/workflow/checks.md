@@ -2,7 +2,7 @@
 title: Workflow checks
 sidebar_label: Checks
 sidebar_position: 3
-description: "How @editora/workflow checks a workflow as it is edited: built-in checks, required fields, your own rules on fields and steps, problems found by your server, and refusing to activate while there are errors."
+description: "Validate workflows in @editora/workflow as people edit them: built-in checks, required fields, your own rules and problems found by your server."
 keywords: [editora, workflow builder, workflow validation, form validation, required fields, workflow errors, validate workflow]
 ---
 

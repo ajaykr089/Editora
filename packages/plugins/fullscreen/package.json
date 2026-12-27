@@ -1,15 +1,20 @@
 {
   "name": "@editora/plugin-fullscreen",
   "version": "1.0.10",
-  "description": "Fullscreen plugin for Rich Text Editor",
+  "description": "Fullscreen writing for the Editora rich text editor: the editor fills the browser window until people leave it again.",
   "keywords": [
-    "editora",
+    "fullscreen",
+    "full-screen",
+    "distraction-free",
+    "focus-mode",
     "rich-text-editor",
     "wysiwyg",
-    "plugin",
-    "fullscreen",
-    "distraction-free",
-    "zen-mode"
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -49,7 +54,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/fullscreen"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

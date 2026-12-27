@@ -94,12 +94,24 @@ export const DocumentPreview = forwardRef<DocumentPreviewHandle, DocumentPreview
 
   const tellError = useCallback((error: PreviewError) => latest.current.onError?.(error), []);
   const { file, error, progress, retry } = useFile(source, { maxSize, onProgress: props.onProgress, onError: tellError });
-  const open = useRef<DocumentPreviewHandle>(null);
+  const open = useRef<DocumentPreviewHandle | null>(null);
+  // A search asked for while the file is still on its way.
+  const asked = useRef<Parameters<DocumentPreviewHandle['search']> | null>(null);
+  const setOpen = useCallback((shown: DocumentPreviewHandle | null) => {
+    open.current = shown;
+    if (!shown || !asked.current) return;
+    const [text, options] = asked.current;
+    asked.current = null;
+    shown.search(text, options);
+  }, []);
   useImperativeHandle(handle, () => ({
     goToPage: (page) => open.current?.goToPage(page),
     zoomTo: (zoom) => open.current?.zoomTo(zoom),
     zoomBy: (factor) => open.current?.zoomBy(factor),
-    search: (text, options) => open.current?.search(text, options),
+    search: (text, options) => {
+      if (open.current) open.current.search(text, options);
+      else asked.current = [text, options];
+    },
     nextMatch: () => open.current?.nextMatch(),
     previousMatch: () => open.current?.previousMatch(),
   }), []);
@@ -109,7 +121,7 @@ export const DocumentPreview = forwardRef<DocumentPreviewHandle, DocumentPreview
   return (
     <View testID={testID} style={[{ flex: 1, backgroundColor: look.colors.background, paddingTop: insets?.top, paddingLeft: insets?.left, paddingRight: insets?.right }, style]}>
       {file ? (
-        <Opened key={`${file.id} ${kind}`} ref={open} {...shared} file={file} retry={retry} tellError={tellError} />
+        <Opened key={`${file.id} ${kind}`} ref={setOpen} {...shared} file={file} retry={retry} tellError={tellError} />
       ) : (
         <>
           <Header {...shared} />

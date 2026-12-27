@@ -1,16 +1,21 @@
 {
   "name": "@editora/plugin-bold",
   "version": "1.0.10",
-  "description": "Bold plugin for Rich Text Editor",
+  "description": "Bold text for the Editora rich text editor: toolbar button and keyboard shortcut, saved as clean semantic HTML.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "bold",
     "strong",
+    "bold-text",
     "formatting",
-    "text-style"
+    "text-formatting",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -50,7 +55,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/bold"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

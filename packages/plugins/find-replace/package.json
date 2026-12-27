@@ -1,16 +1,21 @@
 {
   "name": "@editora/find-replace",
   "version": "0.2.1",
-  "description": "Find and replace for the Editora rich text editor: highlights every match, match case, whole words, regular expressions, one-step undo",
+  "description": "Find and replace for the Editora rich text editor: highlights every match, with match case, whole words, regular expressions and one-step undo.",
   "keywords": [
-    "editora",
+    "find-replace",
+    "find-and-replace",
+    "search",
+    "search-replace",
+    "regex",
     "rich-text-editor",
     "wysiwyg",
-    "plugin",
-    "find",
-    "replace",
-    "search",
-    "find-and-replace"
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -19,7 +24,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/find-replace"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/find-replace",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },

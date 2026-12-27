@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { docs } from "../data/site";
-import { chartsCode, composerCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, sortableCode, uiCode, viewerCode } from "../react-native-page/examples";
+import { chartsCode, composerCode, documentPreviewCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, sortableCode, uiCode, viewerCode } from "../react-native-page/examples";
 import { reactNativeFaqs } from "../react-native-page/faq";
 import { iconArt } from "../react-native-page/icon-art";
 import CodeView from "../shell/CodeView";
@@ -219,6 +219,21 @@ const packs: Pack[] = [
     art: <Phones shot="charts" alt="An area chart, two gauges and stacked bars on an iPhone, and candlesticks, sparklines and a calendar of colored days on an Android phone" />,
   },
   {
+    id: "document-preview",
+    title: "Open the attachment right there",
+    body: "An invoice, a contract or a table opens inside your app. People do not have to leave it, and no file goes to a server.",
+    points: [
+      "PDF, Word, Markdown, HTML, CSV, code, text and pictures",
+      "Search with next and previous, zoom, page numbers and contents",
+      "Dark mode, large text, screen readers, and passwords for PDF files",
+    ],
+    command: "npx expo install react-native-webview @editora/react-native-document-preview",
+    file: "Invoice.tsx",
+    code: documentPreviewCode,
+    docsLabel: "Document preview docs",
+    art: <Phones shot="document-preview" alt="A PDF report with a search on an iPhone, and Markdown in the dark theme on an Android phone" />,
+  },
+  {
     id: "icons",
     title: "504 icons, and only the ones you use",
     body: "Outline, solid and duotone. Each icon is its own file, so an app with ten icons ships ten.",
@@ -258,7 +273,7 @@ export default function ReactNative() {
           </h1>
           <p className="lede">
             An editor to write with, a viewer to read with, AI answers and chat, offline sending, PDF and Word files,
-            drag and drop, charts, a UI kit and icons. Eleven free packages for iOS and Android. Use one, or all of them.
+            drag and drop, charts, a UI kit and icons. Twelve free packages for iOS and Android. Use one, or all of them.
           </p>
           <div className="actions">
             <a className="btn primary" href={docs("react-native/overview")}>

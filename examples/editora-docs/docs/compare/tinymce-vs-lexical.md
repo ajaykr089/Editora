@@ -2,7 +2,7 @@
 title: "TinyMCE vs Lexical (2026): which editor to use"
 sidebar_label: TinyMCE vs Lexical
 sidebar_position: 3
-description: "TinyMCE vs Lexical in December 2026: a finished GPL editor with a toolbar vs Meta's MIT editor framework you build on. License, cost, what you have to build yourself, React setup code and how to choose."
+description: "TinyMCE vs Lexical in December 2026: a finished GPL editor vs Meta's MIT framework. License, cost, what you build yourself, React setup and how to choose."
 keywords: [tinymce vs lexical, lexical vs tinymce, lexical editor, tinymce alternative, lexical alternative, meta lexical, react rich text editor]
 ---
 

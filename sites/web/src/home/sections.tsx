@@ -250,6 +250,11 @@ const groups: { title: string; packages: Pkg[] }[] = [
         docs: docs("react-native/charts"),
       },
       {
+        name: "@editora/react-native-document-preview",
+        body: "PDF, Word, Markdown, CSV, code and pictures, shown inside the app.",
+        docs: docs("react-native/document-preview"),
+      },
+      {
         name: "@editora/react-native-icons",
         body: "504 icons, imported one by one.",
         docs: docs("react-native/icons"),

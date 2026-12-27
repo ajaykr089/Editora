@@ -1,6 +1,6 @@
 ---
 title: "Add a rich text editor to Vue 3"
-description: "A free, MIT rich text editor in a Vue 3 + Vite app with the <editora-editor> web component: one Vite setting, v-bind for the starting content and an event for every change. Tested with Vue 3.5."
+description: "Add a free, MIT rich text editor to a Vue 3 and Vite app with the <editora-editor> web component: setup, starting content and change events."
 sidebar_label: "Vue"
 sidebar_position: 6
 keywords: [vue rich text editor, vue 3 wysiwyg editor, vue editor component, web component, editora]

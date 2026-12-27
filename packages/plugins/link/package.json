@@ -1,16 +1,21 @@
 {
   "name": "@editora/plugin-link",
   "version": "1.1.1",
-  "description": "Link plugin for Rich Text Editor",
+  "description": "Links for the Editora rich text editor: add, edit and remove links from a dialog, with safe addresses.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "link",
     "hyperlink",
+    "links",
     "url",
-    "anchor"
+    "insert-link",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -50,7 +55,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/link"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/link",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

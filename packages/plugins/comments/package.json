@@ -1,7 +1,7 @@
 {
   "name": "@editora/comments",
   "version": "1.2.4",
-  "description": "Comments plugin for Rich Text Editor - Inline threaded comments with side panel",
+  "description": "Comments for the Editora rich text editor: threads on the selected text, replies, resolve and a side panel, like in Google Docs.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
@@ -13,10 +13,20 @@
     "build": "vite build"
   },
   "keywords": [
-    "editor",
     "comments",
+    "inline-comments",
+    "comment-thread",
+    "annotations",
+    "review",
     "collaboration",
-    "threading"
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "repository": {
     "type": "git",
@@ -43,7 +53,7 @@
       "default": "./dist/index.esm.js"
     }
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/comments",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

@@ -1,6 +1,6 @@
 ---
 title: Contributing Overview
-description: Contribution standards for Editora documentation.
+description: "How to contribute to the Editora documentation: page templates, folder conventions and the quality checklist."
 keywords: [contributing, docs, standards]
 ---
 

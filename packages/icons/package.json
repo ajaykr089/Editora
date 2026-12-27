@@ -1,8 +1,8 @@
 {
   "name": "@editora/icons",
   "version": "0.3.4",
-  "description": "Framework-agnostic SVG icon library for the Editora UI ecosystem with outline, solid, and duotone variants",
-  "homepage": "https://editorakit.dev/",
+  "description": "SVG icon library for any framework: 500+ icons in outline, solid and duotone, tree-shakeable, with TypeScript types.",
+  "homepage": "https://docs.editorakit.dev/docs/icons",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   },
@@ -64,19 +64,22 @@
     "access": "public"
   },
   "keywords": [
-    "editora",
-    "editora ui ecosystem",
     "icons",
+    "icon",
     "svg",
-    "ui-icons",
-    "design-system",
-    "theming",
+    "svg-icons",
     "icon-library",
-    "framework-agnostic",
-    "typescript",
-    "admin-ui",
+    "icon-set",
+    "ui-icons",
     "outline-icons",
-    "duotone-icons"
+    "solid-icons",
+    "duotone-icons",
+    "tree-shakeable",
+    "framework-agnostic",
+    "design-system",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

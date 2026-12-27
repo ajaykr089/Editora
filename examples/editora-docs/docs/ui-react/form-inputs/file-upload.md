@@ -1,6 +1,6 @@
 ---
 title: File Upload
-description: File intake and upload queue component for forms.
+description: "React file upload and web component from Editora: take files in and show the upload queue in a form."
 sidebar_label: File Upload
 ---
 

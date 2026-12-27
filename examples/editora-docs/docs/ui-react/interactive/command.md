@@ -1,6 +1,6 @@
 ---
 title: Command
-description: Search-first command surface with list selection.
+description: "React command menu and web component from Editora: a searchable list of commands for command palettes."
 sidebar_label: Command
 ---
 

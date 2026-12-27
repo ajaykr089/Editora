@@ -1,17 +1,22 @@
 {
   "name": "@editora/plugin-list",
   "version": "1.0.13",
-  "description": "List plugin for Rich Text Editor",
+  "description": "Lists for the Editora rich text editor: bulleted and numbered lists with nesting, from the toolbar or the keyboard.",
   "keywords": [
-    "editora",
-    "rich-text-editor",
-    "wysiwyg",
-    "plugin",
     "list",
     "bulleted-list",
     "numbered-list",
     "ordered-list",
-    "unordered-list"
+    "unordered-list",
+    "nested-list",
+    "rich-text-editor",
+    "wysiwyg",
+    "editor-plugin",
+    "contenteditable",
+    "react",
+    "javascript",
+    "typescript",
+    "editora"
   ],
   "authors": [
     "Ajay Kumar <ajaykr089@gmail.com>"
@@ -51,7 +56,7 @@
     "url": "https://github.com/ajaykr089/Editora.git",
     "directory": "packages/plugins/list"
   },
-  "homepage": "https://docs.editorakit.dev/",
+  "homepage": "https://docs.editorakit.dev/docs/plugins/plugin-directory",
   "bugs": {
     "url": "https://github.com/ajaykr089/Editora/issues"
   }

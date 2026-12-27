@@ -1,6 +1,6 @@
 ---
 title: "Add a rich text editor to Next.js (App Router)"
-description: "A free, MIT rich text editor in a Next.js App Router app: a client component for the editor, server rendering that works, and a server action to save the HTML. Tested with Next.js 16."
+description: "Add a free, MIT rich text editor to a Next.js App Router app: a client component, server rendering and a server action that saves the HTML."
 sidebar_label: "Next.js"
 sidebar_position: 4
 keywords: [next.js rich text editor, nextjs wysiwyg editor, react rich text editor, app router, server actions, editora]
