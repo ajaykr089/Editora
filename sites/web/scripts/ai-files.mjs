@@ -168,7 +168,7 @@ ${markdownFaqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
 
 > ${page("/react-native").description}
 
-Eleven packages for React Native 0.76 or later and Expo, on iOS and Android. They work in Expo Go, and only the Markdown package needs another one, the viewer. The editor, viewer, AI review and documents packages read and write HTML, the same as the Editora editor on the web.
+Twelve packages for React Native 0.76 or later and Expo, on iOS and Android. They work in Expo Go, and npm installs what one needs from another. The editor, viewer, AI review and documents packages read and write HTML, the same as the Editora editor on the web.
 
 - [\`@editora/react-native\`](${docs("react-native/editor")}): the editor: \`useEditora()\`, \`<EditoraView />\` and \`<EditoraToolbar />\` (needs react-native-webview; the text area is a WebView, the bars are native).
 - [\`@editora/react-native-viewer\`](${docs("react-native/viewer")}): \`<EditoraContent html={html} />\` shows rich text as native text and views, without a WebView.
@@ -180,6 +180,7 @@ Eleven packages for React Native 0.76 or later and Expo, on iOS and Android. The
 - [\`@editora/react-native-ui\`](${docs("react-native/ui")}): 24 components in a \`<UIProvider>\`.
 - [\`@editora/react-native-sortable\`](${docs("react-native/sortable")}): \`<SortableList />\` and \`<SortableBoard />\` are lists, grids, tags and boards that people put in order by hand.
 - [\`@editora/react-native-charts\`](${docs("react-native/charts")}): \`<Chart />\`, \`<Gauge />\`, \`<Heatmap />\`, \`<CalendarHeatmap />\` and \`<Sparkline />\` (needs react-native-svg).
+- [\`@editora/react-native-document-preview\`](${docs("react-native/document-preview")}): \`<DocumentPreview source={file} />\` shows PDF, Word, Markdown, HTML, CSV, code, text and pictures, with search and zoom (needs react-native-webview).
 - [\`@editora/react-native-icons\`](${docs("react-native/icons")}): 504 icons, for example \`import { BellIcon } from "@editora/react-native-icons/icons/bell"\` (needs react-native-svg).
 
 [Build a notes app with them](${docs("react-native/build-a-notes-app")})
