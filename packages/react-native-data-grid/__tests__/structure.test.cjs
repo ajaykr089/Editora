@@ -24,7 +24,7 @@ test('a closed group hides its rows and the groups in it', () => {
   assert.equal(read(linesOf(structure, all, all, none)), 'g0 g1 r0 g2 r1 g3 g4 r2 g5 r3');
   const lines = linesOf(structure, ({ text }) => text !== 'p', all, (at) => at === 3);
   assert.equal(read(lines), 'g0 g3 g4 r0 g5 r1 d1');
-  assert.deepEqual([lines.shown, lines.rows, lines.lineOf(1)], [[2, 3], 2, 5]);
+  assert.deepEqual([[lines.placeOf(0), lines.placeOf(1)], lines.rows, lines.lineOf(1)], [[2, 3], 2, 5]);
   // The row at a title is the one below it.
   assert.deepEqual([0, 1, 3, 4, 6].map(lines.rowNear), [0, 0, 0, 1, 1]);
   assert.equal(linesOf(structure, none, all, none).rowNear(0), -1);
@@ -115,4 +115,19 @@ test('rules paint by value', () => {
   assert.deepEqual([long({ n: 50 }).bar.size, long({ n: 100 }).bar.size, long({ n: null })], [0.5, 1, undefined]);
   // Without all rows the ends have to be given.
   assert.deepEqual(rangesOf([...bars, { ...bars[0], min: 0, max: 10 }], columns, null), [null, [0, 10]]);
+});
+
+test('groups of a million rows are counted without asking for each', () => {
+  const { givenGroups, groupLines } = require('../dist/cjs/structure.js');
+  const given = Array.from({ length: 1000 }, (_, at) => ({ path: [`g${at}`], count: 1000 }));
+  const { groups, total } = givenGroups(given, ['x']);
+  assert.equal(total, 1000000);
+  const lines = groupLines(groups, total, ({ text }) => text !== 'g1', [2500, 999999]);
+  assert.equal(lines.rows, 999000);
+  assert.equal(lines.count, 999000 + 1000 + 2);
+  assert.equal(lines.placeOf(1000), 2000);
+  for (const row of [0, 999, 1000, 1500, 1501, 998999]) assert.equal(lines.refAt(lines.lineOf(row)), row);
+  assert.equal(lines.kindAt(lines.lineOf(1500) + 1), 'detail');
+  assert.equal(lines.kindAt(lines.count - 1), 'detail');
+  assert.deepEqual([lines.titles.line(2), lines.titles.end(2), lines.titles.at(lines.titles.line(2) + 5)], [1002, 2004, [2]]);
 });

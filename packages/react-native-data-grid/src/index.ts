@@ -1,6 +1,7 @@
 export { DataGrid, type DataGridProps } from './DataGrid';
-export type { DataGridHandle, DrawnWindow } from './grid';
+export type { DataGridHandle, DrawnWindow, LoadSpan } from './grid';
 export { useDataGrid, type DataGridOptions, type DataGridState, type Branch, type GridColumn, type GridGroup } from './useDataGrid';
+export type { RowGroup } from './structure';
 export { applyChanges, type CellRange, type CellsState, type EditingOptions } from './useCells';
 export type { DataGridLabels } from './labels';
 export type { DataGridColors, DataGridTheme } from './theme';

@@ -260,7 +260,8 @@ function* read(data: Uint8Array, { sheet, maxUnpacked = 200 * 1024 * 1024 }: Rea
         if (cells.closing) continue;
         if (cells.name === 'f') {
           leave('formulas');
-          if (/^\s*SUBTOTAL\s*\(/i.test(cells.text())) total = true;
+          // Also in the title of a group: "Rome ("&SUBTOTAL(…)&")".
+          if (/\bSUBTOTAL\s*\(/i.test(cells.text().replace(/"[^"]*"/g, ''))) total = true;
         } else if (cells.name === 'v' || (cells.name === 't' && kind === 'inlineStr' && !aside)) {
           text += cells.text();
           has = true;

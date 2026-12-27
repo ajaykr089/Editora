@@ -23,22 +23,41 @@ interface GroupTitleProps {
   labels: DataGridLabels;
   onToggle: (id: string) => void;
   onSelect: (id: string) => void;
+  /** It stays at the top while its rows go by. The phone moves it by itself there, so a press cannot be measured the usual way. */
+  still?: boolean;
   testID?: string;
 }
 
+const SLIP = 12;
+/** A button that the phone moves by itself: `Pressable` would look for it where it was drawn. */
+export function Still({ onPress, ...props }: { onPress: () => void } & Record<string, unknown>) {
+  const from = useRef({ x: 0, y: 0 });
+  return (
+    <View
+      {...props}
+      collapsable={false}
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={({ nativeEvent: { pageX, pageY } }: Touched) => void (from.current = { x: pageX, y: pageY })}
+      onResponderRelease={({ nativeEvent: { pageX, pageY } }: Touched) => { if (Math.abs(pageX - from.current.x) + Math.abs(pageY - from.current.y) <= SLIP) onPress(); }}
+    />
+  );
+}
+interface Touched { nativeEvent: { pageX: number; pageY: number } }
+
 /** The name of a group, in place while the columns move sideways. */
-export const GroupTitle = memo(function GroupTitle({ group: { id, text, depth, count }, title, open, top, height, width, check, selected, look, labels, onToggle, onSelect, testID }: GroupTitleProps) {
+export const GroupTitle = memo(function GroupTitle({ group: { id, text, depth, count }, title, open, top, height, width, check, selected, look, labels, onToggle, onSelect, still, testID }: GroupTitleProps) {
+  const Press = still ? Still : Pressable;
   const { colors } = look;
   const rtl = I18nManager.isRTL;
   const name = text || labels.noValue;
   return (
     <View style={[styles.free, { top, height: height - 1, [rtl ? 'right' : 'left']: 0, width: width + check, flexDirection: 'row', direction: rtl ? 'rtl' : 'ltr', backgroundColor: colors.surface }]}>
       {check > 0 && (
-        <Pressable onPress={() => onSelect(id)} accessibilityRole="checkbox" accessibilityState={{ checked: selected === 'all' ? true : selected === 'some' ? 'mixed' : false }} accessibilityLabel={fill(labels.selectRow, { row: name })} style={[styles.center, { width: check }]}>
+        <Press onPress={() => onSelect(id)} accessibilityRole="checkbox" accessibilityState={{ checked: selected === 'all' ? true : selected === 'some' ? 'mixed' : false }} accessibilityLabel={fill(labels.selectRow, { row: name })} style={[styles.center, { width: check }]}>
           <CheckBox look={look} on={selected === 'all'} some={selected === 'some'} />
-        </Pressable>
+        </Press>
       )}
-      <Pressable
+      <Press
         onPress={() => onToggle(id)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -49,7 +68,7 @@ export const GroupTitle = memo(function GroupTitle({ group: { id, text, depth, c
         <View style={open && styles.open}><Chevron color={colors.mutedText} left={rtl && !open} size={14} /></View>
         <Text numberOfLines={1} style={[styles.name, { color: colors.text, fontSize: look.fontSize, ...look.bold }]}>{name}</Text>
         <Text style={{ color: colors.mutedText, fontSize: look.fontSize - 1, ...look.font }}>{count}</Text>
-      </Pressable>
+      </Press>
     </View>
   );
 });

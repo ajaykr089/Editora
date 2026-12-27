@@ -255,3 +255,53 @@ test('making a file can be stopped, and says how far it is', async () => {
   await assert.rejects(excelFile(many, { signal, onProgress: (done) => { told.push(done); if (done > 0.3) signal.aborted = true; } }), { code: 'cancelled' });
   assert.ok(told.length > 1 && told.at(-1) < 0.8, `${told}`);
 });
+
+const goods = [
+  { id: 1, name: 'Nut "M4"', kind: 'Metal', size: 3, up: null }, { id: 2, name: 'Pin', kind: 'Metal', size: 5, up: 1 },
+  { id: 3, name: 'Board', kind: 'Wood', size: 7, up: 2 }, { id: 4, name: 'Dust', kind: null, size: null, up: null },
+];
+const goodsColumns = [{ id: 'name', title: 'Name', pin: 'start' }, { id: 'kind', title: 'Kind', mergeRows: true }, { id: 'size', title: 'Size', type: 'number', total: 'sum' }];
+const gridOf = async (props) => { let grid; const Own = () => ((grid = useDataGrid({ columns: goodsColumns, rows: goods, locale: 'en-US', ...props })), null); await render(h(Own)); return grid; };
+const sheetOf = async (from, options) => textIn((await excelFile(from, options)).data, 'xl/worksheets/sheet1.xml');
+
+test('an Excel file has the groups, also closed ones, and reads as the plain rows', async () => {
+  const grid = await gridOf({ defaultGroupBy: ['kind'], defaultExpanded: { groups: false } });
+  const sheet = await sheetOf(grid);
+  assert.match(sheet, /<sheetPr><outlinePr summaryBelow="0"\/>/);
+  assert.match(sheet, /<c r="A2" s="\d+" t="str"><f>&quot;Metal \(&quot;&amp;SUBTOTAL\(3,A3:A4\)&amp;&quot;\)&quot;<\/f><v>Metal \(2\)<\/v><\/c>/);
+  assert.match(sheet, /<c r="C2" s="\d+"><f>SUBTOTAL\(9,C3:C4\)<\/f><v>8<\/v>/);
+  assert.match(sheet, /<row r="3" outlineLevel="1">/);
+  assert.match(sheet, /<f>SUBTOTAL\(9,C2:C8\)<\/f><v>15<\/v>/);
+  assert.doesNotMatch(sheet, /autoFilter/);
+  const read = await readExcel((await excelFile(grid)).data);
+  const { rows: back } = await rowsFrom(read, goodsColumns);
+  assert.deepEqual(back.map(({ name }) => name), ['Nut "M4"', 'Pin', 'Board', 'Dust']);
+  assert.doesNotMatch(await sheetOf(grid, { groups: false }), /outline/);
+  await act(async () => grid.setSort([]));
+  const some = await gridOf({ defaultGroupBy: ['kind'], selection: 'multiple', defaultSelected: [2, 3] });
+  const part = await sheetOf(some, { rows: 'selected' });
+  assert.match(part, /<v>Metal \(1\)<\/v>/);
+  assert.match(part, /<v>Wood \(1\)<\/v>/);
+  assert.doesNotMatch(part, /Empty/);
+});
+
+test('an Excel file has the rows of a tree one below the other', async () => {
+  const sheet = await sheetOf(await gridOf({ parentKey: ({ up }) => up }));
+  assert.deepEqual([...sheet.matchAll(/<row r="(\d)"(?: outlineLevel="(\d)")?/g)].map(([, line, level]) => [line, level]), [['1', undefined], ['2', undefined], ['3', '1'], ['4', '2'], ['5', undefined], ['6', undefined]]);
+  assert.match(textIn((await excelFile(await gridOf({ parentKey: ({ up }) => up }))).data, 'xl/styles.xml'), /<alignment horizontal="left" indent="2"\/>/);
+});
+
+test('an Excel file has the colors of the rules, and cells drawn as one when asked', async () => {
+  const rules = [{ column: 'size', bar: '#3355ff' }, { column: 'size', when: { min: 6 }, background: '#ffe0e0', bold: true }, { column: 'name', when: { contains: 'pin' }, background: '#003300', row: true }];
+  const { data } = await excelFile({ columns: goodsColumns, rows: goods, rules });
+  const sheet = textIn(data, 'xl/worksheets/sheet1.xml');
+  const styles = textIn(data, 'xl/styles.xml');
+  assert.match(sheet, /<conditionalFormatting sqref="C2:C5"><cfRule type="dataBar" priority="1"><dataBar minLength="0" maxLength="100"><cfvo type="num" val="0"\/><cfvo type="num" val="7"\/><color rgb="FF[0-9A-F]{6}"\/>/);
+  assert.match(styles, /<fgColor rgb="FF003300"\/>/);
+  assert.match(styles, /<b\/><sz val="11"\/><color rgb="FF111111"\/>/);
+  assert.match(styles, /<color rgb="FFFFFFFF"\/>/, 'text that can be read on a dark row');
+  assert.doesNotMatch(textIn((await excelFile({ columns: goodsColumns, rows: goods, rules }, { colors: false })).data, 'xl/worksheets/sheet1.xml'), /conditional/);
+  const joined = await sheetOf({ columns: goodsColumns.map((column) => (column.id === 'name' ? { ...column, pin: undefined, span: ({ id }) => (id === 2 ? 2 : 1) } : column)), rows: [goods[0], goods[1], goods[0], goods[0]] }, { merged: true });
+  assert.match(joined, /<mergeCells count="2"><mergeCell ref="A3:B3"\/><mergeCell ref="B4:B5"\/><\/mergeCells>/);
+  assert.doesNotMatch(joined, /autoFilter/);
+});

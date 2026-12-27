@@ -6,6 +6,7 @@ import { DataGrid as Grid, useDataGrid } from '@editora/react-native-data-grid';
 import { Details, Groups, Long, Merged, Tree } from './Bigger';
 import Edit from './Edit';
 import Files from './Files';
+import { FarGroups, FarTree } from './Server';
 import Speed from './Speed';
 
 const DataGrid = (props) => <Grid {...props} bottomInset={useSafeAreaInsets().bottom} />;
@@ -136,13 +137,13 @@ function Demo() {
   const { top, bottom } = useSafeAreaInsets();
   const [page, setPage] = useState('Orders');
   const [mode, setMode] = useState('light');
-  const Shown = { Orders, Groups, Tree, Details, Long, Merged, Edit, Files, Remote, States, Page, Speed }[page];
+  const Shown = { Orders, Groups, Tree, Details, Long, Merged, Edit, Files, Remote, FarGroups, FarTree, States, Page, Speed }[page];
   const button = (label, press) => <Pressable key={label} onPress={press} style={[styles.button, label === page && styles.on]} accessibilityRole="button" accessibilityLabel={label}><Text style={styles.label}>{label}</Text></Pressable>;
   return (
     <View style={[styles.fill, styles.page, { paddingTop: top, paddingBottom: bottom }, mode === 'dark' && { backgroundColor: '#111827' }]}>
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       <ScrollView horizontal style={styles.bar} contentContainerStyle={styles.tabs}>
-        {['Orders', 'Groups', 'Tree', 'Details', 'Long', 'Merged', 'Edit', 'Files', 'Remote', 'States', 'Page', 'Speed'].map((name) => button(name, () => setPage(name)))}
+        {['Orders', 'Groups', 'Tree', 'Details', 'Long', 'Merged', 'Edit', 'Files', 'Remote', 'FarGroups', 'FarTree', 'States', 'Page', 'Speed'].map((name) => button(name, () => setPage(name)))}
         {button(mode === 'dark' ? 'Light' : 'Dark', () => setMode(mode === 'dark' ? 'light' : 'dark'))}
         {button(I18nManager.isRTL ? 'LTR' : 'RTL', () => { I18nManager.allowRTL(true); I18nManager.forceRTL(!I18nManager.isRTL); })}
       </ScrollView>

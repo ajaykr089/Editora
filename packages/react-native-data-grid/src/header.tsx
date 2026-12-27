@@ -150,7 +150,7 @@ export function Texts<Row>({ layer, span, height, fontScale, look, textAt }: { l
     <>
       {layer.items.slice(span.first, span.end).map(({ column, left, width, text }) => {
         const words = isOwn(column.id) ? '' : textAt(column.id);
-        return words ? <Text key={column.id} numberOfLines={1} accessibilityLabel={`${column.title}, ${words}`} style={[text, look.bold, { left, width, height, ...middleOf(height, look.fontSize, fontScale) }]}>{words}</Text> : null;
+        return words ? <Text key={column.id} numberOfLines={1} accessibilityLabel={`${column.title}, ${words}`} style={[text, look.bold, { left, width: width - 1, height, ...middleOf(height, look.fontSize, fontScale) }]}>{words}</Text> : null;
       })}
     </>
   );

@@ -126,6 +126,8 @@ Groups are in the order of their column, and `sort` turns it around. The other s
 
 Groups are open at first. `defaultExpanded={{ groups: false }}` starts with all of them closed.
 
+While you scroll through a group, its title stays at the top, and a tap closes the group from there. Titles take at most 40% of the height, and scroll with the rows while a screen reader is on.
+
 ## Rows below rows
 
 ```tsx
@@ -136,7 +138,7 @@ Pass a flat list: `parentKey` gives the key of the row above, or nothing for the
 
 A search or a filter shows what it finds with the rows above it. Totals add up every row that was found, so leave out sums in the rows of folders, or add them up in a function of your own.
 
-Groups and trees need all `rows` and do not work with `getRow` or with each other.
+Groups and trees do not work together. For rows on your server, see [remote data](#groups-and-trees-from-your-server).
 
 ## Details
 
@@ -289,13 +291,17 @@ The file has what the grid shows: the visible columns, and the rows that pass th
 
 An Excel file has real numbers and dates with the formats of the columns, their widths, and arrows to sort and filter. The titles and the columns pinned at the start stay in view. Totals are formulas that follow when someone filters the file.
 
+Groups have their titles and totals in an Excel file, and like the rows of a tree they can be closed with the signs at the side. The colors of `rules` are there too. A CSV file has plain rows.
+
 | | |
 |---|---|
 | `name` | Of the file, without its ending |
-| `rows` | `'shown'`, `'selected'`, or a list. Rows from your server need a list |
+| `rows` | `'shown'`, `'selected'`, or a list. Rows from your server have to be loaded, or it is an error |
 | `columns` | `'visible'` or `'all'` |
 | `totals` | A row with the totals. On by default in Excel, off in CSV |
-| `sheet`, `filter`, `rightToLeft`, `formats` | Excel: name of the sheet, arrows in the titles, a sheet that begins at the right (`I18nManager.isRTL`), and Excel's own formats by column, such as `{ total: '#,##0.00' }` |
+| `groups`, `colors` | Excel: `false` leaves out the titles of groups and the signs at the side, or the colors |
+| `merged` | Excel: `true` also makes merged cells one in the file. Excel cannot sort such a sheet |
+| `sheet`, `filter`, `rightToLeft`, `formats` | Excel: name of the sheet, arrows in the titles (off with groups, trees and merged cells, which sorting would mix up), a sheet that begins at the right (`I18nManager.isRTL`), and Excel's own formats by column, such as `{ total: '#,##0.00' }` |
 | `header`, `delimiter`, `decimal`, `local` | CSV: `'titles'`, `'ids'` or `false`, and the signs. `local` takes semicolons and decimal commas where people write 1,5 |
 | `escapeFormulas` | CSV: a text such as `=1+1` gets a `'` in front, so that a spreadsheet does not run it. On by default |
 | `onProgress`, `signal` | From 0 to 1, and an `AbortController` to stop |
@@ -363,7 +369,42 @@ const getRow = useCallback((index: number) => pages.get(Math.floor(index / 100))
 
 - `getRow` has to be a new function when rows came in, and the same one otherwise.
 - A fast fling passes many pages. Wait about 100 ms before you load.
-- Sorting, filters and search are only offered when there is a listener for them.
+- Sorting, filters, search and groups are only offered when there is a listener for them.
+
+### Groups and trees from your server
+
+For groups, `rowGroups` says how many rows each one has, in their order. The rows of your server have to be in the same order, and `getRow` counts them without the titles. `rowCount` is not needed:
+
+```tsx
+<DataGrid
+  columns={columns}
+  getRow={getRow}
+  groupBy={groupBy}
+  onGroupByChange={setGroupBy}
+  rowGroups={[
+    { path: ['Haifa'], count: 3000, totals: { total: 81250 } },
+    { path: ['Lagos'], count: 2000, totals: { total: 40310.5 } },
+  ]}
+  onDraw={({ load }) => load?.forEach(({ first, end }) => loadPages(first, end))}
+/>
+```
+
+With two columns in `groupBy`, the paths have two texts, such as `['Haifa', 'Paid']`. Outer groups are counted by themselves; list them only to give their `totals`.
+
+For a tree, `getRow` has the rows at the top, `childCount` says how many are right below a row, and `getChild` gives one of them, or `undefined` while it is not there:
+
+```tsx
+<DataGrid
+  columns={columns}
+  rowCount={folders}
+  getRow={getRow}
+  childCount={(file) => file.files}
+  getChild={(parent, index) => children.get(parent.id)?.[index]}
+  onDraw={({ load }) => load?.forEach(({ parent, first, end }) => loadFiles(parent?.id, first, end))}
+/>
+```
+
+`load` has the rows to ask for, as your server counts them. `rows` counts what is on the screen, so it is another number once a group is closed or a row is opened. `getChild` is a new function when rows came in, like `getRow`.
 
 ## Your own toolbar
 
@@ -420,10 +461,8 @@ Measured in one recording of an Android phone, 10,000 rows, flings by hand: with
 
 ## Limits
 
-- The title of a group scrolls away with its rows.
-- Files have rows without the titles of groups, and no colors, details or merged cells.
-- With remote data, details that are open from the start show once their row was opened: a server has no list of keys.
-- `selectAll` and totals only know the rows in the app, not those on your server.
+- Files have no details, and rows from your server need all of them loaded, or a list.
+- `selectAll`, the checkbox of a group and totals only know the rows in the app, not those on your server.
 - At most 200,000 cells can be copied, pasted or cleared at once.
 - Excel files are read as values: no formulas, colors, pictures or merged cells. `.xls`, `.ods` and files with a password cannot be read.
 - In an Excel file a text ends after 32,767 characters and dates before 1900 are texts: Excel has no others. A column with a `format` function is written as the text it shows.

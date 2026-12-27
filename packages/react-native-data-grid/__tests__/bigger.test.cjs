@@ -1,6 +1,6 @@
 // Groups, trees, details, rows of different heights, merged cells, rules and saved views, as they are drawn.
 const { test } = require('node:test');
-const { React, act, applyChanges, assert, DataGrid, cell, find, flat, h, native, phone, phoneIs, render, rest, scroll, scrolled, settle, tap, texts, useDataGrid } = require('./harness.cjs');
+const { React, act, applyChanges, assert, DataGrid, cell, find, flat, h, native, phone, phoneIs, render, rest, scroll, scrolled, settle, tap, texts, useDataGrid, values } = require('./harness.cjs');
 
 const columns = [
   { id: 'name', title: 'Name', width: 120, pin: 'start' },
@@ -152,7 +152,7 @@ test('details of rows from a server', async () => {
   await scroll('g-rows', { y: 500000 * 44 + 90 });
   await rest();
   assert.equal(topOf('r500000'), 500000 * 44 + 90);
-  assert.throws(() => require('react-dom/server').renderToString(h(App, { rows: undefined, getRow, rowCount: 5, groupBy: ['name'] })), /not `getRow`/);
+  assert.throws(() => require('react-dom/server').renderToString(h(App, { rows: undefined, getRow, rowCount: 5, parentKey: () => null })), /childCount/);
 });
 
 const long = columns.map((column) => (column.id === 'note' ? { ...column, wrap: true } : column));
@@ -283,3 +283,181 @@ for (const [name, rtl] of [['', false], [' from right to left', true]]) {
     assert.ok(Math.abs(top - (44 + 80)) <= 2, String(top));
   });
 }
+
+const heldTitles = () => [...document.querySelectorAll('[data-id=g-held]')].map((node) => node.children[1].textContent).reverse();
+
+test('titles of groups stay at the top while their rows go by', async () => {
+  await show({ defaultGroupBy: ['city', 'note'], defaultSort: [{ id: 'city' }], rows: rows.map((row) => ({ ...row, note: row.id % 8 < 4 ? 'a' : 'b' })) });
+  await rest();
+  assert.deepEqual(heldTitles(), [], 'they are in their own places');
+  await scroll('g-rows', { y: 100 });
+  assert.deepEqual(heldTitles(), ['Lima10', 'a5']);
+  assert.ok(find('g-held').textContent.includes(String(2 + 10 + 18 + 26 + 34)), 'with their totals');
+  // Lima has 13 lines: its title goes away with the last one.
+  await scroll('g-rows', { y: 44 * 12 + 10 });
+  assert.deepEqual(heldTitles(), ['Lima10']);
+  await scroll('g-rows', { y: 44 * 13 + 10 });
+  assert.deepEqual(heldTitles(), ['Oslo10', 'a5']);
+  // Closing it leaves the title at the top.
+  scrolled.length = 0;
+  const held = [...document.querySelectorAll('[data-id=g-held]')].at(-1);
+  const press = [...held.querySelectorAll('view')].find((node) => node.props.accessibilityRole === 'button');
+  const at = (pageX, pageY) => ({ nativeEvent: { pageX, pageY } });
+  await act(async () => { press.props.onResponderGrant(at(20, 60)); press.props.onResponderRelease(at(20, 120)); });
+  assert.equal(grid.isGroupOpen(grid.groups.find(({ text }) => text === 'Oslo').id), true, 'a swipe is no press');
+  await act(async () => { press.props.onResponderGrant(at(20, 60)); press.props.onResponderRelease(at(21, 61)); });
+  assert.deepEqual(scrolled.at(-1), ['g-rows', { y: 44 * 13, animated: false }]);
+  assert.equal(grid.count, 30);
+});
+
+test('in large text the total of the first column does not look out behind the title', async () => {
+  const counted = [{ id: 'name', title: 'Name', pin: 'start', width: 200, total: (all) => `${all.length} people` }, ...columns.filter(({ id }) => id !== 'name')];
+  const show = () => render(h(DataGrid, { testID: 'g', toolbar: false, selection: 'multiple', columns: counted, rows, defaultGroupBy: ['city'] }));
+  phoneIs.fontScale = 2;
+  await show();
+  await rest();
+  await scroll('g-rows', { y: 100 });
+  phoneIs.fontScale = 1;
+  assert.equal([...document.querySelectorAll('[data-id=g-held]')].length, 1);
+  assert.equal(document.body.textContent.split('10 people').length - 1, 0);
+  assert.ok(find('g-held').textContent.includes('10'), 'the number is in the title');
+});
+
+test('a row that is brought into view is not under the titles', async () => {
+  const ref = React.createRef();
+  await render(h(DataGrid, { ref, testID: 'g', toolbar: false, columns, rows, defaultGroupBy: ['city'] }));
+  await rest();
+  scrolled.length = 0;
+  await act(async () => ref.current.scrollToRow(5, false));
+  assert.deepEqual(scrolled.at(-1)[1].y, 44 * 6 - 44);
+});
+
+const farRows = Array.from({ length: 1000 }, (_, id) => ({ id: `k${id}`, name: `n${id}`, city: id < 400 ? 'Lima' : 'Oslo', note: id % 400 < 100 ? 'a' : 'b', sum: 1 }));
+const farGroups = [
+  { path: ['Lima'], count: 400, totals: { sum: 1234 } },
+  { path: ['Lima', 'a'], count: 100 }, { path: ['Lima', 'b'], count: 300 },
+  // The outer one may be left out.
+  { path: ['Oslo', 'a'], count: 600, totals: { sum: 'many' } },
+];
+
+test('groups from a server: only rows that can be seen are asked for', async () => {
+  const asked = new Set();
+  let window;
+  const getRow = (index) => { asked.add(index); return farRows[index]; };
+  await show({ rows: undefined, getRow, defaultGroupBy: ['city', 'note'], rowGroups: farGroups, selection: 'multiple', onDraw: (now) => { window = now; }, defaultExpanded: { otherGroups: ['["Lima","a"]'] } });
+  await rest();
+  assert.deepEqual(titles(), ['Lima400', 'a100', 'b300']);
+  assert.ok(cell('1,234'));
+  assert.equal(grid.count, 900);
+  assert.equal(topOf('n100'), 44 * 3);
+  assert.equal(Math.min(...asked), 100, 'none of the closed group');
+  assert.ok(asked.size < 80, `${asked.size}`);
+  assert.deepEqual(window.load, [{ first: 100, end: 100 + window.rows.end }]);
+  assert.deepEqual(grid.placeAt(300), { index: 400, parent: undefined });
+  assert.equal(grid.groupText(grid.groups[4].id, 'sum'), 'many');
+  assert.equal(grid.groups[3].count, 600);
+  await act(async () => grid.toggleRow(0));
+  assert.equal(grid.groupSelected('["Lima"]'), 'some');
+  assert.equal(grid.groupSelected('["Oslo"]'), 'none');
+  await act(async () => grid.toggleGroupRows('["Lima","b"]'));
+  assert.equal(grid.selected.size, 300);
+  assert.equal(grid.groupSelected('["Lima","b"]'), 'all');
+  assert.equal(grid.can.group, false, 'nobody listens');
+  const { givenGroups } = require('../dist/cjs/structure.js');
+  assert.throws(() => givenGroups([{ path: ['a'], count: 1 }, { path: ['b'], count: 1 }, { path: ['a'], count: 1 }], ['x']), /two places/);
+});
+
+test('files need the rows of closed groups from a server too', async () => {
+  const { toCsv } = require('../dist/cjs/csv.js');
+  const props = { rows: undefined, defaultGroupBy: ['city', 'note'], rowGroups: farGroups, defaultExpanded: { groups: false } };
+  await show({ ...props, getRow: (index) => farRows[index] });
+  assert.equal(toCsv(grid).trim().split('\r\n').length, 1001);
+  await show({ ...props, getRow: (index) => (index < 999 ? farRows[index] : undefined) });
+  assert.throws(() => toCsv(grid), /not loaded/);
+});
+
+test('a tree from a server gets its rows when they are opened', async () => {
+  let loaded = new Set();
+  let window;
+  const row = (id, below) => ({ id, name: id, city: '', sum: 1, note: '', below });
+  const props = () => ({
+    rows: undefined, rowCount: 1000, renderDetail: () => null, detailHeight: 90, detailButton: false, onDraw: (now) => { window = now; },
+    getRow: (index) => row(`t${index}`, index % 2 ? 0 : 3),
+    childCount: ({ below }) => below,
+    getChild: ({ id }, index) => (loaded.has(id) ? row(`${id}.${index}`, id.length < 6 ? 2 : 0) : undefined),
+  });
+  let first = props();
+  await show(first);
+  await rest();
+  assert.equal(grid.count, 1000);
+  assert.deepEqual(grid.branchAt(0), { depth: 0, parent: true, open: false });
+  assert.equal(grid.branchAt(1).parent, false);
+  await act(async () => grid.toggleBranch(2));
+  await rest();
+  assert.equal(grid.count, 1003);
+  assert.equal(grid.rowAt(3), undefined, 'on its way');
+  const place = window.load.find(({ parent }) => parent);
+  assert.deepEqual([place.parent.id, place.first, place.end], ['t2', 0, 3]);
+  loaded = new Set(['t2', 't2.1']);
+  first = props();
+  await show(first);
+  await rest();
+  assert.equal(grid.rowAt(4).id, 't2.1');
+  assert.equal(topOf('t2.1'), 44 * 4);
+  await act(async () => grid.toggleBranch(4));
+  await act(async () => grid.toggleDetail(5));
+  await rest();
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map((index) => grid.rowAt(index).id), ['t2.0', 't2.1', 't2.1.0', 't2.1.1', 't2.2', 't3']);
+  assert.equal(grid.branchAt(5).depth, 2);
+  assert.equal(topOf('t2.1.1'), 44 * 6 + 90);
+  await act(async () => grid.toggleBranch(2));
+  await rest();
+  assert.equal(grid.count, 1000);
+  await act(async () => grid.toggleBranch(2));
+  assert.equal(grid.count, 1005, 'what was open below it still is');
+});
+
+test('rows of a server that were open are open again', async () => {
+  const props = {
+    rows: undefined, rowCount: 1000, getRow: (index) => ({ id: `t${index}`, name: `t${index}` }), childCount: ({ id }) => (id.includes('.') ? 0 : 2), getChild: ({ id }, index) => ({ id: `${id}.${index}`, name: `${id}.${index}` }),
+    renderDetail: () => null, detailHeight: 90, detailButton: false,
+  };
+  await show({ ...props, defaultExpanded: { otherRows: ['t3'], details: ['t1'] } });
+  await rest();
+  assert.equal(grid.count, 1002);
+  assert.equal(topOf('t3.1'), 44 * 5 + 90);
+  await render(null);
+  await show({ ...props, defaultExpanded: { rows: true } });
+  await rest();
+  await rest();
+  assert.ok(cell('t0.1') && cell('t1.1'), 'all of them, as they come into view');
+});
+
+test('a selected cell keeps its row when a group above it closes', async () => {
+  await show({ rows: undefined, getRow: (index) => farRows[index], defaultGroupBy: ['city', 'note'], rowGroups: farGroups, cellSelection: true });
+  await rest();
+  await act(async () => grid.cells.select({ row: 105, column: 'name' }));
+  await act(async () => grid.toggleGroup('["Lima","a"]'));
+  assert.equal(grid.cells.active.row, 5);
+});
+
+test('at rest the grid is drawn again when it is not where it was drawn', async () => {
+  await show({});
+  await rest();
+  let drawings = 0;
+  Object.defineProperty(native.I18nManager, 'isRTL', { configurable: true, get: () => (drawings++, false), set() {} });
+  // The news of the value comes later than the scroll event, as on a busy phone.
+  phone.deaf = true;
+  await scroll('g-rows', { y: 3 });
+  assert.equal(drawings, 0, 'no new row is needed');
+  await settle();
+  assert.equal(drawings, 0, 'it would be drawn in the old place');
+  phone.deaf = false;
+  values.forEach((value) => value.tell());
+  await settle();
+  assert.ok(drawings > 0);
+  drawings = 0;
+  await settle();
+  Object.defineProperty(native.I18nManager, 'isRTL', { configurable: true, writable: true, value: false });
+  assert.equal(drawings, 0, 'only once');
+});

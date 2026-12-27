@@ -99,6 +99,8 @@ const NOBODY: Waiting = new Map();
 
 const PREFIX = '@editora/react-native-data-grid';
 /** More cells at once would stop the phone for seconds. */
+/** Rows of a server among which a selected cell is looked for. */
+const NEAR = 2000;
 const MOST = 200000;
 /** Steps that can be undone. */
 const STEPS = 100;
@@ -230,8 +232,9 @@ export function useCells<Row>(given: Given<Row>): CellsState {
     ({ row, key }: Place): number => {
       const now = row < count ? keyAt(row) : undefined;
       if (row < count && (key === undefined || now === undefined || now === key)) return row;
-      if (remote || key === undefined) return -1;
-      for (let index = 0; index < count; index++) if (keyAt(index) === key) return index;
+      if (key === undefined) return -1;
+      // A group was closed above it. Of a server's rows, not all are asked for.
+      for (let index = 0; index < (remote ? Math.min(count, NEAR) : count); index++) if (keyAt(index) === key) return index;
       return -1;
     },
     [count, keyAt, remote],

@@ -42,9 +42,13 @@ const element = (tag) =>
     });
     return h(tag, { ref, 'data-id': props.testID }, children);
   });
+const values = new Set();
 class Value {
-  constructor(value) { this.value = value; }
-  setValue(value) { this.value = value; }
+  constructor(value) { this.value = value; this.listeners = new Map(); values.add(this); }
+  setValue(value) { this.value = value; if (!phone.deaf) this.tell(); }
+  tell() { this.listeners.forEach((run) => run({ value: this.value })); }
+  addListener(run) { const id = `${++frameId}`; this.listeners.set(id, run); return id; }
+  removeListener(id) { this.listeners.delete(id); }
   interpolate() { return 0; }
 }
 const native = {
@@ -85,7 +89,7 @@ beforeEach(() => {
   native.I18nManager.isRTL = false;
   scrolled.length = said.length = 0;
   Object.assign(phoneIs, { scheme: 'light', fontScale: 1, reading: false });
-  Object.assign(phone, { width: 400, height: 744, heightOf: undefined });
+  Object.assign(phone, { width: 400, height: 744, heightOf: undefined, deaf: false });
   root = createRoot(document.getElementById('root'));
 });
 afterEach(async () => {
@@ -121,4 +125,4 @@ const tap = (node) => act(async () => {
   node.props.onResponderRelease(at);
 });
 
-module.exports = { React, keyboard, applyChanges, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };
+module.exports = { React, keyboard, applyChanges, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, values, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };

@@ -1,8 +1,8 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { arrange, isActive, rawOf, showOf, sortPlaces, totalOf, type Show, type Words } from './data';
 import { LABELS, type DataGridLabels } from './labels';
 import { keyOfRow, useCells, useWaiting, type CellsState, type EditingOptions } from './useCells';
-import { detailLines, flatOrder, groupOrder, linesOf, plainLines, treeOrder, withParents, type Lines, type Structure } from './structure';
+import { branchLines, detailLines, flatOrder, givenGroups, groupLines, groupOrder, linesOf, plainLines, treeOrder, withParents, type GroupNode, type Lines, type Opened, type RowGroup, type Structure } from './structure';
 import type { ColorRule, ColumnFilter, ColumnLayout, DataGridColumn, ExpandedState, Filters, GridView, Pin, RowKey, SavedView, SortRule } from './types';
 
 export interface DataGridOptions<Row> extends EditingOptions<Row> {
@@ -31,12 +31,21 @@ export interface DataGridOptions<Row> extends EditingOptions<Row> {
   defaultLayout?: ColumnLayout;
   onLayoutChange?: (layout: ColumnLayout) => void;
 
-  /** Puts rows with the same text together, by the ids of one or more columns. Needs `rows`. */
+  /** Puts rows with the same text together, by the ids of one or more columns. With `getRow`, give the groups in `rowGroups`. */
   groupBy?: readonly string[];
   defaultGroupBy?: readonly string[];
   onGroupByChange?: (groupBy: readonly string[]) => void;
+  /**
+   * With `getRow`: the groups your server found for `groupBy`, in the order of the rows, with their numbers of rows and totals.
+   * `getRow` counts all rows, those of closed groups too, but is only asked for rows that can be seen. `rowCount` is not needed.
+   */
+  rowGroups?: readonly RowGroup[];
   /** Makes a tree: the key of the row this one belongs to, or nothing for the rows at the top. Needs `rows`, and not `groupBy`. */
   parentKey?: (row: Row) => RowKey | null | undefined;
+  /** Makes a tree with `getRow`, which then has the rows at the top: how many rows are right below this one, */
+  childCount?: (row: Row) => number;
+  /** and one of them, or `undefined` while it is not loaded. A new function draws the rows again. */
+  getChild?: (parent: Row, index: number) => Row | undefined;
   /** Which groups, rows of a tree and details are open. */
   expanded?: ExpandedState;
   defaultExpanded?: ExpandedState;
@@ -91,6 +100,15 @@ export interface GridGroup {
   depth: number;
   /** Its rows. */
   count: number;
+}
+
+export interface Outline<Row> {
+  rows: readonly (Row | undefined)[];
+  keys: readonly (RowKey | undefined)[];
+  /** `from` and `end` are places in `rows`. */
+  groups: readonly GroupNode[];
+  /** Of a tree. */
+  depths?: readonly number[];
 }
 
 export interface Branch {
@@ -158,6 +176,10 @@ export interface DataGridState<Row> {
   lines: Lines;
   /** Every row that is found, also those in closed groups. With `getRow` there is no such list. */
   allRows: () => readonly { key: RowKey; row: Row }[] | null;
+  /** The same for files, with the groups and the tree. It ends with the first row that is not loaded, as `undefined`. */
+  outline: () => Outline<Row>;
+  /** Where a row is on the server: its place, and in a tree the row it is below. */
+  placeAt: (index: number) => { index: number; parent?: Row };
   rules: readonly ColorRule[];
   /** What people see now, to store it. */
   view: GridView;
@@ -220,6 +242,16 @@ function useStable<T>(value: T): T {
 const NOTHING: readonly never[] = [];
 const NO_FILTERS: Filters = {};
 const NO_LAYOUT: ColumnLayout = {};
+const NO_GROUPS: readonly GroupNode[] = [];
+/** A row of a server's tree with the rows below it. */
+interface OpenRow<Row> {
+  key: RowKey;
+  row: Row;
+  /** Of the rows below it. */
+  depth: number;
+  count: number;
+}
+const countOf = (count: number) => Math.max(0, Math.floor(count) || 0);
 /** Rows of `getRow` that are remembered: far more than a screen has. */
 const KNOWN = 2000;
 const PLACE = { start: 0, none: 1, end: 2 };
@@ -280,9 +312,12 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
   const [expanded, setExpanded] = useSetting<ExpandedState>(useStable(options.expanded), options.defaultExpanded ?? NO_EXPANDED, options.onExpandedChange);
   const [views, setViews] = useSetting<readonly SavedView[]>(useStable(options.views), options.defaultViews ?? NOTHING, options.onViewsChange);
   const rules = useStable(options.rules ?? NOTHING);
-  const tree = !!options.parentKey;
-  if (remote && (tree || grouping.length)) throw new Error('@editora/react-native-data-grid: groups and trees need all `rows`, not `getRow`.');
-  if (tree && grouping.length) throw new Error('@editora/react-native-data-grid: `groupBy` and `parentKey` cannot be used together.');
+  const { childCount, getChild } = options;
+  const branched = remote && !!childCount && !!getChild;
+  const tree = branched || !!options.parentKey;
+  if (remote && options.parentKey) throw new Error('@editora/react-native-data-grid: `parentKey` needs all `rows`. With `getRow`, use `childCount` and `getChild`.');
+  if (!remote && (childCount || getChild)) throw new Error('@editora/react-native-data-grid: `childCount` and `getChild` belong to `getRow`. With `rows`, use `parentKey`.');
+  if (tree && grouping.length) throw new Error('@editora/react-native-data-grid: groups and a tree cannot be used together.');
   const groupBy = useStable(useMemo(() => [...new Set(grouping)].filter((id) => given.some((column) => column.id === id)), [given, grouping]));
   const [picked, setPicked] = useSetting<readonly RowKey[]>(options.selected, options.defaultSelected ?? NOTHING, options.onSelectedChange);
   // Typing goes before finding.
@@ -359,68 +394,125 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
     return kept.current;
   }, [remote, rows, given, sort, filters, looked, locale, words, groupBy, tree]);
   const structure = arranged?.structure;
+  const rowGroups = useStable(options.rowGroups);
+  /** Groups from the server. */
+  const far = useMemo(() => (remote && groupBy.length && rowGroups ? givenGroups(rowGroups, groupBy) : null), [groupBy, remote, rowGroups]);
+  const nodes = structure?.groups ?? far?.groups ?? NO_GROUPS;
 
   // What is open. While someone searches a tree, everything that was found can be seen; closing a row then lasts as long as the search.
-  const narrowed = tree && (!!looked.trim() || Object.values(filters).some(isActive));
+  const narrowed = tree && !remote && (!!looked.trim() || Object.values(filters).some(isActive));
   const narrowing = useMemo(() => ({ filters, looked }), [filters, looked]);
   const [shut, setShut] = useState<{ by: unknown; keys: ReadonlySet<RowKey> }>({ by: null, keys: NO_KEYS });
   const closedNow = shut.by === narrowing ? shut.keys : NO_KEYS;
-  /** Where details of remote rows were opened: a server has no list of keys. */
-  const opened = useRef(new Map<RowKey, number>()).current;
+  const selected = useMemo<ReadonlySet<RowKey>>(() => new Set(selection === 'none' ? [] : picked), [picked, selection]);
+  /** Where remote rows are that are open or selected: a server has no list of keys. Below which row, and at which place. */
+  const met = useRef(new Map<RowKey, { up: RowKey | null; at: number }>()).current;
+  const [learned, setLearned] = useState(0);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const order = useStable(useMemo(() => ({ sort, filters, looked, groupBy }), [sort, filters, looked, groupBy]));
+  const metIn = useRef(order);
+  if (metIn.current !== order) {
+    // Another order: the places are not right any more. They are found again when the rows are drawn.
+    metIn.current = order;
+    met.clear();
+  }
   const latestRows = useRef({ rows, getRow });
   latestRows.current = { rows, getRow };
-  const total = structure ? structure.order.length : Math.max(0, Math.floor(rowCount ?? 0) || 0);
-  const lines = useMemo<Lines>(() => {
+  const total = structure ? structure.order.length : far ? far.total : Math.max(0, Math.floor(rowCount ?? 0) || 0);
+  const isWanted = useMemo(() => {
+    const turned = new Set(expanded.otherRows);
     const details = new Set(expanded.details);
+    return { row: (key: RowKey) => (expanded.rows ?? false) !== turned.has(key), detail: (key: RowKey) => details.has(key), details };
+  }, [expanded]);
+  const { lines, branches } = useMemo<{ lines: Lines; branches: readonly OpenRow<Row>[] }>(() => {
+    const alone = (made: Lines) => ({ lines: made, branches: NOTHING as readonly OpenRow<Row>[] });
+    const { details } = isWanted;
+    const groupTurned = new Set(expanded.otherGroups);
+    const groupOpen = ({ id }: GroupNode) => (expanded.groups ?? true) !== groupTurned.has(id);
     if (!structure) {
+      const isAt = (row: Row | undefined, key: RowKey, at: number) => row === undefined || keyOfRow(row, at, rowKey.current) === key;
+      if (branched) {
+        const below = new Map<RowKey | null, [RowKey, number][]>();
+        met.forEach(({ up, at }, key) => { if (isWanted.row(key) || details.has(key)) below.set(up, [...(below.get(up) ?? []), [key, at]]); });
+        const found: OpenRow<Row>[] = [];
+        const lists: Opened[][] = [];
+        const done = new Set<RowKey>();
+        const collect = (up: RowKey | null, parent: Row | undefined, depth: number): Opened[] =>
+          (below.get(up) ?? []).sort((a, b) => a[1] - b[1]).flatMap(([key, at]): Opened[] => {
+            const row = parent === undefined ? getRow!(at) : getChild!(parent, at);
+            if (row === undefined || done.has(key) || !isAt(row, key, at)) return [];
+            done.add(key);
+            const size = isWanted.row(key) ? countOf(childCount!(row)) : 0;
+            if (!size) return details.has(key) ? [{ at, detail: true }] : [];
+            const branch = found.length;
+            found.push({ key, row, depth: depth + 1, count: size });
+            lists[branch] = collect(key, row, depth + 1);
+            return [{ at, detail: details.has(key), branch }];
+          });
+        const top = collect(null, undefined, 0);
+        return { lines: branchLines(total, found.map(({ count: size }) => size), (branch) => (branch < 0 ? top : lists[branch])), branches: found };
+      }
       const open = [...details].flatMap((key) => {
-        const at = opened.get(key);
-        if (at === undefined || at >= total) return [];
-        const row = getRow?.(at);
-        return row === undefined || keyOfRow(row, at, rowKey.current) === key ? [at] : [];
+        const at = met.get(key)?.at;
+        return at === undefined || at >= total || !isAt(getRow?.(at), key, at) ? [] : [at];
       });
-      return detailLines(total, [...new Set(open)]);
+      const sorted = [...new Set(open)].sort((a, b) => a - b);
+      return alone(far ? groupLines(far.groups, total, groupOpen, sorted) : detailLines(total, sorted));
     }
     const all = latestRows.current.rows;
-    const { order, ends } = structure;
-    const keyAt = (at: number) => keyOfRow(all[order[at]], order[at], rowKey.current);
-    if (!structure.groups.length && !ends) {
-      if (!details.size) return plainLines(total);
-      const open: number[] = [];
-      for (let at = 0; at < total; at++) if (details.has(keyAt(at))) open.push(at);
-      return detailLines(total, open);
-    }
-    const groupTurned = new Set(expanded.otherGroups);
-    const rowTurned = new Set(expanded.otherRows);
-    return linesOf(
-      structure,
-      ({ id }) => (expanded.groups ?? true) !== groupTurned.has(id),
-      (at) => (narrowed ? !closedNow.has(keyAt(at)) : (expanded.rows ?? false) !== rowTurned.has(keyAt(at))),
-      (at) => details.size > 0 && details.has(keyAt(at)),
-    );
-  }, [closedNow, expanded, getRow, narrowed, opened, structure, total]);
+    const { order: places, ends } = structure;
+    const keyAt = (at: number) => keyOfRow(all[places[at]], places[at], rowKey.current);
+    const open: number[] = [];
+    if (details.size) for (let at = 0; at < total; at++) if (details.has(keyAt(at))) open.push(at);
+    if (structure.groups.length) return alone(groupLines(structure.groups, total, groupOpen, open));
+    if (!ends) return alone(open.length ? detailLines(total, open) : plainLines(total));
+    const isDetail = new Set(open);
+    return alone(linesOf(structure, () => true, (at) => (narrowed ? !closedNow.has(keyAt(at)) : isWanted.row(keyAt(at))), (at) => isDetail.has(at)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branched, childCount, closedNow, expanded, far, getChild, getRow, isWanted, learned, met, narrowed, structure, total]);
   const count = lines.rows;
-  const { shown } = lines;
-  /** Places in `rows` by index. */
+  const { placeOf, branchOf } = lines;
+  /** Places in `rows`, or on the server, by index. */
   const placeAt = useMemo(() => {
-    if (!structure) return null;
-    const { order } = structure;
-    return shown ? (index: number) => order[shown[index]] : (index: number) => order[index];
-  }, [shown, structure]);
+    if (!structure) return placeOf;
+    const { order: places } = structure;
+    return placeOf ? (index: number) => places[placeOf(index)] : (index: number) => places[index];
+  }, [placeOf, structure]);
+  // Another selection draws no row again for this.
+  const chosen$ = useRef(selected);
+  chosen$.current = selected;
   const rowAt = useMemo(() => {
-    if (placeAt) return (index: number): Row | undefined => rows[placeAt(index)];
+    if (structure) return (index: number): Row | undefined => rows[placeAt!(index)];
     // An app may make the row at each call. The same object for as long as `getRow` is the same: a new one draws its cells again.
     const known = new Map<number, Row>();
     return (index: number) => {
-      const old = known.get(index);
-      if (old !== undefined) return old;
-      const loaded = getRow?.(index);
-      const row = loaded !== undefined && patch ? patch(loaded, index) : loaded;
-      if (known.size >= KNOWN) known.clear();
-      if (row !== undefined) known.set(index, row);
+      const place = placeAt ? placeAt(index) : index;
+      const branch = branchOf ? branchOf(index) : -1;
+      const parent = branches[branch];
+      let row = known.get(index);
+      if (row === undefined) {
+        const loaded = index < 0 || index >= count ? undefined : parent ? getChild!(parent.row, place) : getRow?.(place);
+        row = loaded !== undefined && patch ? patch(loaded, place) : loaded;
+        if (known.size >= KNOWN) known.clear();
+        if (row !== undefined) known.set(index, row);
+      }
+      if (row !== undefined && (branched || isWanted.details.size || chosen$.current.size)) {
+        const key = keyOfRow(row, place, rowKey.current);
+        const old = met.get(key);
+        const opens = isWanted.detail(key) || (branched && isWanted.row(key) && countOf(childCount!(row)) > 0);
+        if (old?.at !== place && (opens || chosen$.current.has(key))) {
+          met.set(key, { up: parent ? parent.key : null, at: place });
+          // Found while it is drawn: it opens right after.
+          if (opens) Promise.resolve().then(() => here.current && setLearned((times) => times + 1));
+        }
+      }
       return row;
     };
-  }, [placeAt, rows, getRow, patch]);
+  }, [branchOf, branched, branches, childCount, count, getChild, getRow, isWanted, met, patch, placeAt, rows, structure]);
 
   const keyAt = useCallback(
     (index: number) => {
@@ -429,18 +521,22 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
     },
     [rowAt, placeAt],
   );
-  const selected = useMemo<ReadonlySet<RowKey>>(() => new Set(selection === 'none' ? [] : picked), [picked, selection]);
-  /** Keys of the rows from one place in the order to another, closed ones too. */
+  /** Keys of the rows from one place in the order to another, closed ones too. Of a tree from a server, those that can be seen. */
+  const every = branched ? count : total;
   const keysOf = useCallback(
-    (from = 0, end = total): (RowKey | undefined)[] =>
+    (from = 0, end = every): (RowKey | undefined)[] =>
       Array.from({ length: end - from }, (_, index) => {
-        if (!structure) return keyAt(from + index);
-        const place = structure.order[from + index];
-        return keyOfRow(rows[place], place, rowKey.current);
+        if (branched) return keyAt(from + index);
+        const place = structure ? structure.order[from + index] : from + index;
+        const row = structure ? rows[place] : getRow?.(place);
+        if (row === undefined) return undefined;
+        const key = keyOfRow(row, place, rowKey.current);
+        if (!structure) met.set(key, { up: null, at: place });
+        return key;
       }),
-    [keyAt, rows, structure, total],
+    [branched, every, getRow, keyAt, met, rows, structure],
   );
-  const allSelected = useMemo(() => selection === 'multiple' && total > 0 && selected.size >= total && keysOf().every((key) => key !== undefined && selected.has(key)), [keysOf, selected, selection, total]);
+  const allSelected = useMemo(() => selection === 'multiple' && every > 0 && selected.size >= every && keysOf().every((key) => key !== undefined && selected.has(key)), [every, keysOf, selected, selection]);
 
   const sums = useMemo(() => {
     const known = new Map<string, string>();
@@ -457,7 +553,6 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
   }, [given, locale, arranged, rows, totals, words]);
 
   const grouped = useMemo(() => {
-    const nodes = structure?.groups ?? [];
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const known = new Map<string, string>();
     return {
@@ -466,14 +561,16 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
       groupText: (id: string, columnId: string) => {
         const node = byId.get(id);
         const column = given.find((each) => each.id === columnId);
-        if (!node || !column?.total) return '';
+        const own = far?.totals.get(id)?.[columnId];
+        if (own !== undefined) return typeof own === 'number' && column ? showOf({ ...column, value: () => own }, locale, words)({} as Row) : String(own);
+        if (!node || !structure || !column?.total) return '';
         const name = `${columnId}\n${id}`;
         let text = known.get(name);
-        if (text === undefined) known.set(name, (text = totalOf(column, structure!.order.slice(node.from, node.end).map((place) => rows[place]), locale)));
+        if (text === undefined) known.set(name, (text = totalOf(column, structure.order.slice(node.from, node.end).map((place) => rows[place]), locale)));
         return text;
       },
     };
-  }, [given, locale, rows, structure]);
+  }, [far, given, locale, nodes, rows, structure, words]);
 
   const actions = useMemo(() => {
     const change = (part: Partial<ColumnLayout>) => setLayout((old) => ({ ...old, ...part }));
@@ -527,11 +624,13 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
 
   // Counted once for each selection, not at each drawing.
   const counted = useMemo(() => new Map<string, 'all' | 'some' | 'none'>(), [grouped, keysOf, selected]); // eslint-disable-line react-hooks/exhaustive-deps
+  const remember = useCallback((index: number, key: RowKey) => void met.set(key, { up: branches[branchOf?.(index) ?? -1]?.key ?? null, at: placeAt ? placeAt(index) : index }), [branchOf, branches, met, placeAt]);
   const onRows = useMemo(
     () => ({
       toggleRow: (index: number) => {
         const key = keyAt(index);
         if (key === undefined || selection === 'none') return;
+        if (remote) remember(index, key);
         setPicked((old) => (old.includes(key) ? old.filter((each) => each !== key) : selection === 'single' ? [key] : [...old, key]));
       },
       selectAll: (on: boolean) => {
@@ -546,7 +645,10 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
         if (!node || !selected.size) return 'none' as const;
         let state = counted.get(id);
         if (!state) {
-          const chosen = keysOf(node.from, node.end).filter((key) => selected.has(key!)).length;
+          let chosen = 0;
+          if (structure) chosen = keysOf(node.from, node.end).filter((key) => selected.has(key!)).length;
+          // Not every row of a server is asked for: only those that are selected can count.
+          else selected.forEach((key) => { const at = met.get(key)?.at; if (at !== undefined && at >= node.from && at < node.end) chosen++; });
           counted.set(id, (state = chosen === node.end - node.from ? 'all' : chosen ? 'some' : 'none'));
         }
         return state;
@@ -554,33 +656,45 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
       toggleGroupRows: (id: string) => {
         const node = grouped.byId.get(id);
         if (!node || selection !== 'multiple') return;
-        const keys = keysOf(node.from, node.end) as RowKey[];
+        const keys = keysOf(node.from, node.end).filter((key): key is RowKey => key !== undefined);
         const mine = new Set(keys);
         setPicked((old) => {
           const has = new Set(old);
-          return keys.every((key) => has.has(key)) ? old.filter((key) => !mine.has(key)) : [...new Set([...old, ...keys])];
+          return keys.length && keys.every((key) => has.has(key)) ? old.filter((key) => !mine.has(key)) : [...new Set([...old, ...keys])];
         });
       },
     }),
-    [counted, grouped, keyAt, keysOf, selected, selection, setPicked],
+    [counted, grouped, keyAt, keysOf, met, remember, remote, selected, selection, setPicked, structure],
   );
 
   const onLines = useMemo(() => {
     const turnedGroups = new Set(expanded.otherGroups);
-    const isParent = (index: number) => { const at = shown?.[index]; return at !== undefined && !!structure?.ends && structure.ends[at] > at + 1; };
+    const isParent = (index: number) => {
+      if (branched) { const row = rowAt(index); return row !== undefined && countOf(childCount!(row)) > 0; }
+      const at = placeOf?.(index);
+      return at !== undefined && !!structure?.ends && structure.ends[at] > at + 1;
+    };
     return {
       setGroupBy: (next: readonly string[]) => setGrouping(next),
       isGroupOpen: (id: string) => (expanded.groups ?? true) !== turnedGroups.has(id),
       toggleGroup: (id: string) => setExpanded((old) => ({ ...old, otherGroups: turn(old.otherGroups, id) })),
       branchAt: (index: number): Branch | undefined => {
-        const at = shown?.[index];
+        if (branched) {
+          const row = rowAt(index);
+          if (row === undefined) return undefined;
+          const parent = isParent(index);
+          const key = keyAt(index)!;
+          return { depth: branches[branchOf?.(index) ?? -1]?.depth ?? 0, parent, open: parent && isWanted.row(key) };
+        }
+        const at = placeOf?.(index);
         if (at === undefined || !structure?.ends) return undefined;
         // An open row is followed by the row below it.
-        return { depth: structure.depths![at], parent: isParent(index), open: isParent(index) && shown![index + 1] === at + 1 };
+        return { depth: structure.depths![at], parent: isParent(index), open: isParent(index) && index + 1 < count && placeOf!(index + 1) === at + 1 };
       },
       toggleBranch: (index: number) => {
         const key = keyAt(index);
         if (key === undefined || !isParent(index)) return;
+        if (remote) remember(index, key);
         if (narrowed) setShut((old) => ({ by: narrowing, keys: new Set(turn(old.by === narrowing ? [...old.keys] : [], key)) }));
         else setExpanded((old) => ({ ...old, otherRows: turn(old.otherRows, key) }));
       },
@@ -588,15 +702,37 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
         const key = keyAt(index);
         const row = rowAt(index);
         if (key === undefined || row === undefined || (hasDetail.current && !hasDetail.current(row))) return;
-        opened.set(key, index);
+        if (remote) remember(index, key);
         setExpanded((old) => ({ ...old, details: turn(old.details, key) }));
       },
       isDetailOpen: (index: number) => lines.kindAt(lines.lineOf(index) + 1) === 'detail',
       hasDetail: (index: number) => { const row = rowAt(index); return row !== undefined && (!hasDetail.current || hasDetail.current(row)); },
       expandAll: (open: boolean) => setExpanded((old) => ({ ...old, groups: open, otherGroups: [], rows: open, otherRows: [] })),
+      placeAt: (index: number) => ({ index: placeAt ? placeAt(index) : index, parent: branches[branchOf?.(index) ?? -1]?.row }),
+      outline: (): Outline<Row> => {
+        if (structure) return { groups: structure.groups, depths: structure.depths, rows: structure.order.map((place) => rows[place]), keys: structure.order.map((place) => keyOfRow(rows[place], place, rowKey.current)) };
+        const all: (Row | undefined)[] = [];
+        const keys: (RowKey | undefined)[] = [];
+        const depths: number[] = [];
+        // `false`: a row is not loaded.
+        const add = (size: number, read: (at: number) => Row | undefined, depth: number): boolean => {
+          for (let at = 0; at < size; at++) {
+            const loaded = read(at);
+            const row = loaded !== undefined && patch ? patch(loaded, at) : loaded;
+            all.push(row);
+            keys.push(row === undefined ? undefined : keyOfRow(row, at, rowKey.current));
+            depths.push(depth);
+            if (row === undefined) return false;
+            if (branched && !add(countOf(childCount!(row)), (index) => getChild!(row, index), depth + 1)) return false;
+          }
+          return true;
+        };
+        add(total, (at) => getRow?.(at), 0);
+        return { rows: all, keys, groups: nodes, depths: branched ? depths : undefined };
+      },
       allRows: () => (structure ? structure.order.map((place) => ({ key: keyOfRow(rows[place], place, rowKey.current), row: rows[place] })) : null),
     };
-  }, [expanded, keyAt, lines, narrowed, narrowing, opened, rowAt, rows, setExpanded, setGrouping, shown, structure]);
+  }, [branchOf, branched, branches, childCount, count, expanded, getChild, getRow, isWanted, keyAt, lines, narrowed, narrowing, nodes, patch, placeAt, placeOf, remember, remote, rowAt, rows, setExpanded, setGrouping, structure, total]);
 
   const seen = useMemo<GridView>(() => ({ sort, filters, search, layout, groupBy }), [filters, groupBy, layout, search, sort]);
   const onViews = useMemo(() => {
@@ -610,7 +746,7 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
         setFilters(Object.fromEntries(Object.entries(narrow ?? {}).filter(([id]) => here(id))));
         setSearch(text ?? '');
         setLayout(columns ?? {});
-        if (!remote && !tree) setGrouping((by ?? NOTHING).filter(here));
+        if (!tree) setGrouping((by ?? NOTHING).filter(here));
       },
       saveView: (name: string) => {
         const title = name.trim();
@@ -620,7 +756,7 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
       },
       removeView: (name: string) => setViews((old) => old.filter((each) => each.name !== name)),
     };
-  }, [given, remote, seen, setFilters, setGrouping, setLayout, setSearch, setSort, setViews, tree, views]);
+  }, [given, seen, setFilters, setGrouping, setLayout, setSearch, setSort, setViews, tree, views]);
 
   const view = useMemo(() => [sort, filters, looked, groupBy], [sort, filters, looked, groupBy]);
   const cells = useCells<Row>({ options, columns, count, rowAt, keyAt, remote, labels, locale, view, hold, release, onWrite: () => void (edited.current = true) });
@@ -629,7 +765,7 @@ export function useDataGrid<Row>(options: DataGridOptions<Row>): DataGridState<R
     sort: !remote || !!options.onSortChange,
     filter: !remote || !!options.onFiltersChange,
     search: !remote || !!options.onSearchChange,
-    group: !remote && !tree,
+    group: !tree && (!remote || !!options.onGroupByChange),
     views: !!(options.views || options.defaultViews || options.onViewsChange),
   };
   const { change: _, ...plainActions } = actions;

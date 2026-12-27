@@ -115,8 +115,8 @@ export interface Lines {
   count: number;
   /** Each line is the row with the same index. */
   plain: boolean;
-  /** Rows that are not in a closed group or below a closed row, as places in `order`. */
-  shown: readonly number[] | null;
+  /** The place in `order` of a row, or on the server. `null`: the same as its index. */
+  placeOf: ((row: number) => number) | null;
   rows: number;
   kindAt: (line: number) => LineKind;
   /** The index of the row, or for a group its place in `groups`. */
@@ -124,12 +124,25 @@ export interface Lines {
   lineOf: (row: number) => number;
   /** The row of a line, or the nearest one below it, or above it at the end. -1 when there are no rows. */
   rowNear: (line: number) => number;
+  /** Where the lines of groups are. */
+  titles?: Titles;
+  /** Of a tree from a server: which open row it is below, as a place in the list of these, or -1. */
+  branchOf?: (row: number) => number;
+}
+
+export interface Titles {
+  /** The groups a line is in, from the outermost. A title is in its own group. */
+  at: (line: number) => number[];
+  /** The line of a group that can be seen, */
+  line: (group: number) => number;
+  /** and the one after its last. */
+  end: (group: number) => number;
 }
 
 export const plainLines = (rows: number): Lines => ({
   count: rows,
   plain: true,
-  shown: null,
+  placeOf: null,
   rows,
   kindAt: () => 'row',
   refAt: (line) => line,
@@ -157,7 +170,7 @@ export function detailLines(rows: number, open: readonly number[]): Lines {
   return {
     count: rows + details.length,
     plain: false,
-    shown: null,
+    placeOf: null,
     rows,
     kindAt: (line) => (isDetail(line) ? 'detail' : 'row'),
     refAt,
@@ -176,29 +189,202 @@ export function detailLines(rows: number, open: readonly number[]): Lines {
   };
 }
 
+/** Lines that follow each other: rows, or one title or detail. Few of them stand for a million rows. */
+interface Run {
+  line: number;
+  kind: LineKind;
+  /** Index of the first row, the group, or the row of the detail. */
+  ref: number;
+  /** Place of the first row. */
+  place: number;
+  /** The group or the open row it is in, or -1. */
+  owner: number;
+  size: number;
+}
+
+/** The last one that begins at `value` or before it. */
+function lastAt(runs: readonly Run[], by: 'line' | 'ref', value: number): Run | undefined {
+  let low = 0;
+  let high = runs.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (runs[middle][by] <= value) low = middle + 1;
+    else high = middle;
+  }
+  return runs[low - 1];
+}
+
+class Runs {
+  readonly all: Run[] = [];
+  count = 0;
+  rows = 0;
+  single(kind: 'group' | 'detail', ref: number, owner: number) {
+    this.all.push({ line: this.count++, kind, ref, place: -1, owner, size: 1 });
+  }
+  /** Rows from one place to another. */
+  add(from: number, end: number, owner: number) {
+    if (end <= from) return;
+    this.all.push({ line: this.count, kind: 'row', ref: this.rows, place: from, owner, size: end - from });
+    this.count += end - from;
+    this.rows += end - from;
+  }
+  lines(): Lines {
+    const { all, count, rows } = this;
+    const own = all.filter(({ kind }) => kind === 'row');
+    // Asked for one line after the other: the last run is mostly the right one.
+    let last: Run | undefined;
+    let until = 0;
+    const runAt = (line: number) => {
+      if (last && line >= last.line && line < until) return last;
+      last = lastAt(all, 'line', line)!;
+      until = last.line + last.size;
+      return last;
+    };
+    const refAt = (line: number) => { const run = runAt(line); return run.kind === 'row' ? run.ref + line - run.line : run.ref; };
+    return {
+      count, rows, plain: false,
+      placeOf: (row) => { const run = lastAt(own, 'ref', row)!; return run.place + row - run.ref; },
+      kindAt: (line) => runAt(line).kind,
+      refAt,
+      lineOf: (row) => { const run = row < rows ? lastAt(own, 'ref', row) : undefined; return run ? run.line + row - run.ref : count; },
+      rowNear: (line) => {
+        if (line >= count) return rows - 1;
+        if (runAt(line).kind === 'row') return refAt(line);
+        const before = lastAt(own, 'line', line);
+        return Math.min(rows - 1, before ? before.ref + before.size : 0);
+      },
+      branchOf: (row) => lastAt(own, 'ref', row)?.owner ?? -1,
+    };
+  }
+}
+
+/** The lines of groups. `details` has the places of rows whose detail is open, in order. */
+export function groupLines(groups: readonly GroupNode[], total: number, isOpen: (group: GroupNode) => boolean, details: readonly number[] = []): Lines {
+  const runs = new Runs();
+  const up: number[] = [];
+  const lineOf: number[] = [];
+  const endOf: number[] = [];
+  const inside: number[] = [];
+  const leave = (depth: number) => { while (inside.length && groups[inside[inside.length - 1]].depth >= depth) endOf[inside.pop()!] = runs.count; };
+  let next = 0;
+  let detail = 0;
+  let at = 0;
+  while (at < total || next < groups.length) {
+    if (next < groups.length && groups[next].from <= at) {
+      const index = next++;
+      const group = groups[index];
+      leave(group.depth);
+      up[index] = inside.length ? inside[inside.length - 1] : -1;
+      lineOf[index] = runs.count;
+      runs.single('group', index, index);
+      if (isOpen(group)) {
+        inside.push(index);
+        continue;
+      }
+      endOf[index] = runs.count;
+      while (next < groups.length && groups[next].depth > group.depth) next++;
+      at = group.end;
+      while (detail < details.length && details[detail] < at) detail++;
+      continue;
+    }
+    const end = next < groups.length ? groups[next].from : total;
+    const owner = inside.length ? inside[inside.length - 1] : -1;
+    while (detail < details.length && details[detail] < end) {
+      const place = details[detail++];
+      runs.add(at, place + 1, owner);
+      runs.single('detail', runs.rows - 1, owner);
+      at = place + 1;
+    }
+    runs.add(at, end, owner);
+    at = end;
+  }
+  leave(0);
+  return {
+    ...runs.lines(),
+    branchOf: undefined,
+    titles: {
+      at: (line) => {
+        const path: number[] = [];
+        for (let group = lastAt(runs.all, 'line', line)?.owner ?? -1; group >= 0; group = up[group]) path.unshift(group);
+        return path;
+      },
+      line: (group) => lineOf[group],
+      end: (group) => endOf[group],
+    },
+  };
+}
+
+/** A row of a server's tree whose children or detail are open. */
+export interface Opened {
+  /** Its place among the rows of the same parent. */
+  at: number;
+  detail: boolean;
+  /** Its place in the list of branches, when the rows below it can be seen. */
+  branch?: number;
+}
+
+/** The lines of a tree from a server. `opened` has what is open below a branch, or at the top for -1, in order; `counts` how many rows a branch has. */
+export function branchLines(total: number, counts: readonly number[], opened: (branch: number) => readonly Opened[]): Lines {
+  const runs = new Runs();
+  const add = (branch: number, count: number) => {
+    let at = 0;
+    for (const one of opened(branch)) {
+      if (one.at >= count) break;
+      runs.add(at, one.at + 1, branch);
+      if (one.detail) runs.single('detail', runs.rows - 1, branch);
+      if (one.branch !== undefined) add(one.branch, counts[one.branch]);
+      at = one.at + 1;
+    }
+    runs.add(at, count, branch);
+  };
+  add(-1, total);
+  return runs.lines();
+}
+
+/** How many rows of a server a group has. Rows are counted in the order of the groups. */
+export interface RowGroup {
+  /** What its rows have in common, from the outermost group: `['Lisbon', 'Paid']`. */
+  path: readonly string[];
+  count: number;
+  /** Totals by column id. */
+  totals?: Readonly<Record<string, string | number>>;
+}
+
+/** Groups from a server. Those that only have groups in them may be left out. */
+export function givenGroups(given: readonly RowGroup[], columnIds: readonly string[]): { groups: GroupNode[]; total: number; totals: Map<string, RowGroup['totals']> } {
+  const groups: GroupNode[] = [];
+  const totals = new Map<string, RowGroup['totals']>();
+  const inside: GroupNode[] = [];
+  let at = 0;
+  const leave = (depth: number) => { while (inside.length > depth) inside.pop()!.end = at; };
+  given.forEach(({ path, count, totals: own }, index) => {
+    const shared = path.findIndex((text, depth) => inside[depth]?.text !== text);
+    leave(shared < 0 ? path.length : shared);
+    for (let depth = inside.length; depth < Math.min(path.length, columnIds.length); depth++) {
+      const id = JSON.stringify(path.slice(0, depth + 1));
+      if (totals.has(id)) throw new Error(`@editora/react-native-data-grid: \`rowGroups\` has ${id} in two places. Sort the groups first.`);
+      const node: GroupNode = { id, columnId: columnIds[depth], text: path[depth], depth, from: at, end: at };
+      totals.set(id, depth === path.length - 1 ? own : undefined);
+      groups.push(node);
+      inside.push(node);
+    }
+    const next = given[index + 1]?.path;
+    const outer = !!next && next.length > path.length && path.every((text, depth) => text === next[depth]);
+    if (!outer) at += Math.max(0, Math.floor(count) || 0);
+  });
+  leave(0);
+  return { groups, total: at, totals };
+}
+
 /** The lines of groups and trees. The functions get places in `order`. */
 export function linesOf({ order, groups, ends }: Structure, groupOpen: (group: GroupNode) => boolean, rowOpen: (at: number) => boolean, detail: (at: number) => boolean): Lines {
+  if (!ends) return groupLines(groups, order.length, groupOpen, order.flatMap((_, at) => (detail(at) ? [at] : [])));
   const shown: number[] = [];
   const kinds: LineKind[] = [];
   const refs: number[] = [];
   const places: number[] = [];
-  let next = 0;
   let at = 0;
   while (at < order.length) {
-    let closed = -1;
-    while (next < groups.length && groups[next].from === at) {
-      const group = groups[next];
-      kinds.push('group');
-      refs.push(next++);
-      if (groupOpen(group)) continue;
-      closed = group.end;
-      while (next < groups.length && groups[next].from < closed) next++;
-      break;
-    }
-    if (closed >= 0) {
-      at = closed;
-      continue;
-    }
     const row = shown.length;
     places.push(kinds.length);
     kinds.push('row');
@@ -208,12 +394,12 @@ export function linesOf({ order, groups, ends }: Structure, groupOpen: (group: G
       kinds.push('detail');
       refs.push(row);
     }
-    at = ends && ends[at] > at + 1 && !rowOpen(at) ? ends[at] : at + 1;
+    at = ends[at] > at + 1 && !rowOpen(at) ? ends[at] : at + 1;
   }
   return {
     count: kinds.length,
     plain: false,
-    shown,
+    placeOf: (row) => shown[row],
     rows: shown.length,
     kindAt: (line) => kinds[line],
     refAt: (line) => refs[line],

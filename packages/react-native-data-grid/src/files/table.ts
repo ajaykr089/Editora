@@ -1,7 +1,10 @@
 // What goes into a file, from a grid or from rows and columns.
 import { rawOf, showOf, timeOf } from '../data';
 import { LABELS, type DataGridLabels } from '../labels';
-import type { DataGridColumn } from '../types';
+import { mix } from '../color';
+import { paintersOf, rangesOf, type Painters } from '../rules';
+import type { GroupNode } from '../structure';
+import type { ColorRule, DataGridColumn } from '../types';
 import type { DataGridState } from '../useDataGrid';
 import { isEmpty } from '../values';
 import { GridFileError } from './work';
@@ -16,7 +19,7 @@ export interface GridFile {
 /** A grid from `useDataGrid`, or rows and columns. */
 export type FileSource<Row> =
   | DataGridState<Row>
-  | { columns: readonly DataGridColumn<Row>[]; rows: readonly Row[]; locale?: string; labels?: Partial<DataGridLabels> };
+  | { columns: readonly DataGridColumn<Row>[]; rows: readonly Row[]; rules?: readonly ColorRule[]; locale?: string; labels?: Partial<DataGridLabels> };
 
 export interface TableOptions<Row> {
   /** Of the file, without its ending. Default `table`. */
@@ -43,9 +46,31 @@ export interface FileColumn<Row> {
   total?: string;
 }
 
+/** A group in a file. */
+export interface FileGroup {
+  text: string;
+  depth: number;
+  /** Its rows, as places in `rows`: from this one to the one before `end`. */
+  from: number;
+  end: number;
+  /** Text of a total that the app gave, by column id. */
+  total: (columnId: string) => string;
+}
+export interface FileBar {
+  columnId: string;
+  low: number;
+  high: number;
+  color: string;
+}
+
 export interface Table<Row> {
   columns: FileColumn<Row>[];
   rows: readonly Row[];
+  groups: readonly FileGroup[];
+  /** Of a tree: how deep each row is. */
+  depths?: readonly number[];
+  painters?: Painters<Row>;
+  bars: readonly FileBar[];
   locale?: string;
   labels: DataGridLabels;
 }
@@ -56,11 +81,25 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
   const { locale } = source;
   const labels: DataGridLabels = { ...LABELS, ...source.labels };
   const kept = <Column extends { source: DataGridColumn<Row> }>(columns: readonly Column[]) => columns.filter(({ source: column }) => column.exportable !== false);
-  if (!('rowAt' in source)) {
-    const words = { yes: labels.yes, no: labels.no };
+  const words = { yes: labels.yes, no: labels.no };
+  /** Colors on white paper, from the same rows as in the grid. */
+  const colors = (columns: readonly DataGridColumn<Row>[], all: readonly Row[]) => {
+    const rules = source.rules ?? [];
+    if (!rules.length) return { bars: [] };
+    const ranges = rangesOf(rules, columns, all);
     return {
-      locale, labels,
-      rows: typeof wanted === 'string' ? source.rows : wanted,
+      painters: paintersOf(rules, columns, ranges, { locale, words, background: '#ffffff' }),
+      bars: rules.flatMap((rule, index): FileBar[] => {
+        const range = ranges[index];
+        const first = rules.findIndex((other) => 'bar' in other && other.column === rule.column) === index;
+        return 'bar' in rule && range && first ? [{ columnId: rule.column, low: range[0], high: range[1], color: mix('#ffffff', rule.bar, 0.35) }] : [];
+      }),
+    };
+  };
+  if (!('rowAt' in source)) {
+    const rows = typeof wanted === 'string' ? source.rows : wanted;
+    return {
+      locale, labels, rows, groups: [], ...colors(source.columns, rows),
       columns: kept(source.columns.map((column) => ({
         source: column, title: column.title ?? column.id, width: column.width ?? 140, pinned: column.pin === 'start',
         align: column.align ?? (column.type === 'number' ? 'end' : column.type === 'boolean' ? 'center' : 'start'), text: showOf(column, locale, words),
@@ -68,20 +107,28 @@ export function tableOf<Row>(source: FileSource<Row>, { rows: wanted = 'shown', 
     };
   }
   let rows: readonly Row[];
+  let all: readonly Row[];
+  let groups: FileGroup[] = [];
+  let depths: readonly number[] | undefined;
   if (typeof wanted === 'string') {
-    const list: Row[] = [];
     // Also the rows in closed groups: closing one is no filter.
-    const all = source.allRows();
-    for (let index = 0; index < (all ? all.length : source.count); index++) {
-      const row = all ? all[index].row : source.rowAt(index);
-      // A file that lacks rows and does not say so is worse than none.
-      if (row === undefined) throw new GridFileError(NOT_LOADED, 'not-loaded');
-      if (wanted === 'shown' || source.selected.has(all ? all[index].key : source.keyAt(index)!)) list.push(row);
-    }
-    rows = list;
-  } else rows = wanted;
+    const outline = source.outline();
+    // A file that lacks rows and does not say so is worse than none.
+    if (outline.rows.includes(undefined)) throw new GridFileError(NOT_LOADED, 'not-loaded');
+    all = outline.rows as readonly Row[];
+    const chosen = wanted === 'shown' ? null : outline.keys.map((key) => source.selected.has(key!));
+    /** How many rows of the file come before a place. */
+    const before = chosen && [0];
+    chosen?.forEach((is, at) => before!.push(before![at] + (is ? 1 : 0)));
+    const at = (place: number) => (before ? before[place] : place);
+    const mine = <Item>(list: readonly Item[]) => (chosen ? list.filter((_, index) => chosen[index]) : list);
+    rows = mine(all);
+    depths = outline.depths && mine(outline.depths);
+    groups = outline.groups.flatMap(({ id, text, depth, from, end }: GroupNode) =>
+      at(end) > at(from) ? [{ text: text || labels.noValue, depth, from: at(from), end: at(end), total: (column: string) => (chosen ? '' : source.groupText(id, column)) }] : []);
+  } else rows = all = wanted;
   return {
-    locale, labels, rows,
+    locale, labels, rows, groups, depths, ...colors(source.allColumns.map(({ source: column }) => column), all),
     columns: kept(which === 'all' ? source.allColumns : source.columns).map(({ source: column, id, title, width, pin, align, text }) => ({
       source: column, title, width, pinned: pin === 'start', align, text,
       total: totals && !column.total ? source.totalText(id) || undefined : undefined,

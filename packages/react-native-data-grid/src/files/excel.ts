@@ -1,6 +1,7 @@
 // Writing Excel files (.xlsx).
 import { showOf, totalValue } from '../data';
 import type { DataGridColumn } from '../types';
+import { parse } from '../color';
 import { latin } from '../values';
 import { fileName, partsOf, tableOf, valueOf, type FileColumn, type FileSource, type GridFile, type Table, type TableOptions } from './table';
 import { GridFileError, run, type Work, type WorkOptions } from './work';
@@ -11,8 +12,14 @@ export interface ExcelOptions<Row> extends TableOptions<Row> {
   sheet?: string;
   /** The totals as formulas that follow when someone filters or changes the file. Default `true`, if a column has a total. */
   totals?: boolean;
-  /** The arrows for sorting and filtering in the titles. Default `true`. */
+  /** The arrows for sorting and filtering in the titles. Default `true`, and `false` with groups or a tree: sorting would mix them up. */
   filter?: boolean;
+  /** The titles of groups with their totals, and signs at the side to close groups and rows of a tree. Default `true`. */
+  groups?: boolean;
+  /** The colors of `rules`. Default `true`. */
+  colors?: boolean;
+  /** Cells drawn as one are one in the file. Excel cannot sort such a sheet. Default `false`. */
+  merged?: boolean;
   /** The sheet begins at the right. Pass `I18nManager.isRTL`. */
   rightToLeft?: boolean;
   /** Number formats of Excel by column id, such as `{ total: '#,##0.00' }`. They replace the ones made from `format`. */
@@ -112,12 +119,16 @@ export function sheetName(name: string): string {
   return !clean || /^history$/i.test(clean) ? 'Sheet1' : clean;
 }
 
+/** Without rows that someone hid. Closing a group in Excel hides rows too, and there the others are needed: 100 less. */
 const SUBTOTALS = { sum: 109, average: 101, min: 105, max: 104, count: 103 };
+/** Excel has eight levels, the outermost included. */
+const DEEPEST = 7;
+const argb = (color: string) => `FF${parse(color).map((part) => part.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** The styles of the cells: number format, bold, side and line. Each different one once. */
 class Styles {
   private formats: string[] = [];
-  private cells: { format: () => number | string; strong?: 'title' | 'total'; side?: string; wrap?: boolean }[] = [{ format: () => 0 }];
+  private cells: { format: () => number | string; strong?: 'title' | 'total' | 'group'; side?: string; wrap?: boolean; indent?: number; fill?: string; color?: string; bold?: boolean }[] = [{ format: () => 0 }];
 
   add(cell: Styles['cells'][number]): number {
     return this.cells.push(cell) - 1;
@@ -131,22 +142,80 @@ class Styles {
       // The first number that is free for formats of a file.
       return 164 + this.formats.indexOf(format);
     };
-    const cells = this.cells.map(({ format, strong, side, wrap }) => {
+    const font = (bold?: boolean, color?: string) => `<font>${bold ? '<b/>' : ''}<sz val="11"/>${color ? `<color rgb="${argb(color)}"/>` : ''}<name val="Calibri"/><family val="2"/></font>`;
+    const solid = (color: string) => `<fill><patternFill patternType="solid"><fgColor rgb="${argb(color)}"/><bgColor indexed="64"/></patternFill></fill>`;
+    const fonts = [font(), font(true)];
+    const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', solid('#f0f1f3')];
+    const placeIn = (list: string[], text: string) => (list.includes(text) ? list.indexOf(text) : list.push(text) - 1);
+    const cells = this.cells.map(({ format, strong, side, wrap, indent, fill, color, bold }) => {
       const number = id(format());
-      const look = strong === 'title' ? 'fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"' : strong ? 'fontId="1" fillId="0" borderId="2" applyFont="1" applyBorder="1"' : 'fontId="0" fillId="0" borderId="0"';
-      return `<xf numFmtId="${number}" ${look} xfId="0"${number ? ' applyNumberFormat="1"' : ''}${side || wrap ? ` applyAlignment="1"><alignment${side ? ` horizontal="${side}"` : ''}${wrap ? ' vertical="top" wrapText="1"' : ''}/></xf>` : '/>'}`;
+      const place = `${side || indent ? ` horizontal="${side ?? 'left'}"` : ''}${wrap ? ' vertical="top" wrapText="1"' : ''}${indent ? ` indent="${indent}"` : ''}`;
+      const look = strong === 'group' ? 'fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1"' : strong === 'title' ? 'fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"' : strong ? 'fontId="1" fillId="0" borderId="2" applyFont="1" applyBorder="1"' : `fontId="${placeIn(fonts, font(bold, color))}" fillId="${fill ? placeIn(fills, solid(fill)) : 0}" borderId="0"${bold || color ? ' applyFont="1"' : ''}${fill ? ' applyFill="1"' : ''}`;
+      return `<xf numFmtId="${number}" ${look} xfId="0"${number ? ' applyNumberFormat="1"' : ''}${place ? ` applyAlignment="1"><alignment${place}/></xf>` : '/>'}`;
     });
     const line = (side: string) => `<border><left/><right/>${side === 'top' ? '<top style="thin"><color auto="1"/></top>' : '<top/>'}${side === 'bottom' ? '<bottom style="thin"><color auto="1"/></bottom>' : '<bottom/>'}<diagonal/></border>`;
-    const font = (bold: string) => `<font>${bold}<sz val="11"/><name val="Calibri"/><family val="2"/></font>`;
     return `${HEAD}<styleSheet xmlns="${MAIN}">${
       this.formats.length ? `<numFmts count="${this.formats.length}">${this.formats.map((format, index) => `<numFmt numFmtId="${164 + index}" formatCode="${xml(format)}"/>`).join('')}</numFmts>` : ''
-    }<fonts count="2">${font('')}${font('<b/>')}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F1F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3">${line('')}${line('bottom')}${line('top')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${cells.length}">${cells.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    }<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="3">${line('')}${line('bottom')}${line('top')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${cells.length}">${cells.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   }
 }
 
-function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, sheet = name?.replace(/\.xlsx$/i, '') ?? 'Sheet1', totals = true, filter = true, rightToLeft = false, formats = {} }: ExcelOptions<Row>): Work<Uint8Array> {
+/** Lines of rows without titles of groups between them. */
+function areasOf(groups: Table<unknown>['groups'], rows: number, lineOf: (row: number) => number): [number, number][] {
+  const starts = [...new Set([0, ...groups.map(({ from }) => from)])];
+  return starts.flatMap((from, index): [number, number][] => { const end = starts[index + 1] ?? rows; return end > from ? [[lineOf(from), lineOf(end - 1)]] : []; });
+}
+
+/** Bars are the one color that Excel has to draw itself. */
+function barsOf<Row>(bars: Table<Row>['bars'], columns: readonly FileColumn<Row>[], areas: readonly [number, number][]): string {
+  if (!areas.length) return '';
+  return bars.map(({ columnId, low, high, color }, index) => {
+    const at = columns.findIndex(({ source }) => source.id === columnId);
+    if (at < 0) return '';
+    const end = (value: number) => (columns[at].source.type === 'date' ? serialOf(new Date(value)) ?? 0 : value);
+    const where = areas.map(([from, to]) => `${letters(at)}${from}:${letters(at)}${to}`).join(' ');
+    return `<conditionalFormatting sqref="${where}"><cfRule type="dataBar" priority="${index + 1}"><dataBar minLength="0" maxLength="100"><cfvo type="num" val="${end(low)}"/><cfvo type="num" val="${end(high)}"/><color rgb="${argb(color)}"/></dataBar></cfRule></conditionalFormatting>`;
+  }).join('');
+}
+
+/** Cells drawn as one. No two areas may share a cell: Excel would call the file damaged. */
+function mergesOf<Row>(columns: readonly FileColumn<Row>[], rows: readonly Row[], lineOf: (row: number) => number): string {
+  const taken = new Set<string>();
+  const areas: string[] = [];
+  rows.forEach((row, index) => {
+    for (let at = 0; at < columns.length; at++) {
+      let to = Math.min(columns.length, at + Math.max(1, Math.floor(columns[at].source.span?.(row) ?? 1) || 1)) - 1;
+      // Pinned columns are a part of their own.
+      while (to > at && columns[to].pinned !== columns[at].pinned) to--;
+      if (to === at) continue;
+      areas.push(`${letters(at)}${lineOf(index)}:${letters(to)}${lineOf(index)}`);
+      for (let each = at; each <= to; each++) taken.add(`${index}/${each}`);
+      at = to;
+    }
+  });
+  columns.forEach(({ source: { mergeRows }, text }, at) => {
+    if (!mergeRows) return;
+    const alike = (above: Row, below: Row) => (typeof mergeRows === 'function' ? mergeRows(above, below) : text(above) !== '' && text(above) === text(below));
+    let first = 0;
+    for (let index = 1; index <= rows.length; index++) {
+      if (index < rows.length && !taken.has(`${index - 1}/${at}`) && !taken.has(`${index}/${at}`) && lineOf(index) === lineOf(index - 1) + 1 && alike(rows[index - 1], rows[index])) continue;
+      if (index - first > 1) areas.push(`${letters(at)}${lineOf(first)}:${letters(at)}${lineOf(index - 1)}`);
+      first = index;
+    }
+  });
+  return areas.length ? `<mergeCells count="${areas.length}">${areas.map((area) => `<mergeCell ref="${area}"/>`).join('')}</mergeCells>` : '';
+}
+
+function* write<Row>({ columns, rows, locale, labels, ...more }: Table<Row>, { name, sheet = name?.replace(/\.xlsx$/i, '') ?? 'Sheet1', totals = true, groups: grouped = true, colors = true, merged = false, rightToLeft = false, formats = {}, ...rest }: ExcelOptions<Row>): Work<Uint8Array> {
+  const groups = grouped ? more.groups : [];
+  const depths = grouped ? more.depths : undefined;
+  const { filter = !groups.length && !depths && !merged } = rest;
+  const painters = colors ? more.painters : undefined;
+  const bars = colors ? more.bars : [];
+  // The sides of texts in a sheet from right to left.
+  const begin = rightToLeft ? 'right' : 'left';
   if (!columns.length) throw new GridFileError('there are no columns to write.', 'no-sheet');
-  if (rows.length > 1048574 || columns.length > 16384) throw new GridFileError('Excel holds 1,048,576 rows and 16,384 columns at most.', 'too-large');
+  if (rows.length + groups.length > 1048574 || columns.length > 16384) throw new GridFileError('Excel holds 1,048,576 rows and 16,384 columns at most.', 'too-large');
   const styles = new Styles();
   const strings = new Map<string, number>();
   let used = 0;
@@ -162,26 +231,43 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
     const { type = 'text' } = source;
     const own = formats[source.id];
     const style = type === 'number' ? numberStyle(source, locale) : GENERAL;
-    const look = { style, seen: style.least, cell: 0, title: 0, total: 0, letters: '' };
+    const look = { style, seen: style.least, cell: 0, title: 0, total: 0, group: 0, letters: '', plain: {} as Parameters<Styles['add']>[0] };
     // Known when all numbers were seen: a format with places that may be empty shows "12." for 12.
     const format = () => own ?? (type === 'date' ? dateCode(source) : type === 'number' ? style.code(look.seen) : 0);
     // Excel puts numbers and dates at one side and texts at the other by itself.
     const usual = type === 'number' ? 'end' : type === 'boolean' ? 'center' : type === 'date' ? '' : 'start';
-    look.cell = styles.add({ format, side: column.align === usual && !rightToLeft ? undefined : side(column), wrap: !!column.source.wrap });
+    look.plain = { format, side: column.align === usual && !rightToLeft ? undefined : side(column), wrap: !!column.source.wrap };
+    look.cell = styles.add(look.plain);
     look.title = styles.add({ format: () => 0, strong: 'title', side: side(column) });
     const sum = source.total;
-    look.total = styles.add({
-      strong: 'total', side: side(column),
+    const added = {
+      side: side(column),
       format: sum === 'count' || typeof sum === 'function' ? () => (sum === 'count' ? 3 : 0) : sum === 'average' && !own && type === 'number' ? () => style.code(Math.max(look.seen, Math.min(2, style.most))) : format,
-    });
+    };
+    look.total = styles.add({ ...added, strong: 'total' });
+    look.group = groups.length ? styles.add({ ...added, strong: 'group' }) : 0;
     return look;
   });
   looks.forEach((look, at) => (look.letters = letters(at)));
 
+  // Each color and each depth once.
+  const special = new Map<string, number>();
+  const lookOf = (at: number, row: Row, depth: number): number => {
+    const whole = painters?.row?.(row)?.style;
+    const own = painters?.cell(columns[at].source.id)?.(row)?.style;
+    if (!whole && !own && !depth) return looks[at].cell;
+    const { backgroundColor: fill, color, fontWeight } = { ...whole, ...own };
+    const key = `${at}/${depth}/${fill}/${color}/${fontWeight}`;
+    let look = special.get(key);
+    if (look === undefined) special.set(key, (look = fill || color || fontWeight || depth ? styles.add({ ...looks[at].plain, ...(depth && { side: looks[at].plain.side ?? begin, indent: depth }), fill, color, bold: !!fontWeight }) : looks[at].cell));
+    return look;
+  };
+
   const cell = (at: number, line: number, look: number, value: ReturnType<typeof valueOf>, formula?: string): string => {
     const start = `<c r="${looks[at].letters}${line}" s="${look}"`;
-    const f = formula ? `<f>${formula}</f>` : '';
-    if (value === null || value === '') return f ? `${start}>${f}</c>` : '';
+    const f = formula ? `<f>${xml(formula)}</f>` : '';
+    if (value === null || value === '') return f ? `${start}>${f}</c>` : look === looks[at].cell ? '' : `${start}/>`;
+    if (typeof value === 'string' && f) return `${start} t="str">${f}<v>${xml(value)}</v></c>`;
     if (typeof value === 'number') return `${start}>${f}<v>${value}</v></c>`;
     if (typeof value === 'boolean') return `${start} t="b">${f}<v>${value ? 1 : 0}</v></c>`;
     if (typeof value === 'string') return `${start} t="s"><v>${text(value.length > LONGEST ? value.slice(0, LONGEST) : value)}</v></c>`;
@@ -191,18 +277,44 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
   };
 
   const end = letters(columns.length - 1);
-  const last = rows.length + 1;
+  const last = rows.length + groups.length + 1;
+  /** How many titles of groups come before a row that is written. */
+  const titlesTo = (row: number) => {
+    let low = 0;
+    let high = groups.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (groups[middle].from <= row) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const lineOf = (row: number) => row + 2 + titlesTo(row);
+  const deepest = Math.min(DEEPEST, groups.length ? groups.reduce((most, { depth }) => Math.max(most, depth + 1), 0) : (depths ?? []).reduce((most, depth) => Math.max(most, depth), 0));
   const pinned = columns.findIndex(({ pinned: is }) => !is);
   const still = pinned < 0 ? 0 : pinned;
   const title = sheetName(sheet);
   const inFormula = xml(`'${title.replace(/'/g, "''")}'`);
 
   // The totals first, to know whether there is such a row.
-  const shown = columns.map(({ source, total }) => {
+  const totalsOf = (some: readonly Row[], given: (column: FileColumn<Row>) => string | undefined) => columns.map((column) => {
     if (!totals) return null;
-    const value = rows.length ? totalValue(source, rows) : null;
-    return value === null || value === undefined ? total ?? null : value;
+    const value = some.length ? totalValue(column.source, some) : null;
+    return value === null || value === undefined ? given(column) ?? null : value;
   });
+  const shown = totalsOf(rows, ({ total }) => total);
+  /** Totals of some lines, as formulas where Excel has one. */
+  const totalCells = (line: number, values: ReturnType<typeof totalsOf>, look: 'total' | 'group', from: number, to: number, first: (value: ReturnType<typeof valueOf>) => string) =>
+    columns.map(({ source: { total, type } }, at) => {
+      let value: ReturnType<typeof valueOf> = values[at];
+      if (look === 'group' && !at) return first(value);
+      const counts = typeof total === 'string' && value !== null && value !== '' && (total === 'count' || type === 'number' || type === 'date');
+      const kind = SUBTOTALS[total as keyof typeof SUBTOTALS] - (deepest ? 100 : 0);
+      const formula = counts ? `SUBTOTAL(${kind},${looks[at].letters}${from}:${looks[at].letters}${to})` : undefined;
+      if (type === 'date' && typeof total === 'string' && total !== 'count' && typeof value === 'number') value = new Date(value);
+      if (value === null && !at) return first(value);
+      return cell(at, line, looks[at][look], value, formula);
+    }).join('');
   const sums = shown.some((value) => value !== null && value !== '');
 
   const zip = new ZipWriter();
@@ -216,14 +328,33 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
   zip.begin('xl/worksheets/sheet1.xml');
   const corner = `${letters(still)}2`;
   const pane = still ? 'bottomRight' : 'bottomLeft';
-  zip.write(`${HEAD}<worksheet xmlns="${MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${end}${last + (sums ? 1 : 0)}"/><sheetViews><sheetView${rightToLeft ? ' rightToLeft="1"' : ''} tabSelected="1" workbookViewId="0"><pane${still ? ` xSplit="${still}"` : ''} ySplit="1" topLeftCell="${corner}" activePane="${pane}" state="frozen"/><selection pane="${pane}" activeCell="${corner}" sqref="${corner}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${
+  zip.write(`${HEAD}<worksheet xmlns="${MAIN}"><sheetPr>${deepest ? '<outlinePr summaryBelow="0"/>' : ''}<pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${end}${last + (sums ? 1 : 0)}"/><sheetViews><sheetView${rightToLeft ? ' rightToLeft="1"' : ''} tabSelected="1" workbookViewId="0"><pane${still ? ` xSplit="${still}"` : ''} ySplit="1" topLeftCell="${corner}" activePane="${pane}" state="frozen"/><selection pane="${pane}" activeCell="${corner}" sqref="${corner}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"${deepest ? ` outlineLevelRow="${deepest}"` : ''}/><cols>${
     columns.map(({ width }, at) => `<col min="${at + 1}" max="${at + 1}" width="${Math.max(4, Math.min(255, Math.round((width / 7) * 100) / 100))}" customWidth="1"/>`).join('')
   }</cols><sheetData>`);
   zip.write(`<row r="1">${columns.map((column, at) => cell(at, 1, looks[at].title, column.title)).join('')}</row>`);
   let part = '';
+  const titleLooks: number[] = [];
+  let next = 0;
   for (let index = 0; index < rows.length; index++) {
-    const line = index + 2;
-    part += `<row r="${line}">`;
+    for (; next < groups.length && groups[next].from === index; next++) {
+      const { text: name, depth, from, end: until, total } = groups[next];
+      const line = from + 2 + next;
+      const [first, to] = [lineOf(from), lineOf(until - 1)];
+      const some = rows.slice(from, until);
+      part += `<row r="${line}"${depth ? ` outlineLevel="${Math.min(DEEPEST, depth)}"` : ''}>${totalCells(line, totalsOf(some, ({ source }) => total(source.id) || undefined), 'group', line + 1, to, () => {
+        const short = name.length > 200 ? `${name.slice(0, 200)}…` : name;
+        const quoted = short.replace(/"/g, '""');
+        // The number follows a filter, counted where no cell is empty. Excel leaves cells with SUBTOTAL out of other totals, so this one is in every title.
+        const full = columns.findIndex((column) => some.every((row) => { const value = valueOf(column, row); return value !== null && value !== ''; }));
+        const area = (at: number) => `${looks[at].letters}${first}:${looks[at].letters}${to}`;
+        const formula = full < 0 ? `"${quoted} (${some.length})"&LEFT(SUBTOTAL(3,${area(0)}),0)` : `"${quoted} ("&SUBTOTAL(3,${area(full)})&")"`;
+        titleLooks[depth] ??= styles.add({ format: () => 0, strong: 'group', side: begin, indent: Math.min(15, depth) });
+        return cell(0, line, titleLooks[depth], `${short} (${some.length})`, formula);
+      })}</row>`;
+    }
+    const line = lineOf(index);
+    const level = groups.length ? deepest : Math.min(DEEPEST, depths?.[index] ?? 0);
+    part += `<row r="${line}"${level ? ` outlineLevel="${level}"` : ''}>`;
     for (let at = 0; at < columns.length; at++) {
       const look = looks[at];
       const value = valueOf(columns[at], rows[index]);
@@ -231,7 +362,7 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
         const decimals = (String(+(look.style.percent ? value * 100 : value).toFixed(look.style.most)).split('.')[1] ?? '').length;
         if (decimals > look.seen) look.seen = decimals;
       }
-      part += cell(at, line, look.cell, value);
+      part += cell(at, line, painters || depths ? lookOf(at, rows[index], at ? 0 : Math.min(15, depths?.[index] ?? 0)) : look.cell, value);
     }
     part += '</row>';
     if (part.length > 16384) {
@@ -242,17 +373,9 @@ function* write<Row>({ columns, rows, locale, labels }: Table<Row>, { name, shee
   }
   if (sums) {
     const line = last + 1;
-    part += `<row r="${line}">`;
-    columns.forEach(({ source: { total, type } }, at) => {
-      let value: ReturnType<typeof valueOf> = shown[at];
-      const counts = typeof total === 'string' && value !== null && (total === 'count' || type === 'number' || type === 'date');
-      const formula = counts ? `SUBTOTAL(${SUBTOTALS[total as keyof typeof SUBTOTALS]},${looks[at].letters}2:${looks[at].letters}${last})` : undefined;
-      if (type === 'date' && typeof total === 'string' && total !== 'count' && typeof value === 'number') value = new Date(value);
-      part += cell(at, line, looks[at].total, value === null && !at ? labels.total : value, formula);
-    });
-    part += '</row>';
+    part += `<row r="${line}">${totalCells(line, shown, 'total', 2, last, () => cell(0, line, looks[0].total, labels.total))}</row>`;
   }
-  zip.write(`${part}</sheetData>${filter ? `<autoFilter ref="A1:${end}${last}"/>` : ''}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>`);
+  zip.write(`${part}</sheetData>${filter ? `<autoFilter ref="A1:${end}${last}"/>` : ''}${merged ? mergesOf(columns, rows, lineOf) : ''}${barsOf(bars, columns, areasOf(groups, rows.length, lineOf))}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>`);
   yield 0.9;
 
   zip.begin('xl/sharedStrings.xml');
