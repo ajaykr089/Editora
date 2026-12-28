@@ -1,6 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { FlatList, View } from 'react-native';
-import { useTheme } from '@editora/react-native-ui';
+import { useTheme, useToastOffset } from '@editora/react-native-ui';
+import { useIsFocused } from 'expo-router';
+import { useState } from 'react';
 import { KeyboardPage } from './KeyboardPage';
 
 interface ChatPageProps<Message> {
@@ -8,11 +10,15 @@ interface ChatPageProps<Message> {
   messages: Message[];
   render: (message: Message) => ReactElement;
   empty?: ReactNode;
+  /** The height of what is under the message box, such as tabs. */
+  below?: number;
   /** The message box. */
   children: ReactNode;
 }
 
-export function ChatPage<Message extends { id: string }>({ messages, render, empty, children }: ChatPageProps<Message>) {
+export function ChatPage<Message extends { id: string }>({ messages, render, empty, below = 0, children }: ChatPageProps<Message>) {
+  const [height, setHeight] = useState(0);
+  useToastOffset(useIsFocused() ? height + below : undefined);
   return (
     <KeyboardPage>
       {messages.length ? (
@@ -27,7 +33,7 @@ export function ChatPage<Message extends { id: string }>({ messages, render, emp
       ) : (
         <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>{empty}</View>
       )}
-      {children}
+      <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>{children}</View>
     </KeyboardPage>
   );
 }

@@ -19,7 +19,7 @@ import { PEOPLE } from '@/data/people';
 import { takePhotos, type PhotoSource } from '@/photos';
 
 const photos = async (source: PhotoSource) =>
-  (await takePhotos(source, true))?.map(({ uri, fileName, mimeType, fileSize }): PickedFile => ({ uri, name: fileName ?? undefined, type: mimeType, size: fileSize }));
+  (await takePhotos(source, { multiple: true }))?.map(({ uri, fileName, mimeType, fileSize }): PickedFile => ({ uri, name: fileName ?? undefined, type: mimeType, size: fileSize }));
 const document = async (): Promise<PickedFile | null> => {
   const { result } = await File.pickFileAsync({});
   return result ? { uri: result.uri, name: result.name, type: result.type, size: result.size ?? undefined } : null;
@@ -51,6 +51,8 @@ export default function ChatScreen() {
   return (
     <ChatPage
       messages={messages}
+      // The message box has the room for the home indicator in it.
+      below={-bottom}
       empty={<Text tone="muted" style={{ textAlign: 'center' }}>Nothing written yet. The office reads this chat.</Text>}
       render={(message) => (
         <Bubble mine={message.mine}>

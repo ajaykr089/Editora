@@ -4,7 +4,7 @@ import { useDraft } from '@editora/react-native-drafts';
 import { CameraIcon } from '@editora/react-native-icons/icons/camera';
 import { ImageIcon } from '@editora/react-native-icons/icons/image';
 import { SparklesIcon } from '@editora/react-native-icons/icons/sparkles';
-import { Alert, Button, IconButton, Menu, useEditoraProps, useTheme, useToast } from '@editora/react-native-ui';
+import { Alert, Button, IconButton, Menu, useEditoraProps, useToastOffset, useTheme, useToast } from '@editora/react-native-ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -33,6 +33,8 @@ function Writer({ id }: { id: string }) {
   // What was saved when the screen opened. The text itself lives in the editor.
   const [{ html: saved }] = useState(() => getReport(id));
   const [saving, setSaving] = useState(false);
+  const [toolbar, setToolbar] = useState(0);
+  useToastOffset(toolbar);
   const [choosing, setChoosing] = useState(false);
   /** What the AI is asked to correct. */
   const [reviewed, setReviewed] = useState<string | null>(null);
@@ -52,7 +54,7 @@ function Writer({ id }: { id: string }) {
           answer.current = resolve;
           setChoosing(true);
         });
-        return source && takePhotos(source, multiple);
+        return source && takePhotos(source, { multiple, embedded: true });
       },
     },
     mentions: { items: PEOPLE },
@@ -74,16 +76,17 @@ function Writer({ id }: { id: string }) {
   };
 
   const correct = async () => {
-    const html = await editor.getHTML();
+    // Fails when the editor has not started yet, on a very slow phone.
+    const html = await editor.getHTML().catch(() => null);
     if (html) setReviewed(html);
-    else toast.show({ message: 'Write something first', tone: 'info' });
+    else toast.show(html === null ? { message: 'The editor is not ready yet. Try again.', tone: 'warning' } : { message: 'Write something first', tone: 'info' });
   };
   const apply = async (html: string) => {
     const from = reviewed!;
     setReviewed(null);
     // As one step for Undo, and not over something that was written since.
-    if (await editor.replaceHTML(html, { from })) toast.show({ message: 'The text is corrected', tone: 'success', action: { label: 'Undo', onPress: () => editor.run('undo') } });
-    else toast.show({ message: 'The text has changed meanwhile, so it was left as it is', tone: 'warning' });
+    if (await editor.replaceHTML(html, { from }).catch(() => false)) toast.show({ message: 'The text is corrected', tone: 'success', action: { label: 'Undo', onPress: () => editor.run('undo') } });
+    else toast.show({ message: 'The changes were not taken over, because the text is another one now', tone: 'warning' });
   };
 
   return (
@@ -132,7 +135,9 @@ function Writer({ id }: { id: string }) {
         {...looks.aiReview}
       />
       <EditoraView editor={editor} accessibilityLabel="Report" />
-      <EditoraToolbar editor={editor} />
+      <View onLayout={({ nativeEvent }) => setToolbar(nativeEvent.layout.height)}>
+        <EditoraToolbar editor={editor} />
+      </View>
       <View style={{ height: insets.bottom, backgroundColor: colors.surface }} />
     </KeyboardPage>
   );

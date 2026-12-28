@@ -44,6 +44,7 @@ export default function AssistantScreen() {
   return (
     <ChatPage
       messages={messages}
+      below={49}
       empty={
         <View style={{ gap: 12, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
           <Heading level={2} style={{ textAlign: 'center' }}>What do you need?</Heading>

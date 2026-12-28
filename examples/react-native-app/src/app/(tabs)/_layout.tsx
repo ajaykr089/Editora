@@ -2,9 +2,12 @@ import { BriefcaseIcon } from '@editora/react-native-icons/icons/briefcase';
 import { HomeIcon } from '@editora/react-native-icons/icons/home';
 import { SparklesIcon } from '@editora/react-native-icons/icons/sparkles';
 import { SettingsIcon } from '@editora/react-native-icons/icons/settings';
+import { useToastOffset } from '@editora/react-native-ui';
 import { Tabs } from 'expo-router';
 
 export default function TabsLayout() {
+  // The height of the tabs.
+  useToastOffset(49);
   return (
     <Tabs screenOptions={{ tabBarHideOnKeyboard: true }}>
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: ({ color, focused }) => <HomeIcon color={color} variant={focused ? 'solid' : 'outline'} /> }} />
