@@ -5,9 +5,10 @@
  * of. Pagination then only has to stack them.
  */
 
-import { inlineText, type Align, type Block, type CodeNode, type ImageNode, type Inline, type ListNode } from './ast.js';
+import { inlineText, type Align, type Block, type BlockLayout, type CodeNode, type ImageNode, type Inline, type ListNode, type ListNumbering, type TextNode } from './ast.js';
 import { firstDirection } from './bidi.js';
 import type { FontSet } from './fonts.js';
+import type { Note } from './notes.js';
 import type { Canvas } from './render.js';
 import type { Report } from './report.js';
 import type { StructElem, StructType } from './structure.js';
@@ -28,6 +29,11 @@ export interface LineBox {
   keepWithNext: boolean;
   frames: Frame[];
   draw(canvas: Canvas, top: number): void;
+  /** Width of its text (tables of contents put dots after it). */
+  inlineWidth?: number;
+  /** Names that links in the document go to, and footnotes whose numbers are on this line. */
+  anchors?: string[];
+  notes?: Note[];
   /** Table rows: the header rows to repeat above this row when it starts a page. */
   header?: LineBox[];
 }
@@ -60,6 +66,8 @@ export interface LayoutEnv extends InlineEnv {
   settings: LayoutSettings;
   /** Headings in document order, with the anchor id links and bookmarks use. */
   headings: Heading[];
+  /** The number of the page a link inside the document goes to, once the pages are known; left out: no numbers in a table of contents. */
+  pageNumber?: (href: string) => number | undefined;
   /** Called between the blocks of the document. */
   pause?: () => void | Promise<void>;
 }
@@ -92,6 +100,8 @@ export interface Ctx {
   listDepth: number;
   /** What this is in runs right to left. */
   rtl: boolean;
+  /** In a table of contents. */
+  contents?: boolean;
 }
 
 /** All text of some blocks, for telling their direction. */
@@ -138,7 +148,11 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       // A paragraph holding only an image is a block image (formats disagree on which they write).
       if (block.children.length === 1 && block.children[0].type === 'image') return blockImage(block.align && !block.children[0].align ? { ...block.children[0], align: block.align } : block.children[0], ctx, env);
       // No space before: a paragraph right after a heading sits close to it, as the heading's own space says.
-      return anchored([block.id], textBlock(block.children, ctx.parent.child('P'), { size: fontSize, bold: ctx.bold }, ctx, env, 0, ctx.paragraphGap, false, block.align));
+      if (ctx.contents && env.pageNumber) {
+        const entry = contentsEntry(block.children, ctx, env);
+        if (entry) return anchored([block.id], entry);
+      }
+      return anchored([block.id], textBlock(block.children, ctx.parent.child('P'), { size: fontSize, bold: ctx.bold }, ctx, env, 0, ctx.paragraphGap, false, block.align, block));
     case 'heading': {
       const size = fontSize * HEADING_SCALE[block.level - 1];
       const elem = ctx.parent.child(`H${block.level}` as StructType);
@@ -148,7 +162,7 @@ function layoutBlock(block: Block, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       let id = base;
       for (let count = 1; env.headings.some((heading) => heading.id === id); count += 1) id = `${base}-${count}`;
       env.headings.push({ id, level: block.level, title });
-      const flow = textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true, block.align);
+      const flow = textBlock(block.children, elem, { size, bold: true }, ctx, env, size * 0.85, size * 0.4, true, block.align, block);
       return anchored([id, block.id], flow);
     }
     case 'blockquote':
@@ -188,15 +202,22 @@ function textBlock(
   gapAfter: number,
   keepAll: boolean,
   given?: Align,
+  layout: BlockLayout = {},
 ): FlowItem[] {
   const rtl = runsRtl(inlineText(inlines), ctx, env);
   const align = given ?? (rtl ? 'right' : 'left');
-  const limits = { width: ctx.width, height: env.settings.pageHeight * 0.9 };
-  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner, rtl }, env, limits);
-  const lines = breakLines(items, ctx.width, env.fonts, false, align === 'justify', rtl);
+  // Indents leave a few words' room, however deep they are.
+  const indent = Math.max(0, Math.min(layout.indent ?? 0, ctx.width - font.size * 6));
+  const width = ctx.width - indent;
+  const start = rtl ? ctx.x : ctx.x + indent;
+  const firstLine = align === 'center' ? 0 : Math.max(-indent, Math.min(layout.firstLine ?? 0, width - font.size * 6));
+  const lineHeight = layout.lineHeight ?? env.settings.lineHeight;
+  const limits = { width, height: env.settings.pageHeight * 0.9 };
+  const items = inlineItems(inlines, { size: font.size, bold: font.bold, color: ctx.color, owner, rtl, whole: keepAll }, env, limits);
+  const lines = breakLines(items, width, env.fonts, false, align === 'justify', rtl, firstLine);
   const boxes = lines.map((line, index): LineBox => {
     const size = Math.max(font.size, ...line.fragments.map((fragment) => fragment.style.lineSize));
-    let height = size * env.settings.lineHeight;
+    let height = size * lineHeight;
     let baseline = baselineIn(height, size, env);
     // Images sit on the baseline; a tall one makes room above it.
     const image = Math.max(0, ...line.fragments.map((fragment) => fragment.image?.height ?? 0));
@@ -205,7 +226,9 @@ function textBlock(
       baseline = image;
     }
     const keep = keepAll || keepLine(index, lines.length);
-    return textLine(line, ctx.x + indentFor(align === 'justify' && rtl ? 'right' : align, ctx.width - line.width), height, baseline, keep, ctx.frames);
+    const first = index === 0 ? firstLine : 0;
+    const x = start + (rtl ? 0 : first) + indentFor(align === 'justify' && rtl ? 'right' : align, width - first - line.width);
+    return textLine(line, x, height, baseline, keep, ctx.frames);
   });
   return [{ kind: 'gap', size: gapBefore }, ...boxes, { kind: 'gap', size: gapAfter }];
 }
@@ -225,6 +248,7 @@ function anchored(ids: Array<string | undefined>, flow: FlowItem[]): FlowItem[] 
   const copy = flow.slice();
   copy[first] = {
     ...line,
+    anchors: [...names, ...(line.anchors ?? [])],
     draw(canvas, top) {
       for (const id of names) canvas.anchor(id, top);
       line.draw(canvas, top);
@@ -239,7 +263,10 @@ export function keepLine(index: number, count: number): boolean {
 }
 
 function textLine(line: Line, x: number, height: number, baseline: number, keepWithNext: boolean, frames: Frame[], offset = 0): LineBox {
+  const notes = line.fragments.flatMap((fragment) => fragment.style.note ?? []);
   return {
+    ...(notes.length ? { notes } : {}),
+    inlineWidth: line.width,
     kind: 'line',
     height,
     baseline: offset + baseline,
@@ -344,29 +371,39 @@ type Marker = (canvas: Canvas, edge: number, baseline: number) => void;
 function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   const { fontSize } = env.settings;
   const face = env.fonts.face({});
-  const start = node.start ?? 1;
-  const labels = node.items.map((_, index) => `${start + index}.`);
+  // Footnotes at the bottom of their pages are not in the list at the end.
+  if (node.role === 'footnotes' && env.notes && node.items.some((item) => env.notes!.moved(item))) {
+    const kept = node.items.map((item, index) => ({ item, index })).filter(({ item }) => !env.notes!.moved(item));
+    return kept.flatMap(({ item, index }) => list({ ...node, role: undefined, start: (node.start ?? 1) + index, items: [item] }, ctx, env));
+  }
+  const contents = ctx.contents || node.role === 'contents';
+  const labels = node.items.map((_, index) => `${itemLabel(node, index)}.`);
   const labelWidth = node.ordered ? Math.max(...labels.map((label) => (face.width(label) * fontSize) / 1000)) : 0;
   const gap = fontSize * 0.5;
-  const gutter = Math.max(fontSize * 1.6, labelWidth + gap * 1.5);
+  // The entries of a table of contents have no bullets, and only those under another entry are indented.
+  const gutter = contents && !node.ordered ? (ctx.contents ? fontSize * 1.6 : 0) : Math.max(fontSize * 1.6, labelWidth + gap * 1.5);
   const task = node.items.some((item) => item.checked !== undefined);
   const rtl = runsRtl([node], ctx, env);
   // The gutter is on the side the text starts from.
   const outward = rtl ? 1 : -1;
-  const elem = ctx.parent.child('L', { listNumbering: node.ordered ? 'Decimal' : task ? 'None' : (['Disc', 'Circle', 'Square'] as const)[ctx.listDepth % 3] });
+  const elem = contents ? ctx.parent.child('TOC') : ctx.parent.child('L', { listNumbering: node.ordered ? NUMBERING[node.numbering ?? 'decimal'] : task ? 'None' : (['Disc', 'Circle', 'Square'] as const)[ctx.listDepth % 3] });
   const out: FlowItem[] = [{ kind: 'gap', size: ctx.paragraphGap }];
 
   node.items.forEach((item, index) => {
-    const li = elem.child('LI');
+    const li = elem.child(contents ? 'TOCI' : 'LI');
     const task = item.checked !== undefined;
     const actualText = task ? (item.checked ? '\u2611' : '\u2610') : node.ordered ? undefined : '\u2022';
     const lbl = li.child('Lbl', actualText ? { actualText } : {});
-    const body = li.child('LBody');
-    const inner: Ctx = { ...ctx, rtl, x: rtl ? ctx.x : ctx.x + gutter, width: ctx.width - gutter, parent: body, paragraphGap: fontSize * 0.25, listDepth: ctx.listDepth + 1 };
+    const body = contents ? li : li.child('LBody');
+    const inner: Ctx = { ...ctx, rtl, x: rtl ? ctx.x : ctx.x + gutter, width: ctx.width - gutter, parent: body, paragraphGap: fontSize * 0.25, listDepth: ctx.listDepth + 1, ...(contents ? { contents } : {}) };
     let flow = layoutBlocks(item.children, inner, env);
     if (!flow.some((entry) => entry.kind === 'line')) {
       const height = fontSize * env.settings.lineHeight;
       flow = [textLine({ fragments: [], width: 0 }, inner.x, height, baselineIn(height, fontSize, env), false, ctx.frames)];
+    }
+    if (contents && !node.ordered) {
+      out.push(...flow, { kind: 'gap', size: fontSize * 0.25 });
+      return;
     }
     const marker: Marker = task
       ? (canvas, edge, baseline) => drawCheckbox(canvas, edge + outward * fontSize * 0.75, baseline, fontSize, item.checked!)
@@ -395,6 +432,108 @@ function list(node: ListNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
   });
   out.push({ kind: 'gap', size: ctx.paragraphGap });
   return out;
+}
+
+const NUMBERING = { decimal: 'Decimal', 'lower-alpha': 'LowerAlpha', 'upper-alpha': 'UpperAlpha', 'lower-roman': 'LowerRoman', 'upper-roman': 'UpperRoman' } as const;
+const ROMAN: Array<[number, string]> = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+
+function numeral(value: number, numbering: ListNumbering | undefined): string {
+  // Neither letters nor roman numerals have a zero or minus; browsers write those as numbers too.
+  if (!numbering || value < 1 || (numbering.endsWith('roman') && value > 3999)) return String(value);
+  let out = '';
+  let rest = value;
+  if (numbering.endsWith('roman')) {
+    for (const [size, digits] of ROMAN) for (; rest >= size; rest -= size) out += digits;
+  } else for (; rest > 0; rest = Math.floor((rest - 1) / 26)) out = String.fromCharCode(97 + ((rest - 1) % 26)) + out;
+  return numbering.startsWith('upper') ? out.toUpperCase() : out;
+}
+
+/** What stands before an item: 3, c or iii. */
+export function itemLabel(node: ListNode, index: number): string {
+  return numeral((node.start ?? 1) + index, node.numbering);
+}
+
+/** An entry of a table of contents: its link, a line of dots, and the number of the page it goes to. */
+function contentsEntry(children: Inline[], ctx: Ctx, env: LayoutEnv): FlowItem[] | undefined {
+  const href = children.find((node): node is TextNode => node.type === 'text' && !!node.link?.href.startsWith('#'))?.link!.href;
+  if (!href) return undefined;
+  const { fontSize } = env.settings;
+  const face = env.fonts.face({});
+  const width = (text: string) => (face.width(text) * fontSize) / 1000;
+  const room = width('0000') + fontSize * 0.5;
+  const rtl = runsRtl(inlineText(children), ctx, env);
+  const owner = ctx.parent.child('P');
+  // The number is always on the outer edge, and entries never run into it.
+  const inner: Ctx = { ...ctx, x: rtl ? ctx.x + room : ctx.x, width: ctx.width - room };
+  const flow = textBlock(children, owner, { size: fontSize, bold: ctx.bold }, inner, env, 0, ctx.paragraphGap, false);
+  const at = flow.reduce((last, entry, index) => (entry.kind === 'line' ? index : last), -1);
+  if (at < 0) return undefined;
+  const last = flow[at] as LineBox;
+  const end = last.inlineWidth ?? 0;
+  flow[at] = {
+    ...last,
+    draw(canvas, top) {
+      last.draw(canvas, top);
+      const number = env.pageNumber!(href);
+      if (number === undefined) return;
+      const text = String(number);
+      const x = rtl ? ctx.x : ctx.x + ctx.width - width(text);
+      const y = top + last.baseline;
+      const from = rtl ? ctx.x + width(text) + fontSize * 0.4 : ctx.x + end + fontSize * 0.4;
+      const to = rtl ? ctx.x + ctx.width - end - fontSize * 0.4 : x - fontSize * 0.4;
+      if (to - from > fontSize) canvas.artifact(() => canvas.dots(from, to, y - fontSize * 0.05, fontSize * 0.09, fontSize * 0.45, COLORS.muted));
+      const style: RunStyle = { font: {}, size: fontSize, rise: 0, lineSize: fontSize, color: ctx.color, owner };
+      const items: Parameters<typeof pushText>[0] = [];
+      // The space keeps the number apart from the entry when the text is copied or read out.
+      pushText(items, ` ${text}`, style, env.fonts, false);
+      const [line] = breakLines(items, Infinity, env.fonts, true);
+      const space = line.width - width(text);
+      canvas.tag(owner, undefined, () => canvas.text(line.fragments.map((fragment) => ({ ...fragment, x: x - space + fragment.x, y }))));
+    },
+  };
+  return flow;
+}
+
+/** A footnote for the bottom of the page: smaller text, with its number in front. */
+export function layoutNote(id: string, label: string, children: Block[], owner: StructElem, x: number, width: number, env: LayoutEnv, key: string): Note {
+  const fontSize = env.settings.fontSize * 0.82;
+  // Numbers in a note that go to other notes are links only.
+  const small: LayoutEnv = { ...env, notes: undefined, settings: { ...env.settings, fontSize } };
+  const elem = owner.child('Note', { id: key });
+  const lbl = elem.child('Lbl');
+  const face = env.fonts.face({});
+  const labelSize = fontSize * 0.8;
+  const labelWidth = (face.width(label) * labelSize) / 1000;
+  const gutter = Math.max(fontSize * 1.1, labelWidth + fontSize * 0.4);
+  const rtl = runsRtl(children, { rtl: env.settings.rtl }, env);
+  const ctx: Ctx = { x: rtl ? x : x + gutter, width: width - gutter, parent: elem, color: COLORS.text, paragraphGap: fontSize * 0.3, frames: [], listDepth: 0, rtl };
+  // The first paragraph carries the name already.
+  const flow = layoutBlocks(children, ctx, small);
+  const lines: Note['lines'] = [];
+  let gap = 0;
+  for (const entry of flow) {
+    if (entry.kind === 'gap') gap = Math.max(gap, entry.size);
+    else if (entry.kind === 'line') {
+      lines.push({ line: entry, gap: lines.length ? gap : fontSize * 0.3 });
+      gap = 0;
+    }
+  }
+  if (lines.length) {
+    const { line } = lines[0];
+    lines[0].line = {
+      ...line,
+      draw(canvas, top) {
+        const style: RunStyle = { font: {}, size: labelSize, rise: fontSize * 0.3, lineSize: fontSize, color: COLORS.text, owner: lbl };
+        const items: Parameters<typeof pushText>[0] = [];
+        pushText(items, label, style, env.fonts, false);
+        const [text] = breakLines(items, Infinity, env.fonts);
+        const left = rtl ? x + width - text.width : x;
+        canvas.tag(lbl, undefined, () => canvas.text(text.fragments.map((fragment) => ({ ...fragment, x: left + fragment.x, y: top + line.baseline - style.rise }))));
+        line.draw(canvas, top);
+      },
+    };
+  }
+  return { id, lines };
 }
 
 /** Disc, circle, then square for deeper levels, as browsers draw them. */

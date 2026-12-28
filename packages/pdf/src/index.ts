@@ -34,6 +34,7 @@ export async function writePdf(doc: Doc, options: PdfOptions = {}): Promise<PdfW
 export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast.js';
 export type { FontFamilyFiles, FontOptions, MissingText, StandardFamily } from './fonts.js';
 export type { HarfBuzz, ShaperSource } from './shape.js';
+export type { Hyphenation, HyphenationPatterns } from './hyphenate.js';
 export type { FontSource } from './embedded.js';
 export { fontCovers } from './embedded.js';
 export { PdfFontError } from './sfnt.js';

@@ -8,6 +8,7 @@ import type { ImageNode, Inline, Link, Mark, TextStyle } from './ast.js';
 import { firstDirection, hasRtl, levels, visualOrder } from './bidi.js';
 import type { FontSet, FontStyle, Segment } from './fonts.js';
 import type { PdfImage } from './image.js';
+import type { Note, Notes } from './notes.js';
 import type { Cluster } from './shape.js';
 import type { StructElem } from './structure.js';
 
@@ -28,6 +29,8 @@ export interface RunStyle {
   uri?: string;
   /** The structure element the text belongs to. */
   owner: StructElem;
+  /** The footnote this number stands for, which goes to the bottom of its page. */
+  note?: Note;
 }
 
 export interface MeasuredSegment extends Segment {
@@ -70,6 +73,8 @@ interface Glue {
 interface Penalty {
   kind: 'penalty';
   hyphen?: RunStyle;
+  /** Found by the hyphenation patterns, not in the text. */
+  found?: boolean;
 }
 
 interface Newline {
@@ -114,6 +119,10 @@ export interface InlineEnv {
   image(src: string): PdfImage | undefined;
   /** Called for images that could not be drawn (their alt text is written instead). */
   onMissingImage(src: string): void;
+  /** Footnotes that go to the bottom of the page. */
+  notes?: Notes;
+  /** The pieces a word may be broken into. */
+  hyphenate?: (word: string) => string[];
 }
 
 /** Largest size an image may be drawn at: the line width, and the page height. */
@@ -145,6 +154,8 @@ export interface BaseStyle {
   bold?: boolean;
   italic?: boolean;
   owner: StructElem;
+  /** Long words are not hyphenated here (headings). */
+  whole?: boolean;
   /** The paragraph runs right to left. Left out: as its first letter does. */
   rtl?: boolean;
 }
@@ -318,7 +329,10 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
       if (code?.parent !== parent) code = { parent, elem: parent.child('Code') };
       owner = code.elem;
     } else code = undefined;
-    pushText(items, node.text, styleFor(node.marks, base, owner, link?.uri, !!link, node.style, env.fonts), env.fonts, false);
+    const style = styleFor(node.marks, base, owner, link?.uri, !!link, node.style, env.fonts);
+    const note = env.notes?.take(node.link, base.owner);
+    if (note) style.note = note;
+    pushText(items, node.text, style, env.fonts, false, base.whole || node.marks?.includes('code') ? undefined : env.hyphenate);
   }
   return directItems(items, env.fonts, base.rtl);
 }
@@ -327,14 +341,17 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
  * Text as items. `preserve` keeps every space and line break (code blocks);
  * otherwise whitespace collapses.
  */
-export function pushText(items: Item[], text: string, style: RunStyle, fonts: FontSet, preserve: boolean): void {
+export function pushText(items: Item[], text: string, style: RunStyle, fonts: FontSet, preserve: boolean, hyphenate?: (word: string) => string[]): void {
   const source = preserve ? text : text.replace(/[ \t\n\r\f]+/g, ' ');
   let word = '';
   const flush = () => {
     if (!word) return;
     wordPieces(word).forEach((piece, index) => {
       if (index) items.push({ kind: 'penalty' });
-      items.push(makeBox(piece, style, fonts));
+      (hyphenate?.(piece) ?? [piece]).forEach((part, at) => {
+        if (at) items.push({ kind: 'penalty', hyphen: style, found: true });
+        items.push(makeBox(part, style, fonts));
+      });
     });
     word = '';
   };
@@ -421,24 +438,37 @@ const EPSILON = 0.01;
  * Break items into lines of at most `maxWidth`. In `preserve` mode spaces at
  * the start of a line are kept (code indentation), except after a wrap.
  * `justify` widens the spaces of every line that was wrapped until it is full.
- * `rtl` says that the paragraph runs right to left.
+ * `rtl` says that the paragraph runs right to left. `firstLine` is what the first line is shorter (or, with a hanging
+ * indent, longer) by.
  */
-export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false, rtl = false): Line[] {
+export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, preserve = false, justify = false, rtl = false, firstLine = 0): Line[] {
   const items = source.slice();
   const lines: Line[] = [];
   let line: Array<{ item: Item; index: number }> = [];
   let width = 0;
   let breakAt = -1;
   let afterNewline = true;
+  /** Lines in a row that end in a hyphen the text does not have. */
+  let hyphens = 0;
+  const lineWidth = () => (lines.length ? maxWidth : maxWidth - firstLine);
+  const hyphenWidths = new Map<RunStyle, number>();
+  const hyphenWidth = (style: RunStyle) => {
+    if (!hyphenWidths.has(style)) hyphenWidths.set(style, makeBox('-', style, fonts).width);
+    return hyphenWidths.get(style)!;
+  };
 
-  const emit = (entries: Array<{ item: Item; index: number }>, wrapped: boolean, hyphen?: RunStyle) => {
+  const emit = (entries: Array<{ item: Item; index: number }>, wrapped: boolean, at?: Penalty) => {
+    const hyphen = at?.hyphen;
+    hyphens = at?.found ? hyphens + 1 : 0;
     const kept = entries.map((entry) => entry.item).filter((item): item is Box | Glue => item.kind === 'box' || item.kind === 'glue');
     while (kept.length && kept[kept.length - 1].kind === 'glue') kept.pop();
     if (hyphen) {
-      kept.push(makeBox('-', hyphen, fonts, rtl ? 1 : undefined));
+      const box = makeBox('-', hyphen, fonts, rtl ? 1 : undefined);
+      // A soft hyphen for whoever copies or listens to the text: the word goes on.
+      kept.push({ ...box, parts: box.parts.map((part) => ({ ...part, says: '\u00ad' })) });
     }
     const spaces = justify && wrapped ? kept.filter((item) => item.kind === 'glue').length : 0;
-    const spare = maxWidth - kept.reduce((total, item) => total + item.width, 0);
+    const spare = lineWidth() - kept.reduce((total, item) => total + item.width, 0);
     const stretch = spaces && spare > 0 ? spare / spaces : 0;
     lines.push(rtl || kept.some((item) => item.level) ? toMixedLine(kept, stretch) : toLine(kept, stretch));
   };
@@ -469,12 +499,13 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     if (item.kind === 'penalty') {
       if (line.length) {
         line.push({ item, index });
-        breakAt = line.length - 1;
+        // The hyphen must fit too, and no more than two lines in a row get one.
+        if (!item.hyphen || (width + hyphenWidth(item.hyphen) <= lineWidth() + EPSILON && !(item.found && hyphens >= 2))) breakAt = line.length - 1;
       }
       index += 1;
       continue;
     }
-    if (width + item.width <= maxWidth + EPSILON) {
+    if (width + item.width <= lineWidth() + EPSILON) {
       line.push({ item, index });
       width += item.width;
       index += 1;
@@ -482,7 +513,7 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     }
     if (breakAt >= 0) {
       const at = line[breakAt];
-      emit(line.slice(0, breakAt), true, at.item.kind === 'penalty' ? at.item.hyphen : undefined);
+      emit(line.slice(0, breakAt), true, at.item.kind === 'penalty' ? at.item : undefined);
       index = at.index + 1;
       line = [];
       width = 0;
@@ -500,8 +531,8 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
       continue;
     }
     // No place to break: cut the word between characters.
-    const [first, rest] = splitBox(item, maxWidth - width, fonts);
-    if (line.length && width + first.width > maxWidth + EPSILON) {
+    const [first, rest] = splitBox(item, lineWidth() - width, fonts);
+    if (line.length && width + first.width > lineWidth() + EPSILON) {
       emit(line, true);
     } else {
       emit([...line, { item: first, index }], true);
@@ -581,7 +612,7 @@ function mergeParts(a: MeasuredSegment[], b: MeasuredSegment[]): MeasuredSegment
   const out = a.slice();
   for (const part of b) {
     const last = out[out.length - 1];
-    if (last && last.face === part.face && !last.clusters && !part.clusters) out[out.length - 1] = { face: last.face, text: last.text + part.text, width: last.width + part.width };
+    if (last && last.face === part.face && !last.clusters && !part.clusters && !last.says && !part.says) out[out.length - 1] = { face: last.face, text: last.text + part.text, width: last.width + part.width };
     else out.push(part);
   }
   return out;

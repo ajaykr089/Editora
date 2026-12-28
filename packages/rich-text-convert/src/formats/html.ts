@@ -1,8 +1,9 @@
-import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type CommentRef, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
-import { cssOf, declarations, imageBox, parseAlign, parseColor, parseFont, parseSize, textStyleOf } from '../css';
+import { blockLayout, cleanStyle, normalizeInlines, paragraph, type Align, type Block, type BlockLayout, type CommentRef, type Doc, type ImageNode, type Inline, type Link, type ListNode, type ListNumbering, type Mark, type TableCellNode, type TextStyle } from '../ast';
+import { cssOf, declarations, imageBox, parseAlign, parseColor, parseFont, parseLineHeight, parseLength, parseSize, textStyleOf } from '../css';
 import { escapeAttr, escapeText, parseHtml, type HElement, type HNode } from '../html-parser';
 import { formulaIn, isDisplayFormula, readFormula } from '../mathml';
 import type { Report } from '../report';
+import { readSvg } from '../svg';
 
 const MARK_TAGS: Record<string, Mark> = {
   strong: 'bold', b: 'bold', em: 'italic', i: 'italic', cite: 'italic', u: 'underline', ins: 'underline',
@@ -13,6 +14,7 @@ const SKIP = new Set(['script', 'style', 'template', 'noscript', 'head', 'title'
 const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'hr', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'address', 'details', 'summary', 'body', 'html', '#root']);
 
 const isElement = (node: HNode): node is HElement => typeof node !== 'string';
+const hasClass = (element: HElement, name: string) => (element.attrs.class ?? '').split(/\s+/).includes(name);
 
 // Page breaks: Editora's page-break plugin writes `<div class="rte-page-break" data-type="page-break">`; Word, Google
 // Docs and print stylesheets use `page-break-before/after: always` (or the newer `break-before/after: page`).
@@ -51,6 +53,29 @@ function styleMarks(element: HElement): Mark[] {
 interface Inherited {
   style?: TextStyle;
   align?: Align;
+  indent?: number;
+  lineHeight?: number;
+  /** The first list in here is a table of contents, or the footnotes. */
+  role?: ListNode['role'];
+}
+
+/** What starts its own column: an indent outside of it is not one of its paragraphs. */
+const OWN_COLUMN = new Set(['li', 'ul', 'ol', 'blockquote', 'table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'caption', 'body', 'html']);
+
+function roleOf(element: HElement): ListNode['role'] {
+  const named = (...names: string[]) => names.some((name) => hasClass(element, name));
+  if (element.attrs['data-type'] === 'toc' || element.attrs.role === 'doc-toc' || named('rte-toc', 'toc', 'table-of-contents')) return 'contents';
+  if (element.attrs['data-type'] === 'footnotes' || element.attrs.role === 'doc-endnotes' || element.attrs['data-footnotes'] !== undefined || named('rte-footnotes', 'footnotes')) return 'footnotes';
+  return undefined;
+}
+
+const NUMBERING: Record<string, ListNumbering> = { a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman', 'lower-latin': 'lower-alpha', 'upper-latin': 'upper-alpha' };
+
+function numberingOf(element: HElement): ListNumbering | undefined {
+  const css = declarations(element.attrs.style);
+  const named = (css['list-style-type'] ?? css['list-style'] ?? '').match(/(lower|upper)-(alpha|latin|roman)/i)?.[0].toLowerCase();
+  if (named) return NUMBERING[named] ?? (named as ListNumbering);
+  return NUMBERING[element.attrs.type ?? ''];
 }
 
 function inherit(element: HElement, from: Inherited): Inherited {
@@ -59,7 +84,24 @@ function inherit(element: HElement, from: Inherited): Inherited {
   const own = textStyleOf(css);
   const style = cleanStyle({ ...from.style, ...own, background: undefined });
   const align = parseAlign(css['text-align'] ?? element.attrs.align) ?? (element.tag === 'center' ? 'center' : from.align);
-  return { ...(style ? { style } : {}), ...(align ? { align } : {}) };
+  const side = css['margin-inline-start'] ?? css['padding-inline-start'];
+  const column = OWN_COLUMN.has(element.tag);
+  const ownIndent = column ? 0 : side !== undefined ? parseLength(side) : ['left', 'right'].reduce((sum, edge) => {
+    // The indent button uses the side the text starts from; on the right that is right-to-left text.
+    if (edge === 'right' && element.attrs.dir !== 'rtl' && css.direction !== 'rtl') return sum;
+    if (edge === 'left' && css['margin-left'] === 'auto') return sum;
+    return sum + parseLength(css[`padding-${edge}`]) + parseLength(css[`margin-${edge}`]);
+  }, 0);
+  const indent = (column ? 0 : from.indent ?? 0) + Math.max(0, ownIndent);
+  const lineHeight = parseLineHeight(css['line-height']) ?? from.lineHeight;
+  const role = roleOf(element) ?? from.role;
+  return { ...(style ? { style } : {}), ...(align ? { align } : {}), ...(indent > 0 ? { indent } : {}), ...(lineHeight ? { lineHeight } : {}), ...(role ? { role } : {}) };
+}
+
+/** The layout a paragraph or heading gets from its own style and the elements around it. */
+function layoutOf(element: HElement | undefined, inner: Inherited): BlockLayout {
+  const css = declarations(element?.attrs.style);
+  return blockLayout({ indent: inner.indent, firstLine: parseLength(css['text-indent']), lineHeight: inner.lineHeight });
 }
 
 /** Old markup still pasted from email: <font color="red" size="5" face="Arial">. */
@@ -104,13 +146,11 @@ function commented(element: HElement, outer?: CommentRef[]): CommentRef[] | unde
   return [...(outer ?? []), { id, ...(element.attrs.id ? { anchor: element.attrs.id } : {}) }];
 }
 
-/** Says what of a skipped element is missed; hidden drawings (icons, KaTeX's brackets) are not. */
+/** Says what of a skipped element is missed. */
 function dropped(element: HElement, report: Report): void {
   if (['iframe', 'video', 'audio', 'embed', 'object'].includes(element.tag)) report.warn(`Embedded <${element.tag}> was dropped`);
-  if (element.tag === 'svg' && element.attrs['aria-hidden'] !== 'true') report.warn('Drawings written as <svg> in the page were dropped; use an image');
 }
 
-const hasClass = (element: HElement, name: string) => (element.attrs.class ?? '').split(/\s+/).includes(name);
 
 /** The arrow after a footnote that leads back to the text: of use on a screen only. */
 const isBackLink = (element: HElement) => element.attrs.role === 'doc-backlink' || element.attrs['data-footnote-backref'] !== undefined || hasClass(element, 'rte-footnote-backref');
@@ -125,6 +165,11 @@ export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], 
       continue;
     }
     const tag = node.tag;
+    if (tag === 'svg') {
+      const drawing = readSvg(node, link);
+      if (drawing) out.push(drawing);
+      continue;
+    }
     if (SKIP.has(tag)) {
       dropped(node, report);
       continue;
@@ -184,7 +229,7 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
     if (inlines.length === 0) return;
     // A lone image is a block image.
     if (inlines.length === 1 && inlines[0].type === 'image') out.push(withAlign(inlines[0], inlines[0].align ?? inherited.align));
-    else out.push(withAlign(paragraph(inlines), inherited.align));
+    else out.push({ ...withAlign(paragraph(inlines), inherited.align), ...layoutOf(undefined, inherited) });
   };
 
   for (const node of nodes) {
@@ -194,7 +239,7 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
       continue;
     }
     if (!isElement(node) || !BLOCKS.has(node.tag)) {
-      if (isElement(node) && SKIP.has(node.tag)) {
+      if (isElement(node) && SKIP.has(node.tag) && node.tag !== 'svg') {
         dropped(node, report);
         continue;
       }
@@ -213,9 +258,9 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
     } else if (tag === 'p' || tag === 'dt' || tag === 'dd' || tag === 'address' || tag === 'figcaption') {
       const inlines = trimInlines(readInlines(node.children, report, [], undefined, false, inner.style));
       if (inlines.length === 1 && inlines[0].type === 'image') out.push(withAlign(inlines[0], inlines[0].align ?? inner.align));
-      else if (inlines.length) out.push(withAlign({ ...paragraph(inlines), ...id }, inner.align));
+      else if (inlines.length) out.push({ ...withAlign({ ...paragraph(inlines), ...id }, inner.align), ...layoutOf(node, inner) });
     } else if (/^h[1-6]$/.test(tag)) {
-      out.push({ type: 'heading', level: Number(tag[1]) as 1, children: trimInlines(readInlines(node.children, report, [], undefined, false, inner.style)), ...(inner.align && inner.align !== 'left' ? { align: inner.align } : {}), ...id });
+      out.push({ type: 'heading', level: Number(tag[1]) as 1, children: trimInlines(readInlines(node.children, report, [], undefined, false, inner.style)), ...(inner.align && inner.align !== 'left' ? { align: inner.align } : {}), ...id, ...layoutOf(node, inner) });
     } else if (tag === 'blockquote') {
       out.push({ type: 'blockquote', children: readBlocks(node.children, report, inner) });
     } else if (tag === 'ul' || tag === 'ol') {
@@ -223,13 +268,13 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
       const items = node.children.filter(isElement).filter((item) => item.tag === 'li').map((item) => {
         const box = findInput(item);
         const checked = item.attrs['data-checked'] !== undefined ? item.attrs['data-checked'] === 'true' : box ? 'checked' in box.attrs : undefined;
-        const children = readBlocks(item.children.filter((child) => !(isElement(child) && child.tag === 'input')), report, inherit(item, inner));
+        const children = readBlocks(item.children.filter((child) => !(isElement(child) && child.tag === 'input')), report, { ...inherit(item, inner), role: undefined });
         // Links to the item (from a footnote number, say) go to its first paragraph.
         if (item.attrs.id && children[0]?.type === 'paragraph' && !children[0].id) children[0] = { ...children[0], id: item.attrs.id };
         return { children: children.length ? children : [paragraph()], ...(checks && checked !== undefined ? { checked } : {}) };
       });
       const start = Number(node.attrs.start);
-      out.push({ type: 'list', ordered: tag === 'ol', ...(tag === 'ol' && Number.isFinite(start) && start !== 1 ? { start } : {}), items });
+      out.push({ type: 'list', ordered: tag === 'ol', ...(tag === 'ol' && Number.isFinite(start) && start !== 1 ? { start } : {}), ...(tag === 'ol' && numberingOf(node) ? { numbering: numberingOf(node) } : {}), ...(inner.role ? { role: inner.role } : {}), items });
     } else if (tag === 'li') {
       out.push({ type: 'list', ordered: false, items: [{ children: readBlocks(node.children, report, inner) }] });
     } else if (tag === 'pre') {
@@ -351,8 +396,17 @@ function imageHtml(image: ImageNode, block = false): string {
   return image.link ? `<a href="${escapeAttr(image.link.href)}"${image.link.title ? ` title="${escapeAttr(image.link.title)}"` : ''}>${html}</a>` : html;
 }
 
-const blockAttrs = (block: { align?: Align; id?: string }) =>
-  `${block.id ? ` id="${escapeAttr(block.id)}"` : ''}${block.align && block.align !== 'left' ? ` style="text-align: ${block.align}"` : ''}`;
+const px = (points: number) => `${Math.round((points / 0.75) * 100) / 100}px`;
+
+function blockAttrs(block: { align?: Align; id?: string } & BlockLayout): string {
+  const css = [
+    block.align && block.align !== 'left' && `text-align: ${block.align}`,
+    block.indent && `padding-left: ${px(block.indent)}`,
+    block.firstLine && `text-indent: ${px(block.firstLine)}`,
+    block.lineHeight && `line-height: ${block.lineHeight}`,
+  ].filter(Boolean).join('; ');
+  return `${block.id ? ` id="${escapeAttr(block.id)}"` : ''}${css ? ` style="${css}"` : ''}`;
+}
 
 export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {}): string {
   let html = '';
@@ -380,6 +434,16 @@ export function writeInlines(inlines: Inline[], options: InlineHtmlOptions = {})
         index += 1;
       }
       html += `<a href="${escapeAttr(node.link.href)}"${node.link.title ? ` title="${escapeAttr(node.link.title)}"` : ''}>${writeInlines(group, options)}</a>`;
+      continue;
+    }
+    if (node.type === 'text' && node.formula && !options.plainText) {
+      const { key, mathml } = node.formula;
+      while (index < inlines.length) {
+        const next = inlines[index];
+        if (next.type !== 'text' || next.formula?.key !== key) break;
+        index += 1;
+      }
+      html += mathml;
       continue;
     }
     index += 1;
@@ -424,11 +488,16 @@ function writeBlock(block: Block): string {
         .map((item) => {
           const check = item.checked === undefined ? '' : ` data-checked="${item.checked}"`;
           // A single paragraph renders without <p>, as most editors do.
+          const target = block.role === 'footnotes' && item.children[0]?.type === 'paragraph' ? item.children[0].id : undefined;
+          if (target) return `<li id="${escapeAttr(target)}"${check}>${writeBlocks([{ ...item.children[0], id: undefined } as Block, ...item.children.slice(1)])}</li>`;
           const inner = item.children.length === 1 && item.children[0].type === 'paragraph' && !blockAttrs(item.children[0]) ? writeInlines(item.children[0].children) : writeBlocks(item.children);
           return `<li${check}>${inner}</li>`;
         })
         .join('');
-      return `<${tag}${start}>${items}</${tag}>`;
+      const type = block.ordered && block.numbering ? ` style="list-style-type: ${block.numbering}"` : '';
+      const html = `<${tag}${start}${type}>${items}</${tag}>`;
+      if (block.role === 'contents') return `<div class="rte-toc" data-type="toc">${html}</div>`;
+      return block.role === 'footnotes' ? `<section class="rte-footnotes" data-type="footnotes">${html}</section>` : html;
     }
     case 'code':
       return `<pre><code${block.language ? ` class="language-${escapeAttr(block.language)}"` : ''}>${escapeText(block.text)}</code></pre>`;
@@ -447,7 +516,7 @@ function writeBlock(block: Block): string {
         .map((cell, index) => {
           const tag = cell.header ? 'th' : 'td';
           const spans = `${cell.colspan ? ` colspan="${cell.colspan}"` : ''}${cell.rowspan ? ` rowspan="${cell.rowspan}"` : ''}`;
-          const only = cell.children.length === 1 && cell.children[0].type === 'paragraph' && !cell.children[0].id ? cell.children[0] : undefined;
+          const only = cell.children.length === 1 && cell.children[0].type === 'paragraph' && !cell.children[0].id && !Object.keys(blockLayout(cell.children[0])).length ? cell.children[0] : undefined;
           const width = onCells && rowIndex === 0 && widths[index] > 0 ? `width: ${widths[index]}px` : '';
           const css = [width, cell.background && `background-color: ${cell.background}`, only?.align && only.align !== 'left' && `text-align: ${only.align}`].filter(Boolean).join('; ');
           const inner = only ? writeInlines(only.children) : writeBlocks(cell.children);

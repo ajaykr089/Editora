@@ -5,7 +5,7 @@
  * metadata stream.
  */
 
-import { name, type PdfDict, type PdfFile, type PdfValue, type Ref } from './serialize.js';
+import { name, Raw, type PdfDict, type PdfFile, type PdfValue, type Ref } from './serialize.js';
 import type { StructElem } from './structure.js';
 
 export interface TaggedAnnotation {
@@ -43,6 +43,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
   };
   walk(root);
 
+  const named: Array<[string, Ref]> = [];
   const write = (elem: StructElem, parent: Ref) => {
     const firstPage = elem.kids.find((kid): kid is { page: number; mcid: number } => 'mcid' in kid)?.page ?? objects.get(elem)?.[0].page;
     const kids: PdfValue[] = elem.kids.map((kid) => {
@@ -51,6 +52,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
     });
     for (const object of objects.get(elem) ?? []) kids.push({ Type: name('OBJR'), Pg: pageRefs[object.page], Obj: object.ref });
     const { props } = elem;
+    if (props.id) named.push([props.id, refs.get(elem)!]);
     const attributes: PdfDict[] = [];
     if (props.scope || props.rowspan || props.colspan) {
       attributes.push({ O: name('Table'), Scope: props.scope ? name(props.scope) : undefined, RowSpan: props.rowspan, ColSpan: props.colspan });
@@ -62,6 +64,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
       P: parent,
       Pg: firstPage === undefined ? undefined : pageRefs[firstPage],
       K: kids.length === 1 ? kids[0] : kids,
+      ID: props.id ? new Raw(`(${props.id})`) : undefined,
       Alt: props.alt,
       ActualText: props.actualText,
       A: attributes.length === 0 ? undefined : attributes.length === 1 ? attributes[0] : attributes,
@@ -77,10 +80,14 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
   });
   for (const annotation of annotations) nums.push(annotation.structParent, refs.get(linkOf(annotation.owner))!);
   const parentTree = file.add({ Nums: nums });
+  // Names in the order of their bytes, as a name tree has them.
+  named.sort(([a], [b]) => (a < b ? -1 : 1));
+  const ids = named.length ? file.add({ Names: named.flatMap(([id, ref]) => [new Raw(`(${id})`), ref]) }) : undefined;
   file.set(treeRoot, {
     Type: name('StructTreeRoot'),
     K: refs.get(root)!,
     ParentTree: parentTree,
+    IDTree: ids,
     ParentTreeNextKey: marks.length + annotations.length,
   });
   return treeRoot;

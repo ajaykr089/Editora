@@ -116,3 +116,19 @@ export function cssOf(style: TextStyle | undefined): string {
     style.font && `font-family: ${quoteFont(style.font)}`,
   ].filter(Boolean).join('; ');
 }
+
+/** A CSS length in points (0 for auto, percentages and anything else that is not a length). */
+export function parseLength(input: unknown): number {
+  const match = /^\s*(-?\d*\.?\d+)(px|pt|em|rem|in|cm|mm)\s*$/i.exec(String(input ?? ''));
+  if (!match) return 0;
+  const unit = { px: 0.75, pt: 1, em: 12, rem: 12, in: 72, cm: 72 / 2.54, mm: 72 / 25.4 }[match[2].toLowerCase()]!;
+  const points = Math.round(Number(match[1]) * unit * 100) / 100;
+  return Math.abs(points) <= 400 ? points : 0;
+}
+
+/** A line height that is a multiple of the text size; one in pixels says nothing without it. */
+export function parseLineHeight(input: unknown): number | undefined {
+  const match = /^\s*(\d*\.?\d+)(%|em)?\s*$/.exec(String(input ?? ''));
+  const value = match ? Number(match[1]) / (match[2] === '%' ? 100 : 1) : 0;
+  return value >= 0.5 && value <= 10 ? Math.round(value * 1000) / 1000 : undefined;
+}

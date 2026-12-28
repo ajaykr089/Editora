@@ -5,7 +5,9 @@ import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type Imag
 import { deflate } from './compress.js';
 import { firstDirection } from './bidi.js';
 import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
-import { drawLine, drawPlaced, layoutDocument, slug, type Heading } from './layout.js';
+import { hyphenator, type Hyphenation } from './hyphenate.js';
+import { drawLine, drawPlaced, itemLabel, layoutDocument, layoutNote, slug, type Heading, type LayoutEnv } from './layout.js';
+import { Notes, targetOf } from './notes.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
 import type { Report } from './report.js';
@@ -59,6 +61,15 @@ export interface PdfOptions extends ImageOptions {
   footer?: PageText | PageCorners;
   /** Shorthand for a centred footer "Page 1 of 3" (when the footer has no centre text of its own). */
   pageNumbers?: boolean;
+  /** Where footnotes go: at the bottom of the page their number is on (the default), or at the end of the document. */
+  footnotes?: 'page' | 'end';
+  /** Page numbers in a table of contents (default true). They count from 1, like `{page}`. */
+  contentsPageNumbers?: boolean;
+  /**
+   * Break long words at the end of a line: patterns for the document's language, such as the default export of the
+   * `hyphenation.en-us` or `hyphenation.de` package, or a function that cuts a word into its pieces.
+   */
+  hyphenation?: Hyphenation;
   /** Bookmarks from the headings, in the viewer's sidebar (default true). */
   bookmarks?: boolean;
   /**
@@ -328,7 +339,10 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const root = new StructElem('Document', null);
   const { images, problems } = await loadImages(doc.children, options);
   const headings: Heading[] = [];
-  const flow = await layoutDocument(doc.children, left, contentWidth, root, {
+  /** The page each named place is on, once they are known. */
+  const pageOf = new Map<string, number>();
+  const notes = options.footnotes === 'end' ? undefined : new Notes(doc, itemLabel);
+  const env: LayoutEnv = {
     fonts,
     report,
     settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight, dir, rtl: dir === 'auto' ? RTL_LANGUAGES.test(options.lang ?? '') : dir === 'rtl' },
@@ -337,9 +351,22 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     image: (src) => images.get(src),
     pause: options.pause,
     onMissingImage: (src) => report.warn(problems.get(src) ?? 'Images that could not be loaded were written as their alt text'),
-  });
+    notes,
+    hyphenate: options.hyphenation && hyphenator(options.hyphenation),
+    pageNumber: options.contentsPageNumbers === false ? undefined : (href) => {
+      const target = targetOf(href);
+      const index = pageOf.get(target) ?? pageOf.get(slug(target));
+      return index === undefined ? undefined : index + 1;
+    },
+  };
+  let noteCount = 0;
+  if (notes) notes.layout = (id, label, item, owner) => layoutNote(id, label, item.children, owner, left, contentWidth, env, `note-${(noteCount += 1)}`);
+  const flow = await layoutDocument(doc.children, left, contentWidth, root, env);
 
-  const pages = paginate(flow, contentHeight);
+  const pages = paginate(flow, contentHeight, { x: left, width: contentWidth, gap: fontSize * 0.9 });
+  pages.forEach((placed, index) => placed.forEach(({ line, repeat }) => {
+    if (!repeat) for (const anchor of line.anchors ?? []) if (!pageOf.has(anchor)) pageOf.set(anchor, index);
+  }));
   if (!pages.length) pages.push([]);
 
   const file = new PdfFile();
@@ -371,12 +398,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   canvases.forEach((canvas, index) => canvas.anchors.forEach((anchor) => anchors.has(anchor.id) || anchors.set(anchor.id, { page: index, top: anchor.top })));
   const destination = (target: { page: number; top: number }) => [pageRefs[target.page], name('XYZ'), left, page.height - target.top, null];
   const findAnchor = (href: string) => {
-    let target = href.slice(1);
-    try {
-      target = decodeURIComponent(target);
-    } catch {
-      // Keep it as written.
-    }
+    const target = targetOf(href);
     return anchors.get(target) ?? anchors.get(slug(target));
   };
 

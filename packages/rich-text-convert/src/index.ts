@@ -99,11 +99,12 @@ export function read(input: unknown, from: Format = detectFormat(input), report 
 /** Say once what a format has no place for: text colours, sizes and fonts, and paragraph alignment. */
 function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Report): void {
   if (to === 'html' || to === 'ast') return;
-  const seen = { comment: false, style: false, align: false, image: false, link: false };
+  const seen = { comment: false, style: false, align: false, image: false, link: false, layout: false, numbering: false, formula: false };
   const inlines = (nodes: Inline[]) => {
     for (const node of nodes) {
       if (node.type === 'text' && node.comments?.length) seen.comment = true;
       if (node.type === 'text' && node.style && !(to === 'tiptap' && !node.style.color && !node.style.size && !node.style.font && node.marks?.includes('highlight'))) seen.style = true;
+      if (node.type === 'text' && node.formula && /<(?:mfrac|msqrt|mroot|mtable)\b/.test(node.formula.mathml)) seen.formula = true;
       if (node.type === 'image') image(node);
     }
   };
@@ -114,6 +115,8 @@ function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Rep
   const visit = (blocks: Block[]) => {
     for (const block of blocks) {
       if ('align' in block && block.align) seen.align = true;
+      if ('indent' in block || 'firstLine' in block || 'lineHeight' in block) seen.layout = true;
+      if (block.type === 'list' && block.numbering) seen.numbering = true;
       if (block.type === 'paragraph' || block.type === 'heading') inlines(block.children);
       else if (block.type === 'image') image(block);
       else if (block.type === 'blockquote') visit(block.children);
@@ -123,6 +126,9 @@ function warnFormatting(doc: Doc, to: Format, options: WriteOptions, report: Rep
   };
   visit(doc.children);
   if (seen.comment) report.warn('The marks that show which text a comment is about were not kept');
+  if (seen.formula) report.warn('Fractions, roots and matrices in formulas were written on one line');
+  if (seen.layout) report.warn('Indents and line heights were not kept');
+  if (seen.numbering) report.warn('Lists with letters or roman numerals were numbered');
   if (seen.link) report.warn('Links on images were not kept');
   if (to === 'lexical' || to === 'slate' || to === 'plate') return;
   if (seen.style && !(to === 'tiptap' && options.tiptap?.textStyle)) report.warn(`Text colours, sizes and fonts were not kept${to === 'tiptap' ? ' (pass tiptap: { textStyle: true } if your editor has the TextStyle extensions)' : ''}`);
@@ -172,7 +178,7 @@ export function convert<T = unknown>(input: unknown, options: ConvertOptions): C
 
 export { Report } from './report';
 export { normalize } from './ast';
-export type { Align, Block, CommentRef, Doc, Inline, Mark, TextStyle } from './ast';
+export type { Align, Block, BlockLayout, CommentRef, Doc, Formula, Inline, ListNumbering, Mark, TextStyle } from './ast';
 export type { EditorJsData, EditorJsWriteOptions } from './formats/editorjs';
 export type { LexicalState, LexicalWriteOptions } from './formats/lexical';
 export type { PTBlock } from './formats/portable-text';

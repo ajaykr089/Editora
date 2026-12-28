@@ -166,6 +166,13 @@ export class Canvas {
     this.ops.push(`${color(rgb, 'RG')} ${num(lineWidth)} w ${num(x)} ${num(this.y(top + height))} ${num(width)} ${num(height)} re S`);
   }
 
+  /** A line of dots. They keep to one grid across the page, so the dots of lines above each other line up. */
+  dots(from: number, to: number, y: number, size: number, step: number, rgb: RGB): void {
+    const start = Math.ceil(from / step) * step;
+    if (start > to) return;
+    this.ops.push(`q ${color(rgb, 'RG')} ${num(size)} w 1 J [0 ${num(step)}] 0 d ${num(start)} ${num(this.y(y))} m ${num(to)} ${num(this.y(y))} l S Q`);
+  }
+
   polyline(points: Array<[number, number]>, rgb: RGB, lineWidth: number): void {
     const path = points.map(([x, top], index) => `${num(x)} ${num(this.y(top))} ${index ? 'l' : 'm'}`).join(' ');
     this.ops.push(`${color(rgb, 'RG')} ${num(lineWidth)} w 1 J 1 j ${path} S`);

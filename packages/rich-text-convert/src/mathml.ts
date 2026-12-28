@@ -1,5 +1,5 @@
 import type { Inline, Mark, TextNode } from './ast';
-import type { HElement, HNode } from './html-parser';
+import { escapeAttr, escapeText, type HElement, type HNode } from './html-parser';
 import type { Report } from './report';
 
 /**
@@ -43,7 +43,6 @@ const textOf = (node: HNode): string => (isElement(node) ? node.children.map(tex
 
 export function readFormula(math: HElement, report: Report, base: Omit<TextNode, 'type' | 'text'> = {}): Inline[] {
   const out: TextNode[] = [];
-  let flattened = false;
 
   const text = (value: string, marks: Mark[]): TextNode[] => (value ? [{ ...base, type: 'text', text: value, ...(marks.length || base.marks?.length ? { marks: [...new Set([...(base.marks ?? []), ...marks])] } : {}) }] : []);
   /** In brackets, unless it is one letter, word or number. */
@@ -116,18 +115,14 @@ export function readFormula(math: HElement, report: Report, base: Omit<TextNode,
         return accent ? under : [...under, ...script('superscript', parts[1], marks)];
       }
       case 'mfrac': {
-        flattened = true;
         const slash = /^0/.test(node.attrs.linethickness ?? '') ? ' over ' : '/';
         return [...grouped(part(0), marks), ...text(slash, marks), ...grouped(part(1), marks)];
       }
       case 'msqrt':
-        flattened = true;
         return [...text('√', marks), ...grouped(row(node.children, marks), marks)];
       case 'mroot':
-        flattened = true;
         return [...script('superscript', parts[1], marks), ...text('√', marks), ...grouped(part(0), marks)];
       case 'mtable':
-        flattened = true;
         return parts.flatMap((line, index) => [...(index ? text('; ', marks) : []), ...read(line, marks)]);
       case 'mtr':
       case 'mlabeledtr':
@@ -139,8 +134,30 @@ export function readFormula(math: HElement, report: Report, base: Omit<TextNode,
   }
 
   out.push(...read(math, []));
-  if (flattened) report.warn('Fractions, roots and matrices in formulas were written on one line');
-  return out;
+  const formula = { mathml: mathml(math, isDisplayFormula(math)), key: nextKey(report) };
+  return out.map((node) => ({ ...node, formula: { ...formula } }));
+}
+
+const keys = new WeakMap<Report, number>();
+
+/** Numbers the formulas of a document. */
+function nextKey(report: Report): number {
+  const key = (keys.get(report) ?? 0) + 1;
+  keys.set(report, key);
+  return key;
+}
+
+const KEPT = ['mathvariant', 'stretchy', 'fence', 'separator', 'accent', 'accentunder', 'linethickness', 'width', 'height', 'columnalign', 'displaystyle', 'scriptlevel', 'largeop', 'movablelimits', 'open', 'close', 'notation', 'columnspacing', 'rowspacing', 'columnlines', 'rowlines', 'form', 'lspace', 'rspace', 'minsize', 'maxsize'];
+
+/** The formula alone, without the source it was made from and what only styles it on a page. */
+function mathml(node: HNode, display = false): string {
+  if (!isElement(node)) return escapeText(node);
+  if (node.tag === 'annotation' || node.tag === 'annotation-xml') return '';
+  const inner = node.children.map((child) => mathml(child)).join('');
+  if (node.tag === 'semantics') return inner;
+  const attrs = KEPT.filter((name) => node.attrs[name] !== undefined).map((name) => ` ${name}="${escapeAttr(node.attrs[name])}"`).join('');
+  if (node.tag === 'math') return `<math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}>${inner}</math>`;
+  return `<${node.tag}${attrs}>${inner}</${node.tag}>`;
 }
 
 /** `lim ` before an index is `lim`. */
