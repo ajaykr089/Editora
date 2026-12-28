@@ -205,7 +205,9 @@ function textBlock(
   layout: BlockLayout = {},
 ): FlowItem[] {
   const rtl = runsRtl(inlineText(inlines), ctx, env);
-  const align = given ?? (rtl ? 'right' : 'left');
+  // A formula alone in its paragraph stands in the middle, as on a web page.
+  const alone = inlines.length > 0 && inlines.every((node) => node.type === 'text' && node.formula && env.math?.isDisplay(node.formula.mathml));
+  const align = given ?? (alone ? 'center' : rtl ? 'right' : 'left');
   // Indents leave a few words' room, however deep they are.
   const indent = Math.max(0, Math.min(layout.indent ?? 0, ctx.width - font.size * 6));
   const width = ctx.width - indent;
@@ -224,6 +226,16 @@ function textBlock(
     if (image > baseline) {
       height += image - baseline;
       baseline = image;
+    }
+    // Formulas reach below it too, and the lines around them stay clear of both ends.
+    const depth = Math.max(0, ...line.fragments.map((fragment) => fragment.image?.depth ?? 0));
+    if (depth > 0) {
+      const above = image + size * 0.15 - baseline;
+      if (above > 0) {
+        height += above;
+        baseline += above;
+      }
+      height = Math.max(height, baseline + depth + size * 0.15);
     }
     const keep = keepAll || keepLine(index, lines.length);
     const first = index === 0 ? firstLine : 0;
@@ -295,7 +307,7 @@ export function drawLine(canvas: Canvas, line: Line, x: number, baseline: number
   while (index < fragments.length) {
     const inline = fragments[index].image;
     if (inline) {
-      canvas.tag(inline.elem, undefined, () => canvas.image(inline.image, x + fragments[index].x, baseline - inline.height, inline.width, inline.height));
+      canvas.tag(inline.elem, undefined, () => inline.draw(canvas, x + fragments[index].x, baseline));
       index += 1;
       continue;
     }

@@ -9,6 +9,8 @@ import { firstDirection, hasRtl, levels, visualOrder } from './bidi.js';
 import type { FontSet, FontStyle, Segment } from './fonts.js';
 import type { PdfImage } from './image.js';
 import type { Note, Notes } from './notes.js';
+import type * as MathModule from './math.js';
+import type { Canvas } from './render.js';
 import type { Cluster } from './shape.js';
 import type { StructElem } from './structure.js';
 
@@ -41,13 +43,15 @@ export interface MeasuredSegment extends Segment {
   says?: string;
 }
 
-/** An image inside text, sitting on the baseline. */
+/** An image or formula inside text, sitting on the baseline. */
 export interface InlineImage {
-  image: PdfImage;
   width: number;
+  /** Above the baseline, and below it. */
   height: number;
-  /** Its Figure element. */
+  depth?: number;
+  /** Its Figure or Formula element. */
   elem: StructElem;
+  draw(canvas: Canvas, x: number, baseline: number): void;
 }
 
 interface Box {
@@ -119,6 +123,8 @@ export interface InlineEnv {
   image(src: string): PdfImage | undefined;
   /** Called for images that could not be drawn (their alt text is written instead). */
   onMissingImage(src: string): void;
+  /** How to draw formulas, loaded when the document has some. */
+  math?: typeof MathModule;
   /** Footnotes that go to the bottom of the page. */
   notes?: Notes;
   /** The pieces a word may be broken into. */
@@ -296,7 +302,23 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
   let link: { value: Link; elem: StructElem; uri?: string } | undefined;
   let code: { parent: StructElem; elem: StructElem } | undefined;
 
+  let formula: number | undefined;
   for (const node of inlines) {
+    if (node.type === 'text' && node.formula && env.math) {
+      // All text of a formula that was drawn is in the drawing.
+      if (node.formula.key === formula) continue;
+      const style = styleFor(node.marks?.includes('bold') ? ['bold'] : undefined, base, base.owner, undefined, false, node.style, env.fonts);
+      const elem = base.owner.child('Formula', { alt: env.math.describeFormula(node.formula.mathml) });
+      const pieces = env.math.layoutFormula(node.formula.mathml, env.fonts, { size: style.size, color: style.color, bold: style.font.bold, owner: elem }, limits.width);
+      if (pieces) {
+        formula = node.formula.key;
+        pieces.forEach(({ width, height, depth, draw }, index) => {
+          if (index) items.push({ kind: 'penalty' });
+          items.push({ kind: 'box', text: '', style: { ...style, owner: elem }, parts: [], width, image: { width, height, depth, elem, draw } });
+        });
+        continue;
+      }
+    } else formula = undefined;
     if (node.type === 'break') {
       items.push({ kind: 'newline' });
       continue;
@@ -311,7 +333,7 @@ export function inlineItems(inlines: Inline[], base: BaseStyle, env: InlineEnv, 
         const elem = owner.child('Figure', node.alt ? { alt: node.alt } : {});
         // An image may start or end a line, even with no space next to it.
         if (items[items.length - 1]?.kind === 'box') items.push({ kind: 'penalty' });
-        items.push({ kind: 'box', text: '', style, parts: [], width: size.width, image: { image, width: size.width, height: size.height, elem } });
+        items.push({ kind: 'box', text: '', style, parts: [], width: size.width, image: { width: size.width, height: size.height, elem, draw: (canvas, x, baseline) => canvas.image(image, x, baseline - size.height, size.width, size.height) } });
         items.push({ kind: 'penalty' });
         continue;
       }

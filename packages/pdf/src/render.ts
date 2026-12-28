@@ -71,6 +71,9 @@ function showing(bytes: string, says?: string): string {
   return says ? `/Span ${serialize({ ActualText: says })} BDC ${hex(bytes)} Tj EMC` : `${hex(bytes)} Tj`;
 }
 
+/** Move, line, curve (two control points and the end) or close. */
+export type PathStep = ['m' | 'l', number, number] | ['c', number, number, number, number, number, number] | ['h'];
+
 // Control point distance for drawing a quarter circle with one cubic Bezier.
 const KAPPA = 0.5522847498;
 
@@ -171,6 +174,12 @@ export class Canvas {
     const start = Math.ceil(from / step) * step;
     if (start > to) return;
     this.ops.push(`q ${color(rgb, 'RG')} ${num(size)} w 1 J [0 ${num(step)}] 0 d ${num(start)} ${num(this.y(y))} m ${num(to)} ${num(this.y(y))} l S Q`);
+  }
+
+  /** A filled or stroked outline, in points from the left and top of the page. */
+  path(steps: PathStep[], rgb: RGB, lineWidth?: number): void {
+    const ops = steps.map(([op, ...at]) => [...at.map((value, index) => num(index % 2 ? this.y(value) : value)), op].join(' ')).join(' ');
+    this.ops.push(lineWidth === undefined ? `${color(rgb, 'rg')} ${ops} f` : `q ${color(rgb, 'RG')} ${num(lineWidth)} w 1 J 1 j ${ops} S Q`);
   }
 
   polyline(points: Array<[number, number]>, rgb: RGB, lineWidth: number): void {

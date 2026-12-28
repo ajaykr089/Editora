@@ -82,10 +82,10 @@ function fontDecoders(objects: Map<number, string>, streams: Map<number, string>
       const toUnicode = /\/ToUnicode (\d+) 0 R/.exec(font);
       if (!toUnicode) continue;
       const map = new Map<string, string>();
-      for (const [, code, text] of streams.get(Number(toUnicode[1]))!.matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)) {
+      for (const [, code, text] of streams.get(Number(toUnicode[1]))!.matchAll(/<([0-9A-F]{2}|[0-9A-F]{4})> <([0-9A-F]+)>/g)) {
         map.set(code.toLowerCase(), String.fromCharCode(...text.match(/..../g)!.map((unit) => parseInt(unit, 16))));
       }
-      decoders.set(key, (hex) => hex.replace(/..../g, (code) => map.get(code) ?? '\ufffd'));
+      decoders.set(key, (hex) => hex.replace([...map.keys()][0]?.length === 2 ? /../g : /..../g, (code) => map.get(code) ?? '\ufffd'));
     }
   }
   return decoders;

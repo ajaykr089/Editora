@@ -7,9 +7,13 @@ export default defineConfig({
     sourcemap: true,
     lib: {
       entry: { index: resolve(__dirname, 'src/index.ts'), ui: resolve(__dirname, 'src/ui.ts') },
-      formats: ['es', 'cjs'],
-      fileName: (format, entry) => `${entry}.${format === 'es' ? 'js' : 'cjs'}`,
     },
-    rollupOptions: { output: { exports: 'named' } },
+    // Parts that few documents need (formulas, SVG, web fonts, colour profile) are files of their own, loaded on demand.
+    rollupOptions: {
+      output: [
+        { format: 'es', exports: 'named', entryFileNames: '[name].js', chunkFileNames: '[name].js' },
+        { format: 'cjs', exports: 'named', entryFileNames: '[name].cjs', chunkFileNames: '[name].cjs' },
+      ],
+    },
   },
 });

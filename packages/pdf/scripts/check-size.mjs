@@ -3,7 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const budgets = { 'dist/index.js': 38_500, 'dist/ui.js': 4_000 };
+const budgets = {
+  'dist/index.js': 45_500,
+  'dist/ui.js': 4_000,
+  // Loaded only for documents that need them.
+  'dist/math.js': 8_800,
+};
 let over = false;
 for (const [file, budget] of Object.entries(budgets)) {
   const size = gzipSync(readFileSync(new URL(`../${file}`, import.meta.url))).length;

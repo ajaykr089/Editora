@@ -8,9 +8,11 @@
  */
 
 import { isMirrored, reversed } from './bidi.js';
-import { EmbeddedFace, loadFont, type FontSource } from './embedded.js';
+import { deflate } from './compress.js';
+import { EmbeddedFace, loadFont, toUnicode, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
+import { SYMBOL } from './symbol.js';
 import { Shaper, type Cluster, type ShaperSource } from './shape.js';
 
 export type StandardFamily = 'Helvetica' | 'Times' | 'Courier';
@@ -22,6 +24,8 @@ export interface FontStyle {
   mono?: boolean;
   /** Another standard family than the body's, for text with a font of its own. An embedded body font is used for all text. */
   family?: StandardFamily;
+  /** Part of a formula. */
+  math?: boolean;
 }
 
 /** Bold or italic drawn from an upright, regular font, for families without those files. */
@@ -103,8 +107,8 @@ export async function withLoadedFonts(texts: Iterable<string>, body: StandardFam
     probe.segments(text, {});
     if (options.code) probe.segments(text, { mono: true });
   }
-  if (!probe.missing.size) return options;
-  const chars = Array.from(probe.missing);
+  const chars = [...probe.missing, ...probe.borrowed];
+  if (!chars.length) return options;
   const scripts = new Set(chars.map((char) => SCRIPT_TESTS.find(([, test]) => test.test(char))?.[0] ?? 'Other'));
   const loaded = await options.load({ scripts: Array.from(scripts), text: chars.join('') });
   if (!loaded) return options;
@@ -173,6 +177,33 @@ export class StandardFace implements FontFace {
 
   async write(file: PdfFile): Promise<Ref> {
     return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name(this.baseName), Encoding: name('WinAnsiEncoding') });
+  }
+}
+
+/** Greek and mathematical signs, beside the standard text fonts. */
+export class SymbolFace implements FontFace {
+  readonly baseName = 'Symbol';
+  readonly ascent = 718;
+  readonly descent = -207;
+
+  has(char: string): boolean {
+    return SYMBOL.has(char);
+  }
+
+  width(text: string): number {
+    return Array.from(text).reduce((total, char) => total + (SYMBOL.get(char)?.[1] ?? 0), 0);
+  }
+
+  encode(text: string): string {
+    return Array.from(text, (char) => String.fromCharCode(...(SYMBOL.has(char) ? [SYMBOL.get(char)![0]] : []))).join('');
+  }
+
+  async write(file: PdfFile, compress: boolean): Promise<Ref> {
+    const cmap = toUnicode(new Map(Array.from(SYMBOL, ([char, [code]]) => [code, char])), 2);
+    const packed = compress ? await deflate(cmap) : null;
+    const unicode = file.addStream(packed === null ? {} : { Filter: name('FlateDecode') }, packed ?? cmap);
+    // Its own encoding: the codes in the table are the font's.
+    return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name('Symbol'), ToUnicode: unicode });
   }
 }
 
@@ -331,6 +362,8 @@ export interface ShapedSegment extends Segment {
 export class FontSet {
   /** Characters replaced by "?". */
   readonly missing = new Set<string>();
+  /** Greek and signs that only the Symbol font has; a font that matches the text better may be loaded for them. */
+  readonly borrowed = new Set<string>();
   /** Scripts whose letters should have joined or combined, and did not. */
   readonly needsShaping = new Set<string>();
   /** Fonts named in the document that something else was written in. */
@@ -342,6 +375,8 @@ export class FontSet {
   /** The standard fonts, used for characters no other face has. */
   private lastBody: Family | undefined;
   private lastMono: Family | undefined;
+  /** Greek and mathematical signs, for files that use the standard fonts anyway. */
+  private symbol: FontFace | undefined;
 
   constructor(body: StandardFamily = 'Helvetica', options: FontOptions = {}, private shaper?: Shaper) {
     const standard = new Map<string, FontFace>();
@@ -351,7 +386,10 @@ export class FontSet {
     this.mono = options.code ? embeddedFamily(options.code) : standardMono;
     this.fallbacks = (options.fallback ?? []).map((entry) => embeddedFamily(isFamilyFiles(entry) ? entry : { regular: entry }));
     // With a font of its own the file has every font embedded; the standard ones cannot be.
-    if (!options.body) this.families = (family) => standardFamily(family, standard);
+    if (!options.body) {
+      this.families = (family) => standardFamily(family, standard);
+      this.symbol = new SymbolFace();
+    }
     if (options.body) this.lastBody = standardBody;
     if (options.code) this.lastMono = standardMono;
   }
@@ -406,9 +444,16 @@ export class FontSet {
     });
   }
 
+  /** Whether some font has this character. */
+  shows(char: string, style: FontStyle): boolean {
+    return this.chain(style).some((face) => face.has(char));
+  }
+
   /** Split text into runs of one face and script each. Characters no face has become "?". */
   segments(text: string, style: FontStyle): Segment[] {
     const chain = this.chain(style);
+    // In a formula a minus is a minus, not the hyphen that stands in for it in text.
+    if (style.math && this.symbol) chain.push(this.symbol);
     const out: Segment[] = [];
     const push = (face: FontFace, char: string, script: string | undefined) => {
       const last = out[out.length - 1];
@@ -427,6 +472,10 @@ export class FontSet {
       if (!face && SUBSTITUTES[char]) {
         char = SUBSTITUTES[char];
         face = chain.find((candidate) => candidate.has(char));
+      }
+      if (!face && this.symbol?.has(char)) {
+        face = this.symbol;
+        this.borrowed.add(char);
       }
       if (!face) {
         this.missing.add(char);

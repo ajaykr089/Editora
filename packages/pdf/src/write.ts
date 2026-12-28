@@ -15,7 +15,7 @@ import { name, PdfFile, Raw, type PdfDict, type Ref } from './serialize.js';
 import { StructElem } from './structure.js';
 import { writeStructure, xmpPacket, type TaggedAnnotation } from './tagged.js';
 import { breakLines, COLORS, directItems, pushText, type Item, type RunStyle } from './text.js';
-import { StandardFace } from './fonts.js';
+import { EmbeddedFace } from './embedded.js';
 
 export type PageSize = 'letter' | 'a4' | { width: number; height: number };
 
@@ -150,6 +150,14 @@ function collectImages(blocks: Block[], out: Set<string>): Set<string> {
   }
   return out;
 }
+
+const hasFormula = (blocks: Block[]): boolean =>
+  blocks.some((block) => {
+    if (block.type === 'paragraph' || block.type === 'heading') return block.children.some((node) => node.type === 'text' && !!node.formula);
+    if (block.type === 'blockquote') return hasFormula(block.children);
+    if (block.type === 'list') return block.items.some((item) => hasFormula(item.children));
+    return block.type === 'table' && block.rows.some((row) => row.cells.some((cell) => hasFormula(cell.children)));
+  });
 
 const FORMAT_NAMES: Record<string, string> = { 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/bmp': 'BMP', 'image/avif': 'AVIF' };
 
@@ -339,6 +347,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const root = new StructElem('Document', null);
   const { images, problems } = await loadImages(doc.children, options);
   const headings: Heading[] = [];
+  const math = hasFormula(doc.children) ? await import('./math.js') : undefined;
   /** The page each named place is on, once they are known. */
   const pageOf = new Map<string, number>();
   const notes = options.footnotes === 'end' ? undefined : new Notes(doc, itemLabel);
@@ -352,6 +361,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     pause: options.pause,
     onMissingImage: (src) => report.warn(problems.get(src) ?? 'Images that could not be loaded were written as their alt text'),
     notes,
+    math,
     hyphenate: options.hyphenation && hyphenator(options.hyphenation),
     pageNumber: options.contentsPageNumbers === false ? undefined : (href) => {
       const target = targetOf(href);
@@ -469,7 +479,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const keywords = options.keywords?.length ? options.keywords.join(', ') : undefined;
 
   // PDF/UA-1 is claimed only when the file can meet it: every font embedded, a title, and alt text for every image.
-  const unembedded = fontResources.entries().some(([, face]) => face instanceof StandardFace);
+  const unembedded = fontResources.entries().some(([, face]) => !(face instanceof EmbeddedFace));
   const missingAlt = countMissingAlt(root);
   if (missingAlt) report.warn('Images without alt text cannot be described by screen readers; give every image alt text');
   const pdfua = !unembedded && !!title && missingAlt === 0;
