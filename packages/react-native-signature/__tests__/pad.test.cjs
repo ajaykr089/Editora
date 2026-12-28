@@ -492,6 +492,23 @@ test('a typed name is trimmed too', async () => {
   assert.ok(x > 20 && y > 20 && width < 260 && height < 170, painted[0].props.viewBox);
 });
 
+test('a field and a shown signature give a picture, also of a typed name', async () => {
+  const typed = { width: 300, height: 200, strokes: [], typed: { text: 'Ana' } };
+  for (const [Shown, props] of [[SignatureField, { value: typed, onChange() {} }], [Signature, { drawing: typed }]]) {
+    painted.length = 0;
+    const shown = React.createRef();
+    await act(async () => root.render(h(Shown, { ref: shown, ...props })));
+    let picture;
+    await act(async () => void shown.current.toPng({ trim: true }).then((data) => (picture = data)));
+    await draw();
+    await draw();
+    assert.equal(picture, 'data:image/png;base64,QUJD');
+    assert.equal(painted.length, 1);
+    await act(async () => root.render(h(Shown, { ref: shown, ...props, value: null, drawing: null })));
+    assert.equal(await shown.current.toPng(), null);
+  }
+});
+
 test('a field opens a pad as large as the screen, and gives back what was signed', async () => {
   const given = [];
   let props = { testID: 'field', label: 'Your signature', value: null, onChange: (drawing) => given.push(drawing) };
