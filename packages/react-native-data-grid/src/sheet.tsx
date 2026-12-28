@@ -54,6 +54,8 @@ export function Input({ look: { dark, colors, radius, font }, wide, label, value
         onChangeText={onChange}
         accessibilityLabel={error ? `${label}, ${error}` : label}
         placeholderTextColor={colors.mutedText}
+        selectionColor={colors.primaryText}
+        cursorColor={colors.primaryText}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="done"

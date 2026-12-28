@@ -157,6 +157,8 @@ export function Editor<Row>({ cells, editing, column, box, lines, look: { dark, 
     <TextInput
       autoFocus
       keyboardAppearance={dark ? 'dark' : 'light'}
+      selectionColor={colors.primaryText}
+      cursorColor={colors.primaryText}
       autoCorrect={source.type === 'number' ? false : undefined}
       keyboardType={source.type === 'number' ? (Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric') : undefined}
       returnKeyType={several ? undefined : 'next'}
