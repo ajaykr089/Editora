@@ -228,6 +228,11 @@ export interface WorkflowRun {
   duration?: number;
   /** Keyed by node id. A node with no entry counts as skipped. */
   steps: Record<string, WorkflowRunStep>;
+  /**
+   * Keyed by edge id: whether the run went along the line. `runWorkflow` fills it in. For a line with no entry, the run
+   * view goes by its ends: taken when both ran.
+   */
+  edges?: Record<string, 'taken' | 'dead'>;
 }
 
 /** Something wrong with the workflow, found by the builder's checks or given by you (`issues`). */

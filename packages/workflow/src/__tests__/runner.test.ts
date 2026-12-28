@@ -62,6 +62,7 @@ describe('runWorkflow', () => {
     const yes = await runWorkflow(graph, { steps: steps(true) });
     expect(ran).toEqual(['yes', 'join']);
     expect(yes.run.steps.no).toBeUndefined();
+    expect(yes.run.edges).toEqual({ 't-if': 'taken', 'if-yes': 'taken', 'if-no': 'dead', 'yes-join': 'taken', 'no-join': 'dead' });
     ran.length = 0;
     await runWorkflow(graph, { steps: steps(false) });
     expect(ran).toEqual(['no', 'join']);

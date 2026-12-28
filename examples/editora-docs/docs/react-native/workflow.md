@@ -142,7 +142,7 @@ const run: WorkflowRun = {
 export const Result = ({ graph }: { graph: WorkflowGraph }) => <WorkflowRunView graph={graph} run={run} />;
 ```
 
-A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
+A step is `success`, `warning`, `error`, `running`, `skipped` or `pending`; one that is not in `steps` was skipped. The runner also fills in `edges`, which says for each line whether the run went along it; without it, a line counts as taken when both of its ends ran. Give it a new `run` whenever there is news: only the steps that changed are drawn again, at most ten times a second and less often under a finger, and the canvas follows the step that runs until a finger moves it.
 
 | Prop | |
 | --- | --- |
