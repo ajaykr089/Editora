@@ -1,9 +1,13 @@
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type Ref } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Context, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Animated, PixelRatio, Platform, ScrollView, TextInput, View, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { Engine, ListModel, measureScroller, topOf, toStart, type GroupProps, type ListProps } from './engine';
 import { drawings, EngineContext, give, PageContext, Provide } from './group';
 import { hasRows, rowOf, type Shape } from './geometry';
 import { fill } from './labels';
+
+// React Native tells its own lists this way that they are in a page that scrolls.
+const Scrolled = (ScrollView as { Context?: Context<{ horizontal: boolean } | null> }).Context ?? createContext<{ horizontal: boolean } | null>(null);
+let hasWarned = false;
 
 export interface SortableItemInfo<T> {
   item: T;
@@ -310,6 +314,12 @@ export function List<T>({ cards, scrollRef, id, data, keyExtractor, renderItem, 
   const around = useContext(PageContext);
   /** What scrolls it, if it does not do that itself. */
   const page = scrollEnabled || horizontal ? null : around;
+  const scrolled = useContext(Scrolled);
+  useEffect(() => {
+    if (typeof __DEV__ === 'undefined' || !__DEV__ || hasWarned || scrollEnabled || horizontal || cards || around || scrolled?.horizontal !== false) return;
+    hasWarned = true;
+    console.warn('A SortableList with scrollEnabled={false} is in a ScrollView, which scrolls along while an item is dragged. Use SortableScrollView instead of that ScrollView.');
+  }, [scrollEnabled, horizontal, cards, around, scrolled]);
   const windowed = isLong(items.length, model.shape) && (scrollEnabled || !!page) && !cards;
   const [near, setNear] = useState({ from: 0, to: wraps ? 60 : 12 });
   const nearRef = useRef(near);

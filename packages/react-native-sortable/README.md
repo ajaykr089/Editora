@@ -263,7 +263,7 @@ export function Saved({ start, save }: { start: string[]; save: (order: string[]
 
 ## In a page that scrolls
 
-Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. A long list in it draws only what is near the screen, as one that scrolls by itself does. In a plain `ScrollView` it would draw all of its items.
+Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. A long list in it draws only what is near the screen, as one that scrolls by itself does. In a plain `ScrollView` it would draw all of its items, and the page would move under the item that is dragged: a warning tells you so while you develop.
 
 ```tsx
 import { Text } from 'react-native';
