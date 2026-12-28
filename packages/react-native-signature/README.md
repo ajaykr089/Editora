@@ -257,6 +257,7 @@ if (drawing) writeFileSync('signature.png', toPngBytes(drawing, { width: 1200, b
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a line to the right away from a `<SignaturePad />` on the page. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then. `<SignatureField />` signs in a window of its own and does not need it.
 - An Android phone with gesture navigation takes a swipe from the edge of the screen as "back". When it starts on the pad, the pad stops that "back" and drops what little was drawn, so nobody leaves the page while signing. A second swipe right after it does go back. For a pad in a Modal of your own, ask in `onRequestClose`: `onRequestClose={() => isStrayBack() || close()}`. `<SignatureField />` does.
 - In an iOS sheet that can be pulled down (`presentationStyle` `pageSheet` or `formSheet`), a quick line straight down is taken by the sheet. Use a full-screen Modal for signing. `<SignatureField />` does.
 - The pressure of a pen is used on iOS. React Native keeps it to itself on Android, so the width follows the speed there, as it does for a finger.
