@@ -63,6 +63,8 @@ export interface WorkflowRunRecord {
   graph: WorkflowGraph;
   /** The step it started at, when that was named. */
   from?: string;
+  /** The name and the values it was started with, those of `after` included, to run it again. */
+  given?: { label?: string; values?: Values };
   /** Steps that wait for `resume`. */
   waiting: string[];
   error?: { nodeId?: string; message: string };
@@ -282,13 +284,16 @@ export function createWorkflowRuns(options: WorkflowRunsOptions): WorkflowRuns {
     const at = Date.now();
     const id = `run-${at.toString(36)}-${(made = (made + 1) % 1e6).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
     const title = label ?? dayAndTime(at);
-    const earlier = after === undefined ? undefined : find(after)?.state?.values;
+    const before = after === undefined ? undefined : find(after);
+    // A run that was interrupted has only what it was started with.
+    const all: Values = { ...before?.given?.values, ...before?.state?.values, ...values };
+    const given = { ...(label === undefined ? {} : { label }), ...(Object.keys(all).length ? { values: all } : {}) };
     live.set(id, { controller: new AbortController(), answers: [] });
     dirty.add(id);
     isListDirty = true;
-    give([{ id, at, outcome: 'running', graph, waiting: [], ...(from === undefined ? {} : { from }), run: { id, label: title, status: { label: words.running, tone: 'info' }, steps: {} } }, ...now.runs]);
+    give([{ id, at, outcome: 'running', graph, waiting: [], ...(from === undefined ? {} : { from }), ...(Object.keys(given).length ? { given } : {}), run: { id, label: title, status: { label: words.running, tone: 'info' }, steps: {} } }, ...now.runs]);
     void flush();
-    void go(id, (own, more) => runner.runWorkflow(graph, { ...more, values: { ...own, ...earlier, ...values }, start: from, runId: id, label: title }));
+    void go(id, (own, more) => runner.runWorkflow(graph, { ...more, values: { ...own, ...all }, start: from, runId: id, label: title }));
     return id;
   };
   const resume: WorkflowRuns['resume'] = (id, step, result = {}) => {
@@ -382,8 +387,8 @@ export function useWorkflowRuns(runs: WorkflowRuns, { graph }: { /** The workflo
       isRunning: current?.outcome === 'running',
       error: current?.error && current.error.nodeId === undefined && current.outcome === 'failed' ? current.error.message : undefined,
       onCancel: current && !isOver(current) ? () => runs.cancel(current.id) : undefined,
-      onRerun: current ? () => start(graph && has(current.from) ? graph : current.graph, { from: current.from, after: current.from === undefined ? undefined : current.id }) : graph ? () => start(graph) : undefined,
-      onRunFrom: current ? (from: string) => start(graph && has(from) ? graph : current.graph, { from, after: current.id }) : undefined,
+      onRerun: current ? () => start(graph && has(current.from) ? graph : current.graph, { ...current.given, from: current.from, after: current.from === undefined ? undefined : current.id }) : graph ? () => start(graph) : undefined,
+      onRunFrom: current ? (from: string) => start(graph && has(from) ? graph : current.graph, { label: current.given?.label, from, after: current.id }) : undefined,
       onResume: (step: string, result: WorkflowStepResult) => void (current && runs.resume(current.id, step, result)),
       runs: list.runs.map(({ run }) => run),
       onShowRun: show,

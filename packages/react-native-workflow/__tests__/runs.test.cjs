@@ -258,6 +258,38 @@ test('all of it with the run view, also when its screen is closed on the way', a
   assert.ok(storage.log.length > before);
 });
 
+test('run again: with the name and the values it was started with, also after the app was closed', async () => {
+  const storage = phone();
+  const steps = { start: () => ({}), ask: ({ value }) => ({ values: { answer: `yes, ${value('form.name')}` } }), mail: ({ config }) => ({ summary: config.text }) };
+  const label = '1041, Boiler';
+  const Screen = ({ runs }) => h(WorkflowRunView, { ...useWorkflowRuns(runs, { graph: GRAPH }).viewProps, stepTypes: TYPES });
+  const show = async (runs) => { root ??= createRoot(page); await act(async () => root.render(runs && h(Screen, { runs }))); await settle(); };
+  const first = make({ storage, steps });
+  first.runs.start(GRAPH, { label, values: { 'form.name': 'Ana' } });
+  await until(() => first.only().outcome === 'succeeded');
+  await first.runs.flush();
+  const second = make({ storage, steps });
+  await until(() => second.runs.get().isReady);
+  await show(second.runs);
+  await press('Run again');
+  assert.equal(second.runs.get().runs.length, 2);
+  assert.deepEqual([second.only().run.label, second.only().run.steps.c.summary], [label, 'Hi Ana, yes, Ana']);
+  await show(null);
+  // Closed in the middle, and then again, and again.
+  const stuck = make({ storage, steps: { ...steps, ask: () => new Promise(() => {}) } });
+  await until(() => stuck.runs.get().isReady);
+  stuck.runs.start(GRAPH, { from: 'b', after: stuck.only().id, label });
+  await until(() => stuck.only().run.steps.b?.status === 'running');
+  await stuck.runs.flush();
+  const last = make({ storage, steps });
+  await until(() => last.runs.get().isReady);
+  assert.equal(last.only().outcome, 'interrupted');
+  await show(last.runs);
+  await press('Run again');
+  assert.deepEqual([last.only().run.label, last.only().run.steps.c.summary], [label, 'Hi Ana, yes, Ana']);
+  assert.ok(![...storage.kept.values()].join().includes('S3CRET'), 'secrets are not stored');
+});
+
 test('the types are those of the runner', () => {
   const ts = require('typescript');
   const file = join(__dirname, 'types.check.ts');

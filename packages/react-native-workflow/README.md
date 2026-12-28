@@ -199,7 +199,7 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 | | |
 | --- | --- |
-| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses |
+| `start(graph, { label, from, after, values })` | Gives the id at once. `from` is the step to start at, needed when there are several triggers; `after` is an earlier run whose values it uses. *Run again* takes the same `label` and `values` |
 | `resume(id, step, result)`, `cancel(id)`, `remove(id)` | |
 | `get()`, `subscribe(listener)`, `flush()` | For use without React |
 | `useWorkflowRuns(runs, { graph })` | `runs`, `current`, `isReady`, `start`, `show(id)`, and the `viewProps` |
@@ -207,7 +207,7 @@ A handler gets the settings with their `{{ values }}` filled in, and gives `valu
 
 - **After the app was closed**, a run that waits is there again and goes on with the workflow as it was when it started. A run that was in the middle of a step is `interrupted`: nobody can know whether that mail was sent, so a person chooses to run again from a step.
 - **In the background** a phone stops apps after a short time. A run then stands still and goes on when the app is back; for work that must be done meanwhile, run the workflow on a server.
-- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. Your own `values` are not, and are asked for again. A handler that puts a secret into its values, output or logs does store it.
+- **What is stored**: the workflow, and the results, values and logs of its steps, as plain text. The `values` of the options are not, and are asked for again; those you give to `start` are. A handler that puts a secret into its values, output or logs does store it.
 - **Undo of the editor** goes when the editor does, as in the example above. To keep it, leave the editor on the screen in a view with `display: 'none'` while the run shows.
 - **Cancelling** aborts `signal`. A handler that does not listen to it ends first.
 
