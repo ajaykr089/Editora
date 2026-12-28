@@ -1,6 +1,6 @@
 // What the Word and PDF code expects from its platform and Hermes, React Native's engine, does not have. The build puts
 // these in place of the names in the bundled code, so nothing global is added to or changed in the app.
-import { Deflate, Inflate, Zlib } from 'fflate';
+import { Deflate, Inflate, Unzlib, Zlib } from 'fflate';
 import { pauseIfLong } from './pause';
 
 const native = globalThis as unknown as { URL?: { createObjectURL?: (blob: unknown) => string; revokeObjectURL?: (url: string) => void } };
@@ -63,8 +63,11 @@ class CompressionStreamShim extends OneShot {
 }
 
 class DecompressionStreamShim extends OneShot {
-  constructor() {
-    super(new Inflate() as unknown as Packer, STEP);
+  constructor(format?: string) {
+    // As browsers do for a format they lack: the PDF code then says what else a WOFF2 font can be given as.
+    if (format === 'brotli') throw new TypeError(`Unsupported compression format: ${format}`);
+    // PNG pictures and WOFF fonts have the zlib header (`deflate`), Word files do not (`deflate-raw`).
+    super((format === 'deflate' ? new Unzlib() : new Inflate()) as unknown as Packer, STEP);
   }
 }
 

@@ -130,8 +130,35 @@ test('a PDF has pages, text, a title, a link and a picture', async () => {
   assert.deepEqual(file.unreadable, { missing: [], unshaped: [], reversed: [] });
   assert.deepEqual(file.warnings, []);
   const raw = Buffer.from(file.data).toString('latin1');
-  assert.ok(raw.startsWith('%PDF-') && raw.includes('(https://example.com/)') && raw.includes('(https://example.com/pricing)') && raw.includes('/DCTDecode'));
+  assert.ok(raw.startsWith('%PDF-') && raw.includes('/DCTDecode'));
+  // Links and the like are packed together, as pages are.
+  assert.ok(pdfContent(file.data).includes('(https://example.com/)') && pdfContent(file.data).includes('(https://example.com/pricing)'));
   assert.ok(pdfContent(file.data).includes(`<${Buffer.from('Report').toString('hex')}>`));
+});
+
+test('a PDF keeps transparent pictures, drawings, formulas and web fonts', async () => {
+  // Two pixels: red, half transparent, and green.
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    return out;
+  };
+  const png = Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    chunk('IHDR', Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0])),
+    chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 0, 0, 128, 0, 255, 0, 255]))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  const font = new Uint8Array(readFileSync(join(require.resolve('katex'), '../fonts/KaTeX_Main-Regular.woff')));
+  const html = `<p>Hi <img src="data:image/png;base64,${png.toString('base64')}" alt="Dots"></p><p><svg viewBox="0 0 9 9"><path d="M1 2L3 4" stroke="#00f"/></svg></p><p><math><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>`;
+  const file = await phone((docs) => docs.exportPdf(html, { fonts: { body: { regular: font } } }));
+  const content = pdfContent(file.data);
+  assert.ok(content.includes('\xff\x00\x00\x00\xff\x00') && content.includes('\x80\xff'));
+  assert.ok(content.includes('1 2 m 3 4 l'));
+  assert.ok(content.includes('/Formula'));
+  assert.ok(content.includes('KaTeX_Main'));
 });
 
 test('a PDF says which text cannot be read in it', async () => {
@@ -271,7 +298,7 @@ test('the entries for one format bring only that format', () => {
     return [...seen].reduce((sum, file) => sum + readFileSync(join(dist, file)).length, 0);
   };
   assert.ok(size('markdown.js') < size('index.js') / 3);
-  assert.ok(size('pdf.js') < size('index.js') * 0.6);
+  assert.ok(size('pdf.js') < size('index.js') * 0.7);
   assert.ok(!readdirSync(dist).some((file) => /require\("(?!\.\/|expo-)/.test(readFileSync(join(dist, file), 'utf8'))));
 });
 
