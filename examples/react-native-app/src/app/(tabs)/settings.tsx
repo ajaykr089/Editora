@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Page } from '@/Page';
 import { resetJobs } from '@/data/jobs';
+import { outbox } from '@/data/outbox';
+import { resetReports } from '@/data/reports';
 import { BRANDS, changeSettings, useSettings, type Brand, type Mode } from '@/data/settings';
 
 const MODES = [{ value: 'system', label: 'As the phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }] as const;
@@ -32,8 +34,9 @@ export default function Settings() {
           description="What you ticked and changed is lost"
           tone="danger"
           trailing={null}
-          onPress={() => {
-            resetJobs();
+          onPress={async () => {
+            await outbox.clear();
+            await resetReports(resetJobs());
             toast.show({ message: 'The sample jobs are back', tone: 'success' });
           }}
         />

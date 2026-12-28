@@ -9,6 +9,11 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "dev.editorakit.sitebook" },
     "android": { "package": "dev.editorakit.sitebook" },
     "extra": { "supportsRTL": true },
-    "plugins": ["expo-router", "expo-localization", "expo-sqlite"]
+    "plugins": [
+      "expo-router",
+      "expo-localization",
+      "expo-sqlite",
+      ["expo-image-picker", { "photosPermission": "To add photos to a report.", "cameraPermission": "To take photos for a report.", "microphonePermission": false }]
+    ]
   }
 }

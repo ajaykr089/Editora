@@ -15,7 +15,9 @@ export default function RootLayout() {
       <Look>
         <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="(tabs)" options={{ title: 'Sitebook', headerShown: false }} />
-          <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
+          <Stack.Screen name="job/[id]/index" options={{ title: 'Job' }} />
+          <Stack.Screen name="job/[id]/report" options={{ title: 'Report' }} />
+          <Stack.Screen name="job/[id]/sign" options={{ title: 'Read and sign' }} />
           <Stack.Screen name="looks" options={{ title: 'All packages' }} />
         </Stack>
       </Look>

@@ -4,7 +4,10 @@ import { Alert, Badge, Button, Card, Checkbox, Heading, ListItem, Progress, Sepa
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 import { Page } from '@/Page';
+import { ReportCard } from '@/ReportCard';
 import { changeJob, STATUS, useJob } from '@/data/jobs';
+import { takeBack } from '@/data/outbox';
+import { changeReport } from '@/data/reports';
 
 export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,19 +49,19 @@ export default function JobScreen() {
           />
         ))}
       </Card>
+      <ReportCard jobId={job.id} />
       {job.status === 'done' ? (
-        <Button variant="soft" onPress={() => changeJob(job.id, (before) => ({ ...before, status: 'started' }))}>Open it again</Button>
-      ) : (
         <Button
-          disabled={done < job.steps.length}
-          onPress={() => {
-            changeJob(job.id, (before) => ({ ...before, status: 'done' }));
-            toast.show({ message: 'Job finished', tone: 'success' });
+          variant="ghost"
+          onPress={async () => {
+            await takeBack(job.id);
+            changeReport(job.id, { sentAt: null });
+            changeJob(job.id, (before) => ({ ...before, status: 'started' }));
           }}
         >
-          Finish the job
+          Open the job again
         </Button>
-      )}
+      ) : null}
     </Page>
   );
 }

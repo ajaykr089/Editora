@@ -52,7 +52,11 @@ const jobs = keep<Job[]>('jobs', (stored) => (isJobs(stored) ? stored : SAMPLE))
 export const useJobs = () => useKept(jobs);
 export const useJob = (id: string) => useJobs().find((job) => job.id === id);
 export const changeJob = (id: string, change: (job: Job) => Job) => jobs.set((all) => all.map((job) => (job.id === id ? change(job) : job)));
-export const resetJobs = () => jobs.set(SAMPLE);
+/** Gives the ids, for what else is kept of them. */
+export function resetJobs(): string[] {
+  jobs.set(SAMPLE);
+  return SAMPLE.map((job) => job.id);
+}
 
 export const STATUS = {
   planned: { name: 'Planned', tone: 'info' },
