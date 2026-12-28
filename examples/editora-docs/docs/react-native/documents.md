@@ -56,7 +56,7 @@ The result is `{ name, mimeType, data, warnings }`, with the bytes in `data`. Th
 
 Options for Word and PDF: `title`, `author`, `subject`, `keywords`, `lang`, `page` (`a4`, `letter` or a size), `margin`, `header`, `footer`, `pageNumbers`, `font`, `fontSize`, `baseUrl` and `date`.
 
-Suggestions are written as if they were accepted. Videos become links, and formulas become text.
+Suggestions are written as if they were accepted. Videos become links. A PDF has formulas as they look on the page, and a Word file has them as equations that can be edited in Word; in Markdown they become text.
 
 ### Pictures
 

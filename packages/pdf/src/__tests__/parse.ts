@@ -18,7 +18,7 @@ const HIGH = '€\0‚ƒ„…†‡ˆ‰Š‹Œ\0Ž\0\0‘’“”•–—˜�
 const winAnsi = (code: number) => (code >= 0x80 && code <= 0x9f ? HIGH[code - 0x80] : String.fromCharCode(code));
 
 export function parsePdf(data: Uint8Array): ParsedPdf {
-  const text = latin1(data);
+  let text = latin1(data);
   const objects = new Map<number, string>();
   const streams = new Map<number, string>();
   for (const match of text.matchAll(/(\d+) 0 obj\n([\s\S]*?)\nendobj/g)) {
@@ -29,6 +29,18 @@ export function parsePdf(data: Uint8Array): ParsedPdf {
     if (stream) {
       const raw = stream[2];
       streams.set(id, stream[1].includes('/FlateDecode') ? inflateSync(Buffer.from(raw, 'latin1')).toString('latin1') : raw);
+    }
+  }
+  // Objects packed into object streams; `text` gets them as they would stand in the file by themselves.
+  for (const [id, dict] of Array.from(objects)) {
+    if (!dict.startsWith('<</Type /ObjStm')) continue;
+    const content = streams.get(id)!;
+    const first = Number(/\/First (\d+)/.exec(dict)![1]);
+    const index = content.slice(0, first).trim().split(' ').map(Number);
+    for (let at = 0; at < index.length; at += 2) {
+      const body = content.slice(first + index[at + 1], at + 3 < index.length ? first + index[at + 3] : undefined).trimEnd();
+      objects.set(index[at], body);
+      text += `\n${index[at]} 0 obj\n${body}\nendobj\n`;
     }
   }
   const ref = (value: string) => Number(/(\d+) 0 R/.exec(value)![1]);
@@ -70,10 +82,10 @@ function fontDecoders(objects: Map<number, string>, streams: Map<number, string>
       const toUnicode = /\/ToUnicode (\d+) 0 R/.exec(font);
       if (!toUnicode) continue;
       const map = new Map<string, string>();
-      for (const [, code, text] of streams.get(Number(toUnicode[1]))!.matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)) {
+      for (const [, code, text] of streams.get(Number(toUnicode[1]))!.matchAll(/<([0-9A-F]{2}|[0-9A-F]{4})> <([0-9A-F]{4,})>/g)) {
         map.set(code.toLowerCase(), String.fromCharCode(...text.match(/..../g)!.map((unit) => parseInt(unit, 16))));
       }
-      decoders.set(key, (hex) => hex.replace(/..../g, (code) => map.get(code) ?? '\ufffd'));
+      decoders.set(key, (hex) => hex.replace([...map.keys()][0]?.length === 2 ? /../g : /..../g, (code) => map.get(code) ?? '\ufffd'));
     }
   }
   return decoders;

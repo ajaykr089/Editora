@@ -268,13 +268,13 @@ export class EmbeddedFace implements FontFace {
   }
 }
 
-/** The ToUnicode CMap: each glyph number to the character it was written for. */
-function toUnicode(unicode: Map<number, string>): string {
+/** The ToUnicode CMap: each glyph number (of `digits` hex digits) to the character it was written for. */
+export function toUnicode(unicode: Map<number, string>, digits: 2 | 4 = 4): string {
   const entries = Array.from(unicode).sort((a, b) => a[0] - b[0]);
   const blocks: string[] = [];
   for (let start = 0; start < entries.length; start += 100) {
     const chunk = entries.slice(start, start + 100);
-    blocks.push(`${chunk.length} beginbfchar\n${chunk.map(([id, text]) => `<${hex4(id)}> <${utf16Hex(text)}>`).join('\n')}\nendbfchar`);
+    blocks.push(`${chunk.length} beginbfchar\n${chunk.map(([id, text]) => `<${hex4(id).slice(-digits)}> <${utf16Hex(text)}>`).join('\n')}\nendbfchar`);
   }
   return [
     '/CIDInit /ProcSet findresource begin',
@@ -284,7 +284,7 @@ function toUnicode(unicode: Map<number, string>): string {
     '/CMapName /Adobe-Identity-UCS def',
     '/CMapType 2 def',
     '1 begincodespacerange',
-    '<0000> <FFFF>',
+    digits === 2 ? '<00> <FF>' : '<0000> <FFFF>',
     'endcodespacerange',
     ...blocks,
     'endcmap',

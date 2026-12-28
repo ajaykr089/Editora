@@ -73,7 +73,7 @@ function measureItems(items: Item[]): Size {
 function measure(blocks: Block[], env: LayoutEnv, bold: boolean): Size {
   const { fontSize } = env.settings;
   // Measuring must not warn or count anything: the real layout does that.
-  const quiet: LayoutEnv = { ...env, resolveLink: () => undefined, onMissingImage: () => undefined };
+  const quiet: LayoutEnv = { ...env, resolveLink: () => undefined, onMissingImage: () => undefined, notes: undefined, hyphenate: undefined };
   const owner = new StructElem('P', null);
   const out: Size = { min: 0, max: 0 };
   const add = (size: Size, extra = 0) => {
@@ -334,6 +334,9 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
     drawPlaced(canvas, placed, top + PAD_Y);
   };
 
+  /** Links go to, and footnotes hang on, lines inside the cells. */
+  const inside = (lines: Placed[]): Pick<LineBox, 'anchors' | 'notes'> => ({ anchors: lines.flatMap(({ line }) => line.anchors ?? []), notes: lines.flatMap(({ line }) => line.notes ?? []) });
+
   const boxes: LineBox[] = [];
   const headerBoxes: LineBox[] = [];
   for (let row = 0; row < rows; row += 1) {
@@ -357,6 +360,7 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
           baseline: PAD_Y + baselineIn(fontSize * lineHeight, fontSize, env),
           keepWithNext: false,
           frames: ctx.frames,
+          ...inside(pieces.flatMap((cellPieces) => cellPieces[piece]?.placed ?? [])),
           draw(canvas, top) {
             starting.forEach((cell, index) => {
               const placed = (pieces[index][piece]?.placed ?? []).map((entry) => ({ ...entry, top: entry.top + (first ? 0 : -PAD_Y) }));
@@ -373,6 +377,7 @@ export function table(node: TableNode, ctx: Ctx, env: LayoutEnv): FlowItem[] {
       baseline: PAD_Y + baselineIn(fontSize * lineHeight, fontSize, env),
       keepWithNext: joined[row] || header,
       frames: ctx.frames,
+      ...inside(starting.flatMap((cell) => cell.placed)),
       draw(canvas, top) {
         for (const cell of starting) {
           const height = heights.slice(cell.row, cell.row + cell.rowspan).reduce((total, value) => total + value, 0);

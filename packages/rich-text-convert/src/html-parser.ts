@@ -79,12 +79,14 @@ export function parseHtml(html: string): HElement {
     const tag = rawTag.toLowerCase();
 
     if (whole[1] === '/') {
-      if (tag === 'p' && !stack.some((element) => element.tag === 'p')) top().children.push({ tag: 'p', attrs: {}, children: [] });
+      const label = stack.map((element) => element.tag).lastIndexOf('foreignobject');
+      if (tag === 'p' && !stack.some((element, index) => index > label && element.tag === 'p')) top().children.push({ tag: 'p', attrs: {}, children: [] });
       else closeTo(tag);
       continue;
     }
 
-    if (CLOSES_P.has(tag) && stack.some((element) => element.tag === 'p')) closeTo('p');
+    // The labels of a drawing are a page of their own: they close nothing around it.
+    if (CLOSES_P.has(tag)) closeImplied(stack, 'p', ['foreignobject']);
     if (tag === 'li') closeImplied(stack, 'li', ['ul', 'ol']);
     if (tag === 'dt' || tag === 'dd') closeImplied(stack, tag, ['dl']);
     if (tag === 'tr') closeImplied(stack, 'tr', ['table', 'thead', 'tbody', 'tfoot']);
@@ -100,7 +102,8 @@ export function parseHtml(html: string): HElement {
     if (RAW_TEXT.has(tag)) {
       const end = html.toLowerCase().indexOf(`</${tag}`, position);
       const stop = end === -1 ? html.length : end;
-      element.children.push(html.slice(position, stop));
+      const text = html.slice(position, stop);
+      element.children.push(tag === 'textarea' || tag === 'title' ? decodeEntities(text) : text);
       const close = html.indexOf('>', stop);
       position = close === -1 ? html.length : close + 1;
       pattern.lastIndex = position;

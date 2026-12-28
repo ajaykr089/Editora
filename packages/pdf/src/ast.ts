@@ -38,6 +38,24 @@ export interface TextNode {
   link?: Link;
   /** Comments on this text. The comments themselves are kept apart from the document. */
   comments?: CommentRef[];
+  /** This text stands for a formula, or a part of one: neighbours with the same key are one formula. */
+  formula?: Formula;
+}
+
+/** A formula as MathML. Its text nodes say the same on one line, for formats that cannot draw it. */
+export interface Formula {
+  mathml: string;
+  key: number;
+}
+
+/** How a paragraph or heading sits on its lines. */
+export interface BlockLayout {
+  /** Space on the side the text starts from, in points. */
+  indent?: number;
+  /** Extra space before the first line, in points; negative for a hanging indent. */
+  firstLine?: number;
+  /** A multiple of the text size. */
+  lineHeight?: number;
 }
 
 export interface BreakNode {
@@ -59,7 +77,7 @@ export interface ImageNode {
 
 export type Inline = TextNode | BreakNode | ImageNode;
 
-export interface ParagraphNode {
+export interface ParagraphNode extends BlockLayout {
   type: 'paragraph';
   children: Inline[];
   align?: Align;
@@ -67,7 +85,7 @@ export interface ParagraphNode {
   id?: string;
 }
 
-export interface HeadingNode {
+export interface HeadingNode extends BlockLayout {
   type: 'heading';
   level: 1 | 2 | 3 | 4 | 5 | 6;
   children: Inline[];
@@ -87,10 +105,16 @@ export interface ListItemNode {
   checked?: boolean;
 }
 
+export type ListNumbering = 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman';
+
 export interface ListNode {
   type: 'list';
   ordered: boolean;
   start?: number;
+  /** Letters or roman numerals instead of numbers. */
+  numbering?: ListNumbering;
+  /** A table of contents (links to headings), or the notes that footnote numbers in the text link to. */
+  role?: 'contents' | 'footnotes';
   items: ListItemNode[];
 }
 
@@ -171,7 +195,7 @@ export function normalizeInlines(inlines: Inline[]): Inline[] {
     if (node.type === 'text') {
       if (!node.text) continue;
       const previous = out[out.length - 1];
-      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameStyle(previous.style, node.style) && sameLink(previous.link, node.link) && sameComments(previous.comments, node.comments)) {
+      if (previous?.type === 'text' && sameMarks(previous.marks, node.marks) && sameStyle(previous.style, node.style) && sameLink(previous.link, node.link) && sameComments(previous.comments, node.comments) && previous.formula?.key === node.formula?.key) {
         previous.text += node.text;
         continue;
       }
@@ -181,12 +205,18 @@ export function normalizeInlines(inlines: Inline[]): Inline[] {
       if (style) copy.style = style;
       if (node.link) copy.link = { ...node.link };
       if (node.comments?.length) copy.comments = node.comments.map(({ id, anchor }) => (anchor && anchor !== `${id}-anchor` ? { id, anchor } : { id }));
+      if (node.formula) copy.formula = { ...node.formula };
       out.push(copy);
     } else {
       out.push({ ...node });
     }
   }
   return out;
+}
+
+/** The layout of a block without what changes nothing. */
+export function blockLayout({ indent, firstLine, lineHeight }: BlockLayout): BlockLayout {
+  return { ...(indent && indent > 0 ? { indent } : {}), ...(firstLine ? { firstLine } : {}), ...(lineHeight && lineHeight > 0 ? { lineHeight } : {}) };
 }
 
 /** Deep-normalize a document so documents that mean the same thing compare equal. */
@@ -200,13 +230,13 @@ export function normalize(doc: Doc): Doc {
         const copy: ParagraphNode = { type: 'paragraph', children };
         if (node.align && node.align !== 'left') copy.align = node.align;
         if (node.id) copy.id = node.id;
-        return copy;
+        return Object.assign(copy, blockLayout(node));
       }
       case 'heading': {
         const copy: HeadingNode = { type: 'heading', level: node.level, children: normalizeInlines(node.children) };
         if (node.align && node.align !== 'left') copy.align = node.align;
         if (node.id) copy.id = node.id;
-        return copy;
+        return Object.assign(copy, blockLayout(node));
       }
       case 'blockquote':
         return { type: 'blockquote', children: node.children.map(block) };
@@ -217,6 +247,8 @@ export function normalize(doc: Doc): Doc {
           return copy;
         }) };
         if (node.ordered && node.start !== undefined && node.start !== 1) list.start = node.start;
+        if (node.ordered && node.numbering) list.numbering = node.numbering;
+        if (node.role) list.role = node.role;
         return list;
       }
       case 'table': {
