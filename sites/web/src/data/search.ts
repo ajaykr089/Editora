@@ -149,6 +149,9 @@ export const searchIndex: SearchEntry[] = [
       ["ui", "24 components for React Native", "button sheet date picker toast"],
       ["sortable", "Drag-and-drop lists, grids and boards", "dnd reorder kanban tags draggable"],
       ["charts", "Charts, gauges and heat maps on the phone", "graph line bar candlestick donut sparkline"],
+      ["data-grid", "Tables with sort, filters, groups and editing", "data table spreadsheet excel csv rows columns"],
+      ["workflow", "Build and follow workflows on the phone", "flow chart node editor automation canvas"],
+      ["signature", "Signatures and drawing, as PNG or SVG", "sign pad e-signature draw annotate photo"],
       ["document-preview", "PDF, Word and CSV files shown in the app", "pdf viewer docx file preview document"],
       ["icons", "504 icons for React Native", "svg"],
     ] as const

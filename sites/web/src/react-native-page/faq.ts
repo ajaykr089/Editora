@@ -38,12 +38,22 @@ export const reactNativeFaqs: Faq[] = [
     link: { label: "Charts docs", href: docs("react-native/charts") },
   },
   {
+    q: "How do I capture a signature in React Native without a WebView?",
+    a: "Use the SignaturePad of @editora/react-native-signature. It draws with react-native-svg, stays still inside pages that scroll, and gives you a PNG, an SVG or plain data. SignatureField is the same as a field in a form.",
+    link: { label: "Signature docs", href: docs("react-native/signature") },
+  },
+  {
+    q: "Is there a data grid for React Native with thousands of rows?",
+    a: "Yes. @editora/react-native-data-grid draws only the rows and columns near the screen. It sorts, filters, groups and adds up, people can edit cells like in a spreadsheet, and rows can come from your server while they scroll.",
+    link: { label: "Data grid docs", href: docs("react-native/data-grid") },
+  },
+  {
     q: "Which AI models can the review use?",
     a: "Any model your server can call, or one that runs in Ollama. The app sends the text to your own address, so the key of your AI service stays on your server.",
     link: { label: "AI review docs", href: docs("react-native/ai-review") },
   },
   {
     q: "Is it free?",
-    a: "Yes. All twelve packages are open source under the MIT license, for commercial apps too.",
+    a: "Yes. All fifteen packages are open source under the MIT license, for commercial apps too.",
   },
 ];

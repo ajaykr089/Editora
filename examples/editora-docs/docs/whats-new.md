@@ -22,7 +22,7 @@ Seven of them are new. Three are made for chats and for phones that lose their c
   and a stop button.
 - [`@editora/react-native-drafts`](./react-native/drafts.md) keeps drafts, and sends messages and uploads when it can.
 
-The other four are for the rest of the app:
+The other six are for the rest of the app:
 
 - [`@editora/react-native-sortable`](./react-native/sortable.md) has lists, grids, tags and boards that people put in order by
   hand, also with a screen reader.
@@ -30,6 +30,10 @@ The other four are for the rest of the app:
   sparklines from the same data as the charts for the web.
 - [`@editora/react-native-document-preview`](./react-native/document-preview.md) shows PDF, Word, Markdown, CSV, code and
   pictures inside the app, with search and zoom.
+- [`@editora/react-native-data-grid`](./react-native/data-grid.md) shows thousands of rows with pinned columns, filters, groups
+  and totals. People edit cells like in a spreadsheet, and share the table as CSV or Excel.
+- [`@editora/react-native-workflow`](./react-native/workflow.md) is the workflow builder for a finger, for the same workflows as
+  on the web, and shows how each run went.
 - [`@editora/react-native-signature`](./react-native/signature.md) lets people sign and draw, and makes PNG and SVG files of it.
 
 In `@editora/react-native` **0.2**, tables can be resized by hand and have a toolbar of their own.

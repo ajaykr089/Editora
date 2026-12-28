@@ -274,6 +274,21 @@ const nativePackages: Pkg[] = [
     docs: docs("react-native/charts"),
   },
   {
+    name: "@editora/react-native-data-grid",
+    body: "Thousands of rows to sort, filter, group and edit, with CSV and Excel.",
+    docs: docs("react-native/data-grid"),
+  },
+  {
+    name: "@editora/react-native-workflow",
+    body: "Workflows people build with a finger, and how each run went.",
+    docs: docs("react-native/workflow"),
+  },
+  {
+    name: "@editora/react-native-signature",
+    body: "Signatures, and drawings on photos, saved as PNG or SVG.",
+    docs: docs("react-native/signature"),
+  },
+  {
     name: "@editora/react-native-document-preview",
     body: "PDF, Word, Markdown, CSV, code and pictures, shown inside the app.",
     docs: docs("react-native/document-preview"),
