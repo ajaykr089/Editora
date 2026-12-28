@@ -1,5 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ForwardedRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Text, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Card, NoteCard, type RenderWorkflowIcon, type WorkflowNodeInfo } from './card';
 import { clock, createDriver } from './driver';
 import { Engine, type Block, type EngineProps, type Finger, type NodeState, type WorkflowDrop } from './engine';
@@ -9,6 +9,7 @@ import { fill, LABELS, type WorkflowLabels } from './labels';
 import { Minimap } from './minimap';
 import { rulesOf } from './model';
 import { useSame } from './same';
+import { Text } from './text';
 import { themeOf, type WorkflowTheme, type WorkflowThemeProp } from './theme';
 import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowSelection, WorkflowStepType } from './types';
 

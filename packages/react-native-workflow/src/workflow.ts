@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import type { WorkflowCanvasProps, WorkflowCanvasRef } from './canvas';
 import { CARD, type Point, type Size } from './geometry';
+import { failing, Options, settingOf, valuesFor, type SelectField, type WorkflowKnownValue, type WorkflowOptions } from './fields';
 import { fill, LABELS, type WorkflowLabels } from './labels';
 import { addNote, addStep, connect, copy, findIssues, paste, readCopy, remove, rulesOf, setDisabled, tidy, titleOf, type Made, type Place, type Rules } from './model';
 import { useSame } from './same';
 import { Store } from './store';
-import type { WorkflowChange, WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
+import type { WorkflowChange, WorkflowEdge, WorkflowErrorHandling, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
 
 export interface UseWorkflowOptions {
   /** The workflow, when your app keeps it: put what `onChange` gives back in here at once. */
@@ -54,6 +55,20 @@ export interface Workflow {
   updateStep(id: string, change: Partial<Omit<WorkflowNode, 'id'>>): void;
   updateLine(id: string, change: Partial<Omit<WorkflowEdge, 'id' | 'from' | 'to'>>): void;
   updateNote(id: string, change: Partial<Omit<WorkflowNote, 'id'>>): void;
+  /** Keeps one setting of a step; `undefined` takes it out. */
+  setConfig(id: string, key: string, value: unknown): void;
+  /** What happens when a step fails: `{ retries: 2 }`, `{ then: 'branch' }`. The rest stays. */
+  setErrorHandling(id: string, change: Partial<WorkflowErrorHandling>): void;
+  /** What `{{ }}` can stand for in a step: what the steps before it make, the nearest first, and your `values`. */
+  valuesFor(id: string): WorkflowKnownValue[];
+  /** The options of a `select`, with those that were fetched. */
+  optionsFor(id: string, key: string): WorkflowOptions;
+  /** Fetches them, unless they are there. The settings do so when they are opened. */
+  loadOptions(id: string, key: string): void;
+  /** Forgets all fetched options, when your data has changed. */
+  reloadOptions(): void;
+  /** All text settings take `{{ values }}`, unless they say otherwise. */
+  expressions: boolean;
   /** Removes what is selected, or what is given. */
   remove(what?: WorkflowSelection): void;
   duplicate(steps?: readonly string[]): void;
@@ -74,6 +89,8 @@ export interface Workflow {
 const EMPTY: WorkflowGraph = { nodes: [], edges: [] };
 /** What was copied last, for all workflows of the app. */
 let clip: string | null = null;
+/** Without the names that have no value. */
+const filled = <T extends object>(of: T): T => Object.fromEntries(Object.entries(of).filter(([, value]) => value !== undefined)) as T;
 const say = (text: string) => AccessibilityInfo.announceForAccessibility(text);
 
 /** A workflow and all that can be done with it: for a toolbar of your own around `<WorkflowCanvas>`. */
@@ -83,6 +100,7 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
   const [, setTurn] = useState(0);
   const [isSelecting, setSelecting] = useState(false);
   const [store] = useState(() => new Store(value ?? defaultValue ?? EMPTY));
+  const [fetched] = useState(() => new Options());
   const canvas = useRef<WorkflowCanvasRef>(null);
 
   const words = useSame({ ...LABELS, ...labels });
@@ -92,25 +110,37 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
   const extra = useSame(given);
   const rules = useMemo<Rules>(() => rulesOf({ stepTypes: types, labels: words, size, snap, errorHandling, canConnect: (from, to) => latest.current.canConnect?.(from, to) !== false }), [types, words, size, snap, errorHandling]);
   const now = useRef(rules);
+  const shared = useRef(known);
   const isMounted = useRef(false);
 
   useLayoutEffect(() => {
     latest.current = options;
     now.current = rules;
+    shared.current = known;
     const { selection } = store;
     if (!value || !store.accept(value)) return;
     setTurn((turn) => turn + 1);
     if (store.selection !== selection) options.onSelect?.(store.selection);
   });
-  useEffect(() => {
+  // Before the effects of what is drawn in it: settings ask for their options at once.
+  useLayoutEffect(() => {
     isMounted.current = true;
-    store.tell = () => isMounted.current && setTurn((turn) => turn + 1);
+    store.tell = fetched.tell = () => void (isMounted.current && setTurn((turn) => turn + 1));
     store.onChange = (graph, change) => latest.current.onChange?.(graph, change);
     return () => void (isMounted.current = false);
-  }, [store]);
+  }, [store, fetched]);
 
   const graph = value ?? store.graph;
-  const issues = useMemo(() => [...(validation ? findIssues(graph, rules, { expressions, values: known }) : []), ...(extra ?? [])], [graph, rules, validation, expressions, known, extra]);
+  const { turn } = fetched;
+  const optionsOf = useMemo(
+    () => (node: WorkflowNode, field: SelectField) => {
+      const { status, options: all } = fetched.get(node, field);
+      return status === 'ready' ? all : null;
+    },
+    // Another one when there is something new, so problems are looked for again.
+    [fetched, turn],
+  );
+  const issues = useMemo(() => [...(validation ? findIssues(graph, rules, { expressions, values: known, optionsOf }) : []), ...(extra ?? [])], [graph, rules, validation, expressions, known, extra, optionsOf]);
 
   const actions = useMemo(() => {
     const isOff = () => !!latest.current.readOnly;
@@ -153,7 +183,13 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
     };
     const update = <K extends 'nodes' | 'edges' | 'notes'>(kind: K, id: string, more: object) => {
       const items = (store.graph[kind] ?? []) as { id: string }[];
-      if (items.some((item) => item.id === id)) change({ ...store.graph, [kind]: items.map((item) => (item.id === id ? { ...item, ...more, id } : item)) }, { kind: 'update', ids: [id] });
+      if (items.some((item) => item.id === id)) change({ ...store.graph, [kind]: items.map((item) => (item.id === id ? filled({ ...item, ...more, id }) : item)) }, { kind: 'update', ids: [id] });
+    };
+    const find = (id: string) => store.graph.nodes.find((node) => node.id === id);
+    const selectOf = (id: string, key: string): [WorkflowNode, SelectField] | null => {
+      const node = find(id);
+      const field = node && now.current.types.get(node.type)?.fields?.find((one): one is SelectField => one.kind === 'select' && one.key === key);
+      return node && field ? [node, field] : null;
     };
     return {
       select,
@@ -185,6 +221,24 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
         return !!made;
       },
       updateStep: (id: string, more: object) => update('nodes', id, more),
+      setConfig: (id: string, key: string, value: unknown) => {
+        const node = find(id);
+        if (node && !Object.is(settingOf(node, key), value)) update('nodes', id, { config: filled({ ...node.config, [key]: value }) });
+      },
+      setErrorHandling: (id: string, more: Partial<WorkflowErrorHandling>) => {
+        const node = find(id);
+        if (node) update('nodes', id, { onError: failing(node, more) });
+      },
+      valuesFor: (id: string) => valuesFor(store.graph, id, now.current, shared.current),
+      optionsFor: (id: string, key: string): WorkflowOptions => {
+        const found = selectOf(id, key);
+        return found ? fetched.get(...found) : { status: 'ready', options: [] };
+      },
+      loadOptions: (id: string, key: string) => {
+        const found = selectOf(id, key);
+        if (found) fetched.load(...found, store.graph);
+      },
+      reloadOptions: () => fetched.drop(),
       updateLine: (id: string, more: object) => update('edges', id, more),
       updateNote: (id: string, more: object) => update('notes', id, more),
       remove: (what = store.selection ?? undefined) => {
@@ -225,7 +279,7 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
       titleOf: name,
       change,
     };
-  }, [store]);
+  }, [store, fetched]);
 
   const { change, ...own } = actions;
   const { selection } = store;
@@ -235,6 +289,7 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
     selection,
     isSelecting,
     issues,
+    expressions,
     canUndo: !readOnly && store.past.length > 0,
     canRedo: !readOnly && store.future.length > 0,
     canPaste: clip !== null,

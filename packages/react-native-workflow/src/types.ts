@@ -1,3 +1,6 @@
+import type { ComponentType } from 'react';
+import type { WorkflowTheme } from './theme';
+
 /**
  * The format of `@editora/workflow`, name by name: a test compares the two. What a phone does not draw stays in the data
  * untouched.
@@ -87,7 +90,20 @@ interface FieldBase {
   /** Your own check: a message, or nothing when the value is fine. */
   validate?: (value: unknown, context: WorkflowFieldContext) => string | null | undefined | void;
 }
-/** The settings of a step. This version gives new steps their defaults and checks them; it does not draw a form yet. */
+/** What draws a setting of your own gets. The name of the setting and what is wrong with it are drawn around it. */
+export interface WorkflowFieldProps extends WorkflowFieldContext {
+  field: Exclude<WorkflowField, { kind: 'switches' }>;
+  value: any;
+  /** Keeps a value in `config`; can be undone. `undefined` takes it out. */
+  setValue: (value: unknown) => void;
+  readOnly: boolean;
+  /** For `accessibilityLabel`. */
+  label: string;
+  problem?: string;
+  help?: string;
+  theme: WorkflowTheme;
+}
+/** The settings of a step. */
 export type WorkflowField =
   | (FieldBase & {
       kind: 'select';
@@ -101,7 +117,12 @@ export type WorkflowField =
   | (FieldBase & { kind: 'number'; min?: number; max?: number; step?: number; default?: number })
   | (FieldBase & { kind: 'switch'; default?: boolean })
   | (FieldBase & { kind: 'reference'; default?: string; placeholder?: string })
-  | (FieldBase & { kind: 'custom'; default?: unknown })
+  | (FieldBase & {
+      kind: 'custom';
+      default?: unknown;
+      /** Your own component for it. */
+      component?: ComponentType<WorkflowFieldProps>;
+    })
   | { kind: 'switches'; label: string; items: Array<{ key: string; label: string; default?: boolean }> };
 
 type Found = string | { key?: string; message: string };

@@ -1,6 +1,7 @@
 import { bounds, CARD, middle, routeEdge, tidyLayout, type Point, type Rect, type Size } from './geometry';
 import { fill, LABELS, type WorkflowLabels } from './labels';
-import type { WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
+import type { SelectField } from './fields';
+import type { WorkflowEdge, WorkflowFieldOption, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
 
 /*
  * What can be done with a workflow. The rules are those of the builder in `@editora/workflow`. Nothing changes the graph it
@@ -313,9 +314,11 @@ export interface Checks {
   expressions?: boolean;
   /** Values every step can use. A name that ends in `.*` stands for all below it. */
   values?: readonly WorkflowValue[];
+  /** The options of a setting that fetches them, once they are there. */
+  optionsOf?: (node: WorkflowNode, field: SelectField) => readonly WorkflowFieldOption[] | null;
 }
 /** What is wrong with a workflow, as the web builder finds it. */
-export function findIssues(graph: WorkflowGraph, rules: Rules, { expressions = false, values = [] }: Checks = {}): WorkflowIssue[] {
+export function findIssues(graph: WorkflowGraph, rules: Rules, { expressions = false, values = [], optionsOf }: Checks = {}): WorkflowIssue[] {
   const { labels, types } = rules;
   const found: WorkflowIssue[] = [];
   const { nodes, edges } = graph;
@@ -333,19 +336,34 @@ export function findIssues(graph: WorkflowGraph, rules: Rules, { expressions = f
     into.get(edge.to)?.push(edge.from) ?? into.set(edge.to, [edge.from]);
   }
   const steps = new Map(nodes.map((node) => [node.id, node]));
-  /** The values that steps before this one make. */
-  const known = (id: string) => {
-    const names = new Set(values.map(({ name }) => name));
+  const makes = (id: string, name: string) => !!types.get(steps.get(id)?.type ?? '')?.outputs?.some((output) => output.name === name);
+  /** Steps that come after one that makes this value. Looked up once for each name, not for each step: large workflows are checked with each letter. */
+  const after = new Map<string, Set<string>>();
+  const isKnown = (id: string, name: string): boolean => {
+    if (values.some((one) => one.name === name || (one.name.endsWith('.*') && name.startsWith(one.name.slice(0, -1))))) return true;
+    let found = after.get(name);
+    if (!found) {
+      after.set(name, (found = new Set()));
+      const open = nodes.filter((node) => makes(node.id, name)).map((node) => node.id);
+      while (open.length)
+        for (const { to } of out.get(open.pop()!) ?? []) {
+          if (found.has(to)) continue;
+          found.add(to);
+          open.push(to);
+        }
+    }
+    if (!found.has(id) || !makes(id, name)) return found.has(id);
+    // In a loop, a step comes after itself, which does not count: look for another one that makes it.
     const seen = new Set([id]);
     const open = [id];
     while (open.length)
       for (const from of into.get(open.pop()!) ?? []) {
         if (seen.has(from)) continue;
+        if (makes(from, name)) return true;
         seen.add(from);
         open.push(from);
-        types.get(steps.get(from)?.type ?? '')?.outputs?.forEach(({ name }) => names.add(name));
       }
-    return names;
+    return false;
   };
   const safely = <T>(run: () => T): T | null => {
     try {
@@ -372,11 +390,12 @@ export function findIssues(graph: WorkflowGraph, rules: Rules, { expressions = f
       const isEmpty = value === undefined || value === null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length);
       const problem = (): string | null | undefined | void => {
         if (field.required && isEmpty) return fill(labels.required, { field: label });
-        if (field.kind === 'select' && !isEmpty && field.options?.length && !field.loadOptions && !field.options.some((option) => valueOf(option) === String(value))) return fill(labels.notAnOption, { value: String(value), field: label });
+        // While they are not known, nothing is wrong.
+        const options = field.kind !== 'select' ? null : field.loadOptions ? optionsOf?.(node, field) : field.options?.length ? field.options : null;
+        if (options && !isEmpty && !options.some((option) => valueOf(option) === String(value))) return fill(labels.notAnOption, { value: String(value), field: label });
         if ((field.kind === 'text' || field.kind === 'textarea') && (field.expressions ?? expressions) && typeof value === 'string') {
           const names = Array.from(value.matchAll(/\{\{\s*([^{}\s]+)\s*\}\}/g), (match) => match[1]);
-          const all = names.length ? known(nodeId) : null;
-          const unknown = names.find((name) => !all!.has(name) && !values.some((one) => one.name.endsWith('.*') && name.startsWith(one.name.slice(0, -1))));
+          const unknown = names.find((name) => !isKnown(nodeId, name));
           if (unknown) return fill(labels.unknownValue, { name: `{{ ${unknown} }}` });
         }
         if (field.kind === 'number' && typeof value === 'number') {

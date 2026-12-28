@@ -1,18 +1,23 @@
-import { forwardRef, useCallback, useImperativeHandle, useMemo, useState, type ForwardedRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, TextInput, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WorkflowCanvas, type WorkflowCanvasProps } from './canvas';
 import { atStart, fieldAlign } from './card';
 import { fill, LABELS } from './labels';
+import { useIsLow } from './low';
 import { WorkflowPalette } from './palette';
 import { useSame } from './same';
 import { Button, Sheet, type Insets } from './sheet';
+import { WorkflowSettings, type WorkflowSettingsProps, type WorkflowSettingsRef } from './settings';
+import { Text } from './text';
 import { themeOf } from './theme';
 import type { WorkflowNode, WorkflowSelection, WorkflowStepType } from './types';
 import { useWorkflow, type UseWorkflowOptions, type Workflow, type WorkflowPlace } from './workflow';
 
 export interface WorkflowEditorProps extends UseWorkflowOptions, Pick<WorkflowCanvasProps, 'renderNode' | 'renderIcon' | 'theme' | 'minZoom' | 'maxZoom' | 'onViewportChange'> {
-  /** A step was tapped again, or its Settings button was: show your own form for it. Without it there is no such button. */
+  /** A step was tapped again, or its Settings button was. With this, you show your own form for it in place of the settings here. */
   onOpenStep?: (step: WorkflowNode) => void;
+  /** Draws a setting in your own way. Give `undefined` for those that stay as they are. */
+  renderField?: WorkflowSettingsProps['renderField'];
   /** A small picture of all of it. Left out, it is there from 12 steps on. */
   minimap?: boolean;
   /** Room for the home bar and the like: what `useSafeAreaInsets()` gives. */
@@ -23,12 +28,18 @@ export interface WorkflowEditorProps extends UseWorkflowOptions, Pick<WorkflowCa
   testID?: string;
 }
 
+/** The text of a note, which is lower when the keyboard leaves little room. */
+function NoteInput({ style, ...props }: Record<string, any>) {
+  const isLow = useIsLow();
+  return <TextInput disableFullscreenUI {...props} style={{ ...style, flexShrink: 1, minHeight: isLow ? 48 : 120, maxHeight: 240, ...(isLow && { marginTop: 4, marginBottom: 8 }) }} />;
+}
+
 /** Where the step that is picked next goes. */
 type Adding = { place?: WorkflowPlace };
 
 /** A whole editor: the canvas with its toolbar, the list of steps, notes and problems. */
 export const WorkflowEditor = forwardRef(function WorkflowEditor(props: WorkflowEditorProps, ref: ForwardedRef<Workflow>) {
-  const { renderNode, renderIcon, theme: look, minZoom, maxZoom, onViewportChange, onOpenStep, minimap, insets = {}, empty, style, testID, ...options } = props;
+  const { renderNode, renderIcon, theme: look, minZoom, maxZoom, onViewportChange, onOpenStep, renderField, minimap, insets = {}, empty, style, testID, ...options } = props;
   const { stepTypes = [], canConnect, readOnly = false, labels } = options;
   const theme = themeOf(look, useColorScheme());
   const words = useSame({ ...LABELS, ...labels });
@@ -39,6 +50,9 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
   const [adding, setAdding] = useState<Adding | null>(null);
   const [note, setNote] = useState<{ id: string; text: string } | null>(null);
   const [hasIssues, setIssues] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const form = useRef<WorkflowSettingsRef>(null);
+  const openStep = (node: WorkflowNode) => (onOpenStep ? onOpenStep(node) : setOpened(node.id));
 
   const steps = selection?.kind === 'step' ? selection.ids : [];
   const step = steps.length === 1 ? graph.nodes.find(({ id }) => id === steps[0]) : undefined;
@@ -48,7 +62,7 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
   const open = ({ kind, ids: [id] }: WorkflowSelection) => {
     if (kind === 'note') openNote(id);
     const node = kind === 'step' ? graph.nodes.find((one) => one.id === id) : undefined;
-    if (node) onOpenStep?.(node);
+    if (node) openStep(node);
   };
   const place: WorkflowPlace | undefined = adding?.place ?? (step ? { after: step.id } : selection?.kind === 'line' ? { line: selection.ids[0] } : undefined);
   const source = place && ('after' in place ? place.after : 'from' in place ? place.from : 'line' in place ? graph.edges.find(({ id }) => id === place.line)?.from : undefined);
@@ -76,7 +90,7 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
   const removal = button(words.delete, () => workflow.remove(), { isBad: true });
   const isPicking = isSelecting || steps.length > 1;
   const tools = readOnly
-    ? [button(words.fit, () => workflow.canvas.current?.fit()), problems]
+    ? [step ? button(words.settings, () => openStep(step), { isMain: true }) : null, button(words.fit, () => workflow.canvas.current?.fit()), problems]
     : isPicking
       ? [
           button(words.done, () => {
@@ -93,7 +107,7 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
       : step
         ? [
             add(words.addAfter),
-            onOpenStep ? button(words.settings, () => onOpenStep(step)) : null,
+            button(words.settings, () => openStep(step)),
             button(words.duplicate, () => workflow.duplicate()),
             button(words.copy, () => workflow.copy()),
             button(isOff ? words.turnOn : words.turnOff, () => workflow.setDisabled(!isOff)),
@@ -125,6 +139,74 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
     if (note && graph.notes?.some(({ id, text }) => id === note.id && text !== note.text)) workflow.updateNote(note.id, { text: note.text });
     setNote(null);
   };
+  const isGone = opened !== null && !graph.nodes.some(({ id }) => id === opened);
+  useEffect(() => {
+    // An undo that brings the step back does not open its settings.
+    if (isGone) setOpened(null);
+  }, [isGone]);
+  const closeSettings = () => {
+    // The button of the phone first leaves a list of choices.
+    if (!form.current?.back()) setOpened(null);
+  };
+  const sheet = adding
+    ? { title: words.addStep, close: words.close, onClose: () => setAdding(null), children: <WorkflowPalette stepTypes={stepTypes} filter={filter} onPick={pick} renderIcon={renderIcon} theme={theme} labels={words} /> }
+    : note
+      ? {
+          title: words.note,
+          close: words.done,
+          onClose: closeNote,
+          children: (
+          <NoteInput
+            autoFocus
+            multiline
+            textAlign={fieldAlign()}
+            accessibilityLabel={words.note}
+            value={note.text}
+            onChangeText={(text: string) => setNote({ ...note, text })}
+            style={{ margin: 16, marginTop: 4, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border, fontSize: 16, textAlignVertical: 'top', color: theme.noteText, backgroundColor: theme.note }}
+          />
+          ),
+        }
+      : opened !== null && !isGone
+        ? {
+            title: workflow.titleOf(opened),
+            close: words.done,
+            onClose: closeSettings,
+            onDone: () => setOpened(null),
+            children: <WorkflowSettings key={opened} ref={form} workflow={workflow} step={opened} theme={theme} renderField={renderField} />,
+          }
+        : hasIssues && issues.length
+          ? {
+              title: words.problems,
+              close: words.close,
+              onClose: () => setIssues(false),
+              children: (
+          <ScrollView contentContainerStyle={{ paddingBottom: 16 }} style={{ flexShrink: 1 }}>
+            {issues.map(({ nodeId, key, message, severity }, index) => {
+              const name = nodeId === undefined ? '' : workflow.titleOf(nodeId);
+              return (
+                <Pressable
+                  key={index}
+                  accessibilityRole={name ? 'button' : 'text'}
+                  disabled={!name}
+                  onPress={() => {
+                    setIssues(false);
+                    workflow.select({ kind: 'step', ids: [nodeId!] });
+                    workflow.canvas.current?.centerOn(nodeId!);
+                    if (key !== undefined) openStep(graph.nodes.find(({ id }) => id === nodeId)!);
+                    else workflow.canvas.current?.focus(nodeId!);
+                  }}
+                  style={{ minHeight: 56, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 }}
+                >
+                  {name ? <Text style={{ ...atStart(), fontSize: 16, fontWeight: '600', color: theme.text }}>{name}</Text> : null}
+                  <Text style={{ ...atStart(), fontSize: 14, color: severity === 'warning' ? theme.warning : theme.danger }}>{message}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+              ),
+            }
+          : null;
   return (
     <View testID={testID} style={[{ flex: 1, backgroundColor: theme.canvas }, style]}>
       <View style={{ flex: 1 }}>
@@ -166,49 +248,9 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
           {tools}
         </ScrollView>
       </View>
-      {adding ? (
-        <Sheet title={words.addStep} close={words.close} onClose={() => setAdding(null)} theme={theme} insets={insets}>
-          <WorkflowPalette stepTypes={stepTypes} filter={filter} onPick={pick} renderIcon={renderIcon} theme={theme} labels={words} />
-        </Sheet>
-      ) : null}
-      {note ? (
-        <Sheet title={words.note} close={words.done} onClose={closeNote} theme={theme} insets={insets}>
-          <TextInput
-            autoFocus
-            multiline
-            textAlign={fieldAlign()}
-            accessibilityLabel={words.note}
-            value={note.text}
-            onChangeText={(text: string) => setNote({ ...note, text })}
-            style={{ minHeight: 120, maxHeight: 240, margin: 16, marginTop: 4, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border, fontSize: 16, textAlignVertical: 'top', color: theme.noteText, backgroundColor: theme.note }}
-          />
-        </Sheet>
-      ) : null}
-      {hasIssues && issues.length ? (
-        <Sheet title={words.problems} close={words.close} onClose={() => setIssues(false)} theme={theme} insets={insets}>
-          <ScrollView contentContainerStyle={{ paddingBottom: 16 }} style={{ flexShrink: 1 }}>
-            {issues.map(({ nodeId, message, severity }, index) => {
-              const name = nodeId === undefined ? '' : workflow.titleOf(nodeId);
-              return (
-                <Pressable
-                  key={index}
-                  accessibilityRole={name ? 'button' : 'text'}
-                  disabled={!name}
-                  onPress={() => {
-                    setIssues(false);
-                    workflow.select({ kind: 'step', ids: [nodeId!] });
-                    workflow.canvas.current?.centerOn(nodeId!);
-                    workflow.canvas.current?.focus(nodeId!);
-                  }}
-                  style={{ minHeight: 56, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 }}
-                >
-                  {name ? <Text style={{ ...atStart(), fontSize: 16, fontWeight: '600', color: theme.text }}>{name}</Text> : null}
-                  <Text style={{ ...atStart(), fontSize: 14, color: severity === 'warning' ? theme.warning : theme.danger }}>{message}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </Sheet>
+      {/* One sheet for all: an iPhone does not open one while another one closes. */}
+      {sheet ? (
+        <Sheet {...sheet} theme={theme} insets={insets} />
       ) : null}
     </View>
   );
