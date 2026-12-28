@@ -355,6 +355,7 @@ Takes all props of a `ScrollView`, and:
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a drag to the right away from the list or board. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then.
 - On Android a shadow under the held item needs a background: `heldStyle={{ backgroundColor: 'white', borderRadius: 10, elevation: 8 }}`.
 - The copy under the finger is a new instance of your item: state inside of the item, such as an open menu, is not in it. The item itself keeps its state.
 - A drag ends without a move when the phone is turned or the app goes to the background.
