@@ -23,7 +23,7 @@ export interface SparklineProps {
 /** A small chart without axes, for a row of a list or beside a number. */
 export const Sparkline = memo(function Sparkline({ values, type = 'line', curve = 'linear', width = 96, height = 28, tone, showLast = type !== 'bar', accessibilityLabel, style, testID }: SparklineProps) {
   const theme = useChartTheme();
-  const color = toneColor(theme, tone) ?? theme.palette[0];
+  const color = toneColor(theme, tone) ?? theme.single;
   const known = values.map((value) => (value !== null && Number.isFinite(value) ? value : null));
   const [low, high] = known.reduce<[number, number]>(([a, b], value) => (value === null ? [a, b] : [Math.min(a, value), Math.max(b, value)]), type === 'line' ? [Infinity, -Infinity] : [0, 0]);
   const edge = 4;

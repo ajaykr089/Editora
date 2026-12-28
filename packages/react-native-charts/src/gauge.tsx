@@ -80,7 +80,7 @@ export function Gauge({ value, min = 0, max = 100, shape = 'arc', label, size = 
 
   const all = zones?.length ? [...zones].filter(({ to }) => Number.isFinite(to)).sort((a, b) => a.to - b.to) : [];
   const zone = known === null ? undefined : all.find(({ to }) => known <= to) ?? all[all.length - 1];
-  const color = toneColor(theme, zone?.tone ?? tone) ?? theme.palette[0];
+  const color = toneColor(theme, zone?.tone ?? tone) ?? theme.single;
   const said = known === null ? '–' : (formatValue ?? format.value)(known);
   // Round ends reach beyond their arc; zones side by side leave a little room.
   const cap = wide / 2 / radius / sweep;
