@@ -12,7 +12,7 @@ export interface EditoraPlugin {
   name: string;
   toolbar?: Array<{ label: string; command?: string; icon?: string; type?: 'button' }>;
   commands?: Record<string, (...args: any[]) => any>;
-  destroy?: () => void;
+  destroy?: (context?: { editorElement?: unknown }) => void;
 }
 
 export interface ContentA11yPluginOptions extends Omit<ContentCheckerOptions, 'onFix' | 'markers'> {
@@ -88,8 +88,34 @@ function updateButton(content: HTMLElement, errors: number, warnings: number, ac
   badge.textContent = String(total);
 }
 
+/** Both editors list the plugins they were given on their root element under this key. */
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
+
+/**
+ * True when the editor a `destroy` hook was given stays, and now lists another instance of the same plugin: a React
+ * list written in the JSX makes new plugins on every render. The new instance takes over what is open there.
+ */
+function isReplaced(host: unknown, plugin: EditoraPlugin): boolean {
+  const plugins = (host as Record<symbol, EditoraPlugin[] | undefined> | undefined)?.[EDITOR_PLUGINS];
+  return Boolean(plugins?.some((other) => other !== plugin && other?.name === plugin.name));
+}
+
+/** False when the editor around `content` lists its plugins and this instance is not one of them. */
+function serves(plugin: EditoraPlugin, content: HTMLElement): boolean {
+  const plugins = (content.closest(EDITOR_SELECTOR) as unknown as Record<symbol, EditoraPlugin[] | undefined> | null)?.[EDITOR_PLUGINS];
+  return !plugins || plugins.includes(plugin);
+}
+
+/** The entries a `destroy` hook ends: those of the editor it names, else (none named) the instance's own. */
+function isLeaving(content: HTMLElement, host: unknown, own: Set<HTMLElement>): boolean {
+  return host instanceof Element ? host.contains(content) || !content.isConnected : own.has(content);
+}
+
+/** One checker per editor, whichever plugin instance made it. */
+const checkers = new Map<HTMLElement, { checker: ContentChecker; visible: boolean }>();
+
 export function ContentA11yPlugin(options: ContentA11yPluginOptions = {}): EditoraPlugin {
-  const checkers = new Map<HTMLElement, { checker: ContentChecker; visible: boolean }>();
+  const own = new Set<HTMLElement>();
 
   const entryFor = (content: HTMLElement) => {
     for (const [element, entry] of checkers) {
@@ -112,6 +138,7 @@ export function ContentA11yPlugin(options: ContentA11yPluginOptions = {}): Edito
       });
       entry = Object.assign(state, { checker });
       checkers.set(content, entry);
+      own.add(content);
     }
     return entry;
   };
@@ -119,6 +146,7 @@ export function ContentA11yPlugin(options: ContentA11yPluginOptions = {}): Edito
   if (options.showOnLoad && typeof document !== 'undefined') {
     setTimeout(() => {
       document.querySelectorAll<HTMLElement>(CONTENT_SELECTOR).forEach((content) => {
+        if (!serves(plugin, content)) return;
         const entry = entryFor(content);
         entry.visible = true;
         entry.checker.setMarkersVisible(true);
@@ -127,7 +155,7 @@ export function ContentA11yPlugin(options: ContentA11yPluginOptions = {}): Edito
     }, 0);
   }
 
-  return {
+  const plugin: EditoraPlugin = {
     name: 'contentA11y',
     toolbar: [{ label: 'Accessibility check', command: 'toggleContentA11y', icon: ICON }],
     commands: {
@@ -158,11 +186,18 @@ export function ContentA11yPlugin(options: ContentA11yPluginOptions = {}): Edito
         return content ? entryFor(content).checker.result : null;
       },
     },
-    destroy() {
-      checkers.forEach((entry) => entry.checker.destroy());
-      checkers.clear();
+    destroy(context) {
+      const host = context?.editorElement;
+      const replaced = isReplaced(host, plugin);
+      for (const [content, entry] of checkers) {
+        if (!isLeaving(content, host, own) || (replaced && entry.visible)) continue;
+        entry.checker.destroy();
+        checkers.delete(content);
+        own.delete(content);
+      }
     },
   };
+  return plugin;
 }
 
 export { checkContent, fixContent } from './check.js';

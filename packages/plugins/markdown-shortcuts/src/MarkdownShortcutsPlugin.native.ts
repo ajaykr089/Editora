@@ -73,10 +73,16 @@ const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const INVISIBLE = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Which editors have the plugin. <editora-editor> passes itself to init; React passes nothing (it runs init before
-// the editor is on the page), so a React editor counts when any plugin instance without an element is alive.
+// Which editors have the plugin. <editora-editor> passes itself to init; React passes nothing,
+// so a React editor counts when any plugin instance without an element is alive.
 
-type Instance = { host: HTMLElement | null; options: ResolvedOptions };
+type Instance = {
+  /** The `<editora-editor>`s it was given to. */
+  hosts: Set<HTMLElement>;
+  /** How many editors use it without saying which they are. */
+  unnamed: number;
+  options: ResolvedOptions;
+};
 
 const scopedHosts = new Map<HTMLElement, ResolvedOptions>();
 const unscoped = new Set<Instance>();
@@ -823,29 +829,37 @@ function resolveOptions(options: MarkdownShortcutsPluginOptions): ResolvedOption
 }
 
 export const MarkdownShortcutsPlugin = (options: MarkdownShortcutsPluginOptions = {}): Plugin => {
-  const instance: Instance = { host: null, options: resolveOptions(options) };
+  const instance: Instance = { hosts: new Set(), unnamed: 0, options: resolveOptions(options) };
 
   return {
     name: 'markdownShortcuts',
 
-    // <editora-editor> calls init with itself first, then once more without it (from its engine); React calls it,
-    // without an element, every time it rebuilds its plugin list.
+    // <editora-editor> calls init with itself (and, before core 1.10, once more without); React calls it without an
+    // element.
     init: (context?: unknown) => {
       if (typeof document === 'undefined') return;
       const element = (context as { editorElement?: unknown } | undefined)?.editorElement;
       if (element instanceof HTMLElement && element.tagName === 'EDITORA-EDITOR') {
-        instance.host = element;
+        instance.hosts.add(element);
         scopedHosts.set(element, instance.options);
-        unscoped.delete(instance);
-      } else if (!instance.host) {
+      } else if (instance.hosts.size === 0) {
+        instance.unnamed += 1;
         unscoped.add(instance);
       }
       startListening();
     },
 
-    destroy: () => {
-      if (instance.host && scopedHosts.get(instance.host) === instance.options) scopedHosts.delete(instance.host);
-      unscoped.delete(instance);
+    destroy: (context?: unknown) => {
+      const element = (context as { editorElement?: unknown } | undefined)?.editorElement;
+      const named = element instanceof HTMLElement;
+      const hosts = named ? [element].filter((host) => instance.hosts.has(host)) : Array.from(instance.hosts);
+      hosts.forEach((host) => {
+        instance.hosts.delete(host);
+        if (scopedHosts.get(host) === instance.options) scopedHosts.delete(host);
+      });
+      if (!named) instance.unnamed = 0;
+      else if (hosts.length === 0) instance.unnamed = Math.max(0, instance.unnamed - 1);
+      if (instance.unnamed === 0) unscoped.delete(instance);
       stopListening();
     },
   };

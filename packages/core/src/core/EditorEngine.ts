@@ -10,6 +10,8 @@ import { CommandRegistry } from './CommandRegistry';
 export interface EditorEngineConfig {
   content?: string;
   plugins?: any[];
+  /** False when the host runs the plugins' `init` and `destroy` hooks itself. Otherwise the engine runs both. */
+  runPluginHooks?: boolean;
   readonly?: boolean;
   autofocus?: boolean;
   sanitize?: boolean;
@@ -24,14 +26,19 @@ export class EditorEngine {
   private listeners: Map<string, Array<(...args: any[]) => void>> = new Map();
   private isReadonly: boolean = false;
   private isDestroyed: boolean = false;
+  private runsPluginHooks: boolean;
 
   constructor(config: EditorEngineConfig = {}) {
     this.isReadonly = config.readonly || false;
+    this.runsPluginHooks = config.runPluginHooks !== false;
     
     // Initialize plugin manager
     this.pluginManager = new PluginManager();
     if (config.plugins && Array.isArray(config.plugins)) {
-      config.plugins.forEach(plugin => this.pluginManager.register(plugin));
+      config.plugins.forEach(plugin => {
+        if (this.runsPluginHooks) this.pluginManager.register(plugin);
+        else this.pluginManager.plugins.push(plugin);
+      });
     }
     
     // Build schema from plugins
@@ -169,6 +176,7 @@ export class EditorEngine {
     if (this.isDestroyed) return;
     
     this.isDestroyed = true;
+    if (this.runsPluginHooks) void this.pluginManager.destroyAll();
     this.listeners.clear();
     this.emit('destroy');
   }

@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import type { Plugin } from '@editora/core';
+import { findEditorPlugins } from '../../shared/editorPlugins';
 import { YjsDomBinding } from './YjsDomBinding';
 import { CollaborationAwareness, readUser } from './awareness';
 import type { CollaborationPluginOptions, CollaborationRole, CollaborationUser, EditorCollaborationState } from './types';
@@ -101,6 +102,7 @@ function randomUser(): CollaborationUser {
 // only used as a signal that this instance exists and should enqueue.
 interface PendingClaim {
   id: number;
+  plugin: Plugin;
   options: CollaborationPluginOptions;
   claimed: boolean;
   // The content element this claim was matched to, once it has been.
@@ -129,25 +131,29 @@ function findUnboundEditorRoots(root: ParentNode): HTMLElement[] {
   return found;
 }
 
+/** False when the editor around `content` lists its plugins and this claim's is not one of them. */
+function mayClaim(claim: PendingClaim, content: HTMLElement): boolean {
+  const plugins = findEditorPlugins(content);
+  return !plugins || plugins.includes(claim.plugin);
+}
+
 function processClaimQueue(): void {
   if (pendingClaims.length === 0 || typeof document === 'undefined') return;
   const roots = findUnboundEditorRoots(document.body);
   for (const root of roots) {
-    const claim = pendingClaims.find((c) => !c.claimed);
-    if (!claim) break;
+    const index = pendingClaims.findIndex((candidate) => mayClaim(candidate, root));
+    if (index === -1) continue;
+    const [claim] = pendingClaims.splice(index, 1);
     claim.claimed = true;
     claim.element = root;
     setupCollaboration(root, claim.options);
   }
-  // Drop satisfied claims so a later, unrelated mutation batch doesn't
-  // rescan an already-fully-processed queue on every DOM change.
-  while (pendingClaims.length && pendingClaims[0].claimed) pendingClaims.shift();
 }
 
-// <editora-editor> rebuilds itself (attribute change, setConfig(), a move in the DOM) by emptying
-// its children, without calling this plugin's destroy(). A binding whose content element has left
-// the document would otherwise keep its provider - and its WebSocket - open forever, and the
-// rebuilt editor's new content element gets a second connection to the same room.
+// A page can take an editor's text element away without calling this plugin's destroy() (its own code
+// emptied the editor, or its @editora/core is older than 1.10). The binding would otherwise keep its
+// provider - and its WebSocket - open forever, and an editor built again gets a second connection to
+// the same room.
 function releaseDetachedEditors(): void {
   const bound = new Set([...trackedContentElements, ...pendingContentElements]);
   bound.forEach((el) => {
@@ -164,8 +170,8 @@ function ensureScanner(): void {
   scannerObserver.observe(document.body, { childList: true, subtree: true });
 }
 
-function enqueueClaim(options: CollaborationPluginOptions): PendingClaim {
-  const claim: PendingClaim = { id: nextClaimId++, options, claimed: false };
+function enqueueClaim(plugin: Plugin, options: CollaborationPluginOptions): PendingClaim {
+  const claim: PendingClaim = { id: nextClaimId++, plugin, options, claimed: false };
   pendingClaims.push(claim);
   ensureScanner();
   // The editor may already be in the DOM by the time this plugin instance
@@ -601,10 +607,8 @@ export const CollaborationPlugin = (options: CollaborationPluginOptions = {}): P
   // here (merged over the direct-construction `options`, since it reflects
   // the consumer's actual declarative config) before enqueueing the claim.
   //
-  // @editora/core also calls a plugin's init() hook twice for a single
-  // web-component mount, from two separate, independent registration paths
-  // (RichTextEditorElement's own loop, and EditorEngine's parallel
-  // PluginManager.register()) - guard so this instance only ever enqueues
+  // @editora/core before 1.10 calls a plugin's init() hook twice for a single
+  // web-component mount - guard so this instance only ever enqueues
   // one claim per editor, or a stray second claim would sit in the queue and
   // incorrectly grab a later, unrelated editor's slot.
   //
@@ -614,10 +618,13 @@ export const CollaborationPlugin = (options: CollaborationPluginOptions = {}): P
   // content element, after closing the old one's connection.
   let claim: PendingClaim | null = null;
   let warnedNoTransport = false;
+  /** How many editors use this instance now. */
+  let uses = 0;
   const plugin: Plugin & { __pluginConfig?: CollaborationPluginOptions } = {
     name: 'collaboration',
 
     init: () => {
+      uses += 1;
       if (claim) {
         // Still waiting for its editor to mount: this is the same mount's second init().
         if (!claim.claimed) return;
@@ -636,14 +643,23 @@ export const CollaborationPlugin = (options: CollaborationPluginOptions = {}): P
         warnAboutMissingServer();
         return;
       }
-      claim = enqueueClaim(resolved);
+      claim = enqueueClaim(plugin, resolved);
     },
 
     commands: {},
 
-    destroy: () => {
-      const all = new Set([...trackedContentElements, ...pendingContentElements]);
-      Array.from(all).forEach((el) => teardownCollaboration(el));
+    // Only this instance's own connection: other editors on the page keep theirs. An instance has one, so when
+    // several editors share it, the end of one that it is not connected in changes nothing.
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      uses = Math.max(0, uses - 1);
+      if (!claim) return;
+      const el = claim.element;
+      if (!el && uses > 0 && context?.editorElement) return;
+      if (el?.isConnected && context?.editorElement && !context.editorElement.contains(el)) return;
+      if (el) teardownCollaboration(el);
+      const waiting = pendingClaims.indexOf(claim);
+      if (waiting !== -1) pendingClaims.splice(waiting, 1);
+      claim = null;
     }
   };
   return plugin;

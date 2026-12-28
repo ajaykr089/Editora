@@ -3,7 +3,7 @@ import { BLOCK_ELEMENTS, readTextBlocks } from '../../shared/blockText';
 import { notify } from '../../shared/notify';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { dockPanel, undockPanel } from '../../shared/panelDock';
 import { countOf, setSwitch } from '../../shared/uiKit';
 import { createStyleElement } from '../../shared/injectedStyles';
@@ -502,7 +502,8 @@ function detachEditorPasteHandler(editor: HTMLElement): void {
 function cleanupEditorState(editor: HTMLElement): void {
   detachEditorPasteHandler(editor);
 
-  panelByEditor.get(editor)?.remove();
+  const panel = panelByEditor.get(editor);
+  if (panel) undockPanel(panel);
   panelByEditor.delete(editor);
   panelVisibleByEditor.delete(editor);
   optionsByEditor.delete(editor);
@@ -1790,9 +1791,11 @@ export const SmartPastePlugin = (rawOptions: SmartPastePluginOptions = {}): Plug
       updateToolbarState(editor);
     },
 
-    destroy: () => {
-      instanceEditors.forEach((editor) => cleanupEditorState(editor));
-      instanceEditors.clear();
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, instanceEditors).forEach((editor) => {
+        cleanupEditorState(editor);
+        instanceEditors.delete(editor);
+      });
 
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;

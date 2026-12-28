@@ -15,11 +15,14 @@ const files = { ...read('pdfFiles.generated.ts'), ...read('cjk.generated.ts') };
 export const fixture = (name) => readFileSync(join(root, '__tests__/fixtures', name));
 const LOOK = { background: '#e5e7eb', isDark: false, maxZoom: 5, insets: { top: 0, bottom: 0 } };
 
+/** What went wrong inside each page, to say when it is not drawn. */
+const problems = new WeakMap();
 async function openPage(context, bytes, options = {}, before) {
   const page = await context.newPage();
   if (before) await page.addInitScript(before);
   const said = [];
   const errors = [];
+  problems.set(page, errors);
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   const requests = [];
@@ -52,15 +55,23 @@ async function openPage(context, bytes, options = {}, before) {
   await send({ type: 'open', length: bytes.length, page: 1, fit: 'width', look: LOOK, ...options });
   return { page, said, errors, requests, send, wait, clear: () => (said.length = 0) };
 }
-/** How many different colors a page shows: more than one when something is drawn. */
+/** The colors a page shows, once there is more than one: then something is drawn. Every pixel counts, as a page can hold a few small letters. */
 const drawn = (page, number) => page.waitForFunction((n) => {
   const canvas = document.querySelector(`.page[data-page-number="${n}"] canvas`);
   if (!canvas?.width) return false;
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   const colors = new Set();
-  for (let at = 0; at < data.length; at += 4 * 97) colors.add(`${data[at] >> 5},${data[at + 1] >> 5},${data[at + 2] >> 5}`);
-  return colors.size > 1 && [...colors].join(' ');
-}, number, { timeout: 10000 }).then((handle) => handle.jsonValue());
+  for (let at = 0; at < data.length; at += 4) colors.add(((data[at] >> 5) << 6) | ((data[at + 1] >> 5) << 3) | (data[at + 2] >> 5));
+  return colors.size > 1 && [...colors].map((color) => `${color >> 6},${(color >> 3) & 7},${color & 7}`).join(' ');
+}, number, { timeout: 10000 }).then((handle) => handle.jsonValue(), async (error) => {
+  // Says whether the page was never drawn, is still blank, or does not answer at all.
+  const state = await Promise.race([new Promise((next) => setTimeout(next, 2000, 'the page does not answer')), page.evaluate((n) => {
+    const view = document.querySelector(`.page[data-page-number="${n}"]`);
+    const canvas = view?.querySelector('canvas');
+    return { visibility: document.visibilityState, page: view?.className, layers: [...(view?.children ?? [])].map((node) => node.className), canvas: canvas && [canvas.width, canvas.height, canvas.hidden] };
+  }, number).catch(String)]);
+  throw new Error(`Page ${number} was not drawn: ${JSON.stringify(state)} ${problems.get(page) ?? ''}\n${error.stack}`);
+});
 const picture = async (page, name) => pictures && writeFileSync(join(pictures, `${name}.png`), await page.screenshot());
 
 const checks = {
@@ -79,7 +90,8 @@ const checks = {
     await wait('page', (message) => message.page === 2);
     await send({ type: 'go', page: 99 });
     await wait('page', (message) => message.page === 8);
-    assert.equal(await page.evaluate(() => document.querySelector('.textLayer').textContent.length > 100), true);
+    // The text to select comes after the drawing.
+    await page.waitForFunction(() => document.querySelector('.textLayer')?.textContent.length > 100, null, { timeout: 10000 });
     assert.deepEqual([errors, requests], [[], []]);
   },
   async 'links'(open) {
@@ -151,6 +163,27 @@ const checks = {
     assert.ok(width > 380 && Math.abs(height / width - 841.89 / 595.28) < 0.01, `${width} ${height}`);
     await picture(page, `${name}-older`);
   },
+  async 'a page that takes long to draw'(open) {
+    // The first letters take a while each. A copy from one canvas to another can get lost in WebKit, so there must be none.
+    const { page, wait } = await open(fixture('guide.pdf'), {}, () => {
+      const { drawImage, fillText } = CanvasRenderingContext2D.prototype;
+      let slow = 40;
+      CanvasRenderingContext2D.prototype.fillText = function (...given) {
+        for (const until = performance.now() + (slow > 0 ? 25 : 0); performance.now() < until;);
+        slow -= 1;
+        return fillText.apply(this, given);
+      };
+      window.copies = 0;
+      CanvasRenderingContext2D.prototype.drawImage = function (from, ...rest) {
+        if (from instanceof HTMLCanvasElement) window.copies += 1;
+        return drawImage.call(this, from, ...rest);
+      };
+    });
+    await wait('open');
+    await drawn(page, 1);
+    await page.waitForFunction(() => document.querySelector('.page[data-page-number="1"] .annotationLayer a'), null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.copies), 0);
+  },
   async 'a browser that is too old'(open, name, context) {
     // It stops at the first word of the page it does not know. The safety rules name the script by its content, so they are left out.
     const page = await context.newPage();
@@ -186,7 +219,21 @@ const checks = {
       assert.ok(Math.abs(left - 200) < 25 && Math.abs(top - (before + 400)) < 40, `${left} ${top}`);
       clear();
     }
-    const twice = async () => { await page.touchscreen.tap(150, 300); await page.touchscreen.tap(152, 301); };
+    // Both taps are made inside the page, in one go: sent one by one, a slow machine puts them too far apart to be a double tap.
+    const twice = () => page.evaluate(() => {
+      for (const [x, y] of [[150, 300], [152, 301]]) {
+        const target = document.elementFromPoint(x, y);
+        // WebKit has no Touch constructor on every system, and Chromium has only that.
+        const finger = document.createTouch
+          ? document.createTouch(window, target, 0, x + scrollX, y + scrollY, x, y)
+          : new Touch({ identifier: 0, target, clientX: x, clientY: y });
+        const list = (...touches) => (document.createTouchList ? document.createTouchList(...touches) : touches);
+        for (const type of ['touchstart', 'touchend']) {
+          const held = type === 'touchstart' ? list(finger) : list();
+          target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: held, targetTouches: held, changedTouches: list(finger) }));
+        }
+      }
+    });
     if (name === 'chromium') { await twice(); await wait('zoom', ({ zoom }) => zoom === 1); }
     await page.waitForTimeout(400);
     await twice();

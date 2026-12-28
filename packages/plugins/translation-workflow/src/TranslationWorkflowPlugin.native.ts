@@ -3,7 +3,7 @@ import { whilePageLives } from '../../shared/whilePageLives';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { keepPanelFocus } from '../../shared/dialogHelpers';
 import { dockPanel, revealFromPanel, undockPanel } from '../../shared/panelDock';
 import { issueSummary, setSwitch, severityIcon, UI_ICONS } from '../../shared/uiKit';
@@ -2169,9 +2169,11 @@ export const TranslationWorkflowPlugin = (rawOptions: TranslationWorkflowPluginO
       updateToolbarState(editor);
     },
 
-    destroy: () => {
-      instanceEditors.forEach((editor) => cleanupEditor(editor));
-      instanceEditors.clear();
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, instanceEditors).forEach((editor) => {
+        cleanupEditor(editor);
+        instanceEditors.delete(editor);
+      });
 
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
       if (pluginInstanceCount > 0) return;

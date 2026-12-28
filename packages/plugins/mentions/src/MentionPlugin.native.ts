@@ -1,6 +1,6 @@
 import type { Plugin } from '@editora/core';
 import { announceActiveOption } from '../../shared/dialogHelpers';
-import { findOwnInstance, soleEditor } from '../../shared/editorPlugins';
+import { findOwnInstance, leavingEditors, PluginUses, soleEditor } from '../../shared/editorPlugins';
 import { mountOverlay } from '../../shared/overlayHost';
 import { createStyleElement } from '../../shared/injectedStyles';
 import { deepActiveElement, eventOrigin, selectionFor, selectionRangeIn, activeSelection } from '../../shared/shadowSelection';
@@ -108,14 +108,14 @@ let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
 // each uses its own instance's list, and destroying one leaves the other's editors working.
 const instanceOptions = new WeakMap<Plugin, NormalizedMentionPluginOptions>();
 const instanceEditors = new WeakMap<Plugin, Set<HTMLElement>>();
-const liveInstances = new Set<Plugin>();
+const liveInstances = new PluginUses();
 /**
  * The instance that serves `editor`: the one in its editor's plugin list (none when that editor does not use
  * mentions), or, for an editor with no list, the first instance created, as before.
  */
 function instanceFor(editor: HTMLElement): Plugin | null {
   const isMentionInstance = (plugin: unknown): plugin is Plugin => instanceOptions.has(plugin as Plugin);
-  return findOwnInstance(editor, isMentionInstance, liveInstances.values().next().value ?? null);
+  return findOwnInstance(editor, isMentionInstance, liveInstances.first() as Plugin | null);
 }
 
 function attachWithInstance(editor: HTMLElement, instance: Plugin): void {
@@ -1403,15 +1403,15 @@ export const MentionPlugin = (rawOptions: MentionPluginOptions = {}): Plugin => 
       });
     },
 
-    destroy: () => {
-      liveInstances.delete(plugin);
-      const editors = instanceEditors.get(plugin);
-      editors?.forEach((editor) => {
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      liveInstances.remove(plugin);
+      const own = instanceEditors.get(plugin);
+      leavingEditors(context, plugin, own ?? []).forEach((editor) => {
         closeMentionPanel(getOrCreateState(editor));
         detachEditorHandlers(editor);
         destroyMentionState(editor);
+        own?.delete(editor);
       });
-      editors?.clear();
       if (liveInstances.size === 0) {
         unbindGlobalFocusIn();
       }

@@ -1,5 +1,5 @@
 import type { Plugin } from '@editora/core';
-import { soleEditor } from '../../shared/editorPlugins';
+import { findOwnInstance, leavingEditors, PluginUses, soleEditor } from '../../shared/editorPlugins';
 import { normalizeOptions } from './SlashCommandsOptions';
 import { ensureStylesInjected } from './SlashCommandsStyles';
 import { keepCaretBlockSelectable } from './emptyBlock';
@@ -46,7 +46,9 @@ const editorStates = new WeakMap<HTMLElement, SlashState>();
 const editorHandlers = new WeakMap<HTMLElement, SlashHandlers>();
 let globalFocusInBound = false;
 let globalFocusInHandler: ((event: FocusEvent) => void) | null = null;
-let pluginInstanceCount = 0;
+// Every SlashCommandsPlugin instance with its options, and those in use: with two editors on a page each uses its own.
+const instanceOptions = new WeakMap<object, Required<SlashCommandsPluginOptions>>();
+const liveInstances = new PluginUses();
 let slashStateSequence = 0;
 
 function getElementFromNode(node: Node | null): HTMLElement | null {
@@ -879,7 +881,15 @@ function detachEditorHandlers(editor: HTMLElement): void {
   editorHandlers.delete(editor);
 }
 
-function bindGlobalFocusIn(options: Required<SlashCommandsPluginOptions>): void {
+/** Attach to `editor` with its own instance's options, if it uses slash commands. */
+function attachEditor(editor: HTMLElement): void {
+  const isInstance = (plugin: unknown): plugin is object => instanceOptions.has(plugin as object);
+  const instance = findOwnInstance(editor, isInstance, liveInstances.first());
+  const options = instance && instanceOptions.get(instance);
+  if (options) attachEditorHandlers(editor, getOrCreateState(editor, options), options);
+}
+
+function bindGlobalFocusIn(): void {
   if (globalFocusInBound) return;
   globalFocusInBound = true;
 
@@ -889,10 +899,7 @@ function bindGlobalFocusIn(options: Required<SlashCommandsPluginOptions>): void 
 
     const element = getElementFromNode(target);
     const editor = (element?.closest(EDITOR_CONTENT_SELECTOR) as HTMLElement | null) || null;
-    if (!editor) return;
-
-    const state = getOrCreateState(editor, options);
-    attachEditorHandlers(editor, state, options);
+    if (editor) attachEditor(editor);
   };
 
   document.addEventListener('focusin', globalFocusInHandler, true);
@@ -909,7 +916,7 @@ export const SlashCommandsPlugin = (rawOptions: SlashCommandsPluginOptions = {})
   ensureStylesInjected();
   const options = normalizeOptions(rawOptions);
 
-  return {
+  const plugin: Plugin = {
     name: 'slashCommands',
 
     toolbar: [
@@ -937,21 +944,17 @@ export const SlashCommandsPlugin = (rawOptions: SlashCommandsPluginOptions = {})
     },
 
     init: () => {
-      pluginInstanceCount += 1;
-      bindGlobalFocusIn(options);
-
-      const editors = Array.from(document.querySelectorAll(EDITOR_CONTENT_SELECTOR)) as HTMLElement[];
-      editors.forEach((editor) => {
-        const state = getOrCreateState(editor, options);
-        attachEditorHandlers(editor, state, options);
-      });
+      liveInstances.add(plugin);
+      bindGlobalFocusIn();
+      document.querySelectorAll<HTMLElement>(EDITOR_CONTENT_SELECTOR).forEach(attachEditor);
     },
 
-    destroy: () => {
-      pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      liveInstances.remove(plugin);
+      const isLast = liveInstances.size === 0;
 
-      const editors = Array.from(document.querySelectorAll(EDITOR_CONTENT_SELECTOR)) as HTMLElement[];
-      editors.forEach((editor) => {
+      const all = isLast ? document.querySelectorAll<HTMLElement>(EDITOR_CONTENT_SELECTOR) : [];
+      leavingEditors(context, plugin, all).forEach((editor) => {
         const state = editorStates.get(editor);
         if (!state) return;
         closePanel(state);
@@ -959,9 +962,9 @@ export const SlashCommandsPlugin = (rawOptions: SlashCommandsPluginOptions = {})
         destroyState(editor);
       });
 
-      if (pluginInstanceCount === 0) {
-        unbindGlobalFocusIn();
-      }
+      if (isLast) unbindGlobalFocusIn();
     },
   };
+  instanceOptions.set(plugin, options);
+  return plugin;
 };

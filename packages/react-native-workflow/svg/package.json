@@ -1,0 +1,6 @@
+{
+  "main": "../dist/cjs/svg.js",
+  "module": "../dist/esm/svg.js",
+  "types": "../dist/types/svg.d.ts",
+  "sideEffects": false
+}

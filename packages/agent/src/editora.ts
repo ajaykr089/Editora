@@ -19,8 +19,8 @@ export interface EditoraPlugin {
   toolbar?: Array<{ label: string; command?: string; icon?: string; shortcut?: string; type?: 'button' }>;
   commands?: Record<string, (...args: any[]) => any>;
   keymap?: Record<string, string>;
-  init?: (context: { editorElement?: unknown }) => void;
-  destroy?: () => void;
+  init?: (context?: { editorElement?: unknown }) => void;
+  destroy?: (context?: { editorElement?: unknown }) => void;
 }
 
 export interface AgentPluginOptions extends Omit<AttachAgentOptions, 'onReviewEnd'> {
@@ -103,9 +103,36 @@ function recordHistory(content: HTMLElement, beforeHTML: string, afterHTML: stri
   content.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** Both editors list the plugins they were given on their root element under this key. */
+const EDITOR_PLUGINS = Symbol.for('editora.plugins');
+
+/**
+ * True when the editor a `destroy` hook was given stays, and now lists another instance of the same plugin: a React
+ * list written in the JSX makes new plugins on every render. The new instance takes over what is open there.
+ */
+function isReplaced(host: unknown, plugin: EditoraPlugin): boolean {
+  const plugins = (host as Record<symbol, EditoraPlugin[] | undefined> | undefined)?.[EDITOR_PLUGINS];
+  return Boolean(plugins?.some((other) => other !== plugin && other?.name === plugin.name));
+}
+
+/** False when the editor around `content` lists its plugins and this instance is not one of them. */
+function serves(plugin: EditoraPlugin, content: HTMLElement): boolean {
+  const plugins = (content.closest(EDITOR_SELECTOR) as unknown as Record<symbol, EditoraPlugin[] | undefined> | null)?.[EDITOR_PLUGINS];
+  return !plugins || plugins.includes(plugin);
+}
+
+/** The entries a `destroy` hook ends: those of the editor it names, else (none named) the instance's own. */
+function isLeaving(content: HTMLElement, host: unknown, own: Set<HTMLElement>): boolean {
+  return host instanceof Element ? host.contains(content) || !content.isConnected : own.has(content);
+}
+
+/** One agent per editor, whichever plugin instance made it. */
+const attached = new Map<HTMLElement, Attached>();
+
 export function AgentPlugin(options: AgentPluginOptions = {}): EditoraPlugin {
-  const attached = new Map<HTMLElement, Attached>();
-  const hosts = new Set<Element>();
+  const own = new Set<HTMLElement>();
+  /** How many editors use this instance now. */
+  let uses = 0;
 
   const attach = (content: HTMLElement): Attached => {
     for (const [element, entry] of attached) {
@@ -123,6 +150,7 @@ export function AgentPlugin(options: AgentPluginOptions = {}): EditoraPlugin {
     const bridge = options.mcp ? connectMcpBridge(controller, options.mcp) : null;
     entry = { controller, panel, host: content.closest(EDITOR_SELECTOR), bridge };
     attached.set(content, entry);
+    own.add(content);
     options.onReady?.(controller);
     return entry;
   };
@@ -141,20 +169,19 @@ export function AgentPlugin(options: AgentPluginOptions = {}): EditoraPlugin {
   const onKeyDown = (event: KeyboardEvent) => {
     if (!matchesShortcut?.(event)) return;
     const content = (event.target as Element | null)?.closest?.<HTMLElement>(CONTENT_SELECTOR);
-    if (!content) return;
+    if (!content || !serves(plugin, content)) return;
     event.preventDefault();
     event.stopPropagation();
     open(attach(content));
   };
-  if (matchesShortcut && typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
-
-  return {
+  const plugin: EditoraPlugin = {
     name: 'agent',
     toolbar: [{ label: options.label ?? 'Agent', command: 'openAgent', icon: AGENT_ICON, ...(shortcut ? { shortcut } : {}) }],
     init(context) {
+      uses += 1;
+      if (matchesShortcut && typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
       const host = context?.editorElement;
       if (!(host instanceof Element)) return;
-      hosts.add(host);
       // With MCP the editor must be reachable before anyone opens the panel.
       if (!options.mcp) return;
       const ready = () => {
@@ -178,17 +205,23 @@ export function AgentPlugin(options: AgentPluginOptions = {}): EditoraPlugin {
       getAgent: (_value?: unknown, context?: CommandContext) => withEntry(context, (entry) => entry.controller),
     },
     keymap: shortcut ? { [shortcut]: 'openAgent' } : {},
-    destroy() {
-      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
-      for (const entry of attached.values()) {
+    destroy(context) {
+      uses = Math.max(0, uses - 1);
+      if (uses === 0 && typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+      const host = context?.editorElement;
+      const replaced = isReplaced(host, plugin);
+      for (const [content, entry] of attached) {
+        if (!isLeaving(content, host, own)) continue;
+        if (replaced && (entry.panel.open || entry.controller.busy || entry.controller.reviewing || entry.bridge)) continue;
         entry.bridge?.close();
         entry.panel.destroy();
         entry.controller.destroy();
+        attached.delete(content);
+        own.delete(content);
       }
-      attached.clear();
-      hosts.clear();
     },
   };
+  return plugin;
 }
 
 export { attachAgent } from './dom/attach.js';

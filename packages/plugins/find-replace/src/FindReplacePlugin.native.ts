@@ -1,4 +1,5 @@
 import type { Plugin } from '@editora/core';
+import { leavingEditors } from '../../shared/editorPlugins';
 import { recordDomHistory } from '../../shared/historyHelpers';
 import { whilePageLives } from '../../shared/whilePageLives';
 import {
@@ -964,7 +965,7 @@ export const FindReplacePlugin = (options: FindReplacePluginOptions = {}): Plugi
     }
   }
 
-  return {
+  const plugin: Plugin = {
     name: 'findReplace',
 
     toolbar: [
@@ -988,12 +989,15 @@ export const FindReplacePlugin = (options: FindReplacePluginOptions = {}): Plugi
 
     keymap,
 
-    destroy: () => {
-      ownSessions.forEach((session) => {
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, Array.from(ownSessions, (session) => session.content)).forEach((content) => {
+        const session = sessionsByContent.get(content);
+        if (!session) return;
         session.destroy();
-        if (sessionsByContent.get(session.content) === session) sessionsByContent.delete(session.content);
+        sessionsByContent.delete(content);
+        ownSessions.delete(session);
       });
-      ownSessions.clear();
     },
   };
+  return plugin;
 };

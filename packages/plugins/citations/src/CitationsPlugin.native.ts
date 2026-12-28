@@ -1,6 +1,6 @@
 import { bibliographyEntry, labelCitations, sortForBibliography, type CitationLabels } from './format';
 import type { Plugin } from '@editora/core';
-import { EditorOptions, initEditor, soleEditor } from '../../shared/editorPlugins';
+import { EditorOptions, initEditor, leavingEditors, soleEditor } from '../../shared/editorPlugins';
 import { whilePageLives } from '../../shared/whilePageLives';
 import { dockPanel, undockPanel } from '../../shared/panelDock';
 import { countOf, UI_ICONS } from '../../shared/uiKit';
@@ -1890,7 +1890,15 @@ export const CitationsPlugin = (rawOptions: CitationsPluginOptions = {}): Plugin
       scheduleRefresh(editor);
     },
 
-    destroy: () => {
+    destroy: (context?: { editorElement?: HTMLElement }) => {
+      leavingEditors(context, plugin, []).forEach((editor) => {
+        clearDebounceTimer(editor);
+        const panel = panelByEditor.get(editor);
+        if (panel) undockPanel(panel);
+        panelByEditor.delete(editor);
+        panelVisibleByEditor.delete(editor);
+      });
+
       pluginInstanceCount = Math.max(0, pluginInstanceCount - 1);
 
       if (pluginInstanceCount > 0) return;
