@@ -185,6 +185,14 @@ const checks = {
     assert.notEqual(link, p, 'in the dark, a link does not look like the text');
     return e;
   },
+  async 'a screen reader hears whether an item of a checklist is done, in the words of the app'(b) {
+    const e = await open(b, { html: '<ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>a</p></li><li data-type="checklist-item"><p>b</p></li></ul>' });
+    const said = () => e.page.evaluate(() => [...document.querySelectorAll('.editora-content li')].map((item) => /\/ "(.*)"$/.exec(getComputedStyle(item, '::before').content)?.[1]));
+    assert.deepEqual(await said(), ['Done', 'Not done']);
+    await e.send({ type: 'configure', options: { css: ":root { --editora-checked: 'Fertig'; --editora-unchecked: 'Offen'; }" } });
+    assert.deepEqual(await said(), ['Fertig', 'Offen']);
+    return e;
+  },
   async 'comments on the selected text, as one step for Undo'(b) {
     const e = await open(b);
     await tell(e, []);
