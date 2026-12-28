@@ -7,5 +7,12 @@ html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 /* Colors turned around, and turned back in hue, so blue stays blue. */
 .dark .page { background-color: #fff; filter: invert(0.9) hue-rotate(180deg); }
 .pdfViewer .page.loadingIcon::after { display: none; }
+/* A page is shown once it is drawn, so one that takes long says that it is coming: in the middle of what is in view, as a page can be
+   longer than the screen. It lies behind the drawing, and is not seen while a page that is there is drawn again for another zoom. */
+.pdfViewer .page { display: flow-root; isolation: isolate; }
+.pdfViewer .page.loadingIcon::before { content: ''; display: block; position: sticky; z-index: -1; top: calc(50vh - 14px); left: calc(50vw - 14px); box-sizing: border-box; width: 28px; height: 28px; margin: 40px 0 -68px; border: 3px solid #d1d5db; border-top-color: #6b7280; border-radius: 50%; opacity: 0; animation: come .2s .5s forwards, turn .9s linear infinite; }
+@keyframes come { to { opacity: 1; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pdfViewer .page.loadingIcon::before { animation: come .2s .5s forwards; } }
 /* As in every other kind of document. */
 .pdfViewer .textLayer .highlight { --highlight-bg-color: rgb(250 190 0 / .4); --highlight-selected-bg-color: rgb(240 100 0 / .55); }
