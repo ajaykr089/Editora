@@ -45,12 +45,14 @@ import { DocumentPreview, type DocumentSource } from '@editora/react-native-docu
 export function Preview({ source, onClose, onShare }: { source: DocumentSource | null; onClose: () => void; onShare: (source: DocumentSource) => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={!!source} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={!!source} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       {source ? <DocumentPreview source={source} onClose={onClose} onShare={onShare} insets={insets} /> : null}
     </Modal>
   );
 }
 ```
+
+Android keeps a modal clear of the phone's bars by itself. The two `Translucent` props turn that off, so that the room from `insets` is not there twice.
 
 `onShare` gets the source back. Open the share sheet there, for example with `expo-sharing`.
 
