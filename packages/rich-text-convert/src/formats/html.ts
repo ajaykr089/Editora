@@ -1,6 +1,7 @@
 import { cleanStyle, normalizeInlines, paragraph, type Align, type Block, type CommentRef, type Doc, type ImageNode, type Inline, type Link, type Mark, type TableCellNode, type TextStyle } from '../ast';
 import { cssOf, declarations, imageBox, parseAlign, parseColor, parseFont, parseSize, textStyleOf } from '../css';
 import { escapeAttr, escapeText, parseHtml, type HElement, type HNode } from '../html-parser';
+import { formulaIn, isDisplayFormula, readFormula } from '../mathml';
 import type { Report } from '../report';
 
 const MARK_TAGS: Record<string, Mark> = {
@@ -9,7 +10,7 @@ const MARK_TAGS: Record<string, Mark> = {
   sub: 'subscript', sup: 'superscript', mark: 'highlight',
 };
 const SKIP = new Set(['script', 'style', 'template', 'noscript', 'head', 'title', 'meta', 'link', 'iframe', 'object', 'embed', 'svg', 'canvas', 'form', 'input', 'button', 'select', 'textarea', 'video', 'audio']);
-const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'hr', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'address', 'body', 'html', '#root']);
+const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'hr', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav', 'figure', 'figcaption', 'dl', 'dt', 'dd', 'address', 'details', 'summary', 'body', 'html', '#root']);
 
 const isElement = (node: HNode): node is HElement => typeof node !== 'string';
 
@@ -96,7 +97,6 @@ function innerStyle(element: HElement, outer?: TextStyle): TextStyle | undefined
   return cleanStyle({ ...outer, ...fontTagStyle(element), ...textStyleOf(declarations(element.attrs.style)) });
 }
 
-/** Inline content of `nodes`; whitespace collapses as a browser would show it. */
 /** `<span data-comment-id>`: how Editora's comments plugin marks the text a comment is about. */
 function commented(element: HElement, outer?: CommentRef[]): CommentRef[] | undefined {
   const id = element.attrs['data-comment-id'];
@@ -104,6 +104,18 @@ function commented(element: HElement, outer?: CommentRef[]): CommentRef[] | unde
   return [...(outer ?? []), { id, ...(element.attrs.id ? { anchor: element.attrs.id } : {}) }];
 }
 
+/** Says what of a skipped element is missed; hidden drawings (icons, KaTeX's brackets) are not. */
+function dropped(element: HElement, report: Report): void {
+  if (['iframe', 'video', 'audio', 'embed', 'object'].includes(element.tag)) report.warn(`Embedded <${element.tag}> was dropped`);
+  if (element.tag === 'svg' && element.attrs['aria-hidden'] !== 'true') report.warn('Drawings written as <svg> in the page were dropped; use an image');
+}
+
+const hasClass = (element: HElement, name: string) => (element.attrs.class ?? '').split(/\s+/).includes(name);
+
+/** The arrow after a footnote that leads back to the text: of use on a screen only. */
+const isBackLink = (element: HElement) => element.attrs.role === 'doc-backlink' || element.attrs['data-footnote-backref'] !== undefined || hasClass(element, 'rte-footnote-backref');
+
+/** Inline content of `nodes`; whitespace collapses as a browser would show it. */
 export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], link?: Link, pre = false, style?: TextStyle, comments?: CommentRef[]): Inline[] {
   const out: Inline[] = [];
   for (const node of nodes) {
@@ -114,7 +126,14 @@ export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], 
     }
     const tag = node.tag;
     if (SKIP.has(tag)) {
-      if (['iframe', 'video', 'audio', 'embed', 'object'].includes(tag)) report.warn(`Embedded <${tag}> was dropped`);
+      dropped(node, report);
+      continue;
+    }
+    if (isBackLink(node)) continue;
+    const formula = formulaIn(node);
+    if (formula) {
+      const own = innerStyle(node, style);
+      out.push(...readFormula(formula, report, { ...(marks.length ? { marks } : {}), ...(own ? { style: own } : {}), ...(link ? { link } : {}), ...(comments ? { comments } : {}) }));
       continue;
     }
     if (tag === 'br') out.push({ type: 'break' });
@@ -125,7 +144,9 @@ export function readInlines(nodes: HNode[], report: Report, marks: Mark[] = [], 
       out.push(...readInlines(node.children, report, marks, next, pre, innerStyle(node, style), comments));
     } else {
       const added = [...(MARK_TAGS[tag] ? [MARK_TAGS[tag]] : []), ...styleMarks(node)];
-      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], link, pre, innerStyle(node, style), commented(node, comments)));
+      // Editora's footnote numbers go to their note by script; elsewhere they need a link.
+      const note = hasClass(node, 'rte-footnote-ref') && node.attrs['data-footnote-id'];
+      out.push(...readInlines(node.children, report, [...new Set([...marks, ...added])], note ? { href: `#${note}` } : link, pre, innerStyle(node, style), commented(node, comments)));
     }
   }
   return out;
@@ -174,7 +195,7 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
     }
     if (!isElement(node) || !BLOCKS.has(node.tag)) {
       if (isElement(node) && SKIP.has(node.tag)) {
-        if (['iframe', 'video', 'audio', 'embed', 'object'].includes(node.tag)) report.warn(`Embedded <${node.tag}> was dropped`);
+        dropped(node, report);
         continue;
       }
       pending.push(node);
@@ -186,7 +207,10 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
     const inner = inherit(node, inherited);
     const id = node.attrs.id ? { id: node.attrs.id } : {};
     if (BREAK_BEFORE.test(style)) pageBreak();
-    if (tag === 'p' || tag === 'dt' || tag === 'dd' || tag === 'address' || tag === 'figcaption') {
+    if (tag === 'summary' && !node.children.some((child) => isElement(child) && BLOCKS.has(child.tag))) {
+      const inlines = trimInlines(readInlines(node.children, report, ['bold'], undefined, false, inner.style));
+      if (inlines.length) out.push(withAlign({ ...paragraph(inlines), ...id }, inner.align));
+    } else if (tag === 'p' || tag === 'dt' || tag === 'dd' || tag === 'address' || tag === 'figcaption') {
       const inlines = trimInlines(readInlines(node.children, report, [], undefined, false, inner.style));
       if (inlines.length === 1 && inlines[0].type === 'image') out.push(withAlign(inlines[0], inlines[0].align ?? inner.align));
       else if (inlines.length) out.push(withAlign({ ...paragraph(inlines), ...id }, inner.align));
@@ -200,6 +224,8 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
         const box = findInput(item);
         const checked = item.attrs['data-checked'] !== undefined ? item.attrs['data-checked'] === 'true' : box ? 'checked' in box.attrs : undefined;
         const children = readBlocks(item.children.filter((child) => !(isElement(child) && child.tag === 'input')), report, inherit(item, inner));
+        // Links to the item (from a footnote number, say) go to its first paragraph.
+        if (item.attrs.id && children[0]?.type === 'paragraph' && !children[0].id) children[0] = { ...children[0], id: item.attrs.id };
         return { children: children.length ? children : [paragraph()], ...(checks && checked !== undefined ? { checked } : {}) };
       });
       const start = Number(node.attrs.start);
@@ -213,12 +239,14 @@ export function readBlocks(nodes: HNode[], report: Report, inherited: Inherited 
     } else if (tag === 'hr') {
       out.push({ type: 'rule' });
     } else if (tag === 'table') {
+      const caption = node.children.find((child): child is HElement => isElement(child) && child.tag === 'caption');
+      if (caption) out.push(...readBlocks(caption.children, report, { ...inherit(caption, inherited), align: inherit(caption, {}).align ?? 'center' }));
       out.push(readTable(node, report, inherited));
     } else {
       // figure, div, section, body...: transparent.
       // Editora's media manager aligns the figure, not the image in it.
       const align = tag === 'figure' ? imageAlign(node, declarations(style)) : undefined;
-      for (const block of readBlocks(node.children, report, inner)) {
+      for (const block of readBlocks(node.children, report, isDisplayFormula(node) ? { ...inner, align: 'center' } : inner)) {
         if (block.type === 'pageBreak') pageBreak();
         else if (align && block.type === 'image') out.push({ ...imageInFigure(block, node), align });
         else out.push(block);
@@ -288,7 +316,6 @@ function readTable(table: HElement, report: Report, outer: Inherited): Block {
           }),
         });
       } else if (['thead', 'tbody', 'tfoot'].includes(child.tag)) walk(child, inherited);
-      else if (child.tag === 'caption') report.warn('Table captions were dropped');
     }
   };
   walk(table, outer);
