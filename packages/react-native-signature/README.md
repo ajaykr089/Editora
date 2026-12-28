@@ -105,6 +105,8 @@ export function signedContract(html: string, drawing: Drawing) {
 }
 ```
 
+`<SignatureField />` lets people type their name, and the function `toPng` throws for that. With a field, use `toPng` of its ref: see [Typed names](#typed-names).
+
 This puts a picture of a signature into the file. It is not a digital signature with a certificate, and this package gives no legal advice. Each point keeps the time it was drawn, in case you need to store how it was signed.
 
 ## Tools
@@ -173,6 +175,8 @@ export function DrawOrType({ onPicture }: { onPicture: (png: string | null) => v
   );
 }
 ```
+
+`<SignatureField />` and `<Signature />` have `toPng()` on their ref too, for a form or a signature that was saved: `await field.current?.toPng({ trim: true })`.
 
 `toPng()` of the pad paints drawn and typed signatures. The function `toPng(drawing)` throws for a typed name, because it needs the fonts of the phone. With `trim`, a little more space is left around it than around a drawing, because the size of the letters depends on the font. The name is written in Snell Roundhand on iOS and in the phone's handwriting font on Android; set `theme.signatureFont` for one of your own.
 
