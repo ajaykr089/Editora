@@ -211,7 +211,7 @@ body::before {
   align-items: center;
   gap: 10px;
   height: 36px;
-  min-width: 220px;
+  min-width: 160px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -332,7 +332,7 @@ body::before {
   text-decoration-skip-ink: none;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1220px) {
   .search-trigger {
     min-width: 0;
   }
@@ -340,7 +340,7 @@ body::before {
     display: none;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .site-header .frame {
     gap: 14px;
   }
@@ -348,7 +348,8 @@ body::before {
     padding-inline: 7px;
   }
 }
-@media (max-width: 900px) {
+/* The eight links need this much room. Header.tsx closes the open menu at the same width. */
+@media (max-width: 1020px) {
   .nav-main,
   .gh-link .count {
     display: none;

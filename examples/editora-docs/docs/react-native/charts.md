@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-charts"
+title: React Native charts for Expo
 sidebar_label: Charts
 sidebar_position: 10
 description: "Charts for React Native and Expo: lines, bars, candlesticks, donuts, gauges, heat maps, calendars and sparklines, with touch, zoom and dark mode."
 keywords: [react native charts, expo charts, line chart, bar chart, candlestick, gauge, heatmap, sparkline, svg]
 ---
 
-# @editora/react-native-charts
+# React Native charts for Expo
+
+**Package:** `@editora/react-native-charts`
 
 Charts for React Native and Expo, drawn with `react-native-svg`. They take the same `data` and `series` as the charts for the web in `@editora/ui-react`, and look at home on a phone: a finger picks a point, long charts scroll, and dark mode follows the phone.
 

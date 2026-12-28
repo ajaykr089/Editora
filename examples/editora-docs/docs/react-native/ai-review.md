@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-ai-review"
+title: AI text suggestions for React Native
 sidebar_label: AI review
 sidebar_position: 5
 description: "Let people improve text with AI in a React Native or Expo app and accept or reject each change: a ready screen, streaming, and your own server or model."
 keywords: [react native ai, ai writing, track changes, llm, ollama, openai, expo]
 ---
 
-# @editora/react-native-ai-review
+# AI text suggestions for React Native
+
+**Package:** `@editora/react-native-ai-review`
 
 Lets people edit text with AI in a React Native or Expo app, and decide on every change themselves.
 

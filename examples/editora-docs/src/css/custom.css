@@ -169,7 +169,7 @@ html[data-theme="dark"] .navbar:not(.navbar-sidebar--show) {
 
 /* Between the mobile breakpoint and a full-width header the links, the search box and the logo did not fit on
    one line: the "Editora" title shrank to nothing and Playground wrapped onto a second line. */
-@media (min-width: 997px) and (max-width: 1199px) {
+@media (min-width: 997px) and (max-width: 1259px) {
   .navbar__search {
     width: 130px;
   }
@@ -181,12 +181,18 @@ html[data-theme="dark"] .navbar:not(.navbar-sidebar--show) {
   .navbar__search [class*="searchHintContainer"] {
     display: none;
   }
-  .navbar__item {
-    padding-inline: 0.4rem;
+  .navbar__item:not(#\#):not(#\#) {
+    padding-inline: 0.3rem;
     white-space: nowrap;
   }
   .navbar__brand {
     flex-shrink: 0;
+  }
+}
+/* The narrowest header with links has no room for GitHub as well; the footer has it too. */
+@media (min-width: 997px) and (max-width: 1079px) {
+  .navbar__items--right > a[href*="github.com"]:not(#\#):not(#\#) {
+    display: none;
   }
 }
 

@@ -64,7 +64,9 @@ export function Search() {
         aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
       >
         <SearchIcon />
-        <span className="label">Search components and docs</span>
+        <span className="label" aria-hidden>
+          Search
+        </span>
         <span className="visually-hidden">Search</span>
         <span className="kbd" aria-hidden>
           {mac ? "⌘" : "Ctrl"}

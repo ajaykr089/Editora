@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native"
+title: Rich text editor for React Native and Expo
 sidebar_label: Editor
 sidebar_position: 3
 description: "A rich text editor for React Native and Expo with a native toolbar: photos, tables, checklists, mentions, comments, track changes and live collaboration."
 keywords: [react native rich text editor, expo rich text editor, wysiwyg, track changes, comments]
 ---
 
-# @editora/react-native
+# Rich text editor for React Native and Expo
+
+**Package:** `@editora/react-native`
 
 The Editora rich text editor for React Native and Expo, with a native toolbar, track changes and comments. HTML in, HTML out.
 

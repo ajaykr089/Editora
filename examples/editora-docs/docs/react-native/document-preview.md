@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-document-preview"
+title: React Native PDF and document viewer
 sidebar_label: Document preview
 sidebar_position: 11
 description: "Show PDF, Word, Markdown, CSV, code and pictures inside a React Native or Expo app, with search, zoom and dark mode. Works in Expo Go."
 keywords: [react native pdf viewer, expo pdf viewer, react native document viewer, docx viewer, file preview, csv viewer, react native pdf]
 ---
 
-# @editora/react-native-document-preview
+# React Native PDF and document viewer
+
+**Package:** `@editora/react-native-document-preview`
 
 Shows documents inside your React Native or Expo app: PDF, Word, Markdown, HTML, tables, code, text and pictures. One component, one look, one search.
 
