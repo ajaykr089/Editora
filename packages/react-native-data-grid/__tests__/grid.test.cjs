@@ -1,5 +1,5 @@
 const { test } = require('node:test');
-const { React, act, assert, cell, columns, find, flat, getRow, h, native, placeOf, rest, scroll, scrolled, settle, show, texts } = require('./harness.cjs');
+const { React, act, assert, cell, columns, find, flat, getRow, h, inOwnTime, native, placeOf, rest, scroll, scrolled, settle, show, texts } = require('./harness.cjs');
 
 test('draws the first rows and columns, both pinned columns and their titles', async () => {
   await show();
@@ -148,58 +148,61 @@ test('tells which window it drew: the screen first, then more, up to a fixed num
   assert.deepEqual(size(windows.at(-1)), full);
 });
 
-test('rows off the screen get new columns when the sideways movement is over', async () => {
+test('rows off the screen get new columns when the sideways movement is over', () => inOwnTime(async (pass) => {
   await show();
   await rest();
   await scroll('g-columns', { x: 1000 });
+  await pass(16);
   await scroll('g-columns', { x: 1400 });
   assert.ok(cell('5:c16'));
   assert.ok(!cell('35:c16'));
-  await settle();
+  await pass(140);
   await rest();
   assert.ok(cell('35:c16'));
   // Before that, they catch up when they come on the screen.
   await scroll('g-columns', { x: 3000 });
+  await pass(16);
   await scroll('g-columns', { x: 3400 });
   await scroll('g-rows', { y: 30 * 44 });
   assert.ok(cell('35:c36'));
-});
+}));
 
-test('a fast fling draws the columns on the screen first, the rest when it is over', async () => {
+test('a fast fling draws the columns on the screen first, the rest when it is over', () => inOwnTime(async (pass) => {
   await show();
   await rest();
   assert.ok(cell('5:c3'), 'a spare column while calm');
   await scroll('g-rows', { y: 1000 });
+  await pass(16);
   await scroll('g-rows', { y: 4000 });
   assert.ok(cell('95:c1') && cell('95:c2') && cell('95:c0') && cell('95:c49'));
   assert.ok(!cell('95:c3'));
-  await settle();
+  await pass(140);
   await rest();
   assert.ok(cell('95:c3'));
-});
+}));
 
-test('a fast sideways fling draws new columns for the rows on the screen only', async () => {
+test('a fast sideways fling draws new columns for the rows on the screen only', () => inOwnTime(async (pass) => {
   let drawn = 0;
   await show({ columns: columns.map((column) => (column.pin ? column : { ...column, renderCell: () => (drawn++, h(native.Text, null, column.id)) })) });
   await rest();
   await scroll('g-rows', { y: 44 * 400 });
   await rest();
-  await settle();
+  await pass(140);
   await rest();
   await scroll('g-columns', { x: 100 });
   drawn = 0;
   const steps = 10;
   for (let step = 1; step <= steps; step++) {
-    await act(async () => new Promise((done) => setTimeout(done, 16)));
+    await pass(16);
     await scroll('g-columns', { x: 100 + step * 100 });
   }
   const rows = drawn / steps;
   // 700 high: 16 or 17 rows, in blocks of 4.
   assert.ok(rows <= 22, `${rows} cells for each new column`);
-  await settle();
+  await pass(140);
   await rest();
   assert.ok([...document.querySelectorAll('[data-id=g-columns] text')].filter((node) => node.textContent === 'c12').length > 40, 'the others follow');
-});
+}));
 
 test('from right to left the grid goes to its beginning again when the columns have their width', async () => {
   native.I18nManager.isRTL = true;

@@ -1,5 +1,5 @@
 const { test } = require('node:test');
-const { React, DataGrid, act, assert, cell, find, flat, h, native, phone, phoneIs, placeOf, render, rest, said, scroll, scrolled, tap, texts, useDataGrid } = require('./harness.cjs');
+const { React, DataGrid, act, assert, cell, find, flat, h, inOwnTime, native, phone, phoneIs, placeOf, render, rest, said, scroll, scrolled, tap, texts, useDataGrid } = require('./harness.cjs');
 
 const columns = [
   { id: 'name', title: 'Customer', width: 120, pin: 'start' },
@@ -28,12 +28,11 @@ const press = async (text) => {
 const type = (node, text) => act(async () => node.props.onChangeText(text));
 const field = (label) => [...document.querySelectorAll('field')].find((node) => node.props.accessibilityLabel.startsWith(label));
 const at = (pageX = 0, pageY = 0) => ({ nativeEvent: { pageX, pageY } });
-const wait = (time) => act(async () => new Promise((done) => setTimeout(done, time)));
-const hold = async (node) => {
+const hold = (node) => inOwnTime(async (pass) => {
   await act(async () => node.props.onResponderGrant(at()));
-  await wait(470);
+  await pass(470);
   await act(async () => node.props.onResponderRelease(at()));
-};
+});
 const row = (index) => cell(names()[index]).parentElement;
 const backOf = (node) => flat(node.props.style).backgroundColor;
 
@@ -199,10 +198,12 @@ test('one row at a time, together with a press of the app', async () => {
 test('a press shows, a scroll takes it back, a long press is not a press', async () => {
   const did = [];
   await show({ onRowPress: () => did.push('press'), onRowLongPress: () => did.push('long') });
-  await act(async () => row(0).props.onResponderGrant(at()));
-  await wait(90);
-  assert.ok(backOf(row(0)));
-  await act(async () => row(0).props.onResponderTerminate());
+  await inOwnTime(async (pass) => {
+    await act(async () => row(0).props.onResponderGrant(at()));
+    await pass(90);
+    assert.ok(backOf(row(0)));
+    await act(async () => row(0).props.onResponderTerminate());
+  });
   assert.equal(backOf(row(0)), undefined);
   await hold(row(0));
   assert.deepEqual(did, ['long']);

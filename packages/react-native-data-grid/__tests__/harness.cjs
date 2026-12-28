@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { join } = require('node:path');
-const { afterEach, beforeEach } = require('node:test');
+const { afterEach, beforeEach, mock } = require('node:test');
 const { JSDOM } = require('jsdom');
 const { window } = new JSDOM('<div id="root"></div>');
 Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -97,7 +97,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   console.error = reportError;
-  assert.deepEqual(errors.filter((text) => !/is using incorrect casing|is unrecognized in this browser|ReactDOMTestUtils/.test(text)), []);
+  assert.deepEqual(errors.filter((text) => !/is using incorrect casing|is unrecognized in this browser|ReactDOMTestUtils|MockTimers API is an experimental/.test(text)), []);
 });
 
 const columns = Array.from({ length: 50 }, (_, index) => ({ id: `c${index}`, title: `Column ${index}`, width: 100, ...(index === 0 && { pin: 'start' }), ...(index === 49 && { pin: 'end' }) }));
@@ -127,4 +127,14 @@ const tap = (node) => act(async () => {
   node.props.onResponderRelease(at);
 });
 
-module.exports = { React, keyboard, applyChanges, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, values, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };
+/** A clock that only moves when it is told to. With the real one a slow computer is late, and the grid then rightly does something else. */
+const inOwnTime = async (work) => {
+  mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  try {
+    await work((time) => act(async () => mock.timers.tick(time)));
+  } finally {
+    mock.timers.reset();
+  }
+};
+
+module.exports = { inOwnTime, React, keyboard, applyChanges, DataGrid, useDataGrid, act, assert, h, native, phone, phoneIs, values, scrolled, said, columns, getRow, rest, render, show, texts, cell, find, scroll, settle, placeOf, flat, tap };

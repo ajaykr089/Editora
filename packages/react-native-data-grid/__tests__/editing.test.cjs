@@ -1,6 +1,6 @@
 // Selected cells, editing, copy and paste, undo, refused saves.
 const { test } = require('node:test');
-const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, native, phoneIs, scrolled, keyboard, rest, render, find, settle, flat, tap } = require('./harness.cjs');
+const { React, DataGrid, useDataGrid, applyChanges, act, assert, h, inOwnTime, native, phoneIs, scrolled, keyboard, rest, render, find, settle, flat, tap } = require('./harness.cjs');
 const { useState } = React;
 
 const columns = [
@@ -42,11 +42,11 @@ const run = (work) => act(async () => work(grid.cells));
 const at = (row, column) => ({ row, column });
 const values = (id) => rows.map((row) => row[id]);
 const rowNode = (index) => find('g-rows').querySelectorAll('text').length && [...find('g-rows').querySelectorAll('text')].find((node) => node.textContent === rows[index].name).parentElement;
-const press = (node, x, wait = 0) => act(async () => {
+const press = (node, x, time = 0) => inOwnTime(async (pass) => {
   const event = { nativeEvent: { pageX: x, pageY: 5 } };
-  node.props.onResponderGrant(event);
-  if (wait) await new Promise((done) => setTimeout(done, wait));
-  node.props.onResponderRelease(event);
+  await act(async () => node.props.onResponderGrant(event));
+  await pass(time);
+  await act(async () => node.props.onResponderRelease(event));
 });
 const named = (label) => [...document.querySelectorAll('press')].find((node) => node.textContent === label || node.props.accessibilityLabel === label);
 
