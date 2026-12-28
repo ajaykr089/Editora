@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-icons"
+title: React Native icons for Expo
 sidebar_label: Icons
 sidebar_position: 8
 description: "504 icons for React Native and Expo in outline, solid and duotone, imported one by one so only the ones you use are in the bundle."
 keywords: [react native icons, expo icons, svg icons, react-native-svg]
 ---
 
-# @editora/react-native-icons
+# React Native icons for Expo
+
+**Package:** `@editora/react-native-icons`
 
 504 icons for React Native and Expo, drawn with [`react-native-svg`](https://github.com/software-mansion/react-native-svg). The same set as [`@editora/icons`](../packages/icons.md) and [`@editora/react-icons`](../packages/react-icons.md), so an app and its website can share icons and names.
 

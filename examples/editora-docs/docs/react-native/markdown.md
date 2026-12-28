@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-markdown"
+title: React Native Markdown with streaming for AI
 sidebar_label: Markdown
 sidebar_position: 5
 description: "Show Markdown and AI answers in React Native and Expo as native text while they stream in: tables, code with a copy button, checklists, dark mode, no WebView."
 keywords: [react native markdown, streaming markdown, ai chat react native, expo markdown, llm answer]
 ---
 
-# @editora/react-native-markdown
+# React Native Markdown with streaming for AI
+
+**Package:** `@editora/react-native-markdown`
 
 Shows Markdown in a React Native or Expo app as native text and views, also while an AI is still writing it. There is no WebView.
 

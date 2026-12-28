@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-viewer"
+title: React Native HTML and rich text viewer
 sidebar_label: Viewer
 sidebar_position: 4
 description: "Show saved rich text in React Native and Expo as native text and views: tables, checklists, comments, track changes and dark mode, without a WebView."
 keywords: [react native html renderer, render html react native, rich text viewer, expo, no webview]
 ---
 
-# @editora/react-native-viewer
+# React Native HTML and rich text viewer
+
+**Package:** `@editora/react-native-viewer`
 
 Shows what the [Editora](https://editorakit.dev/) editor saved in a React Native or Expo app, as native text and views. There is no WebView, and no editor in the bundle.
 

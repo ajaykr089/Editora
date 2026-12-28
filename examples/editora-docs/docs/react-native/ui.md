@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-ui"
+title: React Native UI components for Expo
 sidebar_label: UI kit
 sidebar_position: 7
 description: "A small React Native UI kit with 24 components, date and time pickers, sheets, toasts, dark mode and readable brand colors, and no dependencies."
 keywords: [react native ui kit, react native components, bottom sheet, date picker, toast, expo]
 ---
 
-# @editora/react-native-ui
+# React Native UI components for Expo
+
+**Package:** `@editora/react-native-ui`
 
 A small UI kit for React Native and Expo: the parts most screens need, with one theme.
 

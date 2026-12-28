@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-drafts"
+title: React Native offline drafts and sending
 sidebar_label: Drafts and offline
 sidebar_position: 7
 description: "Autosave and offline sending for React Native and Expo: drafts that survive a crash, conflicts, and an outbox for requests and uploads."
 keywords: [react native offline, autosave, drafts, outbox, retry upload, expo offline queue]
 ---
 
-# @editora/react-native-drafts
+# React Native offline drafts and sending
+
+**Package:** `@editora/react-native-drafts`
 
 Drafts and offline sending for React Native and Expo. What people write is kept while they write it, and what they send arrives, also when the connection is gone or the app is closed.
 

@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-composer"
+title: React Native chat input and message box
 sidebar_label: Chat composer
 sidebar_position: 6
 description: "A chat message box for React Native and Expo: mentions, commands, file uploads with progress, voice notes, drafts for each conversation and a stop button for AI."
 keywords: [react native chat input, message composer, mentions, voice notes, expo chat, ai chat]
 ---
 
-# @editora/react-native-composer
+# React Native chat input and message box
+
+**Package:** `@editora/react-native-composer`
 
 The message box of a chat, for React Native and Expo. It grows with the text, finds people and commands, uploads files, records voice notes, keeps drafts, and has a stop button for AI answers.
 

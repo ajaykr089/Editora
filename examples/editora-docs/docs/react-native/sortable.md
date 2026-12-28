@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-sortable"
+title: React Native drag and drop lists and boards
 sidebar_label: Drag and drop
 sidebar_position: 9
 description: "Drag-and-drop lists, grids, tags and boards for React Native and Expo: long press or handles, moves between lists, several items at once, no native code."
 keywords: [react native drag and drop, sortable list, draggable flatlist, kanban board, reorder, expo]
 ---
 
-# @editora/react-native-sortable
+# React Native drag and drop lists and boards
+
+**Package:** `@editora/react-native-sortable`
 
 Drag-and-drop lists, grids, tags and boards for React Native and Expo.
 

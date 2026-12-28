@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-signature"
+title: React Native signature pad for Expo
 sidebar_label: Signature
 sidebar_position: 12
 description: "Signature pad and drawing for React Native and Expo without a WebView: pen, marker, eraser, typed names, a field for forms, photos to draw on, and export to PNG and SVG."
 keywords: [react native signature, expo signature pad, react-native-signature-canvas alternative, signature capture, drawing, sketch, e-signature]
 ---
 
-# @editora/react-native-signature
+# React Native signature pad for Expo
+
+**Package:** `@editora/react-native-signature`
 
 A signature pad and drawing area for React Native and Expo. It draws with native SVG, not in a WebView, and keeps what was drawn as plain data: a signature survives turning the phone, can be saved as JSON, and becomes a PNG or SVG of any size.
 

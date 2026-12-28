@@ -1,12 +1,14 @@
 ---
-title: "@editora/react-native-documents"
+title: Create Word and PDF files in React Native
 sidebar_label: Word, PDF and Markdown
 sidebar_position: 6
 description: "Make Word, PDF and Markdown files on the phone in React Native and Expo, and open Word files, without a server, a WebView or native code."
 keywords: [react native pdf, react native docx, export pdf expo, html to pdf react native, word import]
 ---
 
-# @editora/react-native-documents
+# Create Word and PDF files in React Native
+
+**Package:** `@editora/react-native-documents`
 
 Word, PDF and Markdown files for React Native and Expo, made on the phone from the HTML the Editora editor saves. It also reads Word, Markdown, HTML and text files into HTML for the editor.
 
