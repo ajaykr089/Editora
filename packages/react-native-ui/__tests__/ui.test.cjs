@@ -394,6 +394,25 @@ test('toasts are drawn in the window in front, and keep their time', async (t) =
   assert.ok(!page.textContent.includes('Saved'));
 });
 
+test('a toast stays above a bar at the bottom while that bar is there', async () => {
+  let toast;
+  const Use = () => ((toast = ui.useToast()), null);
+  const Bar = ({ space }) => (ui.useToastOffset(space), null);
+  const at = (...bars) => h(ui.UIProvider, { insets: { bottom: 34 } }, h(Use), ...bars.map(([key, space]) => h(Bar, { key, space })));
+  await show(at(['tabs', 50]));
+  await act(async () => { toast.show({ message: 'Saved', duration: 0 }); });
+  const bottom = () => JSON.parse(all('[data-type=View]').find((node) => JSON.parse(node.dataset.look).position === 'absolute').dataset.look).bottom;
+  assert.equal(bottom(), 34 + 8 + 50);
+  await show(at(['tabs', 50], ['toolbar', 64]));
+  assert.equal(bottom(), 34 + 8 + 64, 'the bar that came last counts');
+  await show(at(['tabs', 50], ['toolbar', undefined]));
+  assert.equal(bottom(), 34 + 8 + 50, 'a screen that is not in front asks for nothing');
+  await show(at(['tabs', 40]));
+  assert.equal(bottom(), 34 + 8 + 40, 'and it follows the height');
+  await show(at());
+  assert.equal(bottom(), 34 + 8);
+});
+
 test('a toast is not under the keyboard', async () => {
   let toast;
   const Use = () => ((toast = ui.useToast()), null);
