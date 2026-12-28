@@ -627,7 +627,7 @@ test('files, a signature, a location and a code', async () => {
   assert.match(find('summary-where').textContent, /52\.52001/);
   await press('form-submit');
   assert.deepEqual(sent[0], { photos: [jpg('a')], papers: [{ uri: pdf.uri, name: 'My offer.pdf', type: pdf.type, size: 2500 }], signature: drawing, where: { latitude: 52.5200066, longitude: 13.404954, accuracy: 12, at: '2026-12-28T10:00:00.000Z' }, code: '4006381333931' });
-  assert.deepEqual(checkAnswers(visit, JSON.parse(JSON.stringify(sent[0]))), { answers: sent[0], errors: [] });
+  assert.deepEqual(checkAnswers(visit, JSON.parse(JSON.stringify(sent[0]))), { answers: sent[0], errors: [], unchecked: [] });
 });
 
 test('a row that is gone when its photo or location arrives', async () => {
@@ -887,4 +887,55 @@ test('the scanner of Expo asks for the camera first', async () => {
   assert.ok(camera.barcodeScannerSettings.barcodeTypes.includes('ean13'));
   camera.onBarcodeScanned({ data: 'x' });
   assert.deepEqual(seen, ['x']);
+});
+
+const places = { language: 'en', pages: [{ fields: [
+  { name: 'country', type: 'choice', label: { en: 'Country', de: 'Land' }, options: ['de', 'fr'] },
+  { name: 'city', type: 'choice', label: { en: 'City', de: 'Stadt' }, optionsFrom: { url: 'https://x.org/{country}' } },
+] }] };
+const choose = async (id) => { await press(id); await act(async () => new Promise((done) => setTimeout(done, 300))); await rest(); };
+
+test('options of a server: waits, loads, fails, tries again', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const asked = []; let answer = async () => { throw new Error('offline'); };
+  const loadOptions = (request) => { asked.push(request); return answer(request); };
+  await show({ form: places, loadOptions, summary: true, onSubmit() {} });
+  assert.equal(find('options-city').textContent, 'Please answer “Country” first.');
+  assert.equal(props('open-city').disabled, true);
+  await choose('country-de');
+  assert.equal(find('options-city').textContent, 'The options could not be loaded.');
+  assert.match(props('reload-city').accessibilityLabel, /City.*Try again/);
+  let ready; answer = () => new Promise((done) => { ready = done; });
+  await press('reload-city');
+  assert.equal(find('options-city').textContent, 'Loading…');
+  await act(async () => ready([{ value: 'b', label: 'Berlin' }]));
+  assert.equal(find('options-city'), null);
+  await press('open-city');
+  await press('city-b');
+  assert.match(find('open-city').textContent, /Berlin/);
+  await press('form-review');
+  assert.match(find('summary-city').textContent, /Berlin/);
+  await press('form-back');
+  answer = async () => ['Paris'];
+  await choose('country-fr');
+  assert.doesNotMatch(find('open-city').textContent, /Berlin/);
+  assert.deepEqual(asked.map(({ url, name, language }) => [url, name, language]), [['https://x.org/de', 'city', 'en-US'], ['https://x.org/de', 'city', 'en-US'], ['https://x.org/fr', 'city', 'en-US']]);
+});
+
+test('without loadOptions they are fetched, and one request is enough for several rows', async (t) => {
+  const fetched = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => { fetched.push([url, options.credentials]); return { ok: true, json: async () => ['a', 'b'] }; });
+  await show({ form: one({ name: 'l', type: 'list', label: 'L', minRows: 2, fields: [{ name: 'c', type: 'choice', menu: false, optionsFrom: { url: 'https://x.org/all' } }] }), answers: { l: [{ c: 'b' }, {}] } });
+  await rest();
+  assert.deepEqual(fetched, [['https://x.org/all', 'omit']]);
+  assert.equal(document.querySelectorAll('[data-id$="/c-b"]').length, 2);
+});
+
+test('the texts follow the language, and the answers stay', async () => {
+  await show({ form: places, loadOptions: async () => ['Berlin'] });
+  await choose('country-de');
+  assert.match(find('field-country').textContent, /Country/);
+  await show({ form: places, loadOptions: async () => ['Berlin'], locale: 'de-DE' });
+  assert.match(find('field-country').textContent, /Land/);
+  assert.equal(props('country-de').accessibilityState.checked, true);
 });

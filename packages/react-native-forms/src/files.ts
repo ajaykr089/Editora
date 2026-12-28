@@ -64,7 +64,7 @@ function mapFields(fields: Field[], answers: Answers, before: string, change: (f
 
 /** The same answers with each photo and file changed. `at` is its place, such as `parts[0].photos[1]`. */
 export const mapFiles = (form: FormDefinition, answers: Answers, change: (file: FileAnswer, at: string) => FileAnswer): Answers =>
-  mapFields(form.pages.flatMap((page) => page.fields), answers, '', change);
+  mapFields(form.pages.flatMap((page) => page.fields) as Field[], answers, '', change);
 
 /** All photos and files among the answers, in the order of the form. */
 export function filesIn(form: FormDefinition, answers: Answers): Array<{ at: string; file: FileAnswer }> {

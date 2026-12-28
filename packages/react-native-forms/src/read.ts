@@ -1,6 +1,8 @@
 import { isBound, parseTime } from './day';
 import { MOST_FILES } from './files';
 import { isObject, own } from './rules';
+import { TEXTS } from './language';
+import { isAddress, namesIn } from './options';
 import type { Field, FormDefinition, FormPage, FormProblem } from './types';
 
 /** A name with these would reach into JavaScript's own objects, or means something else in a condition. */
@@ -24,6 +26,7 @@ interface Names { fields: Map<string, Field>; outer?: Names }
 interface Place { names: Names; at: string; needs: Set<Field | FormPage> }
 
 const plain = (value: unknown) => ['string', 'number', 'boolean'].includes(typeof value);
+const isText = (value: unknown) => typeof value === 'string' || (isObject(value) && Object.keys(value).length > 0 && Object.values(value).every((one) => typeof one === 'string'));
 const isTexts = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every((one) => typeof one === 'string' && one !== '');
 const isCount = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
@@ -146,11 +149,11 @@ export function findProblems(form: unknown): FormProblem[] {
         if (!Array.isArray(field.checks)) wrong(`${at}.checks`, 'needs a list');
         else field.checks.forEach((one: unknown, index: number) => {
           const here = `${at}.checks[${index}]`;
-          if (!isObject(one) || typeof one.say !== 'string') return wrong(here, 'needs "if" and "say"');
+          if (!isObject(one) || !isText(one.say)) return wrong(here, 'needs "if" and "say"');
           condition(one.if, { ...aside, at: `${here}.if` });
         });
       }
-      for (const name of ['label', 'hint', 'placeholder', 'lowLabel', 'highLabel', 'text']) if (field[name] !== undefined && typeof field[name] !== 'string') wrong(`${at}.${name}`, 'needs a text');
+      for (const name of TEXTS) if (field[name] !== undefined && !isText(field[name])) wrong(`${at}.${name}`, 'needs a text, or one for each language such as { "en": "Yes", "de": "Ja" }');
       for (const name of ['minLength', 'maxLength', 'decimals', 'minRows', 'maxRows', 'minChoices', 'maxChoices']) if (field[name] !== undefined && !isCount(field[name])) wrong(`${at}.${name}`, 'needs a whole number');
       const { type } = field;
       const bound = type === 'date' ? isBound : type === 'time' ? (value: unknown) => typeof value === 'string' && !!parseTime(value) : (value: unknown) => Number.isFinite(value);
@@ -165,7 +168,7 @@ export function findProblems(form: unknown): FormProblem[] {
       if (field.step !== undefined && !(Number.isFinite(field.step) && (field.step as number) > 0 && (type !== 'time' || (isCount(field.step) && (field.step as number) <= 60)))) wrong(`${at}.step`, type === 'time' ? 'needs minutes from 1 to 60' : 'needs a number over 0');
       if (type === 'picture') {
         if (typeof field.source !== 'string' || !/^(https?:\/\/|file:|data:image\/)/i.test(field.source)) wrong(`${at}.source`, 'needs an address with https:, file: or data:image/');
-        if (typeof field.description !== 'string') wrong(`${at}.description`, 'needs a text for people who cannot see the picture');
+        if (field.description === undefined) wrong(`${at}.description`, 'needs a text for people who cannot see the picture');
         if (field.ratio !== undefined && !(Number.isFinite(field.ratio) && field.ratio > 0)) wrong(`${at}.ratio`, 'needs a number over 0');
       }
       if (type === 'photo' || type === 'file') {
@@ -178,8 +181,16 @@ export function findProblems(form: unknown): FormProblem[] {
       if (field.type === 'text' && field.format !== undefined && !['email', 'url', 'phone'].includes(field.format)) wrong(`${at}.format`, 'can be email, url or phone');
       if (field.type === 'choice' || field.type === 'choices') {
         const options: unknown = field.options;
-        const values = Array.isArray(options) ? options.map((option: unknown) => (isObject(option) && typeof option.label === 'string' ? option.value : option)) : [];
-        if (!values.length || !values.every((value) => typeof value === 'string' || typeof value === 'number')) wrong(`${at}.options`, 'needs a list of texts or { "value", "label" }');
+        const values = Array.isArray(options) ? options.map((option: unknown) => (isObject(option) && isText(option.label) ? option.value : option)) : [];
+        if (field.optionsFrom !== undefined) {
+          if (options !== undefined) wrong(at, 'has both "options" and "optionsFrom"');
+          const from: unknown = field.optionsFrom;
+          if (!isObject(from) || !isAddress(from.url)) wrong(`${at}.optionsFrom`, 'needs a "url" with https:, and no answer before the first / of it');
+          else {
+            for (const name of ['path', 'value', 'label']) if (from[name] !== undefined && typeof from[name] !== 'string') wrong(`${at}.optionsFrom.${name}`, 'needs a text');
+            for (const name of namesIn(from.url as string)) if (look(name, { ...place, at: `${at}.optionsFrom.url` })?.type.match(/^(list|photo|file|signature|location)$/)) wrong(`${at}.optionsFrom.url`, `the answer of "${name}" cannot be part of an address`);
+          }
+        } else if (!values.length || !values.every((value) => typeof value === 'string' || typeof value === 'number')) wrong(`${at}.options`, 'needs a list of texts or { "value", "label" }, or use "optionsFrom"');
         else if (new Set(values).size < values.length) wrong(`${at}.options`, 'has the same value twice');
       }
       if (field.type === 'result') calculation(field.value, { ...place, at: `${at}.value` });
@@ -193,6 +204,9 @@ export function findProblems(form: unknown): FormProblem[] {
   const all: Names = { fields: new Map() };
   const pages = form.pages.filter((page: unknown, index: number) => isObject(page) || wrong(`pages[${index}]`, 'a page is an object')) as FormPage[];
   if (!pages.length) wrong('pages', 'a form needs a page');
+  if (form.title !== undefined && !isText(form.title)) wrong('title', 'needs a text');
+  if (form.language !== undefined && typeof form.language !== 'string') wrong('language', 'needs a language such as "en"');
+  pages.forEach((page, index) => { if (page.title !== undefined && !isText(page.title)) wrong(`pages[${index}].title`, 'needs a text'); });
   form.pages.forEach((page: unknown, index: number) => isObject(page) && collect(page.fields, `pages[${index}].fields`, all.fields));
   form.pages.forEach((page: unknown, index: number) => {
     if (!isObject(page)) return;

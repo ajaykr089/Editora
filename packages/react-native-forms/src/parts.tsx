@@ -54,18 +54,19 @@ export function Mark({ look, on, several }: { look: Look; on: boolean; several?:
 }
 
 /** Looks like a field, and opens something. */
-export function Trigger({ state, form, text, placeholder, open, onPress }: Part & { text: string; placeholder?: string; open: boolean; onPress(): void }) {
+export function Trigger({ state, form, text, placeholder, open, disabled, onPress }: Part & { text: string; placeholder?: string; open: boolean; disabled?: boolean; onPress(): void }) {
   const { look, labels } = form;
+  const off = state.readOnly || !!disabled;
   return (
     <Pressable
       testID={`open-${state.id}`}
       accessibilityRole="button"
       accessibilityLabel={spoken(state, form, text || labels.choose)}
       accessibilityHint={state.error ?? state.field.hint}
-      accessibilityState={{ expanded: open, disabled: state.readOnly }}
-      disabled={state.readOnly}
+      accessibilityState={{ expanded: open, disabled: off }}
+      disabled={off}
       onPress={onPress}
-      style={({ pressed }) => ({ ...box(look, { on: open, error: state.error, off: pressed || state.readOnly }), flexDirection: 'row', alignItems: 'center', gap: 10 })}
+      style={({ pressed }) => ({ ...box(look, { on: open, error: state.error, off: pressed || off }), flexDirection: 'row', alignItems: 'center', gap: 10 })}
     >
       <Text style={words(look, { flex: 1, color: text ? look.colors.text : look.colors.mutedText })}>{text || placeholder || labels.choose}</Text>
       <View style={{ width: 8, height: 8, marginTop: -4, borderRightWidth: 2, borderBottomWidth: 2, borderColor: look.colors.mutedText, transform: [{ rotate: '45deg' }] }} />

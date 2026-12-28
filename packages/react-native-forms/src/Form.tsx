@@ -4,7 +4,7 @@ import { format } from './calendar';
 import { Context, type FieldRenderProps, type FormContext, type FormLabels, type Typing } from './context';
 import { dateOf, parseDay, parseTime, today } from './day';
 import { named, type FormDevice, type PickedFile } from './device';
-import { createForm, defaultLabels, type EngineOptions, type FormEngine } from './engine';
+import { createForm, defaultLabels, fetchOptions, type EngineOptions, type FormEngine, type LoadOptions } from './engine';
 import { FieldView } from './fields';
 import { MOST_FILES } from './files';
 import { pointOf, writeNumber } from './numbers';
@@ -25,7 +25,7 @@ export interface FormProps {
   labels?: Partial<FormLabels & CheckLabels>;
   theme?: FormTheme;
   colorScheme?: 'light' | 'dark';
-  /** Such as `de-DE`. Decides how numbers, dates and times are read and written. */
+  /** Such as `de-DE`. Decides how numbers, dates and times are read and written, and which texts are taken of a form in several languages. Default: as the phone. */
   locale?: string;
   /** Another calendar for dates, by its name in `Intl`, such as `persian`. Answers stay `YYYY-MM-DD`. */
   calendar?: string;
@@ -35,6 +35,8 @@ export interface FormProps {
   summary?: boolean;
   /** The camera, files, signatures and more, for fields that need them. See `expoDevice`. */
   device?: FormDevice;
+  /** Gets options for `optionsFrom`, for instance with a token, or from what the app has stored. Default: fetches them. */
+  loadOptions?: LoadOptions;
   /** The page to begin with, counted from 0. */
   startPage?: number;
   /** `'summary'` when that is shown. */
@@ -60,7 +62,7 @@ export interface FormHandle {
 const LABELS: FormLabels = {
   submit: 'Send', yes: 'Yes', no: 'No', add: 'Add', remove: 'Remove', notSent: 'This could not be sent. Please try again.', mustAnswer: 'required', row: (list, number) => `${list} ${number}`,
   next: 'Next', back: 'Back', review: 'Check answers', summary: 'Your answers', change: 'Change', page: (number, count) => `Page ${number} of ${count}`, unanswered: 'No answer',
-  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', done: 'Done', clear: 'Clear', close: 'Close', rated: (value, highest) => `${value} of ${highest}`,
+  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', loadingOptions: 'Loading…', optionsFailed: 'The options could not be loaded.', tryAgain: 'Try again', answerFirst: (name) => `Please answer “${name}” first.`, done: 'Done', clear: 'Clear', close: 'Close', rated: (value, highest) => `${value} of ${highest}`,
   previousMonth: 'Previous month', nextMonth: 'Next month', chooseYear: 'Choose a year', hour: 'Hour', minute: 'Minute',
   takePhoto: 'Take a photo', choosePhotos: 'Choose photos', chooseFiles: 'Choose files', photo: (number, count) => `Photo ${number} of ${count}`, noPreview: 'No preview',
   locate: 'Use my location', locating: 'Looking for your location…', locateAgain: 'Locate again', within: (meters) => `± ${meters} m`,
@@ -80,18 +82,24 @@ const MORE = 8;
 /** Room between a field and the keyboard. */
 const AIR = 16;
 
+/** After a change, before options of a server are asked for. */
+const PAUSE = 250;
+
+const phoneLanguage = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return undefined; } };
+
 /** The engine of a form. Stays the same while the form says the same, also if the object is made anew with each drawing. */
-export function useFormEngine(form: FormDefinition, { language, ...options }: EngineOptions & { /** Another one makes the texts of errors anew. */ language?: string } = {}): FormEngine {
-  const kept = useRef<{ form: FormDefinition; language?: string; text: string; engine: FormEngine } | null>(null);
-  if (kept.current?.form !== form || kept.current.language !== language) {
+export function useFormEngine(form: FormDefinition, { about = '', ...options }: EngineOptions & { /** Another one makes the texts of errors anew. */ about?: string } = {}): FormEngine {
+  const kept = useRef<{ form: FormDefinition; key: string; text: string; engine: FormEngine } | null>(null);
+  const key = `${options.language} ${about}`;
+  if (kept.current?.form !== form || kept.current.key !== key) {
     const text = JSON.stringify(form);
-    if (kept.current?.text === text && kept.current.language === language) kept.current.form = form;
-    else kept.current = { form, language, text, engine: createForm(form, kept.current ? { ...options, answers: kept.current.engine.draft(), tolerant: true } : options) };
+    if (kept.current?.text === text && kept.current.key === key) kept.current.form = form;
+    else kept.current = { form, key, text, engine: createForm(form, kept.current ? { ...options, answers: kept.current.engine.draft(), tolerant: true } : options) };
   }
   return kept.current!.engine;
 }
 
-export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answers, onChange, onSubmit, labels: given, theme, colorScheme, locale, calendar, layout = 'pages', summary = false, device, startPage = 0, onPage, renderField, bottomInset = 0, testID = 'form' }, ref) {
+export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answers, onChange, onSubmit, labels: given, theme, colorScheme, locale, calendar, layout = 'pages', summary = false, device, loadOptions, startPage = 0, onPage, renderField, bottomInset = 0, testID = 'form' }, ref) {
   const write = useMemo(() => {
     const point = pointOf(locale);
     const day = (value: string) => { const read = parseDay(value); return read ? format(dateOf(read), locale, { calendar, day: 'numeric', month: 'long', year: 'numeric' }) : value; };
@@ -99,12 +107,12 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
     return { point, write: (value: unknown) => writeNumber(value, point), writeDay: day, writeTime: time };
   }, [locale, calendar]);
   const when = (label: 'earliest' | 'latest') => (value: string) => (given?.[label] ?? defaultLabels[label])(value.includes(':') ? write.writeTime(value) : write.writeDay(value));
-  const engine = useFormEngine(form, { answers, tolerant: true, language: `${locale} ${calendar} ${JSON.stringify(given)}`, labels: { ...given, earliest: when('earliest'), latest: when('latest') } });
+  const engine = useFormEngine(form, { answers, tolerant: true, language: locale ?? phoneLanguage(), about: `${calendar} ${JSON.stringify(given)}`, labels: { ...given, earliest: when('earliest'), latest: when('latest') } });
   const system = useColorScheme();
   const dark = (colorScheme ?? system) === 'dark';
   const look = useMemo(() => createLook(dark, theme), [dark, JSON.stringify(theme)]);
-  const now = useRef({ onChange, onSubmit, renderField, onPage, device });
-  now.current = { onChange, onSubmit, renderField, onPage, device };
+  const now = useRef({ onChange, onSubmit, renderField, onPage, device, loadOptions });
+  now.current = { onChange, onSubmit, renderField, onPage, device, loadOptions };
   const [, draw] = useReducer((count: number) => count + 1, 0);
   const [drawn, setDrawn] = useState(FIRST);
   const [sending, setSending] = useState(false);
@@ -132,6 +140,31 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
 
   useEffect(() => engine.watchPages(draw), [engine]);
   useEffect(() => engine.watchAnswers(() => now.current.onChange?.(engine.answers())), [engine]);
+
+  /** Gets what is needed of the options of servers. Each address is asked once, also when several fields need it. */
+  const load = useMemo(() => {
+    const lists = new Map<string, Promise<unknown>>();
+    const waiting = new Set<string>();
+    return () => engine.missingOptions().forEach(({ id, at: _, ...request }) => {
+      const key = `${request.name} ${request.url}`;
+      const mine = `${id} ${request.url}`;
+      if (waiting.has(mine)) return;
+      waiting.add(mine);
+      if (!lists.has(key)) lists.set(key, Promise.resolve().then(() => (now.current.loadOptions ?? fetchOptions)(request)));
+      lists.get(key)!.then((data) => engine.setOptions(id, request.url, data ?? undefined)).catch((error) => {
+        console.warn(`The options of "${request.name}" could not be loaded.`, error);
+        lists.delete(key);
+        engine.setOptions(id, request.url, 'failed');
+      }).then(() => { waiting.delete(mine); });
+    });
+  }, [engine]);
+  useEffect(() => {
+    load();
+    let timer: number | undefined;
+    // Not for each letter that is typed.
+    const stop = engine.watchAnswers(() => { clearTimeout(timer); timer = setTimeout(load, PAUSE); });
+    return () => { stop(); clearTimeout(timer); };
+  }, [engine, load]);
 
   /** Brings a field between the top and the keyboard. */
   const reveal = useCallback((id: string | null, animated = true) => {
@@ -226,6 +259,12 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
     },
     hold: setHeld,
     device: () => now.current.device ?? {},
+    reload: (id) => {
+      const url = engine.optionsUrl(id);
+      if (url === undefined) return;
+      engine.setOptions(id, url, null);
+      load();
+    },
     fetchFiles: async (id, get) => {
       const device = now.current.device as KeepingDevice | undefined;
       device?.asking?.(engine.placeOf(id));
@@ -239,7 +278,7 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
     place: (id, view) => { if (view) views.set(id, view as ViewHandle); else views.delete(id); },
     renderField: renderField && ((props) => now.current.renderField?.(props)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [engine, look, write, locale, calendar, bottomInset, inputs, views, reveal, typed, addFiles, !!renderField, JSON.stringify(given)]);
+  }), [engine, look, write, locale, calendar, bottomInset, inputs, views, reveal, typed, addFiles, load, !!renderField, JSON.stringify(given)]);
 
   const showFirst = (id: string, message: string) => {
     const typing = inputs.get(id);
@@ -361,7 +400,7 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
         onScroll={({ nativeEvent }) => { offset.current = nativeEvent.contentOffset.y; }}
         onContentSizeChange={() => reveal(current.current, false)}
       >
-        {form.title && (page === steps[0]) ? <Text key="title" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 10, paddingBottom: 14 })}>{form.title}</Text> : null}
+        {engine.form.title && (page === steps[0]) ? <Text key="title" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 10, paddingBottom: 14 })}>{engine.form.title}</Text> : null}
         {page === 'summary' ? <Text key="summary" accessibilityRole="header" style={bold(look, { color: look.colors.text, fontSize: look.fontSize + 6, paddingBottom: 14 })}>{context.labels.summary}</Text> : null}
         {page === 'summary' ? <Summary key="answers" onChange={(index) => { setChanging(true); go(index); }} /> : null}
         {shown.flatMap((index) => {
