@@ -310,6 +310,7 @@ jobs:
           -w @editora/react-native-signature
           -w @editora/react-native-sortable
           -w @editora/react-native-ui
+          -w @editora/workflow
           -w @editora/react-native-workflow
 
       - name: Install the app with all packages

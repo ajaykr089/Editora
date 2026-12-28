@@ -1,4 +1,5 @@
 import { IconProvider } from '@editora/react-native-icons/provider';
+import { clearSharedFiles } from '@editora/react-native-data-grid/expo-files';
 import { ChartProvider } from '@editora/react-native-charts';
 import { toNavigationTheme, UIProvider, useEditoraProps, useTheme } from '@editora/react-native-ui';
 import { useCalendars, useLocales } from 'expo-localization';
@@ -10,6 +11,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { BRANDS, useSettings } from '@/data/settings';
 
 export default function RootLayout() {
+  // Excel files that were shared the last time.
+  useEffect(clearSharedFiles, []);
   return (
     <SafeAreaProvider>
       <Look>
@@ -19,6 +22,9 @@ export default function RootLayout() {
           <Stack.Screen name="job/[id]/report" options={{ title: 'Report' }} />
           <Stack.Screen name="job/[id]/chat" options={{ title: 'Office' }} />
           <Stack.Screen name="job/[id]/sign" options={{ title: 'Read and sign' }} />
+          <Stack.Screen name="office/plan" options={{ title: 'Plan' }} />
+          <Stack.Screen name="office/costs" options={{ title: 'Parts and hours' }} />
+          <Stack.Screen name="office/approval" options={{ title: 'After a report' }} />
           <Stack.Screen name="looks" options={{ title: 'All packages' }} />
         </Stack>
       </Look>
