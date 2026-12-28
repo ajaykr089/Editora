@@ -1,9 +1,10 @@
-import type { Align, Block, Doc, ImageNode, Inline, Link, ListItemNode, ListNode, Mark, TableCellNode, TableNode, TextStyle } from './ast.js';
+import type { Align, Block, Doc, Formula, ImageNode, Inline, Link, ListItemNode, ListNode, Mark, TableCellNode, TableNode, TextNode, TextStyle } from './ast.js';
 import { collectAnchors, linkTarget, type Anchors } from './links.js';
 import { canvasRasterize, EXTENSIONS, fromBase64, imageSize, jpegOrientation, sniff, type ImageBytes, type RasterizedImage } from './media.js';
 import type { Report } from './report.js';
 import { hasCommentRefs, writeComments, type CommentThreadInput, type CommentsWritten } from './comments.js';
 import type { PageCorners } from './layout.js';
+import { isDisplayMath, mathToWord } from './math.js';
 import { stylesXml, TABLE_BORDERS } from './styles.js';
 import { el, escapeXml } from './xml.js';
 import { utf8, zip } from './zip.js';
@@ -226,10 +227,21 @@ function drawing(media: Media, image: ImageNode, state: State, place: Place): st
 const sameLink = (a: Link, b: Link | undefined) => a.href === b?.href && a.title === b.title;
 
 function writeInlines(inlines: Inline[], state: State, place: Place): string {
+  /** Formulas already written: their text is in several nodes, for formats that have only text. */
+  const written = new Map<number, boolean>();
+  const alone = inlines.every((node) => (node.type === 'text' ? node.formula ? isDisplayMath(node.formula.mathml) : !node.text.trim() : node.type === 'break'));
+  const equation = (node: TextNode, { mathml, key }: Formula): string | undefined => {
+    if (written.has(key)) return written.get(key) ? '' : undefined;
+    const { color, size } = node.style ?? {};
+    const all = inlines.filter((one): one is TextNode => one.type === 'text' && one.formula?.key === key);
+    const xml = mathToWord(mathml, { bold: all.every((one) => one.marks?.includes('bold')), color: hexOf(color), size: size && Math.max(2, Math.min(3276, Math.round(size * 2))) }, alone);
+    written.set(key, xml !== undefined);
+    return xml;
+  };
   const run = (node: Inline, linked: boolean): string => (state.comments.before.get(node) ?? '') + bare(node, linked) + (state.comments.after.get(node) ?? '');
   const bare = (node: Inline, linked: boolean): string => {
     if (node.type === 'break') return `<w:r>${el('w:br')}</w:r>`;
-    if (node.type === 'text') return textRuns(node.text, node.marks, node.style, linked);
+    if (node.type === 'text') return node.formula ? equation(node, node.formula) ?? textRuns(node.text, node.marks, node.style, linked) : textRuns(node.text, node.marks, node.style, linked);
     const media = state.media.get(node.src);
     if (media) return drawing(media, node, state, place);
     return node.alt ? textRuns(`[${node.alt}]`, undefined, undefined, linked) : '';
@@ -716,6 +728,7 @@ const NAMESPACES = {
   'xmlns:a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
   'xmlns:pic': 'http://schemas.openxmlformats.org/drawingml/2006/picture',
   'xmlns:mc': 'http://schemas.openxmlformats.org/markup-compatibility/2006',
+  'xmlns:m': 'http://schemas.openxmlformats.org/officeDocument/2006/math',
   'xmlns:w14': 'http://schemas.microsoft.com/office/word/2010/wordml',
   'mc:Ignorable': 'w14',
 };

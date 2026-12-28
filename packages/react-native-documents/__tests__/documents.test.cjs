@@ -152,6 +152,7 @@ test('a PDF keeps transparent pictures, drawings, formulas and web fonts', async
     chunk('IEND', Buffer.alloc(0)),
   ]);
   const font = new Uint8Array(readFileSync(join(require.resolve('katex'), '../fonts/KaTeX_Main-Regular.woff')));
+  const packed = new Uint8Array(readFileSync(join(require.resolve('katex'), '../fonts/KaTeX_Main-Regular.woff2')));
   const html = `<p>Hi <img src="data:image/png;base64,${png.toString('base64')}" alt="Dots"></p><p><svg viewBox="0 0 9 9"><path d="M1 2L3 4" stroke="#00f"/></svg></p><p><math><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>`;
   const file = await phone((docs) => docs.exportPdf(html, { fonts: { body: { regular: font } } }));
   const content = pdfContent(file.data);
@@ -159,6 +160,18 @@ test('a PDF keeps transparent pictures, drawings, formulas and web fonts', async
   assert.ok(content.includes('1 2 m 3 4 l'));
   assert.ok(content.includes('/Formula'));
   assert.ok(content.includes('KaTeX_Main'));
+  // WOFF2 is unpacked by the library itself: phones cannot.
+  const second = await phone((docs) => docs.exportPdf(html, { fonts: { body: { regular: packed } } }));
+  assert.ok(pdfContent(second.data).includes('KaTeX_Main'));
+  assert.deepEqual(second.warnings, file.warnings);
+});
+
+test('formulas are equations in a Word file, and come back as formulas', async () => {
+  const html = '<p>So <math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>.</p>';
+  const { data } = await phone((docs) => docs.exportWord(html));
+  assert.match(documentXml({ data }), /<m:oMath><m:f><m:num>/);
+  const back = await phone((docs) => docs.importDocument({ data }));
+  assert.match(back.html, /<mfrac><mrow><mi>a<\/mi><\/mrow><mrow><mi>b<\/mi>/);
 });
 
 test('a PDF says which text cannot be read in it', async () => {

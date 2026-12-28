@@ -3,6 +3,7 @@ import type { Chart } from './charts.js';
 import { anchorThreads, partOf, readComments, type CommentThread } from './comments.js';
 import { readLayout, type PageLayout } from './layout.js';
 import { isUnsafeHref } from './links.js';
+import { mathAsText, mathFromWord } from './math.js';
 import { base64, imageSize, imageType } from './media.js';
 import type { Report } from './report.js';
 import { child, children, find, findAll, isElement, parseXml, textContent, type XElement } from './xml.js';
@@ -110,6 +111,8 @@ interface Context {
   charts: Map<string, { src?: string; alt: string; width: number; height: number; table?: Block[] }>;
   /** Word's id of each comment that starts a thread -> the thread. */
   commentIds: Map<string, string>;
+  /** How many formulas were read. */
+  formulas: number;
   /** Threads whose text is being read now. */
   openComments: Set<string>;
   /** Bookmarks that links in the document point at. */
@@ -489,15 +492,25 @@ function readRuns(nodes: XElement['children'], context: Context, out: Inline[], 
         commentRange(node, context);
         break;
       case 'm:oMathPara':
+        children(node, 'm:oMath').forEach((equation, index) => {
+          if (index) out.push({ type: 'break' });
+          readEquation(equation, context, out, true, link);
+        });
+        break;
       case 'm:oMath':
-        context.report.warn('Equations were kept as plain text');
-        out.push({ type: 'text', text: textContent(node) });
+        readEquation(node, context, out, false, link);
         break;
       default:
         // Bookmarks are read with their paragraph. Proofing marks, permissions: no content.
         break;
     }
   }
+}
+
+function readEquation(node: XElement, context: Context, out: Inline[], display: boolean, link?: Link): void {
+  const mathml = mathFromWord(node, display);
+  context.formulas += 1;
+  for (const part of mathAsText(mathml)) out.push({ ...part, ...(link ? { link } : {}), formula: { mathml, key: context.formulas } });
 }
 
 /** Content written twice: for the newest Word, and for everything else. */
@@ -1204,6 +1217,7 @@ async function readPackage(data: Uint8Array | ArrayBuffer, report: Report, optio
     images,
     charts,
     commentIds: starts,
+    formulas: 0,
     openComments: new Set(),
     footnotes: readNotes(files, relOfType(rels, 'footnotes')?.target, 'w:footnote'),
     endnotes: readNotes(files, relOfType(rels, 'endnotes')?.target, 'w:endnote'),
