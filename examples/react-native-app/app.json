@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Sitebook",
+    "slug": "sitebook",
+    "scheme": "sitebook",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.editorakit.sitebook" },
+    "android": { "package": "dev.editorakit.sitebook" },
+    "extra": { "supportsRTL": true },
+    "plugins": ["expo-router", "expo-localization", "expo-sqlite"]
+  }
+}

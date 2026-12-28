@@ -1,0 +1,61 @@
+import { IconProvider } from '@editora/react-native-icons/provider';
+import { ChartProvider } from '@editora/react-native-charts';
+import { toNavigationTheme, UIProvider, useEditoraProps, useTheme } from '@editora/react-native-ui';
+import { useCalendars, useLocales } from 'expo-localization';
+import { Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, type ReactNode } from 'react';
+import { Appearance } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BRANDS, useSettings } from '@/data/settings';
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <Look>
+        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+          <Stack.Screen name="(tabs)" options={{ title: 'Sitebook', headerShown: false }} />
+          <Stack.Screen name="job/[id]" options={{ title: 'Job' }} />
+          <Stack.Screen name="looks" options={{ title: 'All packages' }} />
+        </Stack>
+      </Look>
+    </SafeAreaProvider>
+  );
+}
+
+/** The brand color and dark mode are chosen here, once, for everything below. */
+function Look({ children }: { children: ReactNode }) {
+  const { mode, brand } = useSettings();
+  const [calendar] = useCalendars();
+  const [locale] = useLocales();
+  const { light, dark } = BRANDS[brand];
+  // Also for what the phone draws: the keyboard, questions and the status bar.
+  useEffect(() => Appearance.setColorScheme(mode === 'system' ? 'auto' : mode), [mode]);
+  return (
+    <UIProvider
+      mode={mode}
+      theme={{ colors: { primary: light }, radius: 10 }}
+      darkTheme={{ colors: { primary: dark } }}
+      insets={useSafeAreaInsets()}
+      locale={locale.languageTag}
+      calendar={calendar.calendar}
+      clock24={calendar.uses24hourClock}
+    >
+      <Shared>{children}</Shared>
+    </UIProvider>
+  );
+}
+
+/** What takes its look from a provider: the navigation, icons and charts. */
+function Shared({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const looks = useEditoraProps();
+  return (
+    <ThemeProvider value={toNavigationTheme(theme)}>
+      <IconProvider {...looks.icons} size={22}>
+        <ChartProvider {...looks.charts}>{children}</ChartProvider>
+      </IconProvider>
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
+    </ThemeProvider>
+  );
+}
