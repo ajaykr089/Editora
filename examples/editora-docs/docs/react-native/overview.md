@@ -2,13 +2,13 @@
 title: Editora for React Native
 sidebar_label: Overview
 sidebar_position: 1
-description: "Twelve free packages for React Native and Expo: rich text, AI chats, offline sending, Word and PDF files, drag and drop, charts, and a UI kit."
+description: "Thirteen free packages for React Native and Expo: rich text, AI chats, offline sending, Word and PDF files, drag and drop, charts, signatures, and a UI kit."
 keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, drag and drop, charts, ui kit, icons, ai]
 ---
 
 # Editora for React Native
 
-Twelve packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
+Thirteen packages for apps with text in them. Each works by itself, in Expo and in plain React Native, on iOS and Android.
 
 ![The editor on an iPhone and an Android phone: writing, a photo with its tools, cropping, a table, highlights, mentions, comments, suggested changes, dark mode and a toolbar of your own](/img/react-native/editor.gif)
 
@@ -25,6 +25,7 @@ Twelve packages for apps with text in them. Each works by itself, in Expo and in
 | [`react-native-ui`](./ui.md) | Buttons, fields, sheets, date pickers, toasts and more, with one theme | Nothing |
 | [`react-native-sortable`](./sortable.md) | Lists, grids, tags and boards that people put in order by hand | Nothing |
 | [`react-native-charts`](./charts.md) | Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines | `react-native-svg` |
+| [`react-native-signature`](./signature.md) | Signatures and drawing, with PNG and SVG export | `react-native-svg` |
 | [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
 
 Two packages use a WebView: the editor for the text you type in, and the document preview for the pages of a PDF. Everything else is native.
@@ -52,7 +53,7 @@ For everything, in an Expo app:
 
 ```bash
 npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing expo-sqlite
-npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts @editora/react-native-sortable @editora/react-native-charts @editora/react-native-document-preview
+npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts @editora/react-native-sortable @editora/react-native-charts @editora/react-native-signature @editora/react-native-document-preview
 ```
 
 Take only the packages you need. The Markdown package uses the viewer, and the document preview uses the viewer, Markdown and documents. npm installs them with it.
