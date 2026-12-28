@@ -15,6 +15,8 @@ npm start
 
 `RTL=1 npm start` shows it from right to left, as in Arabic and Hebrew. Start the app a second time, as the phone remembers the direction for the next start.
 
+The app uses `useEditoraProps`, which comes with the release after 28 December 2026. Until then, link the packages of this repository, as told below.
+
 ## What is where
 
 | | |
