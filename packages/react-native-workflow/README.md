@@ -309,6 +309,7 @@ Step types for the web work here too. Only a `custom` setting needs a `component
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a drag to the right away from the canvas. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then.
 - Text in steps grows up to 1.3 times with the text size of the phone, as steps have a fixed size; zoom in for more. Buttons and lists grow further.
 - On a phone on its side the keyboard leaves little room: the sheet then drops its title, Done moves to the side, and the suggestions are a row to swipe.
 - Durations are written with `labels` such as `minutes: '{count} min'`.
