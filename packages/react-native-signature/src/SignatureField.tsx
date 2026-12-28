@@ -5,7 +5,7 @@ import { Icon } from './icons';
 import { isEmpty, type Drawing } from './model';
 import { Signature } from './Signature';
 import { SignaturePad, type SignatureControl } from './SignaturePad';
-import { LABELS, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
+import { LABELS, useMode, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
 
 // From right to left, iOS puts a text in English at the left. `left` means the start there.
 const atStart = () => (Platform.OS === 'ios' && I18nManager.isRTL ? ({ textAlign: 'left' } as const) : undefined);
@@ -40,6 +40,7 @@ const TURNS = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left'
 /** A field for a form. It shows the signature, and opens a pad as large as the screen to sign on. */
 export function SignatureField({ value, onChange, label, error, disabled = false, controls = CONTROLS, colors, penColor, penWidth, height = 120, mode, theme, labels, style, testID }: SignatureFieldProps) {
   const look = useSignatureTheme(mode, theme);
+  const userInterfaceStyle = useMode(mode);
   const words = { ...LABELS, ...labels };
   const screen = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -59,7 +60,7 @@ export function SignatureField({ value, onChange, label, error, disabled = false
     Alert.alert(words.discardTitle, undefined, [
       { text: words.keep, style: 'cancel' },
       { text: words.discard, style: 'destructive', onPress: close },
-    ], { cancelable: true });
+    ], { cancelable: true, userInterfaceStyle });
   };
   const { width, height: long } = screen;
   // Turned on a phone that is held upright. A tablet is wide enough as it is, and there the pad need not fill it.

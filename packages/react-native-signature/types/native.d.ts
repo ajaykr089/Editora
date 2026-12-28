@@ -45,7 +45,7 @@ declare module 'react-native' {
   export const Modal: ComponentType<ViewProps & { visible?: boolean; onRequestClose?: () => unknown }>;
   export const KeyboardAvoidingView: ComponentType<ViewProps>;
   export const BackHandler: { addEventListener(event: 'hardwareBackPress', run: () => boolean): { remove(): void } };
-  export const Alert: { alert(title: string, message?: string, buttons?: { text: string; style?: 'cancel' | 'destructive' | 'default'; onPress?: () => void }[], options?: { cancelable?: boolean }): void };
+  export const Alert: { alert(title: string, message?: string, buttons?: { text: string; style?: 'cancel' | 'destructive' | 'default'; onPress?: () => void }[], options?: { cancelable?: boolean; userInterfaceStyle?: 'light' | 'dark' }): void };
   export function useWindowDimensions(): { width: number; height: number; scale: number; fontScale: number };
   export const Platform: { OS: string };
   export const I18nManager: { isRTL: boolean };

@@ -513,6 +513,7 @@ test('a field opens a pad as large as the screen, and gives back what was signed
   await act(async () => all('modal')[0].props.onRequestClose());
   assert.equal(all('modal').length, 1, 'a swipe back does not lose it');
   assert.equal(alerts[0][0], 'Discard what you signed?');
+  assert.equal(alerts[0][3].userInterfaceStyle, 'light');
   await press('Done');
   assert.equal(all('modal').length, 0);
   assert.equal(given[0].strokes.length, 1);
