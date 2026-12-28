@@ -1,6 +1,6 @@
 # Findings
 
-What building this app showed about the packages: mistakes, and what was harder than it should be. Tried on the iPhone Air simulator (iOS 26.5).
+What building this app showed about the packages: mistakes, and what was harder than it should be. Tried on the iPhone Air simulator (iOS 26.5) and an Android 12 emulator (Pixel 6 Pro), in Expo Go. Not yet on a real phone or a tablet.
 
 How bad: **high** a person cannot do or see something, **middle** it looks or feels wrong, **low** the developer loses time.
 
@@ -16,6 +16,7 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | react-native, ai-review, signature, data-grid, document-preview | Set to dark on a light phone, the keyboard and system questions stayed light | middle | They follow the mode that was set |
 | charts | A chart with one series stayed blue whatever the color of the app | middle | It has the `primary` tone |
 | ui | The white knob of a switch that starts on could not be seen on yellow (iOS 26) | high | It is dark there |
+| ui | A `SegmentedControl` with five parts broke "Orange" in two (Android) | middle | A longer word gets more room |
 | ui | The cards of a workflow had the color of the canvas in dark mode | low | The canvas is darker |
 | sortable | In a plain `ScrollView`, the page scrolled along with a dragged item | low | A warning names `SortableScrollView` |
 | data-grid | `editable` columns without `onChange` did nothing, and nothing said why | low | A warning says why |
@@ -33,6 +34,7 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | react-native | `code` in light mode is red on gray, with a contrast of about 4.1 instead of 4.5, and looks different in the viewer | middle |
 | charts | With a yellow app the marks are brown on white, as yellow could not be seen | low |
 | ui | `Switch` has `checked` and `onChange`, where that of React Native has `value` and `onValueChange` | low |
+| ui | A `ListItem` in a `Card` is indented twice, as both have padding | low |
 | ui | No search field, tabs, empty state, slider or section that opens | low |
 | document-preview | No Excel files, though the data grid can read them | low |
 

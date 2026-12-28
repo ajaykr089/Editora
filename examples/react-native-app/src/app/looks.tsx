@@ -25,7 +25,8 @@ import { BRANDS, changeSettings, useSettings, type Brand } from '@/data/settings
 
 /** Every package once. A color that is chosen here has to show in each of them. */
 export default function Looks() {
-  const { brand, mode } = useSettings();
+  const { brand } = useSettings();
+  const { mode } = useTheme();
   return (
     <Page sorts>
       <SegmentedControl<Brand> label="Color of the app" options={(Object.keys(BRANDS) as Brand[]).map((value) => ({ value, label: BRANDS[value].name }))} value={brand} onChange={(next) => changeSettings({ brand: next })} />
