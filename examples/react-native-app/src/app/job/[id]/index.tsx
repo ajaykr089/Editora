@@ -7,7 +7,7 @@ import { Page } from '@/Page';
 import { ReportCard } from '@/ReportCard';
 import { changeJob, STATUS, useJob } from '@/data/jobs';
 import { takeBack } from '@/data/outbox';
-import { changeReport } from '@/data/reports';
+import { changeReport, getReport } from '@/data/reports';
 
 export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +18,12 @@ export default function JobScreen() {
   const done = job.steps.filter((step) => step.done).length;
   const { name, tone } = STATUS[job.status];
   const open = (url: string) => Linking.openURL(url).catch(() => toast.show({ message: 'No app on this phone can open it', tone: 'warning' }));
+  const tick = (id: string, done: boolean) => {
+    changeJob(job.id, (before) => ({ ...before, status: 'started', steps: before.steps.map((step) => (step.id === id ? { ...step, done } : step)) }));
+    // The customer signed the list as it was.
+    if (getReport(job.id).signature) changeReport(job.id, { signature: null });
+  };
+
   return (
     <Page>
       <Stack.Screen options={{ title: `Job ${job.id}` }} />
@@ -43,9 +49,8 @@ export default function JobScreen() {
             key={step.id}
             label={step.title}
             checked={step.done}
-            onChange={(checked) =>
-              changeJob(job.id, (before) => ({ ...before, status: before.status === 'planned' ? 'started' : before.status, steps: before.steps.map((one) => (one.id === step.id ? { ...one, done: checked } : one)) }))
-            }
+            disabled={job.status === 'done'}
+            onChange={(checked) => tick(step.id, checked)}
           />
         ))}
       </Card>

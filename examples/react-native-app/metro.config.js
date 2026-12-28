@@ -10,8 +10,10 @@ const packages = path.resolve(__dirname, '../../packages');
 const linked = fs.lstatSync(path.join(__dirname, 'node_modules/@editora/react-native')).isSymbolicLink();
 if (linked) {
   config.watchFolders = [packages];
-  // While you develop, `import()` fetches its part from the folder of the app, where these packages are not.
-  process.env.EXPO_NO_METRO_LAZY = '1';
+  // While you develop, `import()` fetches its part from the folder of the app, where these packages are not. So all of it
+  // comes at once.
+  const rewrite = config.server.rewriteRequestUrl ?? ((url) => url);
+  config.server.rewriteRequestUrl = (url) => rewrite(url.replace(/([?&])lazy=true/, '$1lazy=false'));
   // What the packages import is looked up from this app, as it is when they are installed: the repository has another React.
   config.resolver.resolveRequest = (context, name, platform) =>
     context.resolveRequest(

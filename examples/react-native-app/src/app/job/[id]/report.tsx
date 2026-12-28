@@ -1,9 +1,11 @@
 import { EditoraToolbar, EditoraView, useEditora, useEditorState } from '@editora/react-native';
 import { useDraft } from '@editora/react-native-drafts';
-import { Alert, Button, useEditoraProps, useTheme, useToast } from '@editora/react-native-ui';
+import { CameraIcon } from '@editora/react-native-icons/icons/camera';
+import { ImageIcon } from '@editora/react-native-icons/icons/image';
+import { Alert, Button, Menu, useEditoraProps, useTheme, useToast } from '@editora/react-native-ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Page } from '@/Page';
@@ -11,7 +13,7 @@ import { clock } from '@/clock';
 import { useJob } from '@/data/jobs';
 import { PEOPLE } from '@/data/people';
 import { drafts, getReport, saveReport } from '@/data/reports';
-import { pickPhotos } from '@/photos';
+import { takePhotos, type PhotoSource } from '@/photos';
 
 export default function ReportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,6 +31,8 @@ function Writer({ id }: { id: string }) {
   // What was saved when the screen opened. The text itself lives in the editor.
   const [{ html: saved }] = useState(() => getReport(id));
   const [saving, setSaving] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const answer = useRef<(source: PhotoSource | null) => void>(undefined);
 
   const editor = useEditora({
     ...useEditoraProps().editor,
@@ -37,7 +41,15 @@ function Writer({ id }: { id: string }) {
     onChange: (html) => draft.save(html),
     onError: (message) => toast.show({ message, tone: 'danger' }),
     // Without `upload` the photos are kept in the text itself, so they are there without a connection.
-    images: { pick: pickPhotos },
+    images: {
+      pick: async ({ multiple }) => {
+        const source = await new Promise<PhotoSource | null>((resolve) => {
+          answer.current = resolve;
+          setChoosing(true);
+        });
+        return source && takePhotos(source, multiple);
+      },
+    },
     mentions: { items: PEOPLE },
   });
   const draft = useDraft(drafts, id, { saved, read: () => editor.getHTML() });
@@ -74,6 +86,17 @@ function Writer({ id }: { id: string }) {
           />
         </View>
       ) : null}
+      <Menu
+        visible={choosing}
+        onClose={() => setChoosing(false)}
+        // Runs after the action that was chosen, if there was one.
+        onClosed={() => setTimeout(() => answer.current?.(null))}
+        title="Add a photo"
+        items={[
+          { label: 'Take a photo', icon: CameraIcon, onPress: () => answer.current?.('camera') },
+          { label: 'Choose from the gallery', icon: ImageIcon, onPress: () => answer.current?.('gallery') },
+        ]}
+      />
       <EditoraView editor={editor} accessibilityLabel="Report" />
       <EditoraToolbar editor={editor} />
       <View style={{ height: insets.bottom, backgroundColor: colors.surface }} />
