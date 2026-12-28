@@ -32,7 +32,7 @@ const native = {
     fills = [statusBarTranslucent, navigationBarTranslucent];
     return visible ? children : null;
   },
-  TextInput: ({ value, onChangeText, placeholder }) => h('input', { value, placeholder, onChange: (event) => onChangeText(event.target.value) }),
+  TextInput: ({ value, onChangeText, placeholder, keyboardAppearance }) => h('input', { value, placeholder, 'data-keyboard': keyboardAppearance, onChange: (event) => onChangeText(event.target.value) }),
   FlatList: React.forwardRef(({ data, renderItem, ListHeaderComponent }, ref) => {
     React.useImperativeHandle(ref, () => ({ scrollToIndex() {}, scrollToOffset() {} }));
     return h('div', null, ListHeaderComponent, data.map((item, index) => h('section', { key: index }, renderItem({ item, index }))));
@@ -90,6 +90,18 @@ test('choose, review and apply', async () => {
   await press('Reject');
   await press('Apply 1');
   assert.deepEqual(calls.applied, [['<h1>The plan</h1><p>We <b>goes</b> now.</p>', { accepted: 1 }]]);
+});
+
+test('dark: its keyboard and its question too', async () => {
+  for (const colorScheme of ['dark', 'light']) {
+    alerts.length = 0;
+    await open({ html: '<p>Teh plan</p>', provider: provider('The plan'), colorScheme });
+    assert.equal(page.querySelector('input').dataset.keyboard, colorScheme);
+    await press('Improve writing');
+    await press('Accept');
+    await press('Cancel');
+    assert.deepEqual(alerts[0][3], { userInterfaceStyle: colorScheme });
+  }
 });
 
 test('a decision can be undone', async () => {

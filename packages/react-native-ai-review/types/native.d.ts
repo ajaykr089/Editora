@@ -17,7 +17,7 @@ declare module 'react-native' {
   }
   export const I18nManager: { isRTL: boolean };
   export const Platform: { OS: 'ios' | 'android' | 'web' | 'windows' | 'macos' };
-  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text?: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>): void };
+  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text?: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>, options?: { userInterfaceStyle?: 'light' | 'dark' }): void };
   export const BackHandler: { addEventListener(event: 'hardwareBackPress', handler: () => boolean): { remove(): void } };
   export const AccessibilityInfo: { announceForAccessibility(message: string): void };
   export const StyleSheet: { create<T>(styles: T): T; hairlineWidth: number };

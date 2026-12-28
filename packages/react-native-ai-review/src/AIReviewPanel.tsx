@@ -280,8 +280,8 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
       Alert.alert(labels.discardTitle, undefined, [
         { text: labels.keepReviewing, style: 'cancel' },
         { text: labels.discard, style: 'destructive', onPress: go },
-      ]);
-  }, [accepted, close, labels, onClose]);
+      ], { userInterfaceStyle: dark ? 'dark' : 'light' });
+  }, [accepted, close, dark, labels, onClose]);
   // The back button of Android, when the panel is a screen of the app. In a modal, Android tells the modal instead.
   const { leaveRef } = props;
   useEffect(() => {
@@ -341,6 +341,7 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
                       onChangeText={setTyped}
                       placeholder={labels.placeholder}
                       placeholderTextColor={colors.mutedText}
+                      keyboardAppearance={dark ? 'dark' : 'light'}
                       accessibilityLabel={labels.placeholder}
                       returnKeyType="go"
                       maxLength={2000}
