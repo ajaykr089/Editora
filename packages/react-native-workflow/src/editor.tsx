@@ -6,16 +6,18 @@ import { fill, LABELS } from './labels';
 import { useIsLow } from './low';
 import { WorkflowPalette } from './palette';
 import { useSame } from './same';
-import { Button, Sheet, type Insets } from './sheet';
+import { Button, Sheet, Toolbar, type Insets } from './sheet';
 import { WorkflowSettings, type WorkflowSettingsProps, type WorkflowSettingsRef } from './settings';
 import { Text } from './text';
 import { themeOf } from './theme';
-import type { WorkflowNode, WorkflowSelection, WorkflowStepType } from './types';
+import type { WorkflowIssue, WorkflowNode, WorkflowSelection, WorkflowStepType } from './types';
 import { useWorkflow, type UseWorkflowOptions, type Workflow, type WorkflowPlace } from './workflow';
 
 export interface WorkflowEditorProps extends UseWorkflowOptions, Pick<WorkflowCanvasProps, 'renderNode' | 'renderIcon' | 'theme' | 'minZoom' | 'maxZoom' | 'onViewportChange'> {
   /** A step was tapped again, or its Settings button was. With this, you show your own form for it in place of the settings here. */
   onOpenStep?: (step: WorkflowNode) => void;
+  /** With it there is a Run button. The problems tell whether the workflow is ready: refuse to run while there are errors. */
+  onRun?: (issues: readonly WorkflowIssue[]) => void;
   /** Draws a setting in your own way. Give `undefined` for those that stay as they are. */
   renderField?: WorkflowSettingsProps['renderField'];
   /** A small picture of all of it. Left out, it is there from 12 steps on. */
@@ -39,7 +41,7 @@ type Adding = { place?: WorkflowPlace };
 
 /** A whole editor: the canvas with its toolbar, the list of steps, notes and problems. */
 export const WorkflowEditor = forwardRef(function WorkflowEditor(props: WorkflowEditorProps, ref: ForwardedRef<Workflow>) {
-  const { renderNode, renderIcon, theme: look, minZoom, maxZoom, onViewportChange, onOpenStep, renderField, minimap, insets = {}, empty, style, testID, ...options } = props;
+  const { renderNode, renderIcon, theme: look, minZoom, maxZoom, onViewportChange, onOpenStep, onRun, renderField, minimap, insets = {}, empty, style, testID, ...options } = props;
   const { stepTypes = [], canConnect, readOnly = false, labels } = options;
   const theme = themeOf(look, useColorScheme());
   const words = useSame({ ...LABELS, ...labels });
@@ -88,9 +90,10 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
   const undo = [button(words.undo, workflow.undo, { isOff: !workflow.canUndo }), button(words.redo, workflow.redo, { isOff: !workflow.canRedo })];
   const problems = issues.length ? button(issues.length === 1 ? words.oneProblem : fill(words.someProblems, { count: issues.length }), () => setIssues(true), { isBad: true, testID: 'workflow-problems' }) : null;
   const removal = button(words.delete, () => workflow.remove(), { isBad: true });
+  const start = onRun ? button(words.runNow, () => onRun(issues), { isOff: !graph.nodes.length }) : null;
   const isPicking = isSelecting || steps.length > 1;
   const tools = readOnly
-    ? [step ? button(words.settings, () => openStep(step), { isMain: true }) : null, button(words.fit, () => workflow.canvas.current?.fit()), problems]
+    ? [step ? button(words.settings, () => openStep(step), { isMain: true }) : null, button(words.fit, () => workflow.canvas.current?.fit()), start, problems]
     : isPicking
       ? [
           button(words.done, () => {
@@ -120,6 +123,7 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
             ? [button(words.editNote, () => openNote(selection.ids[0]), { isMain: true }), removal, ...undo]
             : [
                 add(words.addStep),
+                start,
                 ...undo,
                 problems,
                 button(words.select, () => workflow.setSelecting(true), { isOff: !graph.nodes.length }),
@@ -229,25 +233,22 @@ export const WorkflowEditor = forwardRef(function WorkflowEditor(props: Workflow
           </View>
         )}
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: theme.border, paddingBottom: insets.bottom ?? 0, backgroundColor: theme.card }}>
-        {count ? (
-          <Text accessibilityLiveRegion="polite" style={{ ...atStart(), paddingHorizontal: 16, paddingTop: 8, fontSize: 13, fontWeight: '600', color: theme.muted }}>
-            {count}
-          </Text>
-        ) : null}
-        <ScrollView
-          // Another set of buttons starts at its beginning.
-          key={isPicking ? 'several' : selection?.kind ?? 'none'}
-          horizontal
-          accessibilityRole="toolbar"
-          accessibilityLabel={words.tools}
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingLeft: 12 + (insets.left ?? 0), paddingRight: 12 + (insets.right ?? 0) }}
-        >
-          {tools}
-        </ScrollView>
-      </View>
+      <Toolbar
+        // Another set of buttons starts at its beginning.
+        key={isPicking ? 'several' : selection?.kind ?? 'none'}
+        label={words.tools}
+        theme={theme}
+        insets={insets}
+        note={
+          count ? (
+            <Text accessibilityLiveRegion="polite" style={{ ...atStart(), paddingHorizontal: 16, paddingTop: 8, fontSize: 13, fontWeight: '600', color: theme.muted }}>
+              {count}
+            </Text>
+          ) : null
+        }
+      >
+        {tools}
+      </Toolbar>
       {/* One sheet for all: an iPhone does not open one while another one closes. */}
       {sheet ? (
         <Sheet {...sheet} theme={theme} insets={insets} />

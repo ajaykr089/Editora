@@ -104,6 +104,48 @@ export interface WorkflowLabels {
   aboveMax: string;
   notAnOption: string;
   unknownValue: string;
+
+  // Runs.
+  /** "{count} ms" */
+  milliseconds: string;
+  seconds: string;
+  minutes: string;
+  hours: string;
+  days: string;
+  ran: string;
+  needsAttention: string;
+  failed: string;
+  running: string;
+  skipped: string;
+  pending: string;
+  waiting: string;
+  noRun: string;
+  runNow: string;
+  runAgain: string;
+  runFrom: string;
+  cancelRun: string;
+  editWorkflow: string;
+  details: string;
+  steps: string;
+  logs: string;
+  runs: string;
+  follow: string;
+  /** On the button that opens the step that waits. */
+  answer: string;
+  /** Lets a step that waits go on, when its lines have no names. */
+  goOn: string;
+  /** "Started after {time}" */
+  startedAfter: string;
+  /** "Took {time}" */
+  took: string;
+  output: string;
+  data: string;
+  noOutput: string;
+  noLogs: string;
+  /** "{count} more characters" */
+  moreData: string;
+  /** "Delete {run}" */
+  deleteRun: string;
 }
 export const LABELS: WorkflowLabels = {
   leadsTo: '{step}, leads to {steps}',
@@ -196,5 +238,39 @@ export const LABELS: WorkflowLabels = {
   aboveMax: '{field} must be at most {max}',
   notAnOption: '{value} is not one of the {field} options',
   unknownValue: '{name} is not a value an earlier step makes',
+
+  milliseconds: '{count} ms',
+  seconds: '{count} s',
+  minutes: '{count} min',
+  hours: '{count} h',
+  days: '{count} d',
+  ran: 'Ran',
+  needsAttention: 'Needs attention',
+  failed: 'Failed',
+  running: 'Running',
+  skipped: 'Skipped',
+  pending: 'Pending',
+  waiting: 'Waiting',
+  noRun: 'Not run yet',
+  runNow: 'Run',
+  runAgain: 'Run again',
+  runFrom: 'Run from this step',
+  cancelRun: 'Cancel run',
+  editWorkflow: 'Edit workflow',
+  details: 'Details',
+  steps: 'Steps',
+  logs: 'Logs',
+  runs: 'Runs',
+  follow: 'Follow',
+  answer: 'Answer',
+  goOn: 'Go on',
+  startedAfter: 'Started after {time}',
+  took: 'Took {time}',
+  output: 'Output',
+  data: 'Data',
+  noOutput: 'This step produced no output.',
+  noLogs: 'No log lines.',
+  moreData: '{count} more characters',
+  deleteRun: 'Delete {run}',
 };
 export const fill = (text: string, values: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all));

@@ -59,9 +59,27 @@ export default function Measure() {
   const [selected, setSelected] = useState(null);
   const [isDark, setDark] = useState(false);
   const [isBusy, setBusy] = useState(false);
+  /** A run that gets one step further ten times a second. */
+  const [live, setLive] = useState(null);
+  const isLive = !!live && live.at !== undefined;
+  const [isPlain, setPlain] = useState(true);
+  useEffect(() => {
+    if (!isLive) return undefined;
+    const timer = setInterval(() => {
+      const from = performance.now();
+      // From the news until it is drawn, for JavaScript.
+      queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => news.current.push(performance.now() - from))));
+      setLive(({ steps, at }) => {
+        const next = { ...steps, [`n${at}`]: { status: at % 9 ? 'success' : 'warning', startedAt: at * 100, duration: 100 }, [`n${at + 1}`]: { status: 'running', startedAt: (at + 1) * 100 } };
+        return { id: 'live', steps: next, at: at + 1 };
+      });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [isLive]);
   const [text, setText] = useState('');
   const canvas = useRef(null);
   const times = useRef([]);
+  const news = useRef([]);
   const opened = useRef(0);
   const connected = useRef(0);
   const show = (next, make) => () => {
@@ -86,7 +104,10 @@ export default function Measure() {
     const timer = setInterval(() => {
       const all = [...times.current].sort((a, b) => a - b);
       const at = (part) => (all.length ? all[Math.floor((all.length - 1) * part)].toFixed(1) : '-');
-      setText(`drawn ${drawn.count} · all in ${Math.max(0, Math.round(drawn.last - opened.current))} ms · lines ${connected.current} · move ${at(0.5)}/${at(0.95)} ms (${all.length})`);
+      const slow = [...news.current].sort((a, b) => a - b);
+      const long = (part) => (slow.length ? slow[Math.floor((slow.length - 1) * part)].toFixed(1) : '-');
+      news.current = [];
+      setText(`news ${long(0.5)}/${long(0.95)} ms · drawn ${drawn.count} · all in ${Math.max(0, Math.round(drawn.last - opened.current))} ms · lines ${connected.current} · move ${at(0.5)}/${at(0.95)} ms (${all.length})`);
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -114,11 +135,14 @@ export default function Measure() {
         <Button title="100%" onPress={() => canvas.current.zoomTo(1)} />
         <Button title="Dark" on={isDark} onPress={() => setDark(!isDark)} />
         <Button title="Busy" on={isBusy} onPress={() => setBusy(!isBusy)} />
+        <Button title="Live" on={isLive} onPress={() => setLive(isLive ? null : { id: 'live', steps: {}, at: 0 })} />
+        <Button title="Ended" on={!!live && !isLive} onPress={() => setLive(live ? null : { id: 'ended', steps: Object.fromEntries(graph.nodes.map(({ id }, at) => [id, { status: at % 9 ? 'success' : 'warning', startedAt: at * 100, duration: 100 }]).filter((_, at) => at % 2)) })} />
+        <Button title="Own cards" on={!isPlain} onPress={() => setPlain(!isPlain)} />
         <Button title="Zero" onPress={() => { times.current = []; connected.current = 0; }} />
       </View>
       <Text testID="numbers" numberOfLines={1} style={[styles.numbers, isDark && { color: '#f2f4f8' }]}>{isSmall ? 'Hold a step to move it. Pull its dot to another step.' : text}</Text>
       <View style={styles.fill} onMoveShouldSetResponderCapture={measure}>
-        <WorkflowCanvas key={name} ref={canvas} testID="canvas" graph={graph} selection={selected} onSelect={setSelected} onChange={onChange} renderNode={isSmall ? undefined : renderNode} theme={theme} />
+        <WorkflowCanvas key={name} ref={canvas} testID="canvas" graph={graph} selection={selected} onSelect={setSelected} onChange={onChange} run={live} renderNode={isSmall || live || !isPlain ? undefined : renderNode} theme={theme} />
       </View>
     </SafeAreaView>
   );

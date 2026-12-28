@@ -8,10 +8,11 @@ import { cornerOf, Guard, isInGuard, useMoved } from './guard';
 import { fill, LABELS, type WorkflowLabels } from './labels';
 import { Minimap } from './minimap';
 import { rulesOf } from './model';
+import { spokenOf } from './run';
 import { useSame } from './same';
 import { Text } from './text';
 import { themeOf, type WorkflowTheme, type WorkflowThemeProp } from './theme';
-import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowSelection, WorkflowStepType } from './types';
+import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowRun, WorkflowSelection, WorkflowStepType } from './types';
 
 export interface WorkflowCanvasProps {
   graph: WorkflowGraph;
@@ -33,6 +34,10 @@ export interface WorkflowCanvasProps {
   canConnect?: (from: WorkflowNode, to: WorkflowNode) => boolean;
   /** Problems to mark on the steps: those of `useWorkflow()`, or your own. */
   issues?: readonly WorkflowIssue[];
+  /** Shows how a run went: the status and time of each step, and the way it took. Nothing can be changed then. */
+  run?: WorkflowRun | null;
+  /** The steps of the run that wait for an answer. */
+  waiting?: readonly string[];
   /** Every step can have an error line, unless its type says otherwise. */
   errorHandling?: boolean;
   /** Draws a step, in the size of its `width` and `height`. It gets no touches: those are the canvas's. Keep it the same function between renders. */
@@ -116,11 +121,11 @@ function Arrow({ route, color }: { route: readonly Point[]; color: string }) {
     />
   );
 }
-function Line({ route, color, detail, isDashed = false, thick = THICK }: { route: readonly Point[]; color: string; detail: WorkflowDetail; isDashed?: boolean; thick?: number }) {
+function Line({ route, color, detail, isDashed = false, isMany = false, thick = THICK }: { route: readonly Point[]; color: string; detail: WorkflowDetail; isDashed?: boolean; /** Most lines are dashed: fewer dashes, for each is a view. */ isMany?: boolean; thick?: number }) {
   const all = detail === 'low' ? strips(route, thick * 2) : strips(untilTip(route), thick);
   return (
     <>
-      {(isDashed && detail === 'full' ? all.flatMap(dashes) : all).map((strip, index) => (
+      {(isDashed && detail === 'full' ? all.flatMap((strip) => (isMany ? dashes(strip, 12, 24) : dashes(strip))) : all).map((strip, index) => (
         <Strip key={index} {...strip} color={color} />
       ))}
       {detail === 'full' ? <Arrow route={route} color={color} /> : null}
@@ -131,13 +136,13 @@ const colorOf = ({ tone }: WorkflowEdge, theme: WorkflowTheme) => (tone === 'suc
 
 /** Wide enough for a few words; the text in it takes only the room it needs. */
 const WORDS = 160;
-function LineText({ edge, route, theme }: { edge: WorkflowEdge; route: readonly Point[]; theme: WorkflowTheme }) {
+function LineText({ edge, route, theme, isTaken }: { edge: WorkflowEdge; route: readonly Point[]; theme: WorkflowTheme; isTaken: boolean | null }) {
   const { x, y: middle, align } = labelPlacement(route, !!edge.onError);
   // Beside a line that goes down, but below where another from the same step turns away: that would cross it out.
   const y = align === 'center' ? middle : middle + 12;
   return (
     <View style={[CORNER, { width: WORDS, alignItems: align === 'center' ? 'center' : 'flex-start', transform: [{ translateX: align === 'center' ? x - WORDS / 2 : x }, { translateY: y }] }]} testID={`workflow-label-${edge.id}`}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ paddingHorizontal: 4, borderRadius: 4, overflow: 'hidden', fontSize: 12, lineHeight: 16, fontWeight: '600', color: edge.tone && edge.tone !== 'neutral' ? colorOf(edge, theme) : theme.muted, backgroundColor: theme.canvas }}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ paddingHorizontal: 4, borderRadius: 4, overflow: 'hidden', fontSize: 12, lineHeight: 16, fontWeight: '600', color: isTaken ? theme.success : isTaken === null && edge.tone && edge.tone !== 'neutral' ? colorOf(edge, theme) : theme.muted, backgroundColor: theme.canvas }}>
         {edge.label}
       </Text>
     </View>
@@ -150,11 +155,13 @@ const Edge = memo(function Edge({ id, detail, shared: { engine, theme } }: { id:
     () => engine.lineState(id),
   );
   if (!state) return null;
-  const { edge, route, isSelected } = state;
+  const { edge, route, isSelected, isTaken } = state;
+  const color = isSelected ? theme.accent : isTaken ? theme.success : isTaken === null ? colorOf(edge, theme) : theme.line;
   return (
-    <View collapsable={false} style={GROUP}>
-      <Line route={route} detail={detail} isDashed={edge.dashed} thick={isSelected ? THICK * 2 : THICK} color={isSelected ? theme.accent : colorOf(edge, theme)} />
-      {edge.label && detail === 'full' ? <LineText edge={edge} route={route} theme={theme} /> : null}
+    // Lines from one step share their beginning: the way the run took lies on top.
+    <View collapsable={false} style={[GROUP, { zIndex: isTaken ? 1 : 0 }]}>
+      <Line route={route} detail={detail} isDashed={edge.dashed || isTaken === false} isMany={isTaken !== null} thick={isSelected ? THICK * 2 : isTaken ? THICK * 1.5 : isTaken === false && detail === 'low' ? THICK / 2 : THICK} color={color} />
+      {edge.label && detail === 'full' ? <LineText edge={edge} route={route} theme={theme} isTaken={isTaken} /> : null}
     </View>
   );
 });
@@ -227,7 +234,7 @@ function useReader({ engine, labels, canEdit, source, setSource, focus }: Shared
         ]
       : []),
   ];
-  const name = [look.title, look.description, ...look.issues.map(({ message }) => message)].filter(Boolean).join(', ');
+  const name = [look.title, look.run ? spokenOf(look.run) : look.description, ...look.issues.map(({ message }) => message)].filter(Boolean).join(', ');
   const steps = out.map(({ edge, title }) => (edge.label ? `${edge.label}: ${title}` : title)).join(labels.and);
   return spoken(steps ? fill(labels.leadsTo, { step: name, steps }) : name, state.isSelected, () => (isTarget && canEdit ? finish() : activate(engine, { kind: 'step', ids: [id] })), actions);
 }
@@ -382,9 +389,10 @@ interface TouchesEvent {
 }
 
 export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: WorkflowCanvasProps, ref: ForwardedRef<WorkflowCanvasRef>) {
-  const { graph, onChange, stepTypes, selection: given = null, onSelect, isSelecting = false, onOpen, onAddToLine, onDropLine, canConnect, issues, errorHandling = false, renderNode, renderIcon, readOnly, minZoom = 0.1, maxZoom = 2, snap = 4, nodeSize = CARD, minimap = false, theme: look, labels, onViewportChange, style, testID } = props;
+  const { graph, onChange, stepTypes, selection: given = null, onSelect, isSelecting = false, onOpen, onAddToLine, onDropLine, canConnect, issues, run, waiting: held, errorHandling = false, renderNode, renderIcon, readOnly, minZoom = 0.1, maxZoom = 2, snap = 4, nodeSize = CARD, minimap = false, theme: look, labels, onViewportChange, style, testID } = props;
   const theme = themeOf(look, useColorScheme());
-  const canEdit = !readOnly && !!onChange;
+  const canEdit = !readOnly && !!onChange && !run;
+  const answers = useSame(held);
   const words = useSame({ ...LABELS, ...labels });
   const size = useSame(nodeSize);
   const selection = useSame(given);
@@ -392,7 +400,7 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
   // A new function in every render is no new rule.
   const allows = useRef(canConnect);
   const rules = useMemo(() => rulesOf({ stepTypes: types, labels: words, size, snap, errorHandling, canConnect: (from, to) => allows.current?.(from, to) !== false }), [types, words, size, snap, errorHandling]);
-  const now: EngineProps = { graph, selection, isSelecting, readOnly: !canEdit, minZoom, maxZoom, rules, issues, onSelect, onOpen, onAddToLine, onDropLine, onChange, onViewportChange };
+  const now: EngineProps = { graph, selection, isSelecting, readOnly: !canEdit, minZoom, maxZoom, rules, issues, run, waiting: answers, onSelect, onOpen, onAddToLine, onDropLine, onChange, onViewportChange };
   const [{ engine, driver }] = useState(() => {
     const own = createDriver((view) => made.track(view));
     const made: Engine = new Engine(now, own, clock);
@@ -469,6 +477,7 @@ export const WorkflowCanvas = forwardRef(function WorkflowCanvas(props: Workflow
       testID={testID}
       collapsable={false}
       onLayout={({ nativeEvent: { layout } }: { nativeEvent: { layout: Rect } }) => {
+        if (!layout.width || !layout.height) return;
         engine.resize({ width: layout.width, height: layout.height });
         setRoom((before) => (before?.width === layout.width && before.height === layout.height ? before : { width: layout.width, height: layout.height }));
       }}

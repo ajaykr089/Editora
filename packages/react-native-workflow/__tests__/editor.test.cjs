@@ -305,3 +305,13 @@ test('a phone on its side: no keyboard of Android covers all with a field of its
     for (const field of fields) assert.match(field.slice(0, field.indexOf('/>')), /\bdisableFullscreenUI\b/);
   }
 });
+
+test('the Run button tells of the problems, and is there only when asked for', async () => {
+  const given = [];
+  await showEditor({ onRun: (issues) => given.push(issues), defaultValue: { nodes: [{ id: 'b', type: 'mail', x: 40, y: 40 }], edges: [] } });
+  await press('Run');
+  assert.deepEqual(given[0].map(({ message }) => message), editor.current.issues.map(({ message }) => message));
+  assert.ok(given[0].length);
+  await showEditor({ onRun: undefined });
+  assert.ok(!named('Run'));
+});

@@ -4,6 +4,7 @@ import type { DriverValues } from './driver';
 import type { Engine } from './engine';
 import { grow, type Rect, type Size } from './geometry';
 import { cornerOf, Guard, isInGuard, useMoved } from './guard';
+import { statusColor } from './status';
 import type { WorkflowTheme } from './theme';
 
 const SIZE: Size = { width: 116, height: 84 };
@@ -31,6 +32,10 @@ export const Minimap = memo(function Minimap({ engine, values, size, theme }: { 
     useCallback((listener) => engine.subscribe('content', listener), [engine]),
     () => engine.content,
   );
+  const painted = useSyncExternalStore(
+    useCallback((listener) => engine.subscribe('paint', listener), [engine]),
+    () => engine.painted,
+  );
   // What it shows of the canvas: all steps, in the middle.
   const [area, scale] = useMemo(() => {
     const { x, y, width, height } = grow(content, 40);
@@ -38,7 +43,7 @@ export const Minimap = memo(function Minimap({ engine, values, size, theme }: { 
     const [across, down] = [SIZE.width / fit, SIZE.height / fit];
     return [{ x: x + (width - across) / 2, y: y + (height - down) / 2, width: across, height: down }, fit] as const;
   }, [content]);
-  const steps = useMemo(() => boxes(engine.props.graph.nodes.map(({ id }) => engine.state(id)!).map((state) => ({ rect: state, color: theme.tones[state.look.tone] ?? theme.tones.gray })), area, scale), [engine, area, scale, theme]);
+  const steps = useMemo(() => boxes(engine.props.graph.nodes.map(({ id }) => engine.state(id)!).map((state) => ({ rect: state, color: state.look.run ? statusColor(state.look.run.status, theme) : theme.tones[state.look.tone] ?? theme.tones.gray })), area, scale), [engine, area, scale, theme, painted]);
   const frame = useMemo(() => {
     const along = (value: Animated.Value, length: number, from: number) =>
       Animated.add(Animated.multiply(Animated.divide(Animated.subtract(length / 2, value), values.zoom), scale), -from * scale - (length * scale) / 2);

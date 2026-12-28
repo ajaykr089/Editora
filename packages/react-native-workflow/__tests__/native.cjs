@@ -69,6 +69,12 @@ const reactNative = {
   Animated: { View, Value, add: math((a, b) => a + b), subtract: math((a, b) => a - b), multiply: math((a, b) => a * b), divide: math((a, b) => a / b), timing: (value, { toValue }) => ({ start(done) { value.timer = setTimeout(() => act(() => { value.now = toValue; done({ finished: true }); }), 1); } }) },
   AccessibilityInfo: { announceForAccessibility: (text) => said.push(text), isReduceMotionEnabled: async () => false, sendAccessibilityEvent: (node, name) => focused.push([node.getAttribute('aria-label') ?? node.textContent, name]) },
 };
+reactNative.ActivityIndicator = ({ color }) => h('i', { 'data-busy': color });
+reactNative.FlatList = ({ data, renderItem, keyExtractor, ListEmptyComponent }) => h('ul', null, data.length ? data.map((item, index) => h('li', { key: keyExtractor(item, index) }, renderItem({ item, index }))) : ListEmptyComponent);
+/** The app goes to the background and comes back. */
+const states = new Set();
+reactNative.AppState = { addEventListener: (name, run) => { states.add(run); return { remove: () => states.delete(run) }; } };
+const setAppState = (state) => act(async () => { for (const run of [...states]) run(state); });
 const load = Module._load;
 Module._load = function (request, ...rest) {
   return request === 'react-native' ? reactNative : request === 'react-native-svg' ? { SvgXml: ({ xml }) => h('i', { 'data-xml': xml }) } : load.call(this, request, ...rest);
@@ -89,4 +95,4 @@ const finger = (viewport) => (type, x, y) => act(async () => {
   now.surface[`onResponder${type}`](event);
   if (type === 'End') now.surface.onResponderRelease?.(event);
 });
-module.exports = { hidden, setKeyboard, setTextSize, text, backs, scrolled, shown, window, React, createRoot, h, act, views, now, said, focused, animated, get, reactNative, settle, finger };
+module.exports = { setAppState, hidden, setKeyboard, setTextSize, text, backs, scrolled, shown, window, React, createRoot, h, act, views, now, said, focused, animated, get, reactNative, settle, finger };

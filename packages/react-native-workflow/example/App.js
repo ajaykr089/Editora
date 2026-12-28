@@ -1,8 +1,11 @@
-// An editor for the steps an article goes through. Runs in Expo Go: `npx expo install react-native-svg react-native-safe-area-context`.
-import { useState } from 'react';
+// An editor for the steps an article goes through, and runs of it on the phone. Runs in Expo Go:
+// `npx expo install react-native-svg react-native-safe-area-context @react-native-async-storage/async-storage`, `npm install @editora/workflow`.
+import { useEffect, useState } from 'react';
 import { Pressable, StatusBar, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WorkflowEditor } from '@editora/react-native-workflow';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as runner from '@editora/workflow/runner';
+import { createWorkflowRuns, useWorkflowRuns, WorkflowEditor, WorkflowRunView } from '@editora/react-native-workflow';
 import { renderWorkflowIcon } from '@editora/react-native-workflow/svg';
 
 /** A setting of your own: the days of the week as buttons. */
@@ -75,20 +78,57 @@ const START = {
     { id: 'e2', from: 'check', to: 'good' },
     { id: 'e3', from: 'good', to: 'approve', label: 'Yes', tone: 'success' },
     { id: 'e4', from: 'good', to: 'back', label: 'No', tone: 'danger' },
-    { id: 'e5', from: 'approve', to: 'publish' },
+    { id: 'e5', from: 'approve', to: 'publish', label: 'Approved' },
+    { id: 'e7', from: 'approve', to: 'back', label: 'Changes' },
     { id: 'e6', from: 'publish', to: 'mail', dashed: true },
   ],
   notes: [{ id: 'n1', x: 340, y: 40, text: 'Ask the team which score is good enough.' }],
 };
 
+// Outside of the component: a run goes on when its screen is closed.
+const RUNS = createWorkflowRuns({
+  runner,
+  stepTypes: STEPS,
+  storage: AsyncStorage,
+  onError: (error) => console.warn(String(error)),
+  // What each type of step does. In your app, these ask your server.
+  steps: {
+    sent: () => ({ values: { 'article.title': 'Ten walks near the sea', 'article.text': 'The first one starts at the harbour.', 'writer.email': 'ana@example.com' }, summary: 'Ten walks near the sea' }),
+    check: async ({ config, attempt, log, sleep }) => {
+      log(`Looking for at least ${config.words ?? 300} words, try ${attempt}`);
+      await sleep(1800);
+      return { values: { 'check.score': 82 }, status: 'warning', summary: 'Score 82', output: { items: [{ title: 'A sentence with 41 words', detail: 'Paragraph 3' }, { title: 'A link that leads nowhere', detail: 'Paragraph 5' }], note: 'Both can be fixed later.' } };
+    },
+    a11y: async ({ sleep }) => { await sleep(900); return { summary: 'All have a text' }; },
+    if: ({ value }) => ({ branch: value('check.score') > 70 }),
+    wait: async ({ sleep }) => { await sleep(3000); },
+    // Nobody answers at once: the run stops here, also when the app is closed, until somebody presses a button.
+    approve: ({ config, log }) => { log(config.message || 'No message'); return { wait: true, statusLabel: `Waiting for ${config.person ?? 'an editor'}` }; },
+    back: async ({ sleep, value, log }) => { await sleep(700); log(`Mail to ${value('writer.email')}`); },
+    publish: async ({ sleep }) => { await sleep(1200); return { summary: 'On the website', output: { data: { url: 'https://example.com/ten-walks', words: 812 } } }; },
+    mail: async ({ sleep, config }) => { await sleep(900); return { summary: config.subject }; },
+  },
+});
+
 function Editor() {
   const [workflow, setWorkflow] = useState(START);
   const { top, ...insets } = useSafeAreaInsets();
   const isDark = useColorScheme() === 'dark';
+  const [isRun, setRun] = useState(false);
+  const { start, show, isReady, runs, viewProps } = useWorkflowRuns(RUNS, { graph: workflow });
+  // A run from before the app was closed may still wait for an answer.
+  useEffect(() => {
+    const waiting = isReady && runs.find(({ outcome }) => outcome === 'waiting');
+    if (waiting) { show(waiting.id); setRun(true); }
+  }, [isReady]);
   return (
     <View style={{ flex: 1, paddingTop: top, backgroundColor: isDark ? '#111318' : '#f4f5f7' }}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <WorkflowEditor value={workflow} onChange={setWorkflow} stepTypes={STEPS} renderIcon={renderWorkflowIcon} insets={insets} />
+      {/* Hidden and not taken away, so that Undo still works after a run. */}
+      <View style={isRun ? { display: 'none' } : { flex: 1 }}>
+        <WorkflowEditor value={workflow} onChange={setWorkflow} stepTypes={STEPS} renderIcon={renderWorkflowIcon} insets={insets} onRun={() => { start(workflow); setRun(true); }} />
+      </View>
+      {isRun ? <WorkflowRunView {...viewProps} stepTypes={STEPS} renderIcon={renderWorkflowIcon} insets={insets} onEdit={() => setRun(false)} /> : null}
     </View>
   );
 }
