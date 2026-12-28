@@ -165,9 +165,9 @@ const checks = {
   },
   async 'a page that takes long to draw'(open) {
     // The first letters take a while each. A copy from one canvas to another can get lost in WebKit, so there must be none.
-    const { page, wait } = await open(fixture('guide.pdf'), {}, () => {
+    const { page, send, wait } = await open(fixture('guide.pdf'), {}, () => {
       const { drawImage, fillText } = CanvasRenderingContext2D.prototype;
-      let slow = 40;
+      let slow = 60;
       CanvasRenderingContext2D.prototype.fillText = function (...given) {
         for (const until = performance.now() + (slow > 0 ? 25 : 0); performance.now() < until;);
         slow -= 1;
@@ -178,11 +178,33 @@ const checks = {
         if (from instanceof HTMLCanvasElement) window.copies += 1;
         return drawImage.call(this, from, ...rest);
       };
+      // The sign that the page is coming: when it is seen, and what is there then.
+      window.signs = [];
+      let began = 0;
+      (function look() {
+        const view = document.querySelector('.page[data-page-number="1"]');
+        const isBusy = view?.classList.contains('loadingIcon');
+        if (isBusy) began ||= performance.now();
+        if (isBusy && getComputedStyle(view, '::before').opacity > 0) window.signs.push({ after: performance.now() - began, canvas: !!view.querySelector('canvas'), height: view.getBoundingClientRect().height });
+        requestAnimationFrame(look);
+      })();
     });
     await wait('open');
+    await page.waitForFunction(() => window.signs.length > 0, null, { timeout: 10000 });
     await drawn(page, 1);
     await page.waitForFunction(() => document.querySelector('.page[data-page-number="1"] .annotationLayer a'), null, { timeout: 10000 });
-    assert.equal(await page.evaluate(() => window.copies), 0);
+    const { copies, signs, height, isGone } = await page.evaluate(() => {
+      const view = document.querySelector('.page[data-page-number="1"]');
+      return { copies: window.copies, signs: window.signs, height: view.getBoundingClientRect().height, isGone: getComputedStyle(view, '::before').content === 'none' };
+    });
+    assert.equal(copies, 0);
+    assert.ok(signs[0].after > 400, `not for a page that is there at once: ${signs[0].after}`);
+    assert.ok(signs.every((sign) => !sign.canvas && sign.height === height), 'only while nothing is there, and nothing moves');
+    assert.ok(isGone);
+    // Drawn again for another zoom, the page stays in front of it.
+    await send({ type: 'zoom', to: 2 });
+    await wait('zoom', ({ zoom }) => Math.abs(zoom - 2) < 0.03);
+    assert.equal(await page.evaluate(() => { const box = document.getElementById('container').getBoundingClientRect(); return !!document.elementsFromPoint(box.width / 2, box.height / 2).find((node) => node.tagName === 'CANVAS'); }), true);
   },
   async 'a browser that is too old'(open, name, context) {
     // It stops at the first word of the page it does not know. The safety rules name the script by its content, so they are left out.
