@@ -66,6 +66,35 @@ export interface WorkflowLabels {
   line: string;
   note: string;
 
+  back: string;
+  stepName: string;
+  outputs: string;
+  /** "{field}: less", for the button beside a number. */
+  less: string;
+  more: string;
+  loadingOptions: string;
+  optionsFailed: string;
+  retry: string;
+  searchOptions: string;
+  noOptions: string;
+  cannotShow: string;
+  turnedOffHint: string;
+  whenFails: string;
+  retries: string;
+  retryDelay: string;
+  thenLabel: string;
+  thenStop: string;
+  thenContinue: string;
+  thenBranch: string;
+  insertValue: string;
+  /** Under a field that takes `{{ values }}`. */
+  expressionHint: string;
+  valueSuggestions: string;
+  /** "{count} values", said when they appear. */
+  suggestionCount: string;
+  moreSuggestions: string;
+  noUpstream: string;
+
   noTrigger: string;
   unreachable: string;
   conditionLines: string;
@@ -131,6 +160,32 @@ export const LABELS: WorkflowLabels = {
   deleted: 'Deleted: {step}',
   line: 'Line',
   note: 'Note',
+
+  back: 'Back',
+  stepName: 'Step name',
+  outputs: 'Outputs',
+  less: '{field}: less',
+  more: '{field}: more',
+  loadingOptions: 'Loading options…',
+  optionsFailed: 'The options did not load.',
+  retry: 'Try again',
+  searchOptions: 'Search',
+  noOptions: 'Nothing to choose from.',
+  cannotShow: 'This setting cannot be shown here.',
+  turnedOffHint: 'This step is turned off: runs pass over it and its settings are not checked.',
+  whenFails: 'When this step fails',
+  retries: 'Retries',
+  retryDelay: 'Seconds between tries',
+  thenLabel: 'Then',
+  thenStop: 'Stop the workflow',
+  thenContinue: 'Carry on with the next step',
+  thenBranch: 'Follow the error line',
+  insertValue: 'Insert a value',
+  expressionHint: 'Type {{ to use a value from an earlier step',
+  valueSuggestions: 'Values from earlier steps',
+  suggestionCount: '{count} values',
+  moreSuggestions: '{count} more: keep typing to narrow the list',
+  noUpstream: 'No earlier step shares values yet.',
 
   noTrigger: 'Add a trigger to start the workflow',
   unreachable: 'Not connected to a trigger',

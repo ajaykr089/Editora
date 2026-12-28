@@ -1,0 +1,129 @@
+{
+  "name": "@editora/react-native-data-grid",
+  "version": "0.0.0",
+  "description": "A data grid for React Native and Expo: thousands of rows and dozens of columns, pinned columns, sorting, filters, search, totals, selection, column resizing, spreadsheet editing with copy, paste, fill and undo, groups with subtotals, tree rows, detail rows, merged cells, conditional formatting, CSV and Excel files, light and dark themes, right-to-left and screen readers. No other dependencies and no native code.",
+  "keywords": [
+    "editora",
+    "react-native",
+    "expo",
+    "data-grid",
+    "datagrid",
+    "table",
+    "data-table",
+    "spreadsheet",
+    "virtualized",
+    "pinned-columns",
+    "sticky-header",
+    "sorting",
+    "filtering",
+    "editable-table",
+    "grouping",
+    "tree-table",
+    "expandable-rows",
+    "copy-paste",
+    "csv",
+    "excel",
+    "xlsx",
+    "export",
+    "large-data",
+    "accessibility",
+    "rtl",
+    "ios",
+    "android",
+    "typescript"
+  ],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://editorakit.dev/",
+  "bugs": {
+    "url": "https://github.com/ajaykr089/Editora/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-data-grid"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./expo": {
+      "types": "./dist/types/expo.d.ts",
+      "react-native": "./dist/cjs/expo.js",
+      "module": "./dist/esm/expo.js",
+      "default": "./dist/cjs/expo.js"
+    },
+    "./csv": {
+      "types": "./dist/types/csv.d.ts",
+      "react-native": "./dist/cjs/csv.js",
+      "module": "./dist/esm/csv.js",
+      "default": "./dist/cjs/csv.js"
+    },
+    "./excel": {
+      "types": "./dist/types/excel.d.ts",
+      "react-native": "./dist/cjs/excel.js",
+      "module": "./dist/esm/excel.js",
+      "default": "./dist/cjs/excel.js"
+    },
+    "./expo-files": {
+      "types": "./dist/types/expo-files.d.ts",
+      "react-native": "./dist/cjs/expo-files.js",
+      "module": "./dist/esm/expo-files.js",
+      "default": "./dist/cjs/expo-files.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "csv",
+    "excel",
+    "expo",
+    "expo-files",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": {
+    "expo-clipboard": "*",
+    "expo-file-system": ">=56",
+    "expo-sharing": ">=56",
+    "react": ">=18",
+    "react-native": ">=0.76"
+  },
+  "peerDependenciesMeta": {
+    "expo-clipboard": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-sharing": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0",
+    "jsdom": "^22.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -31,12 +31,16 @@ declare module 'react-native' {
     function multiply(a: Number_, b: Number_): Node_;
     function divide(a: Number_, b: Number_): Node_;
   }
-  export const Keyboard: { dismiss(): void };
+  export const BackHandler: { addEventListener(name: 'hardwareBackPress', run: () => boolean): { remove(): void } };
+  export const Keyboard: { dismiss(): void; addListener(name: 'keyboardDidShow' | 'keyboardDidHide', run: (event: any) => void): { remove(): void }; isVisible?(): boolean; metrics?(): { height: number } | undefined };
+  export const Dimensions: { get(name: 'window'): { width: number; height: number; fontScale: number }; addEventListener(name: 'change', run: () => void): { remove(): void } };
   export const KeyboardAvoidingView: Native;
   export const Modal: Native;
   export const Platform: { OS: string };
   export const Pressable: Native;
   export const ScrollView: Native;
+  export const StatusBar: { currentHeight?: number };
+  export const Switch: Native;
   export const TextInput: Native;
   export const I18nManager: { isRTL: boolean };
   export const AccessibilityInfo: { announceForAccessibility(message: string): void; sendAccessibilityEvent(view: unknown, name: 'focus'): void; isReduceMotionEnabled(): Promise<boolean> };

@@ -1,0 +1,5 @@
+{
+  "main": "../dist/cjs/expo-files.js",
+  "module": "../dist/esm/expo-files.js",
+  "types": "../dist/types/expo-files.d.ts"
+}

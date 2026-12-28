@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { I18nManager, Platform, Text, View } from 'react-native';
+import { I18nManager, Platform, View } from 'react-native';
 import type { Look } from './engine';
+import { Text } from './text';
 import type { WorkflowTheme } from './theme';
 import type { WorkflowDetail, WorkflowIcon, WorkflowNode, WorkflowNote, WorkflowTone } from './types';
 

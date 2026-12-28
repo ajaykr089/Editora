@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { afterEach, test } = require('node:test');
-const { act, createRoot, finger, h, React, reactNative, said, settle, window } = require('./native.cjs');
+const { act, createRoot, finger, h, React, reactNative, said, setTextSize, settle, text, window } = require('./native.cjs');
 const { useWorkflow, WorkflowCanvas, WorkflowEditor, WorkflowPalette } = require('..');
 
 const page = window.document.getElementById('root');
@@ -265,5 +265,43 @@ test('from right to left, text starts beside its icon on the iPhone', async () =
   } finally {
     reactNative.I18nManager.isRTL = false;
     reactNative.Platform.OS = 'android';
+  }
+});
+
+test('another text size while the app runs: every text is measured again, nothing else starts again', async () => {
+  // An iPhone keeps the old measures of texts that stay, and cuts them off.
+  let flow;
+  const graph = { nodes: [{ id: 'a', type: 'start', x: 0, y: 0 }, { id: 'b', type: 'mail', x: 0, y: 200 }], edges: [{ id: 'l', from: 'a', to: 'b', label: 'Then' }], notes: [{ id: 'n', text: 'A note', x: 300, y: 0, width: 100, height: 80 }] };
+  const types = TYPES.map((type) => (type.type === 'mail' ? { ...type, fields: [{ kind: 'text', key: 'to', label: 'To', required: true }, { kind: 'number', key: 'count', label: 'Count' }] } : type));
+  await render(h(WorkflowEditor, { ref: (one) => void (flow = one ?? flow), defaultValue: graph, stepTypes: types }));
+  const look = async () => {
+    const texts = [...page.querySelectorAll('b')];
+    const rest = [...page.querySelectorAll('div, button, input, section')];
+    await setTextSize(text.scale + 0.5);
+    const kept = texts.filter((node) => node.isConnected).map((node) => node.textContent);
+    assert.deepEqual(kept, []);
+    assert.deepEqual([...page.querySelectorAll('b')].map((node) => node.textContent), texts.map((node) => node.textContent));
+    assert.ok(rest.every((node) => node.isConnected));
+    return texts.length;
+  };
+  assert.ok((await look()) > 8);
+  await act(async () => flow.select({ kind: 'step', ids: ['b'] }));
+  await act(async () => [...page.querySelectorAll('button')].find((node) => node.textContent === 'Settings').click());
+  assert.ok(page.querySelector('input'));
+  await look();
+  const { size } = text.on;
+  await act(async () => root.unmount());
+  root = undefined;
+  assert.ok(size > 0);
+  assert.equal(text.on.size, 0);
+  text.scale = 1;
+});
+test('a phone on its side: no keyboard of Android covers all with a field of its own', () => {
+  // The suggestions and the name of a field are not seen there.
+  for (const name of ['editor', 'palette', 'settings']) {
+    const source = readFileSync(join(__dirname, `../src/${name}.tsx`), 'utf8');
+    const fields = source.split('<TextInput').slice(1);
+    assert.ok(fields.length > 0);
+    for (const field of fields) assert.match(field.slice(0, field.indexOf('/>')), /\bdisableFullscreenUI\b/);
   }
 });

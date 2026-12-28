@@ -1,0 +1,5 @@
+{
+  "main": "../dist/cjs/excel.js",
+  "module": "../dist/esm/excel.js",
+  "types": "../dist/types/excel.d.ts"
+}
