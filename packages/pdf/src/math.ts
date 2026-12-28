@@ -108,7 +108,8 @@ class Typesetter {
   }
 
   private path(steps: (x: number, y: number) => PathStep[], size: Pick<MathBox, 'width' | 'height' | 'depth'>, lineWidth?: number): MathBox {
-    return { ...size, draw: (canvas, x, y) => canvas.path(steps(x, y), this.style.color, lineWidth) };
+    const { color } = this.style;
+    return { ...size, draw: (canvas, x, y) => canvas.path(steps(x, y), color, lineWidth) };
   }
 
   /** Boxes on top of each other; `up` is how far each one's baseline is raised. */
@@ -153,7 +154,7 @@ class Typesetter {
   private flat(node: XmlElement): XmlElement[] {
     return node.children.filter(isElement).flatMap((child) => {
       const group = child.tag === 'mrow' || child.tag === 'semantics' || child.tag === 'mpadded' || (child.tag === 'mstyle' && child.attrs.displaystyle === undefined && child.attrs.scriptlevel === undefined && child.attrs.mathsize === undefined);
-      if (!group) return [child];
+      if (!group || child.attrs.mathcolor) return [child];
       // A row with its own brackets is sized by itself.
       return child.children.some((one) => isElement(one) && one.tag === 'mo' && one.attrs.fence === 'true') ? [child] : this.flat(child);
     });
@@ -191,6 +192,17 @@ class Typesetter {
   }
 
   private atom(node: XmlElement, ctx: Context): Atom | undefined {
+    const hex = /^#([\da-f]{6})$/i.exec(node.attrs.mathcolor ?? '')?.[1];
+    if (!hex) return this.plain(node, ctx);
+    const outer = this.style;
+    this.style = { ...outer, color: [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as RGB };
+    const atom = this.plain(node, ctx);
+    this.style = outer;
+    return atom;
+  }
+
+  /** In the colour of what it is in. */
+  private plain(node: XmlElement, ctx: Context): Atom | undefined {
     const ord = (box: MathBox): Atom => ({ ...box, kind: 'ord' });
     const parts = node.children.filter(isElement);
     switch (node.tag) {
@@ -246,7 +258,9 @@ class Typesetter {
         const level = Number(node.attrs.scriptlevel ?? ctx.level) || 0;
         const base = ctx.size / [1, 0.7, 0.525][Math.min(ctx.level, 2)];
         const next: Context = { ...ctx, level, size: base * [1, 0.7, 0.525][Math.min(level, 2)], display: node.attrs.displaystyle === undefined ? ctx.display : node.attrs.displaystyle === 'true' };
-        return ord(this.join(this.atoms(node, next), next));
+        const atoms = this.atoms(node, next);
+        // A coloured equals sign is still one.
+        return atoms.length === 1 ? atoms[0] : ord(this.join(atoms, next));
       }
       case 'annotation':
       case 'annotation-xml':

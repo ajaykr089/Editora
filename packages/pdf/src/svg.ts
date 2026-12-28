@@ -426,8 +426,10 @@ class Drawing {
     const fillOpacity = state.opacity * this.share(style['fill-opacity']);
     const strokeOpacity = state.opacity * this.share(style['stroke-opacity']);
 
-    const fill = style.fill ?? '#000';
     const box = bounds(outline);
+    // A line has no inside; some readers would show one all the same, as a hair.
+    const flat = !box || box[0] === box[2] || box[1] === box[3] || (outline.length < 3 && outline.every(([op]) => op !== 'c'));
+    const fill = flat ? 'none' : style.fill ?? '#000';
     const gradient = this.gradient(canvas, fill, box, box, state);
     const tiles = this.pattern(canvas, fill, box, box, state);
     if (gradient) {
@@ -475,7 +477,7 @@ class Drawing {
         canvas.raw(`1 1 1 RG ${line}`);
       });
       canvas.raw(`q ${num(area[0])} ${num(area[1])} ${num(area[2] - area[0])} ${num(area[3] - area[1])} re W n /${canvas.mask(shape, 'Luminosity')} gs`);
-      this.cover(canvas, { fill: special.fill }, strokeOpacity);
+      this.cover(canvas, { fill: special.fill }, strokeOpacity, true);
       canvas.raw('Q');
       return;
     }
@@ -484,12 +486,12 @@ class Drawing {
     canvas.raw(`${color![0].map(num).join(' ')} RG ${line} Q`);
   }
 
-  /** Fill what is clipped now. */
-  private cover(canvas: Canvas, paint: Paint, opacity: number): void {
+  /** Fill what is clipped now, or `masked`: readers apply masks to groups best. */
+  private cover(canvas: Canvas, paint: Paint, opacity: number, masked = false): void {
     this.alpha(canvas, opacity, opacity);
     if (paint.soft) canvas.raw(`/${canvas.mask(paint.soft, 'Luminosity')} gs`);
     // Tiles whose parts cover each other fade as one.
-    if (opacity < 1) canvas.raw(`/${canvas.form(this.room, paint.fill).key} Do`);
+    if (opacity < 1 || masked) canvas.raw(`/${canvas.form(this.room, paint.fill).key} Do`);
     else paint.fill();
   }
 

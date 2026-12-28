@@ -28,8 +28,8 @@ content out itself, as text.
 - Images, as blocks or inside text, scaled down to fit. JPEGs go in as they are, turned the way their EXIF orientation
   says (as browsers show phone photos); PNGs keep their transparency. In browsers, GIF, WebP, BMP and AVIF images
   are drawn to a canvas first; elsewhere pass `rasterizeImage`.
-- SVG images as vectors, sharp at any size, with text that can be selected: shapes, paths, gradients, clipping, markers,
-  `use` and CSS rules.
+- SVG images as vectors, sharp at any size, with text that can be selected: shapes, paths, gradients, patterns, clipping,
+  masks, shadows, blurs, blending, markers, `use`, CSS rules and HTML labels.
 - Tables with column widths taken from their content, merged cells, header rows repeated on every page the table
   continues on, and rows taller than a page split between lines. Rows are never cut otherwise.
 - Lines break between words, after hyphens and at soft hyphens, and between CJK characters (never before closing
@@ -116,8 +116,8 @@ that off, for a file that must come out the same everywhere.
 - Missing bold or italic files are drawn from the regular one (thickened, or slanted).
 - A font in a `.ttc` collection is picked with `{ data, index }`.
 - OpenType fonts with PostScript (CFF) outlines are embedded whole for now; prefer `.ttf` files for smaller PDFs.
-- WOFF and WOFF2 files work too. Node (20.16 and later) and Safari unpack WOFF2 by themselves; for browsers that do not yet (Chrome and
-  Firefox at the time of writing) pass a Brotli decoder as `fonts.brotli`, or the `.woff` or `.ttf` file.
+- WOFF and WOFF2 files work too, in every browser and in Node. Browsers that cannot unpack WOFF2 themselves (Chrome and Firefox at
+  the time of writing) load a decoder of 57 kB for it, only when there is a WOFF2 file; the `.woff` or `.ttf` file does without.
 - Fonts whose licence forbids embedding are refused, as are damaged files, with a `PdfFontError` whose message you can
   show.
 
@@ -218,8 +218,11 @@ await writePdf(doc, {
 });
 ```
 
-SVG images are drawn as vectors. One with a filter, mask, pattern or HTML inside goes through `rasterizeImage`, and without
-that is drawn without those parts, with a warning.
+SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
+shadows, blurs and colour filters, text on a path, pictures inside the drawing, and the HTML labels of tools such as Mermaid
+and draw.io. What only pixels can show (turbulence, lighting, displacement and morphology filters, and tables, forms or other
+rich HTML inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
+those parts, with a warning.
 
 An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
 megapixels are refused rather than decoded.
@@ -261,11 +264,12 @@ Every file is tagged. It also declares PDF/UA-1 conformance (`pdfua: true` in th
 font is embedded (pass `fonts.body`; the built-in fonts are not embedded), the document has a title (`title`, or a
 heading), and every image has alt text. Images without alt text get a warning.
 
-Version 0.4 was checked with [veraPDF](https://verapdf.org) 1.30 (PDF/UA-1 profile): files covering text and marks, links inside
+Checked with [veraPDF](https://verapdf.org) 1.30 (PDF/UA-1 profile): files covering text and marks, links inside
 and outside the document, nested and task lists, quotes, code, page breaks, long tables with repeated headers,
 merged and empty cells, rows split across pages, inline and block images (JPEG, PNG with and without transparency),
 fallback fonts for CJK and Devanagari, faked bold and italic, an OpenType code font, and headers and footers all
-pass. To check again:
+pass. So do formulas, footnotes, contents with page numbers, lettered lists, and SVG drawings with masks, shadows and HTML
+labels, both as PDF/UA-1 and, with `pdfa: true`, as PDF/A-2a. To check again:
 
 ```bash
 npm run build -w @editora/pdf -w @editora/rich-text-convert
@@ -295,7 +299,7 @@ too long.
 | `page` | `letter` | `letter`, `a4`, or `{ width, height }` in points |
 | `margin` | `72` | Points; one number or `{ top, right, bottom, left }` |
 | `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
-| `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load`, `brotli` (see Fonts) |
+| `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load` (see Fonts) |
 | `fontSize`, `lineHeight` | `11`, `1.35` | |
 | `footnotes` | `page` | Footnotes at the bottom of the page their number is on, or at the `end` |
 | `contentsPageNumbers` | `true` | Page numbers in a table of contents |
@@ -341,7 +345,9 @@ await shareDocument(await exportPdf(html, { title: 'Report' }));
   interlacing.
 - **Other readers:** every kind of file was opened with poppler (`pdftotext`, `pdffonts`, `pdfimages`,
   `pdfinfo -struct-text`), pypdf in strict mode, macOS Quartz (Preview's renderer) and Chrome's PDF viewer.
-- **PDF/UA-1:** veraPDF passes every file in `scripts/check-pdfua.mjs` (see above).
+- **PDF/UA-1 and PDF/A-2a:** veraPDF passes every file in `scripts/check-pdfua.mjs` with both profiles (see above).
+- **SVG drawings:** compared with Chrome's own rendering, in Poppler, macOS Quartz and PDFium (the reader in Chrome).
+- **WOFF2 decoder:** compared with Node's own on every quality, window size and mode, 400 random texts and damaged files.
 - **Damaged fonts:** 150 font files with random damage either embed or throw a `PdfFontError`, never anything else.
 - **Size:** a 120-section document (52 pages) is written in about 0.2 s; 27 pages of Chinese with a 23 MB font in
   0.25 s and 51 kB.

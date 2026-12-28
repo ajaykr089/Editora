@@ -189,8 +189,8 @@ await writePdf(doc, {
 - Missing bold or italic files are drawn from the regular one (thickened, or slanted).
 - A font in a `.ttc` collection is picked with `{ data, index }`.
 - OpenType fonts with PostScript (CFF) outlines are embedded whole for now; prefer `.ttf` files for smaller PDFs.
-- WOFF and WOFF2 files work too. Node (20.16 and later) and Safari unpack WOFF2 by themselves; for browsers that do not yet (Chrome and
-  Firefox at the time of writing) pass a Brotli decoder as `fonts.brotli`, or the `.woff` or `.ttf` file.
+- WOFF and WOFF2 files work too, in every browser and in Node. Browsers that cannot unpack WOFF2 themselves (Chrome and Firefox at
+  the time of writing) load a decoder of 57 kB for it, only when there is a WOFF2 file; the `.woff` or `.ttf` file does without.
 - Fonts whose licence forbids embedding are refused, as are damaged files, with a `PdfFontError` whose message you can
   show.
 
@@ -291,9 +291,11 @@ await writePdf(doc, {
 });
 ```
 
-SVG images are drawn as vectors, sharp at any size, with text that can be selected. One with a filter, mask, pattern or HTML
-inside goes through `rasterizeImage` (a canvas, in browsers); where there is none it is drawn without those parts, with a
-warning. GIF, WebP, BMP and AVIF images always go that way. An image that cannot be loaded or read is written
+SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
+shadows, blurs and colour filters, text on a path, pictures inside the drawing, and the HTML labels of tools such as Mermaid
+and draw.io. What only pixels can show (turbulence, lighting, displacement and morphology filters, and tables, forms or other
+rich HTML inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
+those parts, with a warning. GIF, WebP, BMP and AVIF images always go that way. An image that cannot be loaded or read is written
 as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
 
 ## Formulas, footnotes and contents
@@ -337,9 +339,9 @@ when it can meet it:
 - the document has a title (`title`, or the first heading),
 - every image has alt text (images without it get a warning).
 
-With version 0.4, files covering every kind of content (text and marks, links, lists, quotes, code, page breaks, long tables with
-repeated headers and merged cells, images, fallback fonts for CJK and Devanagari, headers and footers) pass
-[veraPDF](https://verapdf.org) 1.30 with the PDF/UA-1 profile. Not yet checked: Adobe Acrobat's accessibility
+Files covering every kind of content (text and marks, links, lists, quotes, code, page breaks, long tables with repeated headers
+and merged cells, images, formulas, footnotes, contents, SVG drawings, fallback fonts for CJK and Devanagari, headers and
+footers) pass [veraPDF](https://verapdf.org) 1.30 with the PDF/UA-1 profile and, with `pdfa: true`, the PDF/A-2a profile. Not yet checked: Adobe Acrobat's accessibility
 checker and screen readers (NVDA, VoiceOver).
 
 ## Headers and footers
@@ -378,7 +380,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `page` | `letter` | `letter`, `a4`, or `{ width, height }` in points |
 | `margin` | `72` | Points (72 is one inch); one number or `{ top, right, bottom, left }` |
 | `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
-| `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load`, `brotli` (see [Fonts](#fonts)) |
+| `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load` (see [Fonts](#fonts)) |
 | `fontSize`, `lineHeight` | `11`, `1.35` | Body text size in points, and line height |
 | `header`, `footer`, `pageNumbers` | | See [Headers and footers](#headers-and-footers) |
 | `bookmarks` | `true` | Bookmarks from the headings |

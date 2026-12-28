@@ -1,4 +1,5 @@
 import type { Inline, Mark, TextNode } from './ast';
+import { parseColor } from './css';
 import { escapeAttr, escapeText, type HElement, type HNode } from './html-parser';
 import type { Report } from './report';
 
@@ -151,13 +152,15 @@ const KEPT = ['mathvariant', 'stretchy', 'fence', 'separator', 'accent', 'accent
 
 /** The formula alone, without the source it was made from and what only styles it on a page. */
 function mathml(node: HNode, display = false): string {
-  if (!isElement(node)) return escapeText(node);
+  // MathML is XML, which has no &nbsp;.
+  if (!isElement(node)) return escapeText(node).replace(/&nbsp;/g, '\u00a0');
   if (node.tag === 'annotation' || node.tag === 'annotation-xml') return '';
   const inner = node.children.map((child) => mathml(child)).join('');
   if (node.tag === 'semantics') return inner;
   const attrs = KEPT.filter((name) => node.attrs[name] !== undefined).map((name) => ` ${name}="${escapeAttr(node.attrs[name])}"`).join('');
+  const color = parseColor(node.attrs.mathcolor);
   if (node.tag === 'math') return `<math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}>${inner}</math>`;
-  return `<${node.tag}${attrs}>${inner}</${node.tag}>`;
+  return `<${node.tag}${attrs}${color ? ` mathcolor="${color}"` : ''}>${inner}</${node.tag}>`;
 }
 
 /** `lim ` before an index is `lim`. */
