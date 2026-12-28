@@ -134,6 +134,25 @@ test('a PDF has pages, text, a title, a link and a picture', async () => {
   assert.ok(pdfContent(file.data).includes(`<${Buffer.from('Report').toString('hex')}>`));
 });
 
+test('a picture that is partly transparent is in the PDF, as a signature is', async () => {
+  const chunk = (type, data) => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]);
+  };
+  // 2 x 1 pixels: red that is half there, and green that is all there.
+  const png = Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0])),
+    chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 0, 0, 128, 0, 255, 0, 255]))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  const file = await phone((docs) => docs.exportPdf(`<p><img src="data:image/png;base64,${png.toString('base64')}" alt="Signature"></p>`));
+  const raw = Buffer.from(file.data).toString('latin1');
+  const pixels = [...raw.matchAll(/\/Subtype \/Image[^]*?stream\r?\n([^]*?)\r?\nendstream/g)].map(([, data]) => [...zlib.inflateSync(Buffer.from(data, 'latin1'))]);
+  assert.deepEqual(pixels, [[128, 255], [255, 0, 0, 0, 255, 0]]);
+});
+
 test('a PDF says which text cannot be read in it', async () => {
   const file = await phone((docs) => docs.exportPdf('<p>नमस्ते</p>'));
   assert.ok(file.unreadable.missing.length > 0);
