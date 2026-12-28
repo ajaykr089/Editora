@@ -30,9 +30,9 @@ const viewer = new PDFViewer({
   annotationMode: AnnotationMode.ENABLE,
   // A phone ends the page when its pictures need too much memory. Zoomed in, the part in view is drawn sharply by itself.
   maxCanvasPixels: 5242880,
-  // A page that takes long is drawn where it is seen. Otherwise PDF.js draws it out of sight, copies it over and empties the first
-  // canvas at once, and WebKit now and then loses that copy: the page stays blank.
-  minDurationToUpdateCanvas: 0,
+  // A page is shown once it is drawn. PDF.js would show a slow one from a second canvas, copy the drawing over and empty the first at
+  // once, and WebKit now and then loses that copy: the page stays blank. Drawing it in view (0) needs no copy either, but takes longer.
+  minDurationToUpdateCanvas: Infinity,
   removePageBorders: true,
   supportsPinchToZoom: false,
 } as ConstructorParameters<typeof PDFViewer>[0]);
