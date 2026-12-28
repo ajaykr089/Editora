@@ -301,7 +301,7 @@ The toolbar opens a row of colors for text and highlight. They go on the selecte
 
 `label` is what a screen reader says.
 
-A tap on the box of a checklist item ticks it, without opening the keyboard. Track changes does not record a tick: it says how far the work is, and changes no text.
+A tap on the box of a checklist item ticks it, without opening the keyboard. A screen reader says "Done" or "Not done"; for other words, set `:root { --editora-checked: 'Fertig'; --editora-unchecked: 'Offen'; }` in `contentCSS`. Track changes does not record a tick: it says how far the work is, and changes no text.
 
 ```ts
 editor.run('setTextColor', { color: '#b91c1c' }); // null takes it off

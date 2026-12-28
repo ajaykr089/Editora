@@ -394,6 +394,15 @@ html.shared .editora-content figcaption {
   background: transparent;
   transition: none;
 }
+/* A screen reader hears whether the item is done. The words can be translated with these variables in `contentCSS`. */
+@supports (content: '' / '') {
+  .editora-content li[data-type='checklist-item']::before {
+    content: '' / var(--editora-unchecked, 'Not done');
+  }
+  .editora-content li[data-type='checklist-item'][data-checked='true']::before {
+    content: '' / var(--editora-checked, 'Done');
+  }
+}
 .editora-theme-dark .editora-content li[data-type='checklist-item'][data-checked='true'] > p {
   color: var(--editora-muted, #a1a1aa);
 }
