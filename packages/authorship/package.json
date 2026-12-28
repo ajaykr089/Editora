@@ -1,6 +1,6 @@
 {
   "name": "@editora/authorship",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "See which text was typed, pasted or written by AI in any rich text editor: highlights, writing replay, AI disclosure and annotated export.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

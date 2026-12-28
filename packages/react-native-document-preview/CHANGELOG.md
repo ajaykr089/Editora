@@ -1,5 +1,11 @@
 # @editora/react-native-document-preview
 
+## 0.1.1
+
+### Patch Changes
+
+- 3da895b: A PDF page that takes more than half a second to draw no longer stays blank now and then in WebKit. It is shown once it is drawn, with a small loading sign in its place until then.
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-workflow",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A workflow builder for React Native and Expo: a canvas to pan, pinch, move steps and draw lines on, with conditions, step settings, a run view, undo, a minimap and screen reader support. Native views, no WebView, no native code.",
   "keywords": [
     "workflow",

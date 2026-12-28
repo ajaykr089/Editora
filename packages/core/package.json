@@ -1,6 +1,6 @@
 {
   "name": "@editora/core",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": "Rich text editor (WYSIWYG) for any framework: plugins, an accessible toolbar and TypeScript types. Works with plain JavaScript, React, Vue and Angular.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -127,9 +127,9 @@
     "prepublishOnly": "npm run typecheck:build && npm run build"
   },
   "devDependencies": {
-    "@editora/content-a11y": "^0.2.1",
+    "@editora/content-a11y": "^0.2.2",
     "@editora/docx": "^0.4.1",
-    "@editora/paste-cleaner": "^0.4.1",
+    "@editora/paste-cleaner": "^0.4.2",
     "@editora/pdf": "^0.4.1",
     "@editora/rich-text-convert": "^0.3.2",
     "@types/dompurify": "^3.0.5",

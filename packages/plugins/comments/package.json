@@ -1,6 +1,6 @@
 {
   "name": "@editora/comments",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Comments for the Editora rich text editor: threads on the selected text, replies, resolve and a side panel, like in Google Docs.",
   "main": "dist/index.cjs.js",
   "module": "dist/index.esm.js",
@@ -36,7 +36,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@editora/core": "^1.9.1",
+    "@editora/core": "^1.10.0",
     "@editora/toast": "^2.2.4"
   },
   "devDependencies": {

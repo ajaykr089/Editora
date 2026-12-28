@@ -1,6 +1,6 @@
 {
   "name": "@editora/media-manager",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Media library for the Editora rich text editor: upload and insert images, video, audio and embeds, with an image editor, cropping and alt text.",
   "keywords": [
     "media-manager",
@@ -53,7 +53,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@editora/core": "^1.9.1"
+    "@editora/core": "^1.10.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

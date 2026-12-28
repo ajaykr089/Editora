@@ -1,6 +1,6 @@
 {
   "name": "@editora/content-a11y",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Accessibility checker for content: alt text, headings, links, tables, lists and contrast, with fixes. Runs in any editor, on a server or in CI.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

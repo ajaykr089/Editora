@@ -1,6 +1,6 @@
 {
   "name": "@editora/ai-review",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Review AI rewrites as suggestions to accept or reject, in any rich text editor: word-level diffs, streaming, Ollama and your own API key.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

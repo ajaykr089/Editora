@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-signature",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Signature pad and drawing for React Native and Expo, without a WebView: pens, eraser, undo, typed signatures, and export to PNG and SVG.",
   "keywords": [
     "react-native-signature",

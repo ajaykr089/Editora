@@ -1,6 +1,6 @@
 {
   "name": "@editora/collaboration",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Real-time collaborative editing for the Editora rich text editor: Yjs CRDT sync, live cursors and a list of who is editing.",
   "keywords": [
     "collaboration",
@@ -49,7 +49,7 @@
     "jsdom": "^22.1.0"
   },
   "peerDependencies": {
-    "@editora/core": "^1.9.1"
+    "@editora/core": "^1.10.0"
   },
   "exports": {
     "./package.json": "./package.json",
