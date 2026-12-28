@@ -135,7 +135,7 @@ export class PdfFile {
     return this.setStream(this.alloc(), dict, data);
   }
 
-  /** The whole file. The ID is a hash of the content, so the same document always gives the same bytes. */
+  /** The whole file. The ID is a hash of the content, so the same objects always give the same bytes. */
   build(root: Ref, info: Ref): Uint8Array {
     // The comment of high bytes marks the file as binary for tools that guess.
     let out = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n';

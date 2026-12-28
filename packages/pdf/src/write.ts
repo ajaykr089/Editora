@@ -47,9 +47,12 @@ export interface PdfOptions extends ImageOptions {
   lineHeight?: number;
   /** Links that are not absolute URLs (`/pricing`, `docs/setup`) are resolved against this. Without it they are not clickable. */
   baseUrl?: string;
-  /** Stored as the creation date. Left out by default, so the same document always gives the same bytes. */
+  /** Stored as the creation date. Left out by default, so the same document gives the same bytes on every run. */
   date?: Date;
-  /** Compress page content (default true). Turn off to read the content streams while debugging. */
+  /**
+   * Compress page content (default true). Turn off to read the content streams while debugging, or for the same bytes
+   * in every browser: each has its own compressor, so compressed files differ between them.
+   */
   compress?: boolean;
   /**
    * Text at the top or bottom of every page, in the margin: a string, a function of the page number, or text for the

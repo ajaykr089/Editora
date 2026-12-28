@@ -344,7 +344,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `bookmarks` | `true` | Bookmarks from the headings |
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
-| `date` | | Creation date; left out by default, so the same input gives the same bytes |
+| `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: false` for the same bytes in all of them |
 | `compress` | `true` | `false` writes readable content streams, for debugging |
 
 ## See also
