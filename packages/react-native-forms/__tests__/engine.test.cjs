@@ -1,0 +1,295 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createForm, checkAnswers, findProblems, readForm, FormError } = require('../dist/cjs/engine.js');
+
+const one = (...fields) => ({ pages: [{ fields }] });
+const text = (name, more) => ({ name, type: 'text', ...more });
+const number = (name, more) => ({ name, type: 'number', ...more });
+const yesno = (name, more) => ({ name, type: 'yesno', ...more });
+const order = one(
+  text('plate', { required: true }),
+  yesno('damaged'),
+  text('what', { showIf: { damaged: true }, required: true }),
+  { name: 'parts', type: 'list', fields: [number('count'), number('price'), { name: 'sum', type: 'result', value: { multiply: ['count', 'price'] } }] },
+  { name: 'total', type: 'result', value: { sum: 'parts', of: 'sum' } },
+);
+
+test('a field appears with its condition and leaves the answers with it', () => {
+  const form = createForm(order);
+  assert.equal(form.state('what').visible, false);
+  form.set('damaged', true);
+  form.set('what', 'Dent');
+  assert.deepEqual(form.answers(), { damaged: true, what: 'Dent' });
+  form.set('damaged', false);
+  assert.deepEqual(form.answers(), { damaged: false });
+  form.set('damaged', true);
+  assert.equal(form.state('what').value, 'Dent');
+});
+
+test('rows, their results and the total over them', () => {
+  const form = createForm(order);
+  const [a, b] = [form.addRow('parts'), form.addRow('parts')];
+  form.set(`parts/${a}/count`, 3);
+  form.set(`parts/${a}/price`, 0.1);
+  form.set(`parts/${b}/count`, 2);
+  assert.equal(form.state('total').value, 0.3);
+  form.set(`parts/${b}/price`, 5);
+  assert.equal(form.state('total').value, 10.3);
+  form.removeRow('parts', a);
+  assert.deepEqual(form.answers(), { parts: [{ count: 2, price: 5, sum: 10 }], total: 10 });
+  assert.throws(() => form.state(`parts/${a}/count`));
+});
+
+test('only what depends on a change hears of it', () => {
+  const form = createForm(order);
+  const heard = [];
+  for (const id of ['plate', 'damaged', 'what', 'parts', 'total']) form.watch(id, () => heard.push(id));
+  form.set('plate', 'AB 12');
+  assert.deepEqual(heard.splice(0), ['plate']);
+  form.set('damaged', false);
+  assert.deepEqual(heard.splice(0), ['damaged']);
+  form.set('damaged', true);
+  assert.deepEqual(heard.splice(0).sort(), ['damaged', 'what']);
+  const row = form.addRow('parts');
+  assert.deepEqual(heard.splice(0), ['parts']);
+  form.set(`parts/${row}/count`, 2);
+  assert.deepEqual(heard, []);
+  form.set(`parts/${row}/price`, 2);
+  assert.deepEqual(heard, ['total']);
+});
+
+test('several changes at once are heard once, after all of them', () => {
+  const form = createForm(one(number('a'), number('b'), { name: 'c', type: 'result', value: { add: ['a', 'b'] } }));
+  const seen = [];
+  form.watch('c', () => seen.push(form.state('c').value));
+  form.batch(() => { form.set('a', 1); form.set('b', 2); });
+  assert.deepEqual(seen, [3]);
+});
+
+test('a listener that is taken away hears nothing', () => {
+  const form = createForm(order);
+  let heard = 0;
+  const stop = form.watch('plate', () => heard++);
+  form.set('plate', 'A');
+  stop();
+  form.set('plate', 'B');
+  assert.equal(heard, 1);
+});
+
+test('errors are shown after leaving a field, or when the form is checked', () => {
+  const form = createForm(order);
+  assert.equal(form.state('plate').error, null);
+  form.leave('plate');
+  assert.equal(form.state('plate').error, 'Please fill this in.');
+  form.set('plate', '   ');
+  assert.equal(form.state('plate').error, 'Please fill this in.');
+  form.set('plate', 'AB');
+  assert.equal(form.state('plate').error, null);
+  form.set('damaged', true);
+  assert.equal(form.state('what').error, null);
+  assert.deepEqual(form.check().map(({ at }) => at), ['what']);
+  assert.equal(form.state('what').error, 'Please fill this in.');
+});
+
+test('a field that appears after a check is not wrong yet', () => {
+  const form = createForm(order);
+  assert.deepEqual(form.check().map(({ at }) => at), ['plate']);
+  form.set('damaged', true);
+  assert.equal(form.state('what').error, null);
+  assert.deepEqual(form.check().map(({ at }) => at), ['plate', 'what']);
+});
+
+test('every check of text, number, choice and list', () => {
+  const cases = [
+    [text('a', { minLength: 3 }), 'ab', 'abc'], [text('a', { maxLength: 2 }), 'abc', 'ab'],
+    [text('a', { format: 'email' }), 'me@home', 'me@home.org'], [text('a', { format: 'url' }), 'home.org', 'https://home.org'],
+    [text('a', { format: 'phone' }), 'call me', '+49 (30) 12-34'], [number('a', { min: 2 }), 1, 2], [number('a', { max: 2 }), 3, 2],
+    [number('a', { decimals: 0 }), 1.5, 2], [number('a', { decimals: 2 }), 1.005, 1.01], [number('a'), '5', 5],
+    [{ name: 'a', type: 'choice', options: ['x', { value: 2, label: 'Two' }] }, '2', 2], [yesno('a'), 'yes', false],
+    [{ name: 'a', type: 'list', minRows: 2, fields: [text('b')] }, [{ b: 'x' }], [{ b: 'x' }, { b: 'y' }]],
+    [{ name: 'a', type: 'list', maxRows: 1, fields: [text('b')] }, [{ b: 'x' }, { b: 'y' }], [{ b: 'x' }]],
+    [{ name: 'a', type: 'list', fields: [text('b')] }, 'x', [{ b: 'x' }]], [{ name: 'a', type: 'list', fields: [text('b')] }, [3], []],
+  ];
+  for (const [field, bad, good] of cases) {
+    assert.equal(checkAnswers(one(field), { a: bad }).errors.length, 1, JSON.stringify([field, bad]));
+    assert.deepEqual(checkAnswers(one(field), { a: good }).errors, [], JSON.stringify([field, good]));
+  }
+});
+
+test('checks of the form itself, also between two fields', () => {
+  const form = one(text('start'), text('end', { checks: [{ if: { end: { under: { field: 'start' } } }, say: 'Ends before it starts.' }] }));
+  assert.deepEqual(checkAnswers(form, { start: '2026-02-01', end: '2026-01-01' }).errors, [{ at: 'end', id: 'end', message: 'Ends before it starts.' }]);
+  assert.deepEqual(checkAnswers(form, { start: '2026-02-01', end: '2026-03-01' }).errors, []);
+});
+
+test('a server does not believe results, hidden answers or unknown names', () => {
+  const { answers, errors } = checkAnswers(order, { plate: 'A', damaged: false, what: 'x', total: 1, extra: 1, parts: [{ count: 2, price: 3, sum: 99, more: 1 }] });
+  assert.deepEqual(answers, { plate: 'A', damaged: false, parts: [{ count: 2, price: 3, sum: 6 }], total: 6 });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(checkAnswers(order, { parts: [{ count: 'x' }], plate: 'A' }).errors.map(({ at }) => at), ['parts[0].count']);
+  assert.equal(checkAnswers(order, null).errors.length, 1);
+  assert.equal(checkAnswers(order, { plate: 'A', parts: Array(5000).fill({}) }).errors.length, 1);
+  assert.deepEqual(checkAnswers(order, JSON.parse('{"__proto__":{"plate":"x"}}')).errors.map(({ at }) => at), ['plate']);
+});
+
+test('errors from a server find their field and go when it changes', () => {
+  const form = createForm(order);
+  const row = form.addRow('parts');
+  assert.deepEqual(form.tell({ plate: 'Unknown plate', 'parts[0].count': 'Not in stock', nope: '?' }), ['nope']);
+  assert.equal(form.state('plate').error, 'Unknown plate');
+  assert.equal(form.state(`parts/${row}/count`).error, 'Not in stock');
+  form.set('plate', 'B');
+  assert.equal(form.state('plate').error, null);
+});
+
+test('what cannot be read is an error, and not an answer', () => {
+  const form = createForm(one(number('a')));
+  form.set('a', undefined, 'Please enter a number.');
+  assert.deepEqual(form.answers(), {});
+  assert.equal(form.check().length, 1);
+  form.set('a', 4);
+  assert.deepEqual([form.answers(), form.errors()], [{ a: 4 }, []]);
+});
+
+test('answers from before are taken over without the defaults of a new form', () => {
+  const form = one(text('a', { default: 'x' }), { name: 'l', type: 'list', minRows: 2, fields: [number('n', { default: 7 })] });
+  assert.deepEqual(createForm(form).answers(), { a: 'x', l: [{ n: 7 }, { n: 7 }] });
+  assert.deepEqual(createForm(form, { answers: { l: [{ n: 1 }] } }).answers(), { l: [{ n: 1 }] });
+});
+
+test('conditions', () => {
+  const scoped = (showIf, answers) => 'z' in checkAnswers(one(text('a'), number('n'), yesno('y'), text('z', { showIf })), { z: 'z', ...answers }).answers;
+  const cases = [
+    [{ a: 'x' }, { a: 'x' }, { a: 'y' }], [{ n: { over: 2 } }, { n: 3 }, { n: 2 }], [{ n: { under: 2 } }, { n: 1 }, {}], [{ n: { atLeast: 2, atMost: 3 } }, { n: 3 }, { n: 4 }],
+    [{ a: { not: 'x' } }, {}, { a: 'x' }], [{ a: { oneOf: ['x', 'y'] } }, { a: 'y' }, { a: 'z' }], [{ a: { includes: 'b' } }, { a: 'abc' }, { a: 'xyz' }],
+    [{ a: { answered: false } }, { a: ' ' }, { a: 'x' }], [{ any: [{ a: 'x' }, { y: true }] }, { y: true }, { y: false }], [{ all: [{ a: 'x' }, { y: true }] }, { a: 'x', y: true }, { a: 'x' }],
+    [{ not: { y: true } }, {}, { y: true }], [{ a: 'x', y: true }, { a: 'x', y: true }, { y: true }], [{ y: false }, { y: false }, {}],
+  ];
+  for (const [condition, yes, no] of cases) {
+    assert.equal(scoped(condition, yes), true, JSON.stringify([condition, yes]));
+    assert.equal(scoped(condition, no), false, JSON.stringify([condition, no]));
+  }
+});
+
+test('calculations', () => {
+  const of = (value, answers) => checkAnswers(one(number('a'), number('b'), { name: 'l', type: 'list', fields: [number('n'), yesno('y')] }, { name: 'r', type: 'result', value }), answers).answers.r;
+  const l = [{ n: 1, y: true }, { n: 4 }, {}];
+  for (const [value, answers, wanted] of [
+    [{ add: ['a', 'b'] }, { a: 1 }, 1], [{ add: ['a', 'b'] }, {}, undefined], [{ subtract: ['a', 'b'] }, { a: 1 }, undefined], [{ multiply: ['a', 'b', 2] }, { a: 3, b: 4 }, 24],
+    [{ divide: ['a', 'b'] }, { a: 1, b: 0 }, undefined], [{ round: { divide: ['a', 3] }, to: 2 }, { a: 2 }, 0.67], [{ round: 'a', to: 2 }, { a: 1.005 }, 1.01], [{ round: 'a' }, { a: -2.5 }, -3],
+    [{ least: ['a', 'b'] }, { a: 3, b: 2 }, 2], [{ most: ['a', 'b'] }, { a: 3 }, 3], [{ count: 'l' }, { l }, 3], [{ count: 'l', where: { y: true } }, { l }, 1], [{ sum: 'l', of: 'n' }, { l }, 5],
+    [{ sum: 'l', of: { multiply: ['n', 'a'] } }, { l, a: 2 }, 10], [{ average: 'l', of: 'n' }, { l }, 2.5], [{ when: { a: { over: 1 } }, then: 'b', else: 0 }, { a: 2, b: 9 }, 9],
+  ]) assert.equal(of(value, answers), wanted, JSON.stringify([value, answers]));
+});
+
+test('all problems of a form, each with its place', () => {
+  const problems = findProblems({ pages: [{ showIf: { gone: 1 }, fields: [
+    text('a'), text('a'), text('__proto__'), { type: 'text' }, { name: 'b', type: 'map' }, text('c', { showIf: { a: { bigger: 1 } } }), { name: 'd', type: 'choice', options: [] },
+    { name: 'e', type: 'result', value: { sum: 'a', of: 'x' } }, { name: 'f', type: 'result', value: 'eval(1)' }, number('g', { default: 'x' }), text('h', { checks: [{}] }),
+  ] }] });
+  assert.deepEqual(problems.map(({ at }) => at.replace('pages[0].', '')), ['fields[1].name', 'fields[2].name', 'fields[3].name', 'fields[4].type', 'showIf.gone', 'fields[5].showIf.a.bigger', 'fields[6].options', 'fields[7].value.sum', 'fields[8].value', 'fields[9].default', 'fields[10].checks[0]']);
+  assert.throws(() => readForm('{'), FormError);
+  assert.throws(() => readForm('null'), FormError);
+  assert.throws(() => createForm(one(text('a', { showIf: { b: 'x' } }))), /there is no field "b" here/);
+  assert.deepEqual(readForm(JSON.stringify(order)), order);
+});
+
+test('circles are refused, also through lists and pages', () => {
+  const circle = (form) => assert.match(findProblems(form)[0]?.message ?? '', /depends on itself/);
+  circle(one(text('a', { showIf: { b: 'x' } }), text('b', { showIf: { a: 'x' } })));
+  circle(one({ name: 'l', type: 'list', fields: [{ name: 's', type: 'result', value: { sum: 'l', of: 's' } }] }));
+  circle({ pages: [{ showIf: { a: 'x' }, fields: [text('a')] }] });
+  assert.deepEqual(findProblems(one(text('a', { required: { b: 'x' } }), text('b', { required: { a: 'x' } }))), []);
+});
+
+test('a field of a row sees its neighbours first, then the form', () => {
+  const form = one(number('n'), { name: 'l', type: 'list', fields: [number('n'), text('t', { showIf: { n: 1 } })] }, { name: 'm', type: 'list', fields: [text('t', { showIf: { n: 1 } })] });
+  assert.deepEqual(checkAnswers(form, { n: 1, l: [{ n: 2, t: 'x' }], m: [{ t: 'x' }] }).answers, { n: 1, l: [{ n: 2 }], m: [{ t: 'x' }] });
+});
+
+test('a chain of 490 conditions, read from its end, and one that is too long', () => {
+  const chain = (length) => one(...Array.from({ length }, (_, index) => text(`q${index}`, index ? { showIf: { [`q${index - 1}`]: { answered: true } } } : {})));
+  const form = createForm(chain(490));
+  form.watch('q489', () => {});
+  for (let index = 489; index >= 0; index--) form.set(`q${index}`, 'x');
+  assert.equal(Object.keys(form.answers()).length, 490);
+  form.set('q0', undefined);
+  assert.deepEqual(form.answers(), {});
+  assert.match(findProblems(chain(600))[0].message, /chain of more than 500/);
+});
+
+test('days, times, ratings, sliders and several choices are checked', () => {
+  const now = { today: '2024-02-29' };
+  const wrong = (field, value) => checkAnswers(one({ name: 'x', ...field }), { x: value }, now).errors[0]?.message ?? null;
+  for (const [field, value, message] of [
+    [{ type: 'date' }, '2027-02-29', 'This answer does not fit.'],
+    [{ type: 'date' }, '2027-2-9', 'This answer does not fit.'],
+    [{ type: 'date', max: 'today-18y' }, '2006-02-28', null],
+    [{ type: 'date', max: 'today-18y' }, '2006-03-01', 'Please choose 2006-02-28 or earlier.'],
+    [{ type: 'date', min: 'today+1d' }, '2024-02-29', 'Please choose 2024-03-01 or later.'],
+    [{ type: 'date', min: 'today-1m', max: 'today' }, '2024-01-29', null],
+    [{ type: 'time', min: '08:00', max: '17:00' }, '17:01', 'Please choose 17:00 or earlier.'],
+    [{ type: 'time' }, '24:00', 'This answer does not fit.'],
+    [{ type: 'time' }, '08:00:30', 'This answer does not fit.'],
+    [{ type: 'rating' }, 6, 'Please enter 5 or less.'],
+    [{ type: 'rating' }, 0, 'Please enter 1 or more.'],
+    [{ type: 'rating' }, 2.5, 'Please enter a whole number.'],
+    [{ type: 'rating', min: 0, max: 10 }, 0, null],
+    [{ type: 'slider', min: 0, max: 1, step: 0.1 }, 0.3, null],
+    [{ type: 'slider', min: 0, max: 1, step: 0.1 }, 0.35, 'This answer does not fit.'],
+    [{ type: 'slider', min: 0, max: 10, step: 3 }, 10, null],
+    [{ type: 'slider', min: 0, max: 10 }, '5', 'This answer does not fit.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'] }, ['a', 'z'], 'Please choose one of the options.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'] }, ['a', 'a'], 'This answer does not fit.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'] }, 'a', 'This answer does not fit.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'], minChoices: 2 }, ['a'], 'Please choose at least 2.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'], maxChoices: 1 }, ['a', 'b'], 'Please choose at most 1.'],
+    [{ type: 'choices', options: ['a', 'b', 'c'], required: true }, [], 'Please fill this in.'],
+  ]) assert.equal(wrong(field, value), message, `${JSON.stringify(field)} ${JSON.stringify(value)}`);
+});
+
+test('conditions see several choices, and days in their order', () => {
+  const form = createForm(one(
+    { name: 'c', type: 'choices', options: ['a', 'b'] }, { name: 'from', type: 'date' }, { name: 'to', type: 'date', checks: [{ if: { to: { under: { field: 'from' } } }, say: 'Before the start.' }] },
+    text('x', { showIf: { c: { includes: 'b' } } }),
+  ));
+  form.set('c', ['a']);
+  assert.equal(form.state('x').visible, false);
+  form.set('c', ['a', 'b']);
+  assert.equal(form.state('x').visible, true);
+  form.batch(() => { form.set('from', '2027-10-01'); form.set('to', '2027-09-30'); });
+  assert.deepEqual(form.errors().map(({ message }) => message), ['Before the start.']);
+});
+
+test('pages are checked one by one', () => {
+  const form = createForm({ pages: [{ fields: [text('a', { required: true })] }, { fields: [{ name: 'l', type: 'list', minRows: 1, fields: [text('b', { required: true })] }] }] });
+  assert.deepEqual(form.check(0).map(({ at }) => at), ['a']);
+  const [, inner] = form.errors();
+  assert.equal(inner.at, 'l[0].b');
+  assert.equal(form.pageOf(inner.id), 1);
+  assert.equal(form.state(inner.id).error, null);
+});
+
+test('a draft keeps hidden answers, and goes on in a new form', () => {
+  const form = one({ name: 'd', type: 'yesno' }, text('w', { showIf: { d: true } }), { name: 'day', type: 'date', default: 'today' }, { name: 'l', type: 'list', minRows: 1, fields: [text('b')] });
+  const first = createForm(form, { today: '2027-01-02' });
+  first.set('d', true); first.set('w', 'dent'); first.set('d', false);
+  assert.deepEqual(first.answers(), { d: false, day: '2027-01-02', l: [{}] });
+  const kept = JSON.parse(JSON.stringify(first.draft()));
+  const next = createForm(form, { answers: kept, tolerant: true });
+  next.set('d', true);
+  assert.deepEqual(next.answers(), { d: true, w: 'dent', day: '2027-01-02', l: [{}] });
+  // A list that came later begins with the rows it needs.
+  assert.equal(createForm(form, { answers: {}, tolerant: true }).state('l').rows.length, 1);
+  assert.equal(createForm(form, { answers: {} }).state('l').rows.length, 0);
+});
+
+test('problems of the new fields are named', () => {
+  const says = (field) => findProblems(one({ name: 'x', ...field })).map(({ at, message }) => `${at.replace('pages[0].fields[0]', 'x')} ${message}`);
+  for (const [field, wanted] of [
+    [{ type: 'date', min: 'yesterday' }, /^x\.min needs a day/], [{ type: 'date', default: 'soon' }, /^x\.default/], [{ type: 'time', max: '25:00' }, /^x\.max needs a time/],
+    [{ type: 'time', step: 0 }, /^x\.step needs minutes/], [{ type: 'rating', max: 20 }, /at most 10/], [{ type: 'slider', min: 5, max: 5 }, /higher "max"/], [{ type: 'slider', min: 0, max: 5, step: -1 }, /over 0/],
+    [{ type: 'choices', options: [] }, /^x\.options/], [{ type: 'picture', source: 'javascript:alert(1)', description: '' }, /^x\.source/], [{ type: 'picture', source: 'https://a.b/c.png' }, /^x\.description/],
+  ]) assert.match(says(field).join(), wanted, JSON.stringify(field));
+  assert.match(findProblems(one({ name: 'n', type: 'note' }, text('x', { showIf: { n: { answered: true } } })))[0].message, /has no answer/);
+});

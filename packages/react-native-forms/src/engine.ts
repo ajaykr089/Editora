@@ -1,0 +1,412 @@
+import { dayFor, parseDay, parseTime, today, type Day } from './day';
+import { findProblems, FormError, readForm } from './read';
+import { calculate, holds, isAnswered, isObject, own, type Scope } from './rules';
+import { batch, Cell, Memo } from './signals';
+import type { Answers, CheckLabels, Field, FieldError, FieldState, FormDefinition, ListField } from './types';
+
+export { findProblems, FormError, readForm };
+export type * from './types';
+
+export const defaultLabels: CheckLabels = {
+  required: 'Please fill this in.',
+  number: 'Please enter a number.',
+  type: 'This answer does not fit.',
+  email: 'Please enter an email address.',
+  url: 'Please enter a web address.',
+  phone: 'Please enter a phone number.',
+  choice: 'Please choose one of the options.',
+  minLength: (count) => `Please enter at least ${count} characters.`,
+  maxLength: (count) => `Please enter at most ${count} characters.`,
+  min: (value) => `Please enter ${value} or more.`,
+  max: (value) => `Please enter ${value} or less.`,
+  decimals: (count) => (count ? `At most ${count} digits after the point.` : 'Please enter a whole number.'),
+  minRows: (count) => `Please add at least ${count}.`,
+  maxRows: (count) => `At most ${count}.`,
+  minChoices: (count) => `Please choose at least ${count}.`,
+  maxChoices: (count) => `Please choose at most ${count}.`,
+  earliest: (date) => `Please choose ${date} or later.`,
+  latest: (date) => `Please choose ${date} or earlier.`,
+};
+
+/** More rows than anyone fills in on a phone. Protects a server from made-up answers. */
+const MOST_ROWS = 1000;
+
+export const optionsOf = (field: Field) => (field.type === 'choice' || field.type === 'choices' ? field.options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option)) : []);
+
+const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+const URL = /^https?:\/\/[^\s/.?#]+\.[^\s]+$/i;
+const PHONE = /^\+?[\d\s()./-]{5,30}$/;
+
+const isValue = (value: unknown) => typeof value === 'string' || typeof value === 'number';
+const fits = (field: Field, value: unknown): boolean => {
+  switch (field.type) {
+    case 'number': case 'rating': case 'slider': return Number.isFinite(value);
+    case 'yesno': return typeof value === 'boolean';
+    case 'choice': return isValue(value);
+    case 'choices': return Array.isArray(value) && value.every(isValue) && new Set(value).size === value.length;
+    case 'date': return typeof value === 'string' && !!parseDay(value);
+    case 'time': return typeof value === 'string' && value.length === 5 && !!parseTime(value);
+    case 'text': return typeof value === 'string';
+    default: return Array.isArray(value);
+  }
+};
+
+/** What can still be used of an answer that was given to another version of the form. */
+function rescue(field: Field, value: unknown): unknown {
+  if (field.type === 'choices' && Array.isArray(value)) {
+    const known = optionsOf(field).map((option) => option.value);
+    const left = [...new Set(value)].filter((one) => known.includes(one));
+    return left.length ? left : undefined;
+  }
+  if (!fits(field, value)) return undefined;
+  return field.type === 'choice' && !optionsOf(field).some((option) => option.value === value) ? undefined : value;
+}
+
+/** Shown, but never answered. */
+export const isStill = ({ type }: Field) => type === 'note' || type === 'picture';
+
+function complain(field: Field, value: unknown, scope: Scope, labels: CheckLabels, now: () => Day): string | null {
+  if (field.type === 'text') {
+    const text = value as string;
+    if (field.minLength !== undefined && text.length < field.minLength) return labels.minLength(field.minLength);
+    if (field.maxLength !== undefined && text.length > field.maxLength) return labels.maxLength(field.maxLength);
+    // Long texts are not looked at: no address has so many characters.
+    const shape = field.format && { email: EMAIL, url: URL, phone: PHONE }[field.format];
+    if (shape && (text.length > 2000 || !shape.test(text.trim()))) return labels[field.format!];
+  } else if (field.type === 'number') {
+    const number = value as number;
+    if (field.min !== undefined && number < field.min) return labels.min(field.min);
+    if (field.max !== undefined && number > field.max) return labels.max(field.max);
+    if (field.decimals !== undefined && Number(number.toFixed(field.decimals)) !== number) return labels.decimals(field.decimals);
+  } else if (field.type === 'choice') {
+    if (!optionsOf(field).some((option) => option.value === value)) return labels.choice;
+  } else if (field.type === 'choices') {
+    const chosen = value as Array<string | number>;
+    const known = optionsOf(field).map((option) => option.value);
+    if (!chosen.every((one) => known.includes(one))) return labels.choice;
+    if (field.minChoices !== undefined && chosen.length < field.minChoices) return labels.minChoices(field.minChoices);
+    if (field.maxChoices !== undefined && chosen.length > field.maxChoices) return labels.maxChoices(field.maxChoices);
+  } else if (field.type === 'date' || field.type === 'time') {
+    const [min, max] = [field.min, field.max].map((bound) => (bound === undefined || field.type === 'time' ? bound?.slice(0, 5) : dayFor(bound, now())));
+    if (min && (value as string) < min) return labels.earliest(min);
+    if (max && (value as string) > max) return labels.latest(max);
+  } else if (field.type === 'rating' || field.type === 'slider') {
+    const number = value as number;
+    const [min, max] = field.type === 'rating' ? [field.min ?? 1, field.max ?? 5] : [field.min, field.max];
+    if (number < min) return labels.min(min);
+    if (number > max) return labels.max(max);
+    if (field.type === 'rating' && !Number.isInteger(number)) return labels.decimals(0);
+    const steps = field.type === 'slider' ? (number - min) / (field.step ?? 1) : 0;
+    // The upper end can always be reached, also between two steps.
+    if (number !== max && Math.abs(steps - Math.round(steps)) > 1e-6) return labels.type;
+  } else if (field.type === 'list') {
+    const count = (value as unknown[]).length;
+    if (field.minRows !== undefined && count < field.minRows) return labels.minRows(field.minRows);
+    if (field.maxRows !== undefined && count > field.maxRows) return labels.maxRows(field.maxRows);
+  }
+  if ('checks' in field) for (const { if: condition, say } of field.checks ?? []) if (holds(condition, scope)) return say;
+  return null;
+}
+
+interface Row { key: string; group: Group }
+/** The fields of the form, or of one row. */
+interface Group { fields: Map<string, Node>; scope: Scope }
+
+interface Node {
+  id: string;
+  field: Field;
+  scope: Scope;
+  raw: Cell<unknown>;
+  /** What was typed cannot be read, for instance letters in a number. */
+  unreadable: Cell<string | null>;
+  typed: Cell<string | undefined>;
+  touched: Cell<boolean>;
+  /** An error from the app or its server. Goes when the answer changes. */
+  told: Cell<string | null>;
+  rows: Cell<Row[]>;
+  visible: Memo<boolean>;
+  value: Memo<unknown>;
+  message: Memo<string | null>;
+  state: Memo<FieldState>;
+}
+
+export interface PageState { title?: string; visible: boolean; ids: string[] }
+
+export interface FormEngine {
+  readonly form: FormDefinition;
+  pages(): PageState[];
+  /** The fields of a row, in order. */
+  fieldsOf(listId: string, rowKey: string): string[];
+  state(id: string): FieldState;
+  /** `undefined` takes the answer away. With `unreadable`, the text is an error that is shown in its place. */
+  set(id: string, value: unknown, unreadable?: string, typed?: string): void;
+  /** Someone has left the field: from now on its error is shown. */
+  leave(id: string): void;
+  addRow(listId: string): string | null;
+  removeRow(listId: string, rowKey: string): void;
+  /** What is to be sent: without the hidden fields. */
+  answers(): Answers;
+  /** All that was entered, also in fields that are hidden now. Give it to `createForm` as `answers` to go on later. */
+  draft(): Answers;
+  /** Shows and returns all errors, in the order of the form, or only those of one page. */
+  check(page?: number): FieldError[];
+  /** The same without showing them. */
+  errors(page?: number): FieldError[];
+  /** The page a field is on, also one inside a list. */
+  pageOf(id: string): number;
+  /** Errors from a server: `{ plate: 'Unknown', 'parts[0].count': 'Too many' }`. Returns those that fit no field. */
+  tell(errors: Record<string, string>): string[];
+  /** Called when the state of this field is another one. */
+  watch(id: string, run: () => void): () => void;
+  watchPages(run: () => void): () => void;
+  /** Called after every change of an answer. */
+  watchAnswers(run: () => void): () => void;
+  batch(work: () => void): void;
+}
+
+export interface EngineOptions {
+  answers?: Answers;
+  labels?: Partial<CheckLabels>;
+  /** Leaves out given answers that no longer fit the form, such as an option that is gone. For drafts, not for a server. */
+  tolerant?: boolean;
+  /** `YYYY-MM-DD`, for `min` and `max` such as `today`. Default: the day where this runs. */
+  today?: string;
+}
+
+const sameState = (a: FieldState, b: FieldState) =>
+  a.value === b.value && a.visible === b.visible && a.required === b.required && a.readOnly === b.readOnly && a.error === b.error && a.typed === b.typed &&
+  (a.rows === b.rows || (!!a.rows && !!b.rows && a.rows.length === b.rows.length && a.rows.every((key, index) => key === b.rows![index])));
+
+/** Everything a form does, without a screen. Throws a `FormError` if the form is not right. */
+export function createForm(definition: FormDefinition, { answers, labels: changed, tolerant = false, today: day }: EngineOptions = {}): FormEngine {
+  const form = readForm(definition);
+  const labels = { ...defaultLabels, ...changed };
+  const nodes = new Map<string, Node>();
+  const given = parseDay(day);
+  const now = () => given ?? today();
+  const revision = new Cell(0);
+  let rowKeys = 0;
+
+  const makeGroup = (fields: Field[], before: string, shown: (field: Field) => () => boolean, outer?: Scope, given?: Record<string, unknown>): Group => {
+    const own_ = new Map<string, Node>();
+    const scope: Scope = {
+      read: (name) => (own_.has(name) ? own_.get(name)!.value.get() : outer?.read(name)),
+      rows: (name) => {
+        const node = own_.get(name);
+        return node ? (node.visible.get() ? node.rows.get().map((row) => row.group.scope) : []) : outer?.rows(name) ?? [];
+      },
+    };
+    for (const field of fields) {
+      const node = makeNode(field, before + field.name, scope, shown(field));
+      own_.set(field.name, node);
+      nodes.set(node.id, node);
+      load(node, given ? (own(given, field.name) ? given[field.name] : undefined) : 'default' in field ? field.default : undefined, !given);
+    }
+    return { fields: own_, scope };
+  };
+
+  const makeNode = (field: Field, id: string, scope: Scope, shown: () => boolean): Node => {
+    const yes = (rule: unknown) => (typeof rule === 'object' ? holds(rule as never, scope) : !!rule);
+    const raw = new Cell<unknown>(undefined);
+    const unreadable = new Cell<string | null>(null);
+    const typed = new Cell<string | undefined>(undefined);
+    const touched = new Cell(false);
+    const told = new Cell<string | null>(null);
+    const rows = new Cell<Row[]>([]);
+    const visible = new Memo(() => shown() && (!field.showIf || holds(field.showIf, scope)));
+    const value = new Memo<unknown>(() => (!visible.get() ? undefined : field.type === 'result' ? calculate(field.value, scope) : field.type === 'list' ? rows.get() : raw.get()));
+    const required = new Memo(() => 'required' in field && yes(field.required));
+    const message = new Memo<string | null>(() => {
+      if (!visible.get() || field.type === 'result' || isStill(field)) return null;
+      const bad = unreadable.get();
+      if (bad) return bad;
+      const answer = value.get();
+      if (!isAnswered(answer)) return required.get() ? labels.required : field.type === 'list' && field.minRows ? labels.minRows(field.minRows) : null;
+      return fits(field, answer) ? complain(field, answer, scope, labels, now) : labels.type;
+    });
+    const state = new Memo<FieldState>(() => ({
+      id, field,
+      // A hidden field keeps what was typed, for when it is shown again.
+      value: field.type === 'result' ? value.get() : field.type === 'list' ? undefined : raw.get(),
+      visible: visible.get(),
+      required: required.get(),
+      readOnly: 'readOnly' in field && yes(field.readOnly),
+      error: told.get() ?? (touched.get() ? message.get() : null),
+      typed: typed.get(),
+      ...(field.type === 'list' && { rows: rows.get().map((row) => row.key) }),
+    }), sameState);
+    return { id, field, scope, raw, unreadable, typed, touched, told, rows, visible, value, message, state };
+  };
+
+  const makeRow = (node: Node, given?: Record<string, unknown>): Row => {
+    const key = String(++rowKeys);
+    const visible = () => node.visible.get();
+    return { key, group: makeGroup((node.field as ListField).fields, `${node.id}/${key}/`, () => visible, node.scope, given) };
+  };
+
+  function load(node: Node, value: unknown, fresh: boolean) {
+    const { field } = node;
+    if (field.type === 'result' || isStill(field)) return;
+    if (field.type === 'list') { if (tolerant && !(Array.isArray(value) && value.every(isObject))) { value = undefined; fresh = true; } }
+    else {
+      const known = value === null || value === undefined ? undefined : fresh && field.type === 'date' ? dayFor(value as string, now()) : value;
+      return node.raw.set(tolerant && known !== undefined ? rescue(field, known) : known);
+    }
+    if (value !== undefined && value !== null && !Array.isArray(value)) return node.unreadable.set(labels.type);
+    const given = (value as unknown[] | undefined) ?? [];
+    if (given.length > MOST_ROWS) node.unreadable.set(labels.maxRows(MOST_ROWS));
+    else if (!given.every(isObject)) node.unreadable.set(labels.type);
+    const rows = given.slice(0, MOST_ROWS).map((row) => makeRow(node, isObject(row) ? row : {}));
+    // A new form starts with the rows that are needed.
+    if (fresh) for (let count = rows.length; count < Math.min(field.minRows ?? 0, MOST_ROWS); count++) rows.push(makeRow(node));
+    node.rows.set(rows);
+  }
+
+  const pageShown = form.pages.map((page) => new Memo(() => !page.showIf || holds(page.showIf, top.scope)));
+  const pageOf = new Map<Field, number>();
+  form.pages.forEach((page, index) => page.fields.forEach((field) => pageOf.set(field, index)));
+  const top: Group = { fields: new Map(), scope: undefined as never };
+  Object.assign(top, makeGroup(form.pages.flatMap((page) => page.fields), '', (field) => () => pageShown[pageOf.get(field)!].get(), undefined, answers as Record<string, unknown> | undefined));
+  const pages = form.pages.map((page) => page.fields.map((field) => field.name));
+  const pageState = new Memo(() => pageShown.map((shown) => shown.get()).join());
+
+  const nodeOf = (id: string) => {
+    const node = nodes.get(id);
+    if (!node) throw new Error(`There is no field "${id}" in this form.`);
+    return node;
+  };
+  const drop = (group: Group) => {
+    for (const node of group.fields.values()) {
+      node.rows.get().forEach((row) => drop(row.group));
+      for (const memo of [node.state, node.message, node.value, node.visible]) memo.drop();
+      nodes.delete(node.id);
+    }
+  };
+  let revisions = 0;
+  const edit = (work: () => void) => batch(() => {
+    work();
+    revision.set(++revisions);
+  });
+
+  const collect = (group: Group): Answers => {
+    const found: Answers = {};
+    for (const [name, node] of group.fields) {
+      if (!node.visible.peek()) continue;
+      const value = node.value.peek();
+      if (isAnswered(value)) found[name] = node.field.type === 'list' ? node.rows.get().map((row) => collect(row.group)) : (value as string);
+    }
+    return found;
+  };
+  const keep = (group: Group): Answers => {
+    const found: Answers = {};
+    for (const [name, node] of group.fields) {
+      if (node.field.type === 'list') found[name] = node.rows.get().map((row) => keep(row.group));
+      else if (isAnswered(node.raw.get())) found[name] = node.raw.get() as string;
+    }
+    return found;
+  };
+  const onPage = (page: number | undefined): Group => (page === undefined ? top : { scope: top.scope, fields: new Map(pages[page].map((name) => [name, top.fields.get(name)!])) });
+  const errorsOf = (group: Group, before = ''): FieldError[] => {
+    const found: FieldError[] = [];
+    for (const [name, node] of group.fields) {
+      if (!node.visible.peek()) continue;
+      const message = node.told.get() ?? node.message.peek();
+      if (message) found.push({ at: before + name, id: node.id, message });
+      node.rows.get().forEach((row, index) => found.push(...errorsOf(row.group, `${before}${name}[${index}].`)));
+    }
+    return found;
+  };
+  /** Not the hidden ones: a field that appears later is not wrong before anyone has seen it. */
+  const eachShown = (group: Group, run: (node: Node) => void) => {
+    for (const node of group.fields.values()) {
+      if (!node.visible.peek()) continue;
+      run(node);
+      node.rows.get().forEach((row) => eachShown(row.group, run));
+    }
+  };
+  const answerWatch = new Memo(() => revision.get());
+
+  return {
+    form,
+    pages: () => pages.map((ids, index) => ({ title: form.pages[index].title, visible: pageShown[index].peek(), ids })),
+    fieldsOf: (listId, rowKey) => {
+      const row = nodeOf(listId).rows.get().find(({ key }) => key === rowKey);
+      return row ? [...row.group.fields.values()].map((node) => node.id) : [];
+    },
+    state: (id) => nodeOf(id).state.peek(),
+    set: (id, value, unreadable, typed) => {
+      const node = nodeOf(id);
+      if (node.field.type === 'list' || node.field.type === 'result' || isStill(node.field)) throw new Error(`"${id}" cannot be set.`);
+      edit(() => {
+        node.raw.set(value === null || value === '' ? undefined : value);
+        node.unreadable.set(unreadable ?? null);
+        node.typed.set(typed);
+        node.told.set(null);
+      });
+    },
+    leave: (id) => nodes.get(id)?.touched.set(true),
+    addRow: (listId) => {
+      const node = nodeOf(listId);
+      const { field } = node;
+      if (field.type !== 'list') throw new Error(`"${listId}" is not a list.`);
+      if (node.rows.get().length >= Math.min(field.maxRows ?? MOST_ROWS, MOST_ROWS)) return null;
+      const row = makeRow(node);
+      edit(() => {
+        node.rows.set([...node.rows.get(), row]);
+        node.told.set(null);
+      });
+      return row.key;
+    },
+    removeRow: (listId, rowKey) => {
+      const node = nodeOf(listId);
+      const row = node.rows.get().find(({ key }) => key === rowKey);
+      if (!row) return;
+      edit(() => {
+        node.rows.set(node.rows.get().filter((one) => one !== row));
+        node.told.set(null);
+      });
+      drop(row.group);
+    },
+    answers: () => collect(top),
+    draft: () => keep(top),
+    pageOf: (id) => pageOf.get(top.fields.get(id.split('/')[0])!.field)!,
+    errors: (page) => errorsOf(onPage(page)),
+    check: (page) => {
+      batch(() => eachShown(onPage(page), (node) => node.touched.set(true)));
+      return errorsOf(onPage(page));
+    },
+    tell: (errors) => {
+      const places = new Map<string, Node>();
+      const walk = (group: Group, before: string) => {
+        for (const [name, node] of group.fields) {
+          places.set(before + name, node);
+          node.rows.get().forEach((row, index) => walk(row.group, `${before}${name}[${index}].`));
+        }
+      };
+      walk(top, '');
+      const lost: string[] = [];
+      batch(() => {
+        for (const [at, message] of Object.entries(errors)) {
+          const node = places.get(at);
+          if (node) node.told.set(message);
+          else lost.push(at);
+        }
+      });
+      return lost;
+    },
+    watch: (id, run) => nodes.get(id)?.state.watch(run) ?? (() => {}),
+    watchPages: (run) => pageState.watch(run),
+    watchAnswers: (run) => answerWatch.watch(run),
+    batch: (work) => void batch(work),
+  };
+}
+
+/**
+ * For a server: checks answers from outside against the form. Names that are not in the form, and fields that are hidden
+ * with these answers, are left out. Results are calculated again.
+ */
+export function checkAnswers(form: FormDefinition, answers: unknown, options: { labels?: Partial<CheckLabels>; today?: string } = {}): { answers: Answers; errors: FieldError[] } {
+  if (!isObject(answers)) return { answers: {}, errors: [{ at: '', id: '', message: (options.labels?.type ?? defaultLabels.type) }] };
+  const engine = createForm(form, { answers: answers as Answers, labels: options.labels, today: options.today });
+  return { answers: engine.answers(), errors: engine.errors() };
+}

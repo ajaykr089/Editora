@@ -9,20 +9,20 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 
 ## React Native
 
-Editora is now in React Native and Expo, with thirteen packages: an [editor](./react-native/editor.md), a
+Editora is now in React Native and Expo, with sixteen packages: an [editor](./react-native/editor.md), a
 [viewer](./react-native/viewer.md) that needs no WebView, [AI review](./react-native/ai-review.md),
 [PDF, Word and Markdown files](./react-native/documents.md), a [UI kit](./react-native/ui.md) and
 [504 icons](./react-native/icons.md). Start with the [overview](./react-native/overview.md), or
 [build a notes app](./react-native/build-a-notes-app.md).
 
-Seven of them are new. Three are made for chats and for phones that lose their connection:
+Ten of them are new. Three are made for chats and for phones that lose their connection:
 
 - [`@editora/react-native-markdown`](./react-native/markdown.md) shows an AI answer as native text while it is being written.
 - [`@editora/react-native-composer`](./react-native/composer.md) is the message box: mentions, commands, files, voice notes
   and a stop button.
 - [`@editora/react-native-drafts`](./react-native/drafts.md) keeps drafts, and sends messages and uploads when it can.
 
-The other six are for the rest of the app:
+The other seven are for the rest of the app:
 
 - [`@editora/react-native-sortable`](./react-native/sortable.md) has lists, grids, tags and boards that people put in order by
   hand, also with a screen reader.
@@ -34,6 +34,8 @@ The other six are for the rest of the app:
   and totals. People edit cells like in a spreadsheet, and share the table as CSV or Excel.
 - [`@editora/react-native-workflow`](./react-native/workflow.md) is the workflow builder for a finger, for the same workflows as
   on the web, and shows how each run went.
+- [`@editora/react-native-forms`](./react-native/forms.md) shows forms that your server describes in JSON, with conditions,
+  repeated parts, pages and drafts, and checks the answers again on the server.
 - [`@editora/react-native-signature`](./react-native/signature.md) lets people sign and draw, and makes PNG and SVG files of it.
 
 In `@editora/react-native` **0.2**, tables can be resized by hand and have a toolbar of their own.
