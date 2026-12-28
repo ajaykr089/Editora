@@ -1,0 +1,52 @@
+{
+  "name": "@editora/react-native-forms",
+  "version": "0.0.0",
+  "description": "Forms described in JSON as native screens for React Native and Expo, with conditions, repeated parts and the same checks on the server.",
+  "keywords": ["react-native-forms", "react-native-form", "json-forms", "json-form", "dynamic-forms", "form-builder", "form-renderer", "survey", "questionnaire", "inspection", "checklist", "multi-step-form", "conditional-logic", "form-validation", "offline-forms", "surveyjs", "react-native", "expo", "ios", "android", "typescript", "editora"],
+  "author": "Ajay Kumar <ajaykr089@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/react-native-forms#readme",
+  "bugs": { "url": "https://github.com/ajaykr089/Editora/issues" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ajaykr089/Editora.git",
+    "directory": "packages/react-native-forms"
+  },
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "react-native": "./dist/cjs/index.js",
+      "module": "./dist/esm/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./engine": {
+      "types": "./dist/types/engine.d.ts",
+      "react-native": "./dist/cjs/engine.js",
+      "module": "./dist/esm/engine.js",
+      "default": "./dist/cjs/engine.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": { "*": { "engine": ["dist/types/engine.d.ts"] } },
+  "publishConfig": { "access": "public" },
+  "sideEffects": false,
+  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "rm -rf dist",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test __tests__/*.test.cjs"
+  },
+  "peerDependencies": { "react": ">=18", "react-native": ">=0.76" },
+  "peerDependenciesMeta": { "react-native": { "optional": true } },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "jsdom": "^22.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.0.0"
+  }
+}

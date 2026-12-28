@@ -2,8 +2,8 @@
 title: Editora for React Native
 sidebar_label: Overview
 sidebar_position: 1
-description: "Fifteen free packages for React Native and Expo: rich text, AI chats, offline sending, Word and PDF files, drag and drop, charts, data grids, workflows, signatures, and a UI kit."
-keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, drag and drop, charts, data grid, workflow, signature, ui kit, icons, ai]
+description: "Sixteen free packages for React Native and Expo: rich text, AI chats, offline sending, Word and PDF files, drag and drop, charts, data grids, workflows, forms, signatures, and a UI kit."
+keywords: [react native, expo, rich text, html, markdown, chat, offline, pdf, docx, drag and drop, charts, data grid, workflow, forms, signature, ui kit, icons, ai]
 ---
 
 # Editora for React Native
@@ -27,6 +27,7 @@ Fifteen packages for apps with text in them. Each works by itself, in Expo and i
 | [`react-native-charts`](./charts.md) | Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines | `react-native-svg` |
 | [`react-native-data-grid`](./data-grid.md) | Tables with thousands of rows: sort, filters, groups, editing, and CSV and Excel files | Nothing |
 | [`react-native-workflow`](./workflow.md) | Workflows people build and follow by hand: steps, lines, settings and runs | `react-native-svg`, for the icons |
+| [`react-native-forms`](./forms.md) | Forms described in JSON: conditions, repeated parts, pages, drafts, and the same checks on a server | Nothing |
 | [`react-native-signature`](./signature.md) | Signatures and drawing, with PNG and SVG export | `react-native-svg` |
 | [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
 
@@ -47,6 +48,7 @@ Two packages use a WebView: the editor for the text you type in, and the documen
 - **“Show our numbers.”** [Charts](./charts.md), or the [data grid](./data-grid.md) for the rows behind them.
 - **“People should correct a table on the phone.”** The [data grid](./data-grid.md).
 - **“Customers should set up their own automations.”** The [workflow builder](./workflow.md).
+- **“Our forms change often, without a new version of the app.”** [Forms](./forms.md).
 - **“The driver needs a signature.”** [Signature](./signature.md).
 
 The editor, viewer, AI review and documents packages read and write HTML. That is what the Editora editor saves on the web, so a text can be
@@ -58,7 +60,7 @@ For everything, in an Expo app:
 
 ```bash
 npx expo install react-native-webview react-native-svg react-native-safe-area-context expo-file-system expo-sharing expo-sqlite
-npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts @editora/react-native-sortable @editora/react-native-charts @editora/react-native-data-grid @editora/react-native-workflow @editora/react-native-signature @editora/react-native-document-preview
+npm install @editora/react-native @editora/react-native-viewer @editora/react-native-ai-review @editora/react-native-documents @editora/react-native-ui @editora/react-native-icons @editora/react-native-markdown @editora/react-native-composer @editora/react-native-drafts @editora/react-native-sortable @editora/react-native-charts @editora/react-native-data-grid @editora/react-native-workflow @editora/react-native-signature @editora/react-native-forms @editora/react-native-document-preview
 ```
 
 Take only the packages you need. The Markdown package uses the viewer, and the document preview uses the viewer, Markdown and documents. npm installs them with it.
