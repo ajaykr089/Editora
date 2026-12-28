@@ -12,7 +12,6 @@ import { deflate } from './compress.js';
 import { EmbeddedFace, loadFont, toUnicode, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
-import type { Brotli } from './woff.js';
 import { SYMBOL } from './symbol.js';
 import { Shaper, type Cluster, type ShaperSource } from './shape.js';
 
@@ -81,11 +80,6 @@ export interface FontOptions {
    * it: `() => import('harfbuzzjs')`. Loaded only when the document has such text.
    */
   shaper?: ShaperSource;
-  /**
-   * Unpacks Brotli, for WOFF2 fonts in browsers whose DecompressionStream cannot: `(data) => decompress(data)` from a
-   * package such as `brotli`. Not needed in Node, nor for the other formats.
-   */
-  brotli?: Brotli;
 }
 
 type MaybePromise<T> = T | Promise<T>;
@@ -112,7 +106,7 @@ async function unpacked(options: FontOptions): Promise<FontOptions> {
   const font = async (source: FontSource): Promise<FontSource> => {
     const data = source instanceof Uint8Array || source instanceof ArrayBuffer ? source : source.data;
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-    return isWebFont(bytes) ? (await import('./woff.js')).unpackFont(bytes, options.brotli) : source;
+    return isWebFont(bytes) ? (await import('./woff.js')).unpackFont(bytes) : source;
   };
   const family = async (files: FontFamilyFiles): Promise<FontFamilyFiles> => {
     const out = { ...files };
@@ -144,7 +138,7 @@ export async function withLoadedFonts(texts: Iterable<string>, body: StandardFam
   const scripts = new Set(chars.map((char) => SCRIPT_TESTS.find(([, test]) => test.test(char))?.[0] ?? 'Other'));
   const loaded = await options.load({ scripts: Array.from(scripts), text: chars.join('') });
   if (!loaded) return options;
-  const { fallback } = await unpacked({ brotli: options.brotli, fallback: Array.isArray(loaded) ? loaded : [loaded] });
+  const { fallback } = await unpacked({ fallback: Array.isArray(loaded) ? loaded : [loaded] });
   return { ...options, fallback: [...(options.fallback ?? []), ...fallback!] };
 }
 

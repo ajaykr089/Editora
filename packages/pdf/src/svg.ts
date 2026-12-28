@@ -1,356 +1,70 @@
 /**
  * SVG images, drawn as the vectors they are: sharp at any size, small, and with text that can be selected. Shapes,
- * paths, groups, `use`, transforms, gradients, clipping, markers, text and the usual CSS are drawn; what is not
- * (filters, masks, patterns, HTML inside the drawing) is reported, so the caller can draw the image as pixels instead.
+ * paths, groups, `use`, transforms, gradients, patterns, clipping, masks, markers, text (along paths too), HTML labels,
+ * blurs, shadows, blending and the usual CSS are drawn. What is not (filters made of noise or light, HTML tables) is
+ * reported, so the caller can draw the image as pixels instead.
  */
 
 import type { FontSet } from './fonts.js';
 import { fromBase64, readImage, type PdfImage } from './image.js';
-import type { Canvas } from './render.js';
-import { name, num, type PdfDict, type PdfFile, type Ref } from './serialize.js';
+import type { Canvas, Form } from './render.js';
+import { name, num, type PdfDict } from './serialize.js';
 import { StructElem } from './structure.js';
-import { breakLines, directItems, pushText, type Item, type RGB, type RunStyle } from './text.js';
+import { applyFilter, applyFunctions, BLEND_MODES, canFilter, Layers, reachOf } from './svg-filter.js';
+import { Html, isPlainHtml } from './svg-html.js';
+import {
+  back, bounds, clamp, cm, declarations, ellipse, grown, hrefOf, IDENTITY, INHERITED, joined, length, matches, moved, multiply, numbers, parseColor, parseCss, parsePath, parseTransform, PROPERTIES,
+  reference, viewport, walker, write, type Box, type Command, type Matrix, type Rule, type Style,
+} from './svg-parse.js';
+import { breakLines, directItems, pushText, type Item, type Line, type RGB, type RunStyle } from './text.js';
 import { isElement, parseXml, textOf, type XmlElement } from './xml.js';
 import { firstDirection } from './bidi.js';
 
+export { parsePath };
+/** Finds a picture inside the drawing. */
+export type FindPicture = (src: string) => Promise<PdfImage | undefined>;
+
 export interface SvgImage extends PdfImage {
-  /** Features of the drawing that are left out here: `filter`, `mask`. */
+  /** Features of the drawing that are left out here: `filter`, `foreignObject`, `image`. */
   unsupported: string[];
 }
-
-type Matrix = [number, number, number, number, number, number];
-type Style = Record<string, string>;
-type Box = [number, number, number, number];
-type Command = [string, ...number[]];
 
 /** More elements than any drawing needs: a few lines of nested `use` can ask for billions. */
 const MOST_ELEMENTS = 100_000;
 const DEEPEST = 64;
-
-const COLORS: Record<string, string> = Object.fromEntries('aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32'.split(' ').map((entry) => entry.split(':')));
-
-const INHERITED = new Set([
-  'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-opacity', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset',
-  'color', 'visibility', 'clip-rule', 'marker-start', 'marker-mid', 'marker-end',
-  'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'letter-spacing',
-]);
-const OWN = ['opacity', 'clip-path', 'display', 'stop-color', 'stop-opacity', 'filter', 'mask', 'transform', 'alignment-baseline', 'baseline-shift', 'overflow'];
-const PROPERTIES = [...INHERITED, ...OWN];
+/** Tiles of a pattern; of one inside a pattern, a hundredth. */
+const MOST_TILES = 100_000;
 /** Elements that draw nothing where they stand. */
 const SILENT = new Set(['defs', 'style', 'title', 'desc', 'metadata', 'symbol', 'clipPath', 'mask', 'marker', 'pattern', 'filter', 'linearGradient', 'radialGradient', 'script', 'animate', 'animateTransform', 'animateMotion', 'set', 'view', 'cursor', 'font', 'font-face']);
-
-// ---- numbers, colours, transforms ---------------------------------------------------
-
-const NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
-const numbers = (value: string | undefined): number[] => (value?.match(NUMBER) ?? []).map(Number);
-
-const UNITS: Record<string, number> = { px: 1, pt: 4 / 3, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, q: 96 / 101.6 };
-
-/** A length in user units. Percentages are of `whole`. */
-function length(value: string | undefined, whole: number, size = 16): number | undefined {
-  const match = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([a-z%]*)\s*$/i.exec(value ?? '');
-  if (!match) return undefined;
-  const amount = Number(match[1]);
-  const unit = match[2].toLowerCase();
-  if (unit === '%') return (amount / 100) * whole;
-  if (unit === 'em' || unit === 'rem') return amount * (unit === 'em' ? size : 16);
-  if (unit === 'ex') return amount * size * 0.5;
-  return amount * (UNITS[unit] ?? 1);
-}
-
-const clamp = (value: number) => Math.max(0, Math.min(1, value));
-
-/** Any CSS colour as red, green, blue and opacity. */
-function parseColor(value: string, current: string): [RGB, number] | undefined {
-  const text = value.trim().toLowerCase();
-  if (text === 'currentcolor') return current === 'currentcolor' ? undefined : parseColor(current, 'currentcolor');
-  if (text === 'transparent') return [[0, 0, 0], 0];
-  const hex = COLORS[text] ?? /^#([\da-f]{3,8})$/.exec(text)?.[1];
-  if (hex) {
-    const full = hex.length < 6 ? hex.replace(/./g, '$&$&') : hex;
-    const parts = full.match(/../g)!.map((part) => parseInt(part, 16) / 255);
-    return parts.length < 3 ? undefined : [[parts[0], parts[1], parts[2]], parts[3] ?? 1];
-  }
-  const call = /^(rgb|hsl)a?\(([^)]*)\)$/.exec(text);
-  if (!call) return undefined;
-  const parts: string[] = call[2].match(/[-+]?[\d.]+(?:e-?\d+)?%?/g) ?? [];
-  if (parts.length < 3) return undefined;
-  const share = (part: string, whole: number) => (part.endsWith('%') ? parseFloat(part) / 100 : parseFloat(part) / whole);
-  const alpha = parts[3] === undefined ? 1 : clamp(share(parts[3], 1));
-  if (call[1] === 'rgb') return [parts.slice(0, 3).map((part) => clamp(share(part, 255))) as RGB, alpha];
-  const hue = (((parseFloat(parts[0]) % 360) + 360) % 360) / 30;
-  const [saturation, light] = [clamp(parseFloat(parts[1]) / 100), clamp(parseFloat(parts[2]) / 100)];
-  const channel = (offset: number) => {
-    const at = (offset + hue) % 12;
-    return light - saturation * Math.min(light, 1 - light) * Math.max(-1, Math.min(at - 3, 9 - at, 1));
-  };
-  return [[channel(0), channel(8), channel(4)], alpha];
-}
-
-const multiply = (m: Matrix, n: Matrix): Matrix => [
-  m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
-  m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
-  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
-];
-const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
-
-function parseTransform(value: string | undefined): Matrix {
-  let out = IDENTITY;
-  for (const [, kind, list] of (value ?? '').matchAll(/(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/gi)) {
-    const [a = 0, b, c, d, e, f] = numbers(list);
-    const turn = (a * Math.PI) / 180;
-    const next: Record<string, () => Matrix> = {
-      matrix: () => [a, b ?? 0, c ?? 0, d ?? 1, e ?? 0, f ?? 0],
-      translate: () => [1, 0, 0, 1, a, b ?? 0],
-      scale: () => [a, 0, 0, b ?? a, 0, 0],
-      rotate: () => {
-        const turned: Matrix = [Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), 0, 0];
-        return b === undefined ? turned : multiply(multiply([1, 0, 0, 1, b, c ?? 0], turned), [1, 0, 0, 1, -b, -(c ?? 0)]);
-      },
-      skewx: () => [1, 0, Math.tan(turn), 1, 0, 0],
-      skewy: () => [1, Math.tan(turn), 0, 1, 0, 0],
-    };
-    out = multiply(out, next[kind.toLowerCase()]());
-  }
-  return out;
-}
-
-// PDF writes numbers with three decimals here, too few for the scale of small matrices.
-const fine = (value: number) => String(Number(value.toFixed(6)) || 0);
-const cm = (matrix: Matrix) => `${matrix.map(fine).join(' ')} cm`;
-
-// ---- outlines -----------------------------------------------------------------------
-
-/** Path data as absolute moves, lines, curves and closes. */
-export function parsePath(data: string): Command[] {
-  const out: Command[] = [];
-  let [x, y, startX, startY] = [0, 0, 0, 0];
-  // The second control point of the last curve, which S and T mirror.
-  let mirror: [string, number, number] | undefined;
-  for (const [, letter, list] of data.matchAll(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/gi)) {
-    const kind = letter.toUpperCase();
-    const relative = letter !== kind;
-    if (kind === 'Z') {
-      out.push(['h']);
-      [x, y] = [startX, startY];
-      mirror = undefined;
-      continue;
-    }
-    // The two flags of an arc are one digit each and need no space after them.
-    const values = kind === 'A' ? arcNumbers(list) : numbers(list);
-    const size = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[kind]!;
-    for (let at = 0; at + size <= values.length; at += size) {
-      const v = values.slice(at, at + size);
-      const [dx, dy] = relative ? [x, y] : [0, 0];
-      const curve = (x1: number, y1: number, x2: number, y2: number, toX: number, toY: number) => {
-        out.push(['c', x1, y1, x2, y2, toX, toY]);
-        [x, y] = [toX, toY];
-      };
-      const quadratic = (cx: number, cy: number, toX: number, toY: number) => {
-        curve(x + (cx - x) * (2 / 3), y + (cy - y) * (2 / 3), toX + (cx - toX) * (2 / 3), toY + (cy - toY) * (2 / 3), toX, toY);
-        mirror = ['Q', cx, cy];
-      };
-      const reflected = (of: string): [number, number] => (mirror?.[0] === of ? [2 * x - mirror[1], 2 * y - mirror[2]] : [x, y]);
-      if (kind === 'M' || kind === 'L') {
-        [x, y] = [v[0] + dx, v[1] + dy];
-        // More points after a move are lines.
-        if (kind === 'M' && at === 0) [startX, startY] = [x, y];
-        out.push([kind === 'M' && at === 0 ? 'm' : 'l', x, y]);
-      } else if (kind === 'H' || kind === 'V') {
-        if (kind === 'H') x = v[0] + dx;
-        else y = v[0] + dy;
-        out.push(['l', x, y]);
-      } else if (kind === 'C') {
-        curve(v[0] + dx, v[1] + dy, v[2] + dx, v[3] + dy, v[4] + dx, v[5] + dy);
-        mirror = ['C', v[2] + dx, v[3] + dy];
-      } else if (kind === 'S') {
-        const [cx, cy] = reflected('C');
-        curve(cx, cy, v[0] + dx, v[1] + dy, v[2] + dx, v[3] + dy);
-        mirror = ['C', v[0] + dx, v[1] + dy];
-      } else if (kind === 'Q') quadratic(v[0] + dx, v[1] + dy, v[2] + dx, v[3] + dy);
-      else if (kind === 'T') quadratic(...reflected('Q'), v[0] + dx, v[1] + dy);
-      else arc(x, y, v, v[5] + dx, v[6] + dy, curve, (toX, toY) => {
-        out.push(['l', toX, toY]);
-        [x, y] = [toX, toY];
-      });
-      if (!'CSQT'.includes(kind)) mirror = undefined;
-    }
-  }
-  // An outline has to start somewhere.
-  return out[0] && out[0][0] !== 'm' ? [] : out;
-}
-
-function arcNumbers(list: string): number[] {
-  const out: number[] = [];
-  let rest = list;
-  while (rest) {
-    const flag = out.length % 7 === 3 || out.length % 7 === 4;
-    const match = (flag ? /^[\s,]*([01])/ : /^[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)/i).exec(rest);
-    if (!match) break;
-    out.push(Number(match[1]));
-    rest = rest.slice(match[0].length);
-  }
-  return out;
-}
-
-/** An elliptical arc as curves of at most a quarter turn (SVG 1.1, F.6). */
-function arc(x: number, y: number, v: number[], toX: number, toY: number, curve: (...points: [number, number, number, number, number, number]) => void, line: (x: number, y: number) => void): void {
-  let [rx, ry] = [Math.abs(v[0]), Math.abs(v[1])];
-  if (!rx || !ry) return line(toX, toY);
-  if (x === toX && y === toY) return undefined;
-  const turn = (v[2] * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-  const [hx, hy] = [(x - toX) / 2, (y - toY) / 2];
-  const [px, py] = [cos * hx + sin * hy, -sin * hx + cos * hy];
-  const grow = (px * px) / (rx * rx) + (py * py) / (ry * ry);
-  if (grow > 1) [rx, ry] = [rx * Math.sqrt(grow), ry * Math.sqrt(grow)];
-  const below = rx * rx * py * py + ry * ry * px * px;
-  const scale = (v[3] === v[4] ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - below) / below));
-  const [qx, qy] = [(scale * rx * py) / ry, (-scale * ry * px) / rx];
-  const [cx, cy] = [cos * qx - sin * qy + (x + toX) / 2, sin * qx + cos * qy + (y + toY) / 2];
-  const from = Math.atan2((py - qy) / ry, (px - qx) / rx);
-  let sweep = Math.atan2((-py - qy) / ry, (-px - qx) / rx) - from;
-  if (v[4] && sweep < 0) sweep += 2 * Math.PI;
-  if (!v[4] && sweep > 0) sweep -= 2 * Math.PI;
-  const count = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9));
-  const step = sweep / count;
-  const k = (4 / 3) * Math.tan(step / 4);
-  const at = (angle: number, along: number): [number, number] => {
-    const ex = rx * (Math.cos(angle) - along * Math.sin(angle));
-    const ey = ry * (Math.sin(angle) + along * Math.cos(angle));
-    return [cos * ex - sin * ey + cx, sin * ex + cos * ey + cy];
-  };
-  for (let index = 0; index < count; index += 1) {
-    const start = from + index * step;
-    const end = index === count - 1 ? ([toX, toY] as const) : at(start + step, 0);
-    curve(...at(start, k), ...at(start + step, -k), end[0], end[1]);
-  }
-}
-
-function ellipse(cx: number, cy: number, rx: number, ry: number): Command[] {
-  return parsePath(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 1 ${cx + rx} ${cy}A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}Z`);
-}
-
-function bounds(outline: Command[]): Box | undefined {
-  const xs: number[] = [];
-  const ys: number[] = [];
-  let [x, y] = [0, 0];
-  for (const [op, ...v] of outline) {
-    if (op === 'h') continue;
-    if (op === 'c') {
-      // Curves stay inside their control points, but gradients need where they really go.
-      for (let t = 0.1; t < 1; t += 0.1) {
-        const u = 1 - t;
-        const point = (a: number, b: number, c: number, d: number) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
-        xs.push(point(x, v[0], v[2], v[4]));
-        ys.push(point(y, v[1], v[3], v[5]));
-      }
-    }
-    [x, y] = v.slice(-2);
-    xs.push(x);
-    ys.push(y);
-  }
-  if (!xs.length) return undefined;
-  const most = (list: number[], pick: (a: number, b: number) => number) => list.reduce((a, b) => pick(a, b));
-  return [most(xs, Math.min), most(ys, Math.min), most(xs, Math.max), most(ys, Math.max)];
-}
-
-const coordinate = (value: number) => String(Number(value.toFixed(4)) || 0);
-const write = (outline: Command[]) => outline.map(([op, ...at]) => [...at.map(coordinate), op].join(' ')).join(' ');
-
-// ---- CSS ----------------------------------------------------------------------------
-
-interface Rule {
-  /** Compound selectors from the outermost to the element itself; `child` when only a direct parent counts. */
-  parts: Array<{ tag?: string; id?: string; classes: string[]; child?: boolean }>;
-  weight: number;
-  style: Style;
-}
-
-function declarations(text: string): Style {
-  const out: Style = {};
-  for (const declaration of text.split(';')) {
-    const colon = declaration.indexOf(':');
-    if (colon < 0) continue;
-    const key = declaration.slice(0, colon).trim().toLowerCase();
-    // Variables are not looked up; their fallback is used.
-    const value = declaration.slice(colon + 1).replace(/!important/i, '').replace(/var\(\s*--[\w-]+\s*(?:,\s*([^()]*(?:\([^)]*\))?[^()]*))?\)/g, '$1').trim();
-    if (key === 'font') {
-      const font = /^(.*?)([\d.]+(?:px|pt|em|rem|%))(?:\/\S+)?\s+(.+)$/.exec(value);
-      if (font) Object.assign(out, { 'font-size': font[2], 'font-family': font[3], ...(/bold|[6-9]00/.test(font[1]) ? { 'font-weight': 'bold' } : {}), ...(/italic|oblique/.test(font[1]) ? { 'font-style': 'italic' } : {}) });
-    } else if (key === 'marker') Object.assign(out, { 'marker-start': value, 'marker-mid': value, 'marker-end': value });
-    else if (value) out[key] = value;
-  }
-  return out;
-}
-
-function parseCss(source: string): Rule[] {
-  const rules: Rule[] = [];
-  // At-rules (media queries, animations, fonts) go, with the blocks inside them.
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@[^{;]*(?:;|\{(?:[^{}]|\{[^{}]*\})*\})/g, '');
-  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const style = declarations(body);
-    for (const selector of selectors.split(',')) {
-      const parts: Rule['parts'] = [];
-      let weight = 0;
-      let child = false;
-      let good = true;
-      for (const token of selector.trim().replace(/\s*>\s*/g, ' > ').split(/\s+/)) {
-        if (token === '>') {
-          child = true;
-          continue;
-        }
-        const match = /^(\*|[\w-]+)?((?:[.#][\w-]+)*)$/.exec(token);
-        if (!token || !match) {
-          good = false;
-          break;
-        }
-        const names = match[2].match(/[.#][\w-]+/g) ?? [];
-        const id = names.find((one) => one[0] === '#')?.slice(1);
-        const classes = names.filter((one) => one[0] === '.').map((one) => one.slice(1));
-        const tag = match[1] === '*' ? undefined : match[1];
-        weight += (id ? 10_000 : 0) + classes.length * 100 + (tag ? 1 : 0);
-        parts.push({ tag, id, classes, child });
-        child = false;
-      }
-      if (good && parts.length) rules.push({ parts, weight, style });
-    }
-  }
-  return rules.map((rule, index) => ({ rule, index })).sort((a, b) => a.rule.weight - b.rule.weight || a.index - b.index).map(({ rule }) => rule);
-}
-
-function matches(rule: Rule, path: XmlElement[]): boolean {
-  const fits = (part: Rule['parts'][number], element: XmlElement) =>
-    (!part.tag || part.tag === element.tag) && (!part.id || part.id === element.attrs.id) && part.classes.every((one) => (element.attrs.class ?? '').split(/\s+/).includes(one));
-  const from = (part: number, at: number): boolean => {
-    if (!fits(rule.parts[part], path[at])) return false;
-    if (part === 0) return true;
-    if (rule.parts[part].child) return at > 0 && from(part - 1, at - 1);
-    for (let above = at - 1; above >= 0; above -= 1) if (from(part - 1, above)) return true;
-    return false;
-  };
-  return from(rule.parts.length - 1, path.length - 1);
-}
-
-// ---- drawing ------------------------------------------------------------------------
-
-/** How a viewBox fits its viewport. */
-function viewport(viewBox: number[], width: number, height: number, aspect = ''): Matrix {
-  const [minX, minY, boxWidth, boxHeight] = viewBox;
-  let [sx, sy] = [width / boxWidth, height / boxHeight];
-  if (/none/.test(aspect)) return [sx, 0, 0, sy, -minX * sx, -minY * sy];
-  sx = sy = /slice/.test(aspect) ? Math.max(sx, sy) : Math.min(sx, sy);
-  const place = (letter: string, spare: number) => (new RegExp(`${letter}Min`).test(aspect) ? 0 : new RegExp(`${letter}Max`).test(aspect) ? spare : spare / 2);
-  return [sx, 0, 0, sy, place('x', width - boxWidth * sx) - minX * sx, place('Y', height - boxHeight * sy) - minY * sy];
-}
-
-const reference = (value: string | undefined) => /^url\(\s*["']?#([^"')]+)["']?\s*\)/.exec(value ?? '')?.[1];
-const hrefOf = (element: XmlElement) => element.attrs.href ?? element.attrs['xlink:href'];
 
 interface State {
   style: Style;
   path: XmlElement[];
   opacity: number;
+}
+
+/** A piece of text in its place: its start, on the baseline. */
+interface Placed {
+  state: State;
+  line: Line | undefined;
+  x: number;
+  y: number;
+  width: number;
+  size: number;
+  spacing: number;
+  ascent: number;
+  descent: number;
+  color: RGB;
+  opacity: number;
+  /** For letters along a path, and turned ones. */
+  angle?: number;
+}
+
+/** What paints a stroke or text that is not in one colour: it fills all of the area. */
+interface Paint {
+  fill(): void;
+  /** Lets through what a fading gradient leaves. */
+  soft?: Form;
 }
 
 class Drawing {
@@ -359,12 +73,19 @@ class Drawing {
   readonly images = new Map<string, PdfImage>();
   readonly unsupported = new Set<string>();
   private left = MOST_ELEMENTS;
-  private owner = new StructElem('Span', null);
+  /** Masks and patterns being drawn: one that uses itself draws nothing. */
+  private busy = new Set<XmlElement>();
+  /** Filters around what is drawn now. Each blur is dozens of copies, so blurs in blurs in blurs would take readers for ever. */
+  private filters = 0;
+  /** What colour filters make of the colours. */
+  private recolor: (color: RGB) => RGB = (color) => color;
+  readonly owner = new StructElem('Span', null);
   readonly box: number[];
   readonly width: number;
   readonly height: number;
+  private readonly room: Box;
 
-  constructor(readonly root: XmlElement, private fonts: FontSet) {
+  constructor(readonly root: XmlElement, readonly fonts: FontSet) {
     const visit = (element: XmlElement) => {
       if (element.attrs.id && !this.ids.has(element.attrs.id)) this.ids.set(element.attrs.id, element);
       if (element.tag === 'style') this.rules.push(...parseCss(textOf(element)));
@@ -380,27 +101,39 @@ class Drawing {
     this.width = width ?? (good ? (height ? (height * viewBox[2]) / viewBox[3] : viewBox[2]) : 300);
     this.height = height ?? (good ? (width ? (width * viewBox[3]) / viewBox[2] : viewBox[3]) : 150);
     this.box = good ? viewBox : [0, 0, this.width, this.height];
+    // Larger than anything drawn: groups are cut by what is around them.
+    const far = 20 * Math.max(500, ...this.box.map(Math.abs));
+    this.room = [-far, -far, far, far];
   }
 
   /** Look for what cannot be drawn, and read the pictures inside the drawing. */
-  async prepare(): Promise<void> {
+  async prepare(find: FindPicture): Promise<void> {
     const pictures: string[] = [];
+    const check = (style: Style, picture = false) => {
+      if (style.filter && !canFilter(style.filter, picture, (id) => this.ids.get(id))) this.unsupported.add('filter');
+    };
     const visit = (element: XmlElement) => {
-      if (element.tag === 'foreignObject' || element.tag === 'textPath') this.unsupported.add(element.tag);
-      const style = { ...element.attrs, ...declarations(element.attrs.style ?? '') } as Style;
-      for (const key of ['filter', 'mask']) if (reference(style[key])) this.unsupported.add(key);
-      for (const key of ['fill', 'stroke']) if (this.ids.get(reference(style[key]) ?? '')?.tag === 'pattern') this.unsupported.add('pattern');
+      if (element.tag === 'foreignObject') {
+        if (!isPlainHtml(element)) this.unsupported.add('foreignObject');
+        return;
+      }
+      check({ ...element.attrs, ...declarations(element.attrs.style ?? '') }, hasPicture(element));
       if (element.tag === 'image') pictures.push(hrefOf(element) ?? '');
-      element.children.filter(isElement).forEach(visit);
+      (element.tag === 'switch' ? this.choose(element) : element.children.filter(isElement)).forEach(visit);
     };
     visit(this.root);
-    for (const { style } of this.rules) for (const key of ['filter', 'mask']) if (reference(style[key])) this.unsupported.add(key);
+    for (const { style } of this.rules) check(style);
     for (const src of new Set(pictures)) {
-      const data = /^data:[^,]*;base64,(.*)$/s.exec(src);
-      const image = data && (await readImage(fromBase64(data[1])).catch(() => undefined));
+      const image = await find(src).catch(() => undefined);
       if (image) this.images.set(src, image);
       else this.unsupported.add('image');
     }
+  }
+
+  /** Of a switch, the last one is what every viewer can show; HTML only when there is nothing else. */
+  private choose(element: XmlElement): XmlElement[] {
+    const all = element.children.filter(isElement);
+    return (all.some((child) => child.tag !== 'foreignObject') ? all.filter((child) => child.tag !== 'foreignObject') : all).slice(-1);
   }
 
   draw(canvas: Canvas, x: number, top: number, width: number, height: number): void {
@@ -416,9 +149,10 @@ class Drawing {
 
   // ---- style
 
-  private enter(element: XmlElement, parent: State): State {
+  /** The state inside an element. `defaults` count less than any style. */
+  enter(element: XmlElement, parent: State, defaults?: Style): State {
     const path = [...parent.path, element];
-    const own: Style = {};
+    const own: Style = { ...defaults };
     for (const key of PROPERTIES) if (element.attrs[key] !== undefined) own[key] = element.attrs[key];
     for (const rule of this.rules) if (matches(rule, path)) Object.assign(own, rule.style);
     Object.assign(own, declarations(element.attrs.style ?? ''));
@@ -430,7 +164,7 @@ class Drawing {
     return { style, path, opacity: parent.opacity * this.share(style.opacity) };
   }
 
-  private size(style: Style): number {
+  size(style: Style): number {
     return length(style['font-size'], 16) ?? 16;
   }
 
@@ -455,39 +189,164 @@ class Drawing {
     const state = this.enter(element, parent);
     const { style } = state;
     if (style.display === 'none' || state.opacity === 0) return;
-    const { attrs } = element;
-    const at = (key: string, axis: 'x' | 'y' | 'both') => this.across(attrs[key], axis, this.size(style));
 
     canvas.raw('q');
     const transform = parseTransform(style.transform);
     if (transform !== IDENTITY) canvas.raw(cm(transform));
+    this.clip(canvas, style['clip-path'], () => this.extent(element, state), state);
+    if (this.isOne(element, state)) this.asOne(canvas, element, state);
+    else this.body(canvas, element, state);
+    canvas.raw('Q');
+  }
+
+  /** Whether an effect is of the element as a whole, and not of each thing in it. */
+  private isOne(element: XmlElement, { style }: State): boolean {
+    if ((style.filter ?? 'none') !== 'none' || BLEND_MODES[style['mix-blend-mode']] || this.ids.get(reference(style.mask) ?? '')?.tag === 'mask') return true;
+    if (this.share(style.opacity) === 1) return false;
+    // Where things overlap, a faded group does not show the ones below.
+    if (['g', 'a', 'svg', 'use', 'switch', 'foreignObject'].includes(element.tag)) return element.tag !== 'g' || element.children.filter(isElement).length > 1;
+    return (style.stroke ?? 'none') !== 'none' && style.fill !== 'none';
+  }
+
+  private asOne(canvas: Canvas, element: XmlElement, state: State): void {
+    const { style } = state;
+    const filtered = !!style.filter && style.filter !== 'none' && this.filters < 2;
+    this.filters += filtered ? 1 : 0;
+    let form: Form | undefined = canvas.form(this.room, () => this.body(canvas, element, { ...state, opacity: 1 }));
+    this.filters -= filtered ? 1 : 0;
+    const box = this.extent(element, state);
+    if (filtered) form = this.filter(canvas, element, form, box, state);
+    if (!form) return;
+    this.alpha(canvas, state.opacity, state.opacity);
+    const mode = BLEND_MODES[style['mix-blend-mode']];
+    if (mode) canvas.raw(`/${canvas.state({ BM: name(mode) })} gs`);
+    const mask = this.ids.get(reference(style.mask) ?? '');
+    if (mask?.tag === 'mask' && !this.busy.has(mask)) canvas.raw(`/${this.mask(canvas, mask, box)} gs`);
+    canvas.raw(`/${form.key} Do`);
+  }
+
+  /** The place an effect works in: given in the drawing's own units, or in shares of the element's box. */
+  private region(attrs: Record<string, string>, own: boolean, box: Box | undefined, spare: [string, string]): Box | undefined {
+    if (!own && !box) return undefined;
+    const at = (key: 'x' | 'y' | 'width' | 'height', index: 0 | 1) => {
+      const value = attrs[key] ?? spare[key === 'x' || key === 'y' ? 0 : 1];
+      return own ? this.across(value, index ? 'y' : 'x') : (length(value, 1) ?? 0) * (box![index + 2] - box![index]);
+    };
+    const [x, y] = [at('x', 0) + (own ? 0 : box![0]), at('y', 1) + (own ? 0 : box![1])];
+    return [x, y, x + Math.max(0, at('width', 0)), y + Math.max(0, at('height', 1))];
+  }
+
+  private mask(canvas: Canvas, element: XmlElement, box: Box | undefined): string {
+    const { attrs } = element;
+    const region = this.region(attrs, attrs.maskUnits === 'userSpaceOnUse', box, ['-10%', '120%']) ?? [0, 0, 0, 0];
+    const state = this.enter(element, { style: {}, path: [this.root], opacity: 1 });
+    this.busy.add(element);
+    const form = canvas.form(region, () => {
+      if (attrs.maskContentUnits === 'objectBoundingBox' && box) canvas.raw(cm([box[2] - box[0], 0, 0, box[3] - box[1], box[0], box[1]]));
+      this.children(canvas, element, { ...state, opacity: 1 });
+    });
+    this.busy.delete(element);
+    return canvas.mask(form, state.style['mask-type'] === 'alpha' ? 'Alpha' : 'Luminosity');
+  }
+
+  private filter(canvas: Canvas, element: XmlElement, form: Form, box: Box | undefined, state: State): Form | undefined {
+    const { style } = state;
+    const value = style.filter;
+    if (!canFilter(value, hasPicture(element), (id) => this.ids.get(id))) return form;
+    const outer = this.recolor;
+    const source = {
+      form,
+      // Another colour is best drawn as one. Pictures keep theirs, so with one inside this cannot be done.
+      redraw: hasPicture(element) ? undefined : (map: (color: RGB) => RGB) => {
+        this.recolor = (color) => map(outer(color));
+        const redrawn = canvas.form(this.room, () => this.body(canvas, element, { ...state, opacity: 1 }));
+        this.recolor = outer;
+        return redrawn;
+      },
+    };
+    const filter = this.ids.get(reference(value) ?? '');
+    if (filter?.tag === 'filter') {
+      const { attrs } = filter;
+      const region = this.region(attrs, attrs.filterUnits === 'userSpaceOnUse', box, ['-10%', '120%']);
+      const scale: [number, number] = attrs.primitiveUnits === 'objectBoundingBox' && box ? [box[2] - box[0], box[3] - box[1]] : [1, 1];
+      const own = this.enter(filter, { style: { color: style.color ?? '#000' }, path: [this.root], opacity: 1 });
+      return region && applyFilter(new Layers(canvas, region), source, filter, scale, (child) => this.enter(child, own).style);
+    }
+    if (!box) return form;
+    const width = this.across(style['stroke-width'] ?? '1', 'both', this.size(style));
+    return applyFunctions(new Layers(canvas, grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000');
+  }
+
+  /** The box around what an element draws, without the width of its lines. */
+  private extent(element: XmlElement, state: State): Box | undefined {
+    this.left -= 1;
+    if (this.left < 0 || state.path.length > DEEPEST) return undefined;
+    const { attrs } = element;
+    const at = (key: string, axis: 'x' | 'y') => this.across(attrs[key], axis, this.size(state.style));
     const outline = this.outline(element, state);
-    this.clip(canvas, style['clip-path'], outline && bounds(outline), state);
+    if (outline) return bounds(outline);
+    const within = (child: XmlElement): Box | undefined => {
+      if (SILENT.has(child.tag)) return undefined;
+      const inner = this.enter(child, state);
+      if (inner.style.display === 'none') return undefined;
+      const box = this.extent(child, inner);
+      const matrix = parseTransform(inner.style.transform);
+      return box && matrix !== IDENTITY ? moved(box, matrix) : box;
+    };
+    if (element.tag === 'text') return this.place(element, state).reduce<Box | undefined>((all, piece) => joined(all, extentOf(piece)), undefined);
+    if (['image', 'foreignObject', 'svg'].includes(element.tag)) {
+      const image = this.images.get(hrefOf(element) ?? '');
+      const width = attrs.width ? at('width', 'x') : image ? image.width / 0.75 : this.box[2];
+      const height = attrs.height ? at('height', 'y') : image ? image.height / 0.75 : this.box[3];
+      return [at('x', 'x'), at('y', 'y'), at('x', 'x') + width, at('y', 'y') + height];
+    }
+    if (element.tag === 'use') {
+      const target = this.ids.get((hrefOf(element) ?? '').replace(/^#/, ''));
+      if (!target || state.path.includes(target)) return undefined;
+      const [x, y] = [at('x', 'x'), at('y', 'y')];
+      if (target.tag === 'symbol' || target.tag === 'svg') return [x, y, x + (length(attrs.width ?? target.attrs.width, this.box[2]) ?? this.box[2]), y + (length(attrs.height ?? target.attrs.height, this.box[3]) ?? this.box[3])];
+      const box = within(target);
+      return box && moved(box, [1, 0, 0, 1, x, y]);
+    }
+    return (element.tag === 'switch' ? this.choose(element) : element.children.filter(isElement)).reduce<Box | undefined>((all, child) => joined(all, within(child)), undefined);
+  }
+
+  /** What an element draws, in its own coordinates. */
+  private body(canvas: Canvas, element: XmlElement, state: State): void {
+    const { attrs } = element;
+    const { style } = state;
+    const at = (key: string, axis: 'x' | 'y' | 'both') => this.across(attrs[key], axis, this.size(style));
+    const shown = style.visibility !== 'hidden';
+    const outline = this.outline(element, state);
     if (outline) {
-      if (style.visibility !== 'hidden') this.paint(canvas, outline, state);
-      if (style.visibility !== 'hidden') this.markers(canvas, outline, state);
+      if (shown) this.paint(canvas, outline, state);
+      if (shown) this.markers(canvas, outline, state);
     } else if (element.tag === 'text') {
-      if (style.visibility !== 'hidden') this.text(canvas, element, state);
+      if (shown) this.text(canvas, element, state);
     } else if (element.tag === 'image') {
       const image = this.images.get(hrefOf(element) ?? '');
       const width = attrs.width ? at('width', 'x') : (image?.width ?? 0) / 0.75;
       const height = attrs.height ? at('height', 'y') : (image?.height ?? 0) / 0.75;
-      if (image && width > 0 && height > 0) {
+      if (image && shown && width > 0 && height > 0) {
         const fit = viewport([0, 0, image.width, image.height], width, height, attrs.preserveAspectRatio);
         const [w, h] = [image.width * fit[0], image.height * fit[3]];
         canvas.raw(`${num(at('x', 'x'))} ${num(at('y', 'y'))} ${num(width)} ${num(height)} re W n`);
         this.alpha(canvas, state.opacity, state.opacity);
-        this.upright(canvas, () => canvas.image(image, at('x', 'x') + fit[4], at('y', 'y') + fit[5], w, h));
+        const draw = () => this.upright(canvas, () => canvas.image(image, at('x', 'x') + fit[4], at('y', 'y') + fit[5], w, h));
+        // A drawing in the drawing sets its own opacity, so it is faded as one.
+        if (image.draw && state.opacity < 1) canvas.raw(`/${canvas.form(this.room, draw).key} Do`);
+        else draw();
       }
+    } else if (element.tag === 'foreignObject') {
+      if (!shown) return;
+      const draw = () => new Html<State>(canvas, this).draw(element, state, at('x', 'x'), at('y', 'y'), at('width', 'x'), at('height', 'y'));
+      this.alpha(canvas, state.opacity, state.opacity);
+      if (state.opacity < 1) canvas.raw(`/${canvas.form(this.room, draw).key} Do`);
+      else draw();
     } else if (element.tag === 'use') this.use(canvas, element, state);
     else if (element.tag === 'svg') this.nested(canvas, element, state, at('x', 'x'), at('y', 'y'), attrs.width ? at('width', 'x') : this.box[2], attrs.height ? at('height', 'y') : this.box[3]);
     else if (element.tag === 'g' || element.tag === 'a') this.children(canvas, element, state);
-    // Of a switch, the last one is what every viewer can show.
-    else if (element.tag === 'switch') {
-      const last = element.children.filter(isElement).filter((child) => child.tag !== 'foreignObject').pop();
-      if (last) this.element(canvas, last, state);
-    }
-    canvas.raw('Q');
+    else if (element.tag === 'switch') this.choose(element).forEach((child) => this.element(canvas, child, state));
   }
 
   private use(canvas: Canvas, element: XmlElement, state: State): void {
@@ -568,16 +427,21 @@ class Drawing {
     const strokeOpacity = state.opacity * this.share(style['stroke-opacity']);
 
     const fill = style.fill ?? '#000';
-    const gradient = this.gradient(fill, outline, state);
+    const box = bounds(outline);
+    const gradient = this.gradient(canvas, fill, box, box, state);
+    const tiles = this.pattern(canvas, fill, box, box, state);
     if (gradient) {
       canvas.raw(`q ${ops} W${even} n`);
-      if (gradient.matrix) canvas.raw(cm(gradient.matrix));
-      const { shading, soft } = gradient;
       this.alpha(canvas, fillOpacity, fillOpacity);
-      if (soft) canvas.raw(`/${canvas.state({ SMask: { Type: name('Mask'), S: name('Luminosity'), G: soft } })} gs`);
-      canvas.raw(`/${canvas.shading(shading)} sh Q`);
+      if (gradient.soft) canvas.raw(`/${canvas.mask(gradient.soft, 'Luminosity')} gs`);
+      if (gradient.matrix !== IDENTITY) canvas.raw(cm(gradient.matrix));
+      canvas.raw(`/${canvas.shading(gradient.shading)} sh Q`);
+    } else if (tiles) {
+      canvas.raw(`q ${ops} W${even} n`);
+      this.cover(canvas, tiles, fillOpacity);
+      canvas.raw('Q');
     } else {
-      const color = fill === 'none' ? undefined : parseColor(this.solid(fill), current);
+      const color = fill === 'none' ? undefined : this.color(this.solid(fill), current);
       if (color && color[1] * fillOpacity > 0) {
         canvas.raw('q');
         this.alpha(canvas, fillOpacity * color[1], 1);
@@ -587,24 +451,106 @@ class Drawing {
 
     const stroke = style.stroke ?? 'none';
     const width = style['stroke-width'] === undefined ? 1 : this.across(style['stroke-width'], 'both', this.size(style));
-    const color = stroke === 'none' || !(width > 0) ? undefined : parseColor(this.solid(stroke), current);
-    if (!color || color[1] * strokeOpacity <= 0) return;
-    canvas.raw('q');
-    this.alpha(canvas, 1, strokeOpacity * color[1]);
+    if (stroke === 'none' || !(width > 0)) return;
+    const area = box && grown(box, width * 4);
+    const special = this.special(canvas, stroke, box, area, state);
+    const color = special ? undefined : this.color(this.solid(stroke), current);
+    if (!special && (!color || color[1] * strokeOpacity <= 0)) return;
     const cap = { round: 1, square: 2 }[style['stroke-linecap']] ?? 0;
     const join = { round: 1, bevel: 2 }[style['stroke-linejoin']] ?? 0;
     const dashes = style['stroke-dasharray'] === 'none' ? [] : (style['stroke-dasharray'] ?? '').split(/[\s,]+/).filter(Boolean).map((dash) => this.across(dash, 'both'));
     const dashed = dashes.length > 0 && dashes.every((dash) => dash >= 0) && dashes.some((dash) => dash > 0);
-    canvas.raw(
-      [
-        `${color[0].map(num).join(' ')} RG ${num(width)} w`,
-        cap ? `${cap} J` : '',
-        join ? `${join} j` : '',
-        join ? '' : `${num(Math.max(1, Number(style['stroke-miterlimit']) || 4))} M`,
-        dashed ? `[${dashes.map(num).join(' ')}] ${num(Math.max(0, this.across(style['stroke-dashoffset'], 'both')))} d` : '',
-        `${ops} S Q`,
-      ].filter(Boolean).join(' '),
-    );
+    const line = [
+      `${num(width)} w`,
+      cap ? `${cap} J` : '',
+      join ? `${join} j` : '',
+      join ? '' : `${num(Math.max(1, Number(style['stroke-miterlimit']) || 4))} M`,
+      dashed ? `[${dashes.map(num).join(' ')}] ${num(Math.max(0, this.across(style['stroke-dashoffset'], 'both')))} d` : '',
+      `${ops} S`,
+    ].filter(Boolean).join(' ');
+    if (special && area) {
+      // PDF cannot clip to a line, but it can mask with one.
+      const shape = canvas.form(this.room, () => {
+        if (special.soft) canvas.raw(`/${canvas.mask(special.soft, 'Luminosity')} gs`);
+        canvas.raw(`1 1 1 RG ${line}`);
+      });
+      canvas.raw(`q ${num(area[0])} ${num(area[1])} ${num(area[2] - area[0])} ${num(area[3] - area[1])} re W n /${canvas.mask(shape, 'Luminosity')} gs`);
+      this.cover(canvas, { fill: special.fill }, strokeOpacity);
+      canvas.raw('Q');
+      return;
+    }
+    canvas.raw('q');
+    this.alpha(canvas, 1, strokeOpacity * color![1]);
+    canvas.raw(`${color![0].map(num).join(' ')} RG ${line} Q`);
+  }
+
+  /** Fill what is clipped now. */
+  private cover(canvas: Canvas, paint: Paint, opacity: number): void {
+    this.alpha(canvas, opacity, opacity);
+    if (paint.soft) canvas.raw(`/${canvas.mask(paint.soft, 'Luminosity')} gs`);
+    // Tiles whose parts cover each other fade as one.
+    if (opacity < 1) canvas.raw(`/${canvas.form(this.room, paint.fill).key} Do`);
+    else paint.fill();
+  }
+
+  /** What paints lines and text with a gradient or pattern. `box` is of the shape, `area` holds all that is painted. */
+  private special(canvas: Canvas, value: string, box: Box | undefined, area: Box | undefined, state: State): Paint | undefined {
+    const gradient = this.gradient(canvas, value, box, area, state);
+    if (gradient) return { fill: () => canvas.raw(`${cm(gradient.matrix)} /${canvas.shading(gradient.shading)} sh`), soft: gradient.soft };
+    return this.pattern(canvas, value, box, area, state);
+  }
+
+  private color(value: string, current: string): [RGB, number] | undefined {
+    const color = parseColor(value, current);
+    return color && [this.recolor(color[0]), color[1]];
+  }
+
+  /** The attributes of a gradient or pattern: its own, then those of the one it refers to. */
+  private attributes(element: XmlElement): Record<string, string> {
+    const attrs: Record<string, string> = {};
+    for (let next: XmlElement | undefined = element, steps = 0; next && steps < 8; steps += 1) {
+      for (const [key, own] of Object.entries(next.attrs)) attrs[key] ??= own;
+      next = this.ids.get((hrefOf(next) ?? '').replace(/^#/, ''));
+    }
+    return attrs;
+  }
+
+  /** Tiles, each drawn where it goes: PDF has patterns too, but its viewers do not agree on where they start. */
+  private pattern(canvas: Canvas, value: string, box: Box | undefined, area: Box | undefined, state: State): Paint | undefined {
+    const element = this.ids.get(reference(value) ?? '');
+    if (element?.tag !== 'pattern' || !box || !area || this.busy.has(element)) return undefined;
+    const attrs = this.attributes(element);
+    const own = attrs.patternUnits === 'userSpaceOnUse';
+    const place = this.region(attrs, own, box, ['0', '0']);
+    if (!place) return undefined;
+    const [width, height] = [place[2] - place[0], place[3] - place[1]];
+    if (!(width > 0 && height > 0)) return undefined;
+    // What is in the tile may be in the pattern this one refers to.
+    let from = element;
+    for (let steps = 0; steps < 8 && !from.children.some(isElement); steps += 1) from = this.ids.get((hrefOf(from) ?? '').replace(/^#/, '')) ?? from;
+    const viewBox = numbers(attrs.viewBox);
+    const matrix = multiply(parseTransform(attrs.patternTransform), [1, 0, 0, 1, place[0], place[1]]);
+    if (Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]) < 1e-12) return undefined;
+    const corners = [[area[0], area[1]], [area[2], area[1]], [area[0], area[3]], [area[2], area[3]]].map(([x, y]) => back(matrix, x, y));
+    const span = (values: number[], size: number) => [Math.floor(Math.min(...values) / size + 1e-6), Math.ceil(Math.max(...values) / size - 1e-6)];
+    const [[left, right], [top, bottom]] = [span(corners.map(([x]) => x), width), span(corners.map(([, y]) => y), height)];
+    const [columns, rows] = [right - left, bottom - top];
+    if (!(columns > 0 && rows > 0) || columns * rows > MOST_TILES / 100 ** this.busy.size) return undefined;
+    this.busy.add(element);
+    const tile = canvas.form([0, 0, width, height], () => {
+      if (viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0) canvas.raw(cm(viewport(viewBox, width, height, attrs.preserveAspectRatio)));
+      else if (attrs.patternContentUnits === 'objectBoundingBox') canvas.raw(cm([box[2] - box[0], 0, 0, box[3] - box[1], 0, 0]));
+      this.children(canvas, from, { ...this.enter(from, { style: { color: state.style.color ?? '#000' }, path: [this.root], opacity: 1 }), opacity: 1 });
+    }, false);
+    this.busy.delete(element);
+    const line = (form: Form, count: number, step: Matrix) => canvas.raw(new Array<string>(count).fill(`/${form.key} Do`).join(` ${cm(step)} `));
+    return {
+      fill: () => {
+        canvas.raw(cm(multiply(matrix, [1, 0, 0, 1, left * width, top * height])));
+        const row = columns === 1 ? tile : canvas.form([0, 0, columns * width, height], () => line(tile, columns, [1, 0, 0, 1, width, 0]), false);
+        line(row, rows, [1, 0, 0, 1, 0, height]);
+      },
+    };
   }
 
   /** The colour itself, or for a gradient that cannot be drawn there, the one in its middle. */
@@ -612,7 +558,10 @@ class Drawing {
     const id = reference(value);
     if (!id) return value;
     const target = this.ids.get(id);
+    const keep = this.recolor;
+    this.recolor = (color) => color;
     const stops = target && this.stops(target);
+    this.recolor = keep;
     if (stops?.length) {
       const [r, g, b] = stops[Math.floor(stops.length / 2)].color.map((part) => Math.round(part * 255));
       return `rgb(${r},${g},${b})`;
@@ -632,23 +581,17 @@ class Drawing {
       const { style } = this.enter(stop, { style: {}, path: [this.root, element], opacity: 1 });
       const [color, opacity] = parseColor(style['stop-color'] ?? '#000', style.color ?? '#000') ?? [[0, 0, 0] as RGB, 1];
       last = Math.max(last, clamp(length(stop.attrs.offset, 1) ?? 0));
-      return { offset: last, color, opacity: opacity * this.share(style['stop-opacity']) };
+      return { offset: last, color: this.recolor(color), opacity: opacity * this.share(style['stop-opacity']) };
     });
   }
 
-  /** The shading of a gradient, and the soft mask for one that fades. */
-  private gradient(value: string, outline: Command[], state: State): { shading: PdfDict; matrix?: Matrix; soft?: (file: PdfFile) => Ref } | undefined {
+  /** The shading of a gradient, and the soft mask for one that fades. `area` is all it has to cover. */
+  private gradient(canvas: Canvas, value: string, box: Box | undefined, area: Box | undefined, state: State): { shading: PdfDict; matrix: Matrix; soft?: Form } | undefined {
     const element = this.ids.get(reference(value) ?? '');
     if (!element || !/^(linear|radial)Gradient$/.test(element.tag)) return undefined;
-    const stops = this.stops(element);
-    const box = bounds(outline);
-    if (stops.length < 2 || !box) return undefined;
-    // Attributes come from the gradient itself, then from the one it refers to.
-    const attrs: Record<string, string> = {};
-    for (let next: XmlElement | undefined = element, steps = 0; next && steps < 8; steps += 1) {
-      for (const [key, own] of Object.entries(next.attrs)) attrs[key] ??= own;
-      next = this.ids.get((hrefOf(next) ?? '').replace(/^#/, ''));
-    }
+    let stops = this.stops(element);
+    if (stops.length < 2 || !box || !area) return undefined;
+    const attrs = this.attributes(element);
     const own = attrs.gradientUnits === 'userSpaceOnUse';
     const [width, height] = [box[2] - box[0], box[3] - box[1]];
     if (!own && !(width > 0 && height > 0)) return undefined;
@@ -663,6 +606,7 @@ class Drawing {
     let matrix: Matrix = own ? IDENTITY : [width, 0, 0, height, box[0], box[1]];
     if (attrs.gradientTransform) matrix = multiply(matrix, parseTransform(attrs.gradientTransform));
     if (Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]) < 1e-12) return undefined;
+    if (attrs.spreadMethod === 'repeat' || attrs.spreadMethod === 'reflect') ({ coords, stops } = repeated(coords, stops, area, matrix, attrs.spreadMethod === 'reflect'));
     const shade = (space: string, pick: (stop: (typeof stops)[number]) => number[]): PdfDict => ({
       ShadingType: coords.length === 4 ? 2 : 3,
       ColorSpace: name(space),
@@ -670,26 +614,13 @@ class Drawing {
       Function: stitched(stops.map((stop) => ({ offset: stop.offset, value: pick(stop) }))),
       Extend: [true, true],
     });
-    const fades = stops.some((stop) => stop.opacity < 1);
-    // The mask is in the coordinates in force where it is set, those of the gradient. Its box has to hold the shape.
-    const soft = fades ? (file: PdfFile): Ref => {
-      const corners = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]].map(([x, y]) => back(matrix, x, y));
-      const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
-      return file.addStream(
-        {
-          Type: name('XObject'),
-          Subtype: name('Form'),
-          BBox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((edge, index) => edge + (index < 2 ? -0.01 : 0.01)),
-          Group: { S: name('Transparency'), CS: name('DeviceGray') },
-          Resources: { Shading: { S: shade('DeviceGray', (stop) => [stop.opacity]) } },
-        },
-        '/S sh',
-      );
-    } : undefined;
-    return { shading: shade('DeviceRGB', (stop) => stop.color), matrix: matrix === IDENTITY ? undefined : matrix, soft };
+    const soft = stops.some((stop) => stop.opacity < 1)
+      ? canvas.form(grown(area, 0.01), () => canvas.raw(`${cm(matrix)} /${canvas.shading(shade('DeviceGray', (stop) => [stop.opacity]))} sh`))
+      : undefined;
+    return { shading: shade('DeviceRGB', (stop) => stop.color), matrix, soft };
   }
 
-  private clip(canvas: Canvas, value: string | undefined, box: Box | undefined, state: State): void {
+  private clip(canvas: Canvas, value: string | undefined, extent: () => Box | undefined, state: State): void {
     const element = this.ids.get(reference(value) ?? '');
     if (element?.tag !== 'clipPath') return;
     const ops: string[] = [];
@@ -711,6 +642,7 @@ class Drawing {
       }
     };
     const scaled = element.attrs.clipPathUnits === 'objectBoundingBox';
+    const box = scaled ? extent() : undefined;
     if (scaled && !box) return;
     collect(element, scaled && box ? [box[2] - box[0], 0, 0, box[3] - box[1], box[0], box[1]] : parseTransform(element.attrs.transform), 0, { ...state, style: {}, path: [this.root, element] });
     // Nothing in the clip path: nothing of the shape is left.
@@ -770,30 +702,50 @@ class Drawing {
   // ---- text
 
   /** Draw with a canvas that counts from the top of the page, where the drawing's own axes are in force. */
-  private upright(canvas: Canvas, draw: () => void): void {
+  upright(canvas: Canvas, draw: () => void): void {
     canvas.raw(`q ${cm([1, 0, 0, -1, 0, canvas.height])}`);
     draw();
     canvas.raw('Q');
   }
 
-  private text(canvas: Canvas, element: XmlElement, state: State): void {
-    interface Piece { text: string; state: State; dx: number; dy: number }
+  font(style: Style): RunStyle['font'] {
+    return {
+      bold: /^(?:bold(?:er)?|[6-9]\d\d)$/.test(style['font-weight'] ?? ''),
+      italic: /italic|oblique/.test(style['font-style'] ?? ''),
+      ...this.fonts.like(style['font-family'] ?? ''),
+    };
+  }
+
+  /** Where the pieces of a text go. */
+  private place(element: XmlElement, state: State): Placed[] {
+    interface Piece { text: string; state: State; dx: number; dy: number; angle?: number }
     /** Text from one given position to the next is aligned as a whole. */
-    const chunks: Array<{ x?: number; y?: number; pieces: Piece[] }> = [{ pieces: [] }];
+    const chunks: Array<{ x?: number; y?: number; path?: { along: ReturnType<typeof walker>; from: number }; pieces: Piece[] }> = [{ pieces: [] }];
     let space = true;
     const visit = (node: XmlElement, own: State) => {
-      const position = (key: string, axis: 'x' | 'y') => {
-        const value = node.attrs[key]?.trim().split(/[\s,]+/)[0];
-        return value ? this.across(value, axis, this.size(own.style)) : undefined;
-      };
-      const [x, y] = [position('x', 'x'), position('y', 'y')];
-      if (x !== undefined || y !== undefined) chunks.push({ x, y, pieces: [] });
-      let [dx, dy] = [position('dx', 'x') ?? 0, position('dy', 'y') ?? 0];
+      const list = (key: string, axis: 'x' | 'y') => (node.attrs[key]?.trim() ? node.attrs[key].trim().split(/[\s,]+/).map((value) => this.across(value, axis, this.size(own.style))) : []);
+      const [xs, ys, dxs, dys] = [list('x', 'x'), list('y', 'y'), list('dx', 'x'), list('dy', 'y')];
+      const turns = numbers(node.attrs.rotate);
+      // A place for every letter, as tools that turn pages into SVG write them.
+      const single = Math.max(xs.length, ys.length, dxs.length, dys.length) > 1 || turns.length > 0;
+      if (!single && (xs.length || ys.length)) chunks.push({ x: xs[0], y: ys[0], pieces: [] });
+      let [dx = 0, dy = 0] = [dxs[0], dys[0]];
+      let index = 0;
       for (const child of node.children) {
         if (isElement(child)) {
-          if (child.tag !== 'tspan' && child.tag !== 'a') continue;
+          if (!['tspan', 'a', 'textPath'].includes(child.tag)) continue;
           const inner = this.enter(child, own);
-          if (inner.style.display !== 'none') visit(child, inner);
+          if (inner.style.display === 'none') continue;
+          const target = child.tag === 'textPath' ? this.ids.get((hrefOf(child) ?? '').replace(/^#/, '')) : undefined;
+          if (child.tag === 'textPath') {
+            const outline = target && this.outline(target, this.enter(target, { style: {}, path: [this.root], opacity: 1 }));
+            const along = outline && walker(outline);
+            if (!along?.total) continue;
+            chunks.push({ path: { along, from: length(child.attrs.startOffset, along.total, this.size(inner.style)) ?? 0 }, pieces: [] });
+            space = true;
+          }
+          visit(child, inner);
+          if (child.tag === 'textPath') chunks.push({ pieces: [] });
           continue;
         }
         const keep = node.attrs['xml:space'] === 'preserve' || element.attrs['xml:space'] === 'preserve';
@@ -801,11 +753,37 @@ class Drawing {
         if (space && !keep) text = text.trimStart();
         if (!text) continue;
         space = text.endsWith(' ');
-        chunks[chunks.length - 1].pieces.push({ text, state: own, dx, dy });
+        const add = (piece: Omit<Piece, 'state'>) => chunks[chunks.length - 1].pieces.push({ ...piece, state: own });
+        if (single) {
+          for (const letter of Array.from(text)) {
+            if (xs[index] !== undefined || ys[index] !== undefined) chunks.push({ x: xs[index], y: ys[index], pieces: [] });
+            const turn = turns[Math.min(index, turns.length - 1)];
+            add({ text: letter, dx: dxs[index] ?? 0, dy: dys[index] ?? 0, angle: turn ? (turn * Math.PI) / 180 : undefined });
+            index += 1;
+          }
+        } else add({ text, dx, dy });
         [dx, dy] = [0, 0];
       }
     };
     visit(element, state);
+
+    const measure = (piece: Piece): Omit<Placed, 'x' | 'y'> => {
+      const { style } = piece.state;
+      const size = this.size(style);
+      const font = this.font(style);
+      const color = style.fill === 'none' ? undefined : this.color(this.solid(style.fill ?? '#000'), style.color ?? '#000');
+      const run: RunStyle = { font, size, rise: 0, lineSize: size, color: color?.[0] ?? [0, 0, 0], owner: this.owner };
+      const items: Item[] = [];
+      pushText(items, piece.text, run, this.fonts, true);
+      const [line] = breakLines(directItems(items, this.fonts, firstDirection(piece.text) === 'rtl'), Infinity, this.fonts, true, false, firstDirection(piece.text) === 'rtl');
+      const face = this.fonts.face(font);
+      // Lines leave out the spaces at their end, but the next piece starts after them.
+      const spacing = length(style['letter-spacing'], 0, size) ?? 0;
+      const width = (line?.width ?? 0) + (/ *$/.exec(piece.text)![0].length * face.width(' ') * size) / 1000 + spacing * Array.from(piece.text).length;
+      const opacity = piece.state.opacity * this.share(style['fill-opacity']) * (color?.[1] ?? 0);
+      return { state: piece.state, line, width, spacing, size, ascent: face.ascent, descent: face.descent, color: run.color, opacity, angle: piece.angle };
+    };
+    const out: Placed[] = [];
     let [penX, penY] = [0, 0];
     for (const chunk of chunks) {
       if (chunk.x !== undefined) penX = chunk.x;
@@ -814,59 +792,145 @@ class Drawing {
       if (!last) continue;
       if (last.text.endsWith(' ')) last.text = last.text.trimEnd();
       const rtl = firstDirection(chunk.pieces.map((piece) => piece.text).join('')) === 'rtl';
-      const set = chunk.pieces.map((piece) => {
-        const { style } = piece.state;
-        const size = this.size(style);
-        const family = style['font-family'] ?? '';
-        const font = {
-          bold: /^(?:bold(?:er)?|[6-9]\d\d)$/.test(style['font-weight'] ?? ''),
-          italic: /italic|oblique/.test(style['font-style'] ?? ''),
-          ...this.fonts.like(family),
-        };
-        const color = style.fill === 'none' ? undefined : parseColor(this.solid(style.fill ?? '#000'), style.color ?? '#000');
-        const run: RunStyle = { font, size, rise: 0, lineSize: size, color: color?.[0] ?? [0, 0, 0], owner: this.owner };
-        const items: Item[] = [];
-        pushText(items, piece.text, run, this.fonts, true);
-        const [line] = breakLines(directItems(items, this.fonts, rtl), Infinity, this.fonts, true, false, rtl);
-        const face = this.fonts.face(font);
-        // Lines leave out the spaces at their end, but the next piece starts after them.
-        const spacing = length(style['letter-spacing'], 0, size) ?? 0;
-        const width = (line?.width ?? 0) + (/ *$/.exec(piece.text)![0].length * face.width(' ') * size) / 1000 + spacing * Array.from(piece.text).length;
-        return { ...piece, line, width, spacing, size, face, opacity: piece.state.opacity * this.share(style['fill-opacity']) * (color?.[1] ?? 0) };
-      });
+      const pieces = chunk.path ? chunk.pieces.flatMap((piece) => Array.from(piece.text, (letter, index) => ({ ...piece, text: letter, dx: index ? 0 : piece.dx, dy: index ? 0 : piece.dy }))) : chunk.pieces;
+      const set = pieces.map((piece) => ({ ...measure(piece), dx: piece.dx, dy: piece.dy }));
       const width = set.reduce((total, piece) => total + piece.dx + piece.width, 0);
       const anchor = chunk.pieces[0].state.style['text-anchor'] ?? 'start';
       // The start of right-to-left text is its right end.
-      let x = penX - (anchor === 'middle' ? width / 2 : (anchor === 'end') !== rtl ? width : 0);
-      for (const piece of rtl ? set.slice().reverse() : set) {
-        x += piece.dx;
-        penY += piece.dy;
-        const { ascent, descent } = piece.face;
+      const back = anchor === 'middle' ? width / 2 : (anchor === 'end') !== rtl ? width : 0;
+      let x = (chunk.path ? chunk.path.from : penX) - back;
+      let rise = 0;
+      for (const { dx, dy, ...piece } of rtl ? set.slice().reverse() : set) {
+        x += dx;
         const { style } = piece.state;
+        const { ascent, descent } = piece;
         const base = style['dominant-baseline'] ?? style['alignment-baseline'] ?? '';
         const shift = /middle/.test(base) ? 0.26 : /central/.test(base) ? (ascent + descent) / 2000 : /hanging|before-edge|text-top/.test(base) ? (ascent / 1000) * 0.9 : /after-edge|ideographic|text-bottom/.test(base) ? descent / 1000 : 0;
         const raise = style['baseline-shift'] === 'super' ? -0.35 : style['baseline-shift'] === 'sub' ? 0.2 : 0;
-        const y = penY + (shift + raise) * piece.size;
-        if (piece.line && piece.opacity > 0) {
-          canvas.raw('q');
-          this.alpha(canvas, piece.opacity, piece.opacity);
-          const left = x;
-          if (piece.spacing) canvas.raw(`${num(piece.spacing)} Tc`);
-          this.upright(canvas, () => canvas.text(piece.line.fragments.map((fragment) => ({ ...fragment, x: left + fragment.x, y }))));
-          canvas.raw('Q');
+        if (chunk.path) {
+          rise += dy;
+          const middle = x + piece.width / 2;
+          // Letters beyond the ends of the path are not shown.
+          if (middle >= 0 && middle <= chunk.path.along.total) {
+            const { x: atX, y: atY, angle } = chunk.path.along.at(middle);
+            const off = rise + (shift + raise) * piece.size;
+            const half = piece.width / 2;
+            out.push({ ...piece, x: atX - half * Math.cos(angle) - off * Math.sin(angle), y: atY - half * Math.sin(angle) + off * Math.cos(angle), angle: angle + (piece.angle ?? 0) });
+          }
+        } else {
+          penY += dy;
+          out.push({ ...piece, x, y: penY + (shift + raise) * piece.size });
         }
         x += piece.width;
       }
-      penX = x;
+      if (!chunk.path) penX = x;
+    }
+    return out;
+  }
+
+  private text(canvas: Canvas, element: XmlElement, state: State): void {
+    const placed = this.place(element, state);
+    const box = placed.reduce<Box | undefined>((all, piece) => joined(all, extentOf(piece)), undefined);
+    for (const piece of placed) {
+      const { line, spacing, x, y, size, angle } = piece;
+      const { style } = piece.state;
+      if (!line?.fragments.length) continue;
+      const turn: Matrix = angle ? [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), x, y] : IDENTITY;
+      const [left, base] = angle ? [0, 0] : [x, y];
+      const letters = (ink?: { ops: string; mode: 1 | 2 | 7 }) => canvas.text(line.fragments.map((fragment) => ({ ...fragment, x: left + fragment.x, y: base })), ink);
+      const write = (ink?: { ops: string; mode: 1 | 2 }) => {
+        if (angle) canvas.raw(cm(turn));
+        if (spacing) canvas.raw(`${num(spacing)} Tc`);
+        this.upright(canvas, () => letters(ink));
+      };
+      const width = style['stroke-width'] === undefined ? 1 : this.across(style['stroke-width'], 'both', size);
+      const stroke = (style.stroke ?? 'none') === 'none' || !(width > 0) ? undefined : this.color(this.solid(style.stroke), style.color ?? '#000');
+      const strokeOpacity = piece.state.opacity * this.share(style['stroke-opacity']) * (stroke?.[1] ?? 0);
+      const lines = stroke && strokeOpacity > 0 ? `${stroke[0].map(num).join(' ')} RG ${num(width)} w 1 j` : undefined;
+      const paint = style.fill && style.fill !== 'none' ? this.special(canvas, style.fill, box, box && grown(box, size), piece.state) : undefined;
+      const filled = !!paint || piece.opacity > 0;
+      // An outline below the letters (a halo) is only their shape, so the text is not in the file twice.
+      const below = lines && filled && (/^\s*stroke/.test(style['paint-order'] ?? '') || !!paint);
+      if (below) {
+        const shape = canvas.form(this.room, () => write({ ops: `1 1 1 RG ${num(width)} w 1 j`, mode: 1 }));
+        const [left, top, right, bottom] = grown(extentOf(piece), width * 2);
+        canvas.raw('q');
+        this.alpha(canvas, strokeOpacity, 1);
+        canvas.raw(`/${canvas.mask(shape, 'Luminosity')} gs ${stroke![0].map(num).join(' ')} rg ${num(left)} ${num(top)} ${num(right - left)} ${num(bottom - top)} re f Q`);
+      }
+      if (paint) {
+        // The letters clip what is painted, and are still there to be selected.
+        const matrix = multiply(turn, [1, 0, 0, -1, 0, canvas.height]);
+        canvas.raw(`q ${cm(matrix)}`);
+        if (spacing) canvas.raw(`${num(spacing)} Tc`);
+        letters({ ops: '', mode: 7 });
+        const [backX, backY] = back(matrix, 0, 0);
+        const [oneX, oneY] = back(matrix, 1, 0);
+        const [upX, upY] = back(matrix, 0, 1);
+        canvas.raw(cm([oneX - backX, oneY - backY, upX - backX, upY - backY, backX, backY]));
+        this.cover(canvas, paint, piece.state.opacity * this.share(style['fill-opacity']));
+        canvas.raw('Q');
+      }
+      else if (filled || lines) {
+        canvas.raw('q');
+        this.alpha(canvas, filled ? piece.opacity : 1, strokeOpacity || 1);
+        const color = `${piece.color.map(num).join(' ')} rg`;
+        write(lines && !below ? { ops: `${color} ${lines}`, mode: filled ? 2 : 1 } : undefined);
+        canvas.raw('Q');
+      }
+      const decoration = style['text-decoration'] ?? '';
+      if (filled && !angle && /underline|line-through|overline/.test(decoration)) {
+        canvas.raw('q');
+        this.alpha(canvas, piece.opacity, 1);
+        const bar = (from: number) => canvas.raw(`${piece.color.map(num).join(' ')} rg ${num(x)} ${num(from)} ${num(piece.width)} ${num(size * 0.06)} re f`);
+        if (/underline/.test(decoration)) bar(y + size * 0.1);
+        if (/line-through/.test(decoration)) bar(y - size * 0.28);
+        if (/overline/.test(decoration)) bar(y - size * 0.9);
+        canvas.raw('Q');
+      }
     }
   }
 }
 
-/** Where a point is before the matrix moved it. */
-function back(m: Matrix, x: number, y: number): [number, number] {
-  const area = m[0] * m[3] - m[1] * m[2];
-  const [dx, dy] = [x - m[4], y - m[5]];
-  return [(m[3] * dx - m[2] * dy) / area, (m[0] * dy - m[1] * dx) / area];
+/** The box around a piece of text; for turned letters, one that holds them at any angle. */
+function extentOf(piece: Placed): Box {
+  const [up, down] = [(piece.ascent * piece.size) / 1000, (-piece.descent * piece.size) / 1000];
+  if (!piece.angle) return [piece.x, piece.y - up, piece.x + piece.width, piece.y + down];
+  return grown([piece.x, piece.y, piece.x, piece.y], Math.max(up, piece.width));
+}
+
+const hasPicture = (element: XmlElement): boolean => element.tag === 'image' || element.children.some((child) => isElement(child) && hasPicture(child));
+
+type Stop = { offset: number; color: RGB; opacity: number };
+
+/** A gradient that starts again where it ends (or runs back), as one long enough for the area. */
+function repeated(coords: number[], stops: Stop[], area: Box, matrix: Matrix, reflect: boolean): { coords: number[]; stops: Stop[] } {
+  const corners = [[area[0], area[1]], [area[2], area[1]], [area[0], area[3]], [area[2], area[3]]].map(([x, y]) => back(matrix, x, y));
+  let from = 0;
+  let to = 1;
+  if (coords.length === 4) {
+    const [x1, y1, x2, y2] = coords;
+    const size = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    if (!size) return { coords, stops };
+    const along = corners.map(([x, y]) => ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / size);
+    [from, to] = [Math.floor(Math.min(...along)), Math.ceil(Math.max(...along))];
+  } else {
+    const [fx, fy, , cx, cy, r] = coords;
+    const spare = r - Math.hypot(cx - fx, cy - fy);
+    if (spare <= 0) return { coords, stops };
+    to = Math.ceil(Math.max(...corners.map(([x, y]) => Math.hypot(x - fx, y - fy))) / spare);
+  }
+  from = Math.max(from, -100);
+  to = Math.max(from + 1, Math.min(to, 100));
+  const long: Stop[] = [];
+  for (let turn = from; turn < to; turn += 1) {
+    const one = reflect && turn % 2 ? stops.slice().reverse().map((stop) => ({ ...stop, offset: 1 - stop.offset })) : stops;
+    const full = [{ ...one[0], offset: 0 }, ...one, { ...one[one.length - 1], offset: 1 }];
+    long.push(...full.map((stop) => ({ ...stop, offset: (turn - from + stop.offset) / (to - from) })));
+  }
+  const half = coords.length / 2;
+  const at = (t: number) => coords.slice(0, half).map((start, index) => start + t * (coords[half + index] - start));
+  return { coords: [...at(from), ...at(to)], stops: long };
 }
 
 /** A function through the stops of a gradient. */
@@ -881,12 +945,15 @@ function stitched(stops: Array<{ offset: number; value: number[] }>): PdfDict {
   return { FunctionType: 3, Domain: [0, 1], Functions: pairs.map(between), Bounds: pairs.slice(1).map(([from]) => from.offset), Encode: pairs.flatMap(() => [0, 1]) };
 }
 
-/** Read an SVG file; undefined when it is not one. */
-export async function readSvg(bytes: Uint8Array, fonts: FontSet): Promise<SvgImage | undefined> {
+/** Read an SVG file; undefined when it is not one. `find` gets the pictures it links to; those inside it are read here. */
+export async function readSvg(bytes: Uint8Array, fonts: FontSet, find?: FindPicture): Promise<SvgImage | undefined> {
   const root = parseXml(new TextDecoder().decode(bytes));
   if (root?.tag !== 'svg') return undefined;
   const drawing = new Drawing(root, fonts);
-  await drawing.prepare();
+  await drawing.prepare(async (src) => {
+    const data = /^data:[^,]*;base64,(.*)$/s.exec(src);
+    return find ? find(src) : data ? readImage(fromBase64(data[1])) : undefined;
+  });
   return {
     width: drawing.width * 0.75,
     height: drawing.height * 0.75,

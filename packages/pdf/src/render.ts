@@ -12,18 +12,29 @@ import { name, num, serialize, type Name, type PdfDict, type PdfFile, type Ref }
 import type { StructElem, StructProps } from './structure.js';
 import type { MeasuredSegment, RGB, RunStyle } from './text.js';
 
-interface MaskState {
-  SMask: { Type: Name; S: Name; G: (file: PdfFile) => Ref };
+/**
+ * A piece of drawing kept apart, to be painted (`Do`) or used as a mask. `key` is its name among the resources. As a group
+ * it is painted as one: its parts cover each other before it fades or blends.
+ */
+export interface Form {
+  key: string;
 }
-/** A dictionary, or a soft mask whose form is written with the file. */
-type Resource = PdfDict | MaskState;
-const hasMask = (entries: Resource): entries is MaskState => 'SMask' in entries;
+interface StoredForm extends Form {
+  box: number[];
+  content: string;
+  group: boolean;
+  ref?: Ref;
+}
+/** How much a mask lets through: by the brightness of the drawing, or by how opaque it is. */
+export type MaskBy = 'Luminosity' | 'Alpha';
 
 /** Resource names for fonts and images, shared by all pages so each is written once. */
 export class FontResources {
   private names = new Map<FontFace, string>();
   private imageNames = new Map<PdfImage, string>();
-  private others = new Map<string, Map<string, Resource>>();
+  private others = new Map<string, Map<string, PdfDict>>();
+  private forms = new Map<string, StoredForm>();
+  private masks = new Map<string, { key: string; form: StoredForm; by: MaskBy }>();
 
   nameOf(face: FontFace): string {
     face = face.base ?? face;
@@ -38,15 +49,52 @@ export class FontResources {
     return key;
   }
 
-  resource(category: string, prefix: string, entries: Resource): string {
-    const own = this.others.get(category) ?? new Map<string, Resource>();
+  /** Equal ones share a name. */
+  resource(category: string, prefix: string, entries: PdfDict): string {
+    const own = this.others.get(category) ?? new Map<string, PdfDict>();
     this.others.set(category, own);
-    // Equal ones share a name; objects still to be written are never equal.
-    const same = Array.from(own).find(([, other]) => !hasMask(entries) && !hasMask(other) && serialize(other as PdfDict) === serialize(entries as PdfDict));
+    const says = serialize(entries);
+    const same = Array.from(own).find(([, other]) => serialize(other) === says);
     if (same) return same[0];
     const key = `${prefix}${own.size + 1}`;
     own.set(key, entries);
     return key;
+  }
+
+  form(box: number[], content: string, group: boolean): Form {
+    const id = JSON.stringify([box, group, content]);
+    let form = this.forms.get(id);
+    if (!form) this.forms.set(id, (form = { key: `X${this.forms.size + 1}`, box, content, group }));
+    return form;
+  }
+
+  mask(form: Form, by: MaskBy): string {
+    const id = `${form.key} ${by}`;
+    let mask = this.masks.get(id);
+    if (!mask) this.masks.set(id, (mask = { key: `M${this.masks.size + 1}`, form: form as StoredForm, by }));
+    return mask.key;
+  }
+
+  /** Write the forms. They use the resources of the pages, so each may use the others. */
+  async writeForms(file: PdfFile, resources: Ref, deflate?: (data: string) => Promise<string | null>): Promise<PdfDict> {
+    const dict: PdfDict = {};
+    for (const form of this.forms.values()) {
+      const { box, content } = form;
+      const packed = (await deflate?.(content)) ?? null;
+      form.ref = file.addStream(
+        {
+          Type: name('XObject'),
+          Subtype: name('Form'),
+          Group: form.group ? { S: name('Transparency'), CS: name('DeviceRGB'), I: true } : undefined,
+          BBox: box,
+          Resources: resources,
+          Filter: packed === null ? undefined : name('FlateDecode'),
+        },
+        packed ?? content,
+      );
+      dict[form.key] = form.ref;
+    }
+    return dict;
   }
 
   /** Graphics states and shadings, for the resources of the pages. */
@@ -54,8 +102,13 @@ export class FontResources {
     const out: PdfDict = {};
     for (const [category, own] of this.others) {
       const dict: PdfDict = {};
-      for (const [key, entries] of own) dict[key] = file.add(hasMask(entries) ? { SMask: { ...entries.SMask, G: entries.SMask.G(file) } } : entries);
+      for (const [key, entries] of own) dict[key] = file.add(entries);
       out[category] = dict;
+    }
+    if (this.masks.size) {
+      const states: PdfDict = { ...(out.ExtGState as PdfDict | undefined) };
+      for (const { key, form, by } of this.masks.values()) states[key] = file.add({ SMask: { Type: name('Mask'), S: name(by), G: form.ref! } });
+      out.ExtGState = states;
     }
     return out;
   }
@@ -168,13 +221,33 @@ export class Canvas {
     this.ops.push(ops);
   }
 
-  /** The name of a graphics state (opacity, soft mask), written once for the file. */
-  state(entries: Resource): string {
+  /** What `draw` writes, kept from the page. */
+  capture(draw: () => void): string {
+    const page = this.ops;
+    this.ops = [];
+    draw();
+    const own = this.ops.join('\n');
+    this.ops = page;
+    return own;
+  }
+
+  /** What `draw` writes, as something to paint as one, or with. It is in the coordinates in force where it is used. */
+  form(box: number[], draw: () => void, group = true): Form {
+    return this.fonts.form(box, this.capture(draw), group);
+  }
+
+  /** The name of the graphics state that lets through what the form says. */
+  mask(form: Form, by: MaskBy): string {
+    return this.fonts.mask(form, by);
+  }
+
+  /** The name of a graphics state (opacity, blending), written once for the file. */
+  state(entries: PdfDict): string {
     return this.fonts.resource('ExtGState', 'G', entries);
   }
 
   /** The name of a shading (gradient). */
-  shading(entries: Resource): string {
+  shading(entries: PdfDict): string {
     return this.fonts.resource('Shading', 'S', entries);
   }
 
@@ -185,12 +258,13 @@ export class Canvas {
     this.ops.push('Q');
   }
 
-  text(pieces: TextPiece[]): void {
-    const ops = ['BT'];
+  /** `ink` is what to paint with in place of the colours: operators, and the drawing mode (1 outlines, 2 does both, 7 clips what follows). */
+  text(pieces: TextPiece[], ink?: { ops: string; mode: 1 | 2 | 7 }): void {
+    const ops = ['BT', ...(ink ? [ink.ops, `${ink.mode} Tr`] : [])];
     let fill = '';
     for (const piece of pieces) {
       const next = color(piece.style.color, 'rg');
-      if (next !== fill) ops.push((fill = next));
+      if (next !== fill && !ink) ops.push((fill = next));
       let x = piece.x + (piece.rtl ? piece.width ?? 0 : 0);
       for (const part of piece.parts) {
         if (piece.rtl) x -= part.width;
@@ -199,9 +273,9 @@ export class Canvas {
           const fake = part.face.synthetic;
           // Faked italic slants the text; faked bold also strokes the outlines in the text colour.
           const skew = fake?.italic ? 0.2 : 0;
-          if (fake?.bold) ops.push(`${color(piece.style.color, 'RG')} ${num(piece.style.size * 0.035)} w 2 Tr`);
+          if (fake?.bold && !ink) ops.push(`${color(piece.style.color, 'RG')} ${num(piece.style.size * 0.035)} w 2 Tr`);
           ops.push(`/${this.fonts.nameOf(part.face)} ${num(piece.style.size)} Tf 1 0 ${num(skew)} 1 ${num(x)} ${num(this.y(piece.y))} Tm ${shown}`);
-          if (fake?.bold) ops.push('0 Tr');
+          if (fake?.bold && !ink) ops.push('0 Tr');
         }
         if (!piece.rtl) x += part.width;
       }

@@ -67,17 +67,112 @@ describe('SVG images', () => {
   });
 
   it('go through rasterizeImage when a part cannot be drawn, else say what is missing', async () => {
-    const svg = wrap('<filter id="f"/><rect width="9" height="9" filter="url(#f)"/>');
+    const svg = wrap('<filter id="f"><feTurbulence/></filter><rect width="9" height="9" filter="url(#f)"/>');
     const asked: string[] = [];
-    const { warnings, content } = await draw(svg, { rasterizeImage: async (_, type) => void asked.push(type) });
+    const { warnings, pdf } = await draw(svg, { rasterizeImage: async (_, type) => void asked.push(type) });
     expect(asked).toEqual(['image/svg+xml']);
     expect(warnings).toEqual(['SVG images were drawn without their filters']);
-    expect(content).toContain('0 0 m 9 0 l');
+    expect(pdf.text).toContain('0 0 m 9 0 l');
+  });
+
+  it('have masks, blending, and groups that fade as one', async () => {
+    const { pdf, content, warnings } = await draw(
+      wrap(`<mask id="m"><rect width="50" height="50" fill="white"/></mask><mask id="a" mask-type="alpha" maskContentUnits="objectBoundingBox"><circle r="1"/></mask>
+        <rect width="20" height="10" mask="url(#m)"/><rect width="20" height="10" mask="url(#a)"/><rect width="5" height="5" style="mix-blend-mode:color-dodge"/>
+        <g opacity=".5"><rect width="9" height="9" fill="red"/><rect x="5" width="9" height="9" fill="blue"/></g>`),
+    );
+    expect(warnings).toEqual([]);
+    expect(pdf.text).toContain('/S /Luminosity');
+    expect(pdf.text).toContain('/S /Alpha');
+    expect(pdf.text).toContain('/BM /ColorDodge');
+    // Both squares are in one form, and it is the form that fades.
+    expect(pdf.text).toMatch(/\/Group <<\/S \/Transparency[\s\S]*1 0 0 rg[^/]*0 0 1 rg/);
+    expect(content).toMatch(/\/G\d+ gs\n\/X\d+ Do/);
+  });
+
+  it('repeat patterns, on lines and letters too', async () => {
+    const { pdf, content, warnings } = await draw(
+      wrap(`<pattern id="p" width="10" height="5" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="lime"/></pattern><pattern id="q" href="#p" x="3" patternTransform="scale(2)"/>
+        <linearGradient id="g" x2=".25" spreadMethod="reflect"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>
+        <rect width="40" height="20" fill="url(#p)"/><path d="M0 0H50" stroke="url(#q)"/><path d="M0 9H50V20" fill="none" stroke="url(#g)"/><text y="20" fill="url(#g)">Letters</text>`),
+    );
+    expect(warnings).toEqual([]);
+    // Four columns in a row, and four rows.
+    expect(pdf.text).toMatch(/\/X\d+ Do 1 0 0 1 10 0 cm \/X\d+ Do 1 0 0 1 10 0 cm \/X\d+ Do 1 0 0 1 10 0 cm \/X\d+ Do/);
+    expect(content).toMatch(/\/X\d+ Do(?: 1 0 0 1 0 5 cm \/X\d+ Do){3}\n/);
+    expect(content).toContain('7 Tr');
+    expect(pdf.pages[0].text).toContain('Letters');
+    // There and back again: red and blue are reached in turn, in steps of one length.
+    const [, bounds] = /\/Bounds \[([^\]]+)\]/.exec(pdf.text)!;
+    const steps = bounds.split(' ').map(Number);
+    expect(steps.length).toBeGreaterThan(3);
+    steps.forEach((step, index) => expect(step).toBeCloseTo((index + 1) / (steps.length + 1), 3));
+  });
+
+  it('have shadows, blurs and other filters without pixels', async () => {
+    const asked: string[] = [];
+    const filters = [
+      '<feDropShadow dx="2" dy="2" stdDeviation="1"/>',
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="2"/><feOffset dx="1" result="o"/><feFlood flood-color="red" flood-opacity=".5"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>',
+      '<feColorMatrix type="hueRotate" values="90"/><feComponentTransfer><feFuncA type="linear" slope=".5"/></feComponentTransfer>',
+    ];
+    for (const inner of filters) {
+      const { warnings, pdf } = await draw(wrap(`<filter id="f">${inner}</filter><g filter="url(#f)"><rect width="30" height="20" fill="teal"/><text y="9">Once</text></g>`), { rasterizeImage: async (_, type) => void asked.push(type) });
+      expect(warnings).toEqual([]);
+      expect(pdf.text).not.toMatch(/NaN|undefined|Infinity/);
+    }
+    for (const value of ['drop-shadow(1px 2px 3px rgba(0, 0, 0, .5))', 'blur(2px)', 'grayscale(1) contrast(150%)', 'sepia()', 'hue-rotate(.5turn)', 'opacity(40%)']) {
+      expect((await draw(wrap(`<rect width="30" height="20" fill="teal" style="filter:${value}"/>`), { rasterizeImage: async (_, type) => void asked.push(type) })).warnings).toEqual([]);
+    }
+    expect(asked).toEqual([]);
+    // Colours are changed, not covered: grey is 0.2126 of red, as browsers have it.
+    const grey = await draw(wrap('<rect width="30" height="20" fill="red" style="filter:grayscale(1)"/><rect width="9" height="9" fill="red" style="filter:invert(1)"/>'));
+    expect(grey.pdf.text).toContain('0.213 0.213 0.213 rg');
+    expect(grey.pdf.text).toContain('0 1 1 rg');
+  });
+
+  it('have the HTML labels of diagram tools, as text', async () => {
+    const label = '<div xmlns="http://www.w3.org/1999/xhtml" style="display:table-cell;text-align:center;width:80px"><p style="margin:0;background-color:#fde">Christmas <b>shopping</b><br/>second line</p></div>';
+    const { pdf, content, warnings } = await draw(wrap(`<foreignObject x="5" y="5" width="80" height="40" font-size="8">${label}</foreignObject><switch><foreignObject><table/></foreignObject><text y="9">Fallback</text></switch>`));
+    expect(warnings).toEqual([]);
+    expect(pdf.pages[0].text.replace(/\s+/g, ' ')).toBe('Christmas shopping second line Fallback');
+    expect(content).toContain('1 0.867 0.933 rg');
+    const table = await draw(wrap('<foreignObject width="9" height="9"><table><tr><td>Cell</td></tr></table></foreignObject>'), { rasterizeImage: async () => undefined });
+    expect(table.warnings).toEqual(['SVG images were drawn without their HTML content']);
+  });
+
+  it('write text along a path, letter by letter, and with an outline', async () => {
+    const { pdf, content } = await draw(
+      wrap('<path id="p" d="M0 40H20V0" fill="none"/><text font-size="10"><textPath href="#p">abcdef and much more that does not fit</textPath></text><text x="1 11 21" y="9">xyz</text><text y="30" stroke="red" stroke-width="2" paint-order="stroke">Halo</text><text y="48" text-decoration="underline">Under</text>'),
+    );
+    // The path turns up after 20 units: letters there stand on their side.
+    expect(content).toMatch(/0 -1 1 0 20 [\d.]+ cm/);
+    expect(Array.from(content.matchAll(/1 0 0 1 (1|11|21) [\d.]+ Tm/g), ([, x]) => x)).toEqual(['1', '11', '21']);
+    expect(pdf.pages[0].text).not.toContain('fit');
+    // The halo is a mask, so the word is in the text once.
+    expect(pdf.pages[0].text.match(/Halo/g)).toHaveLength(1);
+    expect(pdf.text).toContain('1 Tr');
+  });
+
+  it('show the pictures they link to, and say so when they cannot', async () => {
+    const inner = `data:image/svg+xml,${encodeURIComponent(wrap('<rect width="3" height="3" fill="#123456"/>'))}`;
+    const svg = wrap(`<image href="/logo.svg" width="20" height="10"/><image href="${inner}" width="20" height="10"/>`);
+    const load = async (src: string) => (src.startsWith('data:') ? new TextEncoder().encode(decodeURIComponent(src.slice(src.indexOf(',') + 1))) : new TextEncoder().encode(wrap('<rect width="3" height="3" fill="#abcdef"/>')));
+    const shown = await draw(svg, { loadImage: load });
+    expect(shown.warnings).toEqual([]);
+    expect(shown.content).toContain('0.071 0.204 0.337 rg');
+    expect(shown.content).toContain('0.671 0.804 0.937 rg');
+    const { warnings, content } = await draw(svg, { loadImage: async (src) => (src === '/logo.svg' ? undefined : load(src)) });
+    expect(warnings).toEqual(['Pictures that SVG images link to could not be loaded']);
+    expect(content).toContain('0.071 0.204 0.337 rg');
   });
 
   it('cannot run away: loops, floods and nonsense end', async () => {
     const levels = Array.from({ length: 12 }, (_, index) => `<g id="l${index}">${`<use href="#l${index + 1}"/>`.repeat(10)}</g>`).join('');
-    for (const inner of ['<g id="a"><use href="#a"/></g>', `<defs>${levels}</defs><use href="#l0"/>`, '<path d="M nonsense 1 1 1"/><path d="L5 5"/><circle r="-1"/><polygon points="1"/><rect width="NaN"/>', '<linearGradient id="g" href="#g"/><rect width="5" height="5" fill="url(#g)"/>']) {
+    for (const inner of ['<g id="a"><use href="#a"/></g>', `<defs>${levels}</defs><use href="#l0"/>`, '<path d="M nonsense 1 1 1"/><path d="L5 5"/><circle r="-1"/><polygon points="1"/><rect width="NaN"/>', '<linearGradient id="g" href="#g"/><rect width="5" height="5" fill="url(#g)"/>',
+      '<mask id="m"><rect width="9" height="9" mask="url(#m)"/></mask><rect width="9" height="9" mask="url(#m)"/>', '<pattern id="p" width="1" height="1"><rect width="9" height="9" fill="url(#p)"/></pattern><rect width="9" height="9" fill="url(#p)"/>',
+      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', '<filter id="f"/><rect width="9" height="9" filter="url(#f)"/><g filter="url(#f)"/><g style="filter:blur(2px)"/>',
+      `<filter id="f"><feGaussianBlur stdDeviation="2"/></filter>${'<g filter="url(#f)">'.repeat(30)}<rect width="9" height="9"/>${'</g>'.repeat(30)}`]) {
       const { content } = await draw(wrap(inner));
       expect(content).not.toMatch(/NaN|undefined|Infinity|\de-\d/);
     }

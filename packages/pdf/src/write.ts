@@ -167,7 +167,7 @@ const hasFormula = (blocks: Block[]): boolean =>
     return block.type === 'table' && block.rows.some((row) => row.cells.some((cell) => hasFormula(cell.children)));
   });
 
-const SVG_PARTS: Record<string, string> = { filter: 'filters', mask: 'masks', pattern: 'patterns', image: 'linked pictures', foreignObject: 'HTML content', textPath: 'text on a path' };
+const SVG_PARTS: Record<string, string> = { filter: 'filters', image: 'linked pictures', foreignObject: 'HTML content' };
 const FORMAT_NAMES: Record<string, string> = { 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/bmp': 'BMP', 'image/avif': 'AVIF' };
 
 /** Load and read every image once, before layout, and say why any could not be used. */
@@ -176,6 +176,18 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
   const problems = new Map<string, string>();
   const load = options.loadImage ?? defaultLoader(options.baseUrl);
   const rasterize = options.rasterizeImage ?? canvasRasterize;
+  const inside = defaultLoader(undefined);
+  /** Pictures in an SVG image, which may be SVG images with pictures themselves. */
+  const picture = (depth: number) => async (src: string): Promise<PdfImage | undefined> => {
+    const loaded = await (src.startsWith('data:') ? inside : load)(src);
+    if (!loaded) return undefined;
+    const bytes = loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
+    const type = sniff(bytes);
+    if (type === 'image/svg+xml') return depth < 4 ? (await import('./svg.js')).readSvg(bytes, fonts, picture(depth + 1)) : undefined;
+    if (!type || type === 'image/png' || type === 'image/jpeg') return readImage(bytes);
+    const raster = await rasterize(bytes, type);
+    return raster && readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
+  };
   await Promise.all(
     Array.from(collectImages(blocks, new Set())).map(async (src) => {
       let bytes: Uint8Array | undefined;
@@ -193,9 +205,11 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
       const type = sniff(bytes);
       let vector: SvgImage | undefined;
       if (type === 'image/svg+xml') {
-        vector = await (await import('./svg.js')).readSvg(bytes, fonts).catch(() => undefined);
-        if (vector && !vector.unsupported.length) {
+        vector = await (await import('./svg.js')).readSvg(bytes, fonts, picture(1)).catch(() => undefined);
+        // A picture that cannot be found would not be in the pixels either.
+        if (vector && !vector.unsupported.some((part) => part !== 'image')) {
           images.set(src, vector);
+          if (vector.unsupported.length) report.warn('Pictures that SVG images link to could not be loaded');
           return;
         }
       }
@@ -484,6 +498,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
   const xobjects: PdfDict = {};
   for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, compress);
+  Object.assign(xobjects, await fontResources.writeForms(file, resources, compress ? deflate : undefined));
   const hasImages = Object.keys(xobjects).length > 0;
   file.set(resources, {
     Font: fontDict,

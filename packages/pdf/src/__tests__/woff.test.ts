@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { writePdf } from '../index.js';
-import { brotliDecompressSync } from 'node:zlib';
 import { SfntFont } from '../sfnt.js';
 import { unpackFont } from '../woff.js';
 import { parsePdf } from './parse.js';
@@ -46,7 +45,7 @@ describe.skipIf(!names.length)('web fonts', () => {
   it.each(names)('%s comes out of WOFF and WOFF2 as it went in', async (name) => {
     const original = new SfntFont(read(`${name}.ttf`));
     for (const extension of ['woff', 'woff2']) {
-      const font = new SfntFont(await unpackFont(read(`${name}.${extension}`), brotliDecompressSync));
+      const font = new SfntFont(await unpackFont(read(`${name}.${extension}`)));
       expect(font.numGlyphs).toBe(original.numGlyphs);
       expect(font.cmap).toEqual(original.cmap);
       for (let glyph = 0; glyph < original.numGlyphs; glyph += 1) {
@@ -59,26 +58,35 @@ describe.skipIf(!names.length)('web fonts', () => {
 
   it('go into the PDF, as body font and as fallback that was asked for', async () => {
     const doc = { type: 'doc' as const, children: [{ type: 'paragraph' as const, children: [{ type: 'text' as const, text: 'Hello ≨' }] }] };
-    const { data, warnings, pdfua } = await writePdf(doc, { title: 'x', compress: false, fonts: { brotli: brotliDecompressSync, body: { regular: read('KaTeX_Main-Regular.woff2') }, load: () => read('KaTeX_AMS-Regular.woff') } });
+    const { data, warnings, pdfua } = await writePdf(doc, { title: 'x', compress: false, fonts: { body: { regular: read('KaTeX_Main-Regular.woff2') }, load: () => read('KaTeX_AMS-Regular.woff') } });
     expect(warnings).toEqual([]);
     expect(pdfua).toBe(true);
     expect(parsePdf(data).pages[0].text).toContain('≨');
   });
 
-  it('use the Brotli decoder they are given', async () => {
-    let asked = 0;
-    await expect(unpackFont(read('KaTeX_Main-Regular.woff2'), () => ((asked += 1), new Uint8Array(4)))).rejects.toThrow('The web font is damaged.');
-    expect(asked).toBe(1);
+  it('come out of WOFF2 the same where neither the browser nor Node can unpack it', async () => {
+    const process = globalThis.process as { getBuiltinModule?: unknown };
+    const own = process.getBuiltinModule;
+    const usual = await unpackFont(read('KaTeX_Main-Regular.woff2'));
+    vi.stubGlobal('DecompressionStream', class { constructor() { throw new TypeError('Unsupported'); } });
+    process.getBuiltinModule = undefined;
+    try {
+      expect(Buffer.compare(await unpackFont(read('KaTeX_Main-Regular.woff2')), usual)).toBe(0);
+      await expect(unpackFont(read('KaTeX_Main-Regular.woff2').slice(0, 9000))).rejects.toThrow('The web font is damaged.');
+    } finally {
+      process.getBuiltinModule = own;
+      vi.unstubAllGlobals();
+    }
   });
 
   it('are refused when damaged, without hanging', async () => {
     const good = [read('KaTeX_Size1-Regular.woff'), read('KaTeX_Size1-Regular.woff2')];
     for (const bytes of good) {
-      await expect(unpackFont(bytes.slice(0, 200), brotliDecompressSync)).rejects.toThrow('The web font is damaged.');
+      await expect(unpackFont(bytes.slice(0, 200))).rejects.toThrow('The web font is damaged.');
       for (let at = 8; at < 90; at += 3) {
         const broken = bytes.slice();
         broken[at] ^= 0xff;
-        await unpackFont(broken, brotliDecompressSync).then((font) => new SfntFont(font)).catch((error) => expect(error.name).toBe('PdfFontError'));
+        await unpackFont(broken).then((font) => new SfntFont(font)).catch((error) => expect(error.name).toBe('PdfFontError'));
       }
     }
   });

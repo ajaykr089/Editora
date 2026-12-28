@@ -8,9 +8,11 @@ const budgets = {
   'dist/ui.js': 4_000,
   // Loaded only for documents that need them.
   'dist/math.js': 8_300,
-  'dist/svg.js': 13_000,
+  'dist/svg.js': 24_500,
   'dist/woff.js': 4_500,
   'dist/icc.js': 1_600,
+  // Only for WOFF2 fonts, in browsers that cannot unpack them. Nearly all of it is the word list of the format.
+  'dist/brotli.js': 57_000,
 };
 let over = false;
 for (const [file, budget] of Object.entries(budgets)) {

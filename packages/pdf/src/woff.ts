@@ -5,8 +5,6 @@
 
 import { PdfFontError } from './sfnt.js';
 
-export type Brotli = (data: Uint8Array) => Uint8Array | ArrayBuffer | Promise<Uint8Array | ArrayBuffer>;
-
 interface Table {
   tag: string;
   data: Uint8Array;
@@ -32,31 +30,24 @@ async function unzip(data: Uint8Array, format: string): Promise<Uint8Array> {
   }
 }
 
-async function unbrotli(data: Uint8Array, own: Brotli | undefined): Promise<Uint8Array> {
-  if (own) {
-    const out = await own(data);
-    return out instanceof Uint8Array ? out : new Uint8Array(out);
-  }
-  // Browsers and runtimes are adding it to DecompressionStream; Node has long had it elsewhere.
-  let native = false;
+async function unbrotli(data: Uint8Array): Promise<Uint8Array> {
+  // Safari has it in DecompressionStream, and Node in zlib. The others get our own, which is loaded only for them.
   try {
     new DecompressionStream('brotli' as CompressionFormat);
-    native = true;
   } catch {
-    // Not there.
+    const node = (globalThis as { process?: { getBuiltinModule?: (id: string) => { brotliDecompressSync?: (data: Uint8Array, options: object) => Uint8Array } | undefined } }).process?.getBuiltinModule?.('node:zlib');
+    if (node?.brotliDecompressSync) return new Uint8Array(node.brotliDecompressSync(data, { maxOutputLength: MOST_BYTES }));
+    return (await import('./brotli.js')).unpackBrotli(data, MOST_BYTES);
   }
-  if (native) return unzip(data, 'brotli');
-  const node = (globalThis as { process?: { getBuiltinModule?: (id: string) => { brotliDecompressSync?: (data: Uint8Array) => Uint8Array } | undefined } }).process?.getBuiltinModule?.('node:zlib');
-  if (node?.brotliDecompressSync) return new Uint8Array(node.brotliDecompressSync(data));
-  throw new PdfFontError('This browser cannot unpack WOFF2 fonts: pass a Brotli decoder as fonts.brotli, or the .woff, .ttf or .otf file.');
+  return unzip(data, 'brotli');
 }
 
 /** The TrueType or OpenType file inside a web font. */
-export async function unpackFont(bytes: Uint8Array, brotli?: Brotli): Promise<Uint8Array> {
+export async function unpackFont(bytes: Uint8Array): Promise<Uint8Array> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   try {
     if (view.getUint32(8) > bytes.length || view.getUint32(16) > MOST_BYTES) throw damaged();
-    return view.getUint32(0) === 0x774f4646 ? await readWoff(bytes, view) : await readWoff2(bytes, view, brotli);
+    return view.getUint32(0) === 0x774f4646 ? await readWoff(bytes, view) : await readWoff2(bytes, view);
   } catch (error) {
     if (error instanceof PdfFontError) throw error;
     throw damaged();
@@ -134,7 +125,7 @@ class Reader {
   }
 }
 
-async function readWoff2(bytes: Uint8Array, view: DataView, brotli?: Brotli): Promise<Uint8Array> {
+async function readWoff2(bytes: Uint8Array, view: DataView): Promise<Uint8Array> {
   const flavor = view.getUint32(4);
   if (flavor === 0x74746366) throw new PdfFontError('Font collections in WOFF2 are not supported; pass the .ttc file.');
   const known = KNOWN_TAGS.match(/.{4} ?/g)!.map((tag) => tag.slice(0, 4));
@@ -150,7 +141,7 @@ async function readWoff2(bytes: Uint8Array, view: DataView, brotli?: Brotli): Pr
     return { tag, size, changed, stored: changed ? directory.base128() : size };
   });
   if (entries.reduce((total, entry) => total + Math.max(entry.size, entry.stored), 0) > MOST_BYTES) throw damaged();
-  const all = new Reader(await unbrotli(directory.take(view.getUint32(20)), brotli));
+  const all = new Reader(await unbrotli(directory.take(view.getUint32(20))));
   const tables: Table[] = entries.map(({ tag, stored }) => ({ tag, data: all.take(stored) }));
   const find = (tag: string) => tables.find((table) => table.tag === tag);
   const changed = (tag: string) => entries.some((entry) => entry.tag === tag && entry.changed);
