@@ -106,9 +106,15 @@ export function toBytes(text: string): Uint8Array {
   return out;
 }
 
+/** The comment of high bytes marks the file as binary for tools that guess. */
+const HEADER = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n';
+const OBJECTS_PER_STREAM = 200;
+
 /** Collects numbered objects and writes the file. */
 export class PdfFile {
   private objects: Array<string | undefined> = [];
+  /** Numbers of the stream objects, which cannot go into an object stream. */
+  private streams = new Set<number>();
 
   /** Reserve an object number, to refer to an object before writing it. */
   alloc(): Ref {
@@ -127,6 +133,7 @@ export class PdfFile {
 
   /** A stream object. `data` is a binary string, already compressed if `dict` says so. */
   setStream(ref: Ref, dict: PdfDict, data: string): Ref {
+    this.streams.add(ref.id);
     this.objects[ref.id - 1] = `${serialize({ ...dict, Length: data.length })}\nstream\n${data}\nendstream`;
     return ref;
   }
@@ -135,13 +142,71 @@ export class PdfFile {
     return this.setStream(this.alloc(), dict, data);
   }
 
-  /** The whole file. The ID is a hash of the content, so the same objects always give the same bytes. */
-  build(root: Ref, info: Ref): Uint8Array {
-    // The comment of high bytes marks the file as binary for tools that guess.
-    let out = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n';
-    const offsets: number[] = [];
+  /**
+   * The whole file. The ID is a hash of the content, so the same objects always give the same bytes. With `deflate`, the
+   * objects that are not streams (most of a tagged file: its structure tree) are packed into compressed object streams.
+   */
+  async build(root: Ref, info: Ref, deflate?: (data: string) => Promise<string | null>): Promise<Uint8Array> {
     this.objects.forEach((body, index) => {
       if (body === undefined) throw new Error(`PDF object ${index + 1} was reserved but never written`);
+    });
+    return (deflate && (await this.buildPacked(root, info, deflate))) ?? this.buildPlain(root, info);
+  }
+
+  /** Object streams and a cross-reference stream (PDF 1.5), or null where there is no compression. */
+  private async buildPacked(root: Ref, info: Ref, deflate: (data: string) => Promise<string | null>): Promise<Uint8Array | null> {
+    const bodies = this.objects as string[];
+    const ids = bodies.map((_, index) => index + 1).filter((id) => !this.streams.has(id));
+    /** Per object: [1, offset, 0], or [2, number of its object stream, place in it]. */
+    const entries: Array<[number, number, number]> = [[0, 0, 0xffff]];
+    const packs: string[] = [];
+    let next = bodies.length;
+    // A reader unpacks a whole object stream to get at one object, so they are kept to a moderate size.
+    for (let start = 0; start < ids.length; start += OBJECTS_PER_STREAM) {
+      const pack = ids.slice(start, start + OBJECTS_PER_STREAM);
+      next += 1;
+      let index = '';
+      let content = '';
+      pack.forEach((id, place) => {
+        index += `${id} ${content.length} `;
+        content += `${bodies[id - 1]}\n`;
+        entries[id] = [2, next, place];
+      });
+      const data = await deflate(index + content);
+      if (data === null) return null;
+      packs.push(`${serialize({ Type: new Name('ObjStm'), N: pack.length, First: index.length, Filter: new Name('FlateDecode'), Length: data.length })}\nstream\n${data}\nendstream`);
+    }
+
+    const out: string[] = [HEADER];
+    let length = HEADER.length;
+    const write = (id: number, body: string) => {
+      const text = `${id} 0 obj\n${body}\nendobj\n`;
+      entries[id] = [1, length, 0];
+      out.push(text);
+      length += text.length;
+    };
+    bodies.forEach((body, index) => this.streams.has(index + 1) && write(index + 1, body));
+    packs.forEach((body, index) => write(this.objects.length + index + 1, body));
+
+    const xref = next + 1;
+    const start = length;
+    entries[xref] = [1, start, 0];
+    let table = '';
+    for (const [type, second, third] of entries) {
+      table += String.fromCharCode(type, second >>> 24, (second >>> 16) & 255, (second >>> 8) & 255, second & 255, third >>> 8, third & 255);
+    }
+    const data = await deflate(table);
+    if (data === null) return null;
+    const id = new Hex(md5(out.join('') + table));
+    const dict = { Type: new Name('XRef'), Size: xref + 1, W: [1, 4, 2], Root: root, Info: info, ID: [id, id], Filter: new Name('FlateDecode'), Length: data.length };
+    out.push(`${xref} 0 obj\n${serialize(dict)}\nstream\n${data}\nendstream\nendobj\nstartxref\n${start}\n%%EOF\n`);
+    return toBytes(out.join(''));
+  }
+
+  private buildPlain(root: Ref, info: Ref): Uint8Array {
+    let out = HEADER;
+    const offsets: number[] = [];
+    (this.objects as string[]).forEach((body, index) => {
       offsets.push(out.length);
       out += `${index + 1} 0 obj\n${body}\nendobj\n`;
     });

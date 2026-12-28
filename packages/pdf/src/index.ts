@@ -12,6 +12,8 @@ export interface PdfWriteResult {
    * `fonts.body`), the document has a title, and every image has alt text.
    */
   pdfua: boolean;
+  /** Whether the file declares PDF/A-2a (archive) conformance: asked for with `pdfa`, and possible. */
+  pdfa: boolean;
   /** Characters and scripts that cannot be read in this file: ask before handing it over when any list has entries. */
   unreadable: UnreadableText;
   /** What could not be carried over. */
@@ -27,13 +29,14 @@ export interface PdfWriteResult {
  */
 export async function writePdf(doc: Doc, options: PdfOptions = {}): Promise<PdfWriteResult> {
   const report = new Report();
-  const { data, pageCount, pdfua, unreadable } = await writePdfDoc(doc, report, options);
-  return { data, pageCount, pdfua, unreadable, warnings: report.warnings };
+  const { data, pageCount, pdfua, pdfa, unreadable } = await writePdfDoc(doc, report, options);
+  return { data, pageCount, pdfua, pdfa, unreadable, warnings: report.warnings };
 }
 
 export type { Align, Block, Doc, Inline, Mark, TextStyle } from './ast.js';
 export type { FontFamilyFiles, FontOptions, MissingText, StandardFamily } from './fonts.js';
 export type { HarfBuzz, ShaperSource } from './shape.js';
+export type { Hyphenation, HyphenationPatterns } from './hyphenate.js';
 export type { FontSource } from './embedded.js';
 export { fontCovers } from './embedded.js';
 export { PdfFontError } from './sfnt.js';

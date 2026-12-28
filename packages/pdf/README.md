@@ -1,7 +1,7 @@
 # @editora/pdf
 
-Write PDFs with **real text** from rich-text content, in the browser or Node, with **no dependencies** (about 30 kB
-gzipped, plus 3 kB for the optional export UI). Text can be selected, searched and copied, links can be clicked,
+Write PDFs with **real text** from rich-text content, in the browser or Node, with **no dependencies** (about 45 kB
+gzipped, plus 3 kB for the optional export UI; the parts for formulas, SVG and web fonts load only when a document has them). Text can be selected, searched and copied, links can be clicked,
 headings become bookmarks, and the file is tagged for screen readers: with your own font embedded it passes
 **PDF/UA-1**. It takes the same document tree as [@editora/docx](../docx), so with
 [@editora/rich-text-convert](../rich-text-convert) it works from Tiptap, ProseMirror, Lexical, Slate, Plate,
@@ -22,19 +22,25 @@ content out itself, as text.
 ## What goes into the PDF
 
 - Headings, paragraphs, bold, italic, underline, strike, inline code, highlight, subscript and superscript.
-- Bulleted, numbered (with start numbers) and task lists, nested; quotes; code blocks that keep indentation and wrap
+- Bulleted, numbered (with start numbers, letters or roman numerals) and task lists, nested; indents, first-line indents
+  and line heights; quotes; code blocks that keep indentation and wrap
   long lines; horizontal rules; page breaks.
 - Images, as blocks or inside text, scaled down to fit. JPEGs go in as they are, turned the way their EXIF orientation
-  says (as browsers show phone photos); PNGs keep their transparency. In browsers, GIF, WebP, SVG, BMP and AVIF images
+  says (as browsers show phone photos); PNGs keep their transparency. In browsers, GIF, WebP, BMP and AVIF images
   are drawn to a canvas first; elsewhere pass `rasterizeImage`.
+- SVG images as vectors, sharp at any size, with text that can be selected: shapes, paths, gradients, patterns, clipping,
+  masks, shadows, blurs, blending, markers, `use`, CSS rules and HTML labels.
 - Tables with column widths taken from their content, merged cells, header rows repeated on every page the table
   continues on, and rows taller than a page split between lines. Rows are never cut otherwise.
 - Lines break between words, after hyphens and at soft hyphens, and between CJK characters (never before closing
   punctuation such as 。 or after opening brackets); words longer than a line are cut. Headings stay with what follows
   them, and a paragraph never leaves one line alone at the top or bottom of a page.
-- Your own fonts (.ttf, .otf, .ttc) for the body and code, and fallback fonts for characters they lack, such as other
+- Your own fonts (.ttf, .otf, .ttc, .woff, .woff2) for the body and code, and fallback fonts for characters they lack, such as other
   scripts and symbols. TrueType fonts are cut down to the glyphs used, so a 23 MB CJK font adds tens of kilobytes.
   Text in embedded fonts copies and searches as the original characters.
+- Formulas made with KaTeX or MathJax, and MathML, with real fractions, roots and matrices.
+- Footnotes at the bottom of their page, page numbers in the table of contents, table captions, and collapsible sections,
+  opened.
 - Links to `http(s)`, `mailto`, `tel` and `ftp` URLs are clickable. Relative links are clickable when you pass
   `baseUrl`. Script and data URLs never are.
 - Tagged PDF: a structure tree of headings, paragraphs, lists (with their numbering), quotes, code, figures with
@@ -112,8 +118,10 @@ that off, for a file that must come out the same everywhere.
 - Missing bold or italic files are drawn from the regular one (thickened, or slanted).
 - A font in a `.ttc` collection is picked with `{ data, index }`.
 - OpenType fonts with PostScript (CFF) outlines are embedded whole for now; prefer `.ttf` files for smaller PDFs.
-- WOFF files cannot be embedded, and fonts whose licence forbids embedding are refused. Both throw a `PdfFontError`
-  with a message you can show, as does a damaged font file.
+- WOFF and WOFF2 files work too, in every browser and in Node. Browsers that cannot unpack WOFF2 themselves (Chrome and Firefox at
+  the time of writing) load a decoder of 57 kB for it, only when there is a WOFF2 file; the `.woff` or `.ttf` file does without.
+- Fonts whose licence forbids embedding are refused, as are damaged files, with a `PdfFontError` whose message you can
+  show.
 
 ### Languages: which fonts to supply
 
@@ -123,7 +131,8 @@ No font ships with the package: one for Chinese alone is several megabytes. What
 | --- | --- | --- |
 | English, French, German, Spanish and other Western European languages | Correct | Correct |
 | Chinese, Japanese, Korean | `?` | Correct |
-| Russian, Greek, Vietnamese, Polish, Turkish | `?` for the letters the built-in fonts lack | Correct |
+| Russian, Vietnamese, Polish, Turkish | `?` for the letters the built-in fonts lack | Correct |
+| Greek | Correct, but not in the look of the text around it, and `?` for letters with accents | Correct |
 | Hebrew | `?` | Correct; vowel points need `harfbuzzjs` too |
 | Arabic, Persian, Urdu | `?` | Correct with `harfbuzzjs`, see [below](#arabic-hindi-thai-add-harfbuzz) |
 | Hindi, Bengali, Tamil and other Indic scripts, Thai, Khmer | `?` | Correct with `harfbuzzjs`, see [below](#arabic-hindi-thai-add-harfbuzz) |
@@ -134,7 +143,7 @@ No font ships with the package: one for Chinese alone is several megabytes. What
    (Noto Sans SC for simplified Chinese, TC for traditional, JP for Japanese, KR for Korean, plain Noto Sans for Russian,
    Greek and Vietnamese), choose *Get font*, then *Download all*.
 2. Take the `-Regular.ttf` file from the `static` folder of the download. The variable font beside it prints in its default
-   weight, which can be very thin. Web fonts (`.woff2`, as in the `@fontsource` packages) cannot be embedded.
+   weight, which can be very thin.
 3. Put it where your app can load it, such as `public/fonts`, and give it to `fonts.load`. It is fetched only for documents
    that need it, and only the characters used go into the PDF:
 
@@ -207,12 +216,49 @@ against `baseUrl`). On a server that converts content from users, pass `loadImag
 ```js
 await writePdf(doc, {
   loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
-  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP, SVG... in Node
+  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP... in Node
 });
 ```
 
+SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
+shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
+tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes. What only pixels can
+show (lighting and displacement filters, and HTML such as video or CSS grids inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
+those parts, with a warning.
+
 An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
 megapixels are refused rather than decoded.
+
+## Formulas, footnotes and contents
+
+- **Formulas** from KaTeX, MathJax or MathML are typeset as a book has them: fraction bars, roots, limits above and
+  below sums, matrices, and brackets that grow. They are drawn as lines and letters, not as a picture, and described in
+  words for screen readers (`x = (−b ± √(b^2 − 4ac))/(2a)`). Letters come from your body font; without font files, from
+  Times and Symbol. For signs your font lacks, such as ∀ or ∇, add a fallback font that has them.
+- **Footnotes** go to the bottom of the page their number is on, also from inside a table; long ones go on on the next
+  page. `footnotes: 'end'` keeps them at the end.
+- **A table of contents** (Editora's, or any element with `data-type="toc"`) gets dots and the number of the page each entry
+  is on.
+
+## Hyphenation
+
+Long words are broken at the end of a line when you pass patterns for the language. The `hyphenation.*` packages on npm
+have them for some forty languages (`hyphenation.en-us`, `hyphenation.de`, `hyphenation.fr`...):
+
+```js
+import english from 'hyphenation.en-us';
+
+await writePdf(doc, { lang: 'en', hyphenation: english });
+```
+
+A function `(word) => ['hy', 'phen', 'ation']` works too. Headings, code, numbers and addresses are never broken, and no
+more than two lines in a row end in a hyphen. Broken words copy and read aloud as whole words.
+
+## Archive files (PDF/A)
+
+`pdfa: true` writes PDF/A-2a, the form of PDF that archives, courts and public offices ask for: everything needed to show
+the file in years to come is inside it. It needs your own fonts (`fonts.body`, and `fonts.code` for code), a font for
+every character, and no CMYK pictures. When something is missing, `pdfa` is `false` in the result and a warning says why.
 
 ## Accessible PDF (PDF/UA)
 
@@ -224,7 +270,8 @@ Checked with [veraPDF](https://verapdf.org) 1.30 (PDF/UA-1 profile): files cover
 and outside the document, nested and task lists, quotes, code, page breaks, long tables with repeated headers,
 merged and empty cells, rows split across pages, inline and block images (JPEG, PNG with and without transparency),
 fallback fonts for CJK and Devanagari, faked bold and italic, an OpenType code font, and headers and footers all
-pass. To check again:
+pass. So do formulas, footnotes, contents with page numbers, lettered lists, and SVG drawings with masks, shadows and HTML
+labels, both as PDF/UA-1 and, with `pdfa: true`, as PDF/A-2a. To check again:
 
 ```bash
 npm run build -w @editora/pdf -w @editora/rich-text-convert
@@ -256,6 +303,10 @@ too long.
 | `font` | `Helvetica` | `Helvetica`, `Times` or `Courier`; code uses Courier |
 | `fonts` | | Font files to embed: `body`, `code`, `fallback`, `load` (see Fonts) |
 | `fontSize`, `lineHeight` | `11`, `1.35` | |
+| `footnotes` | `page` | Footnotes at the bottom of the page their number is on, or at the `end` |
+| `contentsPageNumbers` | `true` | Page numbers in a table of contents |
+| `hyphenation` | | Break long words: patterns or a function (see [Hyphenation](#hyphenation)) |
+| `pdfa` | `false` | Write PDF/A-2a, for archives (see [Archive files](#archive-files-pdfa)) |
 | `baseUrl` | | Resolves relative links |
 | `date` | | Stored as the creation date |
 | `loadImage`, `rasterizeImage` | | See Images |
@@ -296,7 +347,9 @@ await shareDocument(await exportPdf(html, { title: 'Report' }));
   interlacing.
 - **Other readers:** every kind of file was opened with poppler (`pdftotext`, `pdffonts`, `pdfimages`,
   `pdfinfo -struct-text`), pypdf in strict mode, macOS Quartz (Preview's renderer) and Chrome's PDF viewer.
-- **PDF/UA-1:** veraPDF passes every file in `scripts/check-pdfua.mjs` (see above).
+- **PDF/UA-1 and PDF/A-2a:** veraPDF passes every file in `scripts/check-pdfua.mjs` with both profiles (see above).
+- **SVG drawings:** compared with Chrome's own rendering, in Poppler, macOS Quartz and PDFium (the reader in Chrome).
+- **WOFF2 decoder:** compared with Node's own on every quality, window size and mode, 400 random texts and damaged files.
 - **Damaged fonts:** 150 font files with random damage either embed or throw a `PdfFontError`, never anything else.
 - **Size:** a 120-section document (52 pages) is written in about 0.2 s; 27 pages of Chinese with a 23 MB font in
   0.25 s and 51 kB.

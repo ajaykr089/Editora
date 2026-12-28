@@ -23,7 +23,7 @@ const LOREM = 'The quick brown fox jumps over the lazy dog and keeps running acr
 
 describe('file structure', () => {
   it('writes a valid header, cross-reference table and trailer', async () => {
-    const { data } = await writePdf(doc(h(1, 'Title'), p(t('Hello'))));
+    const { data } = await writePdf(doc(h(1, 'Title'), p(t('Hello'))), { compress: false });
     const text = Buffer.from(data).toString('latin1');
     expect(text.startsWith('%PDF-1.7\n')).toBe(true);
     expect(text.endsWith('%%EOF\n')).toBe(true);
@@ -45,6 +45,34 @@ describe('file structure', () => {
     expect(Buffer.from(a.data).equals(Buffer.from(b.data))).toBe(true);
     const dated = parsePdf((await writePdf(input, { date: new Date(Date.UTC(2026, 10, 27, 9, 5, 0)) })).data);
     expect(dated.text).toContain('/CreationDate (D:20261127090500Z)');
+  });
+
+  it('packs the other objects into object streams, found through a cross-reference stream', async () => {
+    const input = doc(...Array.from({ length: 250 }, (_, index) => p(t(`Paragraph ${index}`))));
+    const packed = await writePdf(input);
+    const plain = await writePdf(input, { compress: false });
+    const text = Buffer.from(packed.data).toString('latin1');
+    const { streams, objects } = parsePdf(packed.data);
+    expect(text.match(/\/Type \/ObjStm/g)!.length).toBeGreaterThan(1);
+    const start = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)![1]);
+    const id = Number(/^(\d+) 0 obj\n<<\/Type \/XRef/.exec(text.slice(start))![1]);
+    const table = Buffer.from(streams.get(id)!, 'latin1');
+    const size = Number(/\/Size (\d+)/.exec(objects.get(id)!)![1]);
+    expect(table.length).toBe(size * 7);
+    let inside = 0;
+    for (let object = 1; object < size; object += 1) {
+      const [type, value, place] = [table[object * 7], table.readUInt32BE(object * 7 + 1), table.readUInt16BE(object * 7 + 5)];
+      if (type === 1) expect(text.slice(value).startsWith(`${object} 0 obj\n`)).toBe(true);
+      else {
+        inside += 1;
+        expect(type).toBe(2);
+        expect(streams.get(value)!.split(' ')[place * 2]).toBe(String(object));
+      }
+    }
+    expect(inside).toBeGreaterThan(150);
+    // The same objects as in the readable file.
+    for (const [object, body] of parsePdf(plain.data).objects) if (!body.includes('\nstream\n')) expect(objects.get(object)).toBe(body);
+    expect(packed.data.length).toBeLessThan(plain.data.length / 4);
   });
 
   it('compresses page content unless told not to', async () => {

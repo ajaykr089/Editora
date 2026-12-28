@@ -8,7 +8,8 @@
 
 export type StructType =
   | 'Document' | 'P' | 'H1' | 'H2' | 'H3' | 'H4' | 'H5' | 'H6' | 'BlockQuote' | 'Code'
-  | 'L' | 'LI' | 'Lbl' | 'LBody' | 'Link' | 'Span' | 'Figure' | 'Table' | 'TR' | 'TH' | 'TD';
+  | 'L' | 'LI' | 'Lbl' | 'LBody' | 'Link' | 'Span' | 'Figure' | 'Table' | 'TR' | 'TH' | 'TD'
+  | 'TOC' | 'TOCI' | 'Note' | 'Formula';
 
 /** Content on a page: the MCID of a marked-content sequence. */
 export interface MarkedContent {
@@ -28,7 +29,9 @@ export interface StructProps {
   rowspan?: number;
   colspan?: number;
   /** Lists: how items are numbered or marked. */
-  listNumbering?: 'Disc' | 'Circle' | 'Square' | 'Decimal' | 'None';
+  listNumbering?: 'Disc' | 'Circle' | 'Square' | 'Decimal' | 'LowerAlpha' | 'UpperAlpha' | 'LowerRoman' | 'UpperRoman' | 'None';
+  /** A name for the element that no other has (PDF/UA asks for one on notes). */
+  id?: string;
 }
 
 export class StructElem {

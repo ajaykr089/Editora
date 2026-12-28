@@ -76,6 +76,7 @@ and HTML dropped on the editor still reach it.
 | Comments, with replies, authors, dates and what is resolved | `comments`, and marks on the text they are about |
 | Page size, margins, header and footer | `layout` |
 | Bookmarks that links point at | Ids on the heading or paragraph |
+| Equations | Formulas (MathML), with the same as text for formats that have no formulas |
 | Footnotes and endnotes | Superscript numbers, with the notes as a numbered list at the end |
 | Tracked changes | Accepted (or rejected, with `trackedChanges: 'reject'`) |
 | Text boxes, content controls, smart tags | Their content |
@@ -90,7 +91,7 @@ Lists that use list styles (`numStyleLink`, common in company templates), number
 styles, and level overrides that restart or reformat a list are all followed.
 
 Reported in `warnings` rather than dropped silently: numbers in front of headings, hidden text, column breaks, the newer
-kinds of chart (sunburst, waterfall, box plot...), SmartArt, shapes, embedded objects, equations (kept as text), links
+kinds of chart (sunburst, waterfall, box plot...), SmartArt, shapes, embedded objects, links
 that could run scripts, and EMF/WMF images, which browsers cannot show. The font of the body text is left to your page's
 own style, and the warning names it.
 
@@ -183,7 +184,8 @@ that renumbers when items move. Links work, and images are embedded at their rea
 Tables have a repeating header row and merged cells. Quotes, code and code spans use their own styles, a rule is
 a bordered paragraph, and a page break is a Word page break.
 
-Text colours, sizes, fonts and alignment, image sizes and column widths are written too. Task lists become boxes you can
+Text colours, sizes, fonts and alignment, image sizes and column widths are written too. Formulas (KaTeX, MathJax or MathML in
+the HTML) become Word equations that can be edited there. Task lists become boxes you can
 tick in Word. Right-to-left paragraphs (Arabic, Hebrew) start on the right. Links to `#a-heading` jump to that heading.
 
 **Images** come from `data:`, `blob:` and http(s) URLs, six at a time; pass `loadImage` to load them yourself. PNG, JPEG,

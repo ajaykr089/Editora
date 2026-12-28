@@ -5,15 +5,18 @@ import { canvasRasterize, defaultLoader, ImageError, readImage, sniff, type Imag
 import { deflate } from './compress.js';
 import { firstDirection } from './bidi.js';
 import { FontSet, loadShaper, withLoadedFonts, type FontOptions, type StandardFamily } from './fonts.js';
-import { drawLine, drawPlaced, layoutDocument, slug, type Heading } from './layout.js';
+import { hyphenator, type Hyphenation } from './hyphenate.js';
+import { drawLine, drawPlaced, itemLabel, layoutDocument, layoutNote, slug, type Heading, type LayoutEnv } from './layout.js';
+import { Notes, targetOf } from './notes.js';
 import { paginate } from './paginate.js';
 import { Canvas, FontResources } from './render.js';
 import type { Report } from './report.js';
 import { name, PdfFile, Raw, type PdfDict, type Ref } from './serialize.js';
 import { StructElem } from './structure.js';
+import type { SvgImage } from './svg.js';
 import { writeStructure, xmpPacket, type TaggedAnnotation } from './tagged.js';
 import { breakLines, COLORS, directItems, pushText, type Item, type RunStyle } from './text.js';
-import { StandardFace } from './fonts.js';
+import { EmbeddedFace } from './embedded.js';
 
 export type PageSize = 'letter' | 'a4' | { width: number; height: number };
 
@@ -62,6 +65,20 @@ export interface PdfOptions extends ImageOptions {
   footer?: PageText | PageCorners;
   /** Shorthand for a centred footer "Page 1 of 3" (when the footer has no centre text of its own). */
   pageNumbers?: boolean;
+  /** Where footnotes go: at the bottom of the page their number is on (the default), or at the end of the document. */
+  footnotes?: 'page' | 'end';
+  /** Page numbers in a table of contents (default true). They count from 1, like `{page}`. */
+  contentsPageNumbers?: boolean;
+  /**
+   * Break long words at the end of a line: patterns for the document's language, such as the default export of the
+   * `hyphenation.en-us` or `hyphenation.de` package, or a function that cuts a word into its pieces.
+   */
+  hyphenation?: Hyphenation;
+  /**
+   * Write PDF/A-2a, the form of PDF for archives: everything needed to show the file is inside it. Needs fonts of your
+   * own (`fonts.body`), like PDF/UA. When the document cannot meet it, a warning says why and the file does not claim it.
+   */
+  pdfa?: boolean;
   /** Bookmarks from the headings, in the viewer's sidebar (default true). */
   bookmarks?: boolean;
   /**
@@ -84,6 +101,8 @@ export interface PdfResult {
   pageCount: number;
   /** Whether the file declares PDF/UA-1 conformance (embedded fonts, a title, alt text for every image). */
   pdfua: boolean;
+  /** Whether the file declares PDF/A-2a conformance (asked for with `pdfa`). */
+  pdfa: boolean;
   unreadable: UnreadableText;
 }
 
@@ -143,14 +162,35 @@ function collectImages(blocks: Block[], out: Set<string>): Set<string> {
   return out;
 }
 
+const hasFormula = (blocks: Block[]): boolean =>
+  blocks.some((block) => {
+    if (block.type === 'paragraph' || block.type === 'heading') return block.children.some((node) => node.type === 'text' && !!node.formula);
+    if (block.type === 'blockquote') return hasFormula(block.children);
+    if (block.type === 'list') return block.items.some((item) => hasFormula(item.children));
+    return block.type === 'table' && block.rows.some((row) => row.cells.some((cell) => hasFormula(cell.children)));
+  });
+
+const SVG_PARTS: Record<string, string> = { filter: 'filters', image: 'linked pictures', foreignObject: 'HTML content' };
 const FORMAT_NAMES: Record<string, string> = { 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/bmp': 'BMP', 'image/avif': 'AVIF' };
 
 /** Load and read every image once, before layout, and say why any could not be used. */
-async function loadImages(blocks: Block[], options: PdfOptions): Promise<{ images: Map<string, PdfImage>; problems: Map<string, string> }> {
+async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, report: Report): Promise<{ images: Map<string, PdfImage>; problems: Map<string, string> }> {
   const images = new Map<string, PdfImage>();
   const problems = new Map<string, string>();
   const load = options.loadImage ?? defaultLoader(options.baseUrl);
   const rasterize = options.rasterizeImage ?? canvasRasterize;
+  const inside = defaultLoader(undefined);
+  /** Pictures in an SVG image, which may be SVG images with pictures themselves. */
+  const picture = (depth: number) => async (src: string): Promise<PdfImage | undefined> => {
+    const loaded = await (src.startsWith('data:') ? inside : load)(src);
+    if (!loaded) return undefined;
+    const bytes = loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
+    const type = sniff(bytes);
+    if (type === 'image/svg+xml') return depth < 4 ? (await import('./svg.js')).readSvg(bytes, fonts, picture(depth + 1)) : undefined;
+    if (!type || type === 'image/png' || type === 'image/jpeg') return readImage(bytes);
+    const raster = await rasterize(bytes, type);
+    return raster && readImage(new Uint8Array(raster instanceof Uint8Array || raster instanceof ArrayBuffer ? raster : raster.data));
+  };
   await Promise.all(
     Array.from(collectImages(blocks, new Set())).map(async (src) => {
       let bytes: Uint8Array | undefined;
@@ -166,8 +206,23 @@ async function loadImages(blocks: Block[], options: PdfOptions): Promise<{ image
       }
       let size: { width?: number; height?: number } | undefined;
       const type = sniff(bytes);
+      let vector: SvgImage | undefined;
+      if (type === 'image/svg+xml') {
+        vector = await (await import('./svg.js')).readSvg(bytes, fonts, picture(1)).catch(() => undefined);
+        // A picture that cannot be found would not be in the pixels either.
+        if (vector && !vector.unsupported.some((part) => part !== 'image')) {
+          images.set(src, vector);
+          if (vector.unsupported.length) report.warn('Pictures that SVG images link to could not be loaded');
+          return;
+        }
+      }
       if (type && type !== 'image/png' && type !== 'image/jpeg') {
         const raster = await rasterize(bytes, type).catch(() => undefined);
+        if (!raster && vector) {
+          images.set(src, vector);
+          report.warn(`SVG images were drawn without their ${vector.unsupported.map((part) => SVG_PARTS[part] ?? part).join(', ')}`);
+          return;
+        }
         if (!raster) {
           problems.set(src, `${FORMAT_NAMES[type]} images need rasterizeImage to go into a PDF; their alt text was written instead`);
           return;
@@ -329,9 +384,13 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const fonts = new FontSet(options.font ?? 'Helvetica', await withLoadedFonts(allText(doc, options), options.font, options.fonts), shaper);
   const dir = options.dir ?? 'auto';
   const root = new StructElem('Document', null);
-  const { images, problems } = await loadImages(doc.children, options);
+  const { images, problems } = await loadImages(doc.children, options, fonts, report);
   const headings: Heading[] = [];
-  const flow = await layoutDocument(doc.children, left, contentWidth, root, {
+  const math = hasFormula(doc.children) ? await import('./math.js') : undefined;
+  /** The page each named place is on, once they are known. */
+  const pageOf = new Map<string, number>();
+  const notes = options.footnotes === 'end' ? undefined : new Notes(doc, itemLabel);
+  const env: LayoutEnv = {
     fonts,
     report,
     settings: { fontSize, lineHeight: options.lineHeight ?? 1.35, pageHeight: contentHeight, dir, rtl: dir === 'auto' ? RTL_LANGUAGES.test(options.lang ?? '') : dir === 'rtl' },
@@ -340,9 +399,23 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     image: (src) => images.get(src),
     pause: options.pause,
     onMissingImage: (src) => report.warn(problems.get(src) ?? 'Images that could not be loaded were written as their alt text'),
-  });
+    notes,
+    math,
+    hyphenate: options.hyphenation && hyphenator(options.hyphenation),
+    pageNumber: options.contentsPageNumbers === false ? undefined : (href) => {
+      const target = targetOf(href);
+      const index = pageOf.get(target) ?? pageOf.get(slug(target));
+      return index === undefined ? undefined : index + 1;
+    },
+  };
+  let noteCount = 0;
+  if (notes) notes.layout = (id, label, item, owner) => layoutNote(id, label, item.children, owner, left, contentWidth, env, `note-${(noteCount += 1)}`);
+  const flow = await layoutDocument(doc.children, left, contentWidth, root, env);
 
-  const pages = paginate(flow, contentHeight);
+  const pages = paginate(flow, contentHeight, { x: left, width: contentWidth, gap: fontSize * 0.9 });
+  pages.forEach((placed, index) => placed.forEach(({ line, repeat }) => {
+    if (!repeat) for (const anchor of line.anchors ?? []) if (!pageOf.has(anchor)) pageOf.set(anchor, index);
+  }));
   if (!pages.length) pages.push([]);
 
   const file = new PdfFile();
@@ -374,12 +447,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   canvases.forEach((canvas, index) => canvas.anchors.forEach((anchor) => anchors.has(anchor.id) || anchors.set(anchor.id, { page: index, top: anchor.top })));
   const destination = (target: { page: number; top: number }) => [pageRefs[target.page], name('XYZ'), left, page.height - target.top, null];
   const findAnchor = (href: string) => {
-    let target = href.slice(1);
-    try {
-      target = decodeURIComponent(target);
-    } catch {
-      // Keep it as written.
-    }
+    const target = targetOf(href);
     return anchors.get(target) ?? anchors.get(slug(target));
   };
 
@@ -433,10 +501,12 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   for (const [key, face] of fontResources.entries()) fontDict[key] = await face.write(file, compress);
   const xobjects: PdfDict = {};
   for (const [key, image] of fontResources.images()) xobjects[key] = await image.write(file, compress);
+  Object.assign(xobjects, await fontResources.writeForms(file, resources, compress ? deflate : undefined));
   const hasImages = Object.keys(xobjects).length > 0;
   file.set(resources, {
     Font: fontDict,
     XObject: hasImages ? xobjects : undefined,
+    ...fontResources.rest(file),
     ProcSet: hasImages ? [name('PDF'), name('Text'), name('ImageB'), name('ImageC'), name('ImageI')] : [name('PDF'), name('Text')],
   });
   file.set(pageTree, { Type: name('Pages'), Kids: pageRefs, Count: pageRefs.length });
@@ -450,12 +520,36 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
   const keywords = options.keywords?.length ? options.keywords.join(', ') : undefined;
 
   // PDF/UA-1 is claimed only when the file can meet it: every font embedded, a title, and alt text for every image.
-  const unembedded = fontResources.entries().some(([, face]) => face instanceof StandardFace);
+  const unembedded = fontResources.entries().some(([, face]) => !(face instanceof EmbeddedFace));
   const missingAlt = countMissingAlt(root);
   if (missingAlt) report.warn('Images without alt text cannot be described by screen readers; give every image alt text');
   const pdfua = !unembedded && !!title && missingAlt === 0;
 
-  const metadata = file.addStream({ Type: name('Metadata'), Subtype: name('XML') }, xmpPacket({ title, author: options.author, subject: options.subject, keywords, lang, date: options.date?.toISOString(), pdfua }));
+  let pdfa = false;
+  let intent: Ref | undefined;
+  if (options.pdfa) {
+    const obstacles = [
+      ...(unembedded ? ['fonts have to be in the file (pass fonts.body, and fonts.code for code)'] : []),
+      ...(fontResources.images().some(([, image]) => image.cmyk) ? ['CMYK images have to be RGB'] : []),
+      ...(fonts.missing.size ? ['every character needs a font that has it'] : []),
+    ];
+    pdfa = obstacles.length === 0;
+    if (!pdfa) report.warn(`The file is not PDF/A: ${obstacles.join('; ')}`);
+    else {
+      const profile = (await import('./icc.js')).srgbProfile();
+      const packed = compress ? await deflate(profile) : null;
+      const srgb = 'sRGB IEC61966-2.1';
+      intent = file.add({
+        Type: name('OutputIntent'),
+        S: name('GTS_PDFA1'),
+        OutputConditionIdentifier: srgb,
+        Info: srgb,
+        DestOutputProfile: file.addStream(packed === null ? { N: 3 } : { N: 3, Filter: name('FlateDecode') }, packed ?? profile),
+      });
+    }
+  }
+
+  const metadata = file.addStream({ Type: name('Metadata'), Subtype: name('XML') }, xmpPacket({ title, author: options.author, subject: options.subject, keywords, lang, date: options.date?.toISOString().replace(/\.\d+Z$/, 'Z'), pdfua, pdfa }));
   file.set(catalog, {
     Type: name('Catalog'),
     Pages: pageTree,
@@ -463,6 +557,7 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     MarkInfo: { Marked: true },
     StructTreeRoot: structTree,
     Metadata: metadata,
+    OutputIntents: intent && [intent],
     Outlines: outlines,
     ViewerPreferences: title ? { DisplayDocTitle: true } : undefined,
   });
@@ -486,5 +581,5 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping: its letters may not join or combine correctly. ${options.fonts?.shaper ? 'The font has no rules for them; pass one that does' : 'Pass the harfbuzzjs package as fonts.shaper'}`);
   }
   if (options.pause) await options.pause();
-  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
+  return { data: await file.build(catalog, info, compress ? deflate : undefined), pageCount: pageRefs.length, pdfua, pdfa, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
 }

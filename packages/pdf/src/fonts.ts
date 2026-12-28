@@ -8,9 +8,11 @@
  */
 
 import { isMirrored, reversed } from './bidi.js';
-import { EmbeddedFace, loadFont, type FontSource } from './embedded.js';
+import { deflate } from './compress.js';
+import { EmbeddedFace, loadFont, toUnicode, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
+import { SYMBOL } from './symbol.js';
 import { Shaper, type Cluster, type ShaperSource } from './shape.js';
 
 export type StandardFamily = 'Helvetica' | 'Times' | 'Courier';
@@ -22,6 +24,8 @@ export interface FontStyle {
   mono?: boolean;
   /** Another standard family than the body's, for text with a font of its own. An embedded body font is used for all text. */
   family?: StandardFamily;
+  /** Part of a formula. */
+  math?: boolean;
 }
 
 /** Bold or italic drawn from an upright, regular font, for families without those files. */
@@ -95,20 +99,47 @@ const SCRIPT_NAMES = [
 ];
 const SCRIPT_TESTS = SCRIPT_NAMES.map((script) => [script, new RegExp(`\\p{Script=${script}}`, 'u')] as const);
 
-/** The options with what `load` gave added to the fallbacks. */
-export async function withLoadedFonts(texts: Iterable<string>, body: StandardFamily | undefined, options: FontOptions | undefined): Promise<FontOptions | undefined> {
+const isWebFont = (bytes: Uint8Array) => bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && (bytes[3] === 0x46 || bytes[3] === 0x32);
+
+/** The options with web fonts (WOFF, WOFF2) unpacked. */
+async function unpacked(options: FontOptions): Promise<FontOptions> {
+  const font = async (source: FontSource): Promise<FontSource> => {
+    const data = source instanceof Uint8Array || source instanceof ArrayBuffer ? source : source.data;
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return isWebFont(bytes) ? (await import('./woff.js')).unpackFont(bytes) : source;
+  };
+  const family = async (files: FontFamilyFiles): Promise<FontFamilyFiles> => {
+    const out = { ...files };
+    for (const key of ['regular', 'bold', 'italic', 'boldItalic'] as const) {
+      const source = files[key];
+      if (source) out[key] = await font(source);
+    }
+    return out;
+  };
+  return {
+    ...options,
+    ...(options.body ? { body: await family(options.body) } : {}),
+    ...(options.code ? { code: await family(options.code) } : {}),
+    ...(options.fallback ? { fallback: await Promise.all(options.fallback.map((entry) => (isFamilyFiles(entry) ? family(entry) : font(entry)))) } : {}),
+  };
+}
+
+/** The options ready to use: web fonts unpacked, and what `load` gave added to the fallbacks. */
+export async function withLoadedFonts(texts: Iterable<string>, body: StandardFamily | undefined, given: FontOptions | undefined): Promise<FontOptions | undefined> {
+  const options = given && (await unpacked(given));
   if (!options?.load) return options;
   const probe = new FontSet(body, options);
   for (const text of texts) {
     probe.segments(text, {});
     if (options.code) probe.segments(text, { mono: true });
   }
-  if (!probe.missing.size) return options;
-  const chars = Array.from(probe.missing);
+  const chars = [...probe.missing, ...probe.borrowed];
+  if (!chars.length) return options;
   const scripts = new Set(chars.map((char) => SCRIPT_TESTS.find(([, test]) => test.test(char))?.[0] ?? 'Other'));
   const loaded = await options.load({ scripts: Array.from(scripts), text: chars.join('') });
   if (!loaded) return options;
-  return { ...options, fallback: [...(options.fallback ?? []), ...(Array.isArray(loaded) ? loaded : [loaded])] };
+  const { fallback } = await unpacked({ fallback: Array.isArray(loaded) ? loaded : [loaded] });
+  return { ...options, fallback: [...(options.fallback ?? []), ...fallback!] };
 }
 
 // WinAnsiEncoding (Windows-1252) codes 0x80-0x9F; the rest match Latin-1. Zeros are unused codes.
@@ -173,6 +204,33 @@ export class StandardFace implements FontFace {
 
   async write(file: PdfFile): Promise<Ref> {
     return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name(this.baseName), Encoding: name('WinAnsiEncoding') });
+  }
+}
+
+/** Greek and mathematical signs, beside the standard text fonts. */
+export class SymbolFace implements FontFace {
+  readonly baseName = 'Symbol';
+  readonly ascent = 718;
+  readonly descent = -207;
+
+  has(char: string): boolean {
+    return SYMBOL.has(char);
+  }
+
+  width(text: string): number {
+    return Array.from(text).reduce((total, char) => total + (SYMBOL.get(char)?.[1] ?? 0), 0);
+  }
+
+  encode(text: string): string {
+    return Array.from(text, (char) => String.fromCharCode(...(SYMBOL.has(char) ? [SYMBOL.get(char)![0]] : []))).join('');
+  }
+
+  async write(file: PdfFile, compress: boolean): Promise<Ref> {
+    const cmap = toUnicode(new Map(Array.from(SYMBOL, ([char, [code]]) => [code, char])), 2);
+    const packed = compress ? await deflate(cmap) : null;
+    const unicode = file.addStream(packed === null ? {} : { Filter: name('FlateDecode') }, packed ?? cmap);
+    // Its own encoding: the codes in the table are the font's.
+    return file.add({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name('Symbol'), ToUnicode: unicode });
   }
 }
 
@@ -331,6 +389,8 @@ export interface ShapedSegment extends Segment {
 export class FontSet {
   /** Characters replaced by "?". */
   readonly missing = new Set<string>();
+  /** Greek and signs that only the Symbol font has; a font that matches the text better may be loaded for them. */
+  readonly borrowed = new Set<string>();
   /** Scripts whose letters should have joined or combined, and did not. */
   readonly needsShaping = new Set<string>();
   /** Fonts named in the document that something else was written in. */
@@ -342,6 +402,8 @@ export class FontSet {
   /** The standard fonts, used for characters no other face has. */
   private lastBody: Family | undefined;
   private lastMono: Family | undefined;
+  /** Greek and mathematical signs, for files that use the standard fonts anyway. */
+  private symbol: FontFace | undefined;
 
   constructor(body: StandardFamily = 'Helvetica', options: FontOptions = {}, private shaper?: Shaper) {
     const standard = new Map<string, FontFace>();
@@ -351,7 +413,10 @@ export class FontSet {
     this.mono = options.code ? embeddedFamily(options.code) : standardMono;
     this.fallbacks = (options.fallback ?? []).map((entry) => embeddedFamily(isFamilyFiles(entry) ? entry : { regular: entry }));
     // With a font of its own the file has every font embedded; the standard ones cannot be.
-    if (!options.body) this.families = (family) => standardFamily(family, standard);
+    if (!options.body) {
+      this.families = (family) => standardFamily(family, standard);
+      this.symbol = new SymbolFace();
+    }
     if (options.body) this.lastBody = standardBody;
     if (options.code) this.lastMono = standardMono;
   }
@@ -370,6 +435,14 @@ export class FontSet {
     }
     if (!SAME_AS_STANDARD.test(font.trim())) this.replaced.add(font);
     return closestFamily(font);
+  }
+
+  /** The style closest to a CSS font list, for text in drawings. */
+  like(family: string): Pick<FontStyle, 'family' | 'mono'> {
+    const closest = closestFamily(family.split(',')[0]);
+    // Courier cannot be put in the file: with a body font but none for code, drawings use the body font.
+    if (closest === 'Courier') return this.families || this.lastMono ? { mono: true } : {};
+    return family && this.families ? { family: closest } : {};
   }
 
   private chain(style: FontStyle): FontFace[] {
@@ -406,9 +479,16 @@ export class FontSet {
     });
   }
 
+  /** Whether some font has this character. */
+  shows(char: string, style: FontStyle): boolean {
+    return this.chain(style).some((face) => face.has(char));
+  }
+
   /** Split text into runs of one face and script each. Characters no face has become "?". */
   segments(text: string, style: FontStyle): Segment[] {
     const chain = this.chain(style);
+    // In a formula a minus is a minus, not the hyphen that stands in for it in text.
+    if (style.math && this.symbol) chain.push(this.symbol);
     const out: Segment[] = [];
     const push = (face: FontFace, char: string, script: string | undefined) => {
       const last = out[out.length - 1];
@@ -427,6 +507,10 @@ export class FontSet {
       if (!face && SUBSTITUTES[char]) {
         char = SUBSTITUTES[char];
         face = chain.find((candidate) => candidate.has(char));
+      }
+      if (!face && this.symbol?.has(char)) {
+        face = this.symbol;
+        this.borrowed.add(char);
       }
       if (!face) {
         this.missing.add(char);
