@@ -8,7 +8,7 @@ import { Icon, type IconName } from './icons';
 import { growing } from './outline';
 import { fontOf, Ink } from './Signature';
 import { Surface } from './Surface';
-import { LABELS, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
+import { LABELS, useMode, useSignatureTheme, type SignatureLabels, type SignatureMode, type SignatureTheme } from './theme';
 
 export type SignatureTool = 'pen' | 'marker' | 'eraser';
 export type SignatureControl = SignatureTool | 'undo' | 'redo' | 'clear' | 'type';
@@ -128,6 +128,7 @@ interface Picture { drawing: Drawing; frame: Box; photo?: SignaturePhoto; option
 export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(function SignaturePad(props, handle) {
   const { value, defaultValue, controls = CONTROLS, colors, penWidth = [1.4, 3.6], markerWidth = 16, eraserWidth = 24, eraseStrokes, photo, guide = !photo, disabled = false, children, height = 200, style, accessibilityLabel, testID } = props;
   const look = useSignatureTheme(props.mode, props.theme);
+  const keyboardAppearance = useMode(props.mode);
   const words = { ...LABELS, ...props.labels };
   const latest = useRef(props);
   latest.current = props;
@@ -578,6 +579,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
       </View>
       {typing ? (
         <NameField
+          keyboardAppearance={keyboardAppearance}
           testID={testID ? `${testID}-name` : undefined}
           text={drawing.typed?.text ?? ''}
           getText={() => now.current.typed?.text ?? ''}
