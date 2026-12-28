@@ -23,7 +23,7 @@ export function Proof() {
       href: npm("@editora/ui-react"),
     },
     {
-      value: "58",
+      value: "60",
       label:
         "Editor plugins, from bold to track changes, PII redaction and translation workflow.",
       href: docs("packages/plugins"),
@@ -76,15 +76,22 @@ export function Presets() {
   return (
     <section className="home-section presets" aria-labelledby="presets-title">
       <div className="section-head">
-        <span className="eyebrow">Editor</span>
-        <h2 id="presets-title">
-          Start small, <mark>add as you go</mark>
-        </h2>
-        <p className="lede">
-          Every entry point tree-shakes: your bundle gets the plugins you
-          import, whichever entry they come from. The enterprise plugins are
-          free too.
-        </p>
+        <div className="section-title">
+          <span className="eyebrow">Editor</span>
+          <h2 id="presets-title">
+            Start small, <mark>add as you go</mark>
+          </h2>
+        </div>
+        <div className="section-intro">
+          <p className="lede">
+            Every entry point tree-shakes: your bundle gets the plugins you
+            import, whichever entry they come from. The enterprise plugins are
+            free too.
+          </p>
+          <a className="text-link" href="/editor/">
+            Compare presets in the editor playground <ArrowRight />
+          </a>
+        </div>
       </div>
       <ul className="preset-grid">
         {presets.map((p) => (
@@ -96,15 +103,14 @@ export function Presets() {
           </li>
         ))}
       </ul>
-      <a className="text-link" href="/editor/">
-        Compare presets in the editor playground <ArrowRight />
-      </a>
     </section>
   );
 }
 
 type Pkg = { name: string; body: string; docs?: string; story?: boolean };
 
+// Six packages in every group: the three cards stand side by side and share their row lines, so a
+// group with fewer or more would leave a hole.
 const groups: { title: string; packages: Pkg[] }[] = [
   {
     title: "Editor",
@@ -128,6 +134,16 @@ const groups: { title: string; packages: Pkg[] }[] = [
         name: "@editora/themes",
         body: "Default, dark and custom editor themes.",
         docs: docs("packages/themes"),
+      },
+      {
+        name: "@editora/markdown-editor",
+        body: "Write Markdown with a live preview beside it.",
+        docs: docs("packages/markdown-editor"),
+      },
+      {
+        name: "@editora/light-code-editor",
+        body: "A small code editor with highlighting, search and folding.",
+        docs: docs("packages/light-code-editor"),
       },
     ],
   },
@@ -158,8 +174,13 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
       {
         name: "@editora/workflow",
-        body: "A workflow builder with a branching canvas, multi-select and copy/paste, retries with error lines, {{ values }} from earlier steps, and a run view.",
+        body: "A workflow builder with a branching canvas and a run view.",
         docs: docs("workflow"),
+      },
+      {
+        name: "@editora/cli",
+        body: "Adds editors, components and blocks to your project.",
+        docs: docs("reference/cli"),
       },
     ],
   },
@@ -169,10 +190,12 @@ const groups: { title: string; packages: Pkg[] }[] = [
       {
         name: "@editora/pdf",
         body: "Export documents to PDF with real text, tagged for screen readers.",
+        docs: docs("content-tools/pdf"),
       },
       {
         name: "@editora/docx",
         body: "Import and export Word documents, with no dependencies.",
+        docs: docs("content-tools/docx"),
       },
       {
         name: "@editora/paste-cleaner",
@@ -196,85 +219,104 @@ const groups: { title: string; packages: Pkg[] }[] = [
       },
     ],
   },
+];
+
+// Shown in two columns: an even number keeps them ending on the same line.
+const nativePackages: Pkg[] = [
   {
-    title: "React Native",
-    packages: [
-      {
-        name: "@editora/react-native",
-        body: "The editor for iOS and Android, with a native toolbar.",
-        docs: docs("react-native/editor"),
-      },
-      {
-        name: "@editora/react-native-viewer",
-        body: "Shows saved rich text as native text and views, without a WebView.",
-        docs: docs("react-native/viewer"),
-      },
-      {
-        name: "@editora/react-native-markdown",
-        body: "Markdown and AI answers as native text, while they are written.",
-        docs: docs("react-native/markdown"),
-      },
-      {
-        name: "@editora/react-native-composer",
-        body: "The message box of a chat, with mentions, files and voice notes.",
-        docs: docs("react-native/composer"),
-      },
-      {
-        name: "@editora/react-native-drafts",
-        body: "Keeps drafts, and sends when there is a connection.",
-        docs: docs("react-native/drafts"),
-      },
-      {
-        name: "@editora/react-native-ai-review",
-        body: "A screen where people accept or reject what AI changed.",
-        docs: docs("react-native/ai-review"),
-      },
-      {
-        name: "@editora/react-native-documents",
-        body: "PDF, Word and Markdown files, made and opened on the phone.",
-        docs: docs("react-native/documents"),
-      },
-      {
-        name: "@editora/react-native-ui",
-        body: "24 components with date pickers, sheets, toasts and one theme.",
-        docs: docs("react-native/ui"),
-      },
-      {
-        name: "@editora/react-native-sortable",
-        body: "Lists, grids, tags and boards that people put in order by hand.",
-        docs: docs("react-native/sortable"),
-      },
-      {
-        name: "@editora/react-native-charts",
-        body: "Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines.",
-        docs: docs("react-native/charts"),
-      },
-      {
-        name: "@editora/react-native-document-preview",
-        body: "PDF, Word, Markdown, CSV, code and pictures, shown inside the app.",
-        docs: docs("react-native/document-preview"),
-      },
-      {
-        name: "@editora/react-native-icons",
-        body: "504 icons, imported one by one.",
-        docs: docs("react-native/icons"),
-      },
-    ],
+    name: "@editora/react-native",
+    body: "The editor for iOS and Android, with a native toolbar.",
+    docs: docs("react-native/editor"),
+  },
+  {
+    name: "@editora/react-native-viewer",
+    body: "Shows saved rich text as native text and views, without a WebView.",
+    docs: docs("react-native/viewer"),
+  },
+  {
+    name: "@editora/react-native-markdown",
+    body: "Markdown and AI answers as native text, while they are written.",
+    docs: docs("react-native/markdown"),
+  },
+  {
+    name: "@editora/react-native-composer",
+    body: "The message box of a chat, with mentions, files and voice notes.",
+    docs: docs("react-native/composer"),
+  },
+  {
+    name: "@editora/react-native-drafts",
+    body: "Keeps drafts, and sends when there is a connection.",
+    docs: docs("react-native/drafts"),
+  },
+  {
+    name: "@editora/react-native-ai-review",
+    body: "A screen where people accept or reject what AI changed.",
+    docs: docs("react-native/ai-review"),
+  },
+  {
+    name: "@editora/react-native-documents",
+    body: "PDF, Word and Markdown files, made and opened on the phone.",
+    docs: docs("react-native/documents"),
+  },
+  {
+    name: "@editora/react-native-ui",
+    body: "24 components with date pickers, sheets, toasts and one theme.",
+    docs: docs("react-native/ui"),
+  },
+  {
+    name: "@editora/react-native-sortable",
+    body: "Lists, grids, tags and boards that people put in order by hand.",
+    docs: docs("react-native/sortable"),
+  },
+  {
+    name: "@editora/react-native-charts",
+    body: "Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines.",
+    docs: docs("react-native/charts"),
+  },
+  {
+    name: "@editora/react-native-document-preview",
+    body: "PDF, Word, Markdown, CSV, code and pictures, shown inside the app.",
+    docs: docs("react-native/document-preview"),
+  },
+  {
+    name: "@editora/react-native-icons",
+    body: "504 icons, imported one by one.",
+    docs: docs("react-native/icons"),
   },
 ];
+
+function PackageRow({ pkg }: { pkg: Pkg }) {
+  return (
+    <li className="pkg">
+      <div className="pkg-top">
+        <code>{pkg.name}</code>
+        <span className="pkg-links">
+          {pkg.docs ? <a href={pkg.docs}>Docs</a> : null}
+          <a href={npm(pkg.name)}>npm</a>
+          {pkg.story ? <a href={STORYBOOK_URL}>Storybook</a> : null}
+        </span>
+      </div>
+      <p>{pkg.body}</p>
+    </li>
+  );
+}
 
 export function Ecosystem() {
   return (
     <section className="home-section ecosystem" aria-labelledby="eco-title">
       <div className="section-head">
-        <span className="eyebrow">Packages</span>
-        <h2 id="eco-title">
-          One system, <mark>use any part</mark>
-        </h2>
-        <p className="lede">
-          The editor and the UI kit share tokens, icons and themes, and each
-          package works on its own.
-        </p>
+        <div className="section-title">
+          <span className="eyebrow">Packages</span>
+          <h2 id="eco-title">
+            One system, <mark>use any part</mark>
+          </h2>
+        </div>
+        <div className="section-intro">
+          <p className="lede">
+            The editor and the UI kit share tokens, icons and themes, and each
+            package works on its own.
+          </p>
+        </div>
       </div>
       <div className="eco-groups">
         {groups.map((g) => (
@@ -282,23 +324,37 @@ export function Ecosystem() {
             <h3>{g.title}</h3>
             <ul>
               {g.packages.map((p) => (
-                <li key={p.name} className="pkg">
-                  <code>{p.name}</code>
-                  <p>{p.body}</p>
-                  <span className="pkg-links">
-                    {p.docs ? <a href={p.docs}>Docs</a> : null}
-                    <a href={npm(p.name)}>npm</a>
-                    {p.story ? <a href={STORYBOOK_URL}>Storybook</a> : null}
-                  </span>
-                </li>
+                <PackageRow key={p.name} pkg={p} />
               ))}
             </ul>
           </div>
         ))}
       </div>
-      <a className="text-link" href="/react-native/">
-        See the React Native packages <ArrowRight />
-      </a>
+      <div className="eco-native">
+        <div className="eco-native-copy">
+          <h3>React Native</h3>
+          <p>
+            The editor, a UI kit and the parts around them, for iOS and Android.
+            Works in Expo and plain React Native.
+          </p>
+          <a className="text-link" href="/react-native/">
+            See them on a phone <ArrowRight />
+          </a>
+          <img
+            src="/react-native/hero.webp"
+            width={1064}
+            height={1204}
+            loading="lazy"
+            decoding="async"
+            alt="The editor on an iPhone, with a photo selected, and on an Android phone, with a checklist and the keyboard open"
+          />
+        </div>
+        <ul>
+          {nativePackages.map((p) => (
+            <PackageRow key={p.name} pkg={p} />
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -379,6 +435,10 @@ export function Faq() {
         <h2 id="faq-title">
           Before you <mark>choose</mark>
         </h2>
+        <p className="lede">
+          Something else on your mind? Ask on the{" "}
+          <a href="/support/">support page</a>.
+        </p>
       </div>
       <div className="faq-list">
         {faqs(editorKb).map((f) => (

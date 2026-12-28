@@ -65,6 +65,7 @@ export const mainNav: NavItem[] = [
 
 export type FooterColumn = { title: string; links: NavItem[] };
 
+// Seven links in every column, so the columns end on the same line.
 export const footerColumns: FooterColumn[] = [
   {
     title: "Product",
@@ -75,6 +76,7 @@ export const footerColumns: FooterColumn[] = [
       { label: "Markdown editor", href: "/markdown/" },
       { label: "React Native", href: "/react-native/" },
       { label: "Themes", href: "/themes/" },
+      { label: "Playground", href: STORYBOOK_URL, external: true },
     ],
   },
   {
@@ -97,6 +99,12 @@ export const footerColumns: FooterColumn[] = [
         href: docs("ai-usage"),
         external: true,
       },
+      {
+        label: "React Native docs",
+        href: docs("react-native/overview"),
+        external: true,
+      },
+      { label: "What's new", href: docs("whats-new"), external: true },
     ],
   },
   {
@@ -118,7 +126,7 @@ export const footerColumns: FooterColumn[] = [
         external: true,
       },
       {
-        label: "TinyMCE premium plugins, free",
+        label: "TinyMCE premium, free",
         href: docs("compare/tinymce-premium-plugins-free-alternatives"),
         external: true,
       },
@@ -137,7 +145,6 @@ export const footerColumns: FooterColumn[] = [
         href: docs("getting-started/ui-alternatives"),
         external: true,
       },
-      { label: "What's new", href: docs("whats-new"), external: true },
     ],
   },
   {
@@ -154,7 +161,6 @@ export const footerColumns: FooterColumn[] = [
       { label: "Support", href: "/support/" },
       { label: "Privacy", href: "/privacy/" },
       { label: "npm", href: NPM_URL, external: true },
-      { label: "Storybook", href: STORYBOOK_URL, external: true },
     ],
   },
 ];
