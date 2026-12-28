@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { Alert, I18nManager, KeyboardAvoidingView, Modal, Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Alert, I18nManager, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { isStrayBack } from './back';
 import { Icon } from './icons';
 import { isEmpty, type Drawing } from './model';
@@ -54,6 +54,8 @@ export const SignatureField = forwardRef<SignatureHandle, SignatureFieldProps>(f
   const start = () => {
     before.current = value ?? null;
     setDraft(value ?? null);
+    // Android would open it again for the field that had the focus, over what comes after the signature.
+    Keyboard.dismiss();
     setOpen(true);
   };
   const close = () => setOpen(false);
