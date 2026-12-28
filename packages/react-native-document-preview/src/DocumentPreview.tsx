@@ -334,6 +334,7 @@ const Opened = forwardRef<DocumentPreviewHandle, Shared & { file: LoadedFile & {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.border }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 10, backgroundColor: colors.surface }}>
             <TextInput
+              keyboardAppearance={look.dark ? 'dark' : 'light'}
               autoFocus={!typed}
               value={typed}
               onChangeText={(text: string) => { setTyped(text); lookFor({ ...search, text }, 250); }}
@@ -440,6 +441,7 @@ function PageBar({ look, labels, pages, onGo }: { look: Look; labels: PreviewLab
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.border }}>
       <TextInput
+        keyboardAppearance={look.dark ? 'dark' : 'light'}
         autoFocus
         value={value}
         onChangeText={(text: string) => setValue(text.replace(/\D/g, ''))}
@@ -471,6 +473,7 @@ function Password({ look, labels, wasWrong, onGive }: { look: Look; labels: Prev
     <ScrollView keyboardShouldPersistTaps="handled" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.background }} contentContainerStyle={{ alignItems: 'center', gap: 12, padding: 24, paddingTop: 48 }}>
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: look.fontSize, textAlign: 'center', ...look.bold }}>{labels.password}</Text>
       <TextInput
+        keyboardAppearance={look.dark ? 'dark' : 'light'}
         autoFocus
         secureTextEntry
         value={value}
