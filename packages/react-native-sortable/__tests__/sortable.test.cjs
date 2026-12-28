@@ -74,6 +74,8 @@ const ScrollView = React.forwardRef(function Scroll({ children, testID = 'list',
   }, []);
   return h('section', { 'data-id': testID }, children);
 });
+const PlainPage = React.createContext(null);
+ScrollView.Context = PlainPage;
 class ValueXY {
   constructor({ x, y } = { x: 0, y: 0 }) { this.x = { now: x, on: new Set() }; this.y = { now: y, on: new Set() }; }
   setValue({ x, y }) { this.x.now = x; this.y.now = y; [this.x, this.y].forEach(({ on }) => on.forEach((run) => run())); }
@@ -438,6 +440,26 @@ test('boards: from column to column, into an empty one, and by the actions of a 
   await act_('x', 'to done');
   assert.deepEqual(rows.get('x').accessibilityActions.map(({ label }) => label), ['Move down', 'Move to Done']);
   FRAMES.list = own;
+});
+
+test('says while developing that a plain ScrollView moves under the item', async () => {
+  const { warn } = console;
+  const words = [];
+  console.warn = (text) => words.push(text);
+  global.__DEV__ = true;
+  try {
+    await show(h(List, { scrollEnabled: false }));
+    await show(h(SortableScrollView, { testID: 'page' }, h(List, { scrollEnabled: false })));
+    await show(h(PlainPage.Provider, { value: { horizontal: true } }, h(List, { scrollEnabled: false })));
+    await show(h(PlainPage.Provider, { value: { horizontal: false } }, h(List)));
+    assert.deepEqual(words, []);
+    for (const key of ['one', 'two']) await show(h(PlainPage.Provider, { key, value: { horizontal: false } }, h(List, { scrollEnabled: false })));
+    assert.equal(words.length, 1, 'once is enough');
+    assert.match(words[0], /SortableScrollView/);
+  } finally {
+    delete global.__DEV__;
+    console.warn = warn;
+  }
 });
 
 test('in a page that scrolls', async () => {
