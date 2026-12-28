@@ -117,6 +117,53 @@ export function Tasks({ start }: { start: Task[] }) {
 }
 `;
 
+export const dataGridCode = `import { DataGrid, type DataGridColumn } from "@editora/react-native-data-grid";
+
+type Order = { id: number; customer: string; total: number; status: string };
+
+const columns: DataGridColumn<Order>[] = [
+  { id: "customer", title: "Customer", width: 160, pin: "start" },
+  { id: "total", title: "Total", type: "number", format: { currency: "EUR" }, total: "sum" },
+  { id: "status", title: "Status", type: "select", options: ["Open", "Paid", "Late"] },
+];
+
+export const Orders = ({ orders, open }: { orders: Order[]; open: (id: number) => void }) => (
+  <DataGrid columns={columns} rows={orders} onRowPress={(order) => open(order.id)} />
+);
+`;
+
+export const workflowCode = `import { useState } from "react";
+import { WorkflowEditor, type WorkflowGraph, type WorkflowStepType } from "@editora/react-native-workflow";
+import { renderWorkflowIcon } from "@editora/react-native-workflow/svg";
+
+const steps: WorkflowStepType[] = [
+  { type: "form", label: "Form sent", kind: "trigger", icon: "bolt", tone: "amber" },
+  { type: "if", label: "New customer?", kind: "condition", icon: "branch", tone: "purple" },
+  { type: "mail", label: "Send mail", icon: "mail", tone: "blue" },
+];
+
+export function Automation({ start }: { start: WorkflowGraph }) {
+  const [workflow, setWorkflow] = useState(start);
+  return <WorkflowEditor value={workflow} onChange={setWorkflow} stepTypes={steps} renderIcon={renderWorkflowIcon} />;
+}
+`;
+
+export const signatureCode = `import { useState } from "react";
+import { SignatureField, type Drawing } from "@editora/react-native-signature";
+
+export function Consent({ sent }: { sent: boolean }) {
+  const [signature, setSignature] = useState<Drawing | null>(null);
+  return (
+    <SignatureField
+      label="Your signature"
+      value={signature}
+      onChange={setSignature}
+      error={sent && !signature ? "Please sign first" : undefined}
+    />
+  );
+}
+`;
+
 export const documentPreviewCode = `import { useRef } from "react";
 import { DocumentPreview, type DocumentPreviewHandle } from "@editora/react-native-document-preview";
 

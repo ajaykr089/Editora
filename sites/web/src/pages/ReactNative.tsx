@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { docs } from "../data/site";
-import { chartsCode, composerCode, documentPreviewCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, sortableCode, uiCode, viewerCode } from "../react-native-page/examples";
+import { chartsCode, composerCode, dataGridCode, documentPreviewCode, documentsCode, draftsCode, editorCode, iconsCode, markdownCode, reviewCode, signatureCode, sortableCode, uiCode, viewerCode, workflowCode } from "../react-native-page/examples";
 import { reactNativeFaqs } from "../react-native-page/faq";
 import { iconArt } from "../react-native-page/icon-art";
 import CodeView from "../shell/CodeView";
@@ -219,6 +219,51 @@ const packs: Pack[] = [
     art: <Phones shot="charts" alt="An area chart, two gauges and stacked bars on an iPhone, and candlesticks, sparklines and a calendar of colored days on an Android phone" />,
   },
   {
+    id: "data-grid",
+    title: "A real table on a small screen",
+    body: "Thousands of rows and dozens of columns, and the name stays in sight. People find, sort and correct what they need without waiting for the laptop.",
+    points: [
+      "Several sorts, a filter for each column, groups with subtotals",
+      "Edit, copy, paste and fill like in a spreadsheet, with undo",
+      "Share it as CSV or Excel, and read files back in",
+    ],
+    command: "npm install @editora/react-native-data-grid",
+    file: "Orders.tsx",
+    code: dataGridCode,
+    docsLabel: "Data grid docs",
+    art: <Phones shot="data-grid" alt="A table of orders with colored states and bars behind the totals on an iPhone, and orders grouped by city with subtotals on an Android phone" />,
+  },
+  {
+    id: "workflow",
+    title: "Automations, built with a finger",
+    body: "Pan, pinch, hold a step to move it, and pull a line to the next one. The workflows are the same as in the web builder, so people go on where they left off.",
+    points: [
+      "Conditions, settings for each step, and a list of what is missing",
+      "Watch a run live, with the result and time of each step",
+      "Run on your server or on the phone, and wait for an answer",
+    ],
+    command: "npx expo install react-native-svg @editora/react-native-workflow",
+    file: "Automation.tsx",
+    code: workflowCode,
+    docsLabel: "Workflow docs",
+    art: <Phones shot="workflow" alt="A workflow with a condition and two ways in the editor on an iPhone, and a finished run with the result of each step on an Android phone" />,
+  },
+  {
+    id: "signature",
+    title: "Sign here, without a WebView",
+    body: "The page stays still while someone signs, also inside tabs and long forms. What was drawn is plain data, sharp at any size.",
+    points: [
+      "A form field that opens a pad as large as the screen",
+      "Pen, marker, eraser and colors, also on a photo",
+      "PNG and SVG, on the phone or on your server",
+    ],
+    command: "npx expo install react-native-svg @editora/react-native-signature",
+    file: "Consent.tsx",
+    code: signatureCode,
+    docsLabel: "Signature docs",
+    art: <Phones shot="signature" alt="A delivery form with a signature on an iPhone, and a photo with a red circle and an arrow drawn on it on an Android phone" />,
+  },
+  {
     id: "document-preview",
     title: "Open the attachment right there",
     body: "An invoice, a contract or a table opens inside your app. People do not have to leave it, and no file goes to a server.",
@@ -273,7 +318,8 @@ export default function ReactNative() {
           </h1>
           <p className="lede">
             An editor to write with, a viewer to read with, AI answers and chat, offline sending, PDF and Word files,
-            drag and drop, charts, a UI kit and icons. Twelve free packages for iOS and Android. Use one, or all of them.
+            drag and drop, charts, data grids, workflows, signatures, a UI kit and icons. Fifteen free packages for iOS and
+            Android. Use one, or all of them.
           </p>
           <div className="actions">
             <a className="btn primary" href={docs("react-native/overview")}>
@@ -294,6 +340,9 @@ export default function ReactNative() {
             <a href="#ui">UI kit</a>
             <a href="#sortable">Drag and drop</a>
             <a href="#charts">Charts</a>
+            <a href="#data-grid">Data grid</a>
+            <a href="#workflow">Workflows</a>
+            <a href="#signature">Signature</a>
             <a href="#icons">Icons</a>
           </nav>
         </div>

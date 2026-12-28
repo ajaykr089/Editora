@@ -624,6 +624,10 @@ mark.sweep {
   padding-top: 4px;
   border-top: 0;
 }
+/* The last of an odd number has the row to itself. */
+.eco-native .pkg:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .pkg-top {
   display: flex;
   flex-wrap: wrap;
