@@ -42,6 +42,8 @@ interface Layers {
   enter: (layer: object) => () => void;
   /** Toasts that have faded in already: they do not do so again in another window. */
   seen: Set<number>;
+  /** Keeps that much free at the bottom until the returned function is called. */
+  reserve: (space: { height: number }) => () => void;
 }
 
 const LayersContext = createContext<Layers | null>(null);
@@ -81,12 +83,17 @@ export function ToastHost({ position, children }: { position: 'top' | 'bottom'; 
     setLayers((all) => [...all, layer]);
     return () => setLayers((all) => all.filter((other) => other !== layer));
   }, []);
-  const shared = useMemo<Layers>(() => ({ toasts, front: layers[layers.length - 1], enter, seen }), [toasts, layers, enter, seen]);
+  const [spaces, setSpaces] = useState<{ height: number }[]>([]);
+  const reserve = useCallback((space: { height: number }) => {
+    setSpaces((all) => [...all, space]);
+    return () => setSpaces((all) => all.filter((other) => other !== space));
+  }, []);
+  const shared = useMemo<Layers>(() => ({ toasts, front: layers[layers.length - 1], enter, seen, reserve }), [toasts, layers, enter, seen, reserve]);
   return (
     <ToastContext.Provider value={controls}>
       <LayersContext.Provider value={shared}>
         {children}
-        {layers.length ? null : <Stack position={position} />}
+        {layers.length ? null : <Stack position={position} offset={spaces[spaces.length - 1]?.height} />}
       </LayersContext.Provider>
     </ToastContext.Provider>
   );
@@ -101,7 +108,17 @@ export function ToastViewport({ position = 'top' }: { position?: 'top' | 'bottom
   return layers?.front === layer ? <Stack position={position} /> : null;
 }
 
-function Stack({ position }: { position: 'top' | 'bottom' }) {
+/**
+ * Keeps toasts at the bottom above a bar of yours, such as a toolbar or tabs: `space` is its height without the home
+ * indicator. It holds while the component is there. When several ask for room, the last one counts;
+ * `undefined` asks for none, for a screen that is not in front.
+ */
+export function useToastOffset(space: number | undefined): void {
+  const reserve = useContext(LayersContext)?.reserve;
+  useEffect(() => (space === undefined ? undefined : reserve?.({ height: space })), [reserve, space]);
+}
+
+function Stack({ position, offset = 0 }: { position: 'top' | 'bottom'; offset?: number }) {
   const { insets } = useUI();
   const { dismiss } = useContext(ToastContext)!;
   const { toasts, seen } = useContext(LayersContext)!;
@@ -109,7 +126,7 @@ function Stack({ position }: { position: 'top' | 'bottom' }) {
   const side = useKeyboardOpen() ? 'top' : position;
   if (!toasts.length) return null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', start: 0, end: 0, [side]: insets[side] + 8, alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', start: 0, end: 0, [side]: insets[side] + 8 + (side === 'bottom' ? offset : 0), alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
       {toasts.map((toast) => <Toast key={toast.id} {...toast} seen={seen} close={() => dismiss(toast.id)} />)}
     </View>
   );
