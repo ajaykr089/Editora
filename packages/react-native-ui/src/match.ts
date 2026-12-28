@@ -71,7 +71,7 @@ export function toEditoraProps({ mode, colors, tones, radius, fonts }: Theme) {
     /** Every component of `react-native-workflow`. */
     workflow: {
       theme: {
-        canvas: surface, card: raised, border, text, muted: mutedText, line: colors.fieldBorder,
+        canvas: mode === 'dark' ? background : surface, card: raised, border, text, muted: mutedText, line: colors.fieldBorder,
         accent: primary.text, onAccent: background,
         success: success.text, danger: danger.text, warning: warning.text,
         note: warning.soft, noteText: text,
