@@ -937,6 +937,9 @@ export class WorkflowBuilder {
   }
 
   private edgeTaken(edge: WorkflowEdge): boolean {
+    // Both ends of a line can run although the run took another way between them.
+    const known = this.opts.run?.edges?.[edge.id];
+    if (known) return known === 'taken';
     if (!RAN.has(this.statusOf(edge.from)) || !RAN.has(this.statusOf(edge.to))) return false;
     // A line back to a step that ran earlier (a loop) was not taken just because both ends ran.
     const from = this.stepOf(edge.from)?.startedAt;

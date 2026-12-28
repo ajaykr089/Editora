@@ -236,6 +236,15 @@ describe('run view', () => {
     expect($('.ewf-edge[data-edge-id="e3"]')!.getAttribute('class')).toContain('is-taken');
   });
 
+  it('does not mark a line the run did not take, though both of its ends ran', () => {
+    const value = graph();
+    value.edges.push({ id: 'short', from: 'review', to: 'changes', label: 'No' });
+    const shown = (given: WorkflowRun) => mount({ value, mode: 'run', run: given }).$('.ewf-edge[data-edge-id="short"]')!.getAttribute('class');
+    expect(shown({ ...run, edges: { short: 'dead' } })).toContain('is-muted');
+    expect(shown({ ...run, edges: { short: 'taken' } })).toContain('is-taken');
+    expect(shown(run)).toContain('is-taken');
+  });
+
   it('places waterfall bars by start time and duration', () => {
     const { $ } = mount({ mode: 'run', run });
     const bar = $('.ewf-tr[data-step-id="review"] .ewf-bar') ?? $('.ewf-tr.is-selected .ewf-bar');
