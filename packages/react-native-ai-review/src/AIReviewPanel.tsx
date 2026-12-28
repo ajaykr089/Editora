@@ -341,6 +341,8 @@ export function AIReviewPanel(props: AIReviewPanelProps & { /** @internal */ lea
                       onChangeText={setTyped}
                       placeholder={labels.placeholder}
                       placeholderTextColor={colors.mutedText}
+                      selectionColor={colors.accent}
+                      cursorColor={colors.accent}
                       keyboardAppearance={dark ? 'dark' : 'light'}
                       accessibilityLabel={labels.placeholder}
                       returnKeyType="go"
