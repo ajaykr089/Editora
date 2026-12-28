@@ -59,6 +59,12 @@ describe('footnotes, collapsibles, captions and drawings', () => {
     expect(drawing).toMatchObject({ type: 'image', alt: 'A dot' });
     const svg = decodeURIComponent((drawing as { src: string }).src);
     expect(svg).toBe('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10"><title>A dot</title><linearGradient id="g"></linearGradient><path d="M0 0"></path></svg>');
+    const label = blocks('<p>a <svg><filter><feMorphology/><feTurbulence stitchTiles="stitch"/></filter><foreignObject><div><table><tr><td>x</td></tr></table></p><p>y</p><textarea>R&amp;D</textarea></div></foreignObject></svg> b</p>');
+    expect(label).toHaveLength(1);
+    expect(label).toMatchObject([{ children: [{ text: 'a ' }, { type: 'image' }, { text: ' b' }] }]);
+    expect(decodeURIComponent(JSON.stringify(label))).toContain('<feMorphology></feMorphology><feTurbulence stitchTiles=');
+    const inside = decodeURIComponent((label[0] as { children: Array<{ src: string }> }).children[1].src);
+    expect(inside).toContain('<foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><table><tr><td>x</td></tr></table><p></p><p>y</p><textarea>R&amp;D</textarea></div></foreignObject>');
     expect(blocks('<p>a <svg aria-label="b"><path/></svg></p>')).toMatchObject([{ children: [{ text: 'a ' }, { type: 'image', alt: 'b' }] }]);
     expect(blocks('<p>a <svg aria-hidden="true"><path/></svg></p>')).toMatchObject([{ children: [{ text: 'a' }] }]);
   });
