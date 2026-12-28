@@ -19,8 +19,17 @@ const MOST_BYTES = 200_000_000;
 const damaged = () => new PdfFontError('The web font is damaged.');
 
 async function unzip(data: Uint8Array, format: string): Promise<Uint8Array> {
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream(format as CompressionFormat));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const stream = new DecompressionStream(format as CompressionFormat);
+  const writer = stream.writable.getWriter();
+  writer.write(data as Uint8Array<ArrayBuffer>).then(() => writer.close()).catch(() => undefined);
+  const reader = stream.readable.getReader();
+  const out = new Writer();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return out.bytes.slice(0, out.length);
+    if (out.length + value.length > MOST_BYTES) throw damaged();
+    out.add(value);
+  }
 }
 
 async function unbrotli(data: Uint8Array, own: Brotli | undefined): Promise<Uint8Array> {

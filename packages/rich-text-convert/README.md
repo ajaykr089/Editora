@@ -48,7 +48,8 @@ and each difference becomes a warning:
 | Tiptap, ProseMirror, Lexical, Slate, Plate, Portable Text, Editor.js | Page breaks (none has a standard page-break node). HTML keeps them as Editora's page-break `<div>`, which also breaks the page when printed; Markdown keeps them as that same raw HTML | `Page breaks were dropped; Lexical has no built-in page-break node` |
 | Markdown, Portable Text, Editor.js | Text colours, sizes and fonts; alignment; image sizes. HTML, Lexical, Slate and Plate keep them | `Text colours, sizes and fonts were not kept` |
 | Tiptap | Text colours, sizes and fonts, unless you pass `tiptap: { textStyle: true }`; alignment and image sizes are kept | `...pass tiptap: { textStyle: true }...` |
-| Any, from HTML | Formulas (KaTeX, MathJax, MathML) become a line of text with superscripts and subscripts | `Fractions, roots and matrices in formulas were written on one line` |
+| Any but HTML and `ast` | Formulas (KaTeX, MathJax, MathML) become a line of text with superscripts and subscripts. HTML gets them as MathML, and [@editora/pdf](../pdf) typesets them | `Fractions, roots and matrices in formulas were written on one line` |
+| Any but HTML and `ast` | Indents, first-line indents and line heights; letters and roman numerals of lists | `Indents and line heights were not kept`, `Lists with letters or roman numerals were numbered` |
 | Any | Unknown nodes (mentions, callouts, embeds...) are unwrapped to their text or dropped | `Unsupported block "callout" was unwrapped` |
 
 Text styles are kept as `#rrggbb` colours, sizes in points and one font name, so they mean the same in every format.
