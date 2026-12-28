@@ -128,10 +128,10 @@
   },
   "devDependencies": {
     "@editora/content-a11y": "^0.2.2",
-    "@editora/docx": "^0.4.1",
+    "@editora/docx": "^0.5.0",
     "@editora/paste-cleaner": "^0.4.2",
-    "@editora/pdf": "^0.4.1",
-    "@editora/rich-text-convert": "^0.3.2",
+    "@editora/pdf": "^0.5.0",
+    "@editora/rich-text-convert": "^0.4.0",
     "@types/dompurify": "^3.0.5",
     "jsdom": "^22.1.0",
     "typescript": "^5.0.0",

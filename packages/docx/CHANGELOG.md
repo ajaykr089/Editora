@@ -1,5 +1,16 @@
 # @editora/docx
 
+## 0.5.0
+
+### Minor Changes
+
+- 0877c0a: Equations work both ways. Formulas (KaTeX, MathJax or MathML in the HTML) become Word equations that can be edited in Word, and equations in Word files are read as formulas instead of running text.
+
+### Patch Changes
+
+- Updated dependencies [5bf05ff]
+  - @editora/rich-text-convert@0.4.0
+
 ## 0.4.1
 
 ### Patch Changes

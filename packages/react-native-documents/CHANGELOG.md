@@ -1,5 +1,11 @@
 # @editora/react-native-documents
 
+## 0.2.0
+
+### Minor Changes
+
+- 47ed6bc: Word export: formulas become Word equations. PDF export: transparent PNG pictures no longer come out blank. Formulas, footnotes, tables of contents and SVG drawings now look as they do in `@editora/pdf`, and WOFF fonts can be used.
+
 ## 0.1.3
 
 ### Patch Changes

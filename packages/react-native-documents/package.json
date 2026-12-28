@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-documents",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Create Word, PDF and Markdown files in React Native and Expo from HTML, and read Word files back into HTML. On the phone, with no server.",
   "keywords": [
     "docx",
