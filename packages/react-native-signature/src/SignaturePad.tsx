@@ -537,6 +537,8 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
           accessibilityLabel={words.typeHint}
           placeholder={words.typeHint}
           placeholderTextColor={look.mutedText}
+          selectionColor={look.accent}
+          cursorColor={look.accent}
           style={{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: look.border, fontSize: 16, fontFamily: look.fontFamily, color: look.text }}
         />
       ) : null}
