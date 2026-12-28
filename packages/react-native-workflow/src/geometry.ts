@@ -108,11 +108,11 @@ export function fromRoute({ x, y }: Point, route: readonly Point[]): number {
   return near;
 }
 
-/** Cuts a strip into dashes: never more than 40, however long it is. */
-export function dashes(strip: Rect): Rect[] {
+/** Cuts a strip into dashes: never more than `most`, however long it is. */
+export function dashes(strip: Rect, least = 10, most = 40): Rect[] {
   const isLevel = strip.width > strip.height;
   const length = isLevel ? strip.width : strip.height;
-  const period = Math.max(10, length / 40);
+  const period = Math.max(least, length / most);
   return Array.from({ length: Math.ceil(length / period) }, (_, index) => {
     const from = index * period;
     const long = Math.min(period * 0.6, length - from);

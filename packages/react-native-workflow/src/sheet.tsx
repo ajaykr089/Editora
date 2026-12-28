@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, Pressable, StatusBar, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, I18nManager, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, View } from 'react-native';
 import { atStart } from './card';
 import { useIsLow } from './low';
 import { Text } from './text';
@@ -13,12 +13,13 @@ export interface Insets {
 }
 
 /** A button with a word on it: it needs no icons, and grows with the text size. */
-export function Button({ title, onPress, theme, isMain = false, isBad = false, isOff = false, isOn, testID }: { title: string; onPress: () => void; theme: WorkflowTheme; isMain?: boolean; isBad?: boolean; isOff?: boolean; isOn?: boolean; testID?: string }) {
+export function Button({ title, label, onPress, theme, isMain = false, isBad = false, isOff = false, isOn, testID }: { title: string; /** For a screen reader, when the title is not enough. */ label?: string; onPress: () => void; theme: WorkflowTheme; isMain?: boolean; isBad?: boolean; isOff?: boolean; isOn?: boolean; testID?: string }) {
   const isFilled = isMain || isOn;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: isOff, ...(isOn === undefined ? {} : { selected: isOn }) }}
       disabled={isOff}
       onPress={onPress}
@@ -28,6 +29,31 @@ export function Button({ title, onPress, theme, isMain = false, isBad = false, i
         {title}
       </Text>
     </Pressable>
+  );
+}
+
+/** Buttons in a row below the canvas. Another `key` starts at the beginning again. */
+export function Toolbar({ label, note, theme, insets = {}, children }: { label: string; /** A line above them. */ note?: ReactNode; theme: WorkflowTheme; insets?: Insets; children: ReactNode }) {
+  const row = useRef<{ scrollToEnd(options: { animated: boolean }): void } | null>(null);
+  const isMoved = useRef(false);
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: theme.border, paddingBottom: insets.bottom ?? 0, backgroundColor: theme.card }}>
+      {note}
+      <ScrollView
+        ref={row}
+        horizontal
+        onScrollBeginDrag={() => (isMoved.current = true)}
+        // An iPhone goes to the right side only once: buttons that come later would push the first out of sight.
+        onContentSizeChange={() => Platform.OS === 'ios' && I18nManager.isRTL && !isMoved.current && row.current?.scrollToEnd({ animated: false })}
+        accessibilityRole="toolbar"
+        accessibilityLabel={label}
+        keyboardShouldPersistTaps="handled"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingLeft: 12 + (insets.left ?? 0), paddingRight: 12 + (insets.right ?? 0) }}
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 

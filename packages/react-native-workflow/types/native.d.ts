@@ -5,6 +5,8 @@ declare function setTimeout(run: () => void, after?: number): number;
 declare function clearTimeout(timer: number | undefined): void;
 declare function requestAnimationFrame(run: (now: number) => void): number;
 declare function cancelAnimationFrame(frame: number): void;
+interface AbortSignal { readonly aborted: boolean; readonly reason?: any; addEventListener(name: 'abort', run: () => void): void; removeEventListener(name: 'abort', run: () => void): void }
+declare class AbortController { readonly signal: AbortSignal; abort(reason?: unknown): void }
 
 declare module 'react-native' {
   import type { Component, ComponentType } from 'react';
@@ -31,6 +33,9 @@ declare module 'react-native' {
     function multiply(a: Number_, b: Number_): Node_;
     function divide(a: Number_, b: Number_): Node_;
   }
+  export const ActivityIndicator: Native;
+  export const AppState: { addEventListener(name: 'change', run: (state: string) => void): { remove(): void } };
+  export const FlatList: Native;
   export const BackHandler: { addEventListener(name: 'hardwareBackPress', run: () => boolean): { remove(): void } };
   export const Keyboard: { dismiss(): void; addListener(name: 'keyboardDidShow' | 'keyboardDidHide', run: (event: any) => void): { remove(): void }; isVisible?(): boolean; metrics?(): { height: number } | undefined };
   export const Dimensions: { get(name: 'window'): { width: number; height: number; fontScale: number }; addEventListener(name: 'change', run: () => void): { remove(): void } };

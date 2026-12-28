@@ -1,6 +1,7 @@
 import { away, bounds, edgePull, fitted, fromRoute, grow, holds, keepNear, middle, overlap, routeEdge, routeErrorEdge, seen, toCanvas, union, zoomAround, type Point, type Rect, type Size, type Viewport } from './geometry';
 import { branchesOnError, connect, move, noteRect, rectOf, remove, titleOf, type Rules } from './model';
-import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIcon, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowTone } from './types';
+import { isSameStep, isTaken, lineOf, lookOf, stepOf, type WorkflowRunLook } from './run';
+import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIcon, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowRun, WorkflowSelection, WorkflowTone } from './types';
 
 /** Moves the canvas on the screen. The real one hands it to the native side, which goes on when JavaScript is busy. */
 export interface Driver {
@@ -25,6 +26,10 @@ export interface EngineProps {
   maxZoom: number;
   rules: Rules;
   issues?: readonly WorkflowIssue[];
+  /** How a run went, in place of what the steps are. */
+  run?: WorkflowRun | null;
+  /** The steps of the run that wait for an answer. */
+  waiting?: readonly string[];
   onSelect?: (selection: WorkflowSelection | null) => void;
   /** What is selected was tapped again. */
   onOpen?: (selection: WorkflowSelection) => void;
@@ -55,6 +60,8 @@ export interface Look {
   /** Has a second port, for its error line. */
   hasErrorPort: boolean;
   issues: readonly WorkflowIssue[];
+  /** How it went, when a run is shown. */
+  run: WorkflowRunLook | null;
 }
 export interface NodeState extends Rect {
   node: WorkflowNode;
@@ -73,6 +80,8 @@ export interface LineState {
   edge: WorkflowEdge;
   route: Point[];
   isSelected: boolean;
+  /** Whether the run went along it; `null` when no run is shown. */
+  isTaken: boolean | null;
 }
 export interface Draft {
   route: Point[];
@@ -188,6 +197,7 @@ export class Engine {
   private extent: Rect | null = null;
 
   constructor(public props: EngineProps, private readonly driver: Driver, private readonly clock: Clock) {
+    this.shown = { run: props.run, waiting: props.waiting };
     this.index(props.graph);
     this.sort(props.issues);
     this.pick(props.selection);
@@ -222,17 +232,20 @@ export class Engine {
     const known = this.looks.get(node.id);
     if (known) return known;
     const { rules } = this.props;
+    const { run, waiting } = this.shown;
     const type = rules.types.get(node.type);
     const isDisabled = !!node.disabled;
+    const went = run ? lookOf(stepOf(run, node.id), !!waiting?.includes(node.id), rules.labels) : null;
     const look: Look = {
       title: titleOf(node, rules),
-      description: isDisabled ? rules.labels.turnedOff : node.description ?? type?.description ?? '',
+      description: went ? lineOf(went) : isDisabled ? rules.labels.turnedOff : node.description ?? type?.description ?? '',
       tone: node.tone ?? type?.tone ?? 'gray',
       icon: node.icon ?? type?.icon ?? null,
       kind: type?.kind ?? 'step',
       isDisabled,
       hasErrorPort: branchesOnError(node, rules),
-      issues: this.issues.get(node.id) ?? NONE,
+      issues: (!went && this.issues.get(node.id)) || NONE,
+      run: went,
     };
     this.looks.set(node.id, look);
     return look;
@@ -254,7 +267,7 @@ export class Engine {
     const from = edge && this.state(edge.from);
     const to = edge && this.state(edge.to);
     if (!from || !to) return null;
-    const state: LineState = { edge, route: (edge.onError ? routeErrorEdge : routeEdge)(from, to), isSelected: this.picked.line.has(id) };
+    const state: LineState = { edge, route: (edge.onError ? routeErrorEdge : routeEdge)(from, to), isSelected: this.picked.line.has(id), isTaken: this.shown.run ? isTaken(this.shown.run, edge) : null };
     this.lineStates.set(id, state);
     return state;
   }
@@ -360,6 +373,7 @@ export class Engine {
       changed.forEach((id) => this.looks.delete(id));
       this.touched(changed, false);
     }
+    if (before.run !== props.run || before.waiting !== props.waiting) this.news();
     if (isRuled) {
       this.looks.clear();
       this.states.clear();
@@ -373,6 +387,38 @@ export class Engine {
       this.tell('content');
     }
     if (this.wish && this.nodes.has(this.wish)) this.reveal(this.wish);
+  }
+  /** Goes up when a run changes the colors of steps. */
+  painted = 0;
+  /** The run as it is drawn, which can be a moment behind. */
+  private shown: Pick<EngineProps, 'run' | 'waiting'>;
+  private toldAt = -Infinity;
+  private stopNews: (() => void) | null = null;
+  /**
+   * A run goes on, or another one is shown. Its steps can start and end many times in a second, and each time takes
+   * from the finger that moves the canvas: news that comes quickly is drawn together.
+   */
+  private news(): void {
+    const { run } = this.props;
+    const pause = this.gesture ? 1000 : this.isGliding ? 250 : 100;
+    const left = this.shown.run?.id === run?.id ? this.toldAt + pause - this.clock.now() : 0;
+    if (left <= 0) this.went();
+    else this.stopNews ??= this.clock.after(() => this.went(), left);
+  }
+  private went(): void {
+    this.stopNews?.();
+    this.stopNews = null;
+    this.toldAt = this.clock.now();
+    const { run: old, waiting: had = [] } = this.shown;
+    const { run, waiting = [] } = (this.shown = { run: this.props.run, waiting: this.props.waiting });
+    const other = new Set([...had.filter((id) => !waiting.includes(id)), ...waiting.filter((id) => !had.includes(id))]);
+    // Only what looks different is drawn again.
+    const changed = [...this.nodes.keys()].filter((id) => !old !== !run || other.has(id) || !isSameStep(stepOf(old, id), stepOf(run, id)));
+    if (!changed.length) return;
+    changed.forEach((id) => this.looks.delete(id));
+    this.touched(changed);
+    this.painted += 1;
+    this.tell('paint');
   }
   private compare(old: { nodes: Map<string, WorkflowNode>; edges: Map<string, WorkflowEdge>; notes: Map<string, WorkflowNote> }): void {
     const { rules } = this.props;
@@ -500,6 +546,8 @@ export class Engine {
   // Where the canvas is.
 
   resize(size: Size): void {
+    // Hidden, by a tab for instance: it will be back.
+    if (!size.width || !size.height) return;
     const isFirst = !this.size.width;
     if (size.width === this.size.width && size.height === this.size.height) return;
     // What was in the middle stays there when the phone is turned.
@@ -929,6 +977,7 @@ export class Engine {
     this.gesture = null;
     this.stopScroll?.();
     this.stopFill?.();
-    this.stopScroll = this.stopFill = null;
+    this.stopNews?.();
+    this.stopScroll = this.stopFill = this.stopNews = null;
   }
 }

@@ -160,6 +160,43 @@ export interface WorkflowIssue {
   severity?: 'error' | 'warning';
 }
 
+// Runs, as the run view of the web builder and `@editora/workflow/runner` have them.
+
+export type WorkflowStepStatus = 'success' | 'warning' | 'error' | 'running' | 'skipped' | 'pending';
+export interface WorkflowRunStep {
+  status: WorkflowStepStatus;
+  /** When it started, in milliseconds from the start of the run. */
+  startedAt?: number;
+  /** How long it took, in milliseconds. */
+  duration?: number;
+  /** A short result, for the card: "Score 72". */
+  summary?: string;
+  /** How it went, in place of "Ran", "Failed" and the like. */
+  statusLabel?: string;
+  output?: {
+    items?: Array<{ title: string; detail?: string }>;
+    note?: string;
+    /** The name of a button above the items; pressing it calls `onOutputAction`. */
+    action?: string;
+    /** Anything else the step made. */
+    data?: unknown;
+  };
+  logs?: string[];
+}
+export type WorkflowRunTone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+export interface WorkflowRun {
+  id: string;
+  /** "Run #482" */
+  label?: string;
+  status?: { label: string; tone?: WorkflowRunTone };
+  /** Shown after the status: "Today 14:02 · by Priya N." */
+  meta?: string;
+  /** All of it, in milliseconds; to the end of the last step when left out. */
+  duration?: number;
+  /** By the id of the step. A step that is not here was skipped. */
+  steps: Record<string, WorkflowRunStep>;
+}
+
 /** What is selected: several steps, one line or one note. */
 export interface WorkflowSelection {
   kind: 'step' | 'line' | 'note';

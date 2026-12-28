@@ -647,3 +647,40 @@ test('a short line can be tapped between two steps', () => {
   tap(all, 112, 68);
   assert.equal(all.calls.selected.pop(), 'a');
 });
+
+test('hidden and shown again, the canvas is where it was', () => {
+  const { engine } = setup();
+  engine.view = { x: 33, y: -44, zoom: 1.3 };
+  engine.resize({ width: 0, height: 0 });
+  engine.resize(PHONE);
+  assert.deepEqual(engine.view, { x: 33, y: -44, zoom: 1.3 });
+});
+
+test('news of a run is drawn together, less often under a finger, and the last is never lost', () => {
+  const run = (count) => ({ id: 'r', steps: Object.fromEntries(['a', 'b', 'c'].slice(0, count).map((id) => [id, { status: 'success', startedAt: 0 }])) });
+  const { engine, give, tick, late, f, at } = setup(SMALL, { run: run(0) });
+  const done = () => ['a', 'b', 'c'].filter((id) => engine.state(id).look.run?.status === 'success').join('');
+  late(1000);
+  give({ run: run(1) });
+  assert.equal(done(), 'a', 'at once after a pause');
+  give({ run: run(2) });
+  assert.equal(done(), 'a');
+  give({ run: run(3) });
+  tick(100);
+  assert.equal(done(), 'abc');
+  give({ run: run(1) });
+  engine.down([f(300, 700)], at());
+  engine.move([f(200, 600)], at());
+  tick(100);
+  late(100);
+  give({ run: run(2) });
+  tick(16);
+  assert.notEqual(done(), 'ab', 'a finger moves the canvas');
+  tick(1000);
+  assert.equal(done(), 'ab');
+  // Another run is no news of this one.
+  give({ run: { ...run(3), id: 'other' } });
+  assert.equal(done(), 'abc');
+  give({ run: null });
+  assert.equal(engine.state('a').look.run, null);
+});

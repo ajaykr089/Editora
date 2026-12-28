@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { I18nManager, Platform, View } from 'react-native';
 import type { Look } from './engine';
+import { StatusSign, statusColor } from './status';
 import { Text } from './text';
 import type { WorkflowTheme } from './theme';
 import type { WorkflowDetail, WorkflowIcon, WorkflowNode, WorkflowNote, WorkflowTone } from './types';
@@ -39,10 +40,13 @@ export function Tile({ icon, tone, title, theme, renderIcon, size = 36 }: { icon
   );
 }
 
-export function Card({ title, description, tone, icon, kind, isDisabled, isSelected, isHeld, target, detail, theme, renderIcon }: WorkflowNodeInfo & { renderIcon?: RenderWorkflowIcon }) {
+export function Card({ title, description, tone, icon, kind, run, isDisabled, isSelected, isHeld, target, detail, theme, renderIcon }: WorkflowNodeInfo & { renderIcon?: RenderWorkflowIcon }) {
   const isMarked = isSelected || isHeld || target === 'yes';
   const borderRadius = kind === 'condition' ? 999 : 12;
-  if (detail === 'low') return <View style={{ flex: 1, borderRadius, opacity: isDisabled ? 0.5 : 1, backgroundColor: isMarked ? theme.accent : theme.tones[tone] ?? theme.tones.gray }} />;
+  if (detail === 'low') return <View style={{ flex: 1, borderRadius, opacity: isDisabled ? 0.5 : 1, backgroundColor: isMarked ? theme.accent : run ? statusColor(run.status, theme) : theme.tones[tone] ?? theme.tones.gray }} />;
+  /** The run did not come here. */
+  const isOut = run?.status === 'skipped' || run?.status === 'pending';
+  const mark = run && !isOut && run.status !== 'success' ? statusColor(run.status, theme) : theme.border;
   return (
     <View
       style={{
@@ -55,19 +59,23 @@ export function Card({ title, description, tone, icon, kind, isDisabled, isSelec
         borderRadius,
         borderWidth: isMarked || target ? 2 : 1,
         borderStyle: kind === 'condition' && !isMarked && !target ? 'dashed' : 'solid',
-        borderColor: target === 'no' ? theme.danger : isMarked ? theme.accent : theme.border,
+        borderColor: target === 'no' ? theme.danger : isMarked ? theme.accent : mark,
         backgroundColor: theme.card,
       }}
     >
-      <View style={{ opacity: isDisabled ? 0.45 : 1 }}>
-        <Tile icon={icon} tone={isDisabled ? 'gray' : tone} title={title} theme={theme} renderIcon={renderIcon} />
-      </View>
+      {run ? (
+        <StatusSign status={run.status} theme={theme} />
+      ) : (
+        <View style={{ opacity: isDisabled ? 0.45 : 1 }}>
+          <Tile icon={icon} tone={isDisabled ? 'gray' : tone} title={title} theme={theme} renderIcon={renderIcon} />
+        </View>
+      )}
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ ...atStart(), color: isDisabled ? theme.muted : theme.text, fontSize: 14, fontWeight: '600' }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ ...atStart(), color: isDisabled || isOut ? theme.muted : theme.text, fontSize: 14, fontWeight: '600' }}>
           {title}
         </Text>
         {description ? (
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ ...atStart(), color: theme.muted, fontSize: 12 }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ ...atStart(), color: run && !isOut && run.status !== 'success' ? statusColor(run.status, theme) : theme.muted, fontSize: 12 }}>
             {description}
           </Text>
         ) : null}

@@ -11,6 +11,13 @@ export type { WorkflowLabels } from './labels';
 export { readWorkflow } from './model';
 export { WorkflowPalette } from './palette';
 export type { WorkflowPaletteProps } from './palette';
+export type { WorkflowRunLook, WorkflowRunStatus } from './run';
+export { WorkflowRunView } from './run-view';
+export type { WorkflowRunStepProps, WorkflowRunViewProps } from './run-view';
+export { createWorkflowRuns, useWorkflowRuns } from './runs';
+export type {
+  WorkflowRunList, WorkflowRunner, WorkflowRunOutcome, WorkflowRunRecord, WorkflowRuns, WorkflowRunsOptions, WorkflowRunStart, WorkflowRunStorage, WorkflowStepContext, WorkflowStepHandler, WorkflowStepResult,
+} from './runs';
 export { WorkflowSettings } from './settings';
 export type { WorkflowSettingsProps, WorkflowSettingsRef } from './settings';
 export { DARK as darkWorkflowTheme, LIGHT as lightWorkflowTheme } from './theme';
@@ -19,5 +26,5 @@ export { useWorkflow } from './workflow';
 export type { UseWorkflowOptions, Workflow, WorkflowPlace } from './workflow';
 export type {
   WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowErrorHandling, WorkflowField, WorkflowFieldContext, WorkflowFieldOption, WorkflowFieldProps, WorkflowGraph, WorkflowIcon, WorkflowIconName,
-  WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowTone, WorkflowValue,
+  WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowRun, WorkflowRunStep, WorkflowRunTone, WorkflowSelection, WorkflowStepStatus, WorkflowStepType, WorkflowTone, WorkflowValue,
 } from './types';
