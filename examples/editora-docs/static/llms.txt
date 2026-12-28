@@ -82,6 +82,8 @@ React Native and Expo, iOS and Android (docs: https://docs.editorakit.dev/docs/r
 - @editora/react-native-ui (24 components in a <UIProvider>; date and time pickers, sheets, toasts)
 - @editora/react-native-sortable (<SortableList data keyExtractor renderItem onChange={setData} />; SortableBoard, SortableGroup, SortableHandle, SortableDropArea; numColumns for grids, wrap for tags, isFixed for items that stay)
 - @editora/react-native-charts (<Chart type="bar" data={[{ label, value }]} />, series, stacked, candlestick, donut; Gauge, Heatmap, CalendarHeatmap, Sparkline; needs react-native-svg)
+- @editora/react-native-data-grid (<DataGrid columns={columns} rows={rows} />; pinned columns, sort, filters, search, groups, trees, totals, editing, copy and paste; CSV and Excel files from /csv and /excel; its parent needs a height)
+- @editora/react-native-workflow (<WorkflowEditor defaultValue={{ nodes: [], edges: [] }} onChange={save} stepTypes={steps} />, <WorkflowRunView graph={graph} run={run} />; same workflow data as @editora/workflow; icons from /svg need react-native-svg)
 - @editora/react-native-signature (<SignaturePad onDone={(drawing) => toPng(drawing, { trim: true })} />, <Signature drawing />, toSvg, readDrawing; pen, marker, eraser, typed names; no WebView; needs react-native-svg)
 - @editora/react-native-document-preview (<DocumentPreview source="https://example.com/invoice.pdf" />; PDF, Word, Markdown, HTML, CSV, code, text, pictures; search, zoom; needs react-native-webview)
 - @editora/react-native-icons (504 icons; import one by one: @editora/react-native-icons/icons/bell; needs react-native-svg)
