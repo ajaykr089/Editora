@@ -18,7 +18,7 @@ This tutorial builds three small plugins, each adding one new idea:
 2. **Callout**: a dropdown that puts paragraphs in a colored box.
 3. **Ticket link**: a dialog that asks for a number first.
 
-They work the same in the React editor and in the `<editora-editor>` web component. Every example was tested on 27 December 2026 in Chrome, Firefox and Safari's engine, with `@editora/core` 1.9.0, `@editora/react` 1.5.1 and `@editora/plugins` 1.11.0.
+They work the same in the React editor and in the `<editora-editor>` web component. Every example was tested on 28 December 2026 in Chrome, Firefox and Safari's engine, with `@editora/core` 1.10.0, `@editora/react` 1.6.0 and `@editora/plugins` 1.12.0.
 
 ## Try the result
 
@@ -462,9 +462,42 @@ To publish the plugin on npm, export the function and list `@editora/core` under
 | `commands` | No | Functions by name, called with `(value, context)` |
 | `toolbar` | No | Buttons and dropdowns, in order |
 | `keymap` | No | Keyboard shortcuts |
-| `init` | No | Runs when an editor starts. It can run more than once, so make it safe to repeat. |
+| `init` | No | Runs each time an editor starts using the plugin |
+| `destroy` | No | Runs once for every `init`, when that editor stops using the plugin |
 
-Editors don't call a plugin's `destroy` when they're removed from the page at the moment. If `init` adds a listener to the page, add it only once, and have it check that its editor is still there.
+### Start and clean up
+
+Most plugins need neither `init` nor `destroy`. Use them when a plugin adds something outside the editor, such as a listener on the page:
+
+```ts title="src/plugins/askBeforeLeaving.ts"
+import type { Plugin } from "@editora/core";
+
+const askFirst = (event: BeforeUnloadEvent) => event.preventDefault();
+let editors = 0;
+
+/** Asks before the tab is closed, while there is an editor on the page. */
+export function AskBeforeLeavingPlugin(): Plugin {
+  return {
+    name: "askBeforeLeaving",
+    init: () => {
+      editors += 1;
+      if (editors === 1) window.addEventListener("beforeunload", askFirst);
+    },
+    destroy: () => {
+      editors -= 1;
+      if (editors === 0) window.removeEventListener("beforeunload", askFirst);
+    },
+  };
+}
+```
+
+- `destroy` runs when the editor is removed from the page, when the React editor unmounts, when the plugin leaves the editor's list, and before `setConfig` builds the web component again.
+- Several editors can share one plugin object. That's why the example counts them, and removes the listener only when the last one is gone.
+- `destroy` gets `{ editorElement }`, the editor that is going away. Undo only what you did for that editor.
+
+:::note
+Editors call `destroy` from `@editora/core` 1.10.0 and `@editora/react` 1.6.0. Earlier versions never call it.
+:::
 
 ### Toolbar items
 
