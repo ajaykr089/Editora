@@ -27,7 +27,8 @@ export default function Today() {
 
 /** Reports that are not sent yet. Nobody should have to look for them. */
 function Waiting() {
-  const { jobs, online } = useOutbox(outbox);
+  const { jobs: all, online } = useOutbox(outbox);
+  const jobs = all.filter((job) => job.type === 'sendReport');
   const failed = jobs.filter((job) => job.state === 'failed').length;
   if (failed) return <Alert tone="danger" title={failed === 1 ? 'A report could not be sent' : `${failed} reports could not be sent`} actions={<Button size="sm" onPress={() => outbox.retry()}>Try again</Button>} />;
   if (!jobs.length) return null;

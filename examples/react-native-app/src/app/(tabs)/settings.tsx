@@ -3,6 +3,7 @@ import { Card, Heading, ListItem, RadioGroup, SegmentedControl, Separator, useTo
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Page } from '@/Page';
+import { resetChats } from '@/data/chat';
 import { resetJobs } from '@/data/jobs';
 import { outbox } from '@/data/outbox';
 import { resetReports } from '@/data/reports';
@@ -36,7 +37,9 @@ export default function Settings() {
           trailing={null}
           onPress={async () => {
             await outbox.clear();
-            await resetReports(resetJobs());
+            const ids = resetJobs();
+            await resetReports(ids);
+            resetChats(ids);
             toast.show({ message: 'The sample jobs are back', tone: 'success' });
           }}
         />

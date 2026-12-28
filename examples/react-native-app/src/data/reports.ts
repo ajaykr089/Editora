@@ -15,6 +15,13 @@ export interface Report {
 }
 
 const NONE: Report = { html: '', savedAt: 0, signedBy: '', signature: null, sentAt: null };
+/** Written in a hurry, for the AI to correct. */
+const SAMPLES: Record<string, Report> = {
+  1042: {
+    ...NONE,
+    html: '<p>The wall is wet behind teh washing mashine, approx. 2 m wide. Water comes in thru a crack when it rains.</p><ul><li>Measured the damp w/ the meter</li><li>Closed the crack temporarly</li></ul><p>Pls send somone w/ sealing matterial next week.</p>',
+  },
+};
 
 /** Each report is kept by itself: with photos it can be some megabytes, too much to write again for a tick in another job. */
 const reports = new Map<string, Kept<Report>>();
@@ -23,7 +30,7 @@ function reportOf(id: string): Kept<Report> {
   if (!report) {
     report = keep<Report>(`report-${id}`, (stored) => {
       const { html, savedAt, signedBy, signature, sentAt } = (stored ?? {}) as Partial<Report>;
-      return typeof html === 'string' ? { html, savedAt: savedAt ?? 0, signedBy: signedBy ?? '', signature: readDrawing(signature), sentAt: sentAt ?? null } : NONE;
+      return typeof html === 'string' ? { html, savedAt: savedAt ?? 0, signedBy: signedBy ?? '', signature: readDrawing(signature), sentAt: sentAt ?? null } : (SAMPLES[id] ?? NONE);
     });
     reports.set(id, report);
   }
@@ -42,6 +49,6 @@ export const saveReport = (id: string, html: string) =>
 export const drafts = createDrafts<string>({ storage: Storage, name: 'reports', onError: (error) => console.warn('The draft was not kept', error) });
 
 export async function resetReports(ids: string[]) {
-  ids.forEach((id) => reportOf(id).set(NONE));
+  ids.forEach((id) => reportOf(id).set(SAMPLES[id] ?? NONE));
   await drafts.clear();
 }

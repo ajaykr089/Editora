@@ -2,6 +2,7 @@ import { createOutbox, useOutbox } from '@editora/react-native-drafts';
 import NetInfo from '@react-native-community/netinfo';
 import { Directory, File, Paths } from 'expo-file-system';
 import Storage from 'expo-sqlite/kv-store';
+import { officeAnswers, type ChatMessage } from './chat';
 import { changeJob } from './jobs';
 import { changeReport } from './reports';
 
@@ -25,6 +26,11 @@ interface ReportToSend {
   jobId: string;
 }
 
+interface MessageToSend {
+  jobId: string;
+  message: ChatMessage;
+}
+
 /**
  * What waits for a connection. It is sent when there is one, also after the app was closed.
  *
@@ -42,6 +48,10 @@ export const outbox = createOutbox({
       await step('text', () => pretend(600, signal, (part) => onProgress(0.8 + part * 0.2)));
       changeReport(jobId, { sentAt: Date.now() });
       changeJob(jobId, (before) => ({ ...before, status: 'done' }));
+    },
+    sendMessage: async ({ jobId, message }: MessageToSend, { signal }) => {
+      await pretend(700, signal, () => undefined);
+      officeAnswers(jobId, message);
     },
   },
   onError: (error) => console.warn('The outbox', error),

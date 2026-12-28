@@ -1,15 +1,18 @@
 import { EditoraToolbar, EditoraView, useEditora, useEditorState } from '@editora/react-native';
+import { AIReviewModal } from '@editora/react-native-ai-review';
 import { useDraft } from '@editora/react-native-drafts';
 import { CameraIcon } from '@editora/react-native-icons/icons/camera';
 import { ImageIcon } from '@editora/react-native-icons/icons/image';
-import { Alert, Button, Menu, useEditoraProps, useTheme, useToast } from '@editora/react-native-ui';
+import { SparklesIcon } from '@editora/react-native-icons/icons/sparkles';
+import { Alert, Button, IconButton, Menu, useEditoraProps, useTheme, useToast } from '@editora/react-native-ui';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardPage } from '@/KeyboardPage';
 import { Page } from '@/Page';
 import { clock } from '@/clock';
+import { NOTICE, PRESETS, provider } from '@/data/ai';
 import { useJob } from '@/data/jobs';
 import { PEOPLE } from '@/data/people';
 import { drafts, getReport, saveReport } from '@/data/reports';
@@ -27,15 +30,17 @@ function Writer({ id }: { id: string }) {
   const toast = useToast();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const header = useHeaderHeight();
   // What was saved when the screen opened. The text itself lives in the editor.
   const [{ html: saved }] = useState(() => getReport(id));
   const [saving, setSaving] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  /** What the AI is asked to correct. */
+  const [reviewed, setReviewed] = useState<string | null>(null);
   const answer = useRef<(source: PhotoSource | null) => void>(undefined);
 
+  const looks = useEditoraProps();
   const editor = useEditora({
-    ...useEditoraProps().editor,
+    ...looks.editor,
     initialHTML: saved,
     placeholder: 'What did you find, and what did you do?',
     onChange: (html) => draft.save(html),
@@ -68,10 +73,27 @@ function Writer({ id }: { id: string }) {
     }
   };
 
+  const correct = async () => {
+    const html = await editor.getHTML();
+    if (html) setReviewed(html);
+    else toast.show({ message: 'Write something first', tone: 'info' });
+  };
+  const apply = async (html: string) => {
+    const from = reviewed!;
+    setReviewed(null);
+    // As one step for Undo, and not over something that was written since.
+    if (await editor.replaceHTML(html, { from })) toast.show({ message: 'The text is corrected', tone: 'success', action: { label: 'Undo', onPress: () => editor.run('undo') } });
+    else toast.show({ message: 'The text has changed meanwhile, so it was left as it is', tone: 'warning' });
+  };
+
   return (
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={header} style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* iOS 26 lets the page run on below the header. An editor scrolls by itself, so its first line would be hidden there. */}
-      <Stack.Screen options={{ title: 'Report', headerTransparent: false, headerStyle: { backgroundColor: colors.surface }, headerRight: () => <Button size="sm" variant="ghost" loading={saving} disabled={uploading > 0} onPress={save}>Save</Button> }} />
+    <KeyboardPage>
+      <Stack.Screen options={{ title: 'Report', headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <IconButton icon={SparklesIcon} label="Correct with AI" variant="ghost" disabled={uploading > 0} onPress={correct} />
+            <Button size="sm" variant="ghost" loading={saving} disabled={uploading > 0} onPress={save}>Save</Button>
+          </View>
+        ) }} />
       {draft.found ? (
         <View style={{ padding: 12 }}>
           <Alert
@@ -97,9 +119,21 @@ function Writer({ id }: { id: string }) {
           { label: 'Choose from the gallery', icon: ImageIcon, onPress: () => answer.current?.('gallery') },
         ]}
       />
+      <AIReviewModal
+        visible={reviewed !== null}
+        html={reviewed ?? ''}
+        provider={provider}
+        presets={PRESETS}
+        customInstruction={false}
+        notice={NOTICE}
+        onApply={apply}
+        onClose={() => setReviewed(null)}
+        insets={insets}
+        {...looks.aiReview}
+      />
       <EditoraView editor={editor} accessibilityLabel="Report" />
       <EditoraToolbar editor={editor} />
       <View style={{ height: insets.bottom, backgroundColor: colors.surface }} />
-    </KeyboardAvoidingView>
+    </KeyboardPage>
   );
 }

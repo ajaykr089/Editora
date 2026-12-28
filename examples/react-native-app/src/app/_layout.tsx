@@ -17,6 +17,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ title: 'Sitebook', headerShown: false }} />
           <Stack.Screen name="job/[id]/index" options={{ title: 'Job' }} />
           <Stack.Screen name="job/[id]/report" options={{ title: 'Report' }} />
+          <Stack.Screen name="job/[id]/chat" options={{ title: 'Office' }} />
           <Stack.Screen name="job/[id]/sign" options={{ title: 'Read and sign' }} />
           <Stack.Screen name="looks" options={{ title: 'All packages' }} />
         </Stack>

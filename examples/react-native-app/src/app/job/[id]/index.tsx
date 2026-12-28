@@ -1,8 +1,10 @@
 import { MapPinIcon } from '@editora/react-native-icons/icons/map-pin';
+import { MessageCircleIcon } from '@editora/react-native-icons/icons/message-circle';
 import { PhoneIcon } from '@editora/react-native-icons/icons/phone';
 import { Alert, Badge, Button, Card, Checkbox, Heading, ListItem, Progress, Separator, Text, useToast } from '@editora/react-native-ui';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, View } from 'react-native';
+import { FilesCard } from '@/FilesCard';
 import { Page } from '@/Page';
 import { ReportCard } from '@/ReportCard';
 import { changeJob, STATUS, useJob } from '@/data/jobs';
@@ -13,6 +15,7 @@ export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const job = useJob(id);
   const toast = useToast();
+  const router = useRouter();
   if (!job) return <Page><Alert tone="warning" title="This job is not there any more" /></Page>;
 
   const done = job.steps.filter((step) => step.done).length;
@@ -55,6 +58,8 @@ export default function JobScreen() {
         ))}
       </Card>
       <ReportCard jobId={job.id} />
+      <FilesCard jobId={job.id} />
+      <Button variant="soft" icon={MessageCircleIcon} onPress={() => router.push({ pathname: '/job/[id]/chat', params: { id: job.id } })}>Write to the office</Button>
       {job.status === 'done' ? (
         <Button
           variant="ghost"
