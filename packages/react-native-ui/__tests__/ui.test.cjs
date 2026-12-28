@@ -661,7 +661,7 @@ test('the other packages get colors that can be read, with any brand color', () 
       'viewer mention': [viewer.theme.colors.mentionText, viewer.theme.colors.mentionBackground], 'viewer tick': [viewer.theme.colors.checkmark, viewer.theme.colors.checkbox],
       'review button': [aiReview.colors.accentText, aiReview.colors.accent], 'review inserted': [aiReview.colors.insertedText, aiReview.colors.insertedBackground],
       'review deleted': [aiReview.colors.deletedText, aiReview.colors.deletedBackground], 'review current': [aiReview.colors.text, aiReview.colors.currentBackground],
-      'chart text': [charts.theme.mutedText, charts.theme.background], 'signature button': [signature.theme.accentText, signature.theme.accent],
+      'chart line': [charts.theme.tones.primary, charts.theme.background], 'chart text': [charts.theme.mutedText, charts.theme.background], 'signature button': [signature.theme.accentText, signature.theme.accent],
       'review words': [aiReview.colors.accent, aiReview.colors.background], 'signature words': [signature.theme.accent, signature.theme.background],
       'workflow button': [steps.onAccent, steps.accent], 'workflow note': [steps.noteText, steps.note], 'workflow accent': [steps.accent, steps.card],
       ...Object.fromEntries(Object.entries(steps.tones).map(([name, tone]) => [`workflow ${name}`, [steps.onAccent, tone]])),
