@@ -25,7 +25,7 @@ export const Pressable = ({ children, onPress, disabled, accessibilityLabel, acc
     {children}
   </button>
 );
-export const TextInput = forwardRef(({ defaultValue, onChangeText, onSubmitEditing, accessibilityLabel, placeholder }: Props, ref) => {
+export const TextInput = forwardRef(({ defaultValue, onChangeText, onSubmitEditing, accessibilityLabel, placeholder, keyboardAppearance }: Props, ref) => {
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ clear: () => (input.current!.value = '') }));
   return (
@@ -34,6 +34,7 @@ export const TextInput = forwardRef(({ defaultValue, onChangeText, onSubmitEditi
       defaultValue={defaultValue}
       aria-label={accessibilityLabel}
       placeholder={placeholder}
+      data-keyboard={keyboardAppearance}
       onChange={(event) => onChangeText(event.target.value)}
       onKeyDown={(event) => event.key === 'Enter' && onSubmitEditing?.()}
     />
@@ -43,7 +44,7 @@ export const StyleSheet = { create: <T,>(styles: T) => styles, hairlineWidth: 1 
 export const AccessibilityInfo = { announceForAccessibility: (text: string) => system.announced.push(text) };
 export const Platform = { OS: 'ios' };
 export const useWindowDimensions = () => ({ width: 390, height: 800, scale: 3, fontScale: 1 });
-export const system = { scheme: 'light' as 'light' | 'dark', announced: [] as string[], back: null as null | (() => boolean) };
+export const system = { scheme: 'light' as 'light' | 'dark', announced: [] as string[], asked: [] as unknown[], back: null as null | (() => boolean) };
 export const useColorScheme = () => system.scheme;
 export const Keyboard = { dismiss() {}, addListener: () => ({ remove() {} }) };
 export const BackHandler = {
@@ -53,4 +54,7 @@ export const BackHandler = {
   },
 };
 /** Answers with the last button, which is the one that does it. */
-export const Alert = { alert: (_title: string, _message: unknown, buttons: Array<{ onPress?: () => void }>) => buttons[buttons.length - 1].onPress?.() };
+export const Alert = { alert: (_title: string, _message: unknown, buttons: Array<{ onPress?: () => void }>, options?: { userInterfaceStyle?: string }) => {
+  system.asked.push(options?.userInterfaceStyle);
+  buttons[buttons.length - 1].onPress?.();
+} };

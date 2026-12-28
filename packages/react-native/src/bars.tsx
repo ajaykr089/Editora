@@ -331,6 +331,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={value}
           onChangeText={setValue}
@@ -496,6 +497,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={value}
           onChangeText={setValue}
@@ -660,6 +662,7 @@ function VideoBar({ editor, colors, labels, replaces, onClose }: { editor: Edito
     <View style={[styles.sheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
       <View style={styles.row2}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={(next) => {
@@ -1209,6 +1212,7 @@ function Tools({
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={setUrl}
