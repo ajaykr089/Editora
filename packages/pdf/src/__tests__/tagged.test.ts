@@ -251,7 +251,7 @@ describe('PDF/UA', () => {
     expect(text).toContain('<dc:title><rdf:Alt><rdf:li xml:lang="x-default">R&amp;D &lt;2026&gt; &quot;plans&quot;</rdf:li></rdf:Alt></dc:title>');
     expect(text).toContain('<dc:creator><rdf:Seq><rdf:li>Zoë</rdf:li></rdf:Seq></dc:creator>');
     expect(text).toContain('<rdf:li>fr-FR</rdf:li>');
-    expect(text).toContain('<xmp:CreateDate>2026-01-02T03:04:05.000Z</xmp:CreateDate>');
+    expect(text).toContain('<xmp:CreateDate>2026-01-02T03:04:05Z</xmp:CreateDate>');
     expect(pdf.text).toContain('/Type /Metadata/Subtype /XML');
   });
 });

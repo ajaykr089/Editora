@@ -55,7 +55,7 @@ export class SfntFont {
       if (this.bytes.length < 12) throw new PdfFontError('The font file is empty or cut short.');
       let start = 0;
       const signature = tag(this.view, 0);
-      if (signature === 'wOFF' || signature === 'wOF2') throw new PdfFontError('WOFF and WOFF2 fonts cannot be embedded; pass the .ttf or .otf file.');
+      if (signature === 'wOFF' || signature === 'wOF2') throw new PdfFontError('WOFF and WOFF2 fonts have to be unpacked first.');
       if (signature === 'ttcf') {
         const count = this.view.getUint32(8);
         if (index < 0 || index >= count) throw new PdfFontError(`The font collection has ${count} fonts; index ${index} does not exist.`);

@@ -341,8 +341,9 @@ describe('loading images', () => {
   it('decodes data: URLs', async () => {
     const svg = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
     const result = await writePdf(doc(image(`data:image/png;base64,${small.toString('base64')}`), image(`data:image/svg+xml,${svg}`, 'vector')));
-    expect(parsePdf(result.data).text).toContain('/Subtype /Image');
-    expect(result.warnings).toEqual(['SVG images need rasterizeImage to go into a PDF; their alt text was written instead']);
+    expect(parsePdf(result.data).text.match(/\/Subtype \/Image/g)).toHaveLength(1);
+    expect(parsePdf(result.data).text).toContain('/Alt (vector)');
+    expect(result.warnings).toEqual([]);
   });
 
   it('fetches http(s) URLs, and relative ones against baseUrl', async () => {

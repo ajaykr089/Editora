@@ -4,10 +4,13 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const budgets = {
-  'dist/index.js': 45_500,
+  'dist/core.js': 46_500,
   'dist/ui.js': 4_000,
   // Loaded only for documents that need them.
-  'dist/math.js': 8_800,
+  'dist/math.js': 8_300,
+  'dist/svg.js': 13_000,
+  'dist/woff.js': 4_500,
+  'dist/icc.js': 1_600,
 };
 let over = false;
 for (const [file, budget] of Object.entries(budgets)) {

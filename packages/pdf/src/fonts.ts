@@ -12,6 +12,7 @@ import { deflate } from './compress.js';
 import { EmbeddedFace, loadFont, toUnicode, type FontSource } from './embedded.js';
 import { ascentDescent, helvetica, helveticaBold, times, timesBold, timesBoldItalic, timesItalic } from './metrics.js';
 import { name, type PdfFile, type Ref } from './serialize.js';
+import type { Brotli } from './woff.js';
 import { SYMBOL } from './symbol.js';
 import { Shaper, type Cluster, type ShaperSource } from './shape.js';
 
@@ -80,6 +81,11 @@ export interface FontOptions {
    * it: `() => import('harfbuzzjs')`. Loaded only when the document has such text.
    */
   shaper?: ShaperSource;
+  /**
+   * Unpacks Brotli, for WOFF2 fonts in browsers whose DecompressionStream cannot: `(data) => decompress(data)` from a
+   * package such as `brotli`. Not needed in Node, nor for the other formats.
+   */
+  brotli?: Brotli;
 }
 
 type MaybePromise<T> = T | Promise<T>;
@@ -99,8 +105,34 @@ const SCRIPT_NAMES = [
 ];
 const SCRIPT_TESTS = SCRIPT_NAMES.map((script) => [script, new RegExp(`\\p{Script=${script}}`, 'u')] as const);
 
-/** The options with what `load` gave added to the fallbacks. */
-export async function withLoadedFonts(texts: Iterable<string>, body: StandardFamily | undefined, options: FontOptions | undefined): Promise<FontOptions | undefined> {
+const isWebFont = (bytes: Uint8Array) => bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && (bytes[3] === 0x46 || bytes[3] === 0x32);
+
+/** The options with web fonts (WOFF, WOFF2) unpacked. */
+async function unpacked(options: FontOptions): Promise<FontOptions> {
+  const font = async (source: FontSource): Promise<FontSource> => {
+    const data = source instanceof Uint8Array || source instanceof ArrayBuffer ? source : source.data;
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return isWebFont(bytes) ? (await import('./woff.js')).unpackFont(bytes, options.brotli) : source;
+  };
+  const family = async (files: FontFamilyFiles): Promise<FontFamilyFiles> => {
+    const out = { ...files };
+    for (const key of ['regular', 'bold', 'italic', 'boldItalic'] as const) {
+      const source = files[key];
+      if (source) out[key] = await font(source);
+    }
+    return out;
+  };
+  return {
+    ...options,
+    ...(options.body ? { body: await family(options.body) } : {}),
+    ...(options.code ? { code: await family(options.code) } : {}),
+    ...(options.fallback ? { fallback: await Promise.all(options.fallback.map((entry) => (isFamilyFiles(entry) ? family(entry) : font(entry)))) } : {}),
+  };
+}
+
+/** The options ready to use: web fonts unpacked, and what `load` gave added to the fallbacks. */
+export async function withLoadedFonts(texts: Iterable<string>, body: StandardFamily | undefined, given: FontOptions | undefined): Promise<FontOptions | undefined> {
+  const options = given && (await unpacked(given));
   if (!options?.load) return options;
   const probe = new FontSet(body, options);
   for (const text of texts) {
@@ -112,7 +144,8 @@ export async function withLoadedFonts(texts: Iterable<string>, body: StandardFam
   const scripts = new Set(chars.map((char) => SCRIPT_TESTS.find(([, test]) => test.test(char))?.[0] ?? 'Other'));
   const loaded = await options.load({ scripts: Array.from(scripts), text: chars.join('') });
   if (!loaded) return options;
-  return { ...options, fallback: [...(options.fallback ?? []), ...(Array.isArray(loaded) ? loaded : [loaded])] };
+  const { fallback } = await unpacked({ brotli: options.brotli, fallback: Array.isArray(loaded) ? loaded : [loaded] });
+  return { ...options, fallback: [...(options.fallback ?? []), ...fallback!] };
 }
 
 // WinAnsiEncoding (Windows-1252) codes 0x80-0x9F; the rest match Latin-1. Zeros are unused codes.
@@ -408,6 +441,14 @@ export class FontSet {
     }
     if (!SAME_AS_STANDARD.test(font.trim())) this.replaced.add(font);
     return closestFamily(font);
+  }
+
+  /** The style closest to a CSS font list, for text in drawings. */
+  like(family: string): Pick<FontStyle, 'family' | 'mono'> {
+    const closest = closestFamily(family.split(',')[0]);
+    // Courier cannot be put in the file: with a body font but none for code, drawings use the body font.
+    if (closest === 'Courier') return this.families || this.lastMono ? { mono: true } : {};
+    return family && this.families ? { family: closest } : {};
   }
 
   private chain(style: FontStyle): FontFace[] {

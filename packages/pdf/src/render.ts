@@ -8,14 +8,22 @@
 
 import type { FontFace } from './fonts.js';
 import { orientationMatrix, type PdfImage } from './image.js';
-import { name, num, serialize } from './serialize.js';
+import { name, num, serialize, type Name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
 import type { StructElem, StructProps } from './structure.js';
 import type { MeasuredSegment, RGB, RunStyle } from './text.js';
+
+interface MaskState {
+  SMask: { Type: Name; S: Name; G: (file: PdfFile) => Ref };
+}
+/** A dictionary, or a soft mask whose form is written with the file. */
+type Resource = PdfDict | MaskState;
+const hasMask = (entries: Resource): entries is MaskState => 'SMask' in entries;
 
 /** Resource names for fonts and images, shared by all pages so each is written once. */
 export class FontResources {
   private names = new Map<FontFace, string>();
   private imageNames = new Map<PdfImage, string>();
+  private others = new Map<string, Map<string, Resource>>();
 
   nameOf(face: FontFace): string {
     face = face.base ?? face;
@@ -28,6 +36,28 @@ export class FontResources {
     let key = this.imageNames.get(image);
     if (!key) this.imageNames.set(image, (key = `Im${this.imageNames.size + 1}`));
     return key;
+  }
+
+  resource(category: string, prefix: string, entries: Resource): string {
+    const own = this.others.get(category) ?? new Map<string, Resource>();
+    this.others.set(category, own);
+    // Equal ones share a name; objects still to be written are never equal.
+    const same = Array.from(own).find(([, other]) => !hasMask(entries) && !hasMask(other) && serialize(other as PdfDict) === serialize(entries as PdfDict));
+    if (same) return same[0];
+    const key = `${prefix}${own.size + 1}`;
+    own.set(key, entries);
+    return key;
+  }
+
+  /** Graphics states and shadings, for the resources of the pages. */
+  rest(file: PdfFile): PdfDict {
+    const out: PdfDict = {};
+    for (const [category, own] of this.others) {
+      const dict: PdfDict = {};
+      for (const [key, entries] of own) dict[key] = file.add(hasMask(entries) ? { SMask: { ...entries.SMask, G: entries.SMask.G(file) } } : entries);
+      out[category] = dict;
+    }
+    return out;
   }
 
   entries(): Array<[string, FontFace]> {
@@ -125,8 +155,27 @@ export class Canvas {
 
   /** An image filling the box at x, top (from the top of the page), with its EXIF orientation applied. */
   image(image: PdfImage, x: number, top: number, width: number, height: number): void {
+    if (image.draw) {
+      image.draw(this, x, top, width, height);
+      return;
+    }
     const matrix = orientationMatrix(image.orientation, x, this.y(top + height), width, height).map(num).join(' ');
     this.ops.push(`q ${matrix} cm /${this.fonts.imageName(image)} Do Q`);
+  }
+
+  /** Operators as they are, for drawings with coordinates of their own. */
+  raw(ops: string): void {
+    this.ops.push(ops);
+  }
+
+  /** The name of a graphics state (opacity, soft mask), written once for the file. */
+  state(entries: Resource): string {
+    return this.fonts.resource('ExtGState', 'G', entries);
+  }
+
+  /** The name of a shading (gradient). */
+  shading(entries: Resource): string {
+    return this.fonts.resource('Shading', 'S', entries);
   }
 
   /** Draw inside a clipping rectangle. */

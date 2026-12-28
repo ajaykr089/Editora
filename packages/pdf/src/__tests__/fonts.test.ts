@@ -220,7 +220,7 @@ describe('font errors', () => {
 
   it('rejects files that are not fonts with a message that says so', async () => {
     await expect(write(new Uint8Array(4))).rejects.toThrow('The font file is empty or cut short.');
-    await expect(write(Buffer.from('wOFF00000000000000000000'))).rejects.toThrow('WOFF and WOFF2 fonts cannot be embedded; pass the .ttf or .otf file.');
+    await expect(write(Buffer.from('wOFF00000000000000000000'))).rejects.toThrow('The web font is damaged.');
     await expect(write(Buffer.from('%PDF-1.7 not a font at all'))).rejects.toThrow('This is not a TrueType or OpenType font file.');
     await expect(write(new ArrayBuffer(100))).rejects.toBeInstanceOf(PdfFontError);
   });

@@ -7,11 +7,13 @@
  *   PNG's row predictors built in. PNGs with an alpha channel, palette
  *   transparency or interlacing are decoded, and their alpha becomes a soft
  *   mask.
- * - Other formats (GIF, WebP, SVG, BMP, AVIF) go through `rasterizeImage`,
- *   which in a browser draws them to a canvas.
+ * - SVG is drawn as vectors (svg.ts).
+ * - Other formats (GIF, WebP, BMP, AVIF) go through `rasterizeImage`, which in
+ *   a browser draws them to a canvas.
  */
 
 import { deflate } from './compress.js';
+import type { Canvas } from './render.js';
 import { binary, Hex, name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
 
 export type ImageBytes = Uint8Array | ArrayBuffer;
@@ -26,8 +28,9 @@ export interface ImageOptions {
    */
   loadImage?: (src: string) => Promise<ImageBytes | undefined>;
   /**
-   * Turn an image PDF cannot hold (GIF, WebP, SVG, BMP, AVIF) into PNG or JPEG. Default in browsers: draw it on a
-   * canvas. Elsewhere there is no default, and such images are written as their alt text.
+   * Turn an image PDF cannot hold (GIF, WebP, BMP, AVIF) into PNG or JPEG. Default in browsers: draw it on a canvas.
+   * Elsewhere there is no default, and such images are written as their alt text. SVG is drawn as vectors, and only
+   * comes here when it has parts that cannot be (filters, masks, patterns, HTML).
    */
   rasterizeImage?: (data: Uint8Array, type: string) => Promise<RasterizedImage | undefined>;
 }
@@ -39,7 +42,11 @@ export interface PdfImage {
   height: number;
   /** EXIF orientation, 1-8. */
   orientation: number;
+  /** Its colours are for print; PDF/A would need a profile for them. */
+  cmyk?: boolean;
   write(file: PdfFile, compress: boolean): Promise<Ref>;
+  /** Vector images: draw it on the page, instead of writing it as an image. */
+  draw?(canvas: Canvas, x: number, top: number, width: number, height: number): void;
 }
 
 export class ImageError extends Error {}
@@ -100,8 +107,9 @@ export function sniff(bytes: Uint8Array): string | undefined {
   if (ascii(0, 'RIFF') && ascii(8, 'WEBP')) return 'image/webp';
   if (ascii(0, 'BM')) return 'image/bmp';
   if (ascii(4, 'ftypavif') || ascii(4, 'ftypavis')) return 'image/avif';
-  const head = new TextDecoder().decode(bytes.subarray(0, 512)).trimStart();
-  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head)) return 'image/svg+xml';
+  // Comments, a document type and more may stand before the drawing.
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  if (/^\ufeff?(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\]\s*)?>)*<(?:\w+:)?svg[\s>]/i.test(head)) return 'image/svg+xml';
   return undefined;
 }
 
@@ -190,6 +198,7 @@ function readJpeg(bytes: Uint8Array): PdfImage {
     width: (swap ? height : width) * px,
     height: (swap ? width : height) * px,
     orientation,
+    cmyk: components === 4,
     async write(file) {
       const dict: PdfDict = {
         Type: name('XObject'),

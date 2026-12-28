@@ -26,7 +26,7 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --margin <points>         page margins (default 72, one inch)
   --font <name>             Helvetica, Times or Courier (default Helvetica)
   --font-size <points>      body text size (default 11)
-  --font-file <file>        embed this .ttf/.otf as the body font (needed for PDF/UA)
+  --font-file <file>        embed this .ttf/.otf/.woff/.woff2 as the body font (needed for PDF/UA and PDF/A)
   --bold-file <file>        its bold, --italic-file <file> its italic, --bold-italic-file <file>
   --code-font-file <file>   embed this font for code
   --fallback-font <file>    a font for characters the others lack (repeat for more)
@@ -37,6 +37,9 @@ const USAGE = `Usage: editora-pdf <file> -o <file.pdf> [options]
   --footer <text>           text at the bottom of each page
   --page-numbers            "Page 1 of 3" at the bottom of each page
   --no-bookmarks            leave out bookmarks
+  --footnotes <page|end>    footnotes at the bottom of their page (default) or at the end
+  --hyphenate <language>    break long words, with the hyphenation.<language> package (en-us, de, fr...)
+  --pdfa                    write PDF/A-2a, for archives (needs --font-file)
   --strict                  exit with code 1 when anything could not be carried over
   --quiet                   do not print warnings
   --help                    show this help`;
@@ -90,6 +93,7 @@ let imageRoot;
 let strict = false;
 let quiet = false;
 let systemFonts = true;
+let hyphenate;
 const options = {};
 const files = { fallback: [] };
 const number = (value, flag) => {
@@ -133,6 +137,9 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === '--footer') options.footer = next();
   else if (arg === '--page-numbers') options.pageNumbers = true;
   else if (arg === '--no-bookmarks') options.bookmarks = false;
+  else if (arg === '--footnotes') options.footnotes = next();
+  else if (arg === '--hyphenate') hyphenate = next();
+  else if (arg === '--pdfa') options.pdfa = true;
   else if (arg === '--strict') strict = true;
   else if (arg === '--quiet') quiet = true;
   else if (arg.startsWith('-')) {
@@ -146,6 +153,14 @@ if (!input || !output) {
 }
 if (options.page && !['letter', 'a4'].includes(options.page)) {
   console.error('--page is letter or a4.');
+  process.exit(2);
+}
+if (options.footnotes && !['page', 'end'].includes(options.footnotes)) {
+  console.error('--footnotes is page or end.');
+  process.exit(2);
+}
+if (hyphenate && !/^[a-z][a-z-]*$/i.test(hyphenate)) {
+  console.error('--hyphenate takes a language, such as en-us or de.');
   process.exit(2);
 }
 if (options.dir && !['auto', 'ltr', 'rtl'].includes(options.dir)) {
@@ -173,8 +188,7 @@ try {
   let doc;
   if (format === 'docx') {
     const { readDocx } = await optional('@editora/docx', 'Reading .docx files');
-    // Tables, because Node has nothing to turn a drawn chart into a picture a PDF can hold.
-    const result = await readDocx(await readFile(input), { charts: 'table', comments: false });
+    const result = await readDocx(await readFile(input), { comments: false });
     doc = result.doc;
     // The file's own page, header and footer, unless the command line says otherwise.
     if (result.layout) for (const key of ['page', 'margin', 'header', 'footer']) options[key] ??= result.layout[key];
@@ -204,6 +218,8 @@ try {
   // Joins the letters of Arabic, Hindi, Thai and others; asked for only when the document has them.
   const shaper = await import('harfbuzzjs').catch(() => undefined);
   if (shaper) options.fonts = { ...options.fonts, shaper };
+
+  if (hyphenate) options.hyphenation = (await optional(`hyphenation.${hyphenate.toLowerCase()}`, 'Breaking words')).default;
 
   if (systemFonts) {
     options.fonts ??= {};
@@ -239,7 +255,7 @@ try {
   const result = await writePdf(doc, options);
   warnings.push(...result.warnings);
   await writeFile(output, result.data);
-  if (!quiet) console.error(`Wrote ${output}: ${result.pageCount} page${result.pageCount === 1 ? '' : 's'}${result.pdfua ? ', PDF/UA' : ''}`);
+  if (!quiet) console.error(`Wrote ${output}: ${result.pageCount} page${result.pageCount === 1 ? '' : 's'}${result.pdfua ? ', PDF/UA' : ''}${result.pdfa ? ', PDF/A-2a' : ''}`);
 } catch (error) {
   console.error(`editora-pdf: ${error.message}`);
   process.exit(2);
