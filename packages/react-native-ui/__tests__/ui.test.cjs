@@ -201,12 +201,15 @@ test('checkbox, switch, radio buttons and segments', async () => {
   assert.equal(find('tab', 'Two').getAttribute('aria-selected'), 'true');
 });
 
-test('the knob of a switch that is on gets its color after it is drawn: iOS 26 forgets an earlier one', async () => {
+test('the knob of a switch that is on gets its color once it is on the screen: iOS 26 forgets an earlier one', async () => {
   const drawn = [];
   const { Switch } = native;
   native.Switch = (props) => (drawn.push(props.thumbColor), Switch(props));
+  native.Platform.OS = 'ios';
   await show(h(ui.UIProvider, { mode: 'light', theme: { colors: { primary: '#ffc53d' } } }, h(ui.Switch, { label: 'Sync', checked: true, onChange() {} })));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 450)));
   native.Switch = Switch;
+  native.Platform.OS = 'android';
   const { onSolid } = ui.createTheme('light', { colors: { primary: '#ffc53d' } }).tones.primary;
   assert.equal(drawn[0], '#ffffff');
   assert.equal(drawn.at(-1), onSolid);

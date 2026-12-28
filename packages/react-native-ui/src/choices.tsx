@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Switch as NativeSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Switch as NativeSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from './context';
 import { Field, type FieldProps } from './Field';
 import { Tick } from './marks';
@@ -89,9 +89,12 @@ export function Checkbox({ checked, indeterminate, onChange, ...row }: CheckboxP
 /** The switch of the system, with a label beside it. */
 export function Switch({ checked, onChange, ...row }: ToggleProps) {
   const { colors, tones: { primary } } = useTheme();
-  // iOS 26 forgets a color of the knob that is there from the start: a white knob on a yellow switch could not be seen.
-  const [isDrawn, setDrawn] = useState(false);
-  useEffect(() => setDrawn(true), []);
+  // iOS 26 forgets a color that the knob gets before it is on the screen: a white one on a yellow switch could not be seen.
+  const [isDrawn, setDrawn] = useState(Platform.OS !== 'ios');
+  useEffect(() => {
+    const later = setTimeout(() => setDrawn(true), 400);
+    return () => clearTimeout(later);
+  }, []);
   return (
     <ChoiceRow {...row} role="switch" checked={checked} onPress={() => onChange(!checked)}>
       {() => (
