@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, useColorScheme, View } from 'react-native';
 import { atStart, fieldAlign, Tile, type RenderWorkflowIcon } from './card';
 import { LABELS, type WorkflowLabels } from './labels';
 import { useSame } from './same';
+import { Text } from './text';
 import { themeOf, type WorkflowThemeProp } from './theme';
 import type { WorkflowStepType } from './types';
 
@@ -16,7 +17,7 @@ export interface WorkflowPaletteProps {
   labels?: Partial<WorkflowLabels>;
 }
 /** So that "cafe" finds "Café". */
-const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** The steps that can be added, by group, with a search. */
 export function WorkflowPalette({ stepTypes, onPick, filter, renderIcon, theme: look, labels }: WorkflowPaletteProps) {
@@ -41,6 +42,7 @@ export function WorkflowPalette({ stepTypes, onPick, filter, renderIcon, theme: 
     <View style={{ flexShrink: 1 }}>
       {all.length > 6 ? (
         <TextInput
+          disableFullscreenUI
           accessibilityLabel={words.search}
           placeholder={words.search}
           placeholderTextColor={theme.muted}

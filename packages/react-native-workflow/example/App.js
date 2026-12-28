@@ -1,32 +1,74 @@
 // An editor for the steps an article goes through. Runs in Expo Go: `npx expo install react-native-svg react-native-safe-area-context`.
 import { useState } from 'react';
-import { StatusBar, useColorScheme, View } from 'react-native';
+import { Pressable, StatusBar, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WorkflowEditor } from '@editora/react-native-workflow';
 import { renderWorkflowIcon } from '@editora/react-native-workflow/svg';
 
+/** A setting of your own: the days of the week as buttons. */
+function Days({ value = [], setValue, readOnly, theme }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day) => {
+        const isOn = value.includes(day);
+        return (
+          <Pressable
+            key={day}
+            disabled={readOnly}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: isOn }}
+            onPress={() => setValue(isOn ? value.filter((one) => one !== day) : [...value, day])}
+            style={{ minHeight: 44, minWidth: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: isOn ? theme.accent : theme.border, backgroundColor: isOn ? theme.accent : theme.card }}
+          >
+            <Text style={{ color: isOn ? theme.onAccent : theme.text }}>{day}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+/** In your app, this asks your server. */
+const people = ({ config }) => new Promise((done) => setTimeout(() => done(config.team === 'News' ? ['Ana', 'Ben', 'Chen'] : ['Dana', 'Emil']), 800));
+const ARTICLE = [{ name: 'article.title', type: 'text' }, { name: 'article.text', type: 'text' }, { name: 'writer.email', type: 'text' }];
+
 // Outside of the component: the same list in every render.
 const STEPS = [
-  { type: 'sent', label: 'Article sent in', description: 'When a writer presses Send', icon: 'bolt', tone: 'amber', kind: 'trigger', group: 'Triggers' },
-  { type: 'time', label: 'Every morning', description: 'At 9:00', icon: 'calendar', tone: 'amber', kind: 'trigger', group: 'Triggers' },
-  { type: 'check', label: 'Check the text', description: 'Tone, spelling and links', icon: 'sparkles', tone: 'purple', group: 'Text', errorHandling: true },
+  { type: 'sent', label: 'Article sent in', description: 'When a writer presses Send', icon: 'bolt', tone: 'amber', kind: 'trigger', group: 'Triggers', outputs: ARTICLE },
+  { type: 'time', label: 'Every morning', description: 'At 9:00', icon: 'calendar', tone: 'amber', kind: 'trigger', group: 'Triggers', fields: [{ kind: 'custom', key: 'days', label: 'Days', default: ['Mon'], required: true, component: Days }] },
+  { type: 'check', label: 'Check the text', description: 'Tone, spelling and links', icon: 'sparkles', tone: 'purple', group: 'Text', errorHandling: true,
+    fields: [
+      { kind: 'reference', key: 'text', label: 'Text to check', default: 'article.text' },
+      { kind: 'number', key: 'words', label: 'At least this many words', min: 0, max: 5000, step: 50, default: 300 },
+      { kind: 'switches', label: 'Look for', items: [{ key: 'spelling', label: 'Spelling', default: true }, { key: 'links', label: 'Broken links', default: true }, { key: 'tone', label: 'Tone' }] },
+    ],
+    outputs: [{ name: 'check.score', type: 'number' }] },
   { type: 'a11y', label: 'Check pictures', description: 'Each has a text', icon: 'accessibility', tone: 'purple', group: 'Text' },
   { type: 'if', label: 'If', description: 'Two ways to go on', icon: 'branch', tone: 'blue', kind: 'condition', group: 'Flow' },
   { type: 'wait', label: 'Wait', description: 'Hours or days', icon: 'clock', tone: 'gray', group: 'Flow' },
-  { type: 'approve', label: 'Ask an editor', description: 'Waits for an answer', icon: 'approval', tone: 'green', group: 'People' },
+  { type: 'approve', label: 'Ask an editor', description: 'Waits for an answer', icon: 'approval', tone: 'green', group: 'People',
+    fields: [
+      { kind: 'select', key: 'team', label: 'Team', options: ['News', 'Sport'] },
+      { kind: 'select', key: 'person', label: 'Who', dependsOn: ['team'], loadOptions: people, required: true },
+      { kind: 'textarea', key: 'message', label: 'Message', expressions: true, placeholder: 'What to look at' },
+    ] },
   { type: 'back', label: 'Back to the writer', description: 'With what to change', icon: 'undo', tone: 'red', group: 'People' },
   { type: 'publish', label: 'Publish', description: 'On the website', icon: 'globe', tone: 'blue', group: 'Results' },
-  { type: 'mail', label: 'Send newsletter', description: 'To all readers', icon: 'mail', tone: 'blue', group: 'Results' },
+  { type: 'mail', label: 'Send newsletter', description: 'To all readers', icon: 'mail', tone: 'blue', group: 'Results',
+    fields: [
+      { kind: 'text', key: 'subject', label: 'Subject', expressions: true, required: true },
+      { kind: 'text', key: 'reply', label: 'Answers go to', expressions: true, help: 'An address, or a value from an earlier step' },
+      { kind: 'switch', key: 'test', label: 'Only to me first', default: true },
+    ] },
 ];
 const START = {
   nodes: [
     { id: 'sent', type: 'sent', x: 40, y: 40 },
     { id: 'check', type: 'check', x: 40, y: 160, onError: { then: 'branch' } },
     { id: 'good', type: 'if', label: 'Score above 70?', description: 'Yes or no', x: 40, y: 280 },
-    { id: 'approve', type: 'approve', x: 40, y: 420 },
+    { id: 'approve', type: 'approve', x: 40, y: 420, config: { team: 'News', person: 'Ben', message: 'Score: {{ check.score }}' } },
     { id: 'back', type: 'back', x: 340, y: 420 },
     { id: 'publish', type: 'publish', x: 40, y: 540 },
-    { id: 'mail', type: 'mail', x: 40, y: 660, disabled: true },
+    { id: 'mail', type: 'mail', x: 40, y: 660, disabled: true, config: { subject: 'New: {{ article.title }}' } },
   ],
   edges: [
     { id: 'e1', from: 'sent', to: 'check' },

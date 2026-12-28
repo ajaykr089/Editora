@@ -1,6 +1,5 @@
 // What can be done with a workflow, next to the web builder that is meant to do the same.
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
 const Module = require('node:module');
 const { dirname, join } = require('node:path');
 const { test } = require('node:test');
@@ -9,17 +8,7 @@ const model = require('../dist/cjs/model.js');
 const geometry = require('../dist/cjs/geometry.js');
 const { Store } = require('../dist/cjs/store.js');
 
-const WEB = join(__dirname, '../../workflow/src');
-/** A file of the web package, as it is in the repository now. */
-const loaded = new Map();
-function web(name) {
-  if (loaded.has(name)) return loaded.get(name).exports;
-  const own = { exports: {} };
-  loaded.set(name, own);
-  const code = ts.transpileModule(readFileSync(join(WEB, `${name}.ts`), 'utf8'), { compilerOptions: { module: 'CommonJS', target: 'ES2020' } }).outputText;
-  new Function('exports', 'module', 'require', code)(own.exports, own, (request) => (request.startsWith('.') ? web(request.slice(2)) : require(request)));
-  return own.exports;
-}
+const web = require('./web.cjs');
 let seed = 11;
 const random = (most) => (seed = (seed * 48271) % 2147483647) % most;
 const step = (id, x, y, more) => ({ id, type: 'step', x, y, ...more });
@@ -270,4 +259,30 @@ test('typing is one thing to undo, and what is gone is not selected', () => {
   assert.deepEqual(store.selection, { kind: 'step', ids: ['a', 'b'] });
   store.change(model.remove(store.graph, { kind: 'step', ids: ['a', 'b'] }, rules), { kind: 'remove', ids: ['a', 'b'] });
   assert.equal(store.selection, null);
+});
+
+test('values are known as they were when each step was looked at by itself, in loops too', () => {
+  const types = ['x', 'y', null].map((name, at) => ({ type: `t${at}`, label: `T${at}`, fields: [{ kind: 'text', key: 'v', label: 'V' }], outputs: name ? [{ name, type: 'text' }] : [] }));
+  const own = model.rulesOf({ stepTypes: types });
+  const { valuesFor } = require('../dist/cjs/fields.js');
+  let bad = 0;
+  for (let turn = 0; turn < 300; turn += 1) {
+    const nodes = Array.from({ length: 7 }, (_, at) => ({ id: `${at}`, type: `t${random(3)}`, x: 0, y: 0, config: { v: `{{ ${['x', 'y', 'my.own', 'z'][random(4)]} }}` } }));
+    const edges = Array.from({ length: 3 + random(9) }, (_, at) => ({ id: `e${at}`, from: `${random(7)}`, to: `${random(7)}` }));
+    const values = random(2) ? [{ name: 'my.*' }] : [];
+    const found = model.findIssues({ nodes, edges }, own, { expressions: true, values }).filter(({ key }) => key === 'v').map(({ nodeId }) => nodeId);
+    const meant = nodes.filter(({ id, config }) => !valuesFor({ nodes, edges }, id, own, values).some(({ name }) => config.v === `{{ ${name} }}` || (name.endsWith('.') && config.v.startsWith(`{{ ${name}`)))).map(({ id }) => id);
+    assert.deepEqual(found, meant);
+    bad += found.length;
+  }
+  assert.ok(bad > 300);
+});
+test('a workflow of 2,000 steps can be checked with each letter', () => {
+  const types = [{ type: 't', label: 'T', fields: [{ kind: 'text', key: 'v', label: 'V' }] }, { type: 'first', label: 'F', outputs: [{ name: 'x', type: 'text' }] }];
+  const nodes = Array.from({ length: 2000 }, (_, at) => ({ id: `${at}`, type: at ? 't' : 'first', x: 0, y: 0, config: { v: '{{ x }}' } }));
+  const edges = nodes.slice(1).map((_, at) => ({ id: `e${at}`, from: `${at}`, to: `${at + 1}` }));
+  const start = performance.now();
+  for (let turn = 0; turn < 5; turn += 1) assert.deepEqual(model.findIssues({ nodes, edges }, model.rulesOf({ stepTypes: types }), { expressions: true }), []);
+  // It was 500 ms each when every step looked back to the first one.
+  assert.ok((performance.now() - start) / 5 < 100);
 });
