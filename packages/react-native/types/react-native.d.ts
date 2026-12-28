@@ -37,6 +37,7 @@ declare module 'react-native' {
     submitBehavior?: 'submit' | 'newline' | 'blurAndSubmit';
     placeholder?: string;
     placeholderTextColor?: string;
+    keyboardAppearance?: 'light' | 'dark';
     autoFocus?: boolean;
     autoCapitalize?: 'none';
     autoCorrect?: boolean;
@@ -53,7 +54,7 @@ declare module 'react-native' {
     dismiss(): void;
   };
   export const BackHandler: { addEventListener(event: 'hardwareBackPress', listener: () => boolean): Subscription };
-  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>): void };
+  export const Alert: { alert(title: string, message?: string, buttons?: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>, options?: { userInterfaceStyle?: 'light' | 'dark' }): void };
   export const AccessibilityInfo: { announceForAccessibility(text: string): void };
   export const StyleSheet: { create<T extends Record<string, ViewStyle | TextStyle>>(styles: T): T; hairlineWidth: number };
   export function useColorScheme(): 'light' | 'dark' | 'unspecified' | null | undefined;

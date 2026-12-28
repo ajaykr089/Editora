@@ -111,7 +111,8 @@ const styles = StyleSheet.create({
  * A text field that keeps its own text: with React Native writing `value` back into it, letters typed quickly can be
  * lost. `value` is what it starts with; later only emptying it reaches the field.
  */
-export function Field({ value = '', onChangeText, ...props }: ComponentProps<typeof TextInput>) {
+export function Field({ editor, value = '', onChangeText, ...props }: ComponentProps<typeof TextInput> & { editor: EditorController }) {
+  const keyboardAppearance = useEditorTheme(editor);
   const [start] = useState(value);
   const typed = useRef(value);
   const input = useRef<TextInput>(null);
@@ -122,6 +123,7 @@ export function Field({ value = '', onChangeText, ...props }: ComponentProps<typ
   }, [value]);
   return (
     <TextInput
+      keyboardAppearance={keyboardAppearance}
       {...props}
       ref={input}
       defaultValue={start}
