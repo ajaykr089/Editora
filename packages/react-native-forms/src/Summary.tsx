@@ -1,7 +1,9 @@
 import { Text, View } from 'react-native';
 import { useFormContext, type FormContext } from './context';
 import { isStill, optionsOf } from './engine';
+import { Names, placeText, Signed, Tiles } from './capture';
 import { bold, Button, nameOf, small, words } from './parts';
+import type { FileAnswer, LocationAnswer, SignatureAnswer } from './types';
 
 /** An answer as people read it. */
 function textOf(id: string, form: FormContext): string {
@@ -12,10 +14,20 @@ function textOf(id: string, form: FormContext): string {
     const chosen = Array.isArray(value) ? value : [value];
     return optionsOf(field).filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ');
   }
+  if (field.type === 'location') return placeText(value as LocationAnswer, form);
   if (field.type === 'date') return form.writeDay(value as string);
   if (field.type === 'time') return form.writeTime(value as string);
   if (field.type === 'rating') return form.labels.rated(form.write(value), form.write(field.max ?? 5));
   return typeof value === 'number' ? form.write(value) : String(value);
+}
+
+/** Answers that are not a text. */
+function drawnOf(id: string, form: FormContext) {
+  const { field, value } = form.engine.state(id);
+  if (!value) return null;
+  if (field.type === 'photo') return <Tiles files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
+  if (field.type === 'file') return <Names files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
+  return field.type === 'signature' ? <Signed value={value as SignatureAnswer} form={form} /> : null;
 }
 
 function Lines({ ids }: { ids: string[] }) {
@@ -39,9 +51,9 @@ function Lines({ ids }: { ids: string[] }) {
           );
         }
         return (
-          <View key={id} accessible testID={`summary-${id}`} style={{ gap: 2 }}>
+          <View key={id} accessible={!['photo', 'signature'].includes(state.field.type)} testID={`summary-${id}`} style={{ gap: 2 }}>
             <Text style={small(look)}>{nameOf(state)}</Text>
-            <Text style={words(look)}>{textOf(id, form) || labels.unanswered}</Text>
+            {drawnOf(id, form) ?? <Text style={words(look)}>{textOf(id, form) || labels.unanswered}</Text>}
           </View>
         );
       })}

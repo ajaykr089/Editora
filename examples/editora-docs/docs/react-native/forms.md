@@ -2,8 +2,8 @@
 title: React Native JSON forms
 sidebar_label: Forms
 sidebar_position: 12
-description: "Forms described in JSON as native screens for React Native and Expo: conditions, repeated parts, calculations, pages, drafts, and the same checks on your server."
-keywords: [react native forms, json forms react native, dynamic forms, form builder, conditional fields, multi step form, survey, inspection app, offline forms, expo]
+description: "Forms described in JSON as native screens for React Native and Expo: conditions, repeated parts, photos, signatures, bar codes, offline sending, and the same checks on your server."
+keywords: [react native forms, json forms react native, dynamic forms, form builder, conditional fields, multi step form, survey, inspection app, offline forms, photo upload, signature, bar code scanner, expo]
 ---
 
 # React Native JSON forms
@@ -12,11 +12,12 @@ keywords: [react native forms, json forms react native, dynamic forms, form buil
 
 Forms described in JSON, shown as native screens in React Native and Expo. Your server sends the questions; the app shows them, works out which ones apply, checks the answers and gives you plain data back. No WebView.
 
-- **13 kinds of fields**: text, numbers, yes or no, one or several choices with a search, dates, times, ratings, sliders, lists of fields, results, notes and pictures
+- **17 kinds of fields**: text, numbers, yes or no, one or several choices with a search, dates, times, ratings, sliders, photos, files, signatures, locations, lists of fields, results, notes and pictures. Text fields can read bar codes and QR codes
 - **Conditions**: show, require or lock a field, or a whole page, depending on the answers
 - **Repeated parts**, such as the items of an order, with sums and other calculations over them
 - **Pages** with progress, and a summary to check before sending
-- **Drafts** that survive when the app is closed or crashes
+- **Drafts** that survive when the app is closed or crashes, with their photos
+- **Sending later**: without a connection, a form waits on the phone and is sent with its photos once there is one
 - **The same checks on your server**, from the same description
 - Forms are data and never code, so a form from a server cannot run anything
 - Stays quick with hundreds of fields: a key press redraws one field, not the form
@@ -71,7 +72,7 @@ Each field has a `name`, which is the name of its answer, and can have a `label`
 
 | `type` | Answer | More settings |
 | --- | --- | --- |
-| `text` | Text | `long`, `format` (`email`, `url`, `phone`), `minLength`, `maxLength`, `placeholder` |
+| `text` | Text | `long`, `format` (`email`, `url`, `phone`), `minLength`, `maxLength`, `placeholder`, `scan` |
 | `number` | Number | `min`, `max`, `decimals`, `placeholder` |
 | `yesno` | `true` or `false` | |
 | `choice` | The value of the option | `options`, `menu` |
@@ -80,6 +81,10 @@ Each field has a `name`, which is the name of its answer, and can have a `label`
 | `time` | `HH:MM` | `min`, `max`, `step` in minutes (5), `placeholder` |
 | `rating` | Whole number | `min` (1), `max` (5), `look` (`stars`, `numbers`), `lowLabel`, `highLabel` |
 | `slider` | Number | `min`, `max`, `step` (1), `lowLabel`, `highLabel` |
+| `photo` | A list of [files](#photos-files-signatures-and-locations) | `min`, `max`, `from` (`camera`, `gallery`) |
+| `file` | A list of files | `min`, `max`, `types`, `maxSize` in MB |
+| `signature` | A drawing | `typing` (`true`) |
+| `location` | `{ latitude, longitude, accuracy, at }` | |
 | `list` | A list of rows | `fields`, `minRows`, `maxRows` |
 | `result` | Number | `value`, a calculation |
 | `note` | None | `text` |
@@ -92,6 +97,73 @@ Options are texts, or `{ value, label }`. With more than 8, they open as a list 
 Numbers are typed the way people write them where they live: `1,5` in German is `1.5`.
 
 A slider has no answer until it is touched, so nobody sends a number they never chose.
+
+## Photos, files, signatures and locations
+
+React Native has no camera of its own, so you say what the form may use. With Expo, install only what your forms need:
+
+```sh
+npx expo install expo-image-picker expo-file-system expo-document-picker expo-location expo-camera react-native-svg
+npm install @editora/react-native-signature
+```
+
+```tsx
+import * as Camera from 'expo-camera';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import * as signature from '@editora/react-native-signature';
+import { Form, type FormDefinition, type FormDevice } from '@editora/react-native-forms';
+import { expoDevice } from '@editora/react-native-forms/expo';
+
+export const device: FormDevice = { ...expoDevice({ ImagePicker, DocumentPicker, Location, Camera, FileSystem }), signature };
+
+const handover: FormDefinition = {
+  pages: [{
+    fields: [
+      { name: 'serial', type: 'text', label: 'Serial number', scan: true },
+      { name: 'photos', type: 'photo', label: 'Photos', min: 1, max: 5, required: true },
+      { name: 'papers', type: 'file', label: 'Papers', types: ['application/pdf', 'image/*'], maxSize: 10 },
+      { name: 'where', type: 'location', label: 'Where is it?' },
+      { name: 'customer', type: 'signature', label: 'Customer', required: true },
+    ],
+  }],
+};
+
+export const Handover = ({ send }: { send: (answers: object) => Promise<void> }) => <Form form={handover} device={device} onSubmit={send} />;
+```
+
+| Module | For |
+| --- | --- |
+| `expo-image-picker` | `photo` |
+| `expo-document-picker` | `file` |
+| `expo-location` | `location` |
+| `expo-camera` | `scan` of a text field. `true` for all codes, or a list such as `['qr', 'ean13']` |
+| `expo-file-system` | The photos of [drafts](#drafts) and of [forms that wait](#send-later) |
+| `@editora/react-native-signature` | `signature` |
+
+Set the texts with which the phone asks for the camera and the location in your `app.json`, as the pages of these modules say. When someone refuses, the form says so and shows a button to the settings. A field whose module is missing says that this version of the app cannot fill it in, so leave it out or don't require it for older apps.
+
+An answer of `photo` or `file` is a list of `{ uri, name, type, size, width, height }`. `uri` is where the file lies **on the phone**: upload it, and put its new address there before you send the answers. [`sendLater`](#send-later) does that, or do it yourself:
+
+```ts
+import { filesIn, mapFiles, type Answers, type FileAnswer, type FormDefinition } from '@editora/react-native-forms';
+
+export async function uploadAll(form: FormDefinition, answers: Answers, upload: (file: FileAnswer) => Promise<string>) {
+  const addresses = new Map<string, string>();
+  for (const { at, file } of filesIn(form, answers)) addresses.set(at, await upload(file));
+  return mapFiles(form, answers, (file, at) => ({ ...file, uri: addresses.get(at)! }));
+}
+```
+
+Photos are JPEG files with a quality of 0.7; `expoDevice(modules, { quality: 0.9 })` changes that.
+
+The iPhone simulator has no camera, and "Take a photo" closes the app there. Choose photos from its gallery, or try the camera on a phone.
+
+A signature is a drawing and no picture: small, and sharp at every size. `toPng` and `toSvg` from [`@editora/react-native-signature/drawing`](./signature.md) make a picture of it, on your server too. People can also type their name, which is then in `typed.text`; `typing: false` asks for a drawing.
+
+Without Expo, give functions of your own: `takePhoto`, `choosePhotos`, `chooseFiles`, `locate`, a `Scanner` component and `files`. Throw `noAccess()` when the person does not allow something. The type `FormDevice` says what each gets and gives.
 
 ## Conditions
 
@@ -164,6 +236,8 @@ export function receive(form: FormDefinition, body: unknown) {
 
 `answers` has only what belongs to the form: unknown names and hidden fields are left out, and results are calculated anew.
 
+For photos and files, it checks how many there are, and the type and size the app has named. Your server has to look at the files themselves, and at whether each `uri` is an address it gave out: don't load or show others.
+
 "Today" on your server can be another day than on the phone. If your forms use it, pass the day of the person: `checkAnswers(form, body, { today: '2026-12-28' })`.
 
 Give errors back from `onSubmit` to show them at their fields:
@@ -227,11 +301,83 @@ export function CarForm({ carId, form, send }: { carId: string; form: FormDefini
 }
 ```
 
+Photos and files need `expo-file-system` in your [`device`](#photos-files-signatures-and-locations). They are copied into the documents of the app at once, as those of a picker are only there for a while. On Android, the system can close an app while its camera is open; the photo is added when the person goes on with the draft.
+
+**After `onSubmit` has worked, the draft and its copies are removed.** So upload the photos in `onSubmit`, or give the form to [`sendLater`](#send-later), which makes copies of its own. A draft that `maxAge` of the drafts package lets expire leaves its copies on the phone: they are in the folder `forms` in the documents of the app, or the `folder` you give to `expoDevice`.
+
 Someone who comes back is asked whether to go on or start again, and continues on the same page. `resume="always"` goes on without asking. The draft is removed once `onSubmit` has worked.
 
 Give the form a new `version` when its questions change. Answers that still fit are kept, and the person is told to look at them again.
 
 Drafts are stored as your storage stores them, and AsyncStorage does not encrypt. For health data and the like, use one that does.
+
+## Send later
+
+Where there is no connection, a form can wait on the phone. The outbox of [@editora/react-native-drafts](./drafts.md) keeps it with its photos, sends it when it can, and goes on at the third photo if the app was closed after the second:
+
+```ts
+// outbox.ts
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
+import * as FileSystem from 'expo-file-system';
+import { checkResponse, createOutbox } from '@editora/react-native-drafts';
+import { formSender } from '@editora/react-native-forms';
+import { expoFiles } from '@editora/react-native-forms/expo';
+
+export const outbox = createOutbox({
+  storage: AsyncStorage,
+  files: expoFiles(FileSystem, 'outbox'),
+  network: (listener) => NetInfo.addEventListener(({ isConnected }) => listener(isConnected !== false)),
+  handlers: {
+    handover: formSender({
+      // Each photo and file. Gives its address on your server.
+      upload: async (file, { id, signal }) => {
+        const body = new FormData();
+        body.append('file', { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+        const reply = checkResponse(await fetch('https://example.com/files', { method: 'POST', headers: { 'Idempotency-Key': id }, body, signal }));
+        return (await reply.json()).url;
+      },
+      // Then the answers, with these addresses in place of those on the phone.
+      send: async (answers, { id, signal }) => {
+        checkResponse(await fetch('https://example.com/handovers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': id }, body: JSON.stringify(answers), signal }));
+      },
+    }),
+  },
+});
+```
+
+```tsx
+import { ScrollView } from 'react-native';
+import { answersOf, Form, SendingList, sendLater, type FormDefinition, type FormDevice, type FormJob } from '@editora/react-native-forms';
+import { outbox } from './outbox';
+
+export function NewHandover({ form, device, onDone }: { form: FormDefinition; device: FormDevice; onDone: () => void }) {
+  return <Form form={form} device={device} onSubmit={async (answers) => { await sendLater(outbox, 'handover', form, answers); onDone(); }} />;
+}
+
+/** What is not sent yet. Shows nothing when there is nothing. */
+export const Waiting = ({ onOpen }: { onOpen: (job: FormJob) => void }) => <ScrollView><SendingList outbox={outbox} onOpen={onOpen} /></ScrollView>;
+
+/** A form your server did not take, opened again to change it. */
+export function Correct({ job, form, device, onDone }: { job: FormJob; form: FormDefinition; device: FormDevice; onDone: () => void }) {
+  return (
+    <Form
+      form={form}
+      device={device}
+      answers={answersOf(job)}
+      onSubmit={async (answers) => {
+        await sendLater(outbox, 'handover', form, answers);
+        await outbox.remove(job.id);
+        onDone();
+      }}
+    />
+  );
+}
+```
+
+`sendLater` resolves once the form is kept, not when it is sent. So errors of your server cannot be shown at the fields any more: it waits in the list as "Not sent", with the reason. `<SendingList />` shows each form with how far its photos are, "Try again", and with `onOpen` and `onRemove` buttons to change or delete it.
+
+`answersOf` needs `@editora/react-native-drafts` 0.2 or later.
 
 ## The back button of Android
 
@@ -252,7 +398,7 @@ export function WithBack({ form }: { form: FormDefinition }) {
 }
 ```
 
-The handle also has `submit()`, `focus(name)` and `engine`.
+The handle also has `submit()`, `focus(name)`, `engine`, and `addFiles(name, files)` for photos from elsewhere, such as some that were shared with your app.
 
 ## Your own fields and looks
 
@@ -304,4 +450,6 @@ export const German = ({ form }: { form: FormDefinition }) => (
 
 ## Not there yet
 
-Taking photos, choosing files, signatures and reading forms made with SurveyJS. Until then, `renderField` can draw a field of your own in place of a text field.
+Reading forms made with SurveyJS, choices from a server, and a filled-in form as a PDF.
+
+Checked in the iPhone simulator and an Android emulator, not yet on real phones.

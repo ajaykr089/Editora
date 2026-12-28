@@ -1,8 +1,8 @@
 {
   "name": "@editora/react-native-forms",
   "version": "0.1.0",
-  "description": "Forms described in JSON as native screens for React Native and Expo, with conditions, repeated parts and the same checks on the server.",
-  "keywords": ["react-native-forms", "react-native-form", "json-forms", "json-form", "dynamic-forms", "form-builder", "form-renderer", "survey", "questionnaire", "inspection", "checklist", "multi-step-form", "conditional-logic", "form-validation", "offline-forms", "surveyjs", "react-native", "expo", "ios", "android", "typescript", "editora"],
+  "description": "Forms described in JSON as native screens for React Native and Expo, with conditions, photos, signatures, offline sending and the same checks on the server.",
+  "keywords": ["react-native-forms", "react-native-form", "json-forms", "json-form", "dynamic-forms", "form-builder", "form-renderer", "survey", "questionnaire", "inspection", "checklist", "multi-step-form", "conditional-logic", "form-validation", "offline-forms", "photo-upload", "barcode-scanner", "surveyjs", "react-native", "expo", "ios", "android", "typescript", "editora"],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/react-native-forms#readme",
@@ -28,9 +28,15 @@
       "module": "./dist/esm/engine.js",
       "default": "./dist/cjs/engine.js"
     },
+    "./expo": {
+      "types": "./dist/types/expo.d.ts",
+      "react-native": "./dist/cjs/expo.js",
+      "module": "./dist/esm/expo.js",
+      "default": "./dist/cjs/expo.js"
+    },
     "./package.json": "./package.json"
   },
-  "typesVersions": { "*": { "engine": ["dist/types/engine.d.ts"] } },
+  "typesVersions": { "*": { "engine": ["dist/types/engine.d.ts"], "expo": ["dist/types/expo.d.ts"] } },
   "publishConfig": { "access": "public" },
   "sideEffects": false,
   "files": ["dist", "README.md", "CHANGELOG.md"],

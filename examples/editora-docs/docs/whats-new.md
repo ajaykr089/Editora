@@ -35,7 +35,8 @@ The other seven are for the rest of the app:
 - [`@editora/react-native-workflow`](./react-native/workflow.md) is the workflow builder for a finger, for the same workflows as
   on the web, and shows how each run went.
 - [`@editora/react-native-forms`](./react-native/forms.md) shows forms that your server describes in JSON, with conditions,
-  repeated parts, pages and drafts, and checks the answers again on the server.
+  repeated parts, photos, signatures and bar codes. A form waits on the phone until there is a connection, and your server can
+  check the answers again.
 - [`@editora/react-native-signature`](./react-native/signature.md) lets people sign and draw, and makes PNG and SVG files of it.
 
 In `@editora/react-native` **0.2**, tables can be resized by hand and have a toolbar of their own.
