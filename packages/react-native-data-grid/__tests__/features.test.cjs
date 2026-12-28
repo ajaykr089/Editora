@@ -325,8 +325,10 @@ test('dark, and colors of the app that can be read', async () => {
   phoneIs.scheme = 'dark';
   await show({});
   assert.notEqual(color(cell('Ana')), light);
+  assert.equal(find('g-search').props.keyboardAppearance, 'dark');
   await show({ mode: 'light' });
   assert.equal(color(cell('Ana')), light);
+  assert.equal(find('g-search').props.keyboardAppearance, 'light');
 });
 
 test('a screen reader hears column, value and row, in the order of the rows', async () => {
