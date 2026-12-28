@@ -89,7 +89,9 @@ const cases = {
     <rect width="80" height="80" fill="url(#g)" mask="url(#m)"/><rect x="90" width="80" height="80" fill="url(#p)" stroke="url(#g)" stroke-width="4"/>
     <g filter="url(#f)"><rect x="190" y="10" width="80" height="40" fill="teal"/><text x="200" y="30">Shadow</text></g>
     <g style="mix-blend-mode:multiply" opacity=".5"><rect x="200" y="60" width="50" height="50" fill="orange"/></g><text fill="url(#g)"><textPath href="#t">Text along a path</textPath></text>
-    <foreignObject x="10" y="90" width="120" height="50"><div xmlns="http://www.w3.org/1999/xhtml"><p>A <b>label</b></p><ul><li>Item</li></ul></div></foreignObject></svg>`).toString('base64')}">`,
+    <foreignObject x="10" y="90" width="120" height="50"><div xmlns="http://www.w3.org/1999/xhtml"><p>A <b>label</b></p><ul><li>Item</li></ul></div></foreignObject>
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".1"/></filter><filter id="o"><feMorphology operator="dilate" radius="1"/></filter><rect x="150" y="90" width="40" height="30" filter="url(#n)"/><text x="200" y="130" filter="url(#o)">Thick</text>
+    <foreignObject x="150" y="135" width="150" height="60" font-size="9"><table xmlns="http://www.w3.org/1999/xhtml" border="1"><tr><th>Name</th><td><input value="Asha" size="8"/></td></tr><tr><th>Yes</th><td><input type="checkbox" checked=""/><select><option>One</option></select><input type="password" value="abc" size="4"/></td></tr></table></foreignObject></svg>`).toString('base64')}">`,
 };
 
 const vera = process.env.VERAPDF;

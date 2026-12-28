@@ -1,19 +1,23 @@
 /**
  * SVG and CSS filters, without turning the drawing into pixels. PDF has no blur, but it can lay copies of a drawing over
  * each other: each a little aside and weighing the same, they come to what a blur is, a weighted average of the
- * neighbourhood. Everything else is masks and blending. What cannot be done this way (noise, lighting, displacement) is
+ * neighbourhood. Copies that keep the lighter or the darker of each other make it thicker or thinner. Everything else is
+ * masks and blending, but for noise, which is worked out as a picture. What cannot be done (lighting, displacement) is
  * refused, so the caller can fall back to pixels.
  */
 
 import type { Canvas, Form } from './render.js';
 import { name, num } from './serialize.js';
-import { clamp, cm, length, numbers, parseColor, type Box, type Style } from './svg-parse.js';
+import { BLEND_MODES, clamp, cm, length, numbers, parseColor, type Box, type Style } from './svg-parse.js';
+import { changed, fromLinear, imageOf, toLinear, turbulence, type Pixels } from './svg-noise.js';
 import type { RGB } from './text.js';
 import { isElement, type XmlElement } from './xml.js';
 
 /** One result of a filter: a drawing, and its colour when it has only one. */
 interface Layer {
-  form: Form;
+  readonly form: Form;
+  /** Noise, whose colours can be changed one by one. */
+  pixels?: Pixels;
   color?: RGB;
   /** Draws it again in other colours, while it is still a drawing of its own. */
   redraw?: Redraw;
@@ -24,18 +28,12 @@ export type Source = Pick<Layer, 'form' | 'redraw'>;
 
 const BLACK: RGB = [0, 0, 0];
 const WHITE: RGB = [1, 1, 1];
-export const BLEND_MODES: Record<string, string> = Object.fromEntries(
-  ['Multiply', 'Screen', 'Overlay', 'Darken', 'Lighten', 'ColorDodge', 'ColorBurn', 'HardLight', 'SoftLight', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity'].map((mode) => [
-    mode.replace(/\B[A-Z]/g, '-$&').toLowerCase(),
-    mode,
-  ]),
-);
-
 /** How far apart the copies are in each round of a blur. */
 const ROUNDS = [1.29, 0.58];
 
 export class Layers {
-  constructor(private readonly canvas: Canvas, readonly region: Box) {}
+  /** `density`: pixels to a unit, for noise, and how many are left for all of the drawing. `upright` draws in the page's own direction, as pictures need. */
+  constructor(private readonly canvas: Canvas, readonly region: Box, private readonly density: { scale: number; left: number }, private readonly upright: (draw: () => void) => void = (draw) => draw()) {}
 
   private make(draw: () => void, color?: RGB, box = this.region): Layer {
     return { form: this.canvas.form(box, draw), color };
@@ -187,6 +185,69 @@ export class Layers {
     }, layer.color);
   }
 
+  /**
+   * Thicker (or thinner) by x and y: at every place the most (or least) there is around it. The places are those of three
+   * rounds of four copies, 64 in all, each round half as far apart as the one before.
+   */
+  spread(layer: Layer, x: number, y: number, thinner: boolean): Layer {
+    const [left, top, right, bottom] = this.region;
+    const wide: Box = [left - 2 * x, top - 2 * y, right + 2 * x, bottom + 2 * y];
+    const mode = this.canvas.state({ BM: name(thinner ? 'Darken' : 'Lighten') });
+    const rounds = (form: Form): Form =>
+      [4, 2, 1].reduce(
+        (from, part) =>
+          this.canvas.form(wide, () => {
+            // The first has nothing below it to compare with, and some readers take nothing for black.
+            let first = true;
+            for (const dx of x ? [-1, 1] : [0]) {
+              for (const dy of y ? [-1, 1] : [0]) {
+                this.own(() => {
+                  if (!first) this.gs(mode);
+                  first = false;
+                  this.canvas.raw(cm([1, 0, 0, 1, (dx * x * part) / 7, (dy * y * part) / 7]));
+                  this.show(from);
+                });
+              }
+            }
+          }),
+        form,
+      );
+    const shape = rounds(
+      this.canvas.form(wide, () => {
+        this.rect(BLACK, wide);
+        this.through(layer);
+        this.rect(WHITE, wide);
+      }),
+    );
+    const colors = layer.color ? undefined : rounds(layer.form);
+    return this.make(() => {
+      this.gs(this.canvas.mask(shape, 'Luminosity'));
+      if (colors) this.quietly(() => this.show(colors));
+      else this.rect(layer.color!);
+    }, layer.color);
+  }
+
+  noise(attrs: Record<string, string>, area: Box, linear: boolean): Layer {
+    const pixels = turbulence(attrs, area, this.density.scale, linear, this.density.left / 3);
+    this.density.left -= pixels.width * pixels.height;
+    return this.pixels(pixels, area);
+  }
+
+  /** Pixels that fill the area, made into a picture when they are shown. */
+  pixels(pixels: Pixels, area = this.region): Layer {
+    let form: Form | undefined;
+    const make = () => this.make(() => {
+      const picture = imageOf(pixels);
+      this.upright(() => this.canvas.image(picture, area[0], area[1], area[2] - area[0], area[3] - area[1]));
+    }).form;
+    return {
+      pixels,
+      get form() {
+        return (form ??= make());
+      },
+    };
+  }
+
   shadow(layer: Layer, dx: number, dy: number, x: number, y: number, color: RGB, opacity: number): Layer {
     const below = this.fade(this.blur(this.move(this.silhouette(layer, color), dx, dy), x, y), opacity);
     return this.stack([below, layer]);
@@ -206,9 +267,6 @@ interface Change {
   map: Recolor;
   grey?: number;
 }
-
-const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 
 /** Rows of a colour matrix: shares of red, green and blue, and what is added. */
 function changeOf(rows: number[][], linear = false): Change['map'] {
@@ -270,6 +328,36 @@ function transferOf(element: XmlElement): number | undefined {
   return opacity;
 }
 
+/** The whole matrix, four rows of five, for pixels: there, colours and opacity may mix. */
+function rowsOf({ attrs }: XmlElement): number[][] {
+  const v = numbers(attrs.values);
+  const opaque = [0, 0, 0, 1, 0];
+  const colors = (rows: number[][]) => [...rows.map((row) => [row[0], row[1], row[2], 0, 0]), opaque];
+  if (attrs.type === 'saturate') return colors(saturation(Math.max(0, v[0] ?? 1)));
+  if (attrs.type === 'hueRotate') return colors(turned(v[0] ?? 0));
+  if (attrs.type === 'luminanceToAlpha') return [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0.2125, 0.7154, 0.0721, 0, 0]];
+  return v.length === 20 ? [0, 5, 10, 15].map((at) => v.slice(at, at + 5)) : colors(saturation(1));
+}
+
+/** What a component transfer makes of red, green, blue and opacity. */
+function curvesOf(element: XmlElement): Array<(value: number) => number> {
+  return ['R', 'G', 'B', 'A'].map((channel) => {
+    const { type, slope, intercept, amplitude, exponent, offset, tableValues } = element.children.filter(isElement).filter((child) => child.tag === `feFunc${channel}`).pop()?.attrs ?? {};
+    const number = (value: string | undefined, fallback: number) => (value === undefined ? fallback : Number(value) || 0);
+    const table = numbers(tableValues);
+    if (type === 'linear') return (value) => value * number(slope, 1) + number(intercept, 0);
+    if (type === 'gamma') return (value) => number(amplitude, 1) * value ** number(exponent, 1) + number(offset, 0);
+    if (type === 'discrete' && table.length) return (value) => table[Math.min(table.length - 1, Math.floor(value * table.length))];
+    if (type === 'table' && table.length) {
+      return (value) => {
+        const at = Math.min(table.length - 1, Math.floor(value * (table.length - 1)));
+        return table[at] + (value * (table.length - 1) - at) * ((table[at + 1] ?? table[at]) - table[at]);
+      };
+    }
+    return (value) => value;
+  });
+}
+
 const primitives = (filter: XmlElement) => filter.children.filter(isElement).filter((child) => child.tag.startsWith('fe'));
 
 function possible(element: XmlElement): boolean {
@@ -280,6 +368,8 @@ function possible(element: XmlElement): boolean {
     case 'feFlood':
     case 'feMerge':
     case 'feDropShadow':
+    case 'feMorphology':
+    case 'feTurbulence':
       return true;
     case 'feBlend':
       return !attrs.mode || attrs.mode === 'normal' || attrs.mode in BLEND_MODES;
@@ -335,7 +425,20 @@ export function canFilter(value: string, picture: boolean, find: (id: string) =>
     if (key === 'url') {
       const filter = find(inner.replace(/["']/g, '').replace(/^#/, ''));
       if (filter?.tag !== 'filter') return true;
+      /** Results that are noise, and whether the last one is. */
+      const noise = new Set<string>();
+      const named = new Set<string>();
+      let last = false;
       return primitives(filter).every((one, index) => {
+        const { in: key, result } = one.attrs;
+        const pixels = key ? noise.has(key) || (last && !named.has(key) && !/^Source/.test(key)) : last;
+        last = one.tag === 'feTurbulence' || (pixels && /^fe(?:ColorMatrix|ComponentTransfer)$/.test(one.tag));
+        if (result) {
+          named.add(result);
+          if (last) noise.add(result);
+          else noise.delete(result);
+        }
+        if (last) return true;
         const change = one.tag === 'feColorMatrix' ? matrixOf(one) : undefined;
         // Only the drawing itself, or something in one colour, can be drawn again in other colours.
         const from = one.attrs.in ?? (index ? '' : 'SourceGraphic');
@@ -380,6 +483,9 @@ export function applyFunctions(layers: Layers, source: Source, value: string, cu
 export function applyFilter(layers: Layers, source: Source, filter: XmlElement, scale: [number, number], styleOf: (element: XmlElement) => Style): Form | undefined {
   const graphic: Layer = source;
   const results = new Map<string, Layer>();
+  /** Where noise is. */
+  const areas = new Map<Layer, Box>();
+  const linear = (element: XmlElement) => styleOf(element)['color-interpolation-filters'] !== 'sRGB';
   let last: Layer | undefined;
   const input = (key: string | undefined): Layer => {
     if (key === 'SourceAlpha') return layers.silhouette(graphic, BLACK);
@@ -430,8 +536,28 @@ export function applyFilter(layers: Layers, source: Source, filter: XmlElement, 
         else out = layers.stack([other, from]);
         break;
       }
+      case 'feMorphology': {
+        const [x, y] = pair(attrs.radius, '0');
+        if (x > 0 || y > 0) out = layers.spread(from, x, y, attrs.operator !== 'dilate');
+        break;
+      }
+      case 'feTurbulence': {
+        const own = [attrs.x, attrs.y, attrs.width, attrs.height].map((value) => (filter.attrs.primitiveUnits === 'objectBoundingBox' ? undefined : length(value, 0)));
+        const { region } = layers;
+        const [x, y] = [own[0] ?? region[0], own[1] ?? region[1]];
+        const area: Box = [Math.max(region[0], x), Math.max(region[1], y), Math.min(region[2], own[2] === undefined ? region[2] : x + own[2]), Math.min(region[3], own[3] === undefined ? region[3] : y + own[3])];
+        out = area[2] > area[0] && area[3] > area[1] ? layers.noise(attrs, area, linear(element)) : layers.flood(BLACK, 0);
+        areas.set(out, area);
+        break;
+      }
       case 'feColorMatrix': {
-        const change = matrixOf(element, styleOf(element)['color-interpolation-filters'] !== 'sRGB');
+        if (from.pixels) {
+          const rows = rowsOf(element);
+          out = layers.pixels(changed(from.pixels, linear(element), (a, b) => rows.forEach((row, at) => (b[at] = row[0] * a[0] + row[1] * a[1] + row[2] * a[2] + row[3] * a[3] + row[4]))), areas.get(from));
+          areas.set(out, areas.get(from)!);
+          break;
+        }
+        const change = matrixOf(element, linear(element));
         // One colour whatever it was: no need to draw it again.
         const one = change && change.map([0, 0, 0]);
         if (change && one!.join() === change.map([1, 1, 1]).join() && one!.join() === change.map([1, 0, 0]).join()) out = layers.silhouette(from, one!, change.opacity);
@@ -439,6 +565,12 @@ export function applyFilter(layers: Layers, source: Source, filter: XmlElement, 
         break;
       }
       case 'feComponentTransfer':
+        if (from.pixels) {
+          const curves = curvesOf(element);
+          out = layers.pixels(changed(from.pixels, linear(element), (a, b) => curves.forEach((curve, at) => (b[at] = curve(a[at])))), areas.get(from));
+          areas.set(out, areas.get(from)!);
+          break;
+        }
         out = layers.fade(from, transferOf(element) ?? 1);
         break;
       default:

@@ -357,9 +357,15 @@ async function readPng(bytes: Uint8Array): Promise<PdfImage> {
     };
   }
 
-  const { color, alpha, palette } = await decodePng(png);
+  return pixelImage(width, height, await decodePng(png));
+}
+
+/** An image of these pixels: grey, RGB or palette numbers, and how opaque each is. */
+export function pixelImage(width: number, height: number, { color, alpha, palette }: { color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }): PdfImage {
   return {
-    ...base,
+    width: width * 0.75,
+    height: height * 0.75,
+    orientation: 1,
     async write(file, compress) {
       const pack = async (data: Uint8Array): Promise<[PdfDict, string]> => {
         const raw = binary(data);

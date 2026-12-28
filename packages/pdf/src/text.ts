@@ -545,7 +545,9 @@ export function breakLines(source: Item[], maxWidth: number, fonts: FontSet, pre
     }
     // An image is never cut: it starts the next line.
     if (item.image) {
-      emit(line, true);
+      // One wider than the line itself stands on its own.
+      if (!line.length) index += 1;
+      emit(line.length ? line : [{ item, index: index - 1 }], true);
       line = [];
       width = 0;
       breakAt = -1;

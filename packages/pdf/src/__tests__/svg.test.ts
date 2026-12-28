@@ -67,7 +67,7 @@ describe('SVG images', () => {
   });
 
   it('go through rasterizeImage when a part cannot be drawn, else say what is missing', async () => {
-    const svg = wrap('<filter id="f"><feTurbulence/></filter><rect width="9" height="9" filter="url(#f)"/>');
+    const svg = wrap('<filter id="f"><feDiffuseLighting/></filter><rect width="9" height="9" filter="url(#f)"/>');
     const asked: string[] = [];
     const { warnings, pdf } = await draw(svg, { rasterizeImage: async (_, type) => void asked.push(type) });
     expect(asked).toEqual(['image/svg+xml']);
@@ -137,8 +137,63 @@ describe('SVG images', () => {
     expect(warnings).toEqual([]);
     expect(pdf.pages[0].text.replace(/\s+/g, ' ')).toBe('Christmas shopping second line Fallback');
     expect(content).toContain('1 0.867 0.933 rg');
-    const table = await draw(wrap('<foreignObject width="9" height="9"><table><tr><td>Cell</td></tr></table></foreignObject>'), { rasterizeImage: async () => undefined });
-    expect(table.warnings).toEqual(['SVG images were drawn without their HTML content']);
+    const film = await draw(wrap('<foreignObject width="9" height="9"><video/></foreignObject>'), { rasterizeImage: async () => undefined });
+    expect(film.warnings).toEqual(['SVG images were drawn without their HTML content']);
+  });
+
+  /** What stands where: the text of an HTML label, with its place from the left and the top. */
+  const places = async (html: string) => {
+    const { pdf, warnings, content } = await draw(wrap(`<foreignObject width="100" height="50" font-size="5"><div xmlns="http://www.w3.org/1999/xhtml">${html}</div></foreignObject>`));
+    expect(warnings).toEqual([]);
+    expect(pdf.text).not.toMatch(/NaN|undefined|Infinity/);
+    return { content, text: pdf.pages[0].text.replace(/\s+/g, ' ').trim() };
+  };
+
+  it('lay out tables, with spans, borders and the heading first', async () => {
+    const cell = 'style="border:1px solid #f00;padding:2px"';
+    const { content, text } = await places(`<table style="border-collapse:collapse;width:100px"><tbody><tr><td rowspan="2" ${cell}>A</td><td ${cell}>B</td></tr><tr><td ${cell}>C</td></tr></tbody><thead><tr><th colspan="2" ${cell}>Head</th></tr></thead></table>`);
+    expect(text).toBe('Head A B C');
+    // Five cells... four boxes with four lines each, drawn on the edges they share.
+    expect(content.match(/1 0 0 RG 1 w/g)).toHaveLength(16);
+    // The heading spans the whole table.
+    expect(content).toMatch(/0 0 m 100 0 l|-0\.5 0 m 100\.5 0 l/);
+    expect((await places('<table border="1" cellpadding="2"><tr><td>x</td><td><table><tr><td>in</td></tr></table></td></tr></table>')).text).toBe('x in');
+    expect((await places('<table><caption>Title</caption><colgroup><col width="50%"/><col/></colgroup><tr><td>1</td><td>2</td></tr></table><table></table><table><tr></tr></table>')).text).toBe('Title 1 2');
+  });
+
+  it('show form fields as they look', async () => {
+    const { content, text } = await places(`<form><fieldset><legend>Who</legend><input value="Asha"/><input type="checkbox" checked=""/><input type="radio"/><input type="hidden" value="no"/></fieldset>
+      <select><option>One</option><option selected="">Two</option></select><button>Save</button><input type="submit"/><textarea>Long
+text</textarea><input type="password" value="abc"/><input type="range"/><progress value=".5"></progress><meter value=".2"></meter><input type="color" value="#00ff00"/><input placeholder="Find"/><select multiple=""><option>Many</option></select></form>`);
+    expect(text).toBe('Who Asha Two Save Submit Long text Find Many');
+    expect(content).toContain('0 0.459 1 rg');
+    expect(content).toContain('0 1 0 rg');
+  });
+
+  it('put flex children, badges and pictures in rows', async () => {
+    const icon = `data:image/svg+xml,${encodeURIComponent(wrap('<rect width="3" height="3" fill="#123456"/>'))}`;
+    const { content, text } = await places(`<div style="display:flex;justify-content:space-between"><span>Left</span><span>Right</span></div><p>A <span style="display:inline-block;background:#abcdef;border-radius:2px;padding:1px">badge</span> x<sup>2</sup> <img src="${icon}" width="8" height="4"/></p>`);
+    expect(text).toBe('Left Right A badge x2');
+    expect(content).toContain('0.671 0.804 0.937 rg');
+    expect(content).toContain('0.071 0.204 0.337 rg');
+  });
+
+  it('get thicker and thinner, and have noise as a picture', async () => {
+    const pixels = (warnings: string[]) => expect(warnings).toEqual([]);
+    const thick = await draw(wrap('<filter id="f"><feMorphology operator="dilate" radius="2 1"/></filter><g filter="url(#f)"><rect width="9" height="9" fill="red"/><text y="20">Once</text></g>'));
+    pixels(thick.warnings);
+    expect(thick.pdf.text).toContain('/BM /Lighten');
+    const thin = await draw(wrap('<filter id="f"><feMorphology radius="1"/></filter><rect width="9" height="9" filter="url(#f)"/>'));
+    expect(thin.pdf.text).toContain('/BM /Darken');
+    const noise = async (rest: string) => draw(wrap(`<filter id="f" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".2" numOctaves="2" result="n"/>${rest}</filter><rect width="40" height="20" filter="url(#f)"/>`));
+    const colored = await noise('');
+    pixels(colored.warnings);
+    expect(colored.pdf.text).toMatch(/\/Subtype \/Image\/Width \d+\/Height \d+\/ColorSpace \/DeviceRGB/);
+    // Grey ones take a third of the room, and opaque ones have no mask.
+    const grey = await noise('<feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/>');
+    pixels(grey.warnings);
+    expect(grey.pdf.text).toMatch(/\/Subtype \/Image\/Width \d+\/Height \d+\/ColorSpace \/DeviceGray/);
+    expect(grey.pdf.text.match(/\/Subtype \/Image/g)).toHaveLength(1);
   });
 
   it('write text along a path, letter by letter, and with an outline', async () => {
@@ -171,7 +226,14 @@ describe('SVG images', () => {
     const levels = Array.from({ length: 12 }, (_, index) => `<g id="l${index}">${`<use href="#l${index + 1}"/>`.repeat(10)}</g>`).join('');
     for (const inner of ['<g id="a"><use href="#a"/></g>', `<defs>${levels}</defs><use href="#l0"/>`, '<path d="M nonsense 1 1 1"/><path d="L5 5"/><circle r="-1"/><polygon points="1"/><rect width="NaN"/>', '<linearGradient id="g" href="#g"/><rect width="5" height="5" fill="url(#g)"/>',
       '<mask id="m"><rect width="9" height="9" mask="url(#m)"/></mask><rect width="9" height="9" mask="url(#m)"/>', '<pattern id="p" width="1" height="1"><rect width="9" height="9" fill="url(#p)"/></pattern><rect width="9" height="9" fill="url(#p)"/>',
-      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', '<filter id="f"/><rect width="9" height="9" filter="url(#f)"/><g filter="url(#f)"/><g style="filter:blur(2px)"/>',
+      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', ...['<table>', '<div style="display:flex">', '<span style="display:inline-block">'].map((open) => {
+        const close = `</${/\w+/.exec(open)![0]}>`;
+        const cell = open === '<table>' ? ['<tr><td>', '</td></tr>'] : ['', ''];
+        return `<foreignObject width="50" height="50">${(open + cell[0]).repeat(40)}x${(cell[1] + close).repeat(40)}</foreignObject>`;
+      }),
+      '<foreignObject width="50" height="50"><table><tr><td colspan="99999999" rowspan="99999999">x</td><td rowspan="0" width="1e9">y</td></tr></table></foreignObject>',
+      `<filter id="f"><feTurbulence baseFrequency="1e9" numOctaves="1e9" seed="-1e99" stitchTiles="stitch"/></filter>${'<rect width="99" height="49" filter="url(#f)"/>'.repeat(20)}`,
+      '<filter id="f"/><rect width="9" height="9" filter="url(#f)"/><g filter="url(#f)"/><g style="filter:blur(2px)"/>',
       `<filter id="f"><feGaussianBlur stdDeviation="2"/></filter>${'<g filter="url(#f)">'.repeat(30)}<rect width="9" height="9"/>${'</g>'.repeat(30)}`]) {
       const { content } = await draw(wrap(inner));
       expect(content).not.toMatch(/NaN|undefined|Infinity|\de-\d/);

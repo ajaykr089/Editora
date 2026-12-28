@@ -8,7 +8,9 @@ const budgets = {
   'dist/ui.js': 4_000,
   // Loaded only for documents that need them.
   'dist/math.js': 8_300,
-  'dist/svg.js': 24_500,
+  'dist/svg.js': 18_600,
+  'dist/svg-filter.js': 7_800,
+  'dist/svg-html.js': 12_200,
   'dist/woff.js': 4_500,
   'dist/icc.js': 1_600,
   // Only for WOFF2 fonts, in browsers that cannot unpack them. Nearly all of it is the word list of the format.

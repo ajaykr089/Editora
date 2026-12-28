@@ -1,7 +1,7 @@
 /**
  * SVG images, drawn as the vectors they are: sharp at any size, small, and with text that can be selected. Shapes,
  * paths, groups, `use`, transforms, gradients, patterns, clipping, masks, markers, text (along paths too), HTML labels,
- * blurs, shadows, blending and the usual CSS are drawn. What is not (filters made of noise or light, HTML tables) is
+ * filters, blending and the usual CSS are drawn. What is not (filters that light a drawing or push it around) is
  * reported, so the caller can draw the image as pixels instead.
  */
 
@@ -10,10 +10,10 @@ import { fromBase64, readImage, type PdfImage } from './image.js';
 import type { Canvas, Form } from './render.js';
 import { name, num, type PdfDict } from './serialize.js';
 import { StructElem } from './structure.js';
-import { applyFilter, applyFunctions, BLEND_MODES, canFilter, Layers, reachOf } from './svg-filter.js';
-import { Html, isPlainHtml } from './svg-html.js';
+import type * as Filters from './svg-filter.js';
+import type * as Labels from './svg-html.js';
 import {
-  back, bounds, clamp, cm, declarations, ellipse, grown, hrefOf, IDENTITY, INHERITED, joined, length, matches, moved, multiply, numbers, parseColor, parseCss, parsePath, parseTransform, PROPERTIES,
+  back, BLEND_MODES, bounds, clamp, cm, declarations, ellipse, grown, hrefOf, IDENTITY, INHERITED, joined, length, matches, moved, multiply, numbers, parseColor, parseCss, parsePath, parseTransform, PROPERTIES,
   reference, viewport, walker, write, type Box, type Command, type Matrix, type Rule, type Style,
 } from './svg-parse.js';
 import { breakLines, directItems, pushText, type Item, type Line, type RGB, type RunStyle } from './text.js';
@@ -32,6 +32,8 @@ export interface SvgImage extends PdfImage {
 /** More elements than any drawing needs: a few lines of nested `use` can ask for billions. */
 const MOST_ELEMENTS = 100_000;
 const DEEPEST = 64;
+/** Pixels of noise in one drawing. */
+const MOST_NOISE = 1_000_000;
 /** Tiles of a pattern; of one inside a pattern, a hundredth. */
 const MOST_TILES = 100_000;
 /** Elements that draw nothing where they stand. */
@@ -76,7 +78,11 @@ class Drawing {
   /** Masks and patterns being drawn: one that uses itself draws nothing. */
   private busy = new Set<XmlElement>();
   /** Filters around what is drawn now. Each blur is dozens of copies, so blurs in blurs in blurs would take readers for ever. */
-  private filters = 0;
+  private filtering = 0;
+  private filters?: typeof Filters;
+  private labels?: typeof Labels;
+  /** Pixels to a unit, where there is no way around them. */
+  private density = { scale: 1, left: 0 };
   /** What colour filters make of the colours. */
   private recolor: (color: RGB) => RGB = (color) => color;
   readonly owner = new StructElem('Span', null);
@@ -109,12 +115,19 @@ class Drawing {
   /** Look for what cannot be drawn, and read the pictures inside the drawing. */
   async prepare(find: FindPicture): Promise<void> {
     const pictures: string[] = [];
+    // Few drawings have filters or labels made of HTML, so what draws those is loaded when one does.
+    const all: XmlElement[] = [this.root];
+    for (const element of all) for (const child of element.children) if (isElement(child)) all.push(child);
+    const styles = [...this.rules.map((rule) => rule.style), ...all.map((element) => ({ ...element.attrs, ...declarations(element.attrs.style ?? '') }) as Style)];
+    if (styles.some((style) => (style.filter ?? 'none') !== 'none')) this.filters = await import('./svg-filter.js');
+    if (all.some((element) => element.tag === 'foreignObject')) this.labels = await import('./svg-html.js');
     const check = (style: Style, picture = false) => {
-      if (style.filter && !canFilter(style.filter, picture, (id) => this.ids.get(id))) this.unsupported.add('filter');
+      if (this.filters && style.filter && !this.filters.canFilter(style.filter, picture, (id) => this.ids.get(id))) this.unsupported.add('filter');
     };
     const visit = (element: XmlElement) => {
       if (element.tag === 'foreignObject') {
-        if (!isPlainHtml(element)) this.unsupported.add('foreignObject');
+        if (!this.labels!.isPlainHtml(element)) this.unsupported.add('foreignObject');
+        pictures.push(...this.labels!.picturesIn(element));
         return;
       }
       check({ ...element.attrs, ...declarations(element.attrs.style ?? '') }, hasPicture(element));
@@ -138,6 +151,7 @@ class Drawing {
 
   draw(canvas: Canvas, x: number, top: number, width: number, height: number): void {
     this.left = MOST_ELEMENTS;
+    this.density = { scale: Math.max(1, (1.5 * width) / (this.box[2] || 1)), left: MOST_NOISE };
     const state: State = { style: {}, path: [], opacity: 1 };
     // From here on, positions are the drawing's own, counted from its top left corner.
     canvas.raw(`q ${num(x)} ${num(canvas.height - top - height)} ${num(width)} ${num(height)} re W n`);
@@ -210,10 +224,10 @@ class Drawing {
 
   private asOne(canvas: Canvas, element: XmlElement, state: State): void {
     const { style } = state;
-    const filtered = !!style.filter && style.filter !== 'none' && this.filters < 2;
-    this.filters += filtered ? 1 : 0;
+    const filtered = !!style.filter && style.filter !== 'none' && !!this.filters && this.filtering < 2;
+    this.filtering += filtered ? 1 : 0;
     let form: Form | undefined = canvas.form(this.room, () => this.body(canvas, element, { ...state, opacity: 1 }));
-    this.filters -= filtered ? 1 : 0;
+    this.filtering -= filtered ? 1 : 0;
     const box = this.extent(element, state);
     if (filtered) form = this.filter(canvas, element, form, box, state);
     if (!form) return;
@@ -252,6 +266,8 @@ class Drawing {
   private filter(canvas: Canvas, element: XmlElement, form: Form, box: Box | undefined, state: State): Form | undefined {
     const { style } = state;
     const value = style.filter;
+    const { applyFilter, applyFunctions, canFilter, Layers, reachOf } = this.filters!;
+    const layers = (region: Box) => new Layers(canvas, region, this.density, (draw) => this.upright(canvas, draw));
     if (!canFilter(value, hasPicture(element), (id) => this.ids.get(id))) return form;
     const outer = this.recolor;
     const source = {
@@ -270,11 +286,11 @@ class Drawing {
       const region = this.region(attrs, attrs.filterUnits === 'userSpaceOnUse', box, ['-10%', '120%']);
       const scale: [number, number] = attrs.primitiveUnits === 'objectBoundingBox' && box ? [box[2] - box[0], box[3] - box[1]] : [1, 1];
       const own = this.enter(filter, { style: { color: style.color ?? '#000' }, path: [this.root], opacity: 1 });
-      return region && applyFilter(new Layers(canvas, region), source, filter, scale, (child) => this.enter(child, own).style);
+      return region && applyFilter(layers(region), source, filter, scale, (child) => this.enter(child, own).style);
     }
     if (!box) return form;
     const width = this.across(style['stroke-width'] ?? '1', 'both', this.size(style));
-    return applyFunctions(new Layers(canvas, grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000');
+    return applyFunctions(layers(grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000');
   }
 
   /** The box around what an element draws, without the width of its lines. */
@@ -339,7 +355,7 @@ class Drawing {
       }
     } else if (element.tag === 'foreignObject') {
       if (!shown) return;
-      const draw = () => new Html<State>(canvas, this).draw(element, state, at('x', 'x'), at('y', 'y'), at('width', 'x'), at('height', 'y'));
+      const draw = () => new this.labels!.Html<State>(canvas, this).draw(element, state, at('x', 'x'), at('y', 'y'), at('width', 'x'), at('height', 'y'));
       this.alpha(canvas, state.opacity, state.opacity);
       if (state.opacity < 1) canvas.raw(`/${canvas.form(this.room, draw).key} Do`);
       else draw();
@@ -502,7 +518,7 @@ class Drawing {
     return this.pattern(canvas, value, box, area, state);
   }
 
-  private color(value: string, current: string): [RGB, number] | undefined {
+  color(value: string, current: string): [RGB, number] | undefined {
     const color = parseColor(value, current);
     return color && [this.recolor(color[0]), color[1]];
   }

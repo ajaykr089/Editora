@@ -292,9 +292,9 @@ await writePdf(doc, {
 ```
 
 SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
-shadows, blurs and colour filters, text on a path, pictures inside the drawing, and the HTML labels of tools such as Mermaid
-and draw.io. What only pixels can show (turbulence, lighting, displacement and morphology filters, and tables, forms or other
-rich HTML inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
+shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
+tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes. What only pixels can
+show (lighting and displacement filters, and HTML such as video or CSS grids inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
 those parts, with a warning. GIF, WebP, BMP and AVIF images always go that way. An image that cannot be loaded or read is written
 as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
 

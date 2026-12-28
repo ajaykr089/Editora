@@ -373,3 +373,11 @@ export function walker(outline: Command[]): { total: number; at(distance: number
     },
   };
 }
+
+/** CSS names of blend modes, and PDF's. */
+export const BLEND_MODES: Record<string, string> = Object.fromEntries(
+  ['Multiply', 'Screen', 'Overlay', 'Darken', 'Lighten', 'ColorDodge', 'ColorBurn', 'HardLight', 'SoftLight', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity'].map((mode) => [
+    mode.replace(/\B[A-Z]/g, '-$&').toLowerCase(),
+    mode,
+  ]),
+);
