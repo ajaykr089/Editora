@@ -1,8 +1,7 @@
 import { LayersIcon } from '@editora/react-native-icons/icons/layers';
-import { Card, Heading, ListItem, RadioGroup, SegmentedControl, Separator, Switch, useToast } from '@editora/react-native-ui';
-import { reloadAppAsync } from 'expo';
+import { Card, Heading, ListItem, RadioGroup, SegmentedControl, Separator, useToast } from '@editora/react-native-ui';
 import { useRouter } from 'expo-router';
-import { I18nManager, View } from 'react-native';
+import { View } from 'react-native';
 import { Page } from '@/Page';
 import { resetJobs } from '@/data/jobs';
 import { BRANDS, changeSettings, useSettings, type Brand, type Mode } from '@/data/settings';
@@ -23,16 +22,6 @@ export default function Settings() {
           options={(Object.keys(BRANDS) as Brand[]).map((value) => ({ value, label: BRANDS[value].name }))}
           value={brand}
           onChange={(next) => changeSettings({ brand: next })}
-        />
-        <Switch
-          label="Right to left"
-          description="As in Arabic and Hebrew. The app starts again."
-          checked={I18nManager.isRTL}
-          onChange={(on) => {
-            I18nManager.allowRTL(on);
-            I18nManager.forceRTL(on);
-            void reloadAppAsync('The direction of the text was changed');
-          }}
         />
       </Card>
       <View>

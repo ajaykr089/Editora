@@ -13,12 +13,14 @@ npm install
 npm start
 ```
 
+`RTL=1 npm start` shows it from right to left, as in Arabic and Hebrew. Start the app a second time, as the phone remembers the direction for the next start.
+
 ## What is where
 
 | | |
 |---|---|
 | `src/app/_layout.tsx` | One theme for everything: `UIProvider`, the navigation, icons and charts |
-| `src/app/(tabs)/` | Today, Jobs and Settings, with dark mode, the color of the app and right to left |
+| `src/app/(tabs)/` | Today, Jobs and Settings, with dark mode and the color of the app |
 | `src/app/looks.tsx` | Every package once. A color chosen at the top shows in all of them |
 | `src/data/` | The sample jobs and the settings, kept with `expo-sqlite/kv-store` |
 
