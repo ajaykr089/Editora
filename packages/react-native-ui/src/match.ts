@@ -37,7 +37,7 @@ export function toEditoraProps({ mode, colors, tones, radius, fonts }: Theme) {
     markdown: { colorScheme: mode, theme: content },
     /** `Composer` of `react-native-composer`. */
     composer: { colorScheme: mode, theme: { ...font, colors: { background, surface, text, mutedText, border, primary: colors.primary, danger: colors.danger } } },
-    // The packages below write words in the accent color too, so it has to be one that can be read.
+    // The packages below write words or draw lines in the accent color, so it has to be one that can be seen.
     /** `AIReviewPanel` of `react-native-ai-review`. */
     aiReview: {
       colorScheme: mode,
@@ -56,7 +56,7 @@ export function toEditoraProps({ mode, colors, tones, radius, fonts }: Theme) {
         background: surface, text, mutedText, border, radius,
         grid: mix(surface, text, 0.1), axis: mix(surface, text, 0.35),
         fontFamily: fonts.regular,
-        tones: { primary: colors.primary, info: colors.info, success: colors.success, warning: colors.warning, danger: colors.danger },
+        tones: { primary: primary.text, info: colors.info, success: colors.success, warning: colors.warning, danger: colors.danger },
       },
     },
     /** `DataGrid` of `react-native-data-grid`. */
