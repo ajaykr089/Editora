@@ -101,4 +101,5 @@ Print the sanitized HTML on your page without escaping it, for example `{!! $pos
 ## Next steps
 
 - Using npm and a bundler instead of a CDN: `npm install @editora/core`, then `import "@editora/core/webcomponent"` and `import "@editora/core/webcomponent.css"`.
+- [Build a custom plugin](../guide/custom-plugins.md): your own toolbar button, block or dialog.
 - [Vue](./vue-rich-text-editor.md) and [Next.js](./nextjs-rich-text-editor.md) guides.

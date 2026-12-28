@@ -288,3 +288,4 @@ export function ProductionEditor() {
 - Web component capabilities: `/docs/editor/web-component`
 - Side-by-side capabilities playground: `/docs/examples/capabilities-playground`
 - Embedded live demos: `/docs/examples/live-examples`
+- [Build a custom plugin](../../guide/custom-plugins.md): add your own toolbar button, block or dialog

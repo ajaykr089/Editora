@@ -92,6 +92,7 @@ With a bundler, `import "@editora/core/webcomponent"` and `import "@editora/core
 - Scope command execution to active instance only.
 - Preserve selection for dialog-driven commands.
 - Validate multi-instance panel/dialog host behavior.
+- To add a button, block or dialog of your own, follow [Build a custom plugin](../guide/custom-plugins.md).
 
 ## Accessibility
 

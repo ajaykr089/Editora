@@ -56,6 +56,8 @@ Functional grouping and engineering guidelines for the Editora plugin ecosystem.
 
 Every plugin, and where it stops, is in the [plugin directory](./plugin-directory.md).
 
+Not there? [Build a custom plugin](../guide/custom-plugins.md): a step-by-step tutorial for React and JavaScript.
+
 ## Engineering Guidelines
 
 - Preserve selection before command execution.

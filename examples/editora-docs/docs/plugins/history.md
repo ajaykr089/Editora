@@ -119,7 +119,7 @@ function OwnButtons() {
 
 ## Changes made by plugins
 
-Typing, formatting and the built-in plugins (tables, lists, links, checklists, footnotes and the rest) record their changes, so each can be undone. If you write a [custom plugin](../guide/custom-plugins) that changes the document directly, check that Undo takes its change back.
+Typing, formatting and the built-in plugins (tables, lists, links, checklists, footnotes and the rest) record their changes, so each can be undone. A [plugin of your own](../guide/custom-plugins.md) has to record its changes too; the tutorial has a small helper for it.
 
 ## Related
 
