@@ -42,6 +42,7 @@ class Svg extends React.Component {
 }
 element.svg = element('svg');
 let cleared = 0;
+let putAway = 0;
 class TextInput extends React.Component {
   clear() {
     cleared++;
@@ -72,7 +73,7 @@ const Modal = ({ visible, ...props }) => (visible ? h(element.modal, props) : nu
 element.modal = element('modal');
 const OS = process.env.PAD_OS ?? 'ios';
 const native = {
-  ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) },
+  ScrollView, Modal, KeyboardAvoidingView: element('keyboard'), Image: element('photo'), Alert: { alert: (...words) => alerts.push(words) }, Keyboard: { dismiss: () => void putAway++ },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: 1 }),
   View: element('view'), Text: element('text'), TextInput, Pressable: element('press'),
   Platform: { OS }, I18nManager: { isRTL: false },
@@ -523,6 +524,7 @@ test('a field opens a pad as large as the screen, and gives back what was signed
   assert.equal(all('modal').length, 0);
   assert.equal(named('field-open').props.accessibilityHint, 'Please sign');
   await act(async () => named('field-open').props.onPress());
+  assert.equal(putAway, 1, 'the keyboard of another field does not come back afterwards');
   await press('Cancel');
   assert.equal(all('modal').length, 0, 'nothing was drawn, so nothing is asked');
   await act(async () => named('field-open').props.onPress());
