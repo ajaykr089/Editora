@@ -82,7 +82,9 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 | `editable` | `false` to read only. Links can then be tapped: see `onLinkPress`. |
 | `placeholder` | Shown while the document is empty. |
 | `theme` | `light` (default), `dark`, or `auto` to follow the phone. The bars follow it. |
-| `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own. |
+| `colors` | Colors for the document: `text`, `mutedText`, `link`, `border`, `surface` (behind code and the first row of a table), `primary` and `onPrimary` (ticked boxes, the caret, what is selected), `mentionText`, `mentionBackground`. |
+| `barColors` | Colors for every bar: `background`, `border`, `text`, `mutedText`, `activeBackground`, `activeText`. The `colors` of one bar win over them. |
+| `contentCSS` | CSS for the document, for example `.editora-content { font-family: Georgia; font-size: calc(18px * var(--editora-text-scale)); }`, where the variable is the text size set on an iPhone. It wins over the editor's own and over `colors`. |
 | `images` | `{ pick, upload }`: see Photos. |
 | `videos` | `{ pick, upload }`, or `{}` for YouTube and Vimeo only: see Videos and files. |
 | `audio` | `{ record, pick, upload }`: see Recordings. |
@@ -460,6 +462,8 @@ const editor = useEditora({
 <p align="center">
   <img src="https://docs.editorakit.dev/img/react-native/editor-dark.webp" width="560" alt="The editor and its toolbar in the dark theme">
 </p>
+
+With [`@editora/react-native-ui`](https://www.npmjs.com/package/@editora/react-native-ui), `useEditora({ ...useEditoraProps().editor })` gives the editor and its bars the colors of your app. Otherwise set `colors` and `barColors`, once for light and once for dark.
 
 Keep `hideKeyboard` in the list: an iPhone has no other way to close the keyboard. The review bar takes `labels` and `colors` too, and `canResolve={false}` for people who may not decide.
 

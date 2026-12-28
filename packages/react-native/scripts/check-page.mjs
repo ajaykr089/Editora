@@ -2,6 +2,7 @@
 // Usage: node scripts/check-page.mjs <path to playwright-core>, after `npm run build:page`.
 import assert from 'node:assert/strict';
 import { base, html, open, playwright } from './open-page.mjs';
+import { colorStyles } from '../dist/colors.js';
 
 const marker = (kind, text, author = 'Priya') =>
   `<span class="rte-track-${kind}" data-track-change="${kind}" data-track-author="${author}" data-track-time="2026-12-20T09:30:00.000Z">${text}</span>`;
@@ -159,6 +160,31 @@ const selectAll = (e, from, to) =>
   }, [from, to]).then(() => e.page.waitForTimeout(60));
 
 const checks = {
+  "the colors of the app win over the editor's own, and contentCSS over them": async (b) => {
+    const css = colorStyles({ text: '#101010', mutedText: '#505050', link: '#a00000', border: '#00a000', surface: '#eeeeaa', primary: '#7c3aed', onPrimary: '#ffff00', mentionText: '#0000a0', mentionBackground: '#ddddff' });
+    const content = `<h2>Head</h2><p>Text <a href="https://a.test">link</a> <code>code</code> ${mention()}</p><blockquote><p>quote</p></blockquote><ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>done</p></li></ul>${rows('ab')}`;
+    const looks = (e) => e.page.evaluate(() => {
+      const of = (selector, name, part) => getComputedStyle(document.querySelector(selector), part)[name].replace(/^rgb\((\d+), (\d+), (\d+)\)$/, (_, ...parts) => `#${parts.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`);
+      const box = '.editora-content li';
+      return {
+        h2: of('h2', 'color'), p: of('.editora-content > p', 'color'), link: of('p a', 'color'), code: of('code', 'color'), codeBack: of('code', 'backgroundColor'), quote: of('blockquote p', 'color'),
+        mention: of('.rte-mention', 'color'), mentionBack: of('.rte-mention', 'backgroundColor'), done: of(`${box} > p`, 'color'), box: of(box, 'backgroundColor', '::before'), tick: of(box, 'backgroundColor', '::after'), cell: of('td', 'borderLeftColor'),
+      };
+    });
+    const wanted = { h2: '#101010', p: '#101010', link: '#a00000', code: '#101010', codeBack: '#eeeeaa', quote: '#505050', mention: '#0000a0', mentionBack: '#ddddff', done: '#505050', box: '#7c3aed', tick: '#ffff00', cell: '#00a000' };
+    for (const theme of ['light', 'dark']) {
+      const e = await open(b, { theme, html: content, css });
+      assert.deepEqual(await looks(e), wanted, theme);
+      await e.send({ type: 'configure', options: { css: `${css}.editora-content { color: #222222; } .editora-content a { color: #333333; }` } });
+      const { p, link } = await looks(e);
+      assert.deepEqual([p, link], ['#222222', '#333333'], `contentCSS, ${theme}`);
+      await e.close();
+    }
+    const e = await open(b, { theme: 'dark', html: content });
+    const { p, link } = await looks(e);
+    assert.notEqual(link, p, 'in the dark, a link does not look like the text');
+    return e;
+  },
   async 'comments on the selected text, as one step for Undo'(b) {
     const e = await open(b);
     await tell(e, []);

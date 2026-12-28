@@ -227,7 +227,7 @@ html.shared .editora-content figcaption {
   position: absolute;
   z-index: 5;
   box-sizing: border-box;
-  border: 2px solid #2563eb;
+  border: 2px solid var(--editora-primary, #2563eb);
   border-radius: 2px;
   pointer-events: none;
 }
@@ -247,7 +247,7 @@ html.shared .editora-content figcaption {
   inset: 13px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--editora-primary, #2563eb);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 /* On the table the caret is in. */
@@ -255,7 +255,7 @@ html.shared .editora-content figcaption {
   position: absolute;
   z-index: 4;
   width: 2px;
-  background: #2563eb;
+  background: var(--editora-primary, #2563eb);
   pointer-events: none;
 }
 .table-handle {
@@ -273,14 +273,14 @@ html.shared .editora-content figcaption {
   position: absolute;
   box-sizing: border-box;
   border: 2px solid #fff;
-  background: #2563eb;
+  background: var(--editora-primary, #2563eb);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 .table-handle-column::after {
   inset: 22px 8px 2px;
   border-radius: 10px;
   /* Two arrows, apart. */
-  background: #2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3L4 7l4 4M16 3l4 4-4 4M5 7h14'/%3E%3C/svg%3E") center / 18px no-repeat;
+  background: var(--editora-primary, #2563eb) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3L4 7l4 4M16 3l4 4-4 4M5 7h14'/%3E%3C/svg%3E") center / 18px no-repeat;
 }
 .table-handle-corner::after {
   inset: 3px 13px 23px;
@@ -347,11 +347,11 @@ html.shared .editora-content figcaption {
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: #71717a;
+  color: var(--editora-muted, #71717a);
   pointer-events: none;
 }
 .editora-theme-dark .editora-content[data-blank][data-placeholder]::before {
-  color: #a1a1aa;
+  color: var(--editora-muted, #a1a1aa);
 }
 /* While the browser is asked for the text's own formatting (typing.ts). */
 .no-drawn-lines .editora-content :is(a, .rte-track-insert, .rte-track-delete) {
@@ -395,7 +395,18 @@ html.shared .editora-content figcaption {
   transition: none;
 }
 .editora-theme-dark .editora-content li[data-type='checklist-item'][data-checked='true'] > p {
-  color: #a1a1aa;
+  color: var(--editora-muted, #a1a1aa);
+}
+/* The editor colors each of these by itself in the dark, so the color of the document did not get to them. No specificity: any rule of the app wins. */
+:where(.editora-theme-dark .editora-content) :where(p, span, div, li, ul, ol, td, th, h1, h2, h3, h4, h5, h6, strong, em, u, s, small, sub, sup) {
+  color: inherit;
+}
+/* In the dark, the editor's own links have the color of the text around them. `:where` lets the app's `.editora-content a` win. */
+.editora-content a:where(:not(.rte-file)) {
+  color: var(--editora-link, #0066cc);
+}
+:where(.editora-theme-dark) .editora-content a:where(:not(.rte-file)) {
+  color: var(--editora-link, #8ab4ff);
 }
 /* Highlights are pale: the light text of a dark page cannot be read on them. */
 .editora-theme-dark .editora-content :is(mark, [style*='background-color']):is(span, mark, font):not([style^='color:'], [style*=' color:']),
@@ -423,15 +434,15 @@ html.shared .editora-content figcaption {
 .editora-content .rte-mention {
   padding: 1px 6px;
   border-radius: 10px;
-  background: #e8f0ff;
-  color: #1d4ed8;
+  background: var(--editora-mention-background, #e8f0ff);
+  color: var(--editora-mention-text, #1d4ed8);
   font-weight: 600;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
 .editora-theme-dark .editora-content .rte-mention {
-  background: #1e3a8a;
-  color: #dbeafe;
+  background: var(--editora-mention-background, #1e3a8a);
+  color: var(--editora-mention-text, #dbeafe);
 }
 /* See WholeMentions in mentions.ts. Not on an iPhone, where WebKit keeps the keyboard open by itself. */
 html:not(.apple, .closed-mentions) .editora-content .rte-mention {
@@ -501,7 +512,7 @@ html:not(.apple, .closed-mentions) .editora-content .rte-mention {
   inset: 13px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--editora-primary, #2563eb);
 }
 .rte-ie-handle-n,
 .rte-ie-handle-s {
