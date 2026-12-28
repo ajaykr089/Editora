@@ -70,6 +70,16 @@ It is rejected when the editor is closed or does not answer in 5 seconds. An emp
 
 `editor.setHTML(html)` loads another document. It starts afresh: Undo does not go back to the one before, photos still being uploaded for that one are cancelled, its comments go, and `onChange` is not called. Text typed in the last moment is not reported any more, so ask for it before you load the next one.
 
+`editor.replaceHTML(html)` puts other text in the same document, such as what [AI review](https://www.npmjs.com/package/@editora/react-native-ai-review) made of it. That is one step for Undo, `onChange` is called and the comments stay:
+
+```ts
+const from = await editor.getHTML();
+const better = await improve(from); // takes a while
+const done = await editor.replaceHTML(better, { from });
+```
+
+With `from`, nothing is lost that was written since: when the document is not that text any more, it stays as it is and `done` is `false`. It is also `false` while a photo is uploaded, and in a shared document where the user may only read or suggest. With `trackChanges`, the new text is no suggestion.
+
 The HTML is cleaned when it is loaded and when it is pasted, and no script in it can run in the editor. Clean it on your server all the same before you show it on a web page: a server cannot know what sent it.
 
 ## Options
@@ -106,7 +116,8 @@ The HTML is cleaned when it is loaded and when it is pasted, and no script in it
 editor.run('bold');
 editor.run('setLink', { url: 'https://example.com', text: 'Example' });
 editor.addImages(); // opens your picker
-editor.setHTML('<p>New text</p>');
+editor.setHTML('<p>Another document</p>');
+editor.replaceHTML('<p>Other text</p>'); // the same document, and Undo goes back
 editor.focus();
 editor.blur();
 ```
@@ -438,7 +449,7 @@ const editor = useEditora({
 - The token's role decides who may write. A `viewer` reads. A `reviewer` suggests, and needs `trackChanges: { role: 'reviewer', author }`, where `author` is the name in the token.
 - After `status: 'stopped'`, for example when the token is refused, `editor.collaboration.reconnect()` tries again.
 - **Give a `storage` too**, or what the user writes without a connection is gone when the app is closed. `storage: { load(room), save(room, state) }` keeps it, in a file for example: `state` is a string, or null when the server has everything. The next time, the document opens with it even if there is still no connection. Delete it when someone signs out of a shared phone.
-- `editor.setHTML()` is refused in a shared document. Another `room` opens another one.
+- `editor.setHTML()` is refused in a shared document. Another `room` opens another one. `editor.replaceHTML()` works, for those who may write.
 
 ## The bars
 
