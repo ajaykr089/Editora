@@ -141,7 +141,7 @@ interface EditorProps<Row> {
 }
 
 /** One field for all cells: it moves to the next cell, and the keyboard stays. */
-export function Editor<Row>({ cells, editing, column, box, lines, look: { colors, font, fontSize }, rtl, testID }: EditorProps<Row>) {
+export function Editor<Row>({ cells, editing, column, box, lines, look: { dark, colors, font, fontSize }, rtl, testID }: EditorProps<Row>) {
   const [field, setField] = useState({ turn: editing.turn, text: editing.text });
   if (field.turn !== editing.turn) setField({ turn: editing.turn, text: editing.text });
   const { source, title, align } = column;
@@ -156,6 +156,7 @@ export function Editor<Row>({ cells, editing, column, box, lines, look: { colors
   return (
     <TextInput
       autoFocus
+      keyboardAppearance={dark ? 'dark' : 'light'}
       autoCorrect={source.type === 'number' ? false : undefined}
       keyboardType={source.type === 'number' ? (Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric') : undefined}
       returnKeyType={several ? undefined : 'next'}
