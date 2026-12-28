@@ -35,6 +35,9 @@ content out itself, as text.
 - Your own fonts (.ttf, .otf, .ttc) for the body and code, and fallback fonts for characters they lack, such as other
   scripts and symbols. TrueType fonts are cut down to the glyphs used, so a 23 MB CJK font adds tens of kilobytes.
   Text in embedded fonts copies and searches as the original characters.
+- Formulas made with KaTeX or MathJax, and MathML, as a line of text with superscripts and subscripts. Fractions, roots and
+  matrices are written on one line, `(a + b)/2`, with a warning.
+- Footnote numbers that go to their note, table captions, and collapsible sections, opened.
 - Links to `http(s)`, `mailto`, `tel` and `ftp` URLs are clickable. Relative links are clickable when you pass
   `baseUrl`. Script and data URLs never are.
 - Tagged PDF: a structure tree of headings, paragraphs, lists (with their numbering), quotes, code, figures with

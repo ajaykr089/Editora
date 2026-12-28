@@ -483,5 +483,5 @@ export async function writePdfDoc(doc: Doc, report: Report, options: PdfOptions 
     report.warn(`Text in ${Array.from(fonts.needsShaping).join(', ')} needs shaping: its letters may not join or combine correctly. ${options.fonts?.shaper ? 'The font has no rules for them; pass one that does' : 'Pass the harfbuzzjs package as fonts.shaper'}`);
   }
   if (options.pause) await options.pause();
-  return { data: file.build(catalog, info), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
+  return { data: await file.build(catalog, info, compress ? deflate : undefined), pageCount: pageRefs.length, pdfua, unreadable: { missing: Array.from(fonts.missing), unshaped: Array.from(fonts.needsShaping), reversed: [] } };
 }
