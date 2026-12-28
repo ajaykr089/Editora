@@ -10,6 +10,9 @@ import { Appearance } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BRANDS, useSettings } from '@/data/settings';
 
+/** On iOS 26 a swipe to the right anywhere on a page goes back. Where people drag things, only one from the edge does. */
+const DRAGS = { fullScreenGestureEnabled: false };
+
 export default function RootLayout() {
   // Excel files that were shared the last time.
   useEffect(clearSharedFiles, []);
@@ -22,9 +25,9 @@ export default function RootLayout() {
           <Stack.Screen name="job/[id]/report" options={{ title: 'Report' }} />
           <Stack.Screen name="job/[id]/chat" options={{ title: 'Office' }} />
           <Stack.Screen name="job/[id]/sign" options={{ title: 'Read and sign' }} />
-          <Stack.Screen name="office/plan" options={{ title: 'Plan' }} />
-          <Stack.Screen name="office/costs" options={{ title: 'Parts and hours' }} />
-          <Stack.Screen name="office/approval" options={{ title: 'After a report' }} />
+          <Stack.Screen name="office/plan" options={{ title: 'Plan', ...DRAGS }} />
+          <Stack.Screen name="office/costs" options={{ title: 'Parts and hours', ...DRAGS }} />
+          <Stack.Screen name="office/approval" options={{ title: 'After a report', ...DRAGS }} />
           <Stack.Screen name="looks" options={{ title: 'All packages' }} />
         </Stack>
       </Look>
