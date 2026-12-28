@@ -201,6 +201,17 @@ test('checkbox, switch, radio buttons and segments', async () => {
   assert.equal(find('tab', 'Two').getAttribute('aria-selected'), 'true');
 });
 
+test('the knob of a switch that is on gets its color after it is drawn: iOS 26 forgets an earlier one', async () => {
+  const drawn = [];
+  const { Switch } = native;
+  native.Switch = (props) => (drawn.push(props.thumbColor), Switch(props));
+  await show(h(ui.UIProvider, { mode: 'light', theme: { colors: { primary: '#ffc53d' } } }, h(ui.Switch, { label: 'Sync', checked: true, onChange() {} })));
+  native.Switch = Switch;
+  const { onSolid } = ui.createTheme('light', { colors: { primary: '#ffc53d' } }).tones.primary;
+  assert.equal(drawn[0], '#ffffff');
+  assert.equal(drawn.at(-1), onSolid);
+});
+
 test('select: search without accents, choose, and close', async () => {
   const log = [];
   const options = ['Åland', 'Brasil', 'Côte d’Ivoire', 'Danmark', 'España', 'France', 'Ghana', 'Haïti', 'India', 'Japan', 'Kenya'].map((label) => ({ value: label.slice(0, 2), label }));

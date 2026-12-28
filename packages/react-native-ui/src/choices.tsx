@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Switch as NativeSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from './context';
 import { Field, type FieldProps } from './Field';
@@ -89,13 +89,16 @@ export function Checkbox({ checked, indeterminate, onChange, ...row }: CheckboxP
 /** The switch of the system, with a label beside it. */
 export function Switch({ checked, onChange, ...row }: ToggleProps) {
   const { colors, tones: { primary } } = useTheme();
+  // iOS 26 forgets a color of the knob that is there from the start: a white knob on a yellow switch could not be seen.
+  const [isDrawn, setDrawn] = useState(false);
+  useEffect(() => setDrawn(true), []);
   return (
     <ChoiceRow {...row} role="switch" checked={checked} onPress={() => onChange(!checked)}>
       {() => (
         <>
           <Words {...row} />
           <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <NativeSwitch value={checked} disabled={row.disabled} trackColor={{ false: colors.fieldBorder, true: primary.solid }} thumbColor={checked ? primary.onSolid : '#ffffff'} ios_backgroundColor={colors.fieldBorder} />
+            <NativeSwitch value={checked} disabled={row.disabled} trackColor={{ false: colors.fieldBorder, true: primary.solid }} thumbColor={checked && isDrawn ? primary.onSolid : '#ffffff'} ios_backgroundColor={colors.fieldBorder} />
           </View>
         </>
       )}
