@@ -218,6 +218,38 @@ const theme = useTheme();
 <ThemeProvider value={toNavigationTheme(theme)}>
 ```
 
+### With the other Editora packages
+
+`useEditoraProps()` gives your colors, dark mode, corners and fonts to the other packages. Spread what a component needs:
+
+```tsx
+import { useEditoraProps } from '@editora/react-native-ui';
+import { useEditora, EditoraToolbar, EditoraView } from '@editora/react-native';
+import { Composer } from '@editora/react-native-composer';
+
+const looks = useEditoraProps();
+const editor = useEditora({ ...looks.editor, initialHTML });
+
+<EditoraView editor={editor} />
+<EditoraToolbar editor={editor} />
+<Composer {...looks.composer} onSend={send} />
+```
+
+| Name | For |
+|---|---|
+| `editor` | the options of `useEditora`. The bars follow |
+| `viewer`, `markdown` | `EditoraContent`, `EditoraContentList`, `Markdown`, `MarkdownList` |
+| `composer` | `Composer` |
+| `aiReview` | `AIReviewPanel` |
+| `charts` | `ChartProvider`, or one chart. The background is that of a `Card`; elsewhere, give the chart its own |
+| `dataGrid` | `DataGrid` |
+| `documentPreview` | `DocumentPreview` |
+| `signature` | `SignaturePad`, `SignatureField`, `Signature` |
+| `workflow` | every component of the workflow package |
+| `icons` | `IconProvider` |
+
+`toEditoraProps(theme)` does the same for a theme from `createTheme`. The UI kit does not load the other packages, and they work without it.
+
 ## Examples
 
 ### Root layout with Expo Router

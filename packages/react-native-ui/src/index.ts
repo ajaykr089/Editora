@@ -1,5 +1,6 @@
 export { UIProvider, useTheme, type Insets, type UILabels, type UIProviderProps } from './context';
 export { createTheme, toNavigationTheme, type Mode, type Theme, type ThemeColors, type ThemeFonts, type ThemeOptions, type Tone, type ToneColors } from './theme';
+export { toEditoraProps, useEditoraProps } from './match';
 export { Text, Heading, type HeadingProps, type TextProps } from './Text';
 export { Button, IconButton, type ButtonProps, type ButtonSize, type ButtonVariant, type IconButtonProps } from './Button';
 export { TextField, type FieldProps, type TextFieldProps } from './Field';
