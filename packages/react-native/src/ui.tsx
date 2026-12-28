@@ -1,5 +1,5 @@
 /** What the bars and the comments are made of. */
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EditorController } from './controller';
 import { ICONS } from './icons.generated';
@@ -24,12 +24,13 @@ const DARK: BarColors = { background: '#27272a', border: '#3f3f46', text: '#fafa
 
 export interface BarProps {
   editor: EditorController;
-  /** Replaces some of the colours of the theme in use. */
+  /** Replaces some of the colors of the theme in use, and of `barColors`. */
   colors?: Partial<BarColors>;
 }
 
 export function useColors({ editor, colors }: BarProps): BarColors {
-  return { ...(useEditorTheme(editor) === 'dark' ? DARK : LIGHT), ...colors };
+  const own = useSyncExternalStore(editor.subscribe, editor.getBarColors, editor.getBarColors);
+  return { ...(useEditorTheme(editor) === 'dark' ? DARK : LIGHT), ...own, ...colors };
 }
 
 export function Button({

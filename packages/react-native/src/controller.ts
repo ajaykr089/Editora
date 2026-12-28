@@ -28,6 +28,7 @@ import {
   type ToPage,
   type VideoValue,
 } from './protocol';
+import type { BarColors } from './ui';
 
 /** The part of a WebView the controller drives. */
 export interface PageHandle {
@@ -132,6 +133,15 @@ export class EditorController {
   getState = (): EditorState => this.state;
   getHeight = (): number => this.height;
   getTheme = (): 'light' | 'dark' => this.config.theme;
+  private barColors: Partial<BarColors> | undefined;
+  getBarColors = (): Partial<BarColors> | undefined => this.barColors;
+
+  /** Colors for every bar of this editor. */
+  setBarColors(colors: Partial<BarColors> | undefined): void {
+    if (JSON.stringify(colors) === JSON.stringify(this.barColors)) return;
+    this.barColors = colors;
+    this.notify();
+  }
 
   /** Runs a command on the current selection, which a tap on a native button does not lose. */
   run(name: 'setLink', value: LinkValue): void;
