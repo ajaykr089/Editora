@@ -25,14 +25,8 @@ export const searchIndex: SearchEntry[] = [
       href: item.href,
       group: "Pages" as const,
       hint: item.hint,
+      keywords: item.keywords,
     })),
-  {
-    label: "React Native",
-    href: "/react-native/",
-    group: "Pages",
-    hint: "Rich text editor and viewer, AI review, PDF and Word, a UI kit and icons for iOS and Android",
-    keywords: "expo ios android mobile app viewer html webview",
-  },
 
   {
     label: "Installation",

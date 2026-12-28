@@ -25,6 +25,8 @@ export type NavItem = {
   external?: boolean;
   /** Shown in search results under the label. */
   hint?: string;
+  /** More words the search finds this page by. */
+  keywords?: string;
 };
 
 export const mainNav: NavItem[] = [
@@ -47,6 +49,12 @@ export const mainNav: NavItem[] = [
     label: "Markdown",
     href: "/markdown/",
     hint: "WYSIWYG Markdown editor with live preview and .md export",
+  },
+  {
+    label: "React Native",
+    href: "/react-native/",
+    hint: "Rich text editor and viewer, chat, charts, PDF and Word, a UI kit and icons for iOS and Android",
+    keywords: "expo ios android mobile app viewer html webview",
   },
   { label: "Themes", href: "/themes/", hint: "Build a theme and copy the CSS" },
   {
