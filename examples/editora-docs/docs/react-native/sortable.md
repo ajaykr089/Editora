@@ -165,8 +165,8 @@ export function Board({ start }: { start: SortableColumn<Card>[] }) {
   return (
     <SortableBoard
       columns={columns}
-      keyExtractor={(card: Card) => card.id}
-      getLabel={(card: Card) => card.title}
+      keyExtractor={(card) => card.id}
+      getLabel={(card) => card.title}
       onChange={(next) => setColumns(next)}
       renderItem={({ item }) => <Text style={{ padding: 12, backgroundColor: 'white' }}>{item.title}</Text>}
       onColumnMove={(next) => setColumns(next)}
