@@ -112,7 +112,7 @@ export class EditorController {
   /** What was asked for before the page was ready, in order. */
   private queue: ToPage[] = [];
   private listeners = new Set<() => void>();
-  private replies = new Map<number, { resolve: (html: string) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  private replies = new Map<number, { resolve: (value: string | boolean) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private nextId = 1;
   private config: PageConfig;
   /** What the page was started with: what changed since has to follow once it is ready. */
@@ -300,19 +300,35 @@ export class EditorController {
 
   /** The current HTML, with nothing still waiting to be reported. An empty document is ''. */
   getHTML(): Promise<string> {
+    return this.ask((id) => ({ type: 'getHTML', id }));
+  }
+
+  /**
+   * Puts other text in the same document, such as what an AI made of it. It is one step for Undo, `onChange` is called,
+   * the comments stay, and it works in a shared document too.
+   *
+   * Give `from`, the text it was made from, and nothing is lost that was written since: when the document is not that
+   * text any more, it stays as it is, and this gives `false`. So it does while a photo is uploaded, and where the user
+   * may not write.
+   */
+  replaceHTML(html: string, { from }: { from?: string } = {}): Promise<boolean> {
+    return this.ask((id) => ({ type: 'replaceHTML', id, html, from }));
+  }
+
+  private ask<T extends string | boolean>(question: (id: number) => ToPage): Promise<T> {
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       const timer = setTimeout(() => {
         this.replies.delete(id);
         reject(new Error('The editor did not answer in time.'));
       }, REPLY_TIMEOUT);
-      this.replies.set(id, { resolve, reject, timer });
-      this.send({ type: 'getHTML', id });
+      this.replies.set(id, { resolve: resolve as (value: string | boolean) => void, reject, timer });
+      this.send(question(id));
     });
   }
 
   /**
-   * Loads another document. Undo does not go back to the one before, and `onChange` is not called: what was typed there
+   * Loads another document. For other text in the same one, use `replaceHTML`. Undo does not go back to the one before, and `onChange` is not called: what was typed there
    * in the last moment is not reported any more, so ask `getHTML()` first. The comments go with the document: give those
    * of this one, or it has none. A shared document is the server's: for another one, change the `room`.
    */
@@ -385,7 +401,7 @@ export class EditorController {
       reject(new Error('The editor was closed.'));
     });
     this.replies.clear();
-    this.queue = this.queue.filter((message) => message.type !== 'getHTML');
+    this.queue = this.queue.filter((message) => message.type !== 'getHTML' && message.type !== 'replaceHTML');
   }
 
   /** @internal */
@@ -424,12 +440,13 @@ export class EditorController {
         this.height = message.height;
         this.notify();
         break;
-      case 'html': {
+      case 'html':
+      case 'replaced': {
         const reply = this.replies.get(message.id);
         if (!reply) break;
         clearTimeout(reply.timer);
         this.replies.delete(message.id);
-        reply.resolve(message.html);
+        reply.resolve(message.type === 'html' ? message.html : message.done);
         break;
       }
       case 'comments':

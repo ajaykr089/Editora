@@ -471,6 +471,8 @@ export type ToPage =
   | { type: 'init'; config: PageConfig }
   | { type: 'command'; name: EditorCommand; value?: CommandValue }
   | { type: 'setHTML'; html: string; document: number }
+  /** The same document with other text, as a step for Undo. Not when it is no longer the one in `from`. */
+  | { type: 'replaceHTML'; id: number; html: string; from?: string }
   | { type: 'getHTML'; id: number }
   | { type: 'addImages'; images: NewImage[] }
   | { type: 'imageProgress'; id: string; progress: number }
@@ -513,6 +515,7 @@ export type FromPage =
   | { type: 'state'; state: EditorState }
   | { type: 'change'; html: string; document: number }
   | { type: 'html'; id: number; html: string }
+  | { type: 'replaced'; id: number; done: boolean }
   | { type: 'height'; height: number }
   | { type: 'link'; url: string }
   | { type: 'mention'; id: string; text: string }

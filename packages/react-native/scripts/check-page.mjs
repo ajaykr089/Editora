@@ -193,6 +193,37 @@ const checks = {
     assert.deepEqual(await said(), ['Fertig', 'Offen']);
     return e;
   },
+  async 'puts other text in the document as one step for Undo'(b) {
+    const start = `<p>The boler was drity.</p>${figure()}<p>We cleand it.</p>`;
+    const better = `<h2>Boiler</h2><p>The boiler was dirty.</p>${figure()}<p>We cleaned it.</p>`;
+    const e = await open(b, { html: start, trackChanges: { enabled: true, author: 'Ana' } });
+    let id = 100;
+    const replace = async (html, from) => {
+      await e.send({ type: 'replaceHTML', id: ++id, html, from });
+      return (await e.messages('replaced')).find((m) => m.id === id).done;
+    };
+    const from = await e.html();
+    await e.page.evaluate(() => (window.picture = document.querySelector('.editora-content img')));
+    assert.equal(await replace(better, '<p>What it was before</p>'), false);
+    assert.equal(await e.html(), from);
+    assert.equal(await replace(better, from), true);
+    assert.equal(plain(await e.html()), plain(better));
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'change' && m.html.includes('The boiler was dirty')));
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(from));
+    await e.run('redo');
+    assert.equal(plain(await e.html()), plain(better));
+    // Only what is different is new, and nothing in it can run.
+    await replace(`${better}<p onclick="x()">And <script>x()</script>more</p>`);
+    assert.equal(plain(await e.html()), plain(`${better}<p>And more</p>`));
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(better));
+    await replace('');
+    assert.equal(await e.html(), '');
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(better));
+    return e;
+  },
   async 'comments on the selected text, as one step for Undo'(b) {
     const e = await open(b);
     await tell(e, []);
