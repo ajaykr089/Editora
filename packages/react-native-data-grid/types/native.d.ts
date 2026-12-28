@@ -62,3 +62,6 @@ declare module 'expo-clipboard' {
   export function getStringAsync(): Promise<string>;
   export function setStringAsync(text: string): Promise<boolean>;
 }
+
+declare const __DEV__: boolean;
+declare const console: { warn(text: string): void };

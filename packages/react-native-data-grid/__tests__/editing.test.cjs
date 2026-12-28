@@ -50,6 +50,23 @@ const press = (node, x, time = 0) => inOwnTime(async (pass) => {
 });
 const named = (label) => [...document.querySelectorAll('press')].find((node) => node.textContent === label || node.props.accessibilityLabel === label);
 
+test('says while developing that editable columns need onChange', async () => {
+  const { warn } = console;
+  const words = [];
+  console.warn = (text) => words.push(text);
+  global.__DEV__ = true;
+  try {
+    await open();
+    assert.deepEqual(words, []);
+    await render(h(DataGrid, { key: 'other', columns, rows: start }));
+    assert.equal(words.length, 1);
+    assert.match(words[0], /onChange/);
+  } finally {
+    delete global.__DEV__;
+    console.warn = warn;
+  }
+});
+
 test('a tap selects the cell under the finger, a second one opens it', async () => {
   await open();
   await press(rowNode(1), 150);

@@ -208,9 +208,17 @@ interface Target {
 }
 type Row$ = any;
 
+let hasWarned = false;
+
 export function useCells<Row>(given: Given<Row>): CellsState {
   const { options, columns, count, keyAt, remote, view } = given;
-  const editable = !!options.onChange && columns.some(({ source }) => source.editable);
+  const wants = columns.some(({ source }) => source.editable);
+  const editable = !!options.onChange && wants;
+  useEffect(() => {
+    if (typeof __DEV__ === 'undefined' || !__DEV__ || hasWarned || editable || !wants) return;
+    hasWarned = true;
+    console.warn('The data grid has editable columns, but no onChange that saves what is written, so its cells cannot be changed.');
+  }, [editable, wants]);
   const on = options.cellSelection ?? editable;
   const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState<(Editing & { key?: RowKey }) | null>(null);
