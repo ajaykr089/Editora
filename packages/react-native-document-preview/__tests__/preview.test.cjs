@@ -126,6 +126,7 @@ test('a PDF file goes to the page in parts, and its pages, contents and links wo
   assert.deepEqual(last('outline'), { type: 'outline', index: 1 });
   assert.equal(button('Part2'), undefined);
   await press('Page 4 of 8');
+  assert.equal(fields['Go to page'].keyboardAppearance, 'light');
   await type('Go to page', '99');
   await act(async () => fields['Go to page'].onSubmitEditing({ nativeEvent: { text: '99' } }));
   assert.equal(last('go'), undefined);
