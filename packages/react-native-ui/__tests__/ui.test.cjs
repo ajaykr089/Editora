@@ -201,6 +201,18 @@ test('checkbox, switch, radio buttons and segments', async () => {
   assert.equal(find('tab', 'Two').getAttribute('aria-selected'), 'true');
 });
 
+test('a part of a segmented control is as wide as its word in bold, and says it once', async () => {
+  const options = [{ value: 'a', label: 'Red' }, { value: 'b', label: 'Orange' }];
+  await show(h(ui.UIProvider, null, h(ui.SegmentedControl, { label: 'Color', options, value: 'a', onChange() {} })));
+  const part = find('tab', 'Orange');
+  assert.equal(part.getAttribute('aria-label'), 'Orange');
+  assert.equal(part.children.length, 2);
+  // `flex: 1` would make all equally wide, however long their words are.
+  const look = JSON.parse(part.dataset.look);
+  assert.equal(look.flex, undefined);
+  assert.equal(look.flexGrow, 1);
+});
+
 test('the knob of a switch that is on gets its color once it is on the screen: iOS 26 forgets an earlier one', async () => {
   const drawn = [];
   const { Switch } = native;
