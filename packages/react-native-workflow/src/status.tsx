@@ -1,10 +1,9 @@
 import { ActivityIndicator, View } from 'react-native';
 import type { WorkflowRunStatus } from './run';
 import { Text } from './text';
-import type { WorkflowTheme } from './theme';
+import { statusColor, type WorkflowTheme } from './theme';
 
-export const statusColor = (status: WorkflowRunStatus, theme: WorkflowTheme): string =>
-  status === 'success' ? theme.success : status === 'error' ? theme.danger : status === 'warning' || status === 'waiting' ? theme.warning : status === 'running' ? theme.accent : theme.muted;
+export { statusColor };
 
 /** How a step went, as a sign: its form tells it too, not only its color. Drawn with views, so it needs no icons. */
 type SignProps = { status: WorkflowRunStatus; theme: WorkflowTheme; size?: number };

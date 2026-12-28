@@ -1,4 +1,4 @@
-import { bounds, CARD, middle, routeEdge, tidyLayout, type Point, type Rect, type Size } from './geometry';
+import { bounds, CARD, middle, routeEdge, tidyLayout, union, type Point, type Rect, type Size } from './geometry';
 import { fill, LABELS, type WorkflowLabels } from './labels';
 import type { SelectField } from './fields';
 import type { WorkflowEdge, WorkflowFieldOption, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
@@ -52,6 +52,86 @@ export const isCondition = (node: WorkflowNode, { types }: Rules): boolean => ty
 export function branchesOnError(node: WorkflowNode, { types, errorHandling }: Rules): boolean {
   const type = types.get(node.type);
   return node.onError?.then === 'branch' && type?.kind !== 'trigger' && type?.kind !== 'condition' && (type?.errorHandling ?? errorHandling);
+}
+
+// Groups.
+
+/** The frame of a group reaches so far around its steps, and further above them, for its title. */
+const PAD = 16;
+export const HEAD = 40;
+export interface GroupOf {
+  note: WorkflowNote;
+  /** Those that exist and are in no group before it. */
+  steps: string[];
+}
+/** The groups of a workflow. A note whose steps are all gone is a note like others. */
+export function groupsOf({ notes = [], nodes }: WorkflowGraph): Map<string, GroupOf> {
+  const found = new Map<string, GroupOf>();
+  if (!notes.some(({ steps }) => Array.isArray(steps))) return found;
+  const free = ids(nodes);
+  for (const note of notes) {
+    const steps = Array.isArray(note.steps) ? note.steps.filter((id) => free.delete(id)) : [];
+    if (steps.length) found.set(note.id, { note, steps });
+  }
+  return found;
+}
+/** The frame around these steps. */
+export function frameOf(steps: readonly Rect[]): Rect {
+  const { x, y, width, height } = union(steps);
+  return { x: x - PAD, y: y - HEAD, width: width + 2 * PAD, height: height + HEAD + PAD };
+}
+/** A folded group is a card at the corner of its steps. */
+export const foldedOf = (steps: readonly Rect[], { size }: Rules): Rect => {
+  const { x, y } = union(steps);
+  return { x, y, width: Math.max(size.width, CARD.width), height: Math.max(size.height, CARD.height) };
+};
+/** Notes where the groups are, for the web builder. */
+export function fitGroups(graph: WorkflowGraph, rules: Rules): WorkflowGraph {
+  const groups = groupsOf(graph);
+  if (!groups.size) return graph;
+  const rects = new Map(graph.nodes.map((node) => [node.id, rectOf(node, rules)]));
+  let isSame = true;
+  const notes = graph.notes!.map((note) => {
+    const group = groups.get(note.id);
+    if (!group) return note;
+    const { x, y, width, height } = frameOf(group.steps.map((id) => rects.get(id)!));
+    if (note.x === x && note.y === y && note.width === width && note.height === height) return note;
+    isSame = false;
+    return { ...note, x, y, width, height };
+  });
+  return isSame ? graph : { ...graph, notes };
+}
+/** Takes steps out of their groups. A group without steps goes, but no note that is none. */
+function ungrouped(notes: WorkflowNote[] | undefined, which: ReadonlySet<string>): WorkflowNote[] | undefined {
+  if (!notes?.some(({ steps }) => Array.isArray(steps) && steps.some((id) => which.has(id)))) return notes;
+  return notes.flatMap((note) => {
+    if (!Array.isArray(note.steps) || !note.steps.some((id) => which.has(id))) return [note];
+    const steps = note.steps.filter((id) => !which.has(id));
+    return steps.length ? [{ ...note, steps }] : [];
+  });
+}
+/** Puts a frame around steps. They leave the groups they were in. */
+export function group(graph: WorkflowGraph, which: readonly string[], text: string, rules: Rules): Made | null {
+  const chosen = new Set(which);
+  const steps = graph.nodes.filter(({ id }) => chosen.has(id)).map(({ id }) => id);
+  if (!steps.length) return null;
+  const id = newId('group', ids(graph.notes));
+  const notes = ungrouped(graph.notes, chosen) ?? [];
+  return { graph: fitGroups({ ...graph, notes: [...notes, { id, x: 0, y: 0, text, steps }] }, rules), id };
+}
+/** Steps leave their groups, and stay where they are. */
+export function leaveGroup(graph: WorkflowGraph, which: readonly string[], rules: Rules): WorkflowGraph {
+  const notes = ungrouped(graph.notes, new Set(which));
+  return notes === graph.notes ? graph : fitGroups({ ...graph, notes }, rules);
+}
+/** A new step is in the group of those it was put to. */
+function joined(made: Made | null, ...beside: string[]): Made | null {
+  if (!made) return null;
+  for (const [id, { steps }] of groupsOf(made.graph)) {
+    if (!beside.every((one) => steps.includes(one))) continue;
+    return { ...made, graph: { ...made.graph, notes: made.graph.notes!.map((note) => (note.id === id ? { ...note, steps: [...note.steps!, made.id] } : note)) } };
+  }
+  return made;
 }
 
 /** Makes sure that what came from elsewhere can be shown: broken lines go, missing ids and places are filled in. All else stays. */
@@ -138,7 +218,7 @@ export function addStep(graph: WorkflowGraph, type: string, place: Place, rules:
     if (out.length === 1 && !isCondition(after, rules)) return addToLine(graph, type, out[0].id, rules);
     const rect = rectOf(after, rules);
     const at = free(graph, { x: rect.x + (rect.width - size.width) / 2, y: rect.y + rect.height + GAP.y }, { x: size.width + GAP.x, y: 0 }, rules);
-    return withLine(graph, newStep(graph, type, at, rules), after.id, rules);
+    return joined(withLine(graph, newStep(graph, type, at, rules), after.id, rules), after.id);
   }
   const at = { x: place.at.x - size.width / 2, y: place.at.y - size.height / 2 };
   // A line that was let go of ends at the top of the new step, where the finger was.
@@ -186,7 +266,7 @@ function addToLine(graph: WorkflowGraph, type: string, line: string, rules: Rule
   const edges = graph.edges.map((one) => (one === edge ? { ...one, to: node.id } : one));
   const next = { ...graph, nodes: [...nodes, node], edges };
   const second: WorkflowEdge = { id: newId('line', ids(edges)), from: node.id, to: to.id, ...answers(next, node, rules) };
-  return { graph: { ...next, edges: [...edges, second] }, id: node.id };
+  return joined({ graph: { ...next, edges: [...edges, second] }, id: node.id }, from.id, to.id);
 }
 /** A step and all that lines lead to from it. */
 function reachable({ edges }: WorkflowGraph, ...starts: string[]): Set<string> {
@@ -210,7 +290,8 @@ export function remove(graph: WorkflowGraph, { kind, ids: gone }: WorkflowSelect
   const stays = ({ id }: { id: string }) => !isGone.has(id);
   if (kind === 'note') return { ...graph, notes: graph.notes?.filter(stays) };
   if (kind === 'line') return { ...graph, edges: graph.edges.filter(stays) };
-  const next = { ...graph, nodes: graph.nodes.filter(stays), edges: graph.edges.filter(({ from, to }) => !isGone.has(from) && !isGone.has(to)) };
+  const notes = ungrouped(graph.notes, isGone);
+  const next = { ...graph, ...(notes && { notes }), nodes: graph.nodes.filter(stays), edges: graph.edges.filter(({ from, to }) => !isGone.has(from) && !isGone.has(to)) };
   if (gone.length > 1) return next;
   // A step taken out of a chain: its neighbors are joined, so the workflow does not break.
   const into = graph.edges.filter(({ to }) => isGone.has(to));
@@ -255,19 +336,22 @@ export function tidy(graph: WorkflowGraph, rules: Rules): WorkflowGraph {
 
 const CLIP = 'editora-workflow';
 /** Steps and the lines between them as text. The web builder takes it, and the other way round. */
-export function copy({ nodes, edges }: WorkflowGraph, which: readonly string[]): string | null {
+export function copy(graph: WorkflowGraph, which: readonly string[]): string | null {
+  const { nodes, edges } = graph;
   const keep = new Set(which);
   const steps = nodes.filter(({ id }) => keep.has(id));
   if (!steps.length) return null;
-  return JSON.stringify({ [CLIP]: 1, nodes: steps, edges: edges.filter(({ from, to }) => keep.has(from) && keep.has(to)) });
+  // A group goes along when all of it does.
+  const groups = [...groupsOf(graph).values()].filter((one) => one.steps.every((id) => keep.has(id))).map(({ note }) => note);
+  return JSON.stringify({ [CLIP]: 1, nodes: steps, edges: edges.filter(({ from, to }) => keep.has(from) && keep.has(to)), ...(groups.length && { notes: groups }) });
 }
 /** Whether a text is copied steps. */
-export function readCopy(text: string | null | undefined): Pick<WorkflowGraph, 'nodes' | 'edges'> | null {
+export function readCopy(text: string | null | undefined): Pick<WorkflowGraph, 'nodes' | 'edges' | 'notes'> | null {
   try {
     const data = JSON.parse(text ?? '');
     if (!data || typeof data !== 'object' || !(CLIP in data)) return null;
-    const { nodes, edges } = readWorkflow(data);
-    return nodes.length ? { nodes, edges } : null;
+    const { nodes, edges, notes } = readWorkflow(data);
+    return nodes.length ? { nodes, edges, notes } : null;
   } catch {
     return null;
   }
@@ -292,7 +376,14 @@ export function paste(graph: WorkflowGraph, text: string, to: { by: number } | {
     lines.add(id);
     return { ...edge, id, from: names.get(edge.from)!, to: names.get(edge.to)! };
   });
-  return { graph: { ...graph, nodes: [...graph.nodes, ...nodes], edges: [...graph.edges, ...edges] }, ids: nodes.map(({ id }) => id) };
+  const known = ids(graph.notes);
+  const groups = [...groupsOf({ ...data, nodes: steps }).values()].map(({ note, steps: own }) => {
+    const id = newId('group', known);
+    known.add(id);
+    return { ...note, id, steps: own.map((one) => names.get(one)!) };
+  });
+  const next = { ...graph, nodes: [...graph.nodes, ...nodes], edges: [...graph.edges, ...edges], ...(groups.length && { notes: [...(graph.notes ?? []), ...groups] }) };
+  return { graph: fitGroups(next, rules), ids: nodes.map(({ id }) => id) };
 }
 
 export function setDisabled(graph: WorkflowGraph, which: readonly string[], isDisabled: boolean): WorkflowGraph {

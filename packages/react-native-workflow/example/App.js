@@ -1,12 +1,12 @@
 // An editor for the steps an article goes through, and runs of it on the phone. Runs in Expo Go:
 // `npx expo install react-native-svg react-native-safe-area-context @react-native-async-storage/async-storage`, `npm install @editora/workflow`.
-import { useEffect, useState } from 'react';
-import { Pressable, StatusBar, Text, useColorScheme, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StatusBar, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as runner from '@editora/workflow/runner';
 import { createWorkflowRuns, useWorkflowRuns, WorkflowEditor, WorkflowRunView } from '@editora/react-native-workflow';
-import { renderWorkflowIcon } from '@editora/react-native-workflow/svg';
+import { renderWorkflowCurve, renderWorkflowIcon, WorkflowPicture } from '@editora/react-native-workflow/svg';
 
 /** A setting of your own: the days of the week as buttons. */
 function Days({ value = [], setValue, readOnly, theme }) {
@@ -82,7 +82,11 @@ const START = {
     { id: 'e7', from: 'approve', to: 'back', label: 'Changes' },
     { id: 'e6', from: 'publish', to: 'mail', dashed: true },
   ],
-  notes: [{ id: 'n1', x: 340, y: 40, text: 'Ask the team which score is good enough.' }],
+  notes: [
+    { id: 'n1', x: 340, y: 40, text: 'Ask the team which score is good enough.' },
+    // A group: a note with steps. Its place comes from them.
+    { id: 'g1', x: 24, y: 124, text: 'Checks', tone: 'purple', steps: ['check', 'good'] },
+  ],
 };
 
 // Outside of the component: a run goes on when its screen is closed.
@@ -110,11 +114,31 @@ const RUNS = createWorkflowRuns({
   },
 });
 
+/** The workflow as a picture, and the PNG made of it. In your app, save or share that. */
+function Picture({ graph, onClose, insets }) {
+  const picture = useRef(null);
+  const [png, setPng] = useState(null);
+  const { width } = useWindowDimensions();
+  const text = { fontSize: 16, padding: 16, minHeight: 48, color: '#2457d6' };
+  return (
+    <Modal animationType="slide" onRequestClose={onClose}>
+      <ScrollView style={{ backgroundColor: '#fff' }} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <Text accessibilityRole="button" onPress={onClose} style={text}>Close</Text>
+        <WorkflowPicture ref={picture} accessibilityLabel="The way of an article" graph={graph} stepTypes={STEPS} curves width={Math.min(width, 600)} />
+        <Text accessibilityRole="button" onPress={() => picture.current.toPng(1600).then(setPng, (error) => console.warn(String(error)))} style={text}>Make a PNG</Text>
+        {png ? <Image accessibilityLabel="The PNG" source={{ uri: `data:image/png;base64,${png}` }} style={{ width: Math.min(width, 600), height: 400 }} resizeMode="contain" /> : null}
+      </ScrollView>
+    </Modal>
+  );
+}
+
 function Editor() {
   const [workflow, setWorkflow] = useState(START);
-  const { top, ...insets } = useSafeAreaInsets();
+  const safe = useSafeAreaInsets();
+  const { top, ...insets } = safe;
   const isDark = useColorScheme() === 'dark';
   const [isRun, setRun] = useState(false);
+  const [isPicture, setPicture] = useState(false);
   const { start, show, isReady, runs, viewProps } = useWorkflowRuns(RUNS, { graph: workflow });
   // A run from before the app was closed may still wait for an answer.
   useEffect(() => {
@@ -126,9 +150,11 @@ function Editor() {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       {/* Hidden and not taken away, so that Undo still works after a run. */}
       <View style={isRun ? { display: 'none' } : { flex: 1 }}>
-        <WorkflowEditor value={workflow} onChange={setWorkflow} stepTypes={STEPS} renderIcon={renderWorkflowIcon} insets={insets} onRun={() => { start(workflow); setRun(true); }} />
+        <Text accessibilityRole="button" onPress={() => setPicture(true)} style={{ padding: 12, minHeight: 44, textAlign: 'center', color: isDark ? '#86a9ff' : '#2457d6' }}>Picture</Text>
+        <WorkflowEditor value={workflow} onChange={setWorkflow} stepTypes={STEPS} renderIcon={renderWorkflowIcon} renderCurve={renderWorkflowCurve} insets={insets} onRun={() => { start(workflow); setRun(true); }} />
       </View>
-      {isRun ? <WorkflowRunView {...viewProps} stepTypes={STEPS} renderIcon={renderWorkflowIcon} insets={insets} onEdit={() => setRun(false)} /> : null}
+      {isRun ? <WorkflowRunView {...viewProps} stepTypes={STEPS} renderIcon={renderWorkflowIcon} renderCurve={renderWorkflowCurve} insets={insets} onEdit={() => setRun(false)} /> : null}
+      {isPicture ? <Picture graph={workflow} insets={safe} onClose={() => setPicture(false)} /> : null}
     </View>
   );
 }

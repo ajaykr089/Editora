@@ -43,7 +43,7 @@ export const Minimap = memo(function Minimap({ engine, values, size, theme }: { 
     const [across, down] = [SIZE.width / fit, SIZE.height / fit];
     return [{ x: x + (width - across) / 2, y: y + (height - down) / 2, width: across, height: down }, fit] as const;
   }, [content]);
-  const steps = useMemo(() => boxes(engine.props.graph.nodes.map(({ id }) => engine.state(id)!).map((state) => ({ rect: state, color: state.look.run ? statusColor(state.look.run.status, theme) : theme.tones[state.look.tone] ?? theme.tones.gray })), area, scale), [engine, area, scale, theme, painted]);
+  const steps = useMemo(() => boxes(engine.boxes().map(({ rect, status, tone }) => ({ rect, color: status ? statusColor(status, theme) : theme.tones[tone] ?? theme.tones.gray })), area, scale), [engine, area, scale, theme, painted]);
   const frame = useMemo(() => {
     const along = (value: Animated.Value, length: number, from: number) =>
       Animated.add(Animated.multiply(Animated.divide(Animated.subtract(length / 2, value), values.zoom), scale), -from * scale - (length * scale) / 2);

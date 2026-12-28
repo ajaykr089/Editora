@@ -41,7 +41,8 @@ declare module 'react-native' {
   export const Dimensions: { get(name: 'window'): { width: number; height: number; fontScale: number }; addEventListener(name: 'change', run: () => void): { remove(): void } };
   export const KeyboardAvoidingView: Native;
   export const Modal: Native;
-  export const Platform: { OS: string };
+  export const Platform: { OS: string; isPad?: boolean };
+  export const PixelRatio: { get(): number };
   export const Pressable: Native;
   export const ScrollView: Native;
   export const StatusBar: { currentHeight?: number };
@@ -54,5 +55,7 @@ declare module 'react-native' {
 
 declare module 'react-native-svg' {
   import type { ComponentType } from 'react';
-  export const SvgXml: ComponentType<{ xml: string; width: number; height: number }>;
+  export const Svg: ComponentType<any>;
+  export const Path: ComponentType<any>;
+  export const SvgXml: ComponentType<{ xml: string; width?: number; height?: number; override?: object }>;
 }

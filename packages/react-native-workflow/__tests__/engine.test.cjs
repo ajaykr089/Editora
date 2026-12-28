@@ -291,7 +291,7 @@ const large = (count) => ({ nodes: Array.from({ length: count }, (_, at) => card
 test('at 100% what is drawn depends on the screen, not on the workflow', () => {
   const [some, many] = [300, 2000].map((count) => {
     const { engine, home } = setup(large(count));
-    engine.drawn = { notes: new Map(), nodes: new Map(), edges: new Map() }; // As if it had been opened here.
+    engine.drawn = { groups: new Map(), notes: new Map(), nodes: new Map(), edges: new Map() }; // As if it had been opened here.
     home({ x: -900, y: -900, zoom: 1 });
     return [engine.drawn.nodes.size, engine.drawn.edges.size];
   });
@@ -336,7 +336,7 @@ test('what was drawn a moment ago is not taken away and drawn again', () => {
 
 test('fewer steps come at once when frames take long', () => {
   const { engine, tick, frames } = setup(large(300));
-  engine.drawn = { notes: new Map(), nodes: new Map(), edges: new Map() };
+  engine.drawn = { groups: new Map(), notes: new Map(), nodes: new Map(), edges: new Map() };
   engine.view = { x: 0, y: 0, zoom: 0.1 };
   engine.fill(true);
   const came = [];
@@ -352,7 +352,7 @@ test('fewer steps come at once when frames take long', () => {
 test('cards with text come fewer at a time than small ones', () => {
   for (const [zoom, most] of [[0.1, 24], [0.52, 8]]) {
     const { engine, tick, frames } = setup(large(300));
-    engine.drawn = { notes: new Map(), nodes: new Map(), edges: new Map() };
+    engine.drawn = { groups: new Map(), notes: new Map(), nodes: new Map(), edges: new Map() };
     engine.view = { x: 0, y: 0, zoom };
     engine.fill(true);
     let before = engine.drawn.nodes.size;

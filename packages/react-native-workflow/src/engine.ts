@@ -1,6 +1,6 @@
-import { away, bounds, edgePull, fitted, fromRoute, grow, holds, keepNear, middle, overlap, routeEdge, routeErrorEdge, seen, toCanvas, union, zoomAround, type Point, type Rect, type Size, type Viewport } from './geometry';
-import { branchesOnError, connect, move, noteRect, rectOf, remove, titleOf, type Rules } from './model';
-import { isSameStep, isTaken, lineOf, lookOf, stepOf, type WorkflowRunLook } from './run';
+import { along, away, bounds, curveOf, edgePull, fitted, fromRoute, grow, holds, keepNear, middle, overlap, routeEdge, routeErrorEdge, seen, toCanvas, union, zoomAround, type Curve, type Point, type Rect, type Size, type Viewport } from './geometry';
+import { branchesOnError, connect, fitGroups, foldedOf, frameOf, groupsOf, HEAD, move, noteRect, rectOf, remove, titleOf, type GroupOf, type Rules } from './model';
+import { isSameStep, isTaken, lineOf, lookOf, stepOf, type WorkflowRunLook, type WorkflowRunStatus } from './run';
 import type { WorkflowChange, WorkflowDetail, WorkflowEdge, WorkflowGraph, WorkflowIcon, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowRun, WorkflowSelection, WorkflowTone } from './types';
 
 /** Moves the canvas on the screen. The real one hands it to the native side, which goes on when JavaScript is busy. */
@@ -30,6 +30,12 @@ export interface EngineProps {
   run?: WorkflowRun | null;
   /** The steps of the run that wait for an answer. */
   waiting?: readonly string[];
+  /** Lines are round, not made of right angles. */
+  isCurved?: boolean;
+  /** A step goes with the first pull, without being held or selected before. */
+  isQuick?: boolean;
+  /** Cards are drawn from right to left. */
+  isMirrored?: boolean;
   onSelect?: (selection: WorkflowSelection | null) => void;
   /** What is selected was tapped again. */
   onOpen?: (selection: WorkflowSelection) => void;
@@ -48,6 +54,8 @@ export interface WorkflowDrop {
 }
 export interface Finger extends Point {
   id: string | number;
+  /** A pencil: as exact as a mouse, so it takes a step at once. */
+  isPen?: boolean;
 }
 /** What a step looks like, wherever it is. The same object while it is moved. */
 export interface Look {
@@ -76,9 +84,25 @@ export interface NoteState extends Rect {
   isSelected: boolean;
   isHeld: boolean;
 }
+/** A group: a frame around its steps, or a card in their place. */
+export interface GroupState extends Rect {
+  note: WorkflowNote;
+  steps: readonly string[];
+  isFolded: boolean;
+  isSelected: boolean;
+  isHeld: boolean;
+  /** Of a folded one, how the run went in it; the worst of it counts. */
+  status: WorkflowRunStatus | null;
+  /** Whether a step in a folded one has a problem. */
+  problem: 'error' | 'warning' | null;
+}
 export interface LineState {
   edge: WorkflowEdge;
   route: Point[];
+  /** With it, `route` is points on it. */
+  curve: Curve | null;
+  /** It follows something that is under the finger. */
+  isMoving: boolean;
   isSelected: boolean;
   /** Whether the run went along it; `null` when no run is shown. */
   isTaken: boolean | null;
@@ -88,8 +112,12 @@ export interface Draft {
   isAllowed: boolean;
   isError: boolean;
 }
-type Kind = 'notes' | 'nodes' | 'edges';
-const KINDS: readonly Kind[] = ['notes', 'nodes', 'edges'];
+type Kind = 'groups' | 'notes' | 'nodes' | 'edges';
+const KINDS: readonly Kind[] = ['groups', 'notes', 'nodes', 'edges'];
+/** What tells most about a folded group comes first. */
+const WORST: readonly WorkflowRunStatus[] = ['error', 'waiting', 'running', 'warning', 'success', 'pending', 'skipped'];
+/** The button that folds a group, from the side of its card or frame. */
+const FOLD = 44;
 const NONE: readonly WorkflowIssue[] = [];
 
 /** A finger that moves less than this has not moved. */
@@ -183,6 +211,12 @@ export class Engine {
   /** The lines of each step. */
   private lines = new Map<string, WorkflowEdge[]>();
   private notes = new Map<string, WorkflowNote>();
+  groups = new Map<string, GroupOf>();
+  /** The group of each step that is in one. */
+  private groupOf = new Map<string, string>();
+  /** Where nothing can be changed, folding is only for whoever looks. */
+  private folds = new Map<string, boolean>();
+  private groupStates = new Map<string, GroupState>();
   private issues = new Map<string, WorkflowIssue[]>();
   private picked: Record<WorkflowSelection['kind'], ReadonlySet<string>> = { step: new Set(), line: new Set(), note: new Set() };
   private states = new Map<string, NodeState>();
@@ -260,14 +294,95 @@ export class Engine {
     this.noteStates.set(id, state);
     return state;
   }
+  isFolded(id: string): boolean {
+    return (this.props.readOnly ? this.folds.get(id) : undefined) ?? !!this.groups.get(id)?.note.folded;
+  }
+  /** The folded group a step is in. */
+  private foldOf(id: string): string | null {
+    const group = this.groupOf.get(id);
+    return group !== undefined && this.isFolded(group) ? group : null;
+  }
+  groupState(id: string): GroupState | null {
+    const known = this.groupStates.get(id);
+    if (known) return known;
+    const group = this.groups.get(id);
+    if (!group) return null;
+    const { note, steps } = group;
+    const isFolded = this.isFolded(id);
+    const states = steps.map((step) => this.state(step)!);
+    const has = (test: (look: Look) => boolean) => isFolded && states.some(({ look }) => test(look));
+    const state: GroupState = {
+      note, steps, isFolded,
+      ...(isFolded ? foldedOf(states, this.props.rules) : frameOf(states)),
+      isSelected: this.picked.note.has(id),
+      isHeld: steps.every((step) => this.isHeld('step', step)),
+      status: WORST.find((status) => has(({ run }) => run?.status === status)) ?? null,
+      problem: has(({ issues }) => issues.some(({ severity }) => severity !== 'warning')) ? 'error' : has(({ issues }) => issues.length > 0) ? 'warning' : null,
+    };
+    this.groupStates.set(id, state);
+    return state;
+  }
+  /** What stands for a step on the canvas: itself, or the folded group it is in. */
+  private place(id: string): Rect | null {
+    const fold = this.foldOf(id);
+    return fold === null ? this.state(id) : this.groupState(fold);
+  }
+  /** A step, or the folded group in its place. */
+  viewOf(id: string): string {
+    return this.foldOf(id) ?? id;
+  }
+  /** All steps that are not hidden, and the folded groups. */
+  boxes(): { rect: Rect; status: WorkflowRunStatus | null; tone: WorkflowTone }[] {
+    const steps = [...this.nodes.keys()].filter((id) => this.foldOf(id) === null).map((id) => this.state(id)!).map((state) => ({ rect: state, status: state.look.run?.status ?? null, tone: state.look.tone }));
+    const groups = [...this.groups.keys()].filter((id) => this.isFolded(id)).map((id) => this.groupState(id)!).map((state) => ({ rect: state, status: state.status, tone: state.note.tone ?? 'gray' }));
+    return [...steps, ...groups];
+  }
+  /** Whether it is on the canvas, and not in a folded group. */
+  private isShown(kind: Kind, id: string): boolean {
+    if (kind === 'nodes') return this.nodes.has(id) && this.foldOf(id) === null;
+    if (kind === 'edges') return !!this.lineState(id);
+    return kind === 'groups' ? this.groups.has(id) : this.notes.has(id) && !this.groups.has(id);
+  }
+  /** Shows what is in a group, or hides it. */
+  toggle(id: string): void {
+    const isFolded = !this.isFolded(id);
+    if (this.props.readOnly) {
+      this.folds.set(id, isFolded);
+      this.refold([id]);
+      return;
+    }
+    const { graph } = this.props;
+    const notes = graph.notes?.map((note) => {
+      if (note.id !== id) return note;
+      const { folded: _, ...rest } = note;
+      return isFolded ? { ...rest, folded: true } : rest;
+    });
+    this.change({ ...graph, notes }, { kind: 'update', ids: [id] });
+  }
+  /** Another set of steps is shown. */
+  private refold(ids: readonly string[]): void {
+    if (!ids.length) return;
+    this.regrouped(ids.map((id) => [id, this.groups.get(id)?.steps ?? []]));
+    this.extent = null;
+    this.fill(true);
+    this.tell('content');
+  }
+  private regrouped(groups: readonly (readonly [string, readonly string[]])[]): void {
+    groups.forEach(([id]) => this.groupStates.delete(id));
+    this.touched(groups.flatMap(([, steps]) => steps));
+    this.touchedNotes(groups.map(([id]) => id));
+  }
   lineState(id: string): LineState | null {
     const known = this.lineStates.get(id);
     if (known) return known;
     const edge = this.edges.get(id);
-    const from = edge && this.state(edge.from);
-    const to = edge && this.state(edge.to);
-    if (!from || !to) return null;
-    const state: LineState = { edge, route: (edge.onError ? routeErrorEdge : routeEdge)(from, to), isSelected: this.picked.line.has(id), isTaken: this.shown.run ? isTaken(this.shown.run, edge) : null };
+    const from = edge && this.place(edge.from);
+    const to = edge && this.place(edge.to);
+    // Within a folded group there is nothing to see.
+    if (!from || !to || from === to) return null;
+    const corners = (edge.onError ? routeErrorEdge : routeEdge)(from, to);
+    const curve = this.props.isCurved ? curveOf(corners) : null;
+    const state: LineState = { edge, route: curve ? along(curve) : corners, curve, isMoving: this.isHeld('step', edge.from) || this.isHeld('step', edge.to), isSelected: this.picked.line.has(id), isTaken: this.shown.run ? isTaken(this.shown.run, edge) : null };
     this.lineStates.set(id, state);
     return state;
   }
@@ -291,18 +406,28 @@ export class Engine {
   private touched(ids: Iterable<string>, isPlaced = true): void {
     const all = [...ids];
     const edges = new Set<string>();
+    const groups = new Set<string>();
+    const lines = (id: string) => this.lines.get(id)?.forEach((edge) => edges.add(edge.id));
     for (const id of all) {
       this.states.delete(id);
-      if (isPlaced) for (const edge of this.lines.get(id) ?? []) edges.add(edge.id);
+      const group = this.groupOf.get(id);
+      if (group !== undefined) groups.add(group);
+      if (isPlaced) lines(id);
     }
+    // A folded group is one place for all of its lines.
+    if (isPlaced) groups.forEach((id) => this.isFolded(id) && this.groups.get(id)!.steps.forEach(lines));
+    groups.forEach((id) => this.groupStates.delete(id));
     edges.forEach((id) => this.lineStates.delete(id));
     all.forEach((id) => this.tell(`node:${id}`));
+    groups.forEach((id) => this.tell(`group:${id}`));
     edges.forEach((id) => this.tell(`edge:${id}`));
   }
   private touchedNotes(ids: Iterable<string>): void {
     for (const id of ids) {
       this.noteStates.delete(id);
+      this.groupStates.delete(id);
       this.tell(`note:${id}`);
+      this.tell(`group:${id}`);
     }
   }
   private touchedHeld({ kind, ids }: { kind: 'step' | 'note'; ids: ReadonlySet<string> }): void {
@@ -312,7 +437,10 @@ export class Engine {
 
   // The data.
 
-  private index({ nodes, edges, notes = [] }: WorkflowGraph): void {
+  private index(graph: WorkflowGraph): void {
+    const { nodes, edges, notes = [] } = graph;
+    this.groups = groupsOf(graph);
+    this.groupOf = new Map([...this.groups].flatMap(([id, { steps }]) => steps.map((step) => [step, id] as const)));
     this.notes = new Map(notes.map((note) => [note.id, note]));
     this.nodes = new Map(nodes.map((node) => [node.id, node]));
     this.edges = new Map(edges.filter(({ from, to }) => this.nodes.has(from) && this.nodes.has(to)).map((edge) => [edge.id, edge]));
@@ -354,7 +482,7 @@ export class Engine {
     const { rules, issues, selection, graph } = props;
     const isRuled = before.rules !== rules;
     const isNew = before.graph !== graph;
-    const old = { nodes: this.nodes, edges: this.edges, notes: this.notes };
+    const old = { nodes: this.nodes, edges: this.edges, notes: this.notes, groups: this.groups };
     if (isNew) this.index(graph);
     if (before.selection !== selection) {
       const was = this.picked;
@@ -374,9 +502,18 @@ export class Engine {
       this.touched(changed, false);
     }
     if (before.run !== props.run || before.waiting !== props.waiting) this.news();
+    if (before.isCurved !== props.isCurved) {
+      this.lineStates.clear();
+      this.edges.forEach((_, id) => this.tell(`edge:${id}`));
+    }
+    if (before.readOnly !== props.readOnly && this.folds.size) {
+      this.refold([...this.folds.keys()]);
+      if (!props.readOnly) this.folds.clear();
+    }
     if (isRuled) {
       this.looks.clear();
       this.states.clear();
+      this.groupStates.clear();
       this.lineStates.clear();
       this.extent = null;
       this.touched(this.nodes.keys());
@@ -420,8 +557,21 @@ export class Engine {
     this.painted += 1;
     this.tell('paint');
   }
-  private compare(old: { nodes: Map<string, WorkflowNode>; edges: Map<string, WorkflowEdge>; notes: Map<string, WorkflowNote> }): void {
+  private compare(old: { nodes: Map<string, WorkflowNode>; edges: Map<string, WorkflowEdge>; notes: Map<string, WorkflowNote>; groups: Map<string, GroupOf> }): void {
     const { rules } = this.props;
+    // First what is shown of the steps, or something would be worked out from half of it.
+    const regrouped = [...new Set([...old.groups.keys(), ...this.groups.keys()])].filter((id) => {
+      const [a, b] = [old.groups.get(id), this.groups.get(id)];
+      return !a || !b || !a.note.folded !== !b.note.folded || a.steps.length !== b.steps.length || a.steps.some((step, at) => step !== b.steps[at]);
+    });
+    if (regrouped.length) {
+      const moved = regrouped.map((id) => [id, [...(old.groups.get(id)?.steps ?? []), ...(this.groups.get(id)?.steps ?? [])]] as const);
+      moved.forEach(([, steps]) => steps.forEach((id) => {
+        this.states.delete(id);
+        this.looks.delete(id);
+      }));
+      this.regrouped(moved);
+    }
     const changed: string[] = [];
     for (const id of new Set([...old.nodes.keys(), ...this.nodes.keys()])) {
       if (old.nodes.get(id) === this.nodes.get(id)) continue;
@@ -452,15 +602,24 @@ export class Engine {
     if (!mine || (hit && [hit.node ?? hit.port].some((id) => id && !this.nodes.has(id))) || (hit?.note && !this.notes.has(hit.note))) this.cancel();
   }
   get content(): Rect {
-    return (this.extent ??= union([...Array.from(this.nodes.values(), (node) => rectOf(node, this.props.rules)), ...Array.from(this.notes.values(), noteRect)]));
+    if (this.extent) return this.extent;
+    const { rules } = this.props;
+    const rects = new Map(Array.from(this.nodes, ([id, node]) => [id, rectOf(node, rules)]));
+    const groups = Array.from(this.groups, ([id, { steps }]) => {
+      const own = steps.map((step) => rects.get(step)!);
+      if (!this.isFolded(id)) return frameOf(own);
+      steps.forEach((step) => rects.delete(step));
+      return foldedOf(own, rules);
+    });
+    return (this.extent = union([...rects.values(), ...groups, ...[...this.notes.values()].filter(({ id }) => !this.groups.has(id)).map(noteRect)]));
   }
 
   // What is drawn.
 
   /** The steps, lines and notes that are drawn. New objects when they change. */
-  drawn: Record<Kind, ReadonlyMap<string, WorkflowDetail>> = { notes: new Map(), nodes: new Map(), edges: new Map() };
+  drawn: Record<Kind, ReadonlyMap<string, WorkflowDetail>> = { groups: new Map(), notes: new Map(), nodes: new Map(), edges: new Map() };
   /** The same, as it is put into views. */
-  blocks: Record<Kind, readonly Block[]> = { notes: [], nodes: [], edges: [] };
+  blocks: Record<Kind, readonly Block[]> = { groups: [], notes: [], nodes: [], edges: [] };
   private wanted = this.drawn;
   private area: Rect | null = null;
   private level: WorkflowDetail = 'full';
@@ -483,17 +642,23 @@ export class Engine {
     const later: string[] = [];
     // What can be seen comes first.
     this.nodes.forEach((_, id) => {
+      if (this.foldOf(id) !== null) return;
       const state = this.state(id)!;
       if (overlap(state, now)) nodes.set(id, level);
       else if (overlap(state, area)) later.push(id);
     });
     later.forEach((id) => nodes.set(id, level));
-    if (this.held?.kind === 'step') this.held.ids.forEach((id) => overlap(this.state(id)!, area) && nodes.set(id, level));
+    if (this.held?.kind === 'step') this.held.ids.forEach((id) => this.foldOf(id) === null && overlap(this.state(id)!, area) && nodes.set(id, level));
     const edges = new Map<string, WorkflowDetail>();
-    this.edges.forEach((_, id) => overlap(bounds(this.route(id)!), area) && edges.set(id, level));
+    this.edges.forEach((_, id) => {
+      const route = this.route(id);
+      if (route && overlap(bounds(route), area)) edges.set(id, level);
+    });
+    const groups = new Map<string, WorkflowDetail>();
+    this.groups.forEach((_, id) => overlap(this.groupState(id)!, area) && groups.set(id, level));
     const notes = new Map<string, WorkflowDetail>();
-    this.notes.forEach((_, id) => overlap(this.noteState(id)!, area) && notes.set(id, level));
-    this.wanted = { notes, nodes, edges };
+    this.notes.forEach((_, id) => !this.groups.has(id) && overlap(this.noteState(id)!, area) && notes.set(id, level));
+    this.wanted = { groups, notes, nodes, edges };
     if (!this.stopFill) this.step();
   }
   private step = (): void => {
@@ -504,7 +669,7 @@ export class Engine {
     if (took < 250) this.batch = took > 28 ? Math.max(FEW, this.batch >> 1) : Math.min(BATCH, this.batch + 2);
     this.filledAt = now;
     const { batch, drawn, wanted } = this;
-    const next = { notes: new Map(drawn.notes), nodes: new Map(drawn.nodes), edges: new Map(drawn.edges) };
+    const next = { groups: new Map(drawn.groups), notes: new Map(drawn.notes), nodes: new Map(drawn.nodes), edges: new Map(drawn.edges) };
     let changes = 0;
     const add = (kind: Kind, most: number) => {
       let left = most;
@@ -518,22 +683,22 @@ export class Engine {
       return Math.max(0, left);
     };
     // Lines are cheaper than steps.
-    add('edges', batch / 2 + add('notes', add('nodes', batch)));
+    add('edges', batch / 2 + add('notes', add('groups', add('nodes', batch))));
     // What is gone from the data goes at once; what is only out of sight, when nothing else is to be done.
     let removed = 0;
     for (const kind of KINDS) {
       let left = changes || this.gesture || this.isGliding ? 0 : Math.min(batch * 2, drawn[kind].size - wanted[kind].size - SPARE);
       drawn[kind].forEach((_, id) => {
         if (wanted[kind].has(id)) return;
-        if (this[kind].has(id) && left-- <= 0) return;
+        if (this.isShown(kind, id) && left-- <= 0) return;
         next[kind].delete(id);
         removed += 1;
       });
     }
     if (!changes && !removed) return;
     this.drawn = next;
-    const { notes, nodes, edges } = this.blocks;
-    this.blocks = { notes: regroup(notes, next.notes), nodes: regroup(nodes, next.nodes), edges: regroup(edges, next.edges) };
+    const { groups, notes, nodes, edges } = this.blocks;
+    this.blocks = { groups: regroup(groups, next.groups), notes: regroup(notes, next.notes), nodes: regroup(nodes, next.nodes), edges: regroup(edges, next.edges) };
     this.tell('drawn');
     this.stopFill = this.clock.frame(this.step);
   };
@@ -550,13 +715,27 @@ export class Engine {
     if (!size.width || !size.height) return;
     const isFirst = !this.size.width;
     if (size.width === this.size.width && size.height === this.size.height) return;
-    // What was in the middle stays there when the phone is turned.
-    const middle = { x: this.size.width / 2, y: this.size.height / 2 };
+    // Before somebody used it, bars that come later count too.
+    const isTurned = size.width !== this.size.width || !this.isUsed;
+    const meant: { center: Point; least?: number } = this.meant?.view === this.view ? this.meant : { center: this.center() };
     this.size = size;
-    if (isFirst) this.show(fitted(this.content, size, Math.max(this.props.minZoom, LOW + 0.1), 1));
-    else this.show(zoomAround(this.view, this.view.zoom, middle, { x: size.width / 2, y: size.height / 2 }));
+    const { zoom } = this.view;
+    if (isFirst || (meant.least !== undefined && isTurned)) {
+      const least = meant.least ?? Math.max(this.props.minZoom, LOW + 0.1);
+      this.show(fitted(this.content, size, least, 1));
+      // Only when all of it can be seen; of a large one, it is the middle that counts.
+      const { width, height } = this.content;
+      const isAll = width * this.view.zoom <= size.width && height * this.view.zoom <= size.height;
+      this.meant = { view: this.view, center: isFirst || isAll ? this.center() : meant.center, least: isAll || !isFirst ? least : undefined };
+    } else {
+      this.show({ zoom, x: size.width / 2 - meant.center.x * zoom, y: size.height / 2 - meant.center.y * zoom });
+      this.meant = { ...meant, view: this.view };
+    }
     this.fill(true);
   }
+  private isUsed = false;
+  /** What is to be seen when the phone is turned: this in the middle, or all of it, not smaller than `least`. Several sizes come while it turns, so it cannot be told from each of them. It counts as long as nothing else moved the view. */
+  private meant: { view: Viewport; center: Point; least?: number } | null = null;
   private show(view: Viewport): void {
     this.view = keepNear(view, this.content, this.size);
     this.driver.set(this.view);
@@ -568,7 +747,7 @@ export class Engine {
     this.view = view;
     this.fill();
   }
-  glideTo(view: Viewport, duration = 300, easing = (part: number) => 1 - (1 - part) ** 3): void {
+  glideTo(view: Viewport, duration = 300, easing = (part: number) => 1 - (1 - part) ** 3): Viewport {
     const to = keepNear(view, this.content, this.size);
     this.isGliding = true;
     this.driver.glide(to, duration, easing, () => {
@@ -577,18 +756,22 @@ export class Engine {
       this.view = to;
       this.rest();
     });
+    return to;
   }
   limit(zoom: number): number {
     return Math.max(this.props.minZoom, Math.min(this.props.maxZoom, zoom));
   }
   fit(): void {
-    this.glideTo(fitted(this.content, this.size, this.props.minZoom, 1));
+    const least = this.props.minZoom;
+    const view = this.glideTo(fitted(this.content, this.size, least, 1));
+    const { x, y, width, height } = this.content;
+    this.meant = { view, center: { x: x + width / 2, y: y + height / 2 }, least };
   }
   zoomTo(zoom: number): void {
     this.glideTo(zoomAround(this.view, this.limit(zoom), { x: this.size.width / 2, y: this.size.height / 2 }));
   }
   centerOn(id: string, zoom = this.view.zoom): void {
-    const state = this.state(id);
+    const state = this.place(id) ?? this.groupState(id);
     if (!state) return;
     const to = this.limit(zoom);
     this.glideTo({ zoom: to, x: this.size.width / 2 - (state.x + state.width / 2) * to, y: this.size.height / 2 - (state.y + state.height / 2) * to });
@@ -613,7 +796,7 @@ export class Engine {
   private wish: string | null = null;
   /** Shows a step when it cannot be seen well, also one that is only on its way here. */
   reveal(id: string): void {
-    const state = this.state(id);
+    const state = this.place(id);
     this.wish = state && this.size.width ? null : id;
     if (state && !this.wish && (this.view.zoom < LOW || !holds(grow(seen(this.view, this.size), -16 / this.view.zoom), state))) this.centerOn(id, Math.max(this.view.zoom, 0.75));
   }
@@ -637,6 +820,7 @@ export class Engine {
     let isError = false;
     let nearest = reach;
     this.nodes.forEach((_, id) => {
+      if (this.foldOf(id) !== null) return;
       const state = this.state(id)!;
       if (away(point, state) > reach) return;
       if (away(point, state) === 0 && (node === null || !picked.has(node))) node = id;
@@ -655,7 +839,18 @@ export class Engine {
     // Beside the port of one step may be the card of another.
     if (node && node !== port) port = null;
     let note: string | null = null;
-    if (!node && !port) this.notes.forEach((_, id) => away(point, this.noteState(id)!) === 0 && (note = id));
+    if (!node && !port) {
+      // A frame is behind all else; the smallest one is meant.
+      let least = Infinity;
+      this.groups.forEach((_, id) => {
+        const state = this.groupState(id)!;
+        const size = state.isFolded ? 0 : state.width * state.height;
+        if (away(point, state) > 0 || size > least) return;
+        least = size;
+        note = id;
+      });
+      if (least > 0) this.notes.forEach((_, id) => !this.groups.has(id) && away(point, this.noteState(id)!) === 0 && (note = id));
+    }
     return { node, port, isError: !!port && isError, note };
   }
   /** The line a tap there means. */
@@ -664,7 +859,9 @@ export class Engine {
     let nearest = LINE / this.view.zoom;
     let line: string | null = null;
     this.edges.forEach((_, id) => {
-      const { route, isSelected } = this.lineState(id)!;
+      const state = this.lineState(id);
+      if (!state) return;
+      const { route, isSelected } = state;
       const far = fromRoute(point, route) - (isSelected ? 0.01 : 0);
       if (far >= nearest) return;
       nearest = far;
@@ -676,12 +873,13 @@ export class Engine {
   plus(): { id: string; at: Point } | null {
     const [id] = this.picked.line;
     const line = id !== undefined && this.props.onAddToLine && !this.props.readOnly ? this.lineState(id) : null;
-    return line && { id, at: middle(line.route) };
+    return line && { id, at: line.curve ? line.route[line.route.length >> 1] : middle(line.route) };
   }
 
   // Fingers. Points are from the corner of the canvas on the screen.
 
   down(fingers: readonly Finger[], time: number): void {
+    this.isUsed = true;
     const { gesture } = this;
     if (gesture?.kind === 'move' || gesture?.kind === 'connect') return;
     if (this.isGliding) {
@@ -734,7 +932,9 @@ export class Engine {
     const had = this.picked[kind];
     const ids = had.has(id) ? had : new Set(kind === 'step' && this.props.isSelecting ? [...had, id] : [id]);
     this.gesture = { kind: 'move', id: finger.id, from: toCanvas(finger, this.view), at: finger };
-    this.held = { kind, ids, x: 0, y: 0 };
+    // A group is where its steps are.
+    const group = kind === 'note' ? this.groups.get(id) : undefined;
+    this.held = group ? { kind: 'step', ids: new Set(group.steps), x: 0, y: 0 } : { kind, ids, x: 0, y: 0 };
     this.touchedHeld(this.held);
     if (ids !== had) this.props.onSelect?.({ kind, ids: [...ids] });
   }
@@ -761,9 +961,9 @@ export class Engine {
       const isPicked = !!(hit.node && this.picked.step.has(hit.node)) || !!(hit.note && this.picked.note.has(hit.note));
       if (hit.port) {
         this.gesture = { kind: 'connect', id, node: hit.port, isError: hit.isError, at: finger };
-      } else if (isPicked && !this.props.readOnly) {
+      } else if ((isPicked || ((this.props.isQuick || finger.isPen) && (hit.node || (hit.note && this.isGrip(start, hit.note))))) && !this.props.readOnly) {
         this.lift();
-      } else if (this.props.isSelecting && !hit.node && !hit.note) {
+      } else if (this.props.isSelecting && !hit.node && (!hit.note || (this.groups.has(hit.note) && !this.isFolded(hit.note)))) {
         this.gesture = { kind: 'frame', id, from: toCanvas(start, this.view), at: finger, had: [...this.picked.step] };
       } else {
         // From where the finger is now, or the canvas would jump.
@@ -781,6 +981,11 @@ export class Engine {
     gesture.at = finger;
     this.carry();
     this.scroll();
+  }
+  /** Whether a pull there means the note or group, and not the canvas behind a frame. */
+  private isGrip(at: Point, id: string): boolean {
+    const state = this.groupState(id);
+    return !state || state.isFolded || toCanvas(at, this.view).y <= state.y + HEAD;
   }
   /** Brings what is held to where the finger is. */
   private carry(): void {
@@ -801,6 +1006,7 @@ export class Engine {
     let best: string | null = null;
     let nearest = CATCH / this.view.zoom;
     this.nodes.forEach((_, id) => {
+      if (this.foldOf(id) !== null) return;
       const far = away(point, this.state(id)!);
       if (id === from || far > nearest || (far === nearest && best)) return;
       nearest = far;
@@ -811,7 +1017,8 @@ export class Engine {
     this.target = target;
     if (before?.id !== target?.id) this.touched([before, target].flatMap((one) => (one ? [one.id] : [])), false);
     const end = target?.isAllowed ? this.state(target.id)! : { ...point, width: 0, height: 0 };
-    this.draft = { route: (isError ? routeErrorEdge : routeEdge)(source, end), isAllowed: !!target?.isAllowed, isError };
+    const corners = (isError ? routeErrorEdge : routeEdge)(source, end);
+    this.draft = { route: this.props.isCurved ? along(curveOf(corners)) : corners, isAllowed: !!target?.isAllowed, isError };
     this.tell('draft');
   }
   mayConnect(from: string, to: string): boolean {
@@ -872,7 +1079,7 @@ export class Engine {
       const { frame } = this;
       this.letGo();
       if (!frame) return;
-      const inside = [...this.nodes.keys()].filter((one) => overlap(this.state(one)!, frame));
+      const inside = [...this.nodes.keys()].filter((one) => this.foldOf(one) === null && overlap(this.state(one)!, frame));
       if (inside.length) this.props.onSelect?.({ kind: 'step', ids: [...new Set([...gesture.had, ...inside])] });
     } else {
       const { target } = this;
@@ -880,7 +1087,7 @@ export class Engine {
       this.letGo();
       if (target?.isAllowed) this.connect(gesture.node, target.id, gesture.isError);
       // Not when it was only pulled a little, nor beside a step it may not go to.
-      else if (!target && away(at, this.state(gesture.node)!) > 40 / this.view.zoom) this.props.onDropLine?.({ from: gesture.node, at, isError: gesture.isError });
+      else if (!target && away(at, this.state(gesture.node)!) > 40 / this.view.zoom && ![...this.groups.keys()].some((id) => this.isFolded(id) && away(at, this.groupState(id)!) === 0)) this.props.onDropLine?.({ from: gesture.node, at, isError: gesture.isError });
     }
   }
   private tap(at: Point, hit: Hit): void {
@@ -895,20 +1102,39 @@ export class Engine {
     const place = port && (hit.isError ? this.errorPort(port) : this.port(port));
     const onLine = !hit.node && place && away(toCanvas(at, this.view), { ...place, width: 0, height: 0 }) > DOT / this.view.zoom ? this.lineAt(at) : null;
     const step = hit.node ?? (onLine ? null : hit.port);
+    const group = !step && hit.note ? this.groupState(hit.note) : null;
+    if (group && this.level === 'full') {
+      const { x, y } = toCanvas(at, this.view);
+      const fromSide = this.props.isMirrored ? x - group.x : group.x + group.width - x;
+      if (fromSide <= FOLD && (group.isFolded || y <= group.y + HEAD)) {
+        this.toggle(group.note.id);
+        return;
+      }
+    }
     if (isSelecting) {
       const { step: picked } = this.picked;
+      if (group) onSelect?.({ kind: 'step', ids: [...new Set([...picked, ...group.steps])] });
       if (step) onSelect?.(picked.has(step) && picked.size === 1 ? null : { kind: 'step', ids: picked.has(step) ? [...picked].filter((id) => id !== step) : [...picked, step] });
       return;
     }
-    const line = step ? null : onLine ?? this.lineAt(at);
+    const line = step || group?.isFolded ? null : onLine ?? this.lineAt(at);
     const [kind, id] = step ? (['step', step] as const) : line ? (['line', line] as const) : (['note', hit.note] as const);
     if (!id) {
       if (this.props.selection) onSelect?.(null);
       return;
     }
     const next = { kind, ids: [id] };
-    if (this.picked[kind].has(id) && this.picked[kind].size === 1) onOpen?.(next);
-    else onSelect?.(next);
+    if (!this.picked[kind].has(id) || this.picked[kind].size > 1) onSelect?.(next);
+    else if (group && (group.isFolded || this.props.readOnly)) this.toggle(id);
+    else onOpen?.(next);
+  }
+  /** A wheel or a trackpad moved the canvas. */
+  wheel(x: number, y: number): void {
+    if (this.gesture || !this.size.width) return;
+    if (this.isGliding) this.driver.stop(() => {});
+    this.isGliding = false;
+    this.show({ ...this.view, x: this.view.x - x, y: this.view.y - y });
+    this.rest();
   }
   /** Something else took the finger: nothing has happened. */
   cancel(): void {
@@ -956,12 +1182,19 @@ export class Engine {
 
   // Changes.
 
-  private change(graph: WorkflowGraph, change: WorkflowChange): void {
+  private change(made: WorkflowGraph, change: WorkflowChange): void {
+    const graph = made === this.props.graph ? made : fitGroups(made, this.props.rules);
     if (graph !== this.props.graph) this.props.onChange?.(graph, change);
     // Also when the app did nothing with it: then what was held goes back.
     this.tell('sync');
   }
-  shiftBy(kind: 'step' | 'note', ids: string[], by: Point): void {
+  shiftBy(kind: 'step' | 'note', which: string[], by: Point): void {
+    const group = kind === 'note' ? this.groups.get(which[0]) : undefined;
+    if (group) {
+      this.shiftBy('step', group.steps, by);
+      return;
+    }
+    const ids = which;
     this.change(move(this.props.graph, kind, ids, by, this.props.rules), { kind: 'move', ids });
   }
   connect(from: string, to: string, isError = false): boolean {

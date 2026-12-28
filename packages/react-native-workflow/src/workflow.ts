@@ -4,7 +4,7 @@ import type { WorkflowCanvasProps, WorkflowCanvasRef } from './canvas';
 import { CARD, type Point, type Size } from './geometry';
 import { failing, Options, settingOf, valuesFor, type SelectField, type WorkflowKnownValue, type WorkflowOptions } from './fields';
 import { fill, LABELS, type WorkflowLabels } from './labels';
-import { addNote, addStep, connect, copy, findIssues, paste, readCopy, remove, rulesOf, setDisabled, tidy, titleOf, type Made, type Place, type Rules } from './model';
+import { addNote, addStep, connect, copy, findIssues, fitGroups, group, groupsOf, leaveGroup, paste, readCopy, remove, rulesOf, setDisabled, tidy, titleOf, type Made, type Place, type Rules } from './model';
 import { useSame } from './same';
 import { Store } from './store';
 import type { WorkflowChange, WorkflowEdge, WorkflowErrorHandling, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowNote, WorkflowSelection, WorkflowStepType, WorkflowValue } from './types';
@@ -74,6 +74,14 @@ export interface Workflow {
   duplicate(steps?: readonly string[]): void;
   setDisabled(isDisabled: boolean, steps?: readonly string[]): void;
   tidy(): void;
+  /** Puts a frame with a title around steps. Gives its id, which is that of a note. */
+  group(title?: string, steps?: readonly string[]): string | null;
+  /** Takes steps out of their groups; they stay where they are. To take a group away and keep its steps, remove its note. */
+  leaveGroup(steps?: readonly string[]): void;
+  /** Shows a group as one card, or all of it. */
+  setFolded(id: string, isFolded: boolean): void;
+  /** The group a step is in. */
+  groupOf(step: string): WorkflowNote | null;
   /** Copies steps for `paste`, also in another workflow of this app. Gives the text, for the clipboard of the phone. */
   copy(steps?: readonly string[]): string | null;
   /** Adds what was copied last, or a text from the clipboard. Says whether there was something in it. */
@@ -149,7 +157,8 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
       latest.current.onSelect?.(store.selection);
     };
     /** Changes the workflow and selects something else in it. */
-    const change = (next: WorkflowGraph, about: WorkflowChange, selection?: WorkflowSelection | null) => {
+    const change = (made: WorkflowGraph, about: WorkflowChange, selection?: WorkflowSelection | null) => {
+      const next = fitGroups(made, now.current);
       const before = store.selection;
       if (!isOff()) store.change(next, about);
       if (!isOff() && selection !== undefined) select(selection);
@@ -260,6 +269,22 @@ export function useWorkflow(options: UseWorkflowOptions = {}): Workflow {
       tidy: () => {
         change(tidy(store.graph, now.current), { kind: 'layout', ids: store.graph.nodes.map(({ id }) => id) });
       },
+      group: (title = '', which?: readonly string[]) => {
+        const made = isOff() ? null : group(store.graph, steps(which), title, now.current);
+        if (!made) return null;
+        change(made.graph, { kind: 'update', ids: [made.id] }, { kind: 'note', ids: [made.id] });
+        say(fill(now.current.labels.grouped, { count: groupsOf(made.graph).get(made.id)!.steps.length }));
+        return made.id;
+      },
+      leaveGroup: (which?: readonly string[]) => {
+        const ids = [...steps(which)];
+        const next = leaveGroup(store.graph, ids, now.current);
+        if (next !== store.graph) change(next, { kind: 'update', ids });
+      },
+      setFolded: (id: string, isFolded: boolean) => {
+        if (groupsOf(store.graph).has(id)) update('notes', id, { folded: isFolded || undefined });
+      },
+      groupOf: (step: string) => [...groupsOf(store.graph).values()].find((one) => one.steps.includes(step))?.note ?? null,
       copy: (which?: readonly string[]) => {
         const text = copy(store.graph, steps(which));
         if (text) {
