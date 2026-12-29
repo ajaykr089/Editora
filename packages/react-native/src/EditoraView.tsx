@@ -22,6 +22,7 @@ export interface EditoraViewProps {
 const COVER_HEIGHT = 320;
 // Loaded with the first editor: it is large, and an app would wait for it each time it starts.
 let source: { html: string } | undefined;
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const page = () => (source ??= { html: (require('./editorPage.generated') as typeof import('./editorPage.generated')).EDITOR_PAGE });
 // Every address goes to onShouldStartLoadWithRequest below. One missing from this list would open in the browser instead.
 const ORIGINS = ['*'];
