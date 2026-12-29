@@ -16,7 +16,7 @@ export const INHERITED = new Set([
   'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'paint-order', 'text-decoration',
   'text-align', 'line-height', 'white-space', 'color-interpolation-filters',
 ]);
-export const OWN = ['opacity', 'clip-path', 'display', 'stop-color', 'stop-opacity', 'filter', 'mask', 'transform', 'alignment-baseline', 'baseline-shift', 'overflow', 'mix-blend-mode', 'mask-type', 'flood-color', 'flood-opacity'];
+export const OWN = ['opacity', 'clip-path', 'display', 'stop-color', 'stop-opacity', 'filter', 'mask', 'transform', 'alignment-baseline', 'baseline-shift', 'overflow', 'mix-blend-mode', 'mask-type', 'flood-color', 'flood-opacity', 'lighting-color'];
 export const PROPERTIES = [...INHERITED, ...OWN];
 
 // ---- numbers, colours, transforms ---------------------------------------------------

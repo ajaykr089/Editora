@@ -287,15 +287,20 @@ against `baseUrl`). On a server that converts content from users, pass `loadImag
 ```js
 await writePdf(doc, {
   loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
-  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP... in Node
+  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // AVIF in Node
 });
 ```
 
 SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
 shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
-tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes. What only pixels can
-show (lighting and displacement filters, and HTML such as video or CSS grids inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
-those parts, with a warning. GIF, WebP, BMP and AVIF images always go that way. An image that cannot be loaded or read is written
+tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes, and so is the light
+that falls on it (paper and cloud textures). Displacement by noise (rough, hand-drawn or waving edges) keeps shapes and text.
+What only pixels can show (light on the drawing itself, displacement by another drawing, and HTML such as video or CSS grids
+inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
+image is drawn without those parts, with a warning.
+
+GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
+`rasterizeImage`. An image that cannot be loaded or read is written
 as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
 
 ## Formulas, footnotes and contents
@@ -368,7 +373,7 @@ npx @editora/pdf report.docx -o report.pdf --font-file Inter.ttf --bold-file Int
 The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or `--from`. Inputs other than `ast`
 need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`. Local images are read
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
-`--strict` exits with code 1 when anything was lost. `--stable --no-system-fonts` writes the same bytes on every computer. `--help` lists every option.
+`--strict` exits with code 1 when anything was lost. `--stable` writes the same bytes on every computer; it uses only the fonts you name. `--help` lists every option.
 
 ## Options
 
@@ -391,7 +396,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
 | `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: 'stable'` for the same bytes in all of them and in Node |
-| `compress` | `true` | `'stable'` uses a compressor of our own, which gives the same bytes in every browser and in Node, but takes longer. `false` writes readable content streams, for debugging |
+| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. AVIF images and SVG effects that only pixels can show then need your own `rasterizeImage`. `false` writes readable content streams, for debugging |
 
 ## See also
 

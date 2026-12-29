@@ -54,7 +54,8 @@ export interface PdfOptions extends ImageOptions {
   date?: Date;
   /**
    * Compress the file (default true). Each browser has its own compressor, so compressed files differ a little between
-   * them: `'stable'` uses one of our own, which gives the same bytes in every browser and in Node, and takes longer.
+   * them: `'stable'` uses one of our own, and leaves nothing else to the browser either. The same document and fonts then
+   * give the same bytes in every browser and in Node, and take longer. AVIF images need `rasterizeImage` with it.
    * `false` leaves the content streams readable, for debugging.
    */
   compress?: boolean | 'stable';
@@ -179,9 +180,9 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
   const images = new Map<string, PdfImage>();
   const problems = new Map<string, string>();
   const load = options.loadImage ?? defaultLoader(options.baseUrl);
-  /** The caller's own way first, then the browser's, which is fast but not the same in all of them. */
+  /** The caller's own way first, then the browser's, which is fast but not the same in all of them, so not for the same bytes. */
   const convert = async (bytes: Uint8Array, type: string | undefined) => {
-    if (!type || (!options.rasterizeImage && options.compress === 'stable' && isBitmap(type))) return undefined;
+    if (!type || (!options.rasterizeImage && options.compress === 'stable')) return undefined;
     return (options.rasterizeImage ?? canvasRasterize)(bytes, type).catch(() => undefined);
   };
   const inside = defaultLoader(undefined);

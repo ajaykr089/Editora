@@ -26,8 +26,8 @@ content out itself, as text.
   and line heights; quotes; code blocks that keep indentation and wrap
   long lines; horizontal rules; page breaks.
 - Images, as blocks or inside text, scaled down to fit. JPEGs go in as they are, turned the way their EXIF orientation
-  says (as browsers show phone photos); PNGs keep their transparency. In browsers, GIF, WebP, BMP and AVIF images
-  are drawn to a canvas first; elsewhere pass `rasterizeImage`.
+  says (as browsers show phone photos); PNG, GIF, WebP and BMP keep their transparency. AVIF images
+  are drawn to a canvas in browsers; elsewhere pass `rasterizeImage`.
 - SVG images as vectors, sharp at any size, with text that can be selected: shapes, paths, gradients, patterns, clipping,
   masks, shadows, blurs, blending, markers, `use`, CSS rules and HTML labels.
 - Tables with column widths taken from their content, merged cells, header rows repeated on every page the table
@@ -51,9 +51,10 @@ content out itself, as text.
 - Headers and footers with page numbers.
 - The same input gives the same bytes on every run, unless you pass `date`. Layout, text and tags are also the same in
   every browser and in Node, but browsers compress a little differently; pass `compress: 'stable'` when files made in
-  different places must match byte for byte (for signatures, caches or tests). It uses a compressor of our own (2.7 kB,
-  loaded only then), which packs as small as the usual one but takes two to five times as long. Pictures that only the
-  browser can read (WebP, GIF, AVIF, BMP) still depend on it.
+  different places must match byte for byte (for signatures, caches or tests). It uses a compressor of our own (2.8 kB,
+  loaded only then), which packs as small as the usual one but takes two to five times as long. Nothing else is left to
+  the browser then either: GIF, WebP and BMP pictures are read by this package, and what it cannot do itself (AVIF
+  pictures, a few SVG effects) needs your own `rasterizeImage`, or is left out with a warning.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
@@ -113,7 +114,7 @@ await writePdf(doc, {
 [Languages](#languages-which-fonts-to-supply) for an example.
 
 The command line looks for a suitable font on the computer by itself and says which it used; `--no-system-fonts` turns
-that off, for a file that must come out the same everywhere.
+that off, and so does `--stable`, for a file that must come out the same everywhere.
 
 - Each character uses the first font that has it: the body (or code) font, then the fallbacks in order, then the
   built-in fonts.
@@ -218,15 +219,20 @@ against `baseUrl`). On a server that converts content from users, pass `loadImag
 ```js
 await writePdf(doc, {
   loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
-  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // GIF, WebP... in Node
+  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // AVIF in Node
 });
 ```
 
 SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
 shadows, blurs, colour, noise and morphology filters, text on a path, pictures inside the drawing, and HTML labels, with their
-tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes. What only pixels can
-show (lighting and displacement filters, and HTML such as video or CSS grids inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, the image is drawn without
-those parts, with a warning.
+tables and form fields (as they look, not to fill in). Noise is a picture in the file, as it has no shapes, and so is the light
+that falls on it (paper and cloud textures). Displacement by noise (rough, hand-drawn or waving edges) keeps shapes and text.
+What only pixels can show (light on the drawing itself, displacement by another drawing, and HTML such as video or CSS grids
+inside an SVG) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
+image is drawn without those parts, with a warning.
+
+GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
+`rasterizeImage`.
 
 An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
 megapixels are refused rather than decoded.
@@ -329,7 +335,7 @@ The input format comes from the extension (`.md`, `.html`, `.json`, `.docx`) or 
 need `@editora/rich-text-convert` installed next to it, and `.docx` needs `@editora/docx`; the
 file's page size, margins, header and footer are used unless you pass your own. Local images are read
 relative to the input file, and only from inside its folder (or `--images <folder>`). Warnings go to stderr;
-`--strict` exits with code 1 when anything was lost. `--stable --no-system-fonts` writes the same bytes on every computer. `--help` lists every option.
+`--strict` exits with code 1 when anything was lost. `--stable` writes the same bytes on every computer; it uses only the fonts you name. `--help` lists every option.
 
 ## In a React Native app
 

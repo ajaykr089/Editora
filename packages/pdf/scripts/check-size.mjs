@@ -9,11 +9,14 @@ const budgets = {
   // Loaded only for documents that need them.
   'dist/math.js': 8_300,
   'dist/svg.js': 18_600,
-  'dist/svg-filter.js': 7_800,
+  'dist/svg-filter.js': 10_000,
   'dist/svg-html.js': 12_200,
   'dist/woff.js': 4_500,
   'dist/icc.js': 1_600,
   'dist/deflate.js': 3_000,
+  'dist/raster.js': 1_000,
+  'dist/bitmap.js': 2_400,
+  'dist/webp.js': 11_000,
   // Only for WOFF2 fonts, in browsers that cannot unpack them. Nearly all of it is the word list of the format.
   'dist/brotli.js': 57_000,
 };

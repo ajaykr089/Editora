@@ -76,6 +76,22 @@ export class FontResources {
     return mask.key;
   }
 
+  /** The same drawing, so many times over, as a transparency group or not. */
+  repeat(form: Form, times: number, group: boolean): Form {
+    const { box, content } = form as StoredForm;
+    return this.form(box, new Array<string>(times).fill(`q\n${content}\nQ`).join('\n'), group);
+  }
+
+  /** Whether no part of a form can be on top of another, as it has only one. */
+  single(form: Form): boolean {
+    return (form as StoredForm).content.match(/(?:^|\s)(?:[fFbBsS]\*?|T[jJ]|sh|Do)(?=\s|$)/g)?.length === 1;
+  }
+
+  /** Whether a form may have parts that are half transparent. */
+  translucent(form: Form): boolean {
+    return /\/\w+ (?:gs|Do|sh)\b/.test((form as StoredForm).content);
+  }
+
   /** Write the forms. They use the resources of the pages, so each may use the others. */
   async writeForms(file: PdfFile, resources: Ref, deflate?: Deflate): Promise<PdfDict> {
     const dict: PdfDict = {};
@@ -240,6 +256,18 @@ export class Canvas {
   /** The name of the graphics state that lets through what the form says. */
   mask(form: Form, by: MaskBy): string {
     return this.fonts.mask(form, by);
+  }
+
+  translucent(form: Form): boolean {
+    return this.fonts.translucent(form);
+  }
+
+  single(form: Form): boolean {
+    return this.fonts.single(form);
+  }
+
+  repeat(form: Form, times: number, group: boolean): Form {
+    return this.fonts.repeat(form, times, group);
   }
 
   /** The name of a graphics state (opacity, blending), written once for the file. */
