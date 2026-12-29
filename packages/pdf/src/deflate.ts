@@ -7,7 +7,7 @@
 const WINDOW = 32768;
 const MASK = WINDOW - 1;
 const LONGEST = 258;
-/** How many earlier places are tried, when to stop looking, and from which length on the next byte is not tried as well. */
+/** How many earlier places are tried (a quarter of them when there is a match already), when to stop looking, and from which length on the next byte is not tried as well. */
 const TRIES = 128;
 const LONG_ENOUGH = 128;
 const NO_NEED = 32;
@@ -262,8 +262,8 @@ export async function pack(source: Uint8Array, pause?: () => void | Promise<void
     let best = Math.max(3, least);
     let result = 0;
     let place = heads[hashOf(source, at)];
-    for (let tries = TRIES; place >= 0 && at - place <= WINDOW && tries > 0; tries -= 1) {
-      if (source[place + best] === source[at + best] && source[place] === source[at] && source[place + 1] === source[at + 1]) {
+    for (let tries = least ? TRIES / 4 : TRIES; place >= 0 && at - place <= WINDOW && tries > 0; tries -= 1) {
+      if (source[place + best] === source[at + best] && source[place + best - 1] === source[at + best - 1] && source[place] === source[at] && source[place + 1] === source[at + 1]) {
         let length = 2;
         while (length < most && source[place + length] === source[at + length]) length += 1;
         if (length > best) {
