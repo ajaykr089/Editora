@@ -50,10 +50,10 @@ export class EmbeddedFace implements FontFace {
   readonly base?: FontFace;
   readonly synthetic?: Synthetic;
   /** Glyphs are renumbered for the subset; whole fonts keep their numbers. */
-  private readonly whole: boolean;
+  readonly whole: boolean;
   /** Original glyph number to the number used in the PDF. */
   private ids = new Map<number, number>();
-  private order: number[] = [0];
+  readonly order: number[] = [0];
   /** PDF glyph number to the text it stands for. */
   private unicode = new Map<number, string>();
   private scale: number;

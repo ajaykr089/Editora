@@ -46,6 +46,11 @@ export interface PdfImage {
   orientation: number;
   /** Its colours are for print; PDF/A would need a profile for them. */
   cmyk?: boolean;
+  /** The file, and its pixels once a filter has asked for them. */
+  bytes?: Uint8Array;
+  pixels?: Raster;
+  /** The pictures inside a drawing. */
+  pictures?: PdfImage[];
   write(file: PdfFile, deflate?: Deflate): Promise<Ref>;
   /** Vector images: draw it on the page, instead of writing it as an image. */
   draw?(canvas: Canvas, x: number, top: number, width: number, height: number): void;
@@ -157,6 +162,7 @@ export async function readImage(bytes: Uint8Array, size?: { width?: number; heig
   const type = sniff(bytes);
   const image = type === 'image/jpeg' ? readJpeg(bytes) : type === 'image/png' ? await readPng(bytes) : isBitmap(type) ? await readBitmap(bytes, type, pause) : undefined;
   if (!image) throw new ImageError(`unsupported:${type ?? 'unknown'}`);
+  image.bytes = bytes;
   // Rasterized images say what size to show them at (CSS pixels), which may differ from their pixel size.
   if (size?.width && size.height) {
     image.width = size.width * 0.75;
@@ -168,21 +174,24 @@ export async function readImage(bytes: Uint8Array, size?: { width?: number; heig
 /** Formats that are read to their pixels. */
 export const isBitmap = (type: string | undefined): boolean => type === 'image/gif' || type === 'image/bmp' || type === 'image/webp';
 
-async function readBitmap(bytes: Uint8Array, type?: string, pause?: Pause): Promise<PdfImage> {
+export async function readBitmapPixels(bytes: Uint8Array, type?: string, pause?: Pause): Promise<Raster> {
   const room = (width: number, height: number) => {
     if (width * height > MAX_PIXELS) throw new ImageError('too-large');
   };
-  let raster: Raster;
   try {
-    if (type === 'image/webp') raster = await (await import('./webp.js')).readWebp(bytes, room, pause);
+    if (type === 'image/webp') return await (await import('./webp.js')).readWebp(bytes, room, pause);
     else {
       const { readBmp, readGif } = await import('./bitmap.js');
-      raster = (type === 'image/gif' ? readGif : readBmp)(bytes, room);
+      return (type === 'image/gif' ? readGif : readBmp)(bytes, room);
     }
   } catch (error) {
     // Reading past the end of a file that was cut short.
     throw error instanceof ImageError ? error : new ImageError('damaged');
   }
+}
+
+async function readBitmap(bytes: Uint8Array, type?: string, pause?: Pause): Promise<PdfImage> {
+  const raster = await readBitmapPixels(bytes, type, pause);
   const image = (await import('./raster.js')).rasterImage(raster);
   if (raster.exif) {
     // Some programs start it as a JPEG does.
@@ -317,7 +326,7 @@ interface PngHeader {
   data: Uint8Array;
 }
 
-function parsePng(bytes: Uint8Array): PngHeader {
+export function parsePng(bytes: Uint8Array): PngHeader {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 8;
   const header: Partial<PngHeader> = {};
@@ -443,7 +452,7 @@ const ADAM7: Array<[number, number, number, number]> = [
 ];
 
 /** Decode PNG rows to 8-bit samples: colour (gray, RGB, or palette indices) and, if any pixel is not opaque, alpha. */
-async function decodePng(png: PngHeader): Promise<{ color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }> {
+export async function decodePng(png: PngHeader): Promise<{ color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }> {
   const { width, height, depth, colorType } = png;
   const channels = CHANNELS[colorType];
   const bitsPerPixel = channels * depth;

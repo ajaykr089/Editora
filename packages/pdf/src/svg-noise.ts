@@ -179,7 +179,7 @@ export interface Light {
 }
 
 /** Light on a surface whose height is the opacity of the pixels, as `feDiffuseLighting` and `feSpecularLighting` have it. */
-export function lit({ width, height, data }: Pixels, area: Box, light: Light, asLight: boolean): Pixels {
+export function lit({ width, height, data }: Pixels, area: Box, light: Light, asLight: boolean, [apartX, apartY]: [number, number] = [1, 1]): Pixels {
   const out = new Float32Array(data.length);
   const number = (key: string, fallback = 0) => {
     const value = Number(light.attrs[key] ?? fallback);
@@ -199,8 +199,8 @@ export function lit({ width, height, data }: Pixels, area: Box, light: Light, as
   const at = (x: number, y: number) => data[(Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4 + 3];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      const [a, b, c, d, e, f, g, h] = [at(x - 1, y - 1), at(x, y - 1), at(x + 1, y - 1), at(x - 1, y), at(x + 1, y), at(x - 1, y + 1), at(x, y + 1), at(x + 1, y + 1)];
-      const [nx, ny, nz] = unit((-light.height * (c + 2 * e + h - a - 2 * d - f)) / (4 * stepX), (-light.height * (f + 2 * g + h - a - 2 * b - c)) / (4 * stepY), 1);
+      const [a, b, c, d, e, f, g, h] = [at(x - apartX, y - apartY), at(x, y - apartY), at(x + apartX, y - apartY), at(x - apartX, y), at(x + apartX, y), at(x - apartX, y + apartY), at(x, y + apartY), at(x + apartX, y + apartY)];
+      const [nx, ny, nz] = unit((-light.height * (c + 2 * e + h - a - 2 * d - f)) / (4 * stepX * apartX), (-light.height * (f + 2 * g + h - a - 2 * b - c)) / (4 * stepY * apartY), 1);
       let [lx, ly, lz] = far;
       let power = 1;
       if (light.kind !== 'feDistantLight') {

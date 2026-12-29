@@ -20,7 +20,7 @@ import type { MeasuredSegment, RGB, RunStyle } from './text.js';
 export interface Form {
   key: string;
 }
-interface StoredForm extends Form {
+export interface StoredForm extends Form {
   box: number[];
   content: string;
   group: boolean;
@@ -31,11 +31,11 @@ export type MaskBy = 'Luminosity' | 'Alpha';
 
 /** Resource names for fonts and images, shared by all pages so each is written once. */
 export class FontResources {
-  private names = new Map<FontFace, string>();
-  private imageNames = new Map<PdfImage, string>();
-  private others = new Map<string, Map<string, PdfDict>>();
-  private forms = new Map<string, StoredForm>();
-  private masks = new Map<string, { key: string; form: StoredForm; by: MaskBy }>();
+  readonly names = new Map<FontFace, string>();
+  readonly imageNames = new Map<PdfImage, string>();
+  readonly others = new Map<string, Map<string, PdfDict>>();
+  readonly forms = new Map<string, StoredForm>();
+  readonly masks = new Map<string, { key: string; form: StoredForm; by: MaskBy }>();
 
   nameOf(face: FontFace): string {
     face = face.base ?? face;
@@ -188,7 +188,7 @@ export class Canvas {
   /** Inside an artifact (a repeated table header), content is drawn without structure tags. */
   private artifactDepth = 0;
 
-  constructor(readonly page: number, readonly height: number, private fonts: FontResources) {}
+  constructor(readonly page: number, readonly height: number, readonly fonts: FontResources) {}
 
   private y(top: number): number {
     return this.height - top;
