@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { FlatList, I18nManager, Keyboard, Pressable, Text, View } from 'react-native';
 import { digits, firstWeekday, format, monthLength, monthStart, nextMonth, previousMonth, yearsAround } from './calendar';
 import { dateOf, dayFor, parseDay, parseTime, shift, toISO, toTime } from './day';
-import { optionsOf } from './engine';
 import { bold, Button, Column, Mark, nameOf, Search, Sheet, small, Trigger, words, type Part } from './parts';
 
 /** Opens a sheet, and takes the keyboard away from the field before. */
@@ -20,21 +19,22 @@ export function Menu(part: Part) {
   const { look, engine, labels } = form;
   const { open, show, close } = useSheet(part);
   const [wanted, setWanted] = useState('');
-  const options = useMemo(() => optionsOf(field), [field]);
+  const options = state.options ?? [];
   const several = field.type === 'choices';
   const searched = options.length > 8;
   const chosen = several ? ((value as Array<string | number> | undefined) ?? []) : value === undefined ? [] : [value];
   const full = field.type === 'choices' && field.maxChoices !== undefined && chosen.length >= field.maxChoices;
-  const text = options.filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ');
+  // Until the options are there, the answer itself is better than nothing.
+  const text = state.options ? options.filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ') : chosen.join(', ');
   const found = wanted ? options.filter((option) => plain(option.label).includes(plain(wanted.trim()))) : options;
   const end = () => { close(); setWanted(''); };
   return (
     <>
-      <Trigger {...part} open={open} onPress={show} text={text} />
-      <Sheet form={form} title={nameOf(state)} open={open} onClose={end} tall={searched}>
+      <Trigger {...part} open={open} onPress={show} text={text} disabled={!state.options} />
+      <Sheet form={form} title={nameOf(state)} open={open && !!state.options} onClose={end} tall={searched}>
         {searched ? <Search form={form} text={wanted} onChange={setWanted} /> : null}
         <FlatList
-          data={found}
+          data={[...found]}
           extraData={value}
           keyExtractor={(option) => String(option.value)}
           keyboardShouldPersistTaps="handled"
@@ -69,7 +69,7 @@ export function Menu(part: Part) {
 }
 
 /** As in the form, whatever was pressed first. */
-export const inOrder = (values: unknown[], options: Array<{ value: string | number }>) => options.map((option) => option.value).filter((one) => values.includes(one));
+export const inOrder = (values: unknown[], options: ReadonlyArray<{ value: string | number }>) => options.map((option) => option.value).filter((one) => values.includes(one));
 
 const NOT_DIGITS = /[^\p{Nd}]/gu;
 

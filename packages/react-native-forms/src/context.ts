@@ -30,6 +30,12 @@ export interface FormLabels {
   choose: string;
   search: string;
   nothingFound: string;
+  /** While options come from a server. */
+  loadingOptions: string;
+  optionsFailed: string;
+  tryAgain: string;
+  /** For options that hang on another answer, such as the cities of a country. */
+  answerFirst(name: string): string;
   done: string;
   clear: string;
   close: string;
@@ -101,6 +107,8 @@ export interface FormContext {
   /** Where a field sits, to bring it into view. */
   place(id: string, view: unknown): void;
   device(): FormDevice;
+  /** Asks again for options that could not be loaded. */
+  reload(id: string): void;
   /** Gets files from a picker, keeps them and adds them to a field. */
   fetchFiles(id: string, get: () => Promise<PickedFile[] | null>): Promise<void>;
   renderField?: (props: FieldRenderProps) => React.ReactNode | undefined;

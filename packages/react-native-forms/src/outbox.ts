@@ -1,4 +1,5 @@
 import { filesIn, mapFiles, tidyFile } from './files';
+import { textIn } from './language';
 import type { Answers, FileAnswer, FormDefinition } from './types';
 
 /** What is kept of a form until it is sent. */
@@ -51,7 +52,7 @@ function put(answers: Answers, place: string, change: (file: FileAnswer) => File
  * Hands a form that was filled in to an outbox, which sends it when it can. Resolves once it is kept on the phone, with its
  * photos: from then on nothing is lost. With `replace`, it takes the place of one by that name that was not sent yet.
  */
-export function sendLater(outbox: FormOutbox, type: string, form: FormDefinition, answers: Answers, { title = form.title, ...options }: { title?: string; replace?: string; group?: string } = {}): Promise<string> {
+export function sendLater(outbox: FormOutbox, type: string, form: FormDefinition, answers: Answers, { title = form.title === undefined ? undefined : textIn(form.title, form.language), ...options }: { title?: string; replace?: string; group?: string } = {}): Promise<string> {
   const files = filesIn(form, answers);
   const payload: SendingForm = {
     answers: mapFiles(form, answers, (file) => ({ ...file, uri: '' })),

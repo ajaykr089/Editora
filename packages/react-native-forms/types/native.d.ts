@@ -5,6 +5,8 @@ declare function cancelAnimationFrame(request: number): void;
 declare function setTimeout(run: () => void, time: number): number;
 declare function clearTimeout(timer: number | undefined): void;
 interface AbortSignal { readonly aborted: boolean }
+declare class AbortController { readonly signal: AbortSignal; abort(): void }
+declare function fetch(url: string, options?: object): Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 declare const console: { warn(...words: unknown[]): void };
 
 declare module 'react-native' {

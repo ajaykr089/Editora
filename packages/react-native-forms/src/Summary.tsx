@@ -1,18 +1,18 @@
 import { Text, View } from 'react-native';
-import { useFormContext, type FormContext } from './context';
-import { isStill, optionsOf } from './engine';
+import { useField, useFormContext, type FormContext } from './context';
+import { isStill } from './engine';
 import { Names, placeText, Signed, Tiles } from './capture';
 import { bold, Button, nameOf, small, words } from './parts';
 import type { FileAnswer, LocationAnswer, SignatureAnswer } from './types';
 
 /** An answer as people read it. */
 function textOf(id: string, form: FormContext): string {
-  const { field, value } = form.engine.state(id);
+  const { field, value, options } = form.engine.state(id);
   if (value === undefined) return '';
   if (field.type === 'yesno') return value ? form.labels.yes : form.labels.no;
   if (field.type === 'choice' || field.type === 'choices') {
     const chosen = Array.isArray(value) ? value : [value];
-    return optionsOf(field).filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ');
+    return !options ? chosen.join(', ') : options.filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ');
   }
   if (field.type === 'location') return placeText(value as LocationAnswer, form);
   if (field.type === 'date') return form.writeDay(value as string);
@@ -28,6 +28,18 @@ function drawnOf(id: string, form: FormContext) {
   if (field.type === 'photo') return <Tiles files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
   if (field.type === 'file') return <Names files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
   return field.type === 'signature' ? <Signed value={value as SignatureAnswer} form={form} /> : null;
+}
+
+/** Draws again when the options of a server arrive. */
+function Line({ id }: { id: string }) {
+  const form = useFormContext();
+  const state = useField(id);
+  return (
+    <View accessible={!['photo', 'signature'].includes(state.field.type)} testID={`summary-${id}`} style={{ gap: 2 }}>
+      <Text style={small(form.look)}>{nameOf(state)}</Text>
+      {drawnOf(id, form) ?? <Text style={words(form.look)}>{textOf(id, form) || form.labels.unanswered}</Text>}
+    </View>
+  );
 }
 
 function Lines({ ids }: { ids: string[] }) {
@@ -50,12 +62,7 @@ function Lines({ ids }: { ids: string[] }) {
             </View>
           );
         }
-        return (
-          <View key={id} accessible={!['photo', 'signature'].includes(state.field.type)} testID={`summary-${id}`} style={{ gap: 2 }}>
-            <Text style={small(look)}>{nameOf(state)}</Text>
-            {drawnOf(id, form) ?? <Text style={words(look)}>{textOf(id, form) || labels.unanswered}</Text>}
-          </View>
-        );
+        return <Line key={id} id={id} />;
       })}
     </>
   );

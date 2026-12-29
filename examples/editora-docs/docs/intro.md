@@ -63,7 +63,7 @@ For iOS and Android apps, with or without Expo:
 - `@editora/react-native-charts`: charts, gauges, heat maps and sparklines
 - `@editora/react-native-data-grid`: tables with sort, filters, groups, editing, and CSV and Excel files
 - `@editora/react-native-workflow`: workflows people build and follow on the phone
-- `@editora/react-native-forms`: forms from JSON, with conditions, photos, signatures, drafts, offline sending and the same checks on the server
+- `@editora/react-native-forms`: forms from JSON or SurveyJS, with conditions, photos, signatures, drafts, offline sending and the same checks on the server
 - `@editora/react-native-signature`: signature pad and drawing, with PNG and SVG export
 - `@editora/react-native-icons`: 504 icons
 

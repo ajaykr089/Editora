@@ -1,11 +1,13 @@
 import { dayFor, parseDay, parseTime, today, type Day } from './day';
 import { filesIn, isType, mapFiles, tidy } from './files';
+import { inLanguage } from './language';
+import { addressOf, fetchOptions, readOptions, type LoadOptions, type OptionsRequest } from './options';
 import { findProblems, FormError, readForm } from './read';
 import { calculate, holds, isAnswered, isObject, own, type Scope } from './rules';
 import { batch, Cell, Memo } from './signals';
-import type { Answers, CheckLabels, Field, FieldError, FieldState, FileAnswer, FormDefinition, ListField } from './types';
+import type { Answers, CheckLabels, ChoiceField, ChoicesField, Field, FieldError, FieldState, FileAnswer, FormDefinition, ListField, Option } from './types';
 
-export { filesIn, findProblems, FormError, mapFiles, readForm };
+export { fetchOptions, filesIn, findProblems, FormError, inLanguage, mapFiles, readForm, type LoadOptions, type OptionsRequest };
 export type * from './types';
 
 export const defaultLabels: CheckLabels = {
@@ -36,7 +38,9 @@ export const defaultLabels: CheckLabels = {
 /** More rows than anyone fills in on a phone. Protects a server from made-up answers. */
 const MOST_ROWS = 1000;
 
-export const optionsOf = (field: Field) => (field.type === 'choice' || field.type === 'choices' ? field.options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option)) : []);
+const isChoice = (field: Field): field is ChoiceField | ChoicesField => field.type === 'choice' || field.type === 'choices';
+/** Those that stand in the form. */
+const optionsOf = (field: ChoiceField | ChoicesField): Option[] => (field.options ?? []).map((option) => (typeof option === 'string' ? { value: option, label: option } : option));
 
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const URL = /^https?:\/\/[^\s/.?#]+\.[^\s]+$/i;
@@ -58,9 +62,9 @@ const fits = (field: Field, value: unknown): boolean => {
 };
 
 /** What can still be used of an answer that was given to another version of the form. */
-function rescue(field: Field, value: unknown): unknown {
-  if (field.type === 'choices' && Array.isArray(value)) {
-    const known = optionsOf(field).map((option) => option.value);
+function rescue(field: Field, value: unknown, options = isChoice(field) && !field.optionsFrom ? optionsOf(field) : undefined): unknown {
+  if (field.type === 'choices' && Array.isArray(value) && options) {
+    const known = options.map((option) => option.value);
     const left = [...new Set(value)].filter((one) => known.includes(one));
     return left.length ? left : undefined;
   }
@@ -69,13 +73,14 @@ function rescue(field: Field, value: unknown): unknown {
     return left.length ? tidy(field, left) : undefined;
   }
   if (!fits(field, value)) return undefined;
-  return field.type === 'choice' && !optionsOf(field).some((option) => option.value === value) ? undefined : value;
+  return field.type === 'choice' && options && !options.some((option) => option.value === value) ? undefined : value;
 }
 
 /** Shown, but never answered. */
 export const isStill = ({ type }: Field) => type === 'note' || type === 'picture';
 
-function complain(field: Field, value: unknown, scope: Scope, labels: CheckLabels, now: () => Day): string | null {
+/** `options`: `undefined` while those of a server are not there. */
+function complain(field: Field, value: unknown, options: readonly Option[] | undefined, scope: Scope, labels: CheckLabels, now: () => Day): string | null {
   if (field.type === 'text') {
     const text = value as string;
     if (field.minLength !== undefined && text.length < field.minLength) return labels.minLength(field.minLength);
@@ -89,11 +94,11 @@ function complain(field: Field, value: unknown, scope: Scope, labels: CheckLabel
     if (field.max !== undefined && number > field.max) return labels.max(field.max);
     if (field.decimals !== undefined && Number(number.toFixed(field.decimals)) !== number) return labels.decimals(field.decimals);
   } else if (field.type === 'choice') {
-    if (!optionsOf(field).some((option) => option.value === value)) return labels.choice;
+    if (options && !options.some((option) => option.value === value)) return labels.choice;
   } else if (field.type === 'choices') {
     const chosen = value as Array<string | number>;
-    const known = optionsOf(field).map((option) => option.value);
-    if (!chosen.every((one) => known.includes(one))) return labels.choice;
+    const known = options?.map((option) => option.value);
+    if (known && !chosen.every((one) => known.includes(one))) return labels.choice;
     if (field.minChoices !== undefined && chosen.length < field.minChoices) return labels.minChoices(field.minChoices);
     if (field.maxChoices !== undefined && chosen.length > field.maxChoices) return labels.maxChoices(field.maxChoices);
   } else if (field.type === 'date' || field.type === 'time') {
@@ -143,6 +148,12 @@ interface Node {
   /** An error from the app or its server. Goes when the answer changes. */
   told: Cell<string | null>;
   rows: Cell<Row[]>;
+  /** With `optionsFrom`: what was got from there, and for which address. */
+  got: Cell<{ url: string; options?: Option[] } | null>;
+  address?: Memo<{ url: string } | { needs: string }>;
+  options: Memo<readonly Option[] | undefined>;
+  /** The address the answer belongs to. With another one, another answer is needed. */
+  answeredAt?: string;
   visible: Memo<boolean>;
   value: Memo<unknown>;
   message: Memo<string | null>;
@@ -152,7 +163,8 @@ interface Node {
 export interface PageState { title?: string; visible: boolean; ids: string[] }
 
 export interface FormEngine {
-  readonly form: FormDefinition;
+  /** With its texts in one language. */
+  readonly form: FormDefinition<string>;
   pages(): PageState[];
   /** The fields of a row, in order. */
   fieldsOf(listId: string, rowKey: string): string[];
@@ -165,6 +177,12 @@ export interface FormEngine {
   removeRow(listId: string, rowKey: string): void;
   /** What is to be sent: without the hidden fields. */
   answers(): Answers;
+  /** Shown fields whose options have to come from a server. `at` is their place. */
+  missingOptions(): Array<OptionsRequest & { id: string; at: string }>;
+  /** The address of its options, with the answers in it. */
+  optionsUrl(id: string): string | undefined;
+  /** Hands them over, as the server sent them. `failed`: it did not work. `null`: it is tried again. Does nothing when others are needed by now. */
+  setOptions(id: string, url: string, data: unknown): void;
   /** All that was entered, also in fields that are hidden now. Give it to `createForm` as `answers` to go on later. */
   draft(): Answers;
   /** Shows and returns all errors, in the order of the form, or only those of one page. */
@@ -192,21 +210,29 @@ export interface FormEngine {
 export interface EngineOptions {
   answers?: Answers;
   labels?: Partial<CheckLabels>;
+  /** For texts in several languages, such as `de` or `de-CH`. */
+  language?: string;
   /** Leaves out given answers that no longer fit the form, such as an option that is gone. For drafts, not for a server. */
   tolerant?: boolean;
   /** `YYYY-MM-DD`, for `min` and `max` such as `today`. Default: the day where this runs. */
   today?: string;
 }
 
+/** The same list when nothing was taken out of it. */
+const keepSame = (before: unknown, after: unknown) => (Array.isArray(before) && Array.isArray(after) && before.length === after.length ? before : after);
+
 const sameState = (a: FieldState, b: FieldState) =>
   a.value === b.value && a.visible === b.visible && a.required === b.required && a.readOnly === b.readOnly && a.error === b.error && a.typed === b.typed &&
+  a.options === b.options && a.optionsState === b.optionsState && a.optionsNeed === b.optionsNeed &&
   (a.rows === b.rows || (!!a.rows && !!b.rows && a.rows.length === b.rows.length && a.rows.every((key, index) => key === b.rows![index])));
 
 /** Everything a form does, without a screen. Throws a `FormError` if the form is not right. */
-export function createForm(definition: FormDefinition, { answers, labels: changed, tolerant = false, today: day }: EngineOptions = {}): FormEngine {
-  const form = readForm(definition);
+export function createForm(definition: FormDefinition, { answers, labels: changed, language, tolerant = false, today: day }: EngineOptions = {}): FormEngine {
+  const form = inLanguage(readForm(definition), language);
   const labels = { ...defaultLabels, ...changed };
   const nodes = new Map<string, Node>();
+  /** Those with options of a server. */
+  const asking = new Set<Node>();
   const given = parseDay(day);
   const now = () => given ?? today();
   const revision = new Cell(0);
@@ -220,6 +246,7 @@ export function createForm(definition: FormDefinition, { answers, labels: change
         const node = own_.get(name);
         return node ? (node.visible.get() ? node.rows.get().map((row) => row.group.scope) : []) : outer?.rows(name) ?? [];
       },
+      nameOf: (name) => (own_.has(name) ? own_.get(name)!.field.label ?? name : outer?.nameOf?.(name) ?? name),
     };
     for (const field of fields) {
       const node = makeNode(field, before + field.name, scope, shown(field));
@@ -238,6 +265,20 @@ export function createForm(definition: FormDefinition, { answers, labels: change
     const touched = new Cell(false);
     const told = new Cell<string | null>(null);
     const rows = new Cell<Row[]>([]);
+    const got = new Cell<{ url: string; options?: Option[] } | null>(null);
+    const from = isChoice(field) ? field.optionsFrom : undefined;
+    const address = from && new Memo(() => addressOf(from, scope), (a, b) => ('url' in a ? 'url' in b && a.url === b.url : 'needs' in b && a.needs === b.needs));
+    const fixed = isChoice(field) && !from ? optionsOf(field) : undefined;
+    const options = new Memo<readonly Option[] | undefined>(() => {
+      if (!address) return fixed;
+      const [to, there] = [address.get(), got.get()];
+      return 'url' in to && there?.url === to.url ? there.options : undefined;
+    });
+    const optionsState = (): Partial<FieldState> => {
+      if (!address || options.get()) return { options: options.get() };
+      const to = address.get();
+      return 'needs' in to ? { optionsState: 'waiting', optionsNeed: scope.nameOf!(to.needs) } : { optionsState: got.get()?.url === to.url ? 'failed' : 'loading' };
+    };
     const visible = new Memo(() => shown() && (!field.showIf || holds(field.showIf, scope)));
     const value = new Memo<unknown>(() => (!visible.get() ? undefined : field.type === 'result' ? calculate(field.value, scope) : field.type === 'list' ? rows.get() : raw.get()));
     const required = new Memo(() => 'required' in field && yes(field.required));
@@ -247,7 +288,9 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       if (bad) return bad;
       const answer = value.get();
       if (!isAnswered(answer)) return required.get() ? labels.required : field.type === 'list' && field.minRows ? labels.minRows(field.minRows) : null;
-      return fits(field, answer) ? complain(field, answer, scope, labels, now) : labels.type;
+      // Without the answer it hangs on, nobody can have chosen it.
+      if (address && 'needs' in address.get()) return labels.choice;
+      return fits(field, answer) ? complain(field, answer, options.get(), scope, labels, now) : labels.type;
     });
     const state = new Memo<FieldState>(() => ({
       id, field,
@@ -259,8 +302,11 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       error: told.get() ?? (touched.get() ? message.get() : null),
       typed: typed.get(),
       ...(field.type === 'list' && { rows: rows.get().map((row) => row.key) }),
+      ...(isChoice(field) && optionsState()),
     }), sameState);
-    return { id, field, scope, raw, unreadable, typed, touched, told, rows, visible, value, message, state };
+    const node: Node = { id, field, scope, raw, unreadable, typed, touched, told, rows, got, address, options, visible, value, message, state };
+    if (address) asking.add(node);
+    return node;
   };
 
   const makeRow = (node: Node, given?: Record<string, unknown>): Row => {
@@ -303,13 +349,34 @@ export function createForm(definition: FormDefinition, { answers, labels: change
   const drop = (group: Group) => {
     for (const node of group.fields.values()) {
       node.rows.get().forEach((row) => drop(row.group));
-      for (const memo of [node.state, node.message, node.value, node.visible]) memo.drop();
+      for (const memo of [node.state, node.message, node.value, node.visible, node.options, node.address]) memo?.drop();
       nodes.delete(node.id);
+      asking.delete(node);
     }
   };
   let revisions = 0;
+  /** A city of another country is no answer any more. One that goes can take the next with it. */
+  const forget = () => {
+    for (let again = asking.size > 0; again;) {
+      again = false;
+      for (const node of asking) {
+        if (!node.visible.peek()) continue;
+        const to = node.address!.peek();
+        const url = 'url' in to ? to.url : '';
+        if (url === node.answeredAt) continue;
+        const known = node.answeredAt !== undefined;
+        node.answeredAt = url;
+        if (!known || !isAnswered(node.raw.get())) continue;
+        node.raw.set(undefined);
+        node.told.set(null);
+        again = true;
+      }
+    }
+  };
+  forget();
   const edit = (work: () => void) => batch(() => {
     work();
+    forget();
     revision.set(++revisions);
   });
 
@@ -405,6 +472,35 @@ export function createForm(definition: FormDefinition, { answers, labels: change
     },
     answers: () => collect(top),
     draft: () => keep(top),
+    missingOptions: () => {
+      const found: ReturnType<FormEngine['missingOptions']> = [];
+      if (!asking.size) return found;
+      const all = new Map([...places()].map(([at, node]) => [node, at]));
+      for (const node of asking) {
+        const to = node.address!.peek();
+        if (node.visible.peek() && 'url' in to && node.got.get()?.url !== to.url) found.push({ id: node.id, at: all.get(node)!, url: to.url, name: node.field.name, ...(language && { language }) });
+      }
+      return found;
+    },
+    optionsUrl: (id) => {
+      const to = nodes.get(id)?.address?.peek();
+      return to && 'url' in to ? to.url : undefined;
+    },
+    setOptions: (id, url, data) => {
+      const node = nodes.get(id);
+      const to = node?.address?.peek();
+      if (!node || !to || !('url' in to) || to.url !== url) return;
+      if (data === null || data === 'failed') return node.got.set(data === null ? null : { url });
+      const options = readOptions(data, (node.field as ChoiceField).optionsFrom!);
+      const work = () => {
+        node.got.set({ url, options });
+        // For a server it stays, and is an error.
+        if (tolerant && node.raw.get() !== undefined) node.raw.set(keepSame(node.raw.get(), rescue(node.field, node.raw.get(), options)));
+      };
+      const before = node.raw.get();
+      batch(work);
+      if (node.raw.get() !== before) edit(() => {});
+    },
     pageOf: (id) => pageOf.get(top.fields.get(id.split('/')[0])!.field)!,
     errors: (page) => errorsOf(onPage(page)),
     check: (page) => {
@@ -433,12 +529,46 @@ export function createForm(definition: FormDefinition, { answers, labels: change
   };
 }
 
+export interface CheckOptions {
+  labels?: Partial<CheckLabels>;
+  /** Of the errors, where the form has its texts in several languages. */
+  language?: string;
+  /** `YYYY-MM-DD`. Default: the day where this runs. */
+  today?: string;
+}
+export interface CheckedAnswers {
+  answers: Answers;
+  errors: FieldError[];
+  /** The places of choices that could not be compared with their options, as those come from a server. See `checkAnswersWithOptions`. */
+  unchecked: string[];
+}
+
+function checked(form: FormDefinition, answers: unknown, { labels, today, language }: CheckOptions): { engine?: FormEngine; result(): CheckedAnswers } {
+  if (!isObject(answers)) return { result: () => ({ answers: {}, errors: [{ at: '', id: '', message: labels?.type ?? defaultLabels.type }], unchecked: [] }) };
+  const engine = createForm(form, { answers: answers as Answers, labels, language, today });
+  return { engine, result: () => ({ answers: engine.answers(), errors: engine.errors(), unchecked: engine.missingOptions().filter(({ id }) => isAnswered(engine.state(id).value)).map(({ at }) => at) }) };
+}
+
 /**
  * For a server: checks answers from outside against the form. Names that are not in the form, and fields that are hidden
  * with these answers, are left out. Results are calculated again.
  */
-export function checkAnswers(form: FormDefinition, answers: unknown, options: { labels?: Partial<CheckLabels>; today?: string } = {}): { answers: Answers; errors: FieldError[] } {
-  if (!isObject(answers)) return { answers: {}, errors: [{ at: '', id: '', message: (options.labels?.type ?? defaultLabels.type) }] };
-  const engine = createForm(form, { answers: answers as Answers, labels: options.labels, today: options.today });
-  return { answers: engine.answers(), errors: engine.errors() };
+export const checkAnswers = (form: FormDefinition, answers: unknown, options: CheckOptions = {}): CheckedAnswers => checked(form, answers, options).result();
+
+/** Different addresses for one form. Made-up answers must not make a server ask another one a thousand times. */
+const MOST_ADDRESSES = 50;
+
+/**
+ * The same, and also compares choices with the options that come from a server. `loadOptions` can look them up in your own
+ * database; without it they are fetched. Rejects when they cannot be got: then nothing is known about the answers.
+ */
+export async function checkAnswersWithOptions(form: FormDefinition, answers: unknown, { loadOptions = fetchOptions, ...options }: CheckOptions & { loadOptions?: LoadOptions } = {}): Promise<CheckedAnswers> {
+  const { engine, result } = checked(form, answers, options);
+  if (!engine) return result();
+  const open = engine.missingOptions().filter(({ id }) => isAnswered(engine.state(id).value));
+  const lists = new Map<string, Promise<unknown>>();
+  for (const { url, name, language } of open) if (!lists.has(url) && lists.size < MOST_ADDRESSES) lists.set(url, loadOptions({ url, name, ...(language && { language }) }));
+  await Promise.all(lists.values());
+  for (const { id, url } of open) if (lists.has(url)) engine.setOptions(id, url, (await lists.get(url)) ?? undefined);
+  return result();
 }

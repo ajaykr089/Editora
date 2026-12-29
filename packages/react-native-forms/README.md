@@ -9,6 +9,9 @@ Forms described in JSON, shown as native screens in React Native and Expo. Your 
 - **Drafts** that survive when the app is closed or crashes, with their photos
 - **Sending later**: without a connection, a form waits on the phone and is sent with its photos once there is one
 - **The same checks on your server**, from the same description
+- **Options from your server**, also depending on another answer, such as the cities of a country
+- **Several languages** in one form
+- **Forms made with SurveyJS** can be read, with a list of what is different
 - Forms are data and never code, so a form from a server cannot run anything
 - Stays quick with hundreds of fields: a key press redraws one field, not the form
 - Dark mode, right-to-left, screen readers, large text, your own colors and words, other calendars
@@ -65,8 +68,8 @@ Each field has a `name`, which is the name of its answer, and can have a `label`
 | `text` | Text | `long`, `format` (`email`, `url`, `phone`), `minLength`, `maxLength`, `placeholder`, `scan` |
 | `number` | Number | `min`, `max`, `decimals`, `placeholder` |
 | `yesno` | `true` or `false` | |
-| `choice` | The value of the option | `options`, `menu` |
-| `choices` | A list of values | `options`, `minChoices`, `maxChoices`, `menu` |
+| `choice` | The value of the option | `options` or `optionsFrom`, `menu` |
+| `choices` | A list of values | `options` or `optionsFrom`, `minChoices`, `maxChoices`, `menu` |
 | `date` | `YYYY-MM-DD` | `min`, `max`, `placeholder` |
 | `time` | `HH:MM` | `min`, `max`, `step` in minutes (5), `placeholder` |
 | `rating` | Whole number | `min` (1), `max` (5), `look` (`stars`, `numbers`), `lowLabel`, `highLabel` |
@@ -227,6 +230,22 @@ export function receive(form: FormDefinition, body: unknown) {
 `answers` has only what belongs to the form: unknown names and hidden fields are left out, and results are calculated anew.
 
 For photos and files, it checks how many there are, and the type and size the app has named. Your server has to look at the files themselves, and at whether each `uri` is an address it gave out: don't load or show others.
+
+[Options from a server](#options-from-a-server) are not in the form, so `checkAnswers` names the fields it could not compare in `unchecked`. `checkAnswersWithOptions` compares them too:
+
+```ts
+import { checkAnswersWithOptions, type FormDefinition } from '@editora/react-native-forms/engine';
+
+export async function receiveAddress(form: FormDefinition, body: unknown, citiesOf: (country: string | null) => Promise<{ id: string; name: string }[]>) {
+  return checkAnswersWithOptions(form, body, {
+    loadOptions: async ({ url }) => ({ data: { cities: await citiesOf(new URL(url).searchParams.get('country')) } }),
+  });
+}
+```
+
+`url` holds answers from outside, so take the options from your own data as here, or fetch only addresses you know. It asks for at most 50 lists; fields beyond that stay in `unchecked`. If a list can't be loaded, it throws.
+
+[`example/server.mjs`](https://github.com/ajaykr089/Editora/blob/main/packages/react-native-forms/example/server.mjs) is a whole small server without other packages: it gives out a form and its cities, takes photos, and checks the answers. [`example/FromServer.js`](https://github.com/ajaykr089/Editora/blob/main/packages/react-native-forms/example/FromServer.js) is the app for it.
 
 "Today" on your server can be another day than on the phone. If your forms use it, pass the day of the person: `checkAnswers(form, body, { today: '2026-12-28' })`.
 
@@ -390,6 +409,97 @@ export function WithBack({ form }: { form: FormDefinition }) {
 
 The handle also has `submit()`, `focus(name)`, `engine`, and `addFiles(name, files)` for photos from elsewhere, such as some that were shared with your app.
 
+### Options from a server
+
+Instead of `options`, a `choice` or `choices` can have `optionsFrom`:
+
+```ts
+import type { FormDefinition } from '@editora/react-native-forms';
+
+export const address: FormDefinition = {
+  pages: [{
+    fields: [
+      { name: 'country', type: 'choice', label: 'Country', options: [{ value: 'de', label: 'Germany' }, { value: 'fr', label: 'France' }] },
+      { name: 'city', type: 'choice', label: 'City', optionsFrom: { url: 'https://example.com/cities?country={country}', path: 'data.cities', value: 'id', label: 'name' } },
+    ],
+  }],
+};
+```
+
+- `{country}` is the answer of that field. Until there is one, the form asks for it. When it changes, a city that was chosen is removed
+- `path` is where the list is in the reply. `value` and `label` are the names in each entry. Without them, they are `value` and `label`, or the entries are plain texts or numbers
+- Names of fields can't stand in the server's name, so an answer never decides which server is asked. **An answer in the address does leave the phone** before the form is sent
+- While options load the field says so, and offers another try if that fails
+
+The form asks with `fetch`, without cookies, and gives up after 20 seconds. For a login, a cache or a list that is in your app, load them yourself:
+
+```tsx
+import { Form, type FormDefinition, type LoadOptions } from '@editora/react-native-forms';
+
+export function WithLogin({ form, token }: { form: FormDefinition; token: string }) {
+  const loadOptions: LoadOptions = async ({ url }) => {
+    // The form can come from elsewhere: give the token only to your own server.
+    if (!url.startsWith('https://example.com/')) throw new Error('Another server');
+    const reply = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!reply.ok) throw new Error(String(reply.status));
+    return reply.json();
+  };
+  return <Form form={form} loadOptions={loadOptions} />;
+}
+```
+
+## Several languages
+
+Every text of a form can be written in several languages:
+
+```ts
+import type { FormDefinition } from '@editora/react-native-forms';
+
+export const greeting: FormDefinition = {
+  language: 'en',
+  title: { en: 'Vehicle return', de: 'Fahrzeugrückgabe' },
+  pages: [{ fields: [{ name: 'plate', type: 'text', label: { en: 'Number plate', de: 'Kennzeichen' } }] }],
+};
+```
+
+The form uses `locale`, or the language of the phone. `de-CH` finds `de` too. A text that is missing there is shown in the form's own `language`. The words of the form itself, such as "Next", come from [`labels`](#your-own-fields-and-looks). `inLanguage(form, 'de')` gives the form in one language, with plain texts.
+
+## Forms made with SurveyJS
+
+`readSurvey` makes a form out of the JSON of SurveyJS:
+
+```tsx
+import { useMemo } from 'react';
+import { Form } from '@editora/react-native-forms';
+import { readSurvey } from '@editora/react-native-forms/surveyjs';
+
+export function Survey({ json, send }: { json: object; send: (data: object) => Promise<void> }) {
+  const { form, problems, toSurvey } = useMemo(() => readSurvey(json), [json]);
+  if (__DEV__) for (const { lost, at, message } of problems) console.log(lost, at, message);
+  return <Form form={form} onSubmit={(answers) => send(toSurvey(answers))} />;
+}
+```
+
+**Read `problems` before you use a form.** It lists everything that is different, with its place. `lost` says how much it matters: a whole `question` is missing, a `rule` is not applied, so that something is shown or accepted that SurveyJS would not, or a `detail` such as a width is gone.
+
+`toSurvey` gives the answers the names and the shape SurveyJS has, for the server you already have. `fromSurvey` turns saved answers into answers of the form. It works on your server too, where `checkAnswers(form, fromSurvey(data))` checks what `toSurvey` made.
+
+| SurveyJS | Here |
+| --- | --- |
+| Text, comment, yes/no, radio buttons, check boxes, menus, rating | The same |
+| Picture choice | The options without their pictures |
+| Multiple texts, matrix with fixed rows | A field for each answer |
+| Dynamic panel, dynamic matrix | A list |
+| File, signature | `photo` or `file`, and `signature`, whose answer is a drawing and not a picture |
+| Expression, calculated values | `result`, for numbers |
+| HTML, image, panel titles | Notes and pictures. HTML becomes plain text |
+| `visibleIf`, `enableIf`, `requiredIf`, of panels and pages too | Conditions |
+| `choicesByUrl`, languages, "Other", "None", comments | The same |
+
+Not taken over: ranking and questions of your own, patterns (`regex`), triggers, calculations with texts or dates, functions of your own, and themes. Conditions only see answers that are shown, while SurveyJS also counts hidden ones until the form is sent.
+
+SurveyJS is a trademark of its owner. This package is not connected with it, and contains none of its code.
+
 ## Your own fields and looks
 
 `renderField` draws a field in your own way. Return `undefined` for those that stay as they are:
@@ -440,7 +550,7 @@ export const German = ({ form }: { form: FormDefinition }) => (
 
 ## Not there yet
 
-Reading forms made with SurveyJS, choices from a server, and a filled-in form as a PDF.
+A filled-in form as a PDF.
 
 Checked in the iPhone simulator and an Android emulator, not yet on real phones.
 
