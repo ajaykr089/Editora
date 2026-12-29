@@ -8,8 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # npm provenance: a signed statement, checkable with `npm audit signatures`, that each package was built from
-      # this repository by this workflow.
+      # npm's trusted publishing: npm accepts this workflow itself, by its file name and repository, so there is no
+      # token to keep or renew. Renaming this file breaks it. Also signs the npm provenance: a statement, checkable
+      # with `npm audit signatures`, that each package was built from this repository by this workflow.
       id-token: write
 
     steps:
@@ -23,7 +24,6 @@ jobs:
         with:
           node-version: '22.x'
           cache: 'npm'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Configure Git
         run: |
@@ -32,6 +32,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Before the long build, and before anything is published. See "Maintainers: releasing to npm" in CONTRIBUTING.md.
+      - name: Check that npm trusts this workflow for every package of the release
+        run: node scripts/check-trusted-publishing.mjs
 
       - name: Verify component registry is up to date
         run: npm run check:components
@@ -75,6 +79,10 @@ jobs:
       - name: Verify release artifacts
         run: npm run verify:release
 
+      # Trusted publishing needs npm 11.5.1. Node.js 22 comes with npm 10.
+      - name: Update npm
+        run: npm install -g npm@11.21.3
+
       - name: Check for pending changesets
         id: check
         run: |
@@ -98,7 +106,6 @@ jobs:
       - name: Publish to npm
         run: npm run release
         env:
-          NODE_AUTH_TOKEN: ${{secrets.NPM_TOKEN}}
           NPM_CONFIG_PROVENANCE: 'true'
 
       - name: Push release tags
