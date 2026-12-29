@@ -8,9 +8,9 @@
  *   transparency or interlacing are decoded, and their alpha becomes a soft
  *   mask.
  * - SVG is drawn as vectors (svg.ts).
- * - GIF, BMP and WebP are read here too (bitmap.ts, webp.ts) where there is no
- *   browser to do it, or where it has to come out the same in all of them.
- * - AVIF goes through `rasterizeImage`, which in a browser draws it to a canvas.
+ * - GIF, BMP, WebP and AVIF are read here too (bitmap.ts, webp.ts, avif.ts)
+ *   where there is no browser to do it, or where it has to come out the same in
+ *   all of them.
  */
 
 import type { Deflate } from './compress.js';
@@ -29,10 +29,9 @@ export interface ImageOptions {
    */
   loadImage?: (src: string) => Promise<ImageBytes | undefined>;
   /**
-   * Turn an image into PNG or JPEG. GIF, WebP and BMP come here first when you pass this (to make photos smaller, say).
-   * The default in browsers draws them on a canvas; elsewhere, and with `compress: 'stable'`, they are read by this
-   * package. AVIF is not: there it needs this, or is written as its alt text. SVG is drawn as vectors, and
-   * only comes here when it has parts that cannot be.
+   * Turn an image into PNG or JPEG. GIF, WebP, BMP and AVIF come here first when you pass this (to make photos smaller,
+   * say). The default in browsers draws them on a canvas; elsewhere, and with `compress: 'stable'`, they are read by this
+   * package. SVG is drawn as vectors, and only comes here when it has parts that cannot be.
    */
   rasterizeImage?: (data: Uint8Array, type: string) => Promise<RasterizedImage | undefined>;
 }
@@ -124,7 +123,8 @@ export function sniff(bytes: Uint8Array): string | undefined {
   if (ascii(0, 'GIF8')) return 'image/gif';
   if (ascii(0, 'RIFF') && ascii(8, 'WEBP')) return 'image/webp';
   if (ascii(0, 'BM')) return 'image/bmp';
-  if (ascii(4, 'ftypavif') || ascii(4, 'ftypavis')) return 'image/avif';
+  // The brand may be a more general one, with this one among those it goes with.
+  if (ascii(4, 'ftyp')) for (let at = 8; at < Math.min(bytes[3], 128); at += 4) if (at !== 12 && (ascii(at, 'avif') || ascii(at, 'avis'))) return 'image/avif';
   // Comments, a document type and more may stand before the drawing.
   const head = new TextDecoder().decode(bytes.subarray(0, 4096));
   if (/^\ufeff?(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\]\s*)?>)*<(?:\w+:)?svg[\s>]/i.test(head)) return 'image/svg+xml';
@@ -172,7 +172,7 @@ export async function readImage(bytes: Uint8Array, size?: { width?: number; heig
 }
 
 /** Formats that are read to their pixels. */
-export const isBitmap = (type: string | undefined): boolean => type === 'image/gif' || type === 'image/bmp' || type === 'image/webp';
+export const isBitmap = (type: string | undefined): boolean => type === 'image/gif' || type === 'image/bmp' || type === 'image/webp' || type === 'image/avif';
 
 export async function readBitmapPixels(bytes: Uint8Array, type?: string, pause?: Pause): Promise<Raster> {
   const room = (width: number, height: number) => {
@@ -180,6 +180,7 @@ export async function readBitmapPixels(bytes: Uint8Array, type?: string, pause?:
   };
   try {
     if (type === 'image/webp') return await (await import('./webp.js')).readWebp(bytes, room, pause);
+    if (type === 'image/avif') return await (await import('./avif.js')).readAvif(bytes, room, pause);
     else {
       const { readBmp, readGif } = await import('./bitmap.js');
       return (type === 'image/gif' ? readGif : readBmp)(bytes, room);

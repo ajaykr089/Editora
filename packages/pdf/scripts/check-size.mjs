@@ -19,6 +19,11 @@ const budgets = {
   'dist/raster.js': 1_000,
   'dist/bitmap.js': 2_400,
   'dist/webp.js': 11_000,
+  // AVIF pictures, where no browser reads them; half of it is the starting probabilities of the format.
+  'dist/avif.js': 47_500,
+  'dist/av1-filters.js': 5_800,
+  // Film grain and weighted quantisers, which few pictures have.
+  'dist/av1-extra.js': 13_000,
   // Only for WOFF2 fonts, in browsers that cannot unpack them. Nearly all of it is the word list of the format.
   'dist/brotli.js': 57_000,
 };
