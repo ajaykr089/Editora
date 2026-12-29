@@ -625,6 +625,20 @@ test('an item that is one button takes the actions itself', async () => {
   assert.deepEqual(names(), ['Move down']);
 });
 
+test('an item that is held and is one button is one element, not two', async () => {
+  let button;
+  function Button({ item }) { button = useSortableActions(); return item; }
+  const renderItem = ({ item }) => (item === 'b' ? h(Button, { item }) : item);
+  await show(h(List, { start: ['a', 'b'], getLabel: (item) => item, renderItem }));
+  assert.equal(rows.get('a').accessible, true);
+  assert.equal(rows.get('a').accessibilityActions.length, 1);
+  assert.equal(rows.get('b').accessible, undefined);
+  assert.equal(rows.get('b').accessibilityActions, undefined);
+  await act(async () => button.onAccessibilityAction({ nativeEvent: { actionName: 'back' } }));
+  assert.deepEqual(texts(), ['b', 'a']);
+  assert.equal(rows.get('b').accessible, undefined);
+});
+
 test('two lists of a group and a bin', async () => {
   const dropped = [];
   const starts = [];

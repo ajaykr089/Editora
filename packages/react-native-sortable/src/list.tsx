@@ -59,6 +59,8 @@ interface RowPlace {
   engine: Engine;
   model: ListModel;
   itemKey: string;
+  /** For a button in the item that has its actions: the item itself is no element for a screen reader until the button is gone. */
+  claim: () => () => void;
 }
 const RowContext = createContext<RowPlace | null>(null);
 
@@ -130,10 +132,13 @@ export interface SortableActions {
 }
 /**
  * For an item that is one button as a whole: a screen reader sees only the button then, not a handle in it. Spread these on
- * the button, and it can be moved from there.
+ * the button, and it can be moved from there. An item that is held to drag it is no element of its own then: it would be read twice.
  */
 export function useSortableActions(): SortableActions {
-  const { actions, onAction } = useActions(useContext(RowContext));
+  const place = useContext(RowContext);
+  const { actions, onAction } = useActions(place);
+  const claim = place?.claim;
+  useEffect(() => claim?.(), [claim]);
   return { accessibilityActions: actions, onAccessibilityAction: onAction };
 }
 
@@ -218,11 +223,18 @@ const Content = memo(function Content({ item, index, selected, renderItem }: { i
 });
 
 const Row = memo(function Row({ engine, model, itemKey, item, index, count, shift, turn, renderItem, whole, selected, delay, style }: RowProps<any>) {
-  const place = useMemo(() => ({ engine, model, itemKey }), [engine, model, itemKey]);
+  // How many buttons in the item have its actions.
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => {
+    setClaims((count) => count + 1);
+    return () => setClaims((count) => count - 1);
+  }, []);
+  const place = useMemo(() => ({ engine, model, itemKey, claim }), [engine, model, itemKey, claim]);
   const held = useSyncExternalStore(engine.subscribe, () => !!engine.held?.taken.get(model)?.has(itemKey), () => false);
   const touches = useTouches(place, whole, false, delay);
   const { actions, onAction } = useActions(place);
-  const label = whole ? model.props.getLabel?.(item) : undefined;
+  const alone = whole && !claims;
+  const label = alone ? model.props.getLabel?.(item) : undefined;
   return (
     <Animated.View
       collapsable={false}
@@ -231,7 +243,7 @@ const Row = memo(function Row({ engine, model, itemKey, item, index, count, shif
       }}
       style={[style, { opacity: held ? 0 : 1, transform: [{ translateX: shift.x }, { translateY: shift.y }, { rotate: turn % 2 ? '0rad' : '0deg' }] }]}
       {...(label !== undefined ? { accessible: true, accessibilityLabel: label, accessibilityHint: actions.length ? engine.labels.hint : undefined, accessibilityValue: { text: fill(engine.labels.position, { position: index + 1, count }) }, ...(selected === undefined ? {} : { accessibilityState: { selected } }) } : {})}
-      {...(whole ? { accessibilityActions: actions, onAccessibilityAction: onAction } : {})}
+      {...(alone ? { accessibilityActions: actions, onAccessibilityAction: onAction } : {})}
       {...touches}
     >
       <RowContext.Provider value={place}>

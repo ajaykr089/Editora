@@ -287,9 +287,9 @@ export function Settings({ names, onChange }: { names: string[]; onChange: (name
 ## Screen readers
 
 - Give every item a name with `getLabel`, and lists in a group a `title`.
-- With a long press, an item is one element with the actions *Move up*, *Move down* and *Move to …*. If there are buttons in your items, use a handle: as one element, an item hides them.
+- With a long press, an item is one element with the actions *Move up*, *Move down* and *Move to …*. If there are several buttons in your items, use a handle: as one element, an item hides them.
 - A handle is an element of its own with the same actions; swiping up or down on it moves the item too.
-- If the whole item is a button with a handle in it, a screen reader only finds the button. Spread `useSortableActions()` on it:
+- If the whole item is a button, spread `useSortableActions()` on it. A screen reader finds only the button, not a handle in it, and with a long press it would find the item and the button:
 
 ```tsx
 import { Pressable, Text } from 'react-native';
