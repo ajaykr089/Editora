@@ -15,6 +15,8 @@ embedded it passes **PDF/UA-1**. No dependencies, runs in the browser and Node, 
 The usual browser route (html2canvas + jsPDF) puts a screenshot of the page into a PDF: no selectable text, no
 links, blurry when zoomed, and nothing for screen readers. This lays out the content itself.
 
+![Two pages of a PDF: a report with a table of contents and page numbers, a formula, a quote, tables whose header is repeated on the second page, footnotes at the bottom of the page, a diagram with a chart, and a header and footer](/img/pdf/report.webp)
+
 ## Try it
 
 Edit the document, then preview, download or open the PDF. It is made in this page; nothing is uploaded.
@@ -129,6 +131,8 @@ saveButton.onclick = () => downloadPdf(read(editor.getContent(), 'html'), 'Repor
 previewButton.onclick = () => openPdf(read(editor.getContent(), 'html'), { title: 'Report' });
 ```
 
+![A page with a Download PDF button, and a card that says the file was saved and lists two things that could not be kept: an image that did not load, and characters the standard fonts cannot show](/img/pdf/export-card.webp)
+
 - While images load, a card says the PDF is being made; then it says it was saved, or lists what could not be
   kept. Errors (a damaged font, say) are announced as alerts. Success cards close by themselves; others close with
   their button or Escape.
@@ -153,7 +157,7 @@ previewButton.onclick = () => openPdf(read(editor.getContent(), 'html'), { title
 | Quotes, code blocks, rules | A side bar; monospace text that keeps its indentation; a line |
 | Page breaks | A new page |
 | Links | Clickable for web, mail and phone links, and for `#anchors` to headings and to paragraphs with an `id` |
-| Images | JPEG as is (turned by its EXIF orientation), PNG with transparency, SVG as vectors, other formats through a canvas in browsers; the width, height, alignment and link of the document |
+| Images | JPEG as is (turned by its EXIF orientation), PNG with transparency, GIF, WebP, AVIF and BMP with their transparency, SVG as vectors; the width, height, alignment and link of the document |
 | Tables | The document's column widths, or widths from the content; cell colours, merged cells, header rows repeated on each page, tall rows split between lines |
 
 A heading is never left alone at the bottom of a page, and table rows are not cut through a line of text.
@@ -269,6 +273,8 @@ await writePdf(doc, {
 
 The command line uses `harfbuzzjs` when it is installed.
 
+![A PDF page with English, Arabic from right to left, Hindi, Thai, Chinese and Japanese](/img/pdf/languages.webp)
+
 - The font needs OpenType rules for the script, as the Noto fonts have. Some fonts have the letters and no rules (Arial
   Unicode for Bengali and Thai, Apple's own Arabic fonts): the text is then written letter by letter, with a warning.
 - Right-to-left text needs no option: each paragraph, list and table goes by its first letter, and lists, quotes and tables
@@ -291,7 +297,27 @@ await writePdf(doc, {
 });
 ```
 
-SVG images are drawn as vectors, sharp at any size, with text that can be selected. That includes masks, patterns, blending,
+GIF, WebP, AVIF and BMP pictures need no option, in Node either:
+
+```js
+import { readFile, writeFile } from 'node:fs/promises';
+
+const doc = read('<h1>Trip</h1><p><img src="dusk.avif" alt="Hills at dusk" width="450"></p>', 'html');
+const { data } = await writePdf(doc, { title: 'Trip', loadImage: (src) => readFile(`./photos/${src}`) });
+await writeFile('trip.pdf', data);
+```
+
+![A PDF page made in Node with an AVIF picture of hills at dusk, a WebP and a GIF picture, and an AVIF logo whose clear parts show the yellow of the table cell](/img/pdf/pictures.webp)
+
+SVG images are drawn as vectors, sharp at any size, with text that can be selected:
+
+```js
+const html = `<p><img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="Orders by day" width="600"></p>`;
+```
+
+![An SVG image in a PDF: three boxes joined by arrows above a bar chart. Next to it a part three times larger, still sharp](/img/pdf/svg.webp)
+
+That includes masks, patterns, blending,
 every filter, text on a path, pictures inside the drawing, and HTML labels: tables, lists, form fields, flex boxes, grids,
 floats, boxes with a position of their own, drawings, and films as the picture they start with. A step of a filter that PDF
 has nothing for, such as light on the drawing, becomes a picture of that part alone, and its words can still be found and
@@ -300,12 +326,29 @@ are not in the file. What cannot be drawn (`iframe`, `object` or MathML inside a
 standard font) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
 image is drawn without those parts, with a warning.
 
-GIF, WebP, AVIF and BMP images work everywhere, in Node too; an animation shows its first picture. Wide colours in AVIF
+An animation shows its first picture. Wide colours in AVIF
 images (Display P3, Adobe RGB, BT.2020) are brought into sRGB, and HDR ones are toned down to what paper and ordinary screens
 can show. AVIF images that load in layers, each better than the last, are read by browsers only; elsewhere they need
 `rasterizeImage`. An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
 
 ## Formulas, footnotes and contents
+
+Put formulas in the HTML as KaTeX or MathJax write them, or as MathML. The contents and the
+notes are marked with `data-type`, and a footnote number is a link to its note:
+
+```js
+import katex from 'katex';
+
+const html = `
+  <div data-type="toc"><ul><li><a href="#results">Results</a></li></ul></div>
+  <h2>Results</h2>
+  <p>The roots are ${katex.renderToString('x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}')}.<sup><a href="#fn-1">1</a></sup></p>
+  <section data-type="footnotes"><ol><li id="fn-1">For a other than zero.</li></ol></section>`;
+
+await writePdf(read(html, 'html'), { title: 'Results' });
+```
+
+![Typeset formulas in a PDF: the roots of a quadratic equation, a sum, an integral and a matrix](/img/pdf/formulas.webp)
 
 - **Formulas** from KaTeX, MathJax or MathML are typeset as a book has them: fraction bars, roots, limits above and
   below sums, matrices, and brackets that grow. They are drawn as lines and letters, not as a picture, and described in
@@ -329,6 +372,28 @@ await writePdf(doc, { lang: 'en', hyphenation: english });
 
 A function `(word) => ['hy', 'phen', 'ation']` works too. Headings, code, numbers and addresses are never broken, and no
 more than two lines in a row end in a hyphen. Broken words copy and read aloud as whole words.
+
+## The same file everywhere
+
+The same document gives the same bytes on every run. Between browsers the bytes still differ a little, because each has its
+own compressor. When files made in different places must match, for signatures, caches or tests, ask for a stable one:
+
+```js
+import { createHash } from 'node:crypto';
+
+const { data } = await writePdf(doc, { compress: 'stable', fonts: { body: { regular } } });
+createHash('sha256').update(data).digest('hex'); // the same in Node, Chrome, Firefox and WebKit (Safari)
+```
+
+```bash
+npx @editora/pdf contract.md -o contract.pdf --stable --font-file Inter.ttf
+```
+
+- Give the same content, options and font files everywhere, and set `date` yourself or leave it out.
+- It uses a compressor of our own (2.8 kB, loaded only then). Files are as small as usual, and take two to five times as long.
+- Pictures are read by this package too, not by the browser. Parts of an SVG image that need the browser's canvas (`iframe`,
+  `object`, MathML) are left out with a warning.
+- Checked in Chrome, Firefox, WebKit and Node 18 to 24. A new version of this package may write other bytes.
 
 ## Archive files (PDF/A)
 
@@ -398,7 +463,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
 | `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: 'stable'` for the same bytes in all of them and in Node |
-| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. `false` writes readable content streams, for debugging |
+| `compress` | `true` | `'stable'` gives the same bytes in every browser and in Node (see [The same file everywhere](#the-same-file-everywhere)). `false` writes readable content streams, for debugging |
 
 ## See also
 

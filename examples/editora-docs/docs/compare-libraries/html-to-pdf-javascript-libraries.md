@@ -53,7 +53,7 @@ const { data, warnings } = await writePdf(read(html, 'html'), { title: 'Report',
 const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
 ```
 
-**Better at**: documents. Table headers repeat on each page, headings become bookmarks, and the file is tagged for screen readers. With your own font embedded it passes PDF/UA-1 in veraPDF, which matters where the law asks for accessible documents. Formulas are typeset, footnotes stand at the bottom of their page, the table of contents has page numbers, and SVG stays sharp. It can write PDF/A for archives. It has no dependencies and is about 45 kB gzipped, in the browser or Node.
+**Better at**: documents. Table headers repeat on each page, headings become bookmarks, and the file is tagged for screen readers. With your own font embedded it passes PDF/UA-1 in veraPDF, which matters where the law asks for accessible documents. Formulas are typeset, footnotes stand at the bottom of their page, the table of contents has page numbers, and SVG stays sharp. WebP and AVIF pictures work in Node too. It can write PDF/A for archives, and with `compress: 'stable'` (from version 0.6) the same file, byte for byte, in every browser and in Node. It has no dependencies and is about 45 kB gzipped, in the browser or Node.
 
 **Worse at**: design. It does not read your style sheets, so a page with columns, cards and a hero image comes out as plain content. Use Puppeteer for that. Fonts beyond Latin must be supplied by you.
 
