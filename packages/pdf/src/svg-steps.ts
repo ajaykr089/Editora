@@ -287,6 +287,9 @@ export function convolve(pixels: Pixels, attrs: Record<string, string>, values: 
 /** More pixels than any page shows; larger pictures are made smaller. */
 const MOST = 4_000_000;
 
+/** Pixels in a JPEG that is still read: more than any camera's. */
+const LARGEST = 120_000_000;
+
 /** Read the pixels of a picture, for filters to use. Without them it cannot be painted. */
 export async function readPixels(image: PdfImage): Promise<void> {
   const { bytes } = image;
@@ -306,7 +309,9 @@ export async function readPixels(image: PdfImage): Promise<void> {
       }
       raster = { width: png.width, height: png.height, data };
     } else if (type === 'image/jpeg') {
-      raster = (await import('./jpeg.js')).readJpegPixels(bytes, () => undefined);
+      raster = (await import('./jpeg.js')).readJpegPixels(bytes, (width, height) => {
+        if (width * height > LARGEST) throw new Error('too large');
+      });
     } else if (isBitmap(type)) raster = await readBitmapPixels(bytes, type);
     if (!raster) return;
     const by = Math.ceil(Math.sqrt((raster.width * raster.height) / MOST));

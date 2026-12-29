@@ -502,32 +502,6 @@ const sums = (attrs: Record<string, string>) => ['k1', 'k2', 'k3', 'k4'].map((ke
 /** Filters mix amounts of light, and PDF the steps of a screen. For these ways to mix that comes to the same. */
 const SAME_IN_LIGHT = new Set(['normal', 'multiply', 'darken', 'lighten']);
 
-/** Whether a step can be drawn. */
-function possible(element: XmlElement): boolean {
-  const { attrs } = element;
-  switch (element.tag) {
-    case 'feGaussianBlur':
-    case 'feOffset':
-    case 'feFlood':
-    case 'feMerge':
-    case 'feDropShadow':
-    case 'feMorphology':
-    case 'feTurbulence':
-    case 'feImage':
-      return true;
-    case 'feBlend':
-      return SAME_IN_LIGHT.has(attrs.mode ?? 'normal') || !(attrs.mode in BLEND_MODES) || attrs['color-interpolation-filters'] === 'sRGB';
-    case 'feComposite':
-      return attrs.operator !== 'arithmetic' || ['0,-1,1,0', '1,0,0,0'].includes(sums(attrs));
-    case 'feColorMatrix':
-      return !!matrixOf(element);
-    case 'feComponentTransfer':
-      return transferOf(element) !== undefined;
-    default:
-      return false;
-  }
-}
-
 /** `blur(2px) drop-shadow(...)` as a list. */
 const functions = (value: string) => Array.from(value.matchAll(/([\w-]+)\(((?:[^()]|\([^()]*\))*)\)/g), ([, key, inner]) => ({ key: key.toLowerCase(), inner: inner.trim() }));
 /** `50%`, `0.5`, or nothing for all of it. */
@@ -562,40 +536,6 @@ function colorFunction(key: string, inner: string): Change | undefined {
   }
 }
 
-/** Whether a `filter` property has a step that needs the pixels of the drawing. `picture` says that there is one in it. */
-export function needsPixels(value: string, picture: boolean, find: (id: string) => XmlElement | undefined): boolean {
-  let drawing = !picture;
-  return !functions(value).every(({ key, inner }) => {
-    if (key === 'url') {
-      const filter = find(inner.replace(/["']/g, '').replace(/^#/, ''));
-      if (filter?.tag !== 'filter') return true;
-      /** Results that are noise, and whether the last one is. */
-      const noise = new Set<string>();
-      const named = new Set<string>();
-      let last = false;
-      return primitives(filter).every((one, index) => {
-        const { in: key, result } = one.attrs;
-        const pixels = key ? noise.has(key) || (last && !named.has(key) && !/^Source/.test(key)) : last;
-        last = one.tag === 'feTurbulence' || (pixels && /^fe(?:ColorMatrix|ComponentTransfer|GaussianBlur|DiffuseLighting|SpecularLighting)$/.test(one.tag));
-        if (result) {
-          named.add(result);
-          if (last) noise.add(result);
-          else noise.delete(result);
-        }
-        if (last) return true;
-        const change = one.tag === 'feColorMatrix' ? matrixOf(one) : undefined;
-        // Only the drawing itself, or something in one colour, can be drawn again in other colours.
-        const from = one.attrs.in ?? (index ? '' : 'SourceGraphic');
-        return possible(one) && (!change || !!change.grey || constant(change) || from === 'SourceAlpha' || (from === 'SourceGraphic' && drawing));
-      });
-    }
-    const change = colorFunction(key, inner);
-    if (change) return drawing || !!change.grey;
-    if (key !== 'opacity') drawing = false;
-    return true;
-  });
-}
-
 /** One colour whatever it was. */
 const constant = ({ map }: Change) => map([0, 0, 0]).join() === map([1, 1, 1]).join() && map([1, 0, 0]).join() === map([0, 0, 1]).join();
 
@@ -606,6 +546,9 @@ export function reachOf(value: string): number {
     return sum + (key === 'blur' ? 3 * (a ?? 0) : key === 'drop-shadow' ? Math.max(a ?? 0, b ?? 0) + 3 * (c ?? 0) : 0);
   }, 0);
 }
+
+/** A step that cannot be drawn, before there is anything to work out pixels with. */
+export class NeedsPixels extends Error {}
 
 /** What the steps on pixels need: `scale` pixels to a unit, and of a screen `css`, with so many `left` for all of the drawing. */
 export interface Tools {
@@ -619,6 +562,8 @@ export interface Tools {
 
 /** Enough for half a page of a printed book. */
 const MOST_PIXELS = 1_000_000;
+/** Pixels along one side. */
+const LONGEST = 8000;
 
 /** The pixels of the results of a filter, each worked out when something asks for it. They are all of the same place. */
 class Twins {
@@ -640,7 +585,7 @@ class Twins {
     if (!steps.canPaint(this.canvas.fonts, this.graphic.form)) throw new steps.PaintError('not to be painted');
     if (dry) return (this.source = { width: 1, height: 1, data: new Float32Array(4), linear: false });
     const [wide, tall] = [this.region[2] - this.region[0], this.region[3] - this.region[1]];
-    let size = Math.min(scale, Math.sqrt(Math.min(MOST_PIXELS, Math.max(20_000, room.left / 3)) / (wide * tall)));
+    let size = Math.min(scale, LONGEST / Math.max(wide, tall), Math.sqrt(Math.min(MOST_PIXELS, Math.max(20_000, room.left / 3)) / (wide * tall)));
     for (let tries = 0; ; tries += 1) {
       [this.width, this.height] = [Math.max(1, Math.ceil(wide * size)), Math.max(1, Math.ceil(tall * size))];
       try {
@@ -715,7 +660,10 @@ export function applyFunctions(layers: Layers, source: Source, value: string, cu
         b.set(change.map([a[0], a[1], a[2]]));
         b[3] = a[3];
       });
-      if (twins && !layer.color && !layer.redraw && !change.grey) next(layers.pixels(make(twins.of(layer))), make);
+      if (!layer.color && !layer.redraw && !change.grey) {
+        if (!twins) throw new NeedsPixels();
+        next(layers.pixels(make(twins.of(layer))), make);
+      }
       else next(layers.recolor(layer, change), make);
     }
     if (key === 'blur') {
@@ -818,7 +766,7 @@ export function applyFilter(layers: Layers, source: Source, filter: XmlElement, 
     };
     /** The result as pixels: there is no other way. */
     const painted = (make: (twins: Twins) => Pixels) => {
-      if (!twins) throw new Error('pixels were not expected');
+      if (!twins) throw new NeedsPixels();
       keep(make(twins));
     };
     const noise = from.pixels && areas.get(from);
@@ -860,7 +808,7 @@ export function applyFilter(layers: Layers, source: Source, filter: XmlElement, 
         const other = input(attrs.in2);
         const mode = BLEND_MODES[attrs.mode];
         const make = (t: Twins) => t.steps.blend(t.of(from), t.of(other), light, mode ?? 'Normal');
-        if (twins && light && !SAME_IN_LIGHT.has(attrs.mode ?? 'normal')) painted(make);
+        if (light && attrs.mode! in BLEND_MODES && !SAME_IN_LIGHT.has(attrs.mode ?? 'normal')) painted(make);
         else drawn(layers.stack([other, from], mode), make);
         break;
       }
@@ -938,7 +886,7 @@ export function applyFilter(layers: Layers, source: Source, filter: XmlElement, 
         }
         const change = matrixOf(element, light);
         if (change && constant(change)) drawn(layers.silhouette(from, change.map(BLACK), change.opacity), (t) => matrix(t.of(from)));
-        else if (change && (change.grey || from.color || from.redraw || !twins)) drawn(layers.fade(layers.recolor(from, change), change.opacity), (t) => matrix(t.of(from)));
+        else if (change && (change.grey || from.color || from.redraw)) drawn(layers.fade(layers.recolor(from, change), change.opacity), (t) => matrix(t.of(from)));
         else painted((t) => matrix(t.of(from)));
         break;
       }

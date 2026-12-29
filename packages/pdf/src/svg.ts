@@ -87,6 +87,8 @@ class Drawing {
   private steps?: typeof Steps;
   /** Drawing only to find out what cannot be drawn. */
   private trying = false;
+  /** Whether a filter needs pixels. */
+  private pixels = false;
   /** How much larger things are drawn here than at the root. */
   private zoom = 1;
   private labels?: typeof Labels;
@@ -132,35 +134,35 @@ class Drawing {
     const styles = [...this.rules.map((rule) => rule.style), ...all.map((element) => ({ ...element.attrs, ...declarations(element.attrs.style ?? '') }) as Style)];
     if (styles.some((style) => (style.filter ?? 'none') !== 'none')) this.filters = await import('./svg-filter.js');
     if (all.some((element) => element.tag === 'foreignObject')) this.labels = await import('./svg-html.js');
-    const check = (style: Style, picture = false) => {
-      if (this.filters && style.filter && this.filters.needsPixels(style.filter, picture, (id) => this.ids.get(id))) pixels = true;
-    };
-    let pixels = false;
     const visit = (element: XmlElement) => {
       if (element.tag === 'foreignObject') {
         if (!this.labels!.isPlainHtml(element)) this.unsupported.add('foreignObject');
         pictures.push(...this.labels!.picturesIn(element));
+        this.labels!.drawingsIn(element).forEach(visit);
         return;
       }
-      check({ ...element.attrs, ...declarations(element.attrs.style ?? '') }, hasPicture(element));
       if (element.tag === 'image' || (element.tag === 'feImage' && !hrefOf(element)?.startsWith('#'))) pictures.push(hrefOf(element) ?? '');
       (element.tag === 'switch' ? this.choose(element) : element.children.filter(isElement)).forEach(visit);
     };
     visit(this.root);
-    for (const { style } of this.rules) check(style, hasPicture(this.root));
     for (const src of new Set(pictures)) {
       const image = await find(src).catch(() => undefined);
       if (image) this.images.set(src, image);
       else this.unsupported.add('image');
     }
-    if (!pixels) return;
+    if (!this.filters) return;
+    // Drawing it once for nothing, without working anything out, shows whether a filter needs the pixels of something.
+    const attempt = () => {
+      this.trying = true;
+      this.draw(new Canvas(0, 1000, new FontResources()), 0, 0, this.width, this.height);
+      this.trying = false;
+    };
+    attempt();
+    if (!this.pixels) return;
     this.steps = await import('./svg-steps.js');
     const allOf = (images: Iterable<PdfImage>): PdfImage[] => Array.from(images).flatMap((image) => [image, ...allOf(image.pictures ?? [])]);
     for (const image of new Set(allOf(this.images.values()))) await this.steps.readPixels(image);
-    // Whether everything has pixels shows when it is drawn: once for nothing, without working any out.
-    this.trying = true;
-    this.draw(new Canvas(0, 1000, new FontResources()), 0, 0, this.width, this.height);
-    this.trying = false;
+    attempt();
   }
 
   /** Of a switch, the last one is what every viewer can show; HTML only when there is nothing else. */
@@ -328,8 +330,9 @@ class Drawing {
       const width = this.across(style['stroke-width'] ?? '1', 'both', this.size(style));
       return applyFunctions(layers(grown(box, reachOf(value) + 4 * width)), source, value, style.color ?? '#000', canvas, tools);
     } catch (error) {
-      if (!steps || !(error instanceof steps.PaintError)) throw error;
-      this.unsupported.add('filter');
+      if (error instanceof this.filters!.NeedsPixels) this.pixels = true;
+      else if (steps && error instanceof steps.PaintError) this.unsupported.add('filter');
+      else throw error;
       return form;
     } finally {
       density.scale = before;
@@ -440,7 +443,7 @@ class Drawing {
     this.nested(canvas, target, this.enter(target, state), x, y, size('width', this.box[2]), size('height', this.box[3]));
   }
 
-  private nested(canvas: Canvas, element: XmlElement, state: State, x: number, y: number, width: number, height: number): void {
+  nested(canvas: Canvas, element: XmlElement, state: State, x: number, y: number, width: number, height: number): void {
     if (!(width > 0 && height > 0)) return;
     const viewBox = numbers(element.attrs.viewBox);
     if (state.style.overflow !== 'visible') canvas.raw(`${num(x)} ${num(y)} ${num(width)} ${num(height)} re W n`);

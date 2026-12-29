@@ -67,11 +67,11 @@ describe('SVG images', () => {
   });
 
   it('go through rasterizeImage when a part cannot be drawn, else say what is missing', async () => {
-    const svg = wrap('<filter id="f"><feDiffuseLighting/></filter><rect width="9" height="9" filter="url(#f)"/>');
+    const svg = wrap('<foreignObject width="9" height="9"><iframe src="x"/></foreignObject><rect width="9" height="9"/>');
     const asked: string[] = [];
     const { warnings, pdf } = await draw(svg, { rasterizeImage: async (_, type) => void asked.push(type) });
     expect(asked).toEqual(['image/svg+xml']);
-    expect(warnings).toEqual(['SVG images were drawn without their filters']);
+    expect(warnings).toEqual(['SVG images were drawn without their HTML content']);
     expect(pdf.text).toContain('0 0 m 9 0 l');
   });
 
@@ -137,7 +137,7 @@ describe('SVG images', () => {
     expect(warnings).toEqual([]);
     expect(pdf.pages[0].text.replace(/\s+/g, ' ')).toBe('Christmas shopping second line Fallback');
     expect(content).toContain('1 0.867 0.933 rg');
-    const film = await draw(wrap('<foreignObject width="9" height="9"><video/></foreignObject>'), { rasterizeImage: async () => undefined });
+    const film = await draw(wrap('<foreignObject width="9" height="9"><object/></foreignObject>'), { rasterizeImage: async () => undefined });
     expect(film.warnings).toEqual(['SVG images were drawn without their HTML content']);
   });
 
@@ -178,7 +178,7 @@ text</textarea><input type="password" value="abc"/><input type="range"/><progres
     expect(content).toContain('0.071 0.204 0.337 rg');
   });
 
-  it('are lit and pushed around by noise, and refuse to be by anything else', async () => {
+  it('are lit and pushed around by noise, and by themselves when the outlines of their letters are at hand', async () => {
     const noise = '<feTurbulence type="fractalNoise" baseFrequency=".1" numOctaves="2" result="n"/>';
     const light = '<feDistantLight azimuth="45" elevation="60"/>';
     const filtered = async (filter: string, opacity = 0.5) => {
@@ -201,6 +201,7 @@ text</textarea><input type="password" value="abc"/><input type="range"/><progres
     expect(rough!.pdf.text.match(/\/ActualText \(\)/g)).toHaveLength(pieces - 1);
     expect(rough!.warnings).toEqual([]);
     expect((await filtered(move))!.pdf.text).toContain('/Luminosity');
+    // Standard fonts are not in the file, so their letters have no outlines to work with.
     expect(await filtered(`<feDiffuseLighting in="SourceAlpha">${light}</feDiffuseLighting>`)).toBeUndefined();
     expect(await filtered('<feDisplacementMap in="SourceGraphic" in2="SourceGraphic" scale="8"/>')).toBeUndefined();
   });
@@ -253,7 +254,7 @@ text</textarea><input type="password" value="abc"/><input type="range"/><progres
     const levels = Array.from({ length: 12 }, (_, index) => `<g id="l${index}">${`<use href="#l${index + 1}"/>`.repeat(10)}</g>`).join('');
     for (const inner of ['<g id="a"><use href="#a"/></g>', `<defs>${levels}</defs><use href="#l0"/>`, '<path d="M nonsense 1 1 1"/><path d="L5 5"/><circle r="-1"/><polygon points="1"/><rect width="NaN"/>', '<linearGradient id="g" href="#g"/><rect width="5" height="5" fill="url(#g)"/>',
       '<mask id="m"><rect width="9" height="9" mask="url(#m)"/></mask><rect width="9" height="9" mask="url(#m)"/>', '<pattern id="p" width="1" height="1"><rect width="9" height="9" fill="url(#p)"/></pattern><rect width="9" height="9" fill="url(#p)"/>',
-      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', ...['<table>', '<div style="display:flex">', '<span style="display:inline-block">'].map((open) => {
+      '<pattern id="p" width=".001" height=".001" patternUnits="userSpaceOnUse"><path d="M0 0H1"/></pattern><rect width="99" height="49" fill="url(#p)"/>', ...['<table>', '<div style="display:flex">', '<span style="display:inline-block">', '<div style="display:grid">', '<div style="display:flex;flex-direction:column">', '<div style="float:left">', '<div style="position:absolute">'].map((open) => {
         const close = `</${/\w+/.exec(open)![0]}>`;
         const cell = open === '<table>' ? ['<tr><td>', '</td></tr>'] : ['', ''];
         return `<foreignObject width="50" height="50">${(open + cell[0]).repeat(40)}x${(cell[1] + close).repeat(40)}</foreignObject>`;
