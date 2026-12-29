@@ -22,6 +22,7 @@ export {
 } from './bars';
 export { EditoraComments, type CommentLabels, type EditoraCommentsProps } from './commentPanel';
 export { EditoraPresence, type EditoraPresenceProps, type PresenceLabels } from './presence';
+export type { EditorColors } from './colors';
 export { useCollaboration, useComments, useEditora, useEditorState, useEditorTheme, type EditoraOptions } from './useEditora';
 export type { AudioOptions, FileOptions, ImageOptions, PickedAudio, PickedFile, PickedImage, PickedVideo, UploadContext, VideoOptions } from './images';
 export type { AudioRecorder, Recording, RecordingState } from './recording';

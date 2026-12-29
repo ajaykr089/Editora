@@ -2,6 +2,7 @@
 // Usage: node scripts/check-page.mjs <path to playwright-core>, after `npm run build:page`.
 import assert from 'node:assert/strict';
 import { base, html, open, playwright } from './open-page.mjs';
+import { colorStyles } from '../dist/colors.js';
 
 const marker = (kind, text, author = 'Priya') =>
   `<span class="rte-track-${kind}" data-track-change="${kind}" data-track-author="${author}" data-track-time="2026-12-20T09:30:00.000Z">${text}</span>`;
@@ -159,6 +160,70 @@ const selectAll = (e, from, to) =>
   }, [from, to]).then(() => e.page.waitForTimeout(60));
 
 const checks = {
+  "the colors of the app win over the editor's own, and contentCSS over them": async (b) => {
+    const css = colorStyles({ text: '#101010', mutedText: '#505050', link: '#a00000', border: '#00a000', surface: '#eeeeaa', primary: '#7c3aed', onPrimary: '#ffff00', mentionText: '#0000a0', mentionBackground: '#ddddff' });
+    const content = `<h2>Head</h2><p>Text <a href="https://a.test">link</a> <code>code</code> ${mention()}</p><blockquote><p>quote</p></blockquote><ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>done</p></li></ul>${rows('ab')}`;
+    const looks = (e) => e.page.evaluate(() => {
+      const of = (selector, name, part) => getComputedStyle(document.querySelector(selector), part)[name].replace(/^rgb\((\d+), (\d+), (\d+)\)$/, (_, ...parts) => `#${parts.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`);
+      const box = '.editora-content li';
+      return {
+        h2: of('h2', 'color'), p: of('.editora-content > p', 'color'), link: of('p a', 'color'), code: of('code', 'color'), codeBack: of('code', 'backgroundColor'), quote: of('blockquote p', 'color'),
+        mention: of('.rte-mention', 'color'), mentionBack: of('.rte-mention', 'backgroundColor'), done: of(`${box} > p`, 'color'), box: of(box, 'backgroundColor', '::before'), tick: of(box, 'backgroundColor', '::after'), cell: of('td', 'borderLeftColor'),
+      };
+    });
+    const wanted = { h2: '#101010', p: '#101010', link: '#a00000', code: '#101010', codeBack: '#eeeeaa', quote: '#505050', mention: '#0000a0', mentionBack: '#ddddff', done: '#505050', box: '#7c3aed', tick: '#ffff00', cell: '#00a000' };
+    for (const theme of ['light', 'dark']) {
+      const e = await open(b, { theme, html: content, css });
+      assert.deepEqual(await looks(e), wanted, theme);
+      await e.send({ type: 'configure', options: { css: `${css}.editora-content { color: #222222; } .editora-content a { color: #333333; }` } });
+      const { p, link } = await looks(e);
+      assert.deepEqual([p, link], ['#222222', '#333333'], `contentCSS, ${theme}`);
+      await e.close();
+    }
+    const e = await open(b, { theme: 'dark', html: content });
+    const { p, link } = await looks(e);
+    assert.notEqual(link, p, 'in the dark, a link does not look like the text');
+    return e;
+  },
+  async 'a screen reader hears whether an item of a checklist is done, in the words of the app'(b) {
+    const e = await open(b, { html: '<ul data-type="checklist"><li data-type="checklist-item" data-checked="true"><p>a</p></li><li data-type="checklist-item"><p>b</p></li></ul>' });
+    const said = () => e.page.evaluate(() => [...document.querySelectorAll('.editora-content li')].map((item) => /\/ "(.*)"$/.exec(getComputedStyle(item, '::before').content)?.[1]));
+    assert.deepEqual(await said(), ['Done', 'Not done']);
+    await e.send({ type: 'configure', options: { css: ":root { --editora-checked: 'Fertig'; --editora-unchecked: 'Offen'; }" } });
+    assert.deepEqual(await said(), ['Fertig', 'Offen']);
+    return e;
+  },
+  async 'puts other text in the document as one step for Undo'(b) {
+    const start = `<p>The boler was drity.</p>${figure()}<p>We cleand it.</p>`;
+    const better = `<h2>Boiler</h2><p>The boiler was dirty.</p>${figure()}<p>We cleaned it.</p>`;
+    const e = await open(b, { html: start, trackChanges: { enabled: true, author: 'Ana' } });
+    let id = 100;
+    const replace = async (html, from) => {
+      await e.send({ type: 'replaceHTML', id: ++id, html, from });
+      return (await e.messages('replaced')).find((m) => m.id === id).done;
+    };
+    const from = await e.html();
+    await e.page.evaluate(() => (window.picture = document.querySelector('.editora-content img')));
+    assert.equal(await replace(better, '<p>What it was before</p>'), false);
+    assert.equal(await e.html(), from);
+    assert.equal(await replace(better, from), true);
+    assert.equal(plain(await e.html()), plain(better));
+    await e.page.waitForFunction(() => window.__messages.some((m) => m.type === 'change' && m.html.includes('The boiler was dirty')));
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(from));
+    await e.run('redo');
+    assert.equal(plain(await e.html()), plain(better));
+    // Only what is different is new, and nothing in it can run.
+    await replace(`${better}<p onclick="x()">And <script>x()</script>more</p>`);
+    assert.equal(plain(await e.html()), plain(`${better}<p>And more</p>`));
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(better));
+    await replace('');
+    assert.equal(await e.html(), '');
+    await e.run('undo');
+    assert.equal(plain(await e.html()), plain(better));
+    return e;
+  },
   async 'comments on the selected text, as one step for Undo'(b) {
     const e = await open(b);
     await tell(e, []);
@@ -2449,6 +2514,37 @@ const checks = {
     await arabic.cell('م', 1);
     assert.equal((await arabic.state()).align, 'right');
     await arabic.close();
+    return e;
+  },
+  async 'has bullets, boxes and the bar of a quote where the text begins'(b) {
+    const html = '<p>One</p><ul><li>مرحبا</li></ul><ul><li>Two</li></ul><ul data-type="checklist"><li data-type="checklist-item"><p>صيانة</p></li></ul><blockquote><p>نظيف</p></blockquote>';
+    const e = await open(b, { html });
+    const shown = () => e.page.evaluate(() => [...document.querySelectorAll('.editora-content :is(ul, blockquote)')].map((node) => getComputedStyle(node).direction).join(' '));
+    assert.equal(await shown(), 'rtl ltr rtl rtl');
+    // The document says nothing of it.
+    assert.ok(!/dir=|direction/.test(await e.html()));
+    const box = await e.page.locator('li[data-type="checklist-item"]').boundingBox();
+    await e.page.touchscreen.tap(box.x + 10, box.y + 12);
+    await e.page.waitForTimeout(60);
+    assert.ok(!(await e.html()).includes('data-checked="true"'), 'the left side has no box');
+    await e.page.touchscreen.tap(box.x + box.width - 10, box.y + 12);
+    await e.page.waitForTimeout(60);
+    assert.ok((await e.html()).includes('data-checked="true"'), 'the box is on the right');
+    // It goes along while people write.
+    await e.cell('Two', 0);
+    await e.page.keyboard.insertText('مرحبا ');
+    await e.page.waitForTimeout(60);
+    assert.equal(await shown(), 'rtl rtl rtl rtl');
+    await e.run('undo');
+    assert.equal(await shown(), 'rtl ltr rtl rtl');
+    await e.cell('م', 1);
+    assert.equal((await e.state()).align, 'right');
+    const said = await open(b, { html: '<div dir="ltr"><ul><li>مرحبا</li></ul></div><ul dir="rtl"><li>One</li></ul>' });
+    assert.equal(await said.page.evaluate(() => [...document.querySelectorAll('.editora-content ul')].map((node) => getComputedStyle(node).direction).join(' ')), 'ltr rtl');
+    await said.close();
+    const blank = await open(b, { html: '', placeholder: 'اكتب هنا' });
+    assert.equal(await blank.page.evaluate(() => getComputedStyle(document.querySelector('.editora-content p')).direction), 'rtl');
+    await blank.close();
     return e;
   },
   async 'tracks checklists, colors and alignment, and takes them back'(b) {

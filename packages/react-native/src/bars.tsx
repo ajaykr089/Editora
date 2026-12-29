@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, I18nManager, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EditoraComments, type CommentLabels } from './commentPanel';
 import type { EditorController } from './controller';
 import type { ICONS } from './icons.generated';
@@ -331,6 +331,7 @@ function ImageBar({ editor, image, colors, labels }: { editor: EditorController;
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={value}
           onChangeText={setValue}
@@ -496,6 +497,7 @@ function MediaBar({ editor, media, colors, labels }: { editor: EditorController;
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={value}
           onChangeText={setValue}
@@ -660,6 +662,7 @@ function VideoBar({ editor, colors, labels, replaces, onClose }: { editor: Edito
     <View style={[styles.sheet, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
       <View style={styles.row2}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={(next) => {
@@ -1152,6 +1155,9 @@ function Tools({
   const commenting = useSyncExternalStore(editor.subscribe, editor.comments.getPanel, editor.comments.getPanel);
   /** What stands in for the buttons. */
   const scrolled = useRef(0);
+  const strip = useRef<ScrollView>(null);
+  /** From right to left: how wide the buttons and the room for them are, and how far it is scrolled from the first button. */
+  const place = useRef({ content: 0, width: 0, from: 0 });
   const [panel, setPanel] = useState<'insertTable' | 'video' | 'audio' | 'textColor' | 'highlight' | 'align' | null>(null);
   const close = () => setPanel(null);
   const [tableGroup, setTableGroup] = useState<TableGroup>('row');
@@ -1209,6 +1215,7 @@ function Tools({
     return (
       <Bar colors={colors}>
         <Field
+          editor={editor}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
           value={url}
           onChangeText={setUrl}
@@ -1300,8 +1307,20 @@ function Tools({
         // Back from the colors, say, it is where it was left.
         contentOffset={{ x: scrolled.current, y: 0 }}
         scrollEventThrottle={32}
-        onScroll={(event) => {
-          scrolled.current = event.nativeEvent.contentOffset.x;
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          scrolled.current = contentOffset.x;
+          if (layoutMeasurement.width === place.current.width) place.current.from = contentSize.width - layoutMeasurement.width - contentOffset.x;
+        }}
+        ref={strip}
+        onContentSizeChange={(width) => {
+          place.current.content = width;
+        }}
+        // The button that hides the keyboard takes room at the end. A phone keeps the distance from the left, so from right to
+        // left the first button would leave instead.
+        onLayout={({ nativeEvent: { layout } }) => {
+          const { content, width, from } = place.current;
+          place.current.width = layout.width;
+          if (I18nManager.isRTL && width && width !== layout.width) strip.current?.scrollTo({ x: Math.max(0, content - layout.width - from), animated: false });
         }}
       >
         {shown.map((item) =>

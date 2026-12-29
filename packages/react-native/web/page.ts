@@ -19,11 +19,12 @@ import type { AlignValue, AudioValue, ColorValue, ColumnWidthValue, CropShapeVal
 import { keepCancelledDeletion, pressDeletionAtCaret } from './deletion';
 import { Collaboration, socketEvent } from './collaboration';
 import { Checklists, convertChecklist, itemAt } from './checklists';
-import { report, runCommand } from './commands';
+import { report, runCommand, untracked } from './commands';
 import { Comments, keepCaret } from './comments';
 import { colorOf, setAlignment } from './styles';
 import { Images } from './images';
 import { Crop } from './crop';
+import { followText } from './direction';
 import { mediaIn, watchUrl } from './media';
 import { Player } from './player';
 import { enterBesideMention, guardMentions, insertMention, leaveMention, MENTION, startMention, tidyMentions, WholeMentions } from './mentions';
@@ -341,6 +342,7 @@ function watch(content: HTMLElement, config: PageConfig): void {
   });
   content.addEventListener('focus', queueState);
   content.addEventListener('blur', queueState);
+  followText(content);
   // Tracking that starts with the editor is switched on a moment after it is ready, without an event.
   new MutationObserver(queueState).observe(content, { attributes: true, attributeFilter: ['data-track-changes'] });
   content.addEventListener('compositionstart', () => {
@@ -855,6 +857,9 @@ function handle(message: ToPage): void {
       showPlaceholder(content);
       queueState();
       break;
+    case 'replaceHTML':
+      post({ type: 'replaced', id: message.id, done: replaceText(content, message.html, message.from) });
+      break;
     case 'getHTML':
       post({ type: 'html', id: message.id, html: editor.value });
       break;
@@ -877,6 +882,50 @@ function handle(message: ToPage): void {
       content.blur();
       break;
   }
+}
+
+/** Other text in the same document, as one step for Undo. */
+function replaceText(content: HTMLElement, html: string, from: string | undefined): boolean {
+  if ((shares && !collaboration!.canWrite(false)) || images!.uploading) return false;
+  if (from !== undefined && editor!.value !== from) return false;
+  crop!.close();
+  player!.close();
+  images!.select(null);
+  formats.clear();
+  tappedChange = null;
+  const before = content.innerHTML;
+  const next = document.createElement('div');
+  next.innerHTML = editor!['sanitizeLoadedContent'](html || EMPTY);
+  // What is the same at the start and at the end stays: its pictures are loaded, and others may write in it.
+  const same = (a?: Node, b?: Node) => !!a && !!b && a.isEqualNode(b);
+  const old = [...content.childNodes];
+  const fresh = [...next.childNodes];
+  while (same(old[0], fresh[0])) {
+    old.shift();
+    fresh.shift();
+  }
+  let behind: Node | null = null;
+  while (same(old[old.length - 1], fresh[fresh.length - 1])) {
+    behind = old.pop()!;
+    fresh.pop();
+  }
+  if (!old.length && !fresh.length) return true;
+  collaboration?.newStep();
+  fresh.forEach((node) => content.insertBefore(node, old[0] ?? behind));
+  old.forEach((node) => node.remove());
+  images!.tidy();
+  // It is the text now, and no suggestion.
+  untracked(content, () => report(content, before));
+  setTimeout(() => collaboration?.newStep(), 0);
+  if (savedRange && !content.contains(savedRange.commonAncestorContainer)) savedRange = null;
+  if (document.activeElement === content) {
+    restoreSelection(content, false);
+    caretPlaced();
+    if (!/Apple/.test(navigator.vendor)) refocus();
+  }
+  showPlaceholder(content);
+  queueState();
+  return true;
 }
 
 function receive(message: ToPage): void {

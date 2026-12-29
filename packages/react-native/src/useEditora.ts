@@ -1,11 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 import type { CollaborationOptions, CollaborationState } from './collaboration';
+import { colorStyles, type EditorColors } from './colors';
 import type { CommentOptions, CommentThread } from './comments';
 import { EditorController, type EditorCallbacks } from './controller';
 import type { AudioOptions, FileOptions, ImageOptions, VideoOptions } from './images';
 import type { MentionOptions } from './mentions';
 import type { EditorState, TrackChangesOptions } from './protocol';
+import type { BarColors } from './ui';
 
 export interface EditoraOptions extends EditorCallbacks {
   /** The document to start with. Later changes are ignored: use `editor.setHTML()`. */
@@ -14,6 +16,10 @@ export interface EditoraOptions extends EditorCallbacks {
   placeholder?: string;
   /** `auto` follows the phone. Defaults to `light`. The bars follow it too. */
   theme?: 'light' | 'dark' | 'auto';
+  /** Colors for the document, such as those of your app. Give those of the theme in use. */
+  colors?: Partial<EditorColors>;
+  /** Colors for every bar of this editor. The `colors` of one bar win over them. */
+  barColors?: Partial<BarColors>;
   /** CSS for the document, for example `.editora-content { font-family: Georgia; }`. */
   contentCSS?: string;
   /** Photos: how the user picks them and where they are stored. The toolbar then has a button for them. */
@@ -36,15 +42,21 @@ export interface EditoraOptions extends EditorCallbacks {
 
 /** Creates an editor for `<EditoraView>` and the bars that go with it. */
 export function useEditora(options: EditoraOptions = {}): EditorController {
-  const { editable = true, placeholder = '', contentCSS: css = '', onChange, onReady, onLinkPress, onError } = options;
+  const { editable = true, placeholder = '', onChange, onReady, onLinkPress, onError } = options;
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const theme = options.theme === 'auto' ? system : options.theme ?? 'light';
-  const [editor] = useState(
-    () => new EditorController({ html: options.initialHTML ?? '', editable, placeholder, theme, css, shared: !!options.collaboration, trackChanges: options.trackChanges }),
-  );
+  const css = colorStyles(options.colors) + (options.contentCSS ?? '');
+  const [editor] = useState(() => {
+    const made = new EditorController({ html: options.initialHTML ?? '', editable, placeholder, theme, css, shared: !!options.collaboration, trackChanges: options.trackChanges });
+    made.setBarColors(options.barColors); // Now, or the bars would be drawn in other colors first.
+    return made;
+  });
   useEffect(() => {
     editor.callbacks = { onChange, onReady, onLinkPress, onError };
   }, [editor, onChange, onReady, onLinkPress, onError]);
+  // Written in the render, these are a new object each time.
+  const bars = JSON.stringify(options.barColors ?? null);
+  useLayoutEffect(() => editor.setBarColors(JSON.parse(bars) ?? undefined), [editor, bars]);
   useEffect(() => editor.setImages(options.images));
   useEffect(() => editor.setMedia(options.videos, options.files, options.audio));
   useEffect(() => editor.setMentions(options.mentions));

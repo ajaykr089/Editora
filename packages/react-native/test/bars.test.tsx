@@ -5,7 +5,7 @@ import { EditoraReviewBar, EditoraToolbar } from '../src/bars';
 import { EditorController } from '../src/controller';
 import { INITIAL_STATE, type EditorState, type ToPage } from '../src/protocol';
 import { useEditora } from '../src/useEditora';
-import { system } from './react-native';
+import { I18nManager, scroller, system } from './react-native';
 
 function setup(state: Partial<EditorState> = {}, theme: 'light' | 'dark' = 'light') {
   const editor = new EditorController({ theme });
@@ -32,6 +32,28 @@ describe('EditoraToolbar', () => {
     expect(button('Italic')!.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(button('Italic')!);
     expect(sent).toEqual([{ type: 'command', name: 'italic' }]);
+  });
+
+  it('keeps the first button in place from right to left, when the button that hides the keyboard takes room', () => {
+    const { editor } = setup();
+    render(<EditoraToolbar editor={editor} />);
+    const layout = (width: number) => scroller.props.onLayout({ nativeEvent: { layout: { width } } });
+    const scroll = (x: number, width: number) => scroller.props.onScroll({ nativeEvent: { contentOffset: { x }, contentSize: { width: 900 }, layoutMeasurement: { width } } });
+    scroller.sent.length = 0;
+    scroller.props.onContentSizeChange(900);
+    layout(400);
+    layout(350);
+    expect(scroller.sent).toEqual([]);
+    I18nManager.isRTL = true;
+    layout(400);
+    layout(350);
+    expect(scroller.sent.at(-1)).toEqual({ x: 550, animated: false });
+    // Two buttons further on. What is reported for the room of before says nothing.
+    scroll(450, 350);
+    scroll(100, 400);
+    layout(400);
+    expect(scroller.sent.at(-1)).toEqual({ x: 400, animated: false });
+    I18nManager.isRTL = false;
   });
 
   it('indents only in a list', () => {
