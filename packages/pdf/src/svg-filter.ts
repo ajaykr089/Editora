@@ -15,6 +15,7 @@ import type { StoredForm } from './render.js';
 import { blurred, changed, fromLinear, imageOf, lit, partOf, toLinear, turbulence, type Pixels } from './svg-noise.js';
 import type { RGB } from './text.js';
 import { isElement, type XmlElement } from './xml.js';
+import { cos, pow, sin } from './steady.js';
 
 /** One result of a filter: a drawing, and its colour when it has only one. */
 interface Layer {
@@ -168,7 +169,7 @@ export class Layers {
             this.own(() => {
               // The nth copy takes an nth of what is there: in the end all weigh the same.
               if (even) this.alpha(1 / (copy + 1));
-              this.canvas.raw(cm([1, 0, 0, 1, Math.cos(turn) * x * ROUNDS[index], Math.sin(turn) * y * ROUNDS[index]]));
+              this.canvas.raw(cm([1, 0, 0, 1, cos(turn) * x * ROUNDS[index], sin(turn) * y * ROUNDS[index]]));
               this.show(form);
             });
           }
@@ -423,7 +424,7 @@ const saturation = (s: number) => [
 ];
 
 function turned(degrees: number): number[][] {
-  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)].map(Math.fround);
+  const [c, s] = [cos((degrees * Math.PI) / 180), sin((degrees * Math.PI) / 180)].map(Math.fround);
   return [
     [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0],
     [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.14, 0.072 - c * 0.072 - s * 0.283, 0],
@@ -483,7 +484,7 @@ function curvesOf(element: XmlElement): Array<(value: number) => number> {
     const number = (value: string | undefined, fallback: number) => (value === undefined ? fallback : Number(value) || 0);
     const table = numbers(tableValues);
     if (type === 'linear') return (value) => value * number(slope, 1) + number(intercept, 0);
-    if (type === 'gamma') return (value) => number(amplitude, 1) * Math.fround(value ** number(exponent, 1)) + number(offset, 0);
+    if (type === 'gamma') return (value) => number(amplitude, 1) * Math.fround(pow(value, number(exponent, 1))) + number(offset, 0);
     if (type === 'discrete' && table.length) return (value) => table[Math.min(table.length - 1, Math.floor(value * table.length))];
     if (type === 'table' && table.length) {
       return (value) => {

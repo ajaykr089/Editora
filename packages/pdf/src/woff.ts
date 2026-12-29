@@ -357,11 +357,11 @@ function assemble(flavor: number, tables: Table[]): Uint8Array {
   const start = 12 + sorted.length * 16;
   const out = new Uint8Array(sorted.reduce((total, { data }) => total + ((data.length + 3) & ~3), start));
   const view = new DataView(out.buffer);
-  const power = 2 ** Math.floor(Math.log2(Math.max(1, sorted.length)));
+  const power = 2 ** (31 - Math.clz32(Math.max(1, sorted.length)));
   view.setUint32(0, flavor);
   view.setUint16(4, sorted.length);
   view.setUint16(6, power * 16);
-  view.setUint16(8, Math.log2(power));
+  view.setUint16(8, 31 - Math.clz32(power));
   view.setUint16(10, sorted.length * 16 - power * 16);
   let offset = start;
   sorted.forEach(({ tag, data }, index) => {

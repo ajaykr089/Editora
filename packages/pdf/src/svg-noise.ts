@@ -7,6 +7,7 @@ import type { PdfImage } from './image.js';
 import { rasterImage } from './raster.js';
 import { clamp, numbers, type Box } from './svg-parse.js';
 import type { RGB } from './text.js';
+import { cos, exp, pow, sin } from './steady.js';
 
 /** Pixels that only filters see: red, green, blue and opacity, from 0 to 1, not multiplied. */
 export interface Pixels {
@@ -23,8 +24,8 @@ const SIZE = 256;
 
 /** Without the last digits, which are not the same in every browser for powers, sines and the like. */
 const steady = Math.fround;
-export const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : steady(((value + 0.055) / 1.055) ** 2.4));
-export const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : steady(1.055 * value ** (1 / 2.4) - 0.055));
+export const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : steady(pow((value + 0.055) / 1.055, 2.4)));
+export const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : steady(1.055 * pow(value, 1 / 2.4) - 0.055));
 
 /** The tables of the specification's own program, with its random numbers. */
 function tables(start: number): { lattice: Uint16Array; slopes: Float64Array } {
@@ -148,7 +149,7 @@ export function blurred({ width, height, data, linear }: Pixels, x: number, y: n
   const along = (size: number, step: number, long: number) => {
     if (size < 0.1) return;
     const reach = Math.min(Math.ceil(size * 3), 200);
-    const weights = Array.from({ length: 2 * reach + 1 }, (_, index) => steady(Math.exp(-((index - reach) ** 2) / (2 * size * size))));
+    const weights = Array.from({ length: 2 * reach + 1 }, (_, index) => steady(exp(-((index - reach) * (index - reach)) / (2 * size * size))));
     const all = weights.reduce((sum, weight) => sum + weight, 0);
     const out = new Float32Array(from.length);
     for (let pixel = 0; pixel < width * height; pixel += 1) {
@@ -191,10 +192,10 @@ export function lit({ width, height, data }: Pixels, area: Box, light: Light, as
     return [x / long, y / long, z / long];
   };
   const [turn, up] = [(number('azimuth') * Math.PI) / 180, (number('elevation') * Math.PI) / 180];
-  const far = [Math.cos(turn) * Math.cos(up), Math.sin(turn) * Math.cos(up), Math.sin(up)].map(steady);
+  const far = [cos(turn) * cos(up), sin(turn) * cos(up), sin(up)].map(steady);
   const [px, py, pz] = [number('x'), number('y'), number('z')];
   const aim = unit(number('pointsAtX') - px, number('pointsAtY') - py, number('pointsAtZ') - pz);
-  const cone = light.attrs.limitingConeAngle === undefined ? -1 : steady(Math.cos((Math.abs(number('limitingConeAngle')) * Math.PI) / 180));
+  const cone = light.attrs.limitingConeAngle === undefined ? -1 : steady(cos((Math.abs(number('limitingConeAngle')) * Math.PI) / 180));
   const [stepX, stepY] = [(area[2] - area[0]) / width, (area[3] - area[1]) / height];
   const at = (x: number, y: number) => data[(Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4 + 3];
   for (let y = 0; y < height; y += 1) {
@@ -207,7 +208,7 @@ export function lit({ width, height, data }: Pixels, area: Box, light: Light, as
         [lx, ly, lz] = unit(px - area[0] - (x + 0.5) * stepX, py - area[1] - (y + 0.5) * stepY, pz - light.height * at(x, y));
         if (light.kind === 'feSpotLight') {
           const straight = -(lx * aim[0] + ly * aim[1] + lz * aim[2]);
-          power = straight <= 0 || straight < cone ? 0 : steady(straight ** number('specularExponent', 1));
+          power = straight <= 0 || straight < cone ? 0 : steady(pow(straight, number('specularExponent', 1)));
         }
       }
       const pixel = (y * width + x) * 4;
@@ -217,7 +218,7 @@ export function lit({ width, height, data }: Pixels, area: Box, light: Light, as
         out[pixel + 3] = 1;
       } else {
         const [hx, hy, hz] = unit(lx, ly, lz + 1);
-        const share = light.strength * steady(Math.max(0, nx * hx + ny * hy + nz * hz) ** light.shine) * power;
+        const share = light.strength * steady(pow(Math.max(0, nx * hx + ny * hy + nz * hz), light.shine)) * power;
         const parts = color.map((part) => clamp(share * part));
         // As bright as it is opaque, so that it can be laid over a drawing.
         const opacity = Math.max(...parts);

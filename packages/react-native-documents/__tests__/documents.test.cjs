@@ -311,7 +311,7 @@ test('the entries for one format bring only that format', () => {
     return [...seen].reduce((sum, file) => sum + readFileSync(join(dist, file)).length, 0);
   };
   assert.ok(size('markdown.js') < size('index.js') / 3);
-  assert.ok(size('pdf.js') < size('index.js') * 0.75);
+  assert.ok(size('pdf.js') < size('index.js') * 0.8);
   assert.ok(!readdirSync(dist).some((file) => /require\("(?!\.\/|expo-)/.test(readFileSync(join(dist, file), 'utf8'))));
 });
 

@@ -9,6 +9,7 @@ import { decodePng, isBitmap, parsePng, readBitmapPixels, sniff } from './image.
 import { changed, type Pixels } from './svg-noise.js';
 import { clamp, type Box } from './svg-parse.js';
 import type { RGB } from './text.js';
+import { exp } from './steady.js';
 
 export { canPaint, paint, PaintError };
 
@@ -45,7 +46,7 @@ export function blur(pixels: Pixels, x: number, y: number, linear: boolean): Pix
     const line = new Float64Array(long);
     const small = size < 2;
     const reach = Math.ceil(size * 3);
-    const weights = small ? Array.from({ length: 2 * reach + 1 }, (_, index) => Math.fround(Math.exp(-((index - reach) ** 2) / (2 * size * size)))) : [];
+    const weights = small ? Array.from({ length: 2 * reach + 1 }, (_, index) => Math.fround(exp(-((index - reach) * (index - reach)) / (2 * size * size)))) : [];
     const all = weights.reduce((sum, weight) => sum + weight, 0);
     const box = Math.floor((size * 3 * Math.sqrt(2 * Math.PI)) / 4 + 0.5);
     // An even box has no middle: twice half a pixel aside, and one that is wider.

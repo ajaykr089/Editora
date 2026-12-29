@@ -11,6 +11,7 @@ import type { FontResources, Form, StoredForm } from './render.js';
 import type { Name, PdfDict } from './serialize.js';
 import type { Pixels } from './svg-noise.js';
 import { back, clamp, IDENTITY, multiply, type Box, type Matrix } from './svg-parse.js';
+import { cos, sin } from './steady.js';
 
 /** Why something cannot be painted: letters without outlines, pictures nobody could read, or far too much work. */
 export class PaintError extends Error {}
@@ -418,7 +419,7 @@ class Painter {
       } else if (area > 0) out.push({ points: shape, closed: true });
     };
     const corners = Math.max(8, Math.min(64, Math.ceil(Math.sqrt(r * scale) * 6)));
-    const circle = Array.from({ length: corners }, (_, index) => [Math.fround(Math.cos((index / corners) * 2 * Math.PI)) * r, Math.fround(Math.sin((index / corners) * 2 * Math.PI)) * r]);
+    const circle = Array.from({ length: corners }, (_, index) => [Math.fround(cos((index / corners) * 2 * Math.PI)) * r, Math.fround(sin((index / corners) * 2 * Math.PI)) * r]);
     const round = (x: number, y: number) => add(...circle.flatMap(([dx, dy]) => [x + dx, y + dy]));
 
     for (const piece of state.dash.some((length) => length > 0) ? dashed(path, state.dash, state.phase, scale) : path) {
@@ -441,7 +442,7 @@ class Painter {
       const ways: Array<[number, number]> = [];
       for (let index = 0; index < (closed ? count : count - 1); index += 1) {
         const [[ax, ay], [bx, by]] = [at(index), at(index + 1)];
-        const long = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2);
+        const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
         const way: [number, number] = [(bx - ax) / long, (by - ay) / long];
         ways.push(way);
         const [nx, ny] = [-way[1] * r, way[0] * r];
@@ -633,7 +634,7 @@ function dashed(path: Path, dash: number[], phase: number, scale: number): Path 
     for (let at = 0; at + 3 < all.length; at += 2) {
       let [x, y] = [all[at], all[at + 1]];
       const [toX, toY] = [all[at + 2], all[at + 3]];
-      let long = Math.sqrt((toX - x) ** 2 + (toY - y) ** 2);
+      let long = Math.sqrt((toX - x) * (toX - x) + (toY - y) * (toY - y));
       while (long > left) {
         [x, y] = [x + ((toX - x) * left) / long, y + ((toY - y) * left) / long];
         long -= left;

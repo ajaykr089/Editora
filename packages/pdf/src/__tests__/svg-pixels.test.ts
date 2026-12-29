@@ -78,6 +78,21 @@ describe('SVG filters that need pixels', () => {
   });
 });
 
+describe('drawings that load in another order', () => {
+  it('give the same file', async () => {
+    const one = (word: string) => wrap(`<filter id="f"><feDiffuseLighting><feDistantLight elevation="50"/></feDiffuseLighting></filter><g filter="url(#f)"><text y="30" font-size="20">${word}</text></g>`);
+    const make = (late: string) =>
+      writePdf(
+        { type: 'doc', children: ['xyz', 'abc'].map((word) => ({ type: 'paragraph' as const, children: [{ type: 'image' as const, src: word, alt: word }] })) },
+        { compress: 'stable', fonts: { body: { regular: katex } }, loadImage: async (src) => {
+          if (src === late) await new Promise((done) => setTimeout(done, 60));
+          return new TextEncoder().encode(one(src));
+        } },
+      );
+    expect(Buffer.compare((await make('xyz')).data, (await make('abc')).data)).toBe(0);
+  });
+});
+
 describe('JPEG pixels', () => {
   it('are read from every kind of file', () => {
     for (const name of Object.keys(JPEGS)) {

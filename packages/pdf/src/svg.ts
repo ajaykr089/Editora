@@ -5,6 +5,7 @@
  * are not at hand) is reported, so the caller can draw the image as pixels instead.
  */
 
+import { trial } from './embedded.js';
 import type { FontSet } from './fonts.js';
 import { fromBase64, readImage, type PdfImage } from './image.js';
 import { Canvas, FontResources, type Form } from './render.js';
@@ -20,6 +21,7 @@ import {
 import { breakLines, directItems, pushText, type Item, type Line, type RGB, type RunStyle } from './text.js';
 import { isElement, parseXml, textOf, type XmlElement } from './xml.js';
 import { firstDirection } from './bidi.js';
+import { atan2, cos, hypot, sin } from './steady.js';
 
 export { parsePath };
 /** Finds a picture inside the drawing. */
@@ -154,7 +156,7 @@ class Drawing {
     // Drawing it once for nothing, without working anything out, shows whether a filter needs the pixels of something.
     const attempt = () => {
       this.trying = true;
-      this.draw(new Canvas(0, 1000, new FontResources()), 0, 0, this.width, this.height);
+      trial(() => this.draw(new Canvas(0, 1000, new FontResources()), 0, 0, this.width, this.height));
       this.trying = false;
     };
     attempt();
@@ -753,7 +755,7 @@ class Drawing {
     for (const [op, ...v] of outline) {
       const before = corners[corners.length - 1];
       const [x, y] = op === 'h' ? [corners[start].x, corners[start].y] : v.slice(-2);
-      const angle = (fromX: number, fromY: number, toX: number, toY: number) => (fromX === toX && fromY === toY ? undefined : Math.atan2(toY - fromY, toX - fromX));
+      const angle = (fromX: number, fromY: number, toX: number, toY: number) => (fromX === toX && fromY === toY ? undefined : atan2(toY - fromY, toX - fromX));
       if (op === 'm') {
         start = corners.length;
         corners.push({ x, y });
@@ -767,7 +769,7 @@ class Drawing {
       if (!marker) return;
       const { attrs } = marker;
       const both = corner.in !== undefined && corner.out !== undefined;
-      let turn = both ? Math.atan2(Math.sin(corner.in!) + Math.sin(corner.out!), Math.cos(corner.in!) + Math.cos(corner.out!)) : corner.in ?? corner.out ?? 0;
+      let turn = both ? atan2(sin(corner.in!) + sin(corner.out!), cos(corner.in!) + cos(corner.out!)) : corner.in ?? corner.out ?? 0;
       if (attrs.orient === 'auto-start-reverse' && index === 0) turn += Math.PI;
       else if (!/^auto/.test(attrs.orient ?? '')) turn = ((parseFloat(attrs.orient ?? '0') || 0) * Math.PI) / 180;
       const stroke = style['stroke-width'] === undefined ? 1 : this.across(style['stroke-width'], 'both');
@@ -777,7 +779,7 @@ class Drawing {
       const fit = viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0 ? viewport(viewBox, width, height, attrs.preserveAspectRatio) : IDENTITY;
       const [refX, refY] = [length(attrs.refX, 0) ?? 0, length(attrs.refY, 0) ?? 0];
       canvas.raw('q');
-      canvas.raw(cm([Math.cos(turn) * scale, Math.sin(turn) * scale, -Math.sin(turn) * scale, Math.cos(turn) * scale, corner.x, corner.y]));
+      canvas.raw(cm([cos(turn) * scale, sin(turn) * scale, -sin(turn) * scale, cos(turn) * scale, corner.x, corner.y]));
       canvas.raw(cm([1, 0, 0, 1, -(refX * fit[0] + fit[4]), -(refY * fit[3] + fit[5])]));
       if (marker.attrs.overflow !== 'visible') canvas.raw(`0 0 ${num(width)} ${num(height)} re W n`);
       if (fit !== IDENTITY) canvas.raw(cm(fit));
@@ -903,7 +905,7 @@ class Drawing {
             const { x: atX, y: atY, angle } = chunk.path.along.at(middle);
             const off = rise + (shift + raise) * piece.size;
             const half = piece.width / 2;
-            out.push({ ...piece, x: atX - half * Math.cos(angle) - off * Math.sin(angle), y: atY - half * Math.sin(angle) + off * Math.cos(angle), angle: angle + (piece.angle ?? 0) });
+            out.push({ ...piece, x: atX - half * cos(angle) - off * sin(angle), y: atY - half * sin(angle) + off * cos(angle), angle: angle + (piece.angle ?? 0) });
           }
         } else {
           penY += dy;
@@ -923,7 +925,7 @@ class Drawing {
       const { line, spacing, x, y, size, angle } = piece;
       const { style } = piece.state;
       if (!line?.fragments.length) continue;
-      const turn: Matrix = angle ? [Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), x, y] : IDENTITY;
+      const turn: Matrix = angle ? [cos(angle), sin(angle), -sin(angle), cos(angle), x, y] : IDENTITY;
       const [left, base] = angle ? [0, 0] : [x, y];
       const letters = (ink?: { ops: string; mode: 1 | 2 | 7 }) => canvas.text(line.fragments.map((fragment) => ({ ...fragment, x: left + fragment.x, y: base })), ink);
       const write = (ink?: { ops: string; mode: 1 | 2 }) => {
@@ -1001,15 +1003,15 @@ function repeated(coords: number[], stops: Stop[], area: Box, matrix: Matrix, re
   let to = 1;
   if (coords.length === 4) {
     const [x1, y1, x2, y2] = coords;
-    const size = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    const size = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
     if (!size) return { coords, stops };
     const along = corners.map(([x, y]) => ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / size);
     [from, to] = [Math.floor(Math.min(...along)), Math.ceil(Math.max(...along))];
   } else {
     const [fx, fy, , cx, cy, r] = coords;
-    const spare = r - Math.hypot(cx - fx, cy - fy);
+    const spare = r - hypot(cx - fx, cy - fy);
     if (spare <= 0) return { coords, stops };
-    to = Math.ceil(Math.max(...corners.map(([x, y]) => Math.hypot(x - fx, y - fy))) / spare);
+    to = Math.ceil(Math.max(...corners.map(([x, y]) => hypot(x - fx, y - fy))) / spare);
   }
   from = Math.max(from, -100);
   to = Math.max(from + 1, Math.min(to, 100));
