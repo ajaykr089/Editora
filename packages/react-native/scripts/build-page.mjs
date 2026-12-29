@@ -29,6 +29,7 @@ const [bundle] = [
     configFile: false,
     logLevel: 'warn',
     plugins: [layered],
+    esbuild: { charset: 'ascii' },
     define: { 'process.env.NODE_ENV': '"production"' },
     build: {
       write: false,
@@ -69,6 +70,10 @@ const html = [
   '<style>', css, '</style></head><body>',
   '<script>', script, '</script></body></html>',
 ].join('');
+
+// Hermes keeps a text with any other letter at two bytes each: one of them would add the size of the whole page to every app.
+const other = html.match(/[^\x00-\x7f]/);
+if (other) throw new Error(`The page has a letter that is not ASCII: ${html.slice(other.index - 40, other.index + 10)}`);
 
 writeFileSync(
   resolve(root, 'src/editorPage.generated.ts'),
