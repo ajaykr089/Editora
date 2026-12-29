@@ -1,5 +1,6 @@
 import { cleanPaste } from '@editora/paste-cleaner';
 import { BLOCK_ELEMENTS, readTextBlocks } from '../../shared/blockText';
+import { joinSelectedBlocks } from '../../shared/firefoxJoin';
 import { notify } from '../../shared/notify';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
@@ -922,6 +923,7 @@ function setSelectionRange(editor: HTMLElement, range: Range): void {
 
 function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
   editor.focus({ preventScroll: true });
+  joinSelectedBlocks(editor);
 
   try {
     if (document.execCommand('insertHTML', false, html)) {
@@ -953,6 +955,7 @@ function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
 
 function insertTextAtSelection(editor: HTMLElement, text: string): boolean {
   editor.focus({ preventScroll: true });
+  joinSelectedBlocks(editor);
 
   try {
     if (document.execCommand('insertText', false, text)) {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { joinBlocks, joinSelectedBlocks, keepTextInFirefoxJoin } from '../firefoxJoin';
 
@@ -175,4 +177,10 @@ describe('joinSelectedBlocks', () => {
     expect(root.innerHTML).toBe('<h2>Sere <b>bold</b> end</h2>');
     expect(caretOffset(root)).toBe(3);
   });
+});
+
+it('is the same as the copy the plugins use', () => {
+  const code = (path: string) =>
+    readFileSync(resolve(__dirname, path), 'utf8').replace(/^\/\/.*\n/, '').replace(/from '.*shadowSelection'/, '');
+  expect(code('../../../../plugins/shared/firefoxJoin.ts')).toBe(code('../firefoxJoin.ts'));
 });

@@ -1,3 +1,4 @@
+// packages/plugins/shared/firefoxJoin.ts is a copy of this file, for smart paste: keep the two the same.
 import { activeSelection } from '../ui/shadowSelection';
 
 /**
