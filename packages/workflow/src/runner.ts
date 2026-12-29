@@ -426,6 +426,7 @@ class Runner {
       status: { label: this.labels[outcome], tone: tones[outcome] },
       duration: Math.max(0, this.now() - this.state.startedAt),
       steps: copy(this.state.steps),
+      edges: { ...this.state.edges },
     };
     if (this.state.label) run.label = this.state.label;
     return run;

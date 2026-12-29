@@ -48,8 +48,10 @@ export const spokenOf = ({ label, summary, time }: WorkflowRunLook): string => [
 export const isSameStep = (a: WorkflowRunStep | undefined, b: WorkflowRunStep | undefined): boolean =>
   a === b || (!!a && !!b && a.status === b.status && a.startedAt === b.startedAt && a.duration === b.duration && a.summary === b.summary && a.statusLabel === b.statusLabel);
 
-/** Whether the run went along a line: both ends ran, and not the later one first, as in a loop. */
-export function isTaken(run: WorkflowRun, { from, to }: Pick<WorkflowEdge, 'from' | 'to'>): boolean {
+/** Whether the run went along a line: as the run says, or else when both ends ran, and not the later one first, as in a loop. */
+export function isTaken(run: WorkflowRun, { id, from, to }: Pick<WorkflowEdge, 'id' | 'from' | 'to'>): boolean {
+  const known = run.edges?.[id];
+  if (known) return known === 'taken';
   const [a, b] = [stepOf(run, from), stepOf(run, to)];
   if (!a || !b || !RAN.has(a.status) || !RAN.has(b.status)) return false;
   return a.startedAt === undefined || b.startedAt === undefined || b.startedAt >= a.startedAt;

@@ -61,3 +61,6 @@ builder.setOptions({
 
 Run the workflow on your server, then call `builder.setRun(run)` with the result. To show a run as it goes, call
 `setRun` again as each step finishes, with the steps still to come as `pending` and the current one as `running`.
+
+Without more, a line counts as taken when both of its ends ran. When two ways meet again in one step, say which one it was
+with `edges`: `{ "e2": "taken", "e3": "dead" }`, by the `id` of the line. A run from `runWorkflow` has it.

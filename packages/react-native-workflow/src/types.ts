@@ -204,6 +204,8 @@ export interface WorkflowRun {
   duration?: number;
   /** By the id of the step. A step that is not here was skipped. */
   steps: Record<string, WorkflowRunStep>;
+  /** By the id of the line: whether the run went along it. The runner fills it in. A line that is not here was taken when both its ends ran. */
+  edges?: Record<string, 'taken' | 'dead'>;
 }
 
 /** What is selected: several steps, one line or one note. */

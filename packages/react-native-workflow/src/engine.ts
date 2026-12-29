@@ -550,7 +550,9 @@ export class Engine {
     const { run, waiting = [] } = (this.shown = { run: this.props.run, waiting: this.props.waiting });
     const other = new Set([...had.filter((id) => !waiting.includes(id)), ...waiting.filter((id) => !had.includes(id))]);
     // Only what looks different is drawn again.
-    const changed = [...this.nodes.keys()].filter((id) => !old !== !run || other.has(id) || !isSameStep(stepOf(old, id), stepOf(run, id)));
+    // The run can tell where it went after the step before that line ended.
+    const turned = new Set(old && run ? [...this.edges.values()].filter((edge) => isTaken(old, edge) !== isTaken(run, edge)).map(({ from }) => from) : []);
+    const changed = [...this.nodes.keys()].filter((id) => !old !== !run || other.has(id) || turned.has(id) || !isSameStep(stepOf(old, id), stepOf(run, id)));
     if (!changed.length) return;
     changed.forEach((id) => this.looks.delete(id));
     this.touched(changed);
