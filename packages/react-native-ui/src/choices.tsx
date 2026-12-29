@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, Switch as NativeSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, Pressable, Switch as NativeSwitch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from './context';
 import { Field, type FieldProps } from './Field';
 import { Tick } from './marks';
@@ -89,13 +89,19 @@ export function Checkbox({ checked, indeterminate, onChange, ...row }: CheckboxP
 /** The switch of the system, with a label beside it. */
 export function Switch({ checked, onChange, ...row }: ToggleProps) {
   const { colors, tones: { primary } } = useTheme();
+  // iOS 26 forgets a color that the knob gets before it is on the screen: a white one on a yellow switch could not be seen.
+  const [isDrawn, setDrawn] = useState(Platform.OS !== 'ios');
+  useEffect(() => {
+    const later = setTimeout(() => setDrawn(true), 400);
+    return () => clearTimeout(later);
+  }, []);
   return (
     <ChoiceRow {...row} role="switch" checked={checked} onPress={() => onChange(!checked)}>
       {() => (
         <>
           <Words {...row} />
           <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <NativeSwitch value={checked} disabled={row.disabled} trackColor={{ false: colors.fieldBorder, true: primary.solid }} thumbColor={checked ? primary.onSolid : '#ffffff'} ios_backgroundColor={colors.fieldBorder} />
+            <NativeSwitch value={checked} disabled={row.disabled} trackColor={{ false: colors.fieldBorder, true: primary.solid }} thumbColor={checked && isDrawn ? primary.onSolid : '#ffffff'} ios_backgroundColor={colors.fieldBorder} />
           </View>
         </>
       )}
@@ -152,6 +158,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   const { colors, mode, radius } = useTheme();
   return (
     <View accessibilityRole="tablist" accessibilityLabel={label} style={[{ flexDirection: 'row', padding: 3, borderRadius: radius + 2, backgroundColor: colors.fill }, style]}>
+      {/* Each gets the room its word needs, and an equal part of what is left. */}
       {options.map((option) => {
         const on = option.value === value;
         const off = disabled || option.disabled;
@@ -162,10 +169,13 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             disabled={off}
             hitSlop={{ top: 5, bottom: 5 }}
             accessibilityRole="tab"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected: on, disabled: !!off }}
-            style={{ flex: 1, minHeight: 38, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', borderRadius: Math.max(0, radius - 1), opacity: off ? 0.5 : 1, backgroundColor: on ? (mode === 'dark' ? colors.background : colors.raised) : 'transparent' }}
+            style={{ flexGrow: 1, flexShrink: 1, minHeight: 38, paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', borderRadius: Math.max(0, radius - 1), opacity: off ? 0.5 : 1, backgroundColor: on ? (mode === 'dark' ? colors.background : colors.raised) : 'transparent' }}
           >
             <Text size="sm" weight={on ? 'bold' : 'medium'} style={{ textAlign: 'center' }}>{option.label}</Text>
+            {/* As wide as in bold, so that nothing moves when another one is chosen. */}
+            <Text size="sm" weight="bold" numberOfLines={1} style={{ opacity: 0, height: 0 }}>{option.label}</Text>
           </Pressable>
         );
       })}

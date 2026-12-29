@@ -111,6 +111,7 @@ Tones: `neutral`, `primary`, `success`, `warning`, `danger`, `info`.
 | `Sheet` | `visible`, `onClose`, `title`, `scroll`, `dismissable` |
 | `Menu` | `visible`, `onClose`, `title`, `items` |
 | `useToast()` | `show({ message, title, tone, duration, action })`, `dismiss(id)` |
+| `useToastOffset(space)` | Keeps toasts above a bar at the bottom |
 
 ### Field looks
 
@@ -207,6 +208,8 @@ const [phone] = useCalendars();
 
 Toasts are drawn over dialogs, sheets and menus too. In a `Modal` of your own, put a `<ToastViewport />` at the end.
 
+A toast at the bottom covers what is there. In a screen with a toolbar or tabs, call `useToastOffset(56)` with the height of the bar, without the home indicator. It holds while that component is there; `undefined` asks for no room, for a screen that stays mounted behind another one.
+
 ### Navigation
 
 This package has no navigation: screens, headers and tab bars belong to Expo Router or React Navigation. `toNavigationTheme` gives them the same colors and fonts:
@@ -217,6 +220,38 @@ import { ThemeProvider } from '@react-navigation/native';
 const theme = useTheme();
 <ThemeProvider value={toNavigationTheme(theme)}>
 ```
+
+### With the other Editora packages
+
+`useEditoraProps()` gives your colors, dark mode, corners and fonts to the other packages. Spread what a component needs:
+
+```tsx
+import { useEditoraProps } from '@editora/react-native-ui';
+import { useEditora, EditoraToolbar, EditoraView } from '@editora/react-native';
+import { Composer } from '@editora/react-native-composer';
+
+const looks = useEditoraProps();
+const editor = useEditora({ ...looks.editor, initialHTML });
+
+<EditoraView editor={editor} />
+<EditoraToolbar editor={editor} />
+<Composer {...looks.composer} onSend={send} />
+```
+
+| Name | For |
+|---|---|
+| `editor` | the options of `useEditora`. The bars follow |
+| `viewer`, `markdown` | `EditoraContent`, `EditoraContentList`, `Markdown`, `MarkdownList` |
+| `composer` | `Composer` |
+| `aiReview` | `AIReviewPanel` |
+| `charts` | `ChartProvider`, or one chart. The background is that of a `Card`; elsewhere, give the chart its own |
+| `dataGrid` | `DataGrid` |
+| `documentPreview` | `DocumentPreview` |
+| `signature` | `SignaturePad`, `SignatureField`, `Signature` |
+| `workflow` | every component of the workflow package |
+| `icons` | `IconProvider` |
+
+`toEditoraProps(theme)` does the same for a theme from `createTheme`. The UI kit does not load the other packages, and they work without it.
 
 ## Examples
 
