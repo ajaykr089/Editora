@@ -55,11 +55,20 @@ function lineFrom(block: Element, node: Node, offset: number, root: HTMLElement)
 }
 
 /**
- * Deletes `range` and joins the line it ends in to the block it starts in, with the caret at the join. Returns false,
+ * Deletes what is selected and joins the line it ends in to the block it starts in, with the caret at the join. Returns false,
  * having changed nothing, for a range Firefox handles correctly.
  */
-export function joinBlocks(root: HTMLElement, range: Range): boolean {
-  if (range.collapsed || !root.contains(range.commonAncestorContainer)) return false;
+export function joinBlocks(root: HTMLElement, selected: Range): boolean {
+  if (selected.collapsed || !root.contains(selected.commonAncestorContainer)) return false;
+  // Not a clone: Firefox deletes up to the old end of a selection's range when the clone's end was moved.
+  const range = document.createRange();
+  range.setStart(selected.startContainer, selected.startOffset);
+  range.setEnd(selected.endContainer, selected.endOffset);
+  // A mention or a formula is one piece: selected in part, it stays, as in other browsers.
+  const [first, last] = [range.startContainer, range.endContainer].map((node) => closestIn(node, '[contenteditable]', root));
+  if (first?.getAttribute('contenteditable') === 'false') range.setStartAfter(first);
+  if (last?.getAttribute('contenteditable') === 'false') range.setEndBefore(last);
+  if (range.collapsed) return false;
   const into = closestIn(range.startContainer, BLOCKS, root);
   const from = closestIn(range.endContainer, BLOCKS, root);
   if (!into || !from || into.tagName === from.tagName || from.contains(into)) return false;
@@ -94,7 +103,7 @@ export function joinBlocks(root: HTMLElement, range: Range): boolean {
   const { line, end } = lineFrom(from, from, 0, root);
   const moved = line.extractContents();
   if (end?.tagName === 'BR') end.remove();
-  const first = moved.firstChild;
+  const start = moved.firstChild;
   target.insertNode(moved);
 
   // The block the line came from goes when nothing is left in it, with a list or quote that only held it.
@@ -105,8 +114,8 @@ export function joinBlocks(root: HTMLElement, range: Range): boolean {
     empty = parent;
   }
 
-  if (!caretNode.isConnected || (caretNode === into && first?.nodeType === Node.TEXT_NODE)) {
-    caretNode = first!;
+  if (!caretNode.isConnected || (caretNode === into && start?.nodeType === Node.TEXT_NODE)) {
+    caretNode = start!;
     caretOffset = 0;
   }
   activeSelection()?.collapse(caretNode, caretOffset);
@@ -123,8 +132,7 @@ export function joinSelectedBlocks(root: HTMLElement): void {
 /** The range a `beforeinput` event is about to delete, when that can join two blocks. */
 function deletedRange(event: InputEvent): Range | null {
   const type = event.inputType || '';
-  // Dragged text is still needed where it is dropped.
-  if (type === 'deleteByDrag' || !/^(delete|insert(Text|Paragraph|LineBreak|ReplacementText|CompositionText)$)/.test(type)) return null;
+  if (!/^(delete|insert(Text|Paragraph|LineBreak|ReplacementText|CompositionText)$)/.test(type)) return null;
   const selection = activeSelection();
   if (!selection || selection.rangeCount === 0) return null;
   const selected = selection.getRangeAt(0);

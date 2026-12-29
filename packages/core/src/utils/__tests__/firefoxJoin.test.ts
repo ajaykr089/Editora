@@ -73,6 +73,8 @@ describe('joinBlocks', () => {
     ['a selection', '<h2>Ser[vice</h2><p>mid</p><p>Th]e <b>bold</b> end</p>', '<h2>Sere <b>bold</b> end</h2>', 3],
     ['a selection that ends in bold text', '<h2>Ser[vice</h2><p>The <b>bo]ld</b> end</p>', '<h2>Ser<b>ld</b> end</h2>', 3],
     ['a selection of a whole italic word', '<h2>Ser<i>[vice</i></h2><p>Th]e <b>bold</b> end</p>', '<h2>Sere <b>bold</b> end</h2>', 3],
+    ['a selection that ends inside a mention', '<h2>x[y</h2><p>Hi <span contenteditable="false">@An]n</span> <b>b</b></p>', '<h2>x<span contenteditable="false">@Ann</span> <b>b</b></h2>', 1],
+    ['a selection that starts inside a mention', '<h2>x <span contenteditable="false">@A[nn</span> y</h2><p>Th]e <b>b</b></p>', '<h2>x <span contenteditable="false">@Ann</span>e <b>b</b></h2>', 6],
     ['a mention', '<h2>x[</h2><p>]Hi <span contenteditable="false">@a</span></p>', '<h2>xHi <span contenteditable="false">@a</span></h2>', 1],
   ];
   it.each(cases)('joins %s', (_name, html, joined, caret) => {
@@ -144,14 +146,24 @@ describe('keepTextInFirefoxJoin', () => {
     expect(inputs).toEqual([]);
   });
 
-  it('leaves word deletion at the edge of a block, and dragging, to the browser', () => {
-    for (const type of ['deleteWordBackward', 'deleteByDrag']) {
+  it('leaves word deletion at the edge of a block to the browser', () => {
+    for (const type of ['deleteWordBackward', 'deleteWordForward']) {
       const { root, range } = editor(`<h2>[Service</h2><p>]${LINE}</p>`);
       listen(root);
-      const event = beforeInput(type, range, type === 'deleteByDrag');
+      const event = beforeInput(type, range);
       root.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
       expect(root.querySelector('p')).not.toBeNull();
+    }
+  });
+
+  it('joins the blocks text is cut or dragged out of', () => {
+    for (const type of ['deleteByCut', 'deleteByDrag']) {
+      const { root, range } = editor('<h2>Ser[vice</h2><p>Th]e <b>bold</b> end</p>');
+      const inputs = listen(root);
+      root.dispatchEvent(beforeInput(type, range, true));
+      expect(root.innerHTML).toBe('<h2>Sere <b>bold</b> end</h2>');
+      expect(inputs).toEqual([type]);
     }
   });
 
