@@ -10,7 +10,8 @@ export default function TabsLayout() {
   // The height of the tabs.
   useToastOffset(49);
   return (
-    <Tabs screenOptions={{ tabBarHideOnKeyboard: true }}>
+    // The header and the tabs keep their height with large text, so their words keep their size.
+    <Tabs screenOptions={{ tabBarHideOnKeyboard: true, headerTitleAllowFontScaling: false, tabBarAllowFontScaling: false }}>
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: ({ color, focused }) => <HomeIcon color={color} variant={focused ? 'solid' : 'outline'} /> }} />
       <Tabs.Screen name="jobs" options={{ title: 'Jobs', tabBarIcon: ({ color, focused }) => <BriefcaseIcon color={color} variant={focused ? 'solid' : 'outline'} /> }} />
       <Tabs.Screen name="assistant" options={{ title: 'Assistant', tabBarIcon: ({ color, focused }) => <SparklesIcon color={color} variant={focused ? 'solid' : 'outline'} /> }} />

@@ -31,6 +31,7 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | workflow | "Run again" lost the values and the name of the run, so a mail would have gone to "undefined" | high | It has them, also after the app was closed |
 | workflow, also on the web | A line was marked as taken when both of its ends ran, though the run went another way | middle | The runner says which lines it took |
 | sortable, workflow, signature | On iOS 26 a drag to the right went back a page instead of moving the job or the canvas, and no guide said so | high | The guides give the option of the navigation that stops it |
+| data-grid | On Android a cell could not be written in when the page has a `KeyboardAvoidingView`: the field closed at once and the text was lost | high | The rows keep a height while a cell is written in |
 
 ## Open
 

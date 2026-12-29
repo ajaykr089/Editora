@@ -16,11 +16,16 @@ export default function Approval() {
   const [shown, setShown] = useState<'steps' | 'runs'>(params.runs ? 'runs' : 'steps');
   const graph = useApproval();
   const jobs = useJobs();
-  const { viewProps } = useWorkflowRuns(runs, { graph });
+  const { viewProps, show } = useWorkflowRuns(runs, { graph });
   const { colors } = useTheme();
   const { workflow } = useEditoraProps();
   const { bottom, left, right } = useSafeAreaInsets();
   const look = { stepTypes: STEPS, renderIcon: renderWorkflowIcon, insets: { bottom, left, right }, ...workflow };
+  const sample = () => {
+    reportArrived(jobs.find(({ person }) => person === ME) ?? jobs[0]);
+    show(null);
+    setShown('runs');
+  };
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <SolidHeader />
@@ -32,14 +37,12 @@ export default function Approval() {
         <WorkflowEditor
           value={graph}
           onChange={approval.set}
-          onRun={() => {
-            reportArrived(jobs.find(({ person }) => person === ME) ?? jobs[0]);
-            setShown('runs');
-          }}
+          onRun={sample}
           {...look}
         />
       </View>
-      {shown === 'runs' ? <WorkflowRunView {...viewProps} onEdit={() => setShown('steps')} {...look} /> : null}
+      {/* Before the first report there are no values to run again with. */}
+      {shown === 'runs' ? <WorkflowRunView {...viewProps} onRerun={viewProps.run ? viewProps.onRerun : sample} onEdit={() => setShown('steps')} {...look} /> : null}
     </View>
   );
 }
