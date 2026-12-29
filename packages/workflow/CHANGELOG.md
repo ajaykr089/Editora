@@ -1,5 +1,11 @@
 # @editora/workflow
 
+## 0.3.3
+
+### Patch Changes
+
+- 7bce13f: The run view no longer marks a line as taken when the run went another way to the same step, such as "No" after "Yes, then approve". A run now says which lines it took in `edges`.
+
 ## 0.3.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@editora/plugins",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "description": "Plugins for the Editora rich text editor: tables, media, comments, track changes, mentions, math, Word and PDF export and 40+ more. Free and open source.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",

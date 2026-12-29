@@ -1,5 +1,14 @@
 # @editora/react-native-sortable
 
+## 0.1.1
+
+### Patch Changes
+
+- cc83724: `SortableBoard` reads the type of its items from `columns`, so callbacks need no types of their own.
+- 55d8505: An item that is moved with a long press and is a button at the same time was read twice by a screen reader. With `useSortableActions()` on the button, the button is the only element.
+- 1466d5c: While you develop, a list with `scrollEnabled={false}` in a plain `ScrollView` warns that the page moves along with a dragged item, and names `SortableScrollView`.
+- 281cf40: The guide tells how to keep the swipe back of iOS 26 from taking a drag.
+
 ## 0.1.0
 
 ### Minor Changes

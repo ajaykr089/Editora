@@ -1,5 +1,18 @@
 # @editora/react-native-ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 7602c92: `useEditoraProps()` and `toEditoraProps(theme)` give the colors, dark mode, corners and fonts of your app to the other
+  Editora packages for React Native, so that the brand color is chosen once.
+- cb9a943: `useToastOffset(space)` keeps toasts at the bottom above a toolbar or tabs of your own.
+
+### Patch Changes
+
+- c33edd7: `SegmentedControl` gives a longer word more room. Before, five parts on a narrow phone could break a word such as "Orange" in two, though there was room beside it.
+- 19119c9: The knob of a switch that is on from the start can be seen on iOS 26 with a light color of the app, such as yellow.
+
 ## 0.2.1
 
 ### Patch Changes

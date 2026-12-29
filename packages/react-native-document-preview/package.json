@@ -1,6 +1,6 @@
 {
   "name": "@editora/react-native-document-preview",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Document viewer for React Native and Expo: PDF, Word, Markdown, CSV, code and images in one component, with search and zoom. Works in Expo Go.",
   "keywords": [
     "react-native-pdf",

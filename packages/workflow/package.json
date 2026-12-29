@@ -1,6 +1,6 @@
 {
   "name": "@editora/workflow",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Workflow builder for React and any other framework: drag steps onto a canvas, branch, set them up and follow each run. No dependencies.",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",

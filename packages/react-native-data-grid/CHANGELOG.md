@@ -1,5 +1,14 @@
 # @editora/react-native-data-grid
 
+## 0.1.1
+
+### Patch Changes
+
+- 4779236: The cursor and the selected text in its text fields have the color of the theme.
+- 1e85bc1: The keyboard follows the light or dark mode that was set, not that of the phone.
+- 2583402: Writing in a cell works when the page makes room for the keyboard itself, with `KeyboardAvoidingView` say. On Android the field closed at once and the text was lost, and on both phones a row further down stayed hidden under the keyboard.
+- 150239f: While you develop, a grid with `editable` columns and no `onChange` warns that its cells cannot be changed.
+
 ## 0.1.0
 
 ### Minor Changes
