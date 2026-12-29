@@ -17,15 +17,15 @@ export function toggleChecked(item: HTMLElement): void {
   item.setAttribute('data-checked', String(!isChecked(item)));
 }
 
-/** The item whose box is under a finger. The box is drawn by the stylesheet, left of the first line. */
+/** The item whose box is under a finger. The box is drawn by the stylesheet, before the first line. */
 export function boxAt(content: HTMLElement, event: { target: EventTarget | null; clientX: number; clientY: number }): HTMLElement | null {
   if (content.contentEditable !== 'true' || !(event.target instanceof Element) || !content.contains(event.target)) return null;
   const item = event.target.closest<HTMLElement>(ITEM);
   if (!item) return null;
-  const { left, top } = item.getBoundingClientRect();
-  const { paddingLeft, lineHeight, fontSize } = getComputedStyle(item);
+  const { left, right, top } = item.getBoundingClientRect();
+  const { direction, paddingInlineStart, lineHeight, fontSize } = getComputedStyle(item);
   const line = parseFloat(lineHeight) || parseFloat(fontSize) * 1.6;
-  const beside = event.clientX - left < parseFloat(paddingLeft);
+  const beside = (direction === 'rtl' ? right - event.clientX : event.clientX - left) < parseFloat(paddingInlineStart);
   return beside && event.clientY - top < Math.max(line, 40) ? item : null;
 }
 

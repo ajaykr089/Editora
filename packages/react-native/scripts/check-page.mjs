@@ -2516,6 +2516,37 @@ const checks = {
     await arabic.close();
     return e;
   },
+  async 'has bullets, boxes and the bar of a quote where the text begins'(b) {
+    const html = '<p>One</p><ul><li>مرحبا</li></ul><ul><li>Two</li></ul><ul data-type="checklist"><li data-type="checklist-item"><p>صيانة</p></li></ul><blockquote><p>نظيف</p></blockquote>';
+    const e = await open(b, { html });
+    const shown = () => e.page.evaluate(() => [...document.querySelectorAll('.editora-content :is(ul, blockquote)')].map((node) => getComputedStyle(node).direction).join(' '));
+    assert.equal(await shown(), 'rtl ltr rtl rtl');
+    // The document says nothing of it.
+    assert.ok(!/dir=|direction/.test(await e.html()));
+    const box = await e.page.locator('li[data-type="checklist-item"]').boundingBox();
+    await e.page.touchscreen.tap(box.x + 10, box.y + 12);
+    await e.page.waitForTimeout(60);
+    assert.ok(!(await e.html()).includes('data-checked="true"'), 'the left side has no box');
+    await e.page.touchscreen.tap(box.x + box.width - 10, box.y + 12);
+    await e.page.waitForTimeout(60);
+    assert.ok((await e.html()).includes('data-checked="true"'), 'the box is on the right');
+    // It goes along while people write.
+    await e.cell('Two', 0);
+    await e.page.keyboard.insertText('مرحبا ');
+    await e.page.waitForTimeout(60);
+    assert.equal(await shown(), 'rtl rtl rtl rtl');
+    await e.run('undo');
+    assert.equal(await shown(), 'rtl ltr rtl rtl');
+    await e.cell('م', 1);
+    assert.equal((await e.state()).align, 'right');
+    const said = await open(b, { html: '<div dir="ltr"><ul><li>مرحبا</li></ul></div><ul dir="rtl"><li>One</li></ul>' });
+    assert.equal(await said.page.evaluate(() => [...document.querySelectorAll('.editora-content ul')].map((node) => getComputedStyle(node).direction).join(' ')), 'ltr rtl');
+    await said.close();
+    const blank = await open(b, { html: '', placeholder: 'اكتب هنا' });
+    assert.equal(await blank.page.evaluate(() => getComputedStyle(document.querySelector('.editora-content p')).direction), 'rtl');
+    await blank.close();
+    return e;
+  },
   async 'tracks checklists, colors and alignment, and takes them back'(b) {
     for (const [name, value] of [['checklist'], ['setTextColor', { color: '#b91c1c' }], ['setHighlight', { color: '#fef08a' }], ['align', { align: 'right' }]]) {
       const e = await open(b, TRACKED);
