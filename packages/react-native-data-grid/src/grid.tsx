@@ -1003,9 +1003,18 @@ export function Table<Row>(
     answer.then(done, done);
   };
 
+  const believed = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(believed.current), []);
   const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    cover();
-    setSize((old) => (old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }));
+    const take = () => {
+      cover();
+      setSize((old) => (old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }));
+    };
+    clearTimeout(believed.current);
+    // On Android a `KeyboardAvoidingView` takes the room for the keyboard twice for a moment. Rows for a page without a height, and
+    // scrolling in it, would be wrong right after: it counts when it stays.
+    if (editing && layout.height < headerHeight + totalHeight + rowHeight) believed.current = setTimeout(take, 300);
+    else take();
   };
 
   const nameOf = useMemo(() => {

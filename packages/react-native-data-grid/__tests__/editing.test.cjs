@@ -390,6 +390,23 @@ test('the row that is written in stays in view when the page gets smaller for th
   assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
 });
 
+test('a page without a height counts only when it stays', async () => {
+  const sized = (height) => act(async () => find('g').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } }));
+  const many = Array.from({ length: 50 }, (_, index) => ({ id: index, name: `m${index}`, count: index }));
+  await open({ given: many });
+  await run((cells) => cells.select(at(12, 'count')));
+  await run((cells) => cells.edit());
+  await rest();
+  await settle();
+  scrolled.length = 0;
+  await sized(20);
+  await rest();
+  assert.equal(scrolled.length, 0);
+  await sized(300);
+  await rest();
+  assert.equal(scrolled.at(-1)?.[1].y, 13 * 44 - (300 - 44));
+});
+
 test('keys: arrows move, a letter replaces, delete clears, a paste is pasted', async () => {
   await open({ hardwareKeys: true });
   await run((cells) => cells.select(at(0, 'name')));
