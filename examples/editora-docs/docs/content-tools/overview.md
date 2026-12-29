@@ -20,7 +20,7 @@ on a server.
 | [`@editora/email-html`](./email-html) | Turns editor HTML into email-safe HTML for Outlook, Gmail and Apple Mail, plus a plain-text version | Node, browser, CLI |
 | [`@editora/rich-text-convert`](./rich-text-convert) | Converts between Tiptap/ProseMirror JSON, Lexical, Slate, Plate, Portable Text, Editor.js, HTML and Markdown, and reports what could not be carried over | Node, browser, CLI |
 | [`@editora/docx`](./docx) | Imports and exports Word `.docx` files with real headings, numbered lists, links, images and merged cells, with a drop-a-file UI and a report | Node, browser, CLI |
-| [`@editora/pdf`](./pdf) | Exports content as a PDF with real, selectable text, bookmarks, tables and images, tagged for screen readers (PDF/UA-1 with an embedded font) | Node, browser, CLI |
+| [`@editora/pdf`](./pdf) | Exports content as a PDF with real, selectable text, bookmarks, tables, formulas, footnotes and images, tagged for screen readers (PDF/UA-1 with an embedded font) | Node, browser, CLI |
 | [`@editora/authorship`](./authorship) | Records where every part of a document came from (typed, pasted from which app, written by AI, a collaborator), replays how it was written, and exports a record a server can verify | Editor plugin, any `contenteditable`, headless, server |
 
 ## Using them together in Editora

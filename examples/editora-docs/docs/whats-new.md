@@ -47,6 +47,31 @@ Every field of `@editora/ui-core` **0.15**, `@editora/ui-react` **0.14** and `@e
 [looks](./ui-react/field-looks.mdx): `outlined`, `filled`, `underlined`, `soft` and a `pill` shape. `floatingLabel` puts the label
 into the border or to the top of the field, as in Material.
 
+## PDF and Word files
+
+`@editora/pdf` **0.6** makes [PDF files](./content-tools/pdf.md) with everything a report needs, in the browser and in Node:
+
+![Two pages of a PDF: a report with contents, a formula, tables, footnotes and a chart](/img/pdf/report.webp)
+
+- [Formulas](./content-tools/pdf.md#formulas-footnotes-and-contents) are typeset, footnotes stand at the bottom of their page,
+  and the table of contents has page numbers.
+- [SVG images](./content-tools/pdf.md#images) stay vectors, with shadows, masks, every filter and HTML labels, and their words
+  can be searched.
+- WebP, GIF, BMP and AVIF pictures go in without a browser, also with wide colours and HDR.
+- `compress: 'stable'` gives [the same file everywhere](./content-tools/pdf.md#the-same-file-everywhere), byte for byte, in
+  every browser and in Node.
+- `pdfa: true` writes [PDF/A-2a](./content-tools/pdf.md#archive-files-pdfa) for archives, `hyphenation` breaks long words, and
+  WOFF and WOFF2 fonts can be embedded.
+- [Arabic, Hebrew, Hindi, Thai and other scripts](./content-tools/pdf.md#arabic-hindi-thai-add-harfbuzz) are written as they
+  should be read.
+
+`@editora/docx` **0.5** turns formulas into [Word equations](./content-tools/docx.md) that can be edited there, and reads the
+equations of Word files as formulas.
+
+```bash
+npm install @editora/pdf@^0.6.0 @editora/docx@^0.5.0 @editora/rich-text-convert@^0.4.0
+```
+
 ## In the editor
 
 `@editora/plugins` **1.11**, with `@editora/core` **1.9** and `@editora/react` **1.5.1**, adds two plugins and fixes typing
@@ -59,7 +84,6 @@ on phones and with input methods:
   editor.
 - Checklists, headings and lists started on an empty line, and content pasted before a heading, stay where they belong.
 
-`@editora/pdf` **0.4** writes [Arabic, Hebrew, Hindi, Thai and other scripts](./content-tools/pdf.md) as they should be read.
 
 `@editora/markdown-editor` **0.3** keeps footnotes and math in its rich-text view, and types faster in long documents.
 
