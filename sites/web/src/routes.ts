@@ -66,6 +66,14 @@ export const routes: RouteDef[] = [
     load: () => import("./pages/ReactNative"),
   },
   {
+    path: "/react-native/example-app",
+    title: `React Native Example App With Expo${suffix}`,
+    description:
+      "An open-source React Native and Expo app to try and copy from: reports with photos, AI corrections, signatures, PDF, chat, a plan, tables and charts.",
+    source: "src/pages/ReactNativeExample.tsx",
+    load: () => import("./pages/ReactNativeExample"),
+  },
+  {
     path: "/themes",
     title: `Theme Builder for React UI and Editor${suffix}`,
     description:

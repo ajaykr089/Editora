@@ -16,6 +16,7 @@ const {
   faqs,
   markdownFaqs,
   reactNativeFaqs,
+  exampleApp,
   componentsData,
   SITE_URL,
   DOCS_URL,
@@ -187,11 +188,31 @@ Fifteen packages for React Native 0.76 or later and Expo, on iOS and Android. Th
 - [\`@editora/react-native-document-preview\`](${docs("react-native/document-preview")}): \`<DocumentPreview source={file} />\` shows PDF, Word, Markdown, HTML, CSV, code, text and pictures, with search and zoom (needs react-native-webview).
 - [\`@editora/react-native-icons\`](${docs("react-native/icons")}): 504 icons, for example \`import { BellIcon } from "@editora/react-native-icons/icons/bell"\` (needs react-native-svg).
 
-[Build a notes app with them](${docs("react-native/build-a-notes-app")})
+[Build a notes app with them](${docs("react-native/build-a-notes-app")}), or try the [example app](${SITE_URL}/react-native/example-app/) ([Markdown](${mdUrl("/react-native/example-app")})).
 
 ## Questions
 
 ${reactNativeFaqs.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
+`,
+  "/react-native/example-app": `# ${page("/react-native/example-app").title}
+
+> ${page("/react-native/example-app").description}
+
+Sitebook is an app for people who service heating, water and alarms, made with 15 Editora packages, Expo SDK 58 and Expo Router. It has sample data only: no account and no server. The code is MIT licensed.
+
+${exampleApp.exampleParts.map((p) => `- ${p.title}: ${p.body} (${p.packages.map((n) => `[${n}](${exampleApp.packageDocs(n)})`).join(", ")})`).join("\n")}
+
+## Run it
+
+It runs in Expo Go for SDK 58 and needs Node 22.13 or later.
+
+\`\`\`sh
+${exampleApp.exampleRun}
+\`\`\`
+
+- [Android build](${exampleApp.androidApp.url}), version ${exampleApp.androidApp.version}, ${exampleApp.androidApp.size}, for ${exampleApp.androidApp.needs}, 64-bit
+- [Code](${exampleApp.exampleCode})
+- [What it showed about the packages](${exampleApp.exampleFindings})
 `,
   "/themes": `# ${page("/themes").title}
 
@@ -241,6 +262,7 @@ Use \`@editora/react\` for the React editor, \`@editora/plugins\` (or \`@editora
 - [Editor playground](${mdUrl("/editor")}): plugin presets with measured sizes
 - [Markdown editor](${mdUrl("/markdown")}): free online WYSIWYG Markdown editor with .md, HTML and PDF export
 - [React Native](${mdUrl("/react-native")}): rich text editor and viewer, streaming Markdown, chat message box, offline sending, AI review, PDF and Word files, drag and drop, charts, UI kit and icons for React Native and Expo
+- [React Native example app](${mdUrl("/react-native/example-app")}): Sitebook, an open-source Expo app made with 15 of the packages
 - [Theme builder](${mdUrl("/themes")}): how themes work
 - [Support](${mdUrl("/support")}): free help and paid work
 

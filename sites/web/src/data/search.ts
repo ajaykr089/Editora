@@ -27,6 +27,13 @@ export const searchIndex: SearchEntry[] = [
       hint: item.hint,
       keywords: item.keywords,
     })),
+  {
+    label: "React Native example app",
+    href: "/react-native/example-app/",
+    group: "Pages",
+    hint: "Sitebook: an open-source Expo app with 15 packages, to try and copy from",
+    keywords: "expo android apk download demo sample starter field service sitebook",
+  },
 
   {
     label: "Installation",

@@ -395,12 +395,18 @@ export default function ReactNative() {
       <section className="rn-together" aria-labelledby="rn-together-title">
         <h2 id="rn-together-title">See them in one app</h2>
         <p>
-          Most pictures on this page come from a small notes app. The tutorial builds it step by step, with the full
-          code of every file.
+          Sitebook is an app for people who service heating, water and alarms: reports, signatures, chat, a plan and
+          more. Download it for Android, or read its code. The tutorial builds a smaller notes app step by step, with
+          the full code of every file.
         </p>
-        <a className="btn primary" href={docs("react-native/build-a-notes-app")}>
-          Build the notes app <ArrowRight />
-        </a>
+        <div className="actions">
+          <a className="btn primary" href="/react-native/example-app/">
+            Try the example app <ArrowRight />
+          </a>
+          <a className="btn" href={docs("react-native/build-a-notes-app")}>
+            Build the notes app
+          </a>
+        </div>
         <dl className="rn-needs">
           <div>
             <dt>React Native</dt>

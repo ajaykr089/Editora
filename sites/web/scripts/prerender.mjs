@@ -34,6 +34,7 @@ const {
   faqs,
   markdownFaqs,
   reactNativeFaqs,
+  exampleApp,
   componentsData,
 } = await import(pathToFileURL(join(root, "dist/server/entry-server.js")).href);
 
@@ -216,6 +217,7 @@ function structuredDataFor(route, meta) {
     };
   }
   const name = route.title.replace(/ \| Editora$/, "");
+  const parent = routes.find((r) => r.path === dirname(route.path) && r.path !== "/");
   const page = {
     "@type":
       route.path === "/components" || route.path === "/blocks"
@@ -236,7 +238,18 @@ function structuredDataFor(route, meta) {
           name: "Editora",
           item: `${SITE_URL}/`,
         },
-        { "@type": "ListItem", position: 2, name, item: url },
+        // A page below another one, such as /react-native/example-app, names that one too.
+        ...(parent
+          ? [
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: parent.title.replace(/ \| Editora$/, ""),
+                item: abs(parent.path),
+              },
+            ]
+          : []),
+        { "@type": "ListItem", position: parent ? 3 : 2, name, item: url },
       ],
     },
   };
@@ -277,6 +290,21 @@ function structuredDataFor(route, meta) {
     );
   }
   if (route.path === "/react-native") graph.push(faqPage(reactNativeFaqs));
+  if (route.path === "/react-native/example-app")
+    graph.push({
+      "@type": "MobileApplication",
+      "@id": `${url}#app`,
+      name: "Sitebook",
+      url,
+      description: route.description,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: exampleApp.androidApp.needs,
+      softwareVersion: exampleApp.androidApp.version,
+      downloadUrl: exampleApp.androidApp.url,
+      image: `${SITE_URL}/react-native/example/today.webp`,
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    });
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
