@@ -35,6 +35,22 @@ describe('blocks library', () => {
     expect(getSelection()!.anchorNode!.textContent).toBe('Body');
   });
 
+  it('joins a heading and a paragraph selected together before Firefox replaces them', () => {
+    const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; rv:162.0) Gecko/20100101 Firefox/162.0');
+    const { editor, run } = testEditor('<h2>Service</h2><p>The <b>bold</b> end</p>', [BlocksLibraryPlugin({ blocks })]);
+    getSelection()!.setBaseAndExtent(editor.querySelector('h2')!.firstChild!, 3, editor.querySelector('p')!.firstChild!, 2);
+    let atInsert = '';
+    const before = (document as any).execCommand;
+    (document as any).execCommand = () => {
+      atInsert = editor.innerHTML;
+      return true;
+    };
+    run('insertBlockSnippet', 'phrase');
+    (document as any).execCommand = before;
+    userAgent.mockRestore();
+    expect(atInsert).toBe('<h2>Sere <b>bold</b> end</h2>');
+  });
+
   it('inserts nothing that runs', () => {
     expect(insert('<p>one</p>', 'one', 'bad')).toBe('<p>one</p><p>Hello</p><a>x</a>');
   });

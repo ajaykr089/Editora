@@ -54,6 +54,45 @@ describe('<editora-editor> reports changes to the history', () => {
     delete (window as any).execEditorCommand;
   });
 
+  it('records both halves of a drag when the drop is announced before the deletion is reported', async () => {
+    const { content } = await mount();
+    content.innerHTML = '<p>one two</p><p>x</p>';
+    const send = (type: string, inputType: string) =>
+      content.dispatchEvent(new InputEvent(type, { inputType, bubbles: true, cancelable: type === 'beforeinput' }));
+
+    send('beforeinput', 'deleteByDrag');
+    content.innerHTML = '<p>one</p><p>x</p>';
+    send('beforeinput', 'insertFromDrop');
+    content.innerHTML = '<p>one</p><p>x two</p>';
+    send('input', 'deleteByDrag');
+    send('input', 'insertFromDrop');
+
+    expect(record.mock.calls.map((call) => [call[1], call[2]])).toEqual([
+      ['<p>one two</p><p>x</p>', '<p>one</p><p>x</p>'],
+      ['<p>one</p><p>x</p>', '<p>one</p><p>x two</p>'],
+    ]);
+  });
+
+  it('records a join the editor makes itself in Firefox as one step', async () => {
+    const { content } = await mount();
+    content.innerHTML = '<h2>One</h2><p>Two <b>bold</b> end</p>';
+    const [heading, paragraph] = Array.from(content.children);
+    const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; rv:162.0) Gecko/20100101 Firefox/162.0');
+    content.focus();
+    getSelection()!.collapse(paragraph.firstChild, 0);
+    const event = new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'getTargetRanges', {
+      value: () => [{ startContainer: heading.firstChild, startOffset: 3, endContainer: paragraph.firstChild, endOffset: 0 }],
+    });
+    content.dispatchEvent(event);
+    userAgent.mockRestore();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][1]).toBe('<h2>One</h2><p>Two <b>bold</b> end</p>');
+    expect(record.mock.calls[0][2]).toBe('<h2>OneTwo <b>bold</b> end</h2>');
+  });
+
   it('records a typed letter with the content before and after, its input type and its data', async () => {
     const { content } = await mount();
     content.innerHTML = '<p>Hi</p>';

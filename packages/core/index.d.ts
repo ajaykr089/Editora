@@ -484,3 +484,12 @@ export type InlineStyles = WeakMap<Element, string | null>;
 export function rememberInlineStyles(root: HTMLElement): InlineStyles;
 /** Returns true when it changed the content. The selection stays on the same characters. */
 export function removeJoinStyles(root: HTMLElement, before: InlineStyles | null): boolean;
+
+/**
+ * Firefox deletes text when it joins two blocks of different kinds (a paragraph with bold text into the heading above
+ * it). Call this on `beforeinput`, after noting the content for the history: in Firefox, such a join is made without
+ * losing anything, and a deletion made this way sends its own `input` event. Does nothing in other browsers.
+ */
+export function keepTextInFirefoxJoin(root: HTMLElement, event: InputEvent): void;
+/** The same for a selection that `execCommand` is about to replace. Call it right before. */
+export function joinSelectedBlocks(root: HTMLElement): void;

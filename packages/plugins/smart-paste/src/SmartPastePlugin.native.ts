@@ -1,5 +1,6 @@
 import { cleanPaste } from '@editora/paste-cleaner';
 import { BLOCK_ELEMENTS, readTextBlocks } from '../../shared/blockText';
+import { joinSelectedBlocks } from '../../shared/firefoxJoin';
 import { notify } from '../../shared/notify';
 import { parseHtmlInert } from '../../shared/parseHtml';
 import type { Plugin } from '@editora/core';
@@ -797,7 +798,8 @@ function sanitizeHTMLElement(
 
   if (SEMANTIC_INLINE_TAGS.has(tag) && !element.attributes.length && !element.className && !element.style.cssText) {
     const hasElementChildren = element.children.length > 0;
-    const hasText = (element.textContent || '').trim().length > 0;
+    // Chromium and Safari copy the space beside a formatted word in a span of its own.
+    const hasText = (element.textContent || '').length > 0;
     if (!hasElementChildren && !hasText) {
       element.remove();
       counters.removedElements += 1;
@@ -922,6 +924,7 @@ function setSelectionRange(editor: HTMLElement, range: Range): void {
 
 function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
   editor.focus({ preventScroll: true });
+  joinSelectedBlocks(editor);
 
   try {
     if (document.execCommand('insertHTML', false, html)) {
@@ -953,6 +956,7 @@ function insertHTMLAtSelection(editor: HTMLElement, html: string): boolean {
 
 function insertTextAtSelection(editor: HTMLElement, text: string): boolean {
   editor.focus({ preventScroll: true });
+  joinSelectedBlocks(editor);
 
   try {
     if (document.execCommand('insertText', false, text)) {
