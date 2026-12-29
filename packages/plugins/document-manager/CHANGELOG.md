@@ -1,5 +1,27 @@
 # @editora/document-manager
 
+## 1.1.5
+
+### Patch Changes
+
+- Updated dependencies [cb1f050]
+- Updated dependencies [16d4850]
+  - @editora/pdf@0.6.0
+  - @editora/core@1.10.0
+
+## 1.1.4
+
+### Patch Changes
+
+- Updated dependencies [0877c0a]
+- Updated dependencies [5bf05ff]
+- Updated dependencies [3e41188]
+- Updated dependencies [c36ae5d]
+  - @editora/docx@0.5.0
+  - @editora/rich-text-convert@0.4.0
+  - @editora/pdf@0.5.0
+  - @editora/core@1.10.0
+
 ## 1.1.3
 
 ### Patch Changes

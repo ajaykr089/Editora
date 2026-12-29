@@ -1,6 +1,6 @@
 {
   "name": "@editora/docx",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Read and write Word DOCX files in JavaScript with no dependencies: HTML to DOCX and back, with tables, images, footnotes, comments and tracked changes.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -54,7 +54,7 @@
     "vitest": "^1.0.0"
   },
   "peerDependencies": {
-    "@editora/rich-text-convert": ">=0.3.2"
+    "@editora/rich-text-convert": ">=0.4.0"
   },
   "peerDependenciesMeta": {
     "@editora/rich-text-convert": {

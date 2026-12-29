@@ -1,6 +1,6 @@
 {
   "name": "@editora/pdf",
-  "version": "0.4.1",
+  "version": "0.6.0",
   "description": "Create accessible PDFs from HTML or rich text in JavaScript, with no dependencies: selectable text, bookmarks, tables, fonts and PDF/UA tags.",
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
@@ -56,8 +56,8 @@
     "vitest": "^1.0.0"
   },
   "peerDependencies": {
-    "@editora/docx": ">=0.4.1",
-    "@editora/rich-text-convert": ">=0.3.2",
+    "@editora/docx": ">=0.5.0",
+    "@editora/rich-text-convert": ">=0.4.0",
     "harfbuzzjs": "^1.6.4"
   },
   "peerDependenciesMeta": {

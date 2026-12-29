@@ -63,7 +63,10 @@ class CompressionStreamShim extends OneShot {
 }
 
 class DecompressionStreamShim extends OneShot {
-  constructor(format: string) {
+  constructor(format?: string) {
+    // As browsers do for a format they lack: the PDF code then says what else a WOFF2 font can be given as.
+    if (format === 'brotli') throw new TypeError(`Unsupported compression format: ${format}`);
+    // PNG pictures and WOFF fonts have the zlib header (`deflate`), Word files do not (`deflate-raw`).
     super((format === 'deflate' ? new Unzlib() : new Inflate()) as unknown as Packer, STEP);
   }
 }

@@ -9,20 +9,20 @@ keywords: [release notes, workflow builder, new components, headless, blocks, sh
 
 ## React Native
 
-Editora is now in React Native and Expo, with thirteen packages: an [editor](./react-native/editor.md), a
+Editora is now in React Native and Expo, with sixteen packages: an [editor](./react-native/editor.md), a
 [viewer](./react-native/viewer.md) that needs no WebView, [AI review](./react-native/ai-review.md),
 [PDF, Word and Markdown files](./react-native/documents.md), a [UI kit](./react-native/ui.md) and
 [504 icons](./react-native/icons.md). Start with the [overview](./react-native/overview.md), or
 [build a notes app](./react-native/build-a-notes-app.md).
 
-Seven of them are new. Three are made for chats and for phones that lose their connection:
+Ten of them are new. Three are made for chats and for phones that lose their connection:
 
 - [`@editora/react-native-markdown`](./react-native/markdown.md) shows an AI answer as native text while it is being written.
 - [`@editora/react-native-composer`](./react-native/composer.md) is the message box: mentions, commands, files, voice notes
   and a stop button.
 - [`@editora/react-native-drafts`](./react-native/drafts.md) keeps drafts, and sends messages and uploads when it can.
 
-The other six are for the rest of the app:
+The other seven are for the rest of the app:
 
 - [`@editora/react-native-sortable`](./react-native/sortable.md) has lists, grids, tags and boards that people put in order by
   hand, also with a screen reader.
@@ -34,6 +34,9 @@ The other six are for the rest of the app:
   and totals. People edit cells like in a spreadsheet, and share the table as CSV or Excel.
 - [`@editora/react-native-workflow`](./react-native/workflow.md) is the workflow builder for a finger, for the same workflows as
   on the web, and shows how each run went.
+- [`@editora/react-native-forms`](./react-native/forms.md) shows forms that your server describes in JSON, with conditions,
+  repeated parts, photos, signatures and bar codes. It also reads forms made with SurveyJS. A form waits on the phone until there is
+  a connection, and your server can check the answers again. Answers can be shared as a PDF, a CSV or an Excel file.
 - [`@editora/react-native-signature`](./react-native/signature.md) lets people sign and draw, and makes PNG and SVG files of it.
 
 In `@editora/react-native` **0.2**, tables can be resized by hand and have a toolbar of their own.
@@ -43,6 +46,31 @@ In `@editora/react-native` **0.2**, tables can be resized by hand and have a too
 Every field of `@editora/ui-core` **0.15**, `@editora/ui-react` **0.14** and `@editora/react-native-ui` **0.2** takes the same
 [looks](./ui-react/field-looks.mdx): `outlined`, `filled`, `underlined`, `soft` and a `pill` shape. `floatingLabel` puts the label
 into the border or to the top of the field, as in Material.
+
+## PDF and Word files
+
+`@editora/pdf` **0.6** makes [PDF files](./content-tools/pdf.md) with everything a report needs, in the browser and in Node:
+
+![Two pages of a PDF: a report with contents, a formula, tables, footnotes and a chart](/img/pdf/report.webp)
+
+- [Formulas](./content-tools/pdf.md#formulas-footnotes-and-contents) are typeset, footnotes stand at the bottom of their page,
+  and the table of contents has page numbers.
+- [SVG images](./content-tools/pdf.md#images) stay vectors, with shadows, masks, every filter and HTML labels, and their words
+  can be searched.
+- WebP, GIF, BMP and AVIF pictures go in without a browser, also with wide colours and HDR.
+- `compress: 'stable'` gives [the same file everywhere](./content-tools/pdf.md#the-same-file-everywhere), byte for byte, in
+  every browser and in Node.
+- `pdfa: true` writes [PDF/A-2a](./content-tools/pdf.md#archive-files-pdfa) for archives, `hyphenation` breaks long words, and
+  WOFF and WOFF2 fonts can be embedded.
+- [Arabic, Hebrew, Hindi, Thai and other scripts](./content-tools/pdf.md#arabic-hindi-thai-add-harfbuzz) are written as they
+  should be read.
+
+`@editora/docx` **0.5** turns formulas into [Word equations](./content-tools/docx.md) that can be edited there, and reads the
+equations of Word files as formulas.
+
+```bash
+npm install @editora/pdf@^0.6.0 @editora/docx@^0.5.0 @editora/rich-text-convert@^0.4.0
+```
 
 ## In the editor
 
@@ -56,7 +84,6 @@ on phones and with input methods:
   editor.
 - Checklists, headings and lists started on an empty line, and content pasted before a heading, stay where they belong.
 
-`@editora/pdf` **0.4** writes [Arabic, Hebrew, Hindi, Thai and other scripts](./content-tools/pdf.md) as they should be read.
 
 `@editora/markdown-editor` **0.3** keeps footnotes and math in its rich-text view, and types faster in long documents.
 

@@ -5,7 +5,7 @@
  * metadata stream.
  */
 
-import { name, type PdfDict, type PdfFile, type PdfValue, type Ref } from './serialize.js';
+import { name, Raw, type PdfDict, type PdfFile, type PdfValue, type Ref } from './serialize.js';
 import type { StructElem } from './structure.js';
 
 export interface TaggedAnnotation {
@@ -43,6 +43,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
   };
   walk(root);
 
+  const named: Array<[string, Ref]> = [];
   const write = (elem: StructElem, parent: Ref) => {
     const firstPage = elem.kids.find((kid): kid is { page: number; mcid: number } => 'mcid' in kid)?.page ?? objects.get(elem)?.[0].page;
     const kids: PdfValue[] = elem.kids.map((kid) => {
@@ -51,6 +52,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
     });
     for (const object of objects.get(elem) ?? []) kids.push({ Type: name('OBJR'), Pg: pageRefs[object.page], Obj: object.ref });
     const { props } = elem;
+    if (props.id) named.push([props.id, refs.get(elem)!]);
     const attributes: PdfDict[] = [];
     if (props.scope || props.rowspan || props.colspan) {
       attributes.push({ O: name('Table'), Scope: props.scope ? name(props.scope) : undefined, RowSpan: props.rowspan, ColSpan: props.colspan });
@@ -62,6 +64,7 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
       P: parent,
       Pg: firstPage === undefined ? undefined : pageRefs[firstPage],
       K: kids.length === 1 ? kids[0] : kids,
+      ID: props.id ? new Raw(`(${props.id})`) : undefined,
       Alt: props.alt,
       ActualText: props.actualText,
       A: attributes.length === 0 ? undefined : attributes.length === 1 ? attributes[0] : attributes,
@@ -77,10 +80,14 @@ export function writeStructure(file: PdfFile, root: StructElem, pageRefs: Ref[],
   });
   for (const annotation of annotations) nums.push(annotation.structParent, refs.get(linkOf(annotation.owner))!);
   const parentTree = file.add({ Nums: nums });
+  // Names in the order of their bytes, as a name tree has them.
+  named.sort(([a], [b]) => (a < b ? -1 : 1));
+  const ids = named.length ? file.add({ Names: named.flatMap(([id, ref]) => [new Raw(`(${id})`), ref]) }) : undefined;
   file.set(treeRoot, {
     Type: name('StructTreeRoot'),
     K: refs.get(root)!,
     ParentTree: parentTree,
+    IDTree: ids,
     ParentTreeNextKey: marks.length + annotations.length,
   });
   return treeRoot;
@@ -97,7 +104,23 @@ export interface XmpInfo {
   date?: string;
   /** Claim PDF/UA-1 conformance. */
   pdfua: boolean;
+  /** Claim PDF/A-2a conformance. */
+  pdfa?: boolean;
 }
+
+/** PDF/A allows only properties it knows, and those a file explains, such as the one that claims PDF/UA. */
+const UA_SCHEMA = [
+  '<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">',
+  '<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource">',
+  '<pdfaSchema:schema>PDF/UA identification schema</pdfaSchema:schema>',
+  '<pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>',
+  '<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>',
+  '<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource">',
+  '<pdfaProperty:name>part</pdfaProperty:name><pdfaProperty:valueType>Integer</pdfaProperty:valueType>',
+  '<pdfaProperty:category>internal</pdfaProperty:category><pdfaProperty:description>Part of the PDF/UA standard the file conforms to</pdfaProperty:description>',
+  '</rdf:li></rdf:Seq></pdfaSchema:property>',
+  '</rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>',
+].join('\n');
 
 /** The XMP metadata packet, as UTF-8 in a binary string. */
 export function xmpPacket(info: XmpInfo): string {
@@ -123,6 +146,8 @@ export function xmpPacket(info: XmpInfo): string {
     info.date === undefined ? '' : `<xmp:CreateDate>${info.date}</xmp:CreateDate>`,
     info.pdfua ? '<pdfuaid:part>1</pdfuaid:part>' : '',
     '</rdf:Description>',
+    info.pdfa ? '<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>2</pdfaid:part><pdfaid:conformance>A</pdfaid:conformance></rdf:Description>' : '',
+    info.pdfa && info.pdfua ? UA_SCHEMA : '',
     '</rdf:RDF>',
     '</x:xmpmeta>',
     '<?xpacket end="w"?>',

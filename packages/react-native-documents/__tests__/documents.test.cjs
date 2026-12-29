@@ -130,27 +130,48 @@ test('a PDF has pages, text, a title, a link and a picture', async () => {
   assert.deepEqual(file.unreadable, { missing: [], unshaped: [], reversed: [] });
   assert.deepEqual(file.warnings, []);
   const raw = Buffer.from(file.data).toString('latin1');
-  assert.ok(raw.startsWith('%PDF-') && raw.includes('(https://example.com/)') && raw.includes('(https://example.com/pricing)') && raw.includes('/DCTDecode'));
+  assert.ok(raw.startsWith('%PDF-') && raw.includes('/DCTDecode'));
+  // Links and the like are packed together, as pages are.
+  assert.ok(pdfContent(file.data).includes('(https://example.com/)') && pdfContent(file.data).includes('(https://example.com/pricing)'));
   assert.ok(pdfContent(file.data).includes(`<${Buffer.from('Report').toString('hex')}>`));
 });
 
-test('a picture that is partly transparent is in the PDF, as a signature is', async () => {
+test('a PDF keeps transparent pictures, drawings, formulas and web fonts', async () => {
+  // Two pixels: red, half transparent, and green.
   const chunk = (type, data) => {
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    return Buffer.concat([size, Buffer.from(type), data, Buffer.alloc(4)]);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    return out;
   };
-  // 2 x 1 pixels: red that is half there, and green that is all there.
   const png = Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
     chunk('IHDR', Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0])),
     chunk('IDAT', zlib.deflateSync(Buffer.from([0, 255, 0, 0, 128, 0, 255, 0, 255]))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
-  const file = await phone((docs) => docs.exportPdf(`<p><img src="data:image/png;base64,${png.toString('base64')}" alt="Signature"></p>`));
-  const raw = Buffer.from(file.data).toString('latin1');
-  const pixels = [...raw.matchAll(/\/Subtype \/Image[^]*?stream\r?\n([^]*?)\r?\nendstream/g)].map(([, data]) => [...zlib.inflateSync(Buffer.from(data, 'latin1'))]);
-  assert.deepEqual(pixels, [[128, 255], [255, 0, 0, 0, 255, 0]]);
+  const font = new Uint8Array(readFileSync(join(require.resolve('katex'), '../fonts/KaTeX_Main-Regular.woff')));
+  const packed = new Uint8Array(readFileSync(join(require.resolve('katex'), '../fonts/KaTeX_Main-Regular.woff2')));
+  const html = `<p>Hi <img src="data:image/png;base64,${png.toString('base64')}" alt="Dots"></p><p><svg viewBox="0 0 9 9"><path d="M1 2L3 4" stroke="#00f"/></svg></p><p><math><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>`;
+  const file = await phone((docs) => docs.exportPdf(html, { fonts: { body: { regular: font } } }));
+  const content = pdfContent(file.data);
+  assert.ok(content.includes('\xff\x00\x00\x00\xff\x00') && content.includes('\x80\xff'));
+  assert.ok(content.includes('1 2 m 3 4 l'));
+  assert.ok(content.includes('/Formula'));
+  assert.ok(content.includes('KaTeX_Main'));
+  // WOFF2 is unpacked by the library itself: phones cannot.
+  const second = await phone((docs) => docs.exportPdf(html, { fonts: { body: { regular: packed } } }));
+  assert.ok(pdfContent(second.data).includes('KaTeX_Main'));
+  assert.deepEqual(second.warnings, file.warnings);
+});
+
+test('formulas are equations in a Word file, and come back as formulas', async () => {
+  const html = '<p>So <math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>.</p>';
+  const { data } = await phone((docs) => docs.exportWord(html));
+  assert.match(documentXml({ data }), /<m:oMath><m:f><m:num>/);
+  const back = await phone((docs) => docs.importDocument({ data }));
+  assert.match(back.html, /<mfrac><mrow><mi>a<\/mi><\/mrow><mrow><mi>b<\/mi>/);
 });
 
 test('a PDF says which text cannot be read in it', async () => {
@@ -290,8 +311,22 @@ test('the entries for one format bring only that format', () => {
     return [...seen].reduce((sum, file) => sum + readFileSync(join(dist, file)).length, 0);
   };
   assert.ok(size('markdown.js') < size('index.js') / 3);
-  assert.ok(size('pdf.js') < size('index.js') * 0.6);
+  assert.ok(size('pdf.js') < size('index.js') * 0.8);
   assert.ok(!readdirSync(dist).some((file) => /require\("(?!\.\/|expo-)/.test(readFileSync(join(dist, file), 'utf8'))));
+});
+
+test('AVIF pictures are left to the phone', async () => {
+  const { exportPdf } = require(join(dist, 'pdf.js'));
+  assert.ok(!readdirSync(dist).some((file) => readFileSync(join(dist, file), 'utf8').includes('mpegB:cicp')));
+  const avif = Uint8Array.from(Buffer.from('\0\0\0\x18ftypavif\0\0\0\0mif1avif', 'latin1'));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const asked = [];
+  const html = '<p><img src="a.avif" alt="A"></p>';
+  const good = await exportPdf(html, { loadImage: async () => avif, convertImage: async (_, type) => (asked.push(type), { data: new Uint8Array(png), width: 1, height: 1 }) });
+  assert.deepEqual([asked, good.warnings], [['image/avif'], []]);
+  const without = await exportPdf(html, { loadImage: async () => avif });
+  assert.equal(without.warnings.length, 1);
+  assert.match(without.warnings[0], /format PDF cannot hold/);
 });
 
 test('Expo: a file is shared from a folder of its own, and a cancelled choice is null', async () => {

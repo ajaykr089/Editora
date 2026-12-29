@@ -12,6 +12,20 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...parts) => join(root, ...parts);
 rmSync(at('dist'), { recursive: true, force: true });
 
+/**
+ * The PDF package's own reader of AVIF pictures stays out: an app carries all its code from the start, and phones read
+ * AVIF themselves, much faster, through `convertImage`.
+ */
+const withoutAvif = {
+  name: 'without-avif',
+  setup({ onLoad }) {
+    onLoad({ filter: /[\\/]pdf[\\/]src[\\/]avif\.ts$/ }, () => ({
+      contents: "import { ImageError } from './image.js';\nexport const readAvif = async () => { throw new ImageError('unsupported:image/avif'); };",
+      loader: 'ts',
+    }));
+  },
+};
+
 const ENTRIES = ['index', 'word', 'pdf', 'markdown', 'expo', 'expo-images'];
 await build({
   absWorkingDir: root,
@@ -25,6 +39,7 @@ await build({
   target: 'es2020',
   inject: ['src/shims.ts'],
   external: ['expo-*'],
+  plugins: [withoutAvif],
   legalComments: 'none',
   logLevel: 'warning',
 });

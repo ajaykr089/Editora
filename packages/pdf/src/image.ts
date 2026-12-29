@@ -7,11 +7,14 @@
  *   PNG's row predictors built in. PNGs with an alpha channel, palette
  *   transparency or interlacing are decoded, and their alpha becomes a soft
  *   mask.
- * - Other formats (GIF, WebP, SVG, BMP, AVIF) go through `rasterizeImage`,
- *   which in a browser draws them to a canvas.
+ * - SVG is drawn as vectors (svg.ts).
+ * - GIF, BMP, WebP and AVIF are read here too (bitmap.ts, webp.ts, avif.ts)
+ *   where there is no browser to do it, or where it has to come out the same in
+ *   all of them.
  */
 
-import { deflate } from './compress.js';
+import type { Deflate } from './compress.js';
+import type { Canvas } from './render.js';
 import { binary, Hex, name, type PdfDict, type PdfFile, type Ref } from './serialize.js';
 
 export type ImageBytes = Uint8Array | ArrayBuffer;
@@ -26,8 +29,9 @@ export interface ImageOptions {
    */
   loadImage?: (src: string) => Promise<ImageBytes | undefined>;
   /**
-   * Turn an image PDF cannot hold (GIF, WebP, SVG, BMP, AVIF) into PNG or JPEG. Default in browsers: draw it on a
-   * canvas. Elsewhere there is no default, and such images are written as their alt text.
+   * Turn an image into PNG or JPEG. GIF, WebP, BMP and AVIF come here first when you pass this (to make photos smaller,
+   * say). The default in browsers draws them on a canvas; elsewhere, and with `compress: 'stable'`, they are read by this
+   * package. SVG is drawn as vectors, and only comes here when it has parts that cannot be.
    */
   rasterizeImage?: (data: Uint8Array, type: string) => Promise<RasterizedImage | undefined>;
 }
@@ -39,10 +43,30 @@ export interface PdfImage {
   height: number;
   /** EXIF orientation, 1-8. */
   orientation: number;
-  write(file: PdfFile, compress: boolean): Promise<Ref>;
+  /** Its colours are for print; PDF/A would need a profile for them. */
+  cmyk?: boolean;
+  /** The file, and its pixels once a filter has asked for them. */
+  bytes?: Uint8Array;
+  pixels?: Raster;
+  /** The pictures inside a drawing. */
+  pictures?: PdfImage[];
+  write(file: PdfFile, deflate?: Deflate): Promise<Ref>;
+  /** Vector images: draw it on the page, instead of writing it as an image. */
+  draw?(canvas: Canvas, x: number, top: number, width: number, height: number): void;
 }
 
 export class ImageError extends Error {}
+
+/** Lets a page draw during long work. */
+export type Pause = () => void | Promise<void>;
+
+/** Pixels as red, green, blue and opacity. */
+export interface Raster {
+  width: number;
+  height: number;
+  data: Uint8Array;
+  exif?: Uint8Array;
+}
 
 const MAX_PIXELS = 50_000_000;
 
@@ -99,9 +123,11 @@ export function sniff(bytes: Uint8Array): string | undefined {
   if (ascii(0, 'GIF8')) return 'image/gif';
   if (ascii(0, 'RIFF') && ascii(8, 'WEBP')) return 'image/webp';
   if (ascii(0, 'BM')) return 'image/bmp';
-  if (ascii(4, 'ftypavif') || ascii(4, 'ftypavis')) return 'image/avif';
-  const head = new TextDecoder().decode(bytes.subarray(0, 512)).trimStart();
-  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head)) return 'image/svg+xml';
+  // The brand may be a more general one, with this one among those it goes with.
+  if (ascii(4, 'ftyp')) for (let at = 8; at < Math.min(bytes[3], 128); at += 4) if (at !== 12 && (ascii(at, 'avif') || ascii(at, 'avis'))) return 'image/avif';
+  // Comments, a document type and more may stand before the drawing.
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096));
+  if (/^\ufeff?(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\]\s*)?>)*<(?:\w+:)?svg[\s>]/i.test(head)) return 'image/svg+xml';
   return undefined;
 }
 
@@ -132,14 +158,47 @@ export async function canvasRasterize(data: Uint8Array, type: string): Promise<R
 }
 
 /** Read an image file. Throws ImageError for files that cannot be used. */
-export async function readImage(bytes: Uint8Array, size?: { width?: number; height?: number }): Promise<PdfImage> {
+export async function readImage(bytes: Uint8Array, size?: { width?: number; height?: number }, pause?: Pause): Promise<PdfImage> {
   const type = sniff(bytes);
-  const image = type === 'image/jpeg' ? readJpeg(bytes) : type === 'image/png' ? await readPng(bytes) : undefined;
+  const image = type === 'image/jpeg' ? readJpeg(bytes) : type === 'image/png' ? await readPng(bytes) : isBitmap(type) ? await readBitmap(bytes, type, pause) : undefined;
   if (!image) throw new ImageError(`unsupported:${type ?? 'unknown'}`);
+  image.bytes = bytes;
   // Rasterized images say what size to show them at (CSS pixels), which may differ from their pixel size.
   if (size?.width && size.height) {
     image.width = size.width * 0.75;
     image.height = size.height * 0.75;
+  }
+  return image;
+}
+
+/** Formats that are read to their pixels. */
+export const isBitmap = (type: string | undefined): boolean => type === 'image/gif' || type === 'image/bmp' || type === 'image/webp' || type === 'image/avif';
+
+export async function readBitmapPixels(bytes: Uint8Array, type?: string, pause?: Pause): Promise<Raster> {
+  const room = (width: number, height: number) => {
+    if (width * height > MAX_PIXELS) throw new ImageError('too-large');
+  };
+  try {
+    if (type === 'image/webp') return await (await import('./webp.js')).readWebp(bytes, room, pause);
+    if (type === 'image/avif') return await (await import('./avif.js')).readAvif(bytes, room, pause);
+    else {
+      const { readBmp, readGif } = await import('./bitmap.js');
+      return (type === 'image/gif' ? readGif : readBmp)(bytes, room);
+    }
+  } catch (error) {
+    // Reading past the end of a file that was cut short.
+    throw error instanceof ImageError ? error : new ImageError('damaged');
+  }
+}
+
+async function readBitmap(bytes: Uint8Array, type?: string, pause?: Pause): Promise<PdfImage> {
+  const raster = await readBitmapPixels(bytes, type, pause);
+  const image = (await import('./raster.js')).rasterImage(raster);
+  if (raster.exif) {
+    // Some programs start it as a JPEG does.
+    const start = String.fromCharCode(...raster.exif.subarray(0, 4)) === 'Exif' ? 6 : 0;
+    image.orientation = exifOrientation(raster.exif, start, raster.exif.length);
+    if (image.orientation >= 5) [image.width, image.height] = [image.height, image.width];
   }
   return image;
 }
@@ -190,6 +249,7 @@ function readJpeg(bytes: Uint8Array): PdfImage {
     width: (swap ? height : width) * px,
     height: (swap ? width : height) * px,
     orientation,
+    cmyk: components === 4,
     async write(file) {
       const dict: PdfDict = {
         Type: name('XObject'),
@@ -267,7 +327,7 @@ interface PngHeader {
   data: Uint8Array;
 }
 
-function parsePng(bytes: Uint8Array): PngHeader {
+export function parsePng(bytes: Uint8Array): PngHeader {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 8;
   const header: Partial<PngHeader> = {};
@@ -348,14 +408,22 @@ async function readPng(bytes: Uint8Array): Promise<PdfImage> {
     };
   }
 
-  const { color, alpha, palette } = await decodePng(png);
+  return pixelImage(width, height, await decodePng(png));
+}
+
+/** An image of these pixels: grey, RGB or palette numbers, and how opaque each is. */
+export function pixelImage(width: number, height: number, { color, alpha, palette }: { color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }): PdfImage {
   return {
-    ...base,
-    async write(file, compress) {
+    width: width * 0.75,
+    height: height * 0.75,
+    orientation: 1,
+    async write(file, deflate) {
       const pack = async (data: Uint8Array): Promise<[PdfDict, string]> => {
-        const raw = binary(data);
-        const packed = compress ? await deflate(raw) : null;
-        return packed === null ? [{}, raw] : [{ Filter: name('FlateDecode') }, packed];
+        const parts = data.length / (width * height);
+        const differences = deflate && !palette ? await (await import('./raster.js')).asDifferences(data, width * parts, parts, deflate) : undefined;
+        const packed = (await deflate?.(differences ?? data)) ?? null;
+        if (packed === null) return [{}, binary(data)];
+        return [{ Filter: name('FlateDecode'), DecodeParms: differences ? { Predictor: 15, Colors: parts, BitsPerComponent: 8, Columns: width } : undefined }, packed];
       };
       let smask: Ref | undefined;
       if (alpha) {
@@ -385,7 +453,7 @@ const ADAM7: Array<[number, number, number, number]> = [
 ];
 
 /** Decode PNG rows to 8-bit samples: colour (gray, RGB, or palette indices) and, if any pixel is not opaque, alpha. */
-async function decodePng(png: PngHeader): Promise<{ color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }> {
+export async function decodePng(png: PngHeader): Promise<{ color: Uint8Array; alpha?: Uint8Array; palette?: Uint8Array }> {
   const { width, height, depth, colorType } = png;
   const channels = CHANNELS[colorType];
   const bitsPerPixel = channels * depth;

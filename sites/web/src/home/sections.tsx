@@ -189,7 +189,7 @@ const groups: { title: string; packages: Pkg[] }[] = [
     packages: [
       {
         name: "@editora/pdf",
-        body: "Export documents to PDF with real text, tagged for screen readers.",
+        body: "PDF files with real text, formulas and sharp SVG, tagged for screen readers.",
         docs: docs("content-tools/pdf"),
       },
       {

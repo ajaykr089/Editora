@@ -182,6 +182,7 @@ Fifteen packages for React Native 0.76 or later and Expo, on iOS and Android. Th
 - [\`@editora/react-native-charts\`](${docs("react-native/charts")}): \`<Chart />\`, \`<Gauge />\`, \`<Heatmap />\`, \`<CalendarHeatmap />\` and \`<Sparkline />\` (needs react-native-svg).
 - [\`@editora/react-native-data-grid\`](${docs("react-native/data-grid")}): \`<DataGrid columns={columns} rows={rows} />\`: pinned columns, sort, filters, groups, totals, editing, and CSV and Excel files.
 - [\`@editora/react-native-workflow\`](${docs("react-native/workflow")}): \`<WorkflowEditor />\` to build workflows by hand and \`<WorkflowRunView />\` to follow their runs, with the same data as \`@editora/workflow\`.
+- [\`@editora/react-native-forms\`](${docs("react-native/forms")}): \`<Form form={form} onSubmit={send} />\` shows a form described in JSON as native screens; \`checkAnswers(form, body)\` from \`/engine\` checks the answers on a server.
 - [\`@editora/react-native-signature\`](${docs("react-native/signature")}): \`<SignaturePad />\` and \`<Signature />\`, with PNG and SVG export (needs react-native-svg).
 - [\`@editora/react-native-document-preview\`](${docs("react-native/document-preview")}): \`<DocumentPreview source={file} />\` shows PDF, Word, Markdown, HTML, CSV, code, text and pictures, with search and zoom (needs react-native-webview).
 - [\`@editora/react-native-icons\`](${docs("react-native/icons")}): 504 icons, for example \`import { BellIcon } from "@editora/react-native-icons/icons/bell"\` (needs react-native-svg).

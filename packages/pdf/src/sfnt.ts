@@ -55,7 +55,7 @@ export class SfntFont {
       if (this.bytes.length < 12) throw new PdfFontError('The font file is empty or cut short.');
       let start = 0;
       const signature = tag(this.view, 0);
-      if (signature === 'wOFF' || signature === 'wOF2') throw new PdfFontError('WOFF and WOFF2 fonts cannot be embedded; pass the .ttf or .otf file.');
+      if (signature === 'wOFF' || signature === 'wOF2') throw new PdfFontError('WOFF and WOFF2 fonts have to be unpacked first.');
       if (signature === 'ttcf') {
         const count = this.view.getUint32(8);
         if (index < 0 || index >= count) throw new PdfFontError(`The font collection has ${count} fonts; index ${index} does not exist.`);
@@ -382,12 +382,12 @@ function tableOffset(data: Uint8Array, name: string): number {
 function writeSfnt(tables: Array<[string, Uint8Array]>, version: number): Uint8Array {
   tables.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const count = tables.length;
-  const power = 2 ** Math.floor(Math.log2(count));
+  const power = 2 ** (31 - Math.clz32(count));
   const header = new DataView(new ArrayBuffer(12 + count * 16));
   header.setUint32(0, version);
   header.setUint16(4, count);
   header.setUint16(6, power * 16);
-  header.setUint16(8, Math.log2(power));
+  header.setUint16(8, 31 - Math.clz32(power));
   header.setUint16(10, count * 16 - power * 16);
   let offset = 12 + count * 16;
   tables.forEach(([name, data], entry) => {
@@ -416,9 +416,9 @@ function cmapTable(unicodes: Map<number, number>): Uint8Array {
   view.setUint16(base, 4);
   view.setUint16(base + 2, length);
   view.setUint16(base + 6, segments * 2);
-  const power = 2 ** Math.floor(Math.log2(segments));
+  const power = 2 ** (31 - Math.clz32(segments));
   view.setUint16(base + 8, power * 2);
-  view.setUint16(base + 10, Math.log2(power));
+  view.setUint16(base + 10, 31 - Math.clz32(power));
   view.setUint16(base + 12, segments * 2 - power * 2);
   const ends = base + 14;
   const starts = ends + segments * 2 + 2;

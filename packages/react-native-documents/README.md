@@ -48,7 +48,7 @@ The result is `{ name, mimeType, data, warnings }`, with the bytes in `data`. Th
 
 Options for Word and PDF: `title`, `author`, `subject`, `keywords`, `lang`, `page` (`a4`, `letter` or a size), `margin`, `header`, `footer`, `pageNumbers`, `font`, `fontSize`, `baseUrl` and `date`.
 
-Suggestions are written as if they were accepted. Videos become links, and formulas become text.
+Suggestions are written as if they were accepted. Videos become links. A PDF has formulas as they look on the page, and a Word file has them as equations that can be edited in Word; in Markdown they become text.
 
 ### Pictures
 
@@ -62,7 +62,7 @@ await exportPdf(html, { loadImage, convertImage });
 ```
 
 - `loadImage` reads pictures kept on the phone (`file:` and `content:` addresses). Pass your own for pictures that need a sign-in.
-- `convertImage` turns pictures the file cannot hold, such as WebP and HEIC, into PNG or JPEG. It also turns photos the right way up for Word. It needs `expo-image-manipulator`. SVG pictures are not converted.
+- `convertImage` turns pictures the file cannot hold, such as AVIF and HEIC, into PNG or JPEG. It also turns photos the right way up for Word. It needs `expo-image-manipulator`. SVG pictures go into a PDF as they are, and are not converted for Word.
 
 ### Other scripts in a PDF
 

@@ -408,6 +408,26 @@ By contributing, you agree that your contributions will be licensed under the MI
 
 Your contributions make Editora better for everyone. We appreciate your time and effort!
 
+## Maintainers: releasing to npm
+
+The workflow `publish.yml` releases every waiting changeset. npm trusts that workflow directly
+([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there is no npm token. Each package has to be
+set up for it once, and npm drops a new setup that is not used within 2 days. So set packages up right before the
+release that publishes them:
+
+```bash
+npm login                        # npm 11.15 or newer
+npm run trust:setup -- --list    # what the next release publishes, and what is not set up yet
+npm run trust:setup              # sets it up; npm asks for two-factor authentication
+gh workflow run publish.yml --ref main
+```
+
+Run it on an up-to-date `main`. Packages that the workflow published before are skipped. The workflow checks the same
+thing first and stops before it publishes anything if a package is missing.
+
+A new package has to exist on npm before it can be set up: publish it once by hand, at the version it has before its
+first changeset is released (`npm publish --access public` in its folder), then run the setup.
+
 ## Maintainers: the MCP Registry entry
 
 `editora mcp` is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as

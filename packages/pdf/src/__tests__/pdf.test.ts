@@ -23,7 +23,7 @@ const LOREM = 'The quick brown fox jumps over the lazy dog and keeps running acr
 
 describe('file structure', () => {
   it('writes a valid header, cross-reference table and trailer', async () => {
-    const { data } = await writePdf(doc(h(1, 'Title'), p(t('Hello'))));
+    const { data } = await writePdf(doc(h(1, 'Title'), p(t('Hello'))), { compress: false });
     const text = Buffer.from(data).toString('latin1');
     expect(text.startsWith('%PDF-1.7\n')).toBe(true);
     expect(text.endsWith('%%EOF\n')).toBe(true);
@@ -47,6 +47,34 @@ describe('file structure', () => {
     expect(dated.text).toContain('/CreationDate (D:20261127090500Z)');
   });
 
+  it('packs the other objects into object streams, found through a cross-reference stream', async () => {
+    const input = doc(...Array.from({ length: 250 }, (_, index) => p(t(`Paragraph ${index}`))));
+    const packed = await writePdf(input);
+    const plain = await writePdf(input, { compress: false });
+    const text = Buffer.from(packed.data).toString('latin1');
+    const { streams, objects } = parsePdf(packed.data);
+    expect(text.match(/\/Type \/ObjStm/g)!.length).toBeGreaterThan(1);
+    const start = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(text)![1]);
+    const id = Number(/^(\d+) 0 obj\n<<\/Type \/XRef/.exec(text.slice(start))![1]);
+    const table = Buffer.from(streams.get(id)!, 'latin1');
+    const size = Number(/\/Size (\d+)/.exec(objects.get(id)!)![1]);
+    expect(table.length).toBe(size * 7);
+    let inside = 0;
+    for (let object = 1; object < size; object += 1) {
+      const [type, value, place] = [table[object * 7], table.readUInt32BE(object * 7 + 1), table.readUInt16BE(object * 7 + 5)];
+      if (type === 1) expect(text.slice(value).startsWith(`${object} 0 obj\n`)).toBe(true);
+      else {
+        inside += 1;
+        expect(type).toBe(2);
+        expect(streams.get(value)!.split(' ')[place * 2]).toBe(String(object));
+      }
+    }
+    expect(inside).toBeGreaterThan(150);
+    // The same objects as in the readable file.
+    for (const [object, body] of parsePdf(plain.data).objects) if (!body.includes('\nstream\n')) expect(objects.get(object)).toBe(body);
+    expect(packed.data.length).toBeLessThan(plain.data.length / 4);
+  });
+
   it('compresses page content unless told not to', async () => {
     const input = doc(p(t(LOREM.repeat(10))));
     const packed = await writePdf(input);
@@ -55,6 +83,27 @@ describe('file structure', () => {
     expect(Buffer.from(plain.data).toString('latin1')).not.toContain('/FlateDecode');
     expect(packed.data.length).toBeLessThan(plain.data.length);
     expect(parsePdf(packed.data).pages[0].text).toBe(parsePdf(plain.data).pages[0].text);
+  });
+
+  it('compresses with its own compressor when the bytes have to be the same everywhere', async () => {
+    const pixels = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20"><filter id="f"><feTurbulence baseFrequency=".1"/></filter><rect width="60" height="20" filter="url(#f)"/></svg>').toString('base64');
+    const input = doc(h(1, 'Title'), p(t(LOREM.repeat(10))), p({ type: 'image', alt: 'Noise', src: `data:image/svg+xml;base64,${pixels}` }));
+    const plain = await writePdf(input, { compress: false });
+    const usual = await writePdf(input);
+    // Not one part goes through the compressor of the browser.
+    vi.stubGlobal('CompressionStream', class { constructor() { throw new Error('not this one'); } });
+    try {
+      let pauses = 0;
+      const stable = await writePdf(input, { compress: 'stable', pause: () => void (pauses += 1) });
+      expect(pauses).toBeGreaterThan(0);
+      expect(Buffer.from(stable.data).equals(Buffer.from((await writePdf(input, { compress: 'stable' })).data))).toBe(true);
+      expect(Buffer.from(stable.data).toString('latin1')).toContain('/Type /ObjStm');
+      expect(stable.data.length).toBeLessThan(plain.data.length);
+      expect(stable.data.length).toBeLessThan(usual.data.length * 1.02);
+      expect(parsePdf(stable.data).pages[0].text).toBe(parsePdf(plain.data).pages[0].text);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('writes uncompressed streams where CompressionStream is missing', async () => {
