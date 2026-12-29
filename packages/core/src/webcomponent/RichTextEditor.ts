@@ -1451,10 +1451,10 @@ export class RichTextEditorElement extends ElementBase {
         return;
       }
       this.lastBeforeInputType = event.inputType || null;
-      // A join can wrap the moved text in a style span that changes nothing (see joinStyles).
+      // A join can wrap the moved text in a style span with the look of its old block (see joinStyles).
       this.spansBeforeInput =
         this.contentElement && event.inputType && JOIN_INPUT_TYPE.test(event.inputType)
-          ? rememberInlineStyles(this.contentElement)
+          ? rememberInlineStyles(this.contentElement, event.inputType)
           : null;
       // An empty editor has no block (it is kept empty so the placeholder shows): start a paragraph, with the
       // caret in it, so the first line is typed into <p> like every line after it.

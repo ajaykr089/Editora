@@ -474,14 +474,15 @@ export function getCleanEditorHTML(el: Element | null | undefined): string;
 
 /**
  * Joining two blocks, Chromium and WebKit write the styles the moved text inherits onto it
- * (`<span style="font-family: …">`) even when they change nothing. Call `rememberInlineStyles` on
- * `beforeinput` for an input type matching `JOIN_INPUT_TYPE`, and `removeJoinStyles` with its result on
- * `input`: the styles that edit wrote and that compute the same as on the parent are removed.
+ * (`<span style="font-size: …">`), so it keeps the look of the block it came from. Call `rememberInlineStyles`
+ * on `beforeinput` for an input type matching `JOIN_INPUT_TYPE`, with that type, and `removeJoinStyles` with its
+ * result on `input`: the styles that edit wrote are removed when they change nothing or only keep the look of
+ * the old block. Styles set on the text itself stay.
  */
 export const JOIN_INPUT_TYPE: RegExp;
 /** The `style` attribute of each element in the blocks an edit can change, from before it. */
 export type InlineStyles = WeakMap<Element, string | null>;
-export function rememberInlineStyles(root: HTMLElement): InlineStyles;
+export function rememberInlineStyles(root: HTMLElement, inputType?: string): InlineStyles;
 /** Returns true when it changed the content. The selection stays on the same characters. */
 export function removeJoinStyles(root: HTMLElement, before: InlineStyles | null): boolean;
 

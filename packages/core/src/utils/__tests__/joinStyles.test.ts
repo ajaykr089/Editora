@@ -116,3 +116,96 @@ describe('removeJoinStyles', () => {
     expect(removeJoinStyles(root, null)).toBe(false);
   });
 });
+
+describe('the look of the block that went away', () => {
+  const LOOKS = '<style>h2 { font-size: 24px; color: rgb(10, 10, 10); } p, li { font-size: 16px; color: rgb(51, 51, 51); }</style>';
+  const GIVEN = 'font-size: 16px; color: rgb(51, 51, 51);';
+
+  function page(html: string): HTMLElement {
+    document.head.innerHTML = LOOKS;
+    return editor(html);
+  }
+  afterEach(() => {
+    document.head.innerHTML = '';
+  });
+
+  /** Joins the second block to the first as the browsers do, with `moved` as what they make of its content. */
+  function join(root: HTMLElement, moved: string, inputType = 'deleteContentBackward'): void {
+    const [first, second] = [root.children[0], root.children[1]];
+    if (getSelection()!.isCollapsed && inputType === 'deleteContentBackward') caretIn(second, 0);
+    const before = rememberInlineStyles(root, inputType);
+    const at = first.childNodes.length;
+    first.insertAdjacentHTML('beforeend', moved);
+    second.remove();
+    caretIn(first, at);
+    removeJoinStyles(root, before);
+  }
+
+  it('leaves plain text with the look of the block it joins', () => {
+    const root = page('<h2>Service</h2><p>The burner</p>');
+    join(root, `<span style="${GIVEN}">The burner</span>`);
+    expect(root.innerHTML).toBe('<h2>ServiceThe burner</h2>');
+  });
+
+  it('does so for Delete at the end of the block above, and for a list item', () => {
+    const root = page('<h2>Service</h2><li>One item</li>');
+    caretIn(root.children[0].firstChild!, 7);
+    join(root, `<span style="${GIVEN}">One item</span>`, 'deleteContentForward');
+    expect(root.innerHTML).toBe('<h2>ServiceOne item</h2>');
+  });
+
+  it('does so for a selection over two blocks', () => {
+    const root = page('<h2>Service</h2><p>The burner</p>');
+    const [heading, paragraph] = Array.from(root.children);
+    getSelection()!.setBaseAndExtent(heading.firstChild!, 3, paragraph.firstChild!, 4);
+    const before = rememberInlineStyles(root, 'insertText');
+    heading.innerHTML = `Serx<span style="${GIVEN}">burner</span>`;
+    paragraph.remove();
+    caretIn(heading.firstChild!, 4);
+    expect(removeJoinStyles(root, before)).toBe(true);
+    expect(root.innerHTML).toBe('<h2>Serxburner</h2>');
+  });
+
+  it('takes a value copied from a rule, which computes to something else in the new block', () => {
+    const root = page('<p>Before</p><h2>Head</h2>');
+    join(root, '<span style="font-size: 1.5em; color: rgb(10, 10, 10);">Head</span>');
+    expect(root.innerHTML).toBe('<p>BeforeHead</p>');
+  });
+
+  it('keeps what the author set on spans, bold text and links', () => {
+    const root = page('<h2>Service</h2><p>The <span style="color: red;">red</span> <b style="font-size: 30px;">big</b> <a href="#x">link</a></p>');
+    join(
+      root,
+      `<span style="${GIVEN}">The </span><span style="font-size: 16px; color: red;">red</span><span style="${GIVEN}"> </span>` +
+        `<b style="color: rgb(51, 51, 51); font-size: 30px;">big</b><span style="${GIVEN}"> </span><a href="#x" style="${GIVEN}">link</a>`,
+    );
+    expect(root.innerHTML).toBe('<h2>ServiceThe <span style="color: red;">red</span> <b style="font-size: 30px;">big</b> <a href="#x">link</a></h2>');
+  });
+
+  it('keeps a style the author set even when it is the same as that of the block', () => {
+    const root = page(`<h2>Service</h2><p>The <span style="${GIVEN}">same</span></p>`);
+    join(root, `<span style="${GIVEN}">The </span><span style="${GIVEN}">same</span>`);
+    expect(root.innerHTML).toBe(`<h2>ServiceThe <span style="${GIVEN}">same</span></h2>`);
+  });
+
+  it('takes the background a quote gave its text', () => {
+    const root = page('<h2>Service</h2><blockquote style="background-color: rgb(240, 240, 240);"><p>Quoted</p></blockquote>');
+    caretIn(root.children[0].firstChild!, 7);
+    join(root, `<span style="background-color: rgb(240, 240, 240); ${GIVEN}">Quoted</span>`, 'deleteContentForward');
+    expect(root.innerHTML).toBe('<h2>ServiceQuoted</h2>');
+  });
+
+  it('keeps a color or size chosen for the text being typed', () => {
+    for (const style of [GIVEN, 'font-size: 24px;']) {
+      const root = page('<h2>Service</h2><p>The burner</p>');
+      const paragraph = root.children[1];
+      caretIn(paragraph.firstChild!, 0);
+      const before = rememberInlineStyles(root, 'insertText');
+      paragraph.insertAdjacentHTML('afterbegin', `<span style="${style}">x</span>`);
+      caretIn(paragraph.firstChild!.firstChild!, 1);
+      expect(removeJoinStyles(root, before)).toBe(false);
+      expect(paragraph.innerHTML).toBe(`<span style="${style}">x</span>The burner`);
+      root.remove();
+    }
+  });
+});

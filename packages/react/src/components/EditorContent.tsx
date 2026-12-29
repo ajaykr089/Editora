@@ -501,8 +501,8 @@ export const EditorContent: React.FC<EditorContentProps> = ({
       }
 
       const inputType = event.inputType || null;
-      // A join can wrap the moved text in a style span that changes nothing.
-      spansBeforeInputRef.current = inputType && JOIN_INPUT_TYPE.test(inputType) ? rememberInlineStyles(contentRef.current) : null;
+      // A join can wrap the moved text in a style span with the look of its old block.
+      spansBeforeInputRef.current = inputType && JOIN_INPUT_TYPE.test(inputType) ? rememberInlineStyles(contentRef.current, inputType) : null;
       // Typing into an empty editor (kept empty so the placeholder shows) put bare text at the
       // root, and Enter then added <div>s: "Hello<div>Second line</div>". Start a paragraph
       // first, with the caret in it, so the browser types into <p>.
