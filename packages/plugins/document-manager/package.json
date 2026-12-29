@@ -1,6 +1,6 @@
 {
   "name": "@editora/document-manager",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Word and PDF import and export for the Editora rich text editor: open DOCX files in the editor, and save the document as Word or PDF.",
   "keywords": [
     "docx",
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "@editora/docx": "^0.5.0",
-    "@editora/pdf": "^0.5.0",
+    "@editora/pdf": "^0.6.0",
     "@editora/rich-text-convert": "^0.4.0"
   },
   "devDependencies": {
