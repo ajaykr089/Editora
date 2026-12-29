@@ -155,8 +155,8 @@ export function Board({ start }: { start: SortableColumn<Card>[] }) {
   return (
     <SortableBoard
       columns={columns}
-      keyExtractor={(card: Card) => card.id}
-      getLabel={(card: Card) => card.title}
+      keyExtractor={(card) => card.id}
+      getLabel={(card) => card.title}
       onChange={(next) => setColumns(next)}
       renderItem={({ item }) => <Text style={{ padding: 12, backgroundColor: 'white' }}>{item.title}</Text>}
       onColumnMove={(next) => setColumns(next)}
@@ -263,7 +263,7 @@ export function Saved({ start, save }: { start: string[]; save: (order: string[]
 
 ## In a page that scrolls
 
-Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. A long list in it draws only what is near the screen, as one that scrolls by itself does. In a plain `ScrollView` it would draw all of its items.
+Put a list among other things in a `SortableScrollView`, and turn off its own scrolling. The page stays still while an item is held, and scrolls when it comes near the edge. A long list in it draws only what is near the screen, as one that scrolls by itself does. In a plain `ScrollView` it would draw all of its items, and the page would move under the item that is dragged: a warning tells you so while you develop.
 
 ```tsx
 import { Text } from 'react-native';
@@ -287,9 +287,9 @@ export function Settings({ names, onChange }: { names: string[]; onChange: (name
 ## Screen readers
 
 - Give every item a name with `getLabel`, and lists in a group a `title`.
-- With a long press, an item is one element with the actions *Move up*, *Move down* and *Move to …*. If there are buttons in your items, use a handle: as one element, an item hides them.
+- With a long press, an item is one element with the actions *Move up*, *Move down* and *Move to …*. If there are several buttons in your items, use a handle: as one element, an item hides them.
 - A handle is an element of its own with the same actions; swiping up or down on it moves the item too.
-- If the whole item is a button with a handle in it, a screen reader only finds the button. Spread `useSortableActions()` on it:
+- If the whole item is a button, spread `useSortableActions()` on it. A screen reader finds only the button, not a handle in it, and with a long press it would find the item and the button:
 
 ```tsx
 import { Pressable, Text } from 'react-native';
@@ -345,6 +345,7 @@ Takes all props of a `ScrollView`, and:
 
 ## Good to know
 
+- On iOS 26, a swipe to the right anywhere on a page goes back, and it takes a drag to the right away from the list or board. In a stack of React Navigation or Expo Router, set `fullScreenGestureEnabled: false` in the `options` of that screen: only a swipe from the edge goes back then.
 - On Android a shadow under the held item needs a background: `heldStyle={{ backgroundColor: 'white', borderRadius: 10, elevation: 8 }}`.
 - The copy under the finger is a new instance of your item: state inside of the item, such as an open menu, is not in it. The item itself keeps its state.
 - A drag ends without a move when the phone is turned or the app goes to the background.
