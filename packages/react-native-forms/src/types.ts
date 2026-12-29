@@ -60,6 +60,8 @@ export interface TextField extends Answerable {
   long?: boolean;
   minLength?: number;
   maxLength?: number;
+  /** A button beside it that reads a bar code or QR code with the camera. Kinds such as `['qr', 'ean13']`, or `true` for all. */
+  scan?: boolean | string[];
 }
 
 export interface NumberField extends Answerable {
@@ -175,7 +177,71 @@ export interface PictureField extends Common {
   ratio?: number;
 }
 
-export type Field = TextField | NumberField | YesNoField | ChoiceField | ChoicesField | DateField | TimeField | RatingField | SliderField | ListField | ResultField | NoteField | PictureField;
+/** A photo or file. On the phone `uri` is where it lies there; put the address of your server in its place when you upload it. */
+export interface FileAnswer {
+  uri: string;
+  name: string;
+  /** Such as `image/jpeg`. */
+  type?: string;
+  /** Bytes. */
+  size?: number;
+  width?: number;
+  height?: number;
+}
+
+/** The answer is a list of photos, each a `FileAnswer`. */
+export interface PhotoField extends Answerable {
+  type: 'photo';
+  /** How many. */
+  min?: number;
+  max?: number;
+  /** Only from the camera, for proof that someone was there, or only from the gallery. Default: both. */
+  from?: 'camera' | 'gallery';
+}
+
+/** The answer is a list of files, each a `FileAnswer`. */
+export interface FileField extends Answerable {
+  type: 'file';
+  /** How many. */
+  min?: number;
+  max?: number;
+  /** Such as `['application/pdf', 'image/*']`. */
+  types?: string[];
+  /** Of each file, in megabytes. */
+  maxSize?: number;
+}
+
+/** A drawing of `@editora/react-native-signature`: lines and no picture, so it stays small and sharp. */
+export interface SignatureAnswer {
+  width: number;
+  height: number;
+  strokes: ReadonlyArray<{ points: readonly number[]; color?: string; opacity?: number; part?: boolean }>;
+  /** A name that was typed in place of drawing. */
+  typed?: { text: string; color?: string };
+}
+
+/** The answer is a `SignatureAnswer`. */
+export interface SignField extends Answerable {
+  type: 'signature';
+  /** Whether a name can be typed, for people who cannot draw with a finger. Default true. */
+  typing?: boolean;
+}
+
+export interface LocationAnswer {
+  latitude: number;
+  longitude: number;
+  /** In meters. */
+  accuracy?: number;
+  /** When it was measured, such as `2026-12-28T10:00:00.000Z`. */
+  at?: string;
+}
+
+/** Where the phone is. The answer is a `LocationAnswer`. */
+export interface LocationField extends Answerable {
+  type: 'location';
+}
+
+export type Field = TextField | NumberField | YesNoField | ChoiceField | ChoicesField | DateField | TimeField | RatingField | SliderField | ListField | ResultField | NoteField | PictureField | PhotoField | FileField | SignField | LocationField;
 
 export interface FormPage {
   title?: string;
@@ -190,7 +256,7 @@ export interface FormDefinition {
   pages: FormPage[];
 }
 
-export type Answer = string | number | boolean | Array<string | number> | Answers[];
+export type Answer = string | number | boolean | Array<string | number> | Answers[] | FileAnswer[] | SignatureAnswer | LocationAnswer;
 export interface Answers { [name: string]: Answer }
 
 export interface FormProblem {
@@ -241,4 +307,8 @@ export interface CheckLabels {
   /** On the screen `date` is written in the language of the form, from `checkAnswers` as `YYYY-MM-DD`. */
   earliest(date: string): string;
   latest(date: string): string;
+  minFiles(count: number): string;
+  maxFiles(count: number): string;
+  fileType: string;
+  fileSize(megabytes: number): string;
 }

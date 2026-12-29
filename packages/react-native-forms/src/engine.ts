@@ -1,10 +1,11 @@
 import { dayFor, parseDay, parseTime, today, type Day } from './day';
+import { filesIn, isType, mapFiles, tidy } from './files';
 import { findProblems, FormError, readForm } from './read';
 import { calculate, holds, isAnswered, isObject, own, type Scope } from './rules';
 import { batch, Cell, Memo } from './signals';
-import type { Answers, CheckLabels, Field, FieldError, FieldState, FormDefinition, ListField } from './types';
+import type { Answers, CheckLabels, Field, FieldError, FieldState, FileAnswer, FormDefinition, ListField } from './types';
 
-export { findProblems, FormError, readForm };
+export { filesIn, findProblems, FormError, mapFiles, readForm };
 export type * from './types';
 
 export const defaultLabels: CheckLabels = {
@@ -26,6 +27,10 @@ export const defaultLabels: CheckLabels = {
   maxChoices: (count) => `Please choose at most ${count}.`,
   earliest: (date) => `Please choose ${date} or later.`,
   latest: (date) => `Please choose ${date} or earlier.`,
+  minFiles: (count) => `Please add at least ${count}.`,
+  maxFiles: (count) => `At most ${count}.`,
+  fileType: 'This kind of file cannot be used here.',
+  fileSize: (megabytes) => `At most ${megabytes} MB for each file.`,
 };
 
 /** More rows than anyone fills in on a phone. Protects a server from made-up answers. */
@@ -47,6 +52,7 @@ const fits = (field: Field, value: unknown): boolean => {
     case 'date': return typeof value === 'string' && !!parseDay(value);
     case 'time': return typeof value === 'string' && value.length === 5 && !!parseTime(value);
     case 'text': return typeof value === 'string';
+    case 'photo': case 'file': case 'signature': case 'location': return tidy(field, value) !== undefined;
     default: return Array.isArray(value);
   }
 };
@@ -57,6 +63,10 @@ function rescue(field: Field, value: unknown): unknown {
     const known = optionsOf(field).map((option) => option.value);
     const left = [...new Set(value)].filter((one) => known.includes(one));
     return left.length ? left : undefined;
+  }
+  if ((field.type === 'photo' || field.type === 'file') && Array.isArray(value)) {
+    const left = value.filter((file) => tidy(field, [file]));
+    return left.length ? tidy(field, left) : undefined;
   }
   if (!fits(field, value)) return undefined;
   return field.type === 'choice' && !optionsOf(field).some((option) => option.value === value) ? undefined : value;
@@ -99,6 +109,15 @@ function complain(field: Field, value: unknown, scope: Scope, labels: CheckLabel
     const steps = field.type === 'slider' ? (number - min) / (field.step ?? 1) : 0;
     // The upper end can always be reached, also between two steps.
     if (number !== max && Math.abs(steps - Math.round(steps)) > 1e-6) return labels.type;
+  } else if (field.type === 'photo' || field.type === 'file') {
+    const files = value as FileAnswer[];
+    if (field.min !== undefined && files.length < field.min) return labels.minFiles(field.min);
+    if (field.max !== undefined && files.length > field.max) return labels.maxFiles(field.max);
+    if (!files.every(({ type }) => isType(type, field.type === 'photo' ? ['image/*'] : field.types ?? ['*/*']))) return labels.fileType;
+    const most = field.type === 'file' ? field.maxSize : undefined;
+    if (most !== undefined && files.some(({ size = 0 }) => size > most * 1024 * 1024)) return labels.fileSize(most);
+  } else if (field.type === 'signature') {
+    if (field.typing === false && !(value as { strokes: unknown[] }).strokes.length) return labels.type;
   } else if (field.type === 'list') {
     const count = (value as unknown[]).length;
     if (field.minRows !== undefined && count < field.minRows) return labels.minRows(field.minRows);
@@ -156,6 +175,12 @@ export interface FormEngine {
   pageOf(id: string): number;
   /** Errors from a server: `{ plate: 'Unknown', 'parts[0].count': 'Too many' }`. Returns those that fit no field. */
   tell(errors: Record<string, string>): string[];
+  /** Whether there is such a field. Those of a row are gone with it. */
+  has(id: string): boolean;
+  /** The place of a field as people and servers write it, such as `parts[0].count`. */
+  placeOf(id: string): string | undefined;
+  /** The field at such a place. */
+  idAt(place: string): string | undefined;
   /** Called when the state of this field is another one. */
   watch(id: string, run: () => void): () => void;
   watchPages(run: () => void): () => void;
@@ -249,7 +274,7 @@ export function createForm(definition: FormDefinition, { answers, labels: change
     if (field.type === 'result' || isStill(field)) return;
     if (field.type === 'list') { if (tolerant && !(Array.isArray(value) && value.every(isObject))) { value = undefined; fresh = true; } }
     else {
-      const known = value === null || value === undefined ? undefined : fresh && field.type === 'date' ? dayFor(value as string, now()) : value;
+      const known = value === null || value === undefined ? undefined : fresh && field.type === 'date' ? dayFor(value as string, now()) : tidy(field, value) ?? value;
       return node.raw.set(tolerant && known !== undefined ? rescue(field, known) : known);
     }
     if (value !== undefined && value !== null && !Array.isArray(value)) return node.unreadable.set(labels.type);
@@ -324,6 +349,17 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       node.rows.get().forEach((row) => eachShown(row.group, run));
     }
   };
+  const places = () => {
+    const found = new Map<string, Node>();
+    const walk = (group: Group, before: string) => {
+      for (const [name, node] of group.fields) {
+        found.set(before + name, node);
+        node.rows.get().forEach((row, index) => walk(row.group, `${before}${name}[${index}].`));
+      }
+    };
+    walk(top, '');
+    return found;
+  };
   const answerWatch = new Memo(() => revision.get());
 
   return {
@@ -338,7 +374,7 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       const node = nodeOf(id);
       if (node.field.type === 'list' || node.field.type === 'result' || isStill(node.field)) throw new Error(`"${id}" cannot be set.`);
       edit(() => {
-        node.raw.set(value === null || value === '' ? undefined : value);
+        node.raw.set(value === null || value === '' ? undefined : tidy(node.field, value) ?? value);
         node.unreadable.set(unreadable ?? null);
         node.typed.set(typed);
         node.told.set(null);
@@ -376,24 +412,20 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       return errorsOf(onPage(page));
     },
     tell: (errors) => {
-      const places = new Map<string, Node>();
-      const walk = (group: Group, before: string) => {
-        for (const [name, node] of group.fields) {
-          places.set(before + name, node);
-          node.rows.get().forEach((row, index) => walk(row.group, `${before}${name}[${index}].`));
-        }
-      };
-      walk(top, '');
+      const all = places();
       const lost: string[] = [];
       batch(() => {
         for (const [at, message] of Object.entries(errors)) {
-          const node = places.get(at);
+          const node = all.get(at);
           if (node) node.told.set(message);
           else lost.push(at);
         }
       });
       return lost;
     },
+    has: (id) => nodes.has(id),
+    placeOf: (id) => [...places()].find(([, node]) => node.id === id)?.[0],
+    idAt: (place) => places().get(place)?.id,
     watch: (id, run) => nodes.get(id)?.state.watch(run) ?? (() => {}),
     watchPages: (run) => pageState.watch(run),
     watchAnswers: (run) => answerWatch.watch(run),

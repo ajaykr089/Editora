@@ -73,6 +73,8 @@ export interface Job<P = any> {
   nextAt?: number;
   replace?: string;
   group?: string;
+  /** The files given to `add`, where they are now. */
+  files?: string[];
 }
 
 export interface AddOptions {
@@ -176,12 +178,14 @@ export function createOutbox<H extends Handlers>(options: OutboxOptions<H>): Out
     state = { ...state, ...next, jobs: Array.from(entries.values(), ({ view }) => view) };
     listeners.forEach((listener) => listener());
   };
+  const placesOf = (files: string[]) => files.map((file) => (keeper ? keeper.uri(file) : file));
   const look = (entry: Entry) => {
     const { id, meta, payload, progress, nextAt } = entry;
     entry.view = {
       id, type: meta.type, payload, state: entry.running ? 'running' : meta.failed ? 'failed' : 'waiting', attempts: meta.attempts, createdAt: meta.at,
       ...(entry.running && progress !== undefined ? { progress } : {}), ...(meta.error !== undefined ? { error: meta.error } : {}),
       ...(!entry.running && !meta.failed && nextAt > Date.now() ? { nextAt } : {}), ...(meta.replace !== undefined ? { replace: meta.replace } : {}), ...(meta.group !== undefined ? { group: meta.group } : {}),
+      ...(meta.files ? { files: placesOf(meta.files) } : {}),
     };
     return entry.view;
   };
@@ -262,7 +266,7 @@ export function createOutbox<H extends Handlers>(options: OutboxOptions<H>): Out
         id,
         attempt,
         signal: control.signal,
-        files: (meta.files ?? []).map((file) => (keeper ? keeper.uri(file) : file)),
+        files: placesOf(meta.files ?? []),
         onProgress(part) {
           if (!alive) return;
           rewind();

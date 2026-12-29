@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Day } from './day';
+import type { FormDevice, PickedFile } from './device';
 import type { FormEngine } from './engine';
 import type { Look } from './theme';
 import type { FieldState } from './types';
@@ -39,6 +40,30 @@ export interface FormLabels {
   chooseYear: string;
   hour: string;
   minute: string;
+  takePhoto: string;
+  choosePhotos: string;
+  chooseFiles: string;
+  photo(number: number, count: number): string;
+  /** For a photo the phone cannot show. */
+  noPreview: string;
+  locate: string;
+  locating: string;
+  locateAgain: string;
+  /** After a location, for instance "± 12 m". */
+  within(meters: string): string;
+  scan: string;
+  /** Below the picture of the camera. */
+  scanHint: string;
+  signed: string;
+  /** Texts for the pad, see `labels` of `@editora/react-native-signature`. */
+  signature?: Record<string, string>;
+  /** When the person does not allow the camera or the location. */
+  noAccess: string;
+  openSettings: string;
+  /** When the camera, the location or a file does not work. */
+  failed: string;
+  /** For a field that needs something the app does not offer. */
+  notHere: string;
 }
 
 export interface FieldRenderProps {
@@ -75,6 +100,9 @@ export interface FormContext {
   hold(still: boolean): void;
   /** Where a field sits, to bring it into view. */
   place(id: string, view: unknown): void;
+  device(): FormDevice;
+  /** Gets files from a picker, keeps them and adds them to a field. */
+  fetchFiles(id: string, get: () => Promise<PickedFile[] | null>): Promise<void>;
   renderField?: (props: FieldRenderProps) => React.ReactNode | undefined;
 }
 

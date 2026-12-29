@@ -4,6 +4,7 @@ import { useField, useFormContext } from './context';
 import { optionsOf } from './engine';
 import { readNumber, writeNumber } from './numbers';
 import { bold, Button, Mark, nameOf, Picture, Rating, Slider, small, spoken, words, type Part } from './parts';
+import { Files, Scan, Sign, Where } from './capture';
 import { DateInput, inOrder, Menu, TimeInput } from './pickers';
 import type { Field } from './types';
 
@@ -15,7 +16,11 @@ const SAYS_ITS_LABEL = ['text', 'number', 'date', 'time', 'slider', 'rating', 'y
 function Inside(part: Part) {
   const { field } = part.state;
   switch (field.type) {
-    case 'text': case 'number': return <Typed {...part} />;
+    case 'text': return field.scan && !part.state.readOnly ? <><Typed {...part} /><Scan {...part} /></> : <Typed {...part} />;
+    case 'number': return <Typed {...part} />;
+    case 'photo': case 'file': return <Files {...part} />;
+    case 'signature': return <Sign {...part} />;
+    case 'location': return <Where {...part} />;
     case 'yesno': return <Options {...part} />;
     case 'choice': case 'choices': return isMenu(field) ? <Menu {...part} /> : <Options {...part} />;
     case 'date': return <DateInput {...part} />;
@@ -52,7 +57,7 @@ export const FieldView = memo(function FieldView({ id }: { id: string }) {
       )}
       {field.hint ? <Text style={small(look)}>{field.hint}</Text> : null}
       {own !== undefined ? own : <Inside state={state} form={form} />}
-      {error ? <Text testID={`error-${id}`} accessibilityLiveRegion="polite" style={small(look, { color: look.colors.dangerText })}>{error}</Text> : null}
+      {error && !(field.type === 'signature' && own === undefined && form.device().signature) ? <Text testID={`error-${id}`} accessibilityLiveRegion="polite" style={small(look, { color: look.colors.dangerText })}>{error}</Text> : null}
     </View>
   );
 });

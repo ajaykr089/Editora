@@ -1,11 +1,12 @@
 import { isBound, parseTime } from './day';
+import { MOST_FILES } from './files';
 import { isObject, own } from './rules';
 import type { Field, FormDefinition, FormPage, FormProblem } from './types';
 
 /** A name with these would reach into JavaScript's own objects, or means something else in a condition. */
 const TAKEN = ['__proto__', 'constructor', 'prototype', 'all', 'any', 'not'];
 const NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const TYPES = ['text', 'number', 'yesno', 'choice', 'choices', 'date', 'time', 'rating', 'slider', 'list', 'result', 'note', 'picture'];
+const TYPES = ['text', 'number', 'yesno', 'choice', 'choices', 'date', 'time', 'rating', 'slider', 'list', 'result', 'note', 'picture', 'photo', 'file', 'signature', 'location'];
 const TESTS = ['is', 'not', 'over', 'under', 'atLeast', 'atMost', 'oneOf', 'includes', 'answered'];
 /** How deep lists, conditions and calculations may sit in each other. */
 const DEEP = 20;
@@ -23,6 +24,7 @@ interface Names { fields: Map<string, Field>; outer?: Names }
 interface Place { names: Names; at: string; needs: Set<Field | FormPage> }
 
 const plain = (value: unknown) => ['string', 'number', 'boolean'].includes(typeof value);
+const isTexts = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every((one) => typeof one === 'string' && one !== '');
 const isCount = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 /** Looks through a form from outside. Gives all problems at once, each with its place. */
@@ -166,6 +168,13 @@ export function findProblems(form: unknown): FormProblem[] {
         if (typeof field.description !== 'string') wrong(`${at}.description`, 'needs a text for people who cannot see the picture');
         if (field.ratio !== undefined && !(Number.isFinite(field.ratio) && field.ratio > 0)) wrong(`${at}.ratio`, 'needs a number over 0');
       }
+      if (type === 'photo' || type === 'file') {
+        for (const name of ['min', 'max'] as const) if (field[name] !== undefined && !(isCount(field[name]) && (field[name] as number) <= MOST_FILES)) wrong(`${at}.${name}`, `needs a whole number up to ${MOST_FILES}`);
+        if (type === 'photo' && field.from !== undefined && !['camera', 'gallery'].includes(field.from)) wrong(`${at}.from`, 'can be camera or gallery');
+        if (type === 'file' && field.types !== undefined && !isTexts(field.types)) wrong(`${at}.types`, 'needs a list such as ["application/pdf", "image/*"]');
+        if (type === 'file' && field.maxSize !== undefined && !(Number.isFinite(field.maxSize) && field.maxSize > 0)) wrong(`${at}.maxSize`, 'needs a number of megabytes over 0');
+      }
+      if (type === 'text' && field.scan !== undefined && typeof field.scan !== 'boolean' && !isTexts(field.scan)) wrong(`${at}.scan`, 'needs true or a list such as ["qr", "ean13"]');
       if (field.type === 'text' && field.format !== undefined && !['email', 'url', 'phone'].includes(field.format)) wrong(`${at}.format`, 'can be email, url or phone');
       if (field.type === 'choice' || field.type === 'choices') {
         const options: unknown = field.options;
@@ -175,7 +184,7 @@ export function findProblems(form: unknown): FormProblem[] {
       }
       if (field.type === 'result') calculation(field.value, { ...place, at: `${at}.value` });
       const fits = { text: 'string', number: 'number', yesno: 'boolean', rating: 'number', slider: 'number' }[type as string];
-      if (field.default !== undefined && (fits ? typeof field.default !== fits : type === 'choices' ? !Array.isArray(field.default) : (type === 'date' || type === 'time') && !bound(field.default))) wrong(`${at}.default`, 'does not fit the type');
+      if (field.default !== undefined && (fits ? typeof field.default !== fits : type === 'choices' ? !Array.isArray(field.default) : (type === 'date' || type === 'time') ? !bound(field.default) : ['photo', 'file', 'signature', 'location'].includes(type))) wrong(`${at}.default`, 'does not fit the type');
       if (field.type === 'list') check(field.fields, { fields: inside.get(field)!, outer: names }, field);
     }
   };
