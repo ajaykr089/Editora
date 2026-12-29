@@ -896,6 +896,7 @@ export function Table<Row>(
   // The keyboard, as far as it is over the grid.
   const [covered, setCovered] = useState(0);
   const keyboard = useRef(0);
+  const [opened, setOpened] = useState(0);
   const editing = cells.editing?.kind === 'text' ? cells.editing : null;
   const cover = useCallback(() => {
     if (!keyboard.current) return setCovered(0);
@@ -906,6 +907,7 @@ export function Table<Row>(
       Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
         keyboard.current = endCoordinates.screenY;
         cover();
+        setOpened((times) => times + 1);
       }),
       Keyboard.addListener('keyboardDidHide', () => {
         keyboard.current = 0;
@@ -936,14 +938,21 @@ export function Table<Row>(
     if (held !== x.position) sideways.current?.scrollTo({ x: rtl ? reach - held : held, animated: moving && Math.abs(held - x.position) <= wide });
   };
   useEffect(() => bring.current(true), [reveal]);
+  // The keyboard takes room from the rows: it is over them, or the page gets smaller for it. A `KeyboardAvoidingView` does that
+  // slowly, and iOS scrolls only as far as the height of the moment allows: so again a little later.
+  const room = editing ? high - under : 0;
   useEffect(() => {
-    if (!under) return undefined;
+    if (room <= 0) return undefined;
     // When the rows have their new end.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => bring.current(true));
     });
-    return () => cancelAnimationFrame(frame);
-  }, [under]);
+    const later = [200, 450].map((time) => setTimeout(() => bring.current(true), time));
+    return () => {
+      cancelAnimationFrame(frame);
+      later.forEach(clearTimeout);
+    };
+  }, [room, opened]);
 
   const onTitles: TitleActions = {
     press: (id) => {
@@ -994,9 +1003,18 @@ export function Table<Row>(
     answer.then(done, done);
   };
 
+  const believed = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(believed.current), []);
   const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    cover();
-    setSize((old) => (old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }));
+    const take = () => {
+      cover();
+      setSize((old) => (old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height }));
+    };
+    clearTimeout(believed.current);
+    // On Android a `KeyboardAvoidingView` takes the room for the keyboard twice for a moment. Rows for a page without a height, and
+    // scrolling in it, would be wrong right after: it counts when it stays.
+    if (editing && layout.height < headerHeight + totalHeight + rowHeight) believed.current = setTimeout(take, 300);
+    else take();
   };
 
   const nameOf = useMemo(() => {
@@ -1207,7 +1225,8 @@ export function Table<Row>(
     <View ref={view} collapsable={false} style={styles.grid} testID={testID} onLayout={measure}>
       {hardwareKeys && cells.active && !editing && !reader && <Keys cells={cells} testID={testID} />}
       {band(headerHeight, styles.header, titles)}
-      <View style={styles.fill}>
+      {/* With no height, Android takes the focus from the field. A `KeyboardAvoidingView` leaves none for a moment. */}
+      <View style={[styles.fill, editing && { minHeight: rowHeight }]}>
         {size.width > 0 && (
           <View style={styles.empty}>
             <Animated.View style={linesMove}>
