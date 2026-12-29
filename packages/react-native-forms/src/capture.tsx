@@ -5,6 +5,7 @@ import { isNoAccess } from './device';
 import { MOST_FILES } from './files';
 import { box, Button, small, spoken, words, type Part } from './parts';
 import { readableOn } from './color';
+import { placeText, sizeOf } from './text';
 import type { FileAnswer, LocationAnswer, SignatureAnswer } from './types';
 
 /** For a field whose part of the phone the app does not offer, such as an older app that shows a newer form. */
@@ -111,17 +112,15 @@ const CloseOver = ({ form, testID, onPress }: { form: FormContext; testID: strin
   </View>
 );
 
-const sizeOf = (bytes: number, write: (value: unknown) => string) => (bytes < 1024 * 1024 ? `${write(Math.max(1, Math.round(bytes / 1024)))} KB` : `${write(Math.round(bytes / 1024 / 102.4) / 10)} MB`);
-
 export function Names({ files, form, id, onRemove }: { files: FileAnswer[]; form: FormContext; id: string; onRemove?(index: number): void }) {
-  const { look, labels, write } = form;
+  const { look, labels } = form;
   return (
     <>
       {files.map((file, index) => (
         <View key={file.uri} testID={`${id}-file-${index}`} style={{ ...box(look, {}), paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View accessible style={{ flex: 1, paddingVertical: 6 }}>
             <Text numberOfLines={2} style={words(look)}>{file.name}</Text>
-            {file.size ? <Text style={small(look)}>{sizeOf(file.size, write)}</Text> : null}
+            {file.size ? <Text style={small(look)}>{sizeOf(file.size, form)}</Text> : null}
           </View>
           {onRemove ? <Pressable testID={`${id}-remove-${index}`} accessibilityRole="button" accessibilityLabel={`${labels.remove}, ${file.name}`} onPress={() => onRemove(index)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Cross color={look.colors.mutedText} back="transparent" /></Pressable> : null}
         </View>
@@ -197,12 +196,6 @@ export function Signed({ value, form }: { value: SignatureAnswer; form: FormCont
     ? <signature.Signature drawing={value} trim mode={form.look.dark ? 'dark' : 'light'} theme={inkOf(form)} accessibilityLabel={value.typed?.text ?? form.labels.signed} style={{ height: 80, alignSelf: 'flex-start' }} />
     : <Text style={words(form.look)}>{value.typed?.text ?? form.labels.signed}</Text>;
 }
-
-/** Five digits are about a meter. */
-export const placeText = ({ latitude, longitude, accuracy }: LocationAnswer, { write, labels }: FormContext) => {
-  const round = (value: number) => write(Math.round(value * 1e5) / 1e5);
-  return [`${round(latitude)}; ${round(longitude)}`, accuracy !== undefined && labels.within(write(accuracy))].filter(Boolean).join(' ');
-};
 
 export function Where({ state, form }: Part) {
   const { id, value, readOnly } = state;

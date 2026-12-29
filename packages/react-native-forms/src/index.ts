@@ -1,5 +1,6 @@
 export { Form, useFormEngine, type FormHandle, type FormProps, type SubmitResult } from './Form';
 export { DraftForm, type DraftFormProps, type DraftLabels, type DraftStatus, type FormDraft, type FormDrafts, type OpenFormDraft } from './DraftForm';
+export { FormAnswers, type FormAnswersProps } from './FormAnswers';
 export { useField, type FieldRenderProps, type FormLabels } from './context';
 export type { FormColors, FormTheme } from './theme';
 export { SendingList, type SendingLabels, type SendingListProps } from './SendingList';

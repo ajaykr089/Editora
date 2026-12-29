@@ -1,33 +1,19 @@
 import { Text, View } from 'react-native';
+import { Names, Signed, Tiles } from './capture';
 import { useField, useFormContext, type FormContext } from './context';
 import { isStill } from './engine';
-import { Names, placeText, Signed, Tiles } from './capture';
+import { fits } from './fits';
 import { bold, Button, nameOf, small, words } from './parts';
-import type { FileAnswer, LocationAnswer, SignatureAnswer } from './types';
-
-/** An answer as people read it. */
-function textOf(id: string, form: FormContext): string {
-  const { field, value, options } = form.engine.state(id);
-  if (value === undefined) return '';
-  if (field.type === 'yesno') return value ? form.labels.yes : form.labels.no;
-  if (field.type === 'choice' || field.type === 'choices') {
-    const chosen = Array.isArray(value) ? value : [value];
-    return !options ? chosen.join(', ') : options.filter((option) => chosen.includes(option.value)).map((option) => option.label).join(', ');
-  }
-  if (field.type === 'location') return placeText(value as LocationAnswer, form);
-  if (field.type === 'date') return form.writeDay(value as string);
-  if (field.type === 'time') return form.writeTime(value as string);
-  if (field.type === 'rating') return form.labels.rated(form.write(value), form.write(field.max ?? 5));
-  return typeof value === 'number' ? form.write(value) : String(value);
-}
+import { isAnswered } from './rules';
+import { filesOf, textOf } from './text';
+import type { FieldState, SignatureAnswer } from './types';
 
 /** Answers that are not a text. */
-function drawnOf(id: string, form: FormContext) {
-  const { field, value } = form.engine.state(id);
-  if (!value) return null;
-  if (field.type === 'photo') return <Tiles files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
-  if (field.type === 'file') return <Names files={value as FileAnswer[]} form={form} id={`summary-${id}`} />;
-  return field.type === 'signature' ? <Signed value={value as SignatureAnswer} form={form} /> : null;
+function drawnOf({ id, field, value }: FieldState, form: FormContext) {
+  const files = field.type === 'photo' || field.type === 'file' ? filesOf(value) : [];
+  if (files.length) return field.type === 'photo' ? <Tiles files={files} form={form} id={`summary-${id}`} /> : <Names files={files} form={form} id={`summary-${id}`} />;
+  // Of an older form, this can be the answer of another kind of field.
+  return field.type === 'signature' && fits(field, value) ? <Signed value={value as SignatureAnswer} form={form} /> : null;
 }
 
 /** Draws again when the options of a server arrive. */
@@ -37,10 +23,12 @@ function Line({ id }: { id: string }) {
   return (
     <View accessible={!['photo', 'signature'].includes(state.field.type)} testID={`summary-${id}`} style={{ gap: 2 }}>
       <Text style={small(form.look)}>{nameOf(state)}</Text>
-      {drawnOf(id, form) ?? <Text style={words(form.look)}>{textOf(id, form) || form.labels.unanswered}</Text>}
+      {drawnOf(state, form) ?? <Text style={words(form.look)}>{textOf({ ...state, options: state.options ?? form.known?.(state.field) }, form) || form.labels.unanswered}</Text>}
     </View>
   );
 }
+
+const isShown = ({ visible, field, value, rows }: FieldState, { onlyAnswered }: FormContext) => visible && !isStill(field) && (!onlyAnswered || (field.type === 'list' ? !!rows?.length : isAnswered(value)));
 
 function Lines({ ids }: { ids: string[] }) {
   const form = useFormContext();
@@ -49,7 +37,7 @@ function Lines({ ids }: { ids: string[] }) {
     <>
       {ids.map((id) => {
         const state = engine.state(id);
-        if (!state.visible || isStill(state.field)) return null;
+        if (!isShown(state, form)) return null;
         if (state.field.type === 'list') {
           return (
             <View key={id} style={{ gap: 8 }}>
@@ -68,20 +56,24 @@ function Lines({ ids }: { ids: string[] }) {
   );
 }
 
-/** All answers before they are sent, each page with a way back to it. */
-export function Summary({ onChange }: { onChange(page: number): void }) {
-  const { look, engine, labels } = useFormContext();
+/** All answers, page by page. With `onChange`, before they are sent: each page has a way back to it. */
+export function Summary({ onChange }: { onChange?(page: number): void }) {
+  const form = useFormContext();
+  const { look, engine, labels } = form;
+  const pages = engine.pages().map((page, index) => ({ ...page, index })).filter((page) => page.visible && page.ids.some((id) => isShown(engine.state(id), form)));
   return (
     <>
-      {engine.pages().map((page, index) => (page.visible && page.ids.some((id) => engine.state(id).visible && !isStill(engine.state(id).field)) ? (
-        <View key={index} style={{ gap: 12, paddingBottom: 16, marginBottom: 16, borderBottomWidth: 1, borderColor: look.colors.border }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Text accessibilityRole="header" style={bold(look, { flexShrink: 1, color: look.colors.text, fontSize: look.fontSize + 2 })}>{page.title}</Text>
-            <Button look={look} testID={`change-${index}`} label={labels.change} spoken={[labels.change, page.title].filter(Boolean).join(', ')} onPress={() => onChange(index)} />
-          </View>
-          <Lines ids={page.ids} />
+      {pages.map(({ index, title, ids }, at) => (
+        <View key={index} style={{ gap: 12, ...((onChange || at < pages.length - 1) && { paddingBottom: 16, marginBottom: 16, borderBottomWidth: 1, borderColor: look.colors.border }) }}>
+          {title || onChange ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Text accessibilityRole="header" style={bold(look, { flexShrink: 1, color: look.colors.text, fontSize: look.fontSize + 2 })}>{title}</Text>
+              {onChange ? <Button look={look} testID={`change-${index}`} label={labels.change} spoken={[labels.change, title].filter(Boolean).join(', ')} onPress={() => onChange(index)} /> : null}
+            </View>
+          ) : null}
+          <Lines ids={ids} />
         </View>
-      ) : null))}
+      ))}
     </>
   );
 }

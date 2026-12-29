@@ -3,7 +3,7 @@ import type { Day } from './day';
 import type { FormDevice, PickedFile } from './device';
 import type { FormEngine } from './engine';
 import type { Look } from './theme';
-import type { FieldState } from './types';
+import type { Field, FieldState, Option } from './types';
 
 export interface FormLabels {
   submit: string;
@@ -112,6 +112,9 @@ export interface FormContext {
   /** Gets files from a picker, keeps them and adds them to a field. */
   fetchFiles(id: string, get: () => Promise<PickedFile[] | null>): Promise<void>;
   renderField?: (props: FieldRenderProps) => React.ReactNode | undefined;
+  /** Of answers that are only read: options the app has at hand, and whether fields without an answer are left out. */
+  known?(field: Field): readonly Option[] | undefined;
+  onlyAnswered?: boolean;
 }
 
 export const Context = createContext<FormContext | null>(null);

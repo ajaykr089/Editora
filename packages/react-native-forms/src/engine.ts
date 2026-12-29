@@ -1,4 +1,5 @@
-import { dayFor, parseDay, parseTime, today, type Day } from './day';
+import { dayFor, parseDay, today, type Day } from './day';
+import { fits } from './fits';
 import { filesIn, isType, mapFiles, tidy } from './files';
 import { inLanguage } from './language';
 import { addressOf, fetchOptions, readOptions, type LoadOptions, type OptionsRequest } from './options';
@@ -45,21 +46,6 @@ const optionsOf = (field: ChoiceField | ChoicesField): Option[] => (field.option
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const URL = /^https?:\/\/[^\s/.?#]+\.[^\s]+$/i;
 const PHONE = /^\+?[\d\s()./-]{5,30}$/;
-
-const isValue = (value: unknown) => typeof value === 'string' || typeof value === 'number';
-const fits = (field: Field, value: unknown): boolean => {
-  switch (field.type) {
-    case 'number': case 'rating': case 'slider': return Number.isFinite(value);
-    case 'yesno': return typeof value === 'boolean';
-    case 'choice': return isValue(value);
-    case 'choices': return Array.isArray(value) && value.every(isValue) && new Set(value).size === value.length;
-    case 'date': return typeof value === 'string' && !!parseDay(value);
-    case 'time': return typeof value === 'string' && value.length === 5 && !!parseTime(value);
-    case 'text': return typeof value === 'string';
-    case 'photo': case 'file': case 'signature': case 'location': return tidy(field, value) !== undefined;
-    default: return Array.isArray(value);
-  }
-};
 
 /** What can still be used of an answer that was given to another version of the form. */
 function rescue(field: Field, value: unknown, options = isChoice(field) && !field.optionsFrom ? optionsOf(field) : undefined): unknown {
@@ -216,6 +202,11 @@ export interface EngineOptions {
   tolerant?: boolean;
   /** `YYYY-MM-DD`, for `min` and `max` such as `today`. Default: the day where this runs. */
   today?: string;
+  /**
+   * For answers that were sent already: results stay as they were calculated then, and whatever was answered is shown, also
+   * when a newer form would hide it.
+   */
+  record?: boolean;
 }
 
 /** The same list when nothing was taken out of it. */
@@ -227,7 +218,7 @@ const sameState = (a: FieldState, b: FieldState) =>
   (a.rows === b.rows || (!!a.rows && !!b.rows && a.rows.length === b.rows.length && a.rows.every((key, index) => key === b.rows![index])));
 
 /** Everything a form does, without a screen. Throws a `FormError` if the form is not right. */
-export function createForm(definition: FormDefinition, { answers, labels: changed, language, tolerant = false, today: day }: EngineOptions = {}): FormEngine {
+export function createForm(definition: FormDefinition, { answers, labels: changed, language, tolerant = false, today: day, record = false }: EngineOptions = {}): FormEngine {
   const form = inLanguage(readForm(definition), language);
   const labels = { ...defaultLabels, ...changed };
   const nodes = new Map<string, Node>();
@@ -279,8 +270,8 @@ export function createForm(definition: FormDefinition, { answers, labels: change
       const to = address.get();
       return 'needs' in to ? { optionsState: 'waiting', optionsNeed: scope.nameOf!(to.needs) } : { optionsState: got.get()?.url === to.url ? 'failed' : 'loading' };
     };
-    const visible = new Memo(() => shown() && (!field.showIf || holds(field.showIf, scope)));
-    const value = new Memo<unknown>(() => (!visible.get() ? undefined : field.type === 'result' ? calculate(field.value, scope) : field.type === 'list' ? rows.get() : raw.get()));
+    const visible = new Memo(() => (record && (isAnswered(raw.get()) || rows.get().length > 0)) || (shown() && (!field.showIf || holds(field.showIf, scope))));
+    const value = new Memo<unknown>(() => (!visible.get() ? undefined : field.type === 'result' ? (record ? raw.get() : calculate(field.value, scope)) : field.type === 'list' ? rows.get() : raw.get()));
     const required = new Memo(() => 'required' in field && yes(field.required));
     const message = new Memo<string | null>(() => {
       if (!visible.get() || field.type === 'result' || isStill(field)) return null;
@@ -317,6 +308,7 @@ export function createForm(definition: FormDefinition, { answers, labels: change
 
   function load(node: Node, value: unknown, fresh: boolean) {
     const { field } = node;
+    if (field.type === 'result' && record && fits(field, value)) return node.raw.set(value);
     if (field.type === 'result' || isStill(field)) return;
     if (field.type === 'list') { if (tolerant && !(Array.isArray(value) && value.every(isObject))) { value = undefined; fresh = true; } }
     else {
@@ -431,7 +423,7 @@ export function createForm(definition: FormDefinition, { answers, labels: change
 
   return {
     form,
-    pages: () => pages.map((ids, index) => ({ title: form.pages[index].title, visible: pageShown[index].peek(), ids })),
+    pages: () => pages.map((ids, index) => ({ title: form.pages[index].title, visible: pageShown[index].peek() || (record && ids.some((id) => nodeOf(id).visible.peek())), ids })),
     fieldsOf: (listId, rowKey) => {
       const row = nodeOf(listId).rows.get().find(({ key }) => key === rowKey);
       return row ? [...row.group.fields.values()].map((node) => node.id) : [];
