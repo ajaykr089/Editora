@@ -12,12 +12,17 @@ export const View = ({ children, testID, accessibilityLabel, onLayout, style }: 
   }, []);
   return <div data-testid={testID} aria-label={accessibilityLabel}>{children}</div>;
 };
-export const ScrollView = ({ children, onContentSizeChange }: Props) => {
+export const I18nManager = { isRTL: false };
+/** What the last ScrollView was given, and where it was sent. */
+export const scroller = { props: {} as Props, sent: [] as any[] };
+export const ScrollView = forwardRef(({ children, ...props }: Props, ref) => {
+  const { onContentSizeChange } = (scroller.props = props);
+  useImperativeHandle(ref, () => ({ scrollTo: (place: any) => scroller.sent.push(place), scrollToEnd: () => undefined }));
   useEffect(() => {
     if (measured.screen) onContentSizeChange?.(measured.content, 44);
   }, []);
   return <div>{children}</div>;
-};
+});
 export const Text = ({ children }: Props) => <span>{children}</span>;
 export const Image = ({ source, style }: Props) => <img alt="" src={source.uri} data-tint={flat(style).tintColor} />;
 export const Pressable = ({ children, onPress, disabled, accessibilityLabel, accessibilityState }: Props) => (
