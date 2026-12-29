@@ -55,7 +55,7 @@ export interface PdfOptions extends ImageOptions {
   /**
    * Compress the file (default true). Each browser has its own compressor, so compressed files differ a little between
    * them: `'stable'` uses one of our own, and leaves nothing else to the browser either. The same document and fonts then
-   * give the same bytes in every browser and in Node, and take longer. AVIF images need `rasterizeImage` with it.
+   * give the same bytes in every browser and in Node, and take longer.
    * `false` leaves the content streams readable, for debugging.
    */
   compress?: boolean | 'stable';
@@ -173,7 +173,6 @@ const hasFormula = (blocks: Block[]): boolean =>
   });
 
 const SVG_PARTS: Record<string, string> = { filter: 'filters', image: 'linked pictures', foreignObject: 'HTML content' };
-const FORMAT_NAMES: Record<string, string> = { 'image/gif': 'GIF', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/bmp': 'BMP', 'image/avif': 'AVIF' };
 
 /** Load and read every image once, before layout, and say why any could not be used. */
 async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, report: Report): Promise<{ images: Map<string, PdfImage>; problems: Map<string, string> }> {
@@ -230,7 +229,7 @@ async function loadImages(blocks: Block[], options: PdfOptions, fonts: FontSet, 
           return;
         }
         if (!raster && !isBitmap(type)) {
-          problems.set(src, `${FORMAT_NAMES[type]} images need rasterizeImage to go into a PDF; their alt text was written instead`);
+          problems.set(src, 'SVG images need rasterizeImage to go into a PDF; their alt text was written instead');
           return;
         }
         if (raster instanceof Uint8Array || raster instanceof ArrayBuffer) bytes = new Uint8Array(raster);

@@ -315,6 +315,20 @@ test('the entries for one format bring only that format', () => {
   assert.ok(!readdirSync(dist).some((file) => /require\("(?!\.\/|expo-)/.test(readFileSync(join(dist, file), 'utf8'))));
 });
 
+test('AVIF pictures are left to the phone', async () => {
+  const { exportPdf } = require(join(dist, 'pdf.js'));
+  assert.ok(!readdirSync(dist).some((file) => readFileSync(join(dist, file), 'utf8').includes('mpegB:cicp')));
+  const avif = Uint8Array.from(Buffer.from('\0\0\0\x18ftypavif\0\0\0\0mif1avif', 'latin1'));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const asked = [];
+  const html = '<p><img src="a.avif" alt="A"></p>';
+  const good = await exportPdf(html, { loadImage: async () => avif, convertImage: async (_, type) => (asked.push(type), { data: new Uint8Array(png), width: 1, height: 1 }) });
+  assert.deepEqual([asked, good.warnings], [['image/avif'], []]);
+  const without = await exportPdf(html, { loadImage: async () => avif });
+  assert.equal(without.warnings.length, 1);
+  assert.match(without.warnings[0], /format PDF cannot hold/);
+});
+
 test('Expo: a file is shared from a folder of its own, and a cancelled choice is null', async () => {
   const Module = require('node:module');
   const load = Module._load;

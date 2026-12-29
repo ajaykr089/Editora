@@ -26,8 +26,8 @@ content out itself, as text.
   and line heights; quotes; code blocks that keep indentation and wrap
   long lines; horizontal rules; page breaks.
 - Images, as blocks or inside text, scaled down to fit. JPEGs go in as they are, turned the way their EXIF orientation
-  says (as browsers show phone photos); PNG, GIF, WebP and BMP keep their transparency. AVIF images
-  are drawn to a canvas in browsers; elsewhere pass `rasterizeImage`.
+  says (as browsers show phone photos); PNG, GIF, WebP, AVIF and BMP keep their transparency, in Node
+  and workers too.
 - SVG images as vectors, sharp at any size, with text that can be selected: shapes, paths, gradients, patterns, clipping,
   masks, shadows, blurs, blending, markers, `use`, CSS rules and HTML labels.
 - Tables with column widths taken from their content, merged cells, header rows repeated on every page the table
@@ -53,8 +53,7 @@ content out itself, as text.
   every browser and in Node, but browsers compress a little differently; pass `compress: 'stable'` when files made in
   different places must match byte for byte (for signatures, caches or tests). It uses a compressor of our own (2.8 kB,
   loaded only then), which packs as small as the usual one but takes two to five times as long. Nothing else is left to
-  the browser then either: GIF, WebP and BMP pictures are read by this package, and what it cannot do itself (AVIF
-  pictures) needs your own `rasterizeImage`, or is left out with a warning.
+  the browser then either: GIF, WebP, AVIF and BMP pictures are read by this package.
 
 Anything that cannot go into the PDF is listed in `warnings`: images that could not be loaded, characters no font
 has, links to places that are not in the document. `unreadable` lists the characters and scripts that cannot be read in the
@@ -219,7 +218,7 @@ against `baseUrl`). On a server that converts content from users, pass `loadImag
 ```js
 await writePdf(doc, {
   loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
-  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // AVIF in Node
+  rasterizeImage: async (data, type) => sharp(data).resize({ width: 1600, withoutEnlargement: true }).jpeg().toBuffer(), // smaller files
 });
 ```
 
@@ -232,8 +231,11 @@ are not in the file. What cannot be drawn (`iframe`, `object` or MathML inside a
 standard font) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
 image is drawn without those parts, with a warning.
 
-GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
-`rasterizeImage`.
+GIF, WebP, AVIF and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images can have 8,
+10 or 12 bits, any chroma, tiles, film grain and transparency. Wide colours (Display P3, Adobe RGB, BT.2020) are brought into
+sRGB, and HDR ones (PQ and HLG) are toned down to what paper and ordinary screens can show. AVIF images that load in layers,
+each better than the last, are not read here: browsers still show them, elsewhere they need `rasterizeImage`. The part that
+reads AVIF (52 kB gzipped) is loaded only for documents that need it.
 
 An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50
 megapixels are refused rather than decoded.

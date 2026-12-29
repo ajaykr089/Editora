@@ -287,7 +287,7 @@ against `baseUrl`). On a server that converts content from users, pass `loadImag
 ```js
 await writePdf(doc, {
   loadImage: async (src) => (src.startsWith('/uploads/') ? readFile(`./public${src}`) : undefined),
-  rasterizeImage: async (data, type) => sharp(data).png().toBuffer(), // AVIF in Node
+  rasterizeImage: async (data, type) => sharp(data).resize({ width: 1600, withoutEnlargement: true }).jpeg().toBuffer(), // smaller files
 });
 ```
 
@@ -300,9 +300,10 @@ are not in the file. What cannot be drawn (`iframe`, `object` or MathML inside a
 standard font) goes through `rasterizeImage` (a canvas, in browsers); where there is none, and with `compress: 'stable'`, the
 image is drawn without those parts, with a warning.
 
-GIF, WebP and BMP images work everywhere, in Node too; an animation shows its first picture. AVIF images need a browser or
-`rasterizeImage`. An image that cannot be loaded or read is written
-as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
+GIF, WebP, AVIF and BMP images work everywhere, in Node too; an animation shows its first picture. Wide colours in AVIF
+images (Display P3, Adobe RGB, BT.2020) are brought into sRGB, and HDR ones are toned down to what paper and ordinary screens
+can show. AVIF images that load in layers, each better than the last, are read by browsers only; elsewhere they need
+`rasterizeImage`. An image that cannot be loaded or read is written as its alt text, and the warnings say why. Images over 50 megapixels are refused rather than decoded.
 
 ## Formulas, footnotes and contents
 
@@ -397,7 +398,7 @@ relative to the input file, and only from inside its folder (or `--images <folde
 | `loadImage`, `rasterizeImage` | | See [Images](#images) |
 | `baseUrl` | | Resolves relative links and images |
 | `date` | | Creation date; left out by default, so the same input gives the same bytes on every run. Browsers compress differently: add `compress: 'stable'` for the same bytes in all of them and in Node |
-| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. AVIF images then need your own `rasterizeImage`. `false` writes readable content streams, for debugging |
+| `compress` | `true` | `'stable'` uses a compressor of our own and leaves nothing to the browser, which gives the same bytes in every browser and in Node, but takes longer. `false` writes readable content streams, for debugging |
 
 ## See also
 

@@ -62,7 +62,7 @@ await exportPdf(html, { loadImage, convertImage });
 ```
 
 - `loadImage` reads pictures kept on the phone (`file:` and `content:` addresses). Pass your own for pictures that need a sign-in.
-- `convertImage` turns pictures the file cannot hold, such as WebP and HEIC, into PNG or JPEG. It also turns photos the right way up for Word. It needs `expo-image-manipulator`. SVG pictures go into a PDF as they are, and are not converted for Word.
+- `convertImage` turns pictures the file cannot hold, such as AVIF and HEIC, into PNG or JPEG. It also turns photos the right way up for Word. It needs `expo-image-manipulator`. SVG pictures go into a PDF as they are, and are not converted for Word.
 
 ### Other scripts in a PDF
 
