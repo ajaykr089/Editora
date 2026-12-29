@@ -19,8 +19,6 @@ npm start
 
 `RTL=1 npm start` shows it from right to left, as in Arabic and Hebrew. Start the app a second time, as the phone remembers the direction for the next start.
 
-The app uses parts of the packages, such as `useEditoraProps` and `editor.replaceHTML`, which come with the release after 28 December 2026. Until then, link the packages of this repository, as told below.
-
 ## Where each package is used
 
 | Package | In the app |
