@@ -38,7 +38,8 @@ export function JobDetails({ id }: { id: string }) {
         <View>
           <ListItem title={job.address} leading={MapPinIcon} onPress={() => open(`https://maps.google.com/?q=${encodeURIComponent(job.address)}`)} />
           <Separator />
-          <ListItem title={job.phone} leading={PhoneIcon} onPress={() => open(`tel:${job.phone.replace(/ /g, '')}`)} />
+          {/* A number runs from left to right, also in a language that does not: the two marks keep it so. */}
+          <ListItem title={`\u2066${job.phone}\u2069`} leading={PhoneIcon} onPress={() => open(`tel:${job.phone.replace(/ /g, '')}`)} />
         </View>
       </Card>
       <Card>

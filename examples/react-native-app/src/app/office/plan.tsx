@@ -1,4 +1,4 @@
-import { SortableBoard, type SortableColumn } from '@editora/react-native-sortable';
+import { SortableBoard, useSortableActions, type SortableColumn } from '@editora/react-native-sortable';
 import { Badge, Text, useTheme, useToast } from '@editora/react-native-ui';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
@@ -57,19 +57,30 @@ export default function Plan() {
         }}
         renderEmpty={() => <Text tone="muted" style={{ padding: 16, textAlign: 'center' }}>Put a job here</Text>}
         renderItem={({ item: job, held }) => (
-          <Pressable
-            onPress={() => router.push({ pathname: '/job/[id]', params: { id: job.id } })}
-            style={{ gap: 4, padding: 12, borderRadius: radius, borderWidth: 1, borderColor: held ? colors.primary : colors.border, backgroundColor: colors.surface }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text size="sm" tone="muted" style={{ flex: 1 }}>{`${job.time}, ${job.hours} h`}</Text>
-              <Badge tone={STATUS[job.status].tone}>{STATUS[job.status].name}</Badge>
-            </View>
-            <Text weight="bold">{job.title}</Text>
-            <Text size="sm" tone="muted">{job.customer}</Text>
-          </Pressable>
+          <Card job={job} held={held} onPress={() => router.push({ pathname: '/job/[id]', params: { id: job.id } })} />
         )}
       />
     </View>
+  );
+}
+
+function Card({ job, held, onPress }: { job: Job; held: boolean; onPress: () => void }) {
+  const { colors, radius } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[job.time, job.title, job.customer, STATUS[job.status].name].join(', ')}
+      // To move it with a screen reader, which finds only this button.
+      {...useSortableActions()}
+      style={{ gap: 4, padding: 12, borderRadius: radius, borderWidth: 1, borderColor: held ? colors.primary : colors.border, backgroundColor: colors.surface }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text size="sm" tone="muted" style={{ flex: 1 }}>{`${job.time}, ${job.hours} h`}</Text>
+        <Badge tone={STATUS[job.status].tone}>{STATUS[job.status].name}</Badge>
+      </View>
+      <Text weight="bold">{job.title}</Text>
+      <Text size="sm" tone="muted">{job.customer}</Text>
+    </Pressable>
   );
 }
