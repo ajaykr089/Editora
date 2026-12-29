@@ -33,6 +33,12 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | sortable, workflow, signature | On iOS 26 a drag to the right went back a page instead of moving the job or the canvas, and no guide said so | high | The guides give the option of the navigation that stops it |
 | data-grid | On Android a cell could not be written in when the page has a `KeyboardAvoidingView`: the field closed at once and the text was lost | high | The rows keep a height while a cell is written in |
 | data-grid | In such a page the row that was written in stayed hidden below, on both phones | high | The grid scrolls to it when the page gets smaller |
+| react-native | One letter that is not ASCII in the editor's page made Hermes keep the whole page at two bytes per letter: 0.7 MB more in every app | middle | Only ASCII is left in it, and the build stops if not |
+| react-native | In Arabic text the bullets were gone, and the boxes of a checklist and the bar of a quote stood at the wrong end | high | They follow the direction of the text, and a box is ticked where it is drawn |
+| react-native | From right to left the first button of the toolbar left the screen with the keyboard, and the hint of an empty document stood on the left | middle | Both stay where a line begins |
+| sortable | A screen reader read a card that is a button twice | middle | `useSortableActions()` gives the actions to the button, and the row is not read again |
+| document-preview | The PDF viewer (2.6 MB) and what reads Word files were loaded with the app: 140 to 250 ms of each start on an emulator | middle | They are loaded with the first such file: about 15 ms are left |
+| react-native | The editor's page was loaded with the app | low | It is loaded with the first editor |
 
 ## Open
 
@@ -56,12 +62,17 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | composer, ui | `icon` is an element (`<CameraIcon />`) in the composer and a component (`CameraIcon`) in the UI kit | low |
 | ui | `Card` cannot say that it is the chosen one of a list | low |
 | document-preview | No Excel files, though the data grid can read them | low |
+| core | A paragraph joined to a heading with Backspace keeps its size and color as a `style` in the HTML (`font-size: 16px; color: rgb(51, 51, 51)`), on the web as well: small text in the heading, and a color that is wrong in the other mode | middle |
+| react-native, viewer | A table in Arabic text still begins on the left | middle |
+| documents | `expo` takes about 35 ms of each start on an emulator | low |
 
 ## Not the packages, but good to know
 
 - iOS 26 lets a screen run on below its header. An editor, a chat or a board scrolls by itself and is hidden there. `src/SolidHeader.tsx` gives them a solid header.
 - With packages from outside of the app folder, an `import()` fails while developing. `metro.config.js` turns that off.
 - When the app is started by a link to a screen, there may be no screen to go back to.
+- A final bundle without `--source-maps` is 1 MB larger, as Hermes then keeps its debug details inside.
+- A phone number or another code that is read from left to right needs `\u2066` before and `\u2069` after it in a page from right to left.
 
 ## How each package was to use
 
@@ -82,3 +93,22 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 | documents | 5 | That `exportMarkdown` gives a file and `toMarkdown` the text |
 | ai-review | 14 | The shape of an `AIProvider` |
 | workflow | 11; 40 more to run it | `x` and `y` beside `id`, and `from` and `to` of a line |
+
+## Size and speed
+
+Measured on 2026-12-29 with all packages in one app, in its final form. Emulators and simulators run on a computer: the times say what is slow beside what, not how long a phone takes.
+
+| What | Before | Now |
+|---|---|---|
+| Code of the app, for each platform | 8.6 MB | 7.9 MB |
+| The same, compressed as it is downloaded | 3.26 MB | 3.21 MB |
+| Loading the code at the start, iPhone simulator | | 0.9 to 1.1 s, of which all Editora packages 0.35 s |
+| Loading the code at the start, Android 12 emulator without a graphics chip | 1.6 to 2 s | 0.8 to 1 s, once 1.5 s; the Editora packages 0.33 to 0.48 s |
+
+The largest part of the start is `expo-router`, with about 0.4 s. The largest parts of the size are the PDF viewer (2.6 MB, only if `document-preview` is used) and the editor's page (0.7 MB).
+
+## Checked, and not checked
+
+- Right to left: all 13 pages on Android, the main ones on the iPhone.
+- Screen readers: the names, roles and states that the pages hand over, on Android and on the iPhone. **Nobody has listened to TalkBack or VoiceOver yet**: they do not run on the emulator and the simulator used.
+- Real phones: none yet.
