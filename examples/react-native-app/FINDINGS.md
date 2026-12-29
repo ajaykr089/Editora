@@ -76,6 +76,7 @@ How bad: **high** a person cannot do or see something, **middle** it looks or fe
 - A phone number or another code that is read from left to right needs `\u2066` before and `\u2069` after it in a page from right to left.
 - npm adds the optional extras of `expo-router` in their newest versions (`react-native-reanimated`, `react-native-worklets`, `react-native-gesture-handler`). Those of today do not fit SDK 58, and an Android build stops with "Define WORKLETS_STABLE_API_TARGET". The app uses none of them, so `package.json` leaves them out of the build. If you want them, install them with `npx expo install` and take them out of that list.
 - In Expo Go it cannot be seen that dark mode needs `expo-system-ui` in an app of its own.
+- The C++ parts of an Android build keep the names of the folders they were built in, so with the name of the person's account. For a build that is given to others, add `cppFlags "-ffile-prefix-map=...=/src"` to `externalNativeBuild` of the app, or build it on a server.
 
 ## How each package was to use
 
