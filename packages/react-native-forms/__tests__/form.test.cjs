@@ -42,7 +42,7 @@ const native = {
 };
 const load = Module._load;
 Module._load = function (request, ...rest) { return request === 'react-native' ? native : load.call(this, request, ...rest); };
-const { answersOf, checkAnswers, DraftForm, Form, formSender, noAccess, SendingList, sendLater } = require('..');
+const { answersOf, checkAnswers, DraftForm, Form, FormAnswers, formSender, noAccess, SendingList, sendLater } = require('..');
 const { expoDevice, expoFiles } = require('../dist/cjs/expo.js');
 const { createDrafts, createMemoryStorage, createOutbox, permanent } = require('../../react-native-drafts/dist/cjs/index.js');
 
@@ -938,4 +938,44 @@ test('the texts follow the language, and the answers stay', async () => {
   await show({ form: places, loadOptions: async () => ['Berlin'], locale: 'de-DE' });
   assert.match(find('field-country').textContent, /Land/);
   assert.equal(props('country-de').accessibilityState.checked, true);
+});
+
+test('shows answers that were sent', async () => {
+  const old = { title: { en: 'Visit', de: 'Besuch' }, pages: [
+    { title: 'First', fields: [{ name: 'who', type: 'text', label: 'Who' }, { name: 'day', type: 'date', label: 'Day' }, { name: 'empty', type: 'text', label: 'Empty' }, { name: 'n', type: 'note', text: 'x' }] },
+    { title: 'Second', fields: [{ name: 'sum', type: 'result', label: 'Sum', value: 1 }, { name: 'pics', type: 'photo', label: 'Pics' }, { name: 'sign', type: 'signature', label: 'Sign' }, { name: 'parts', type: 'list', label: 'Parts', fields: [{ name: 'part', type: 'text', label: 'Part' }] }] },
+    { title: 'Third', fields: [{ name: 'later', type: 'text', label: 'Later' }] },
+  ] };
+  const answers = { who: 'Ana', day: '2027-03-05', sum: 9, pics: [{ uri: 'https://x.y/1.jpg', name: '1.jpg' }], sign: { width: 1, height: 1, strokes: [], typed: { text: 'Ana L' } }, parts: [{ part: 'Door' }] };
+  const view = async (more) => { await act(async () => root.render(h(FormAnswers, { form: old, answers, locale: 'de-DE', ...more }))); await rest(); };
+  await view();
+  const text = find('answers').textContent;
+  assert.match(text, /^BesuchFirstWhoAnaDay5. März 2027EmptyNo answerSecondSum9Pics/);
+  assert.match(text, /SignAna L.*Door.*ThirdLaterNo answer$/);
+  assert.ok(find('summary-pics-photo-0'));
+  assert.equal(document.querySelectorAll('[data-id^="change-"], field, [data-id*="remove"]').length, 0);
+  await press('summary-pics-photo-0');
+  assert.ok(find('photo-close'));
+  await press('photo-close');
+  await view({ onlyAnswered: true, labels: { signed: 'Unterschrieben' }, device: { signature: { Signature: ({ drawing }) => h('i', null, `drawn ${drawing.typed.text}`) } } });
+  assert.doesNotMatch(find('answers').textContent, /Empty|Third/);
+  assert.match(find('summary-sign').textContent, /drawn Ana L/);
+  // Other answers in the same place.
+  await view({ answers: { who: 'Ben', pics: 'none', sign: 5 } });
+  assert.match(find('answers').textContent, /WhoBen.*Picsnone.*Sign5/);
+});
+
+test('shows the labels of options from a server', async () => {
+  const city = one({ name: 'city', type: 'choice', label: 'City', optionsFrom: { url: 'https://x.y/c' } });
+  const asked = [];
+  const loadOptions = async ({ name }) => { asked.push(name); return [{ value: 'b', label: 'Berlin' }]; };
+  const view = async (more) => { await act(async () => root.render(h(FormAnswers, { key: JSON.stringify(more), form: city, answers: { city: 'b' }, locale: 'en', loadOptions, ...more }))); await rest(); };
+  await view({ loadOptions: false });
+  assert.equal(find('summary-city').textContent, 'Cityb');
+  await view({ options: { city: [{ value: 'b', label: 'Bern' }] } });
+  assert.equal(find('summary-city').textContent, 'CityBern');
+  assert.deepEqual(asked, []);
+  await view({ n: 3 });
+  assert.equal(find('summary-city').textContent, 'CityBerlin');
+  assert.deepEqual(asked, ['city']);
 });

@@ -1,15 +1,15 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Keyboard, ScrollView, Text, useColorScheme, View, type ViewHandle } from 'react-native';
-import { format } from './calendar';
 import { Context, type FieldRenderProps, type FormContext, type FormLabels, type Typing } from './context';
-import { dateOf, parseDay, parseTime, today } from './day';
+import { today } from './day';
 import { named, type FormDevice, type PickedFile } from './device';
-import { createForm, defaultLabels, fetchOptions, type EngineOptions, type FormEngine, type LoadOptions } from './engine';
+import { createForm, defaultLabels, type EngineOptions, type FormEngine, type LoadOptions } from './engine';
 import { FieldView } from './fields';
 import { MOST_FILES } from './files';
-import { pointOf, writeNumber } from './numbers';
+import { useOptions } from './loading';
 import { bold, Button, words } from './parts';
 import { Summary } from './Summary';
+import { ANSWER_LABELS, writerFor } from './text';
 import { createLook, type FormTheme } from './theme';
 import type { Answers, CheckLabels, FieldError, FileAnswer, FormDefinition } from './types';
 
@@ -59,14 +59,15 @@ export interface FormHandle {
   back(): boolean;
 }
 
-const LABELS: FormLabels = {
-  submit: 'Send', yes: 'Yes', no: 'No', add: 'Add', remove: 'Remove', notSent: 'This could not be sent. Please try again.', mustAnswer: 'required', row: (list, number) => `${list} ${number}`,
-  next: 'Next', back: 'Back', review: 'Check answers', summary: 'Your answers', change: 'Change', page: (number, count) => `Page ${number} of ${count}`, unanswered: 'No answer',
-  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', loadingOptions: 'Loading…', optionsFailed: 'The options could not be loaded.', tryAgain: 'Try again', answerFirst: (name) => `Please answer “${name}” first.`, done: 'Done', clear: 'Clear', close: 'Close', rated: (value, highest) => `${value} of ${highest}`,
+export const LABELS: FormLabels = {
+  ...ANSWER_LABELS,
+  submit: 'Send', add: 'Add', remove: 'Remove', notSent: 'This could not be sent. Please try again.', mustAnswer: 'required',
+  next: 'Next', back: 'Back', review: 'Check answers', summary: 'Your answers', change: 'Change', page: (number, count) => `Page ${number} of ${count}`,
+  choose: 'Choose', search: 'Search', nothingFound: 'Nothing found', loadingOptions: 'Loading…', optionsFailed: 'The options could not be loaded.', tryAgain: 'Try again', answerFirst: (name) => `Please answer “${name}” first.`, done: 'Done', clear: 'Clear', close: 'Close',
   previousMonth: 'Previous month', nextMonth: 'Next month', chooseYear: 'Choose a year', hour: 'Hour', minute: 'Minute',
-  takePhoto: 'Take a photo', choosePhotos: 'Choose photos', chooseFiles: 'Choose files', photo: (number, count) => `Photo ${number} of ${count}`, noPreview: 'No preview',
-  locate: 'Use my location', locating: 'Looking for your location…', locateAgain: 'Locate again', within: (meters) => `± ${meters} m`,
-  scan: 'Scan a code', scanHint: 'Point the camera at the code', signed: 'Signed',
+  takePhoto: 'Take a photo', choosePhotos: 'Choose photos', chooseFiles: 'Choose files', noPreview: 'No preview',
+  locate: 'Use my location', locating: 'Looking for your location…', locateAgain: 'Locate again',
+  scan: 'Scan a code', scanHint: 'Point the camera at the code',
   noAccess: 'The app may not use this. You can allow it in the settings.', openSettings: 'Open settings', failed: 'That did not work. Please try again.', notHere: 'This cannot be filled in with this version of the app.',
 };
 
@@ -82,10 +83,7 @@ const MORE = 8;
 /** Room between a field and the keyboard. */
 const AIR = 16;
 
-/** After a change, before options of a server are asked for. */
-const PAUSE = 250;
-
-const phoneLanguage = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return undefined; } };
+export const phoneLanguage = () => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return undefined; } };
 
 /** The engine of a form. Stays the same while the form says the same, also if the object is made anew with each drawing. */
 export function useFormEngine(form: FormDefinition, { about = '', ...options }: EngineOptions & { /** Another one makes the texts of errors anew. */ about?: string } = {}): FormEngine {
@@ -100,12 +98,7 @@ export function useFormEngine(form: FormDefinition, { about = '', ...options }: 
 }
 
 export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answers, onChange, onSubmit, labels: given, theme, colorScheme, locale, calendar, layout = 'pages', summary = false, device, loadOptions, startPage = 0, onPage, renderField, bottomInset = 0, testID = 'form' }, ref) {
-  const write = useMemo(() => {
-    const point = pointOf(locale);
-    const day = (value: string) => { const read = parseDay(value); return read ? format(dateOf(read), locale, { calendar, day: 'numeric', month: 'long', year: 'numeric' }) : value; };
-    const time = (value: string) => { const read = parseTime(value); return read ? format(dateOf({ year: 2023, month: 1, day: 1 }, ...read), locale, { hour: 'numeric', minute: '2-digit' }) : value; };
-    return { point, write: (value: unknown) => writeNumber(value, point), writeDay: day, writeTime: time };
-  }, [locale, calendar]);
+  const write = useMemo(() => writerFor(locale, calendar), [locale, calendar]);
   const when = (label: 'earliest' | 'latest') => (value: string) => (given?.[label] ?? defaultLabels[label])(value.includes(':') ? write.writeTime(value) : write.writeDay(value));
   const engine = useFormEngine(form, { answers, tolerant: true, language: locale ?? phoneLanguage(), about: `${calendar} ${JSON.stringify(given)}`, labels: { ...given, earliest: when('earliest'), latest: when('latest') } });
   const system = useColorScheme();
@@ -141,30 +134,7 @@ export const Form = forwardRef<FormHandle, FormProps>(function Form({ form, answ
   useEffect(() => engine.watchPages(draw), [engine]);
   useEffect(() => engine.watchAnswers(() => now.current.onChange?.(engine.answers())), [engine]);
 
-  /** Gets what is needed of the options of servers. Each address is asked once, also when several fields need it. */
-  const load = useMemo(() => {
-    const lists = new Map<string, Promise<unknown>>();
-    const waiting = new Set<string>();
-    return () => engine.missingOptions().forEach(({ id, at: _, ...request }) => {
-      const key = `${request.name} ${request.url}`;
-      const mine = `${id} ${request.url}`;
-      if (waiting.has(mine)) return;
-      waiting.add(mine);
-      if (!lists.has(key)) lists.set(key, Promise.resolve().then(() => (now.current.loadOptions ?? fetchOptions)(request)));
-      lists.get(key)!.then((data) => engine.setOptions(id, request.url, data ?? undefined)).catch((error) => {
-        console.warn(`The options of "${request.name}" could not be loaded.`, error);
-        lists.delete(key);
-        engine.setOptions(id, request.url, 'failed');
-      }).then(() => { waiting.delete(mine); });
-    });
-  }, [engine]);
-  useEffect(() => {
-    load();
-    let timer: number | undefined;
-    // Not for each letter that is typed.
-    const stop = engine.watchAnswers(() => { clearTimeout(timer); timer = setTimeout(load, PAUSE); });
-    return () => { stop(); clearTimeout(timer); };
-  }, [engine, load]);
+  const load = useOptions(engine, () => now.current.loadOptions);
 
   /** Brings a field between the top and the keyboard. */
   const reveal = useCallback((id: string | null, animated = true) => {

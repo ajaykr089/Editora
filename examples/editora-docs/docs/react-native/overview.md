@@ -27,7 +27,7 @@ Fifteen packages for apps with text in them. Each works by itself, in Expo and i
 | [`react-native-charts`](./charts.md) | Lines, bars, candlesticks, donuts, gauges, heat maps and sparklines | `react-native-svg` |
 | [`react-native-data-grid`](./data-grid.md) | Tables with thousands of rows: sort, filters, groups, editing, and CSV and Excel files | Nothing |
 | [`react-native-workflow`](./workflow.md) | Workflows people build and follow by hand: steps, lines, settings and runs | `react-native-svg`, for the icons |
-| [`react-native-forms`](./forms.md) | Forms described in JSON, also those made with SurveyJS: conditions, repeated parts, photos, signatures, drafts, offline sending, and the same checks on a server | Nothing |
+| [`react-native-forms`](./forms.md) | Forms described in JSON, also those made with SurveyJS: conditions, repeated parts, photos, signatures, drafts, offline sending, answers as PDF, CSV and Excel files, and the same checks on a server | Nothing |
 | [`react-native-signature`](./signature.md) | Signatures and drawing, with PNG and SVG export | `react-native-svg` |
 | [`react-native-icons`](./icons.md) | 504 icons | `react-native-svg` |
 

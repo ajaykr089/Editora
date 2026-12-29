@@ -8,6 +8,7 @@ Forms described in JSON, shown as native screens in React Native and Expo. Your 
 - **Pages** with progress, and a summary to check before sending
 - **Drafts** that survive when the app is closed or crashes, with their photos
 - **Sending later**: without a connection, a form waits on the phone and is sent with its photos once there is one
+- **Results as files**: a filled-in form as a PDF with its photos and signatures, many answers as CSV or Excel, and a view to read old answers
 - **The same checks on your server**, from the same description
 - **Options from your server**, also depending on another answer, such as the cities of a country
 - **Several languages** in one form
@@ -388,6 +389,102 @@ export function Correct({ job, form, device, onDone }: { job: FormJob; form: For
 
 `answersOf` needs `@editora/react-native-drafts` 0.2 or later.
 
+## Read answers later, and make files of them
+
+`<FormAnswers />` shows answers that were sent, without anything to fill in. It does not scroll by itself, so put it into a `ScrollView`:
+
+```tsx
+import { ScrollView } from 'react-native';
+import * as signature from '@editora/react-native-signature';
+import { FormAnswers, type Answers, type FormDefinition } from '@editora/react-native-forms';
+
+export const Sent = ({ form, answers }: { form: FormDefinition; answers: Answers }) => (
+  <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <FormAnswers form={form} answers={answers} device={{ signature }} />
+  </ScrollView>
+);
+```
+
+Results stay as they were calculated when the form was sent. Keep the old versions of a form, and show answers with the one they were given to: a question that is gone from the form is not shown. `onlyAnswered` leaves out fields without an answer.
+
+### A filled-in form as a PDF
+
+`answersHtml` writes the form as a page, with its photos and signatures. [@editora/react-native-documents](https://docs.editorakit.dev/docs/react-native/documents) makes a PDF or a Word file of it on the phone:
+
+```tsx
+import { exportPdf } from '@editora/react-native-documents/pdf';
+import { loadImage, shareDocument } from '@editora/react-native-documents/expo';
+import { toSvg } from '@editora/react-native-signature/drawing';
+import type { Answers, FormDefinition } from '@editora/react-native-forms';
+import { answersHtml } from '@editora/react-native-forms/results';
+
+export async function sharePdf(form: FormDefinition, answers: Answers) {
+  const html = answersHtml(form, answers, {
+    locale: 'en-GB',
+    about: [['Sent', '29 December 2026'], ['By', 'Ana Lopez']],
+    signature: (drawing) => toSvg(drawing, { trim: true }),
+  });
+  await shareDocument(await exportPdf(html, { fileName: 'inspection', loadImage, pageNumbers: true }));
+}
+```
+
+- Without `signature`, a drawn signature is only the word "Signed". A typed name is always written.
+- Photos go in at their full size. For a smaller file, let `photo` give the address of a smaller copy.
+- `notes: true` also writes the notes and pictures of the form, for instance the terms somebody has signed.
+- `title`, `labels`, `calendar`, `onlyAnswered` and `rightToLeft` change what is written. Put your own HTML in front of it for a letterhead.
+- The fonts of a PDF hold Western letters only. For other languages, see "Other scripts in a PDF" of the documents package.
+- `readAnswers` gives the same as a list of labels and texts, to build a page of your own.
+
+It works on a server too, with [@editora/pdf](https://docs.editorakit.dev/docs/content-tools/pdf). There, decide which photos may be loaded, as answers can hold any address:
+
+```ts
+import { writePdf } from '@editora/pdf';
+import { read } from '@editora/rich-text-convert';
+import type { Answers, FormDefinition } from '@editora/react-native-forms/engine';
+import { answersHtml } from '@editora/react-native-forms/results';
+
+export const pdfOf = (form: FormDefinition, answers: Answers) =>
+  writePdf(read(answersHtml(form, answers, { photo: ({ uri }) => (uri.startsWith('https://files.example.com/') ? uri : null) }), 'html'), { pageNumbers: true });
+```
+
+### Many answers as CSV, Excel or a data grid
+
+`answersTable` makes a column of each question. [@editora/react-native-data-grid](https://docs.editorakit.dev/docs/react-native/data-grid) shows them, and writes the files, also on a server:
+
+```tsx
+import { DataGrid } from '@editora/react-native-data-grid';
+import { excelFile } from '@editora/react-native-data-grid/excel';
+import { shareFile } from '@editora/react-native-data-grid/expo-files';
+import type { Answers, FormDefinition } from '@editora/react-native-forms';
+import { answersTable } from '@editora/react-native-forms/results';
+
+interface Order { id: string; sentBy: string; answers: Answers }
+
+const tableOf = (form: FormDefinition, orders: Order[]) => {
+  const { columns, lists } = answersTable(form, orders, { answers: (order) => order.answers });
+  // Your own columns go beside those of the form.
+  return { rows: orders, columns: [{ id: 'sentBy', title: 'Sent by' }, ...columns], lists };
+};
+
+export const Orders = ({ form, orders }: { form: FormDefinition; orders: Order[] }) => {
+  const { rows, columns } = tableOf(form, orders);
+  return <DataGrid rows={rows} columns={columns} rowKey={(order) => order.id} />;
+};
+
+export async function shareExcel(form: FormDefinition, orders: Order[]) {
+  const { rows, columns, lists } = tableOf(form, orders);
+  // The parts of all orders are a sheet of their own.
+  await shareFile(await excelFile({ rows, columns }, { name: 'orders', details: { ...lists.parts, sheet: 'Parts' } }));
+}
+```
+
+- `csvFile` from `@editora/react-native-data-grid/csv` is used in the same way. With `details` it has the rows of that list instead.
+- A list is a column with the number of its rows, and a table in `lists`, by its name. One inside another one is called `rooms.defects`. A file takes one of them.
+- `splitChoices: true` gives each option of a `choices` field a column with yes or no, to count them.
+- Photos and files are written as their web address, or as their name while they only lie on a phone. `file` changes that.
+- When your form has several versions, give all of them, the newest first: `answersTable([now, before], orders)`.
+- For labels of `optionsFrom`, pass the options: `options: { city: [{ value: 'ber', label: 'Berlin' }] }`. `answersHtml` and `<FormAnswers />` take them too; `<FormAnswers />` loads the missing ones like a form does.
+
 ## The back button of Android
 
 The form does not take it over, as only you know what else is open. This goes one page back:
@@ -548,9 +645,7 @@ export const German = ({ form }: { form: FormDefinition }) => (
 
 `createForm(form)` from `@editora/react-native-forms/engine` is the form without its looks: `state(id)`, `set(id, value)`, `answers()`, `check()` and `watch(id, run)`. Use it to test your forms, or to draw them yourself.
 
-## Not there yet
-
-A filled-in form as a PDF.
+## What was tested
 
 Checked in the iPhone simulator and an Android emulator, not yet on real phones.
 

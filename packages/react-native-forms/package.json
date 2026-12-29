@@ -1,8 +1,8 @@
 {
   "name": "@editora/react-native-forms",
   "version": "0.1.0",
-  "description": "Forms described in JSON as native screens for React Native and Expo, with conditions, photos, signatures, offline sending, forms from SurveyJS and the same checks on the server.",
-  "keywords": ["react-native-forms", "react-native-form", "json-forms", "json-form", "dynamic-forms", "form-builder", "form-renderer", "survey", "questionnaire", "inspection", "checklist", "multi-step-form", "conditional-logic", "form-validation", "offline-forms", "photo-upload", "barcode-scanner", "surveyjs", "react-native", "expo", "ios", "android", "typescript", "editora"],
+  "description": "Forms described in JSON as native screens for React Native and Expo, with conditions, photos, signatures, offline sending, answers as PDF and Excel files, forms from SurveyJS and the same checks on the server.",
+  "keywords": ["react-native-forms", "react-native-form", "json-forms", "json-form", "dynamic-forms", "form-builder", "form-renderer", "survey", "questionnaire", "inspection", "checklist", "multi-step-form", "conditional-logic", "form-validation", "offline-forms", "photo-upload", "barcode-scanner", "form-to-pdf", "form-to-excel", "surveyjs", "react-native", "expo", "ios", "android", "typescript", "editora"],
   "author": "Ajay Kumar <ajaykr089@gmail.com>",
   "license": "MIT",
   "homepage": "https://github.com/ajaykr089/Editora/tree/main/packages/react-native-forms#readme",
@@ -34,6 +34,12 @@
       "module": "./dist/esm/expo.js",
       "default": "./dist/cjs/expo.js"
     },
+    "./results": {
+      "types": "./dist/types/results.d.ts",
+      "react-native": "./dist/cjs/results.js",
+      "module": "./dist/esm/results.js",
+      "default": "./dist/cjs/results.js"
+    },
     "./surveyjs": {
       "types": "./dist/types/surveyjs.d.ts",
       "react-native": "./dist/cjs/surveyjs.js",
@@ -42,7 +48,7 @@
     },
     "./package.json": "./package.json"
   },
-  "typesVersions": { "*": { "engine": ["dist/types/engine.d.ts"], "expo": ["dist/types/expo.d.ts"], "surveyjs": ["dist/types/surveyjs.d.ts"] } },
+  "typesVersions": { "*": { "engine": ["dist/types/engine.d.ts"], "expo": ["dist/types/expo.d.ts"], "results": ["dist/types/results.d.ts"], "surveyjs": ["dist/types/surveyjs.d.ts"] } },
   "publishConfig": { "access": "public" },
   "sideEffects": false,
   "files": ["dist", "README.md", "CHANGELOG.md"],
