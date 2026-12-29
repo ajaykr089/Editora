@@ -54,6 +54,26 @@ describe('<editora-editor> reports changes to the history', () => {
     delete (window as any).execEditorCommand;
   });
 
+  it('records a join the editor makes itself in Firefox as one step', async () => {
+    const { content } = await mount();
+    content.innerHTML = '<h2>One</h2><p>Two <b>bold</b> end</p>';
+    const [heading, paragraph] = Array.from(content.children);
+    const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; rv:162.0) Gecko/20100101 Firefox/162.0');
+    content.focus();
+    getSelection()!.collapse(paragraph.firstChild, 0);
+    const event = new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'getTargetRanges', {
+      value: () => [{ startContainer: heading.firstChild, startOffset: 3, endContainer: paragraph.firstChild, endOffset: 0 }],
+    });
+    content.dispatchEvent(event);
+    userAgent.mockRestore();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][1]).toBe('<h2>One</h2><p>Two <b>bold</b> end</p>');
+    expect(record.mock.calls[0][2]).toBe('<h2>OneTwo <b>bold</b> end</h2>');
+  });
+
   it('records a typed letter with the content before and after, its input type and its data', async () => {
     const { content } = await mount();
     content.innerHTML = '<p>Hi</p>';

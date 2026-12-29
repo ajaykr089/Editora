@@ -25,6 +25,7 @@ import { ALL_PLUGINS_KEYWORD, BUILT_IN_PLUGIN_NAMES, DEFAULT_PLUGINS, pluginsFor
 import styles from './styles.css?inline';
 import { createStyleElement, setStyleNonce, shareStylesWithRootOf } from '../ui/injectedStyles';
 import { activeSelection } from '../ui/shadowSelection';
+import { joinSelectedBlocks, keepTextInFirefoxJoin } from '../utils/firefoxJoin';
 import { JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, type InlineStyles } from '../utils/joinStyles';
 
 // Global plugin registry for the web component
@@ -1472,6 +1473,7 @@ export class RichTextEditorElement extends ElementBase {
           data: typeof event.data === 'string' ? event.data : null,
           selectionCollapsed: activeSelection()?.isCollapsed ?? true,
         };
+        keepTextInFirefoxJoin(this.contentElement, event);
       }
     });
     
@@ -1604,6 +1606,7 @@ export class RichTextEditorElement extends ElementBase {
       try {
         if (((pasteConfig.clean || !pasteConfig.keepFormatting) && pastedText) ||
           (pasteConfig.convertWord === false && isWordLikeHTML && pastedText)) {
+          joinSelectedBlocks(content);
           document.execCommand('insertText', false, pastedText);
         } else if (pastedHTML) {
           if (securityConfig.sanitizeOnPaste !== false && contentConfig.sanitize !== false) {
@@ -1612,6 +1615,7 @@ export class RichTextEditorElement extends ElementBase {
           this.insertHTMLAtSelection(pastedHTML);
           content.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
         } else if (pastedText) {
+          joinSelectedBlocks(content);
           document.execCommand('insertText', false, pastedText);
         }
       } finally {

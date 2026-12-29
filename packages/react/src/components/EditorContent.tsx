@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, insertHTMLAtCaret, type InlineStyles } from '@editora/core';
+import { Editor, KeyboardShortcutManager, sanitizePastedHTML, sanitizeInputHTML, getCleanEditorHTML, stripEditorUiArtifacts, JOIN_INPUT_TYPE, joinSelectedBlocks, keepTextInFirefoxJoin, rememberInlineStyles, removeJoinStyles, TYPING_INPUT_TYPE, ensureParagraphForTyping, gatherTypedText, insertHTMLAtCaret, type InlineStyles } from '@editora/core';
 import { useAutosave } from '../hooks/useAutosave';
 
 const isStructurallyEmpty = (el: HTMLElement): boolean => {
@@ -522,6 +522,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
         data: typeof event.data === 'string' ? event.data : null,
         selectionCollapsed: window.getSelection()?.isCollapsed ?? true,
       };
+      keepTextInFirefoxJoin(contentRef.current, event);
     };
 
     // Composed text needs its paragraph before the composition begins (see ensureParagraphForTyping).
@@ -653,6 +654,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
         // If clean paste is enabled, strip formatting
         if (pasteConfig?.clean || !pasteConfig?.keepFormatting) {
           if (pastedText) {
+            joinSelectedBlocks(el);
             document.execCommand('insertText', false, pastedText);
           }
           return;
@@ -661,6 +663,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
         // If Word conversion is disabled, fallback to plain text for Word/Office payloads.
         if (pasteConfig?.convertWord === false && isWordLikeHTML) {
           if (pastedText) {
+            joinSelectedBlocks(el);
             document.execCommand('insertText', false, pastedText);
           }
           return;
@@ -678,6 +681,7 @@ export const EditorContent: React.FC<EditorContentProps> = ({
           }
         } else if (pastedText) {
           // Fallback to plain text
+          joinSelectedBlocks(el);
           document.execCommand('insertText', false, pastedText);
         }
       };
