@@ -57,7 +57,9 @@ export interface PdfViewProps {
 
 // Loaded with the first PDF file: these are large, and an app that imports this package would wait for them each time it starts.
 let source: { html: string } | undefined;
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const page = () => (source ??= { html: (require('./pdfPage.generated') as typeof import('./pdfPage.generated')).PDF_PAGE });
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const pdfFile = (name: string): string | undefined => (require('./pdfFiles.generated') as typeof import('./pdfFiles.generated')).PDF_FILES[name];
 const ORIGINS = ['about:*', 'data:*'];
 const onlyThePage = ({ url }: { url: string }) => /^(about:|data:|blob:)/i.test(url);

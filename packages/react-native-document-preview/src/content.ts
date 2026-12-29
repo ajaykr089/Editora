@@ -10,6 +10,7 @@ import { PreviewError, type DocumentKind, type PreviewErrorCode } from './types'
 import type { Size } from './zoom';
 
 /** Loaded with the first Word file: it is a lot of code for an app to read each time it starts. */
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const importWord = () => (require('@editora/react-native-documents/word') as typeof import('@editora/react-native-documents/word')).importWord;
 
 /** A file, ready to be shown. */
