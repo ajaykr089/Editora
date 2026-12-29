@@ -3,7 +3,6 @@ import { Platform, useWindowDimensions, View, type StyleProp, type ViewStyle } f
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { EditorController } from './controller';
 import { useEditorState } from './useEditora';
-import { EDITOR_PAGE } from './editorPage.generated';
 import { parseFromPage } from './protocol';
 
 export interface EditoraViewProps {
@@ -21,7 +20,9 @@ export interface EditoraViewProps {
 
 /** Enough to crop a picture or watch a video in, where the text alone needs less. */
 const COVER_HEIGHT = 320;
-const SOURCE = { html: EDITOR_PAGE };
+// Loaded with the first editor: it is large, and an app would wait for it each time it starts.
+let source: { html: string } | undefined;
+const page = () => (source ??= { html: (require('./editorPage.generated') as typeof import('./editorPage.generated')).EDITOR_PAGE });
 // Every address goes to onShouldStartLoadWithRequest below. One missing from this list would open in the browser instead.
 const ORIGINS = ['*'];
 const onlyThePage = (request: { url: string }) => /^(about:blank|data:text\/html)/.test(request.url);
@@ -63,7 +64,7 @@ export function EditoraView({
       <WebView
         key={generation}
         ref={attach}
-        source={SOURCE}
+        source={page()}
         originWhitelist={ORIGINS}
         onShouldStartLoadWithRequest={onlyThePage}
         onMessage={(event: WebViewMessageEvent) => {
